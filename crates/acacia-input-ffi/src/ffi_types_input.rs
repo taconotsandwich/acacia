@@ -75,6 +75,15 @@ pub struct FfiPanGesture {
     pub delta_y: f32,
     pub phase: FfiGesturePhase,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPanGesture>() == 32);
+    assert!(core::mem::offset_of!(FfiPanGesture, pointer) == 0);
+    assert!(core::mem::offset_of!(FfiPanGesture, position_x) == 8);
+    assert!(core::mem::offset_of!(FfiPanGesture, position_y) == 12);
+    assert!(core::mem::offset_of!(FfiPanGesture, delta_x) == 16);
+    assert!(core::mem::offset_of!(FfiPanGesture, delta_y) == 20);
+    assert!(core::mem::offset_of!(FfiPanGesture, phase) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -87,6 +96,16 @@ pub struct FfiPinchGesture {
     pub rotation_radians: f32,
     pub phase: FfiGesturePhase,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPinchGesture>() == 40);
+    assert!(core::mem::offset_of!(FfiPinchGesture, first_pointer) == 0);
+    assert!(core::mem::offset_of!(FfiPinchGesture, second_pointer) == 8);
+    assert!(core::mem::offset_of!(FfiPinchGesture, center_x) == 16);
+    assert!(core::mem::offset_of!(FfiPinchGesture, center_y) == 20);
+    assert!(core::mem::offset_of!(FfiPinchGesture, scale) == 24);
+    assert!(core::mem::offset_of!(FfiPinchGesture, rotation_radians) == 28);
+    assert!(core::mem::offset_of!(FfiPinchGesture, phase) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -110,6 +129,27 @@ pub struct FfiActionEvent {
     pub timestamp: f64,
     pub frame: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiActionEvent>() == 88);
+    assert!(core::mem::offset_of!(FfiActionEvent, action_id) == 0);
+    assert!(core::mem::offset_of!(FfiActionEvent, phase) == 8);
+    assert!(core::mem::offset_of!(FfiActionEvent, is_actuated) == 9);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_type) == 10);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f0) == 12);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f1) == 16);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f2) == 20);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f3) == 24);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f4) == 28);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f5) == 32);
+    assert!(core::mem::offset_of!(FfiActionEvent, value_f6) == 36);
+    assert!(core::mem::offset_of!(FfiActionEvent, custom_type_id) == 40);
+    assert!(core::mem::offset_of!(FfiActionEvent, custom_schema_hash) == 48);
+    assert!(core::mem::offset_of!(FfiActionEvent, custom_actuated) == 56);
+    assert!(core::mem::offset_of!(FfiActionEvent, payload_offset) == 60);
+    assert!(core::mem::offset_of!(FfiActionEvent, payload_len) == 64);
+    assert!(core::mem::offset_of!(FfiActionEvent, timestamp) == 72);
+    assert!(core::mem::offset_of!(FfiActionEvent, frame) == 80);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -135,6 +175,29 @@ pub struct FfiIntentEntry {
     pub device_id: u32,
     pub has_device: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiIntentEntry>() == 104);
+    assert!(core::mem::offset_of!(FfiIntentEntry, action_id) == 0);
+    assert!(core::mem::offset_of!(FfiIntentEntry, phase) == 8);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_type) == 9);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f0) == 12);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f1) == 16);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f2) == 20);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f3) == 24);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f4) == 28);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f5) == 32);
+    assert!(core::mem::offset_of!(FfiIntentEntry, value_f6) == 36);
+    assert!(core::mem::offset_of!(FfiIntentEntry, custom_type_id) == 40);
+    assert!(core::mem::offset_of!(FfiIntentEntry, custom_schema_hash) == 48);
+    assert!(core::mem::offset_of!(FfiIntentEntry, custom_actuated) == 56);
+    assert!(core::mem::offset_of!(FfiIntentEntry, payload_offset) == 60);
+    assert!(core::mem::offset_of!(FfiIntentEntry, payload_len) == 64);
+    assert!(core::mem::offset_of!(FfiIntentEntry, timestamp) == 72);
+    assert!(core::mem::offset_of!(FfiIntentEntry, frame) == 80);
+    assert!(core::mem::offset_of!(FfiIntentEntry, sequence) == 88);
+    assert!(core::mem::offset_of!(FfiIntentEntry, device_id) == 96);
+    assert!(core::mem::offset_of!(FfiIntentEntry, has_device) == 100);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,6 +215,21 @@ pub struct FfiControlValue {
     pub custom_actuated: u8,
     pub payload_len: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiControlValue>() == 56);
+    assert!(core::mem::offset_of!(FfiControlValue, value_type) == 0);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f0) == 4);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f1) == 8);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f2) == 12);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f3) == 16);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f4) == 20);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f5) == 24);
+    assert!(core::mem::offset_of!(FfiControlValue, value_f6) == 28);
+    assert!(core::mem::offset_of!(FfiControlValue, custom_type_id) == 32);
+    assert!(core::mem::offset_of!(FfiControlValue, custom_schema_hash) == 40);
+    assert!(core::mem::offset_of!(FfiControlValue, custom_actuated) == 48);
+    assert!(core::mem::offset_of!(FfiControlValue, payload_len) == 52);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -163,6 +241,15 @@ pub struct FfiInputBindingKey {
     pub index: u32,
     pub part: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputBindingKey>() == 32);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, user_index) == 0);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, action_id) == 8);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, scheme_id) == 16);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, binding_id) == 20);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, index) == 24);
+    assert!(core::mem::offset_of!(FfiInputBindingKey, part) == 28);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,6 +262,16 @@ pub struct FfiInputBindingState {
     pub display_name: u32,
     pub overridden: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputBindingState>() == 28);
+    assert!(core::mem::offset_of!(FfiInputBindingState, index) == 0);
+    assert!(core::mem::offset_of!(FfiInputBindingState, path) == 4);
+    assert!(core::mem::offset_of!(FfiInputBindingState, default_path) == 8);
+    assert!(core::mem::offset_of!(FfiInputBindingState, usage) == 12);
+    assert!(core::mem::offset_of!(FfiInputBindingState, action_name) == 16);
+    assert!(core::mem::offset_of!(FfiInputBindingState, display_name) == 20);
+    assert!(core::mem::offset_of!(FfiInputBindingState, overridden) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,6 +280,12 @@ pub struct FfiInputOverrideSummary {
     pub count: i32,
     pub issues: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputOverrideSummary>() == 12);
+    assert!(core::mem::offset_of!(FfiInputOverrideSummary, toml) == 0);
+    assert!(core::mem::offset_of!(FfiInputOverrideSummary, count) == 4);
+    assert!(core::mem::offset_of!(FfiInputOverrideSummary, issues) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -190,6 +293,11 @@ pub struct FfiInputBindingOverrideIssue {
     pub key: u32,
     pub reason: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputBindingOverrideIssue>() == 8);
+    assert!(core::mem::offset_of!(FfiInputBindingOverrideIssue, key) == 0);
+    assert!(core::mem::offset_of!(FfiInputBindingOverrideIssue, reason) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -198,6 +306,12 @@ pub struct FfiInputRebindState {
     pub candidate: u32,
     pub swapped: FfiInputBindingKey,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputRebindState>() == 40);
+    assert!(core::mem::offset_of!(FfiInputRebindState, status) == 0);
+    assert!(core::mem::offset_of!(FfiInputRebindState, candidate) == 4);
+    assert!(core::mem::offset_of!(FfiInputRebindState, swapped) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -209,6 +323,15 @@ pub struct FfiInputProcessorOverrides {
     pub invert_y: u8,
     pub has_deadzone: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputProcessorOverrides>() == 16);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, scale_x) == 0);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, scale_y) == 4);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, deadzone) == 8);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, invert_x) == 12);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, invert_y) == 13);
+    assert!(core::mem::offset_of!(FfiInputProcessorOverrides, has_deadzone) == 14);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -220,6 +343,15 @@ pub struct FfiInputTriggerEffect {
     pub amplitude: f32,
     pub frequency: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputTriggerEffect>() == 24);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, kind) == 0);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, start) == 4);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, end) == 8);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, strength) == 12);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, amplitude) == 16);
+    assert!(core::mem::offset_of!(FfiInputTriggerEffect, frequency) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -229,6 +361,13 @@ pub struct FfiInputProviderRumble {
     pub high: f32,
     pub duration: f64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputProviderRumble>() == 24);
+    assert!(core::mem::offset_of!(FfiInputProviderRumble, device_id) == 0);
+    assert!(core::mem::offset_of!(FfiInputProviderRumble, low) == 4);
+    assert!(core::mem::offset_of!(FfiInputProviderRumble, high) == 8);
+    assert!(core::mem::offset_of!(FfiInputProviderRumble, duration) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -239,6 +378,14 @@ pub struct FfiFixedActionSample {
     pub value: FfiControlValue,
     pub payload_offset: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFixedActionSample>() == 80);
+    assert!(core::mem::offset_of!(FfiFixedActionSample, action_id) == 0);
+    assert!(core::mem::offset_of!(FfiFixedActionSample, button_flags) == 8);
+    assert!(core::mem::offset_of!(FfiFixedActionSample, press_count) == 12);
+    assert!(core::mem::offset_of!(FfiFixedActionSample, value) == 16);
+    assert!(core::mem::offset_of!(FfiFixedActionSample, payload_offset) == 72);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -252,3 +399,14 @@ pub struct FfiInputTouch {
     pub pressure: f32,
     pub radius: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiInputTouch>() == 32);
+    assert!(core::mem::offset_of!(FfiInputTouch, finger_id) == 0);
+    assert!(core::mem::offset_of!(FfiInputTouch, phase) == 4);
+    assert!(core::mem::offset_of!(FfiInputTouch, position_x) == 8);
+    assert!(core::mem::offset_of!(FfiInputTouch, position_y) == 12);
+    assert!(core::mem::offset_of!(FfiInputTouch, delta_x) == 16);
+    assert!(core::mem::offset_of!(FfiInputTouch, delta_y) == 20);
+    assert!(core::mem::offset_of!(FfiInputTouch, pressure) == 24);
+    assert!(core::mem::offset_of!(FfiInputTouch, radius) == 28);
+};

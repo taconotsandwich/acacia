@@ -129,7 +129,6 @@ fn round_trip_serialize() {
             variants: vec![],
             repr: "i32".to_owned(),
             generate_ffi: false,
-            layout_hash: false,
             public: false,
             doc: String::new(),
             namespace: String::new(),

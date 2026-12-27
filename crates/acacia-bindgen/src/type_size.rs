@@ -26,7 +26,7 @@ pub fn field_size(ty: &str, all_types: &[TypeDef]) -> FieldSize {
     if parse_asset_ref(ty).is_some() {
         return FieldSize::Fixed(16);
     }
-    if ty.starts_with("*const ") || ty.starts_with("*mut ") {
+    if ty.starts_with("*const ") || ty.starts_with("*mut ") || crate::schema::parse_fn_pointer(ty).is_some() {
         return FieldSize::PlatformDependent;
     }
     match primitive_size(ty) {

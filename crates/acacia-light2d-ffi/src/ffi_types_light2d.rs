@@ -25,6 +25,17 @@ pub struct FfiPointLight2D {
     pub dither: f32,
     pub falloff_bands: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPointLight2D>() == 32);
+    assert!(core::mem::offset_of!(FfiPointLight2D, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiPointLight2D, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiPointLight2D, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiPointLight2D, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiPointLight2D, radius) == 16);
+    assert!(core::mem::offset_of!(FfiPointLight2D, falloff) == 20);
+    assert!(core::mem::offset_of!(FfiPointLight2D, dither) == 24);
+    assert!(core::mem::offset_of!(FfiPointLight2D, falloff_bands) == 28);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -36,6 +47,15 @@ pub struct FfiDirectionalLight2D {
     pub direction_x: f32,
     pub direction_y: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiDirectionalLight2D>() == 24);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, direction_x) == 16);
+    assert!(core::mem::offset_of!(FfiDirectionalLight2D, direction_y) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -45,3 +65,10 @@ pub struct FfiAmbientLight {
     pub color_b: f32,
     pub intensity: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAmbientLight>() == 16);
+    assert!(core::mem::offset_of!(FfiAmbientLight, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiAmbientLight, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiAmbientLight, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiAmbientLight, intensity) == 12);
+};

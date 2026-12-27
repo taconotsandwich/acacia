@@ -29,6 +29,34 @@ pub struct FfiTweenStartFfi {
     pub clock_name: [u8; 64],
     pub clock_name_len: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenStartFfi>() == 160);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, entity_bits) == 0);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, duration) == 8);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, cycles) == 16);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, delay) == 24);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, time_scale) == 32);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, to_x) == 40);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, to_y) == 44);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, to_z) == 48);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, to_w) == 52);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, component) == 56);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, byte_offset) == 60);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, target) == 64);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, property) == 65);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, value_shape) == 66);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, ease_tag) == 68);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, ease_a) == 72);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, ease_b) == 76);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, ease_c) == 80);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, ease_d) == 84);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, cycle_mode) == 88);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, clock) == 89);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, update_phase) == 90);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, conflict) == 91);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, clock_name) == 92);
+    assert!(core::mem::offset_of!(FfiTweenStartFfi, clock_name_len) == 156);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -37,6 +65,12 @@ pub struct FfiTweenIdFfi {
     pub index: u32,
     pub generation: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenIdFfi>() == 16);
+    assert!(core::mem::offset_of!(FfiTweenIdFfi, session) == 0);
+    assert!(core::mem::offset_of!(FfiTweenIdFfi, index) == 8);
+    assert!(core::mem::offset_of!(FfiTweenIdFfi, generation) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -54,6 +88,21 @@ pub struct FfiTweenSnapshotFfi {
     pub outcome: u8,
     pub is_reversing: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenSnapshotFfi>() == 72);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, elapsed) == 0);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, duration) == 8);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, progress) == 16);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, cycle_progress) == 24);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, time_scale) == 32);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, completed_cycles) == 40);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, session) == 48);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, index) == 56);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, generation) == 60);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, state) == 64);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, outcome) == 65);
+    assert!(core::mem::offset_of!(FfiTweenSnapshotFfi, is_reversing) == 66);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,6 +112,13 @@ pub struct FfiTweenDispatchReportFfi {
     pub failure_count: u32,
     pub failures: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenDispatchReportFfi>() == 24);
+    assert!(core::mem::offset_of!(FfiTweenDispatchReportFfi, invoked) == 0);
+    assert!(core::mem::offset_of!(FfiTweenDispatchReportFfi, released) == 4);
+    assert!(core::mem::offset_of!(FfiTweenDispatchReportFfi, failure_count) == 8);
+    assert!(core::mem::offset_of!(FfiTweenDispatchReportFfi, failures) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -73,6 +129,11 @@ pub struct FfiTweenCallbackFailureFfi {
     pub message: *const u8,
     pub message_length: u32,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiTweenCallbackFailureFfi, session) == 0);
+    assert!(core::mem::offset_of!(FfiTweenCallbackFailureFfi, index) == 8);
+    assert!(core::mem::offset_of!(FfiTweenCallbackFailureFfi, generation) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -83,6 +144,14 @@ pub struct FfiTweenCapacityFfi {
     pub callbacks: u32,
     pub pending_notifications: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenCapacityFfi>() == 20);
+    assert!(core::mem::offset_of!(FfiTweenCapacityFfi, tweens) == 0);
+    assert!(core::mem::offset_of!(FfiTweenCapacityFfi, sequences) == 4);
+    assert!(core::mem::offset_of!(FfiTweenCapacityFfi, timeline_nodes) == 8);
+    assert!(core::mem::offset_of!(FfiTweenCapacityFfi, callbacks) == 12);
+    assert!(core::mem::offset_of!(FfiTweenCapacityFfi, pending_notifications) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -92,6 +161,13 @@ pub struct FfiTweenStatisticsFfi {
     pub reserved_callbacks: u32,
     pub pending_notifications: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenStatisticsFfi>() == 16);
+    assert!(core::mem::offset_of!(FfiTweenStatisticsFfi, live_tweens) == 0);
+    assert!(core::mem::offset_of!(FfiTweenStatisticsFfi, live_sequences) == 4);
+    assert!(core::mem::offset_of!(FfiTweenStatisticsFfi, reserved_callbacks) == 8);
+    assert!(core::mem::offset_of!(FfiTweenStatisticsFfi, pending_notifications) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -121,3 +197,12 @@ pub struct FfiTweenAdvanceDiagnosticFfi {
     pub consecutive_rejections: u64,
     pub discarded_time: f64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTweenAdvanceDiagnosticFfi>() == 24);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, clock) == 0);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, phase) == 1);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, has_error) == 2);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, last_error) == 3);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, consecutive_rejections) == 8);
+    assert!(core::mem::offset_of!(FfiTweenAdvanceDiagnosticFfi, discarded_time) == 16);
+};

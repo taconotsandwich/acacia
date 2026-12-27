@@ -1,5 +1,9 @@
 use super::{callbacks, ffi_rust_type, rust_ffi_name};
-use crate::{loader::ApiModel, schema::TypeKind, type_size::to_screaming_snake_case};
+use crate::{
+    loader::ApiModel,
+    schema::{FieldDesc, TypeDef, TypeKind},
+    type_size::{FieldSize, compute_struct_size, field_alignment, field_size, to_screaming_snake_case},
+};
 use callbacks::contains_callback;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -86,6 +90,7 @@ fn emit_types(model: &ApiModel, owner: &str, module: &str) -> String {
         }
         match ty.kind {
             TypeKind::Struct => {
+                let ffi_name = rust_ffi_name(&ty.name);
                 writeln!(out, "#[repr(C)]").unwrap();
                 let equality = if contains_callback(&ty.name, &model.types, &mut Vec::new()) {
                     ""
@@ -93,12 +98,13 @@ fn emit_types(model: &ApiModel, owner: &str, module: &str) -> String {
                     ", PartialEq"
                 };
                 writeln!(out, "#[derive(Clone, Copy, Debug{equality})]").unwrap();
-                writeln!(out, "pub struct {} {{", rust_ffi_name(&ty.name)).unwrap();
+                writeln!(out, "pub struct {ffi_name} {{").unwrap();
                 for field in &ty.fields {
                     let rust_type = ffi_rust_type(&field.ty, &model.types);
                     writeln!(out, "    pub {}: {},", field.name, rust_type).unwrap();
                 }
                 writeln!(out, "}}").unwrap();
+                emit_struct_layout_assertions(&ffi_name, &ty.fields, &model.types, &mut out);
                 out.push('\n');
             }
             TypeKind::Enum => {
@@ -121,4 +127,45 @@ fn emit_types(model: &ApiModel, owner: &str, module: &str) -> String {
 
     out.pop();
     out
+}
+
+fn emit_struct_layout_assertions(ffi_name: &str, fields: &[FieldDesc], all_types: &[TypeDef], out: &mut String) {
+    let mut lines = Vec::new();
+    if let FieldSize::Fixed(size) = compute_struct_size(fields, all_types) {
+        lines.push(format_assertion_line(&format!(
+            "core::mem::size_of::<{ffi_name}>() == {size}"
+        )));
+    }
+    let mut offset = 0usize;
+    for field in fields {
+        let size = match field_size(&field.ty, all_types) {
+            FieldSize::Fixed(n) => n,
+            FieldSize::PlatformDependent => break,
+        };
+        let align = field_alignment(&field.ty, all_types);
+        if align > 1 {
+            offset = offset.div_ceil(align) * align;
+        }
+        let name = &field.name;
+        lines.push(format_assertion_line(&format!(
+            "core::mem::offset_of!({ffi_name}, {name}) == {offset}"
+        )));
+        offset += size;
+    }
+    if !lines.is_empty() {
+        out.push_str("const _: () = {\n");
+        for line in lines {
+            out.push_str(&line);
+        }
+        out.push_str("};\n");
+    }
+}
+
+fn format_assertion_line(expr: &str) -> String {
+    let single = format!("    assert!({expr});\n");
+    if single.trim_end_matches('\n').chars().count() <= 120 {
+        single
+    } else {
+        format!("    assert!(\n        {expr}\n    );\n")
+    }
 }

@@ -6,6 +6,11 @@ pub struct FfiAabb3D {
     pub min: Vec3,
     pub max: Vec3,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAabb3D>() == 24);
+    assert!(core::mem::offset_of!(FfiAabb3D, min) == 0);
+    assert!(core::mem::offset_of!(FfiAabb3D, max) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -13,6 +18,11 @@ pub struct FfiSpatialHandle {
     pub index: u32,
     pub generation: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiSpatialHandle>() == 8);
+    assert!(core::mem::offset_of!(FfiSpatialHandle, index) == 0);
+    assert!(core::mem::offset_of!(FfiSpatialHandle, generation) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -20,6 +30,11 @@ pub struct FfiBvhHandle {
     pub index: u32,
     pub generation: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBvhHandle>() == 8);
+    assert!(core::mem::offset_of!(FfiBvhHandle, index) == 0);
+    assert!(core::mem::offset_of!(FfiBvhHandle, generation) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +43,12 @@ pub struct FfiNearestResult3D {
     pub position: Vec3,
     pub distance_sq: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNearestResult3D>() == 24);
+    assert!(core::mem::offset_of!(FfiNearestResult3D, value) == 0);
+    assert!(core::mem::offset_of!(FfiNearestResult3D, position) == 8);
+    assert!(core::mem::offset_of!(FfiNearestResult3D, distance_sq) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -35,6 +56,11 @@ pub struct FfiRayHit {
     pub value: u64,
     pub distance: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRayHit>() == 16);
+    assert!(core::mem::offset_of!(FfiRayHit, value) == 0);
+    assert!(core::mem::offset_of!(FfiRayHit, distance) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,6 +68,11 @@ pub struct FfiPlane {
     pub normal: Vec3,
     pub d: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPlane>() == 16);
+    assert!(core::mem::offset_of!(FfiPlane, normal) == 0);
+    assert!(core::mem::offset_of!(FfiPlane, d) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -53,6 +84,15 @@ pub struct FfiFrustum {
     pub near: FfiPlane,
     pub far: FfiPlane,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiFrustum>() == 96);
+    assert!(core::mem::offset_of!(FfiFrustum, left) == 0);
+    assert!(core::mem::offset_of!(FfiFrustum, right) == 16);
+    assert!(core::mem::offset_of!(FfiFrustum, bottom) == 32);
+    assert!(core::mem::offset_of!(FfiFrustum, top) == 48);
+    assert!(core::mem::offset_of!(FfiFrustum, near) == 64);
+    assert!(core::mem::offset_of!(FfiFrustum, far) == 80);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -60,6 +100,11 @@ pub struct FfiRect {
     pub min: Vec2,
     pub max: Vec2,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRect>() == 16);
+    assert!(core::mem::offset_of!(FfiRect, min) == 0);
+    assert!(core::mem::offset_of!(FfiRect, max) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -68,3 +113,9 @@ pub struct FfiNearestResult2D {
     pub position: Vec2,
     pub distance_sq: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNearestResult2D>() == 24);
+    assert!(core::mem::offset_of!(FfiNearestResult2D, value) == 0);
+    assert!(core::mem::offset_of!(FfiNearestResult2D, position) == 8);
+    assert!(core::mem::offset_of!(FfiNearestResult2D, distance_sq) == 16);
+};

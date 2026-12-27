@@ -61,7 +61,7 @@ Package: none. Zone: dev.
    `LEGACY_OVER_CEILING` entry matches its function exactly to pay down;
    unused `UNRELATED_CRATES` entries fail the gate.
 2. `just check bindgen`, not the complexity gate, checks generated bindings
-   (`bindings/output`, `crates/acacia-scripting-core/src/generated`).
+   (`bindings/output`).
 3. A feature check may prune `Cargo.lock` (dropping dev-dependencies)
    but never change the version, source or checksum of an entry in it.
 4. Each lane keeps one source path: Cargo tracks external reads by absolute

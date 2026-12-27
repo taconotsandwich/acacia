@@ -5,6 +5,10 @@
 pub struct FfiPlaybackHandle {
     pub id: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPlaybackHandle>() == 8);
+    assert!(core::mem::offset_of!(FfiPlaybackHandle, id) == 0);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -12,6 +16,11 @@ pub struct FfiPlaybackStatus {
     pub result: u8,
     pub contribution: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPlaybackStatus>() == 2);
+    assert!(core::mem::offset_of!(FfiPlaybackStatus, result) == 0);
+    assert!(core::mem::offset_of!(FfiPlaybackStatus, contribution) == 1);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -75,6 +84,11 @@ pub struct FfiNavMeshBakeSettings2DFfi {
     pub max_verts_per_poly: u8,
     pub pad: [u8; 3],
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshBakeSettings2DFfi>() == 4);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, max_verts_per_poly) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettings2DFfi, pad) == 1);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -85,6 +99,14 @@ pub struct FfiNavMeshHitFfi {
     pub polygon_index: u32,
     pub area: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshHitFfi>() == 36);
+    assert!(core::mem::offset_of!(FfiNavMeshHitFfi, position) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshHitFfi, normal) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshHitFfi, distance) == 24);
+    assert!(core::mem::offset_of!(FfiNavMeshHitFfi, polygon_index) == 28);
+    assert!(core::mem::offset_of!(FfiNavMeshHitFfi, area) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,6 +120,17 @@ pub struct FfiOffMeshLinkDataFfi {
     pub width: f32,
     pub tag_len: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiOffMeshLinkDataFfi>() == 36);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, start) == 0);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, end) == 12);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, bidirectional) == 24);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, area) == 25);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, _pad0) == 26);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, _pad1) == 27);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, width) == 28);
+    assert!(core::mem::offset_of!(FfiOffMeshLinkDataFfi, tag_len) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -108,6 +141,14 @@ pub struct FfiNavMeshHit2DFfi {
     pub polygon_index: u32,
     pub area: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshHit2DFfi>() == 28);
+    assert!(core::mem::offset_of!(FfiNavMeshHit2DFfi, position) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshHit2DFfi, normal) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshHit2DFfi, distance) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshHit2DFfi, polygon_index) == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshHit2DFfi, area) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -115,6 +156,11 @@ pub struct FfiTileCoordFfi {
     pub x: i32,
     pub z: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTileCoordFfi>() == 8);
+    assert!(core::mem::offset_of!(FfiTileCoordFfi, x) == 0);
+    assert!(core::mem::offset_of!(FfiTileCoordFfi, z) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -136,6 +182,25 @@ pub struct FfiNavMeshBakeSettingsFfi {
     pub _pad4: u8,
     pub _pad5: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshBakeSettingsFfi>() == 40);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_size) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, cell_height) == 4);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, min_region_area) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, merge_region_area) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, max_edge_length) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, max_simplification_error) == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, max_verts_per_poly) == 24);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad0) == 25);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad1) == 26);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad2) == 27);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, detail_sample_distance) == 28);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, detail_sample_max_error) == 32);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, two_sided_surfaces) == 36);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad3) == 37);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad4) == 38);
+    assert!(core::mem::offset_of!(FfiNavMeshBakeSettingsFfi, _pad5) == 39);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -148,6 +213,16 @@ pub struct FfiNavMeshStats3DFfi {
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshStats3DFfi>() == 48);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, estimated_bytes) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, vertex_count) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, polygon_count) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, off_mesh_link_count) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, _padding) == 20);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, bounds_min) == 24);
+    assert!(core::mem::offset_of!(FfiNavMeshStats3DFfi, bounds_max) == 36);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -158,6 +233,14 @@ pub struct FfiNavMeshStats2DFfi {
     pub bounds_min: Vec2,
     pub bounds_max: Vec2,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNavMeshStats2DFfi>() == 32);
+    assert!(core::mem::offset_of!(FfiNavMeshStats2DFfi, estimated_bytes) == 0);
+    assert!(core::mem::offset_of!(FfiNavMeshStats2DFfi, vertex_count) == 8);
+    assert!(core::mem::offset_of!(FfiNavMeshStats2DFfi, polygon_count) == 12);
+    assert!(core::mem::offset_of!(FfiNavMeshStats2DFfi, bounds_min) == 16);
+    assert!(core::mem::offset_of!(FfiNavMeshStats2DFfi, bounds_max) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -172,6 +255,18 @@ pub struct FfiParticleSystem {
     pub auto_play: u8,
     pub finished_action: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiParticleSystem>() == 40);
+    assert!(core::mem::offset_of!(FfiParticleSystem, effect) == 0);
+    assert!(core::mem::offset_of!(FfiParticleSystem, seed) == 16);
+    assert!(core::mem::offset_of!(FfiParticleSystem, max_particles) == 24);
+    assert!(core::mem::offset_of!(FfiParticleSystem, sort_order) == 28);
+    assert!(core::mem::offset_of!(FfiParticleSystem, sort_layer) == 30);
+    assert!(core::mem::offset_of!(FfiParticleSystem, simulation_speed) == 32);
+    assert!(core::mem::offset_of!(FfiParticleSystem, seed_mode) == 36);
+    assert!(core::mem::offset_of!(FfiParticleSystem, auto_play) == 37);
+    assert!(core::mem::offset_of!(FfiParticleSystem, finished_action) == 38);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -184,6 +279,16 @@ pub struct FfiParticleSystemStatus {
     pub emitting: u8,
     pub alive: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiParticleSystemStatus>() == 20);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, particle_count) == 0);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, pending_emit) == 4);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, sub_emitter_particle_count) == 8);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, playback_time) == 12);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, state) == 16);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, emitting) == 17);
+    assert!(core::mem::offset_of!(FfiParticleSystemStatus, alive) == 18);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -198,6 +303,18 @@ pub struct FfiParticleEmitParams {
     pub size: f32,
     pub flags: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiParticleEmitParams>() == 96);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, position) == 0);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, velocity) == 12);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, angular_velocity) == 24);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, color) == 36);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, rotation) == 52);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, custom_data) == 68);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, lifetime) == 84);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, size) == 88);
+    assert!(core::mem::offset_of!(FfiParticleEmitParams, flags) == 92);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -212,6 +329,18 @@ pub struct FfiParticle {
     pub lifetime: f32,
     pub size: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiParticle>() == 96);
+    assert!(core::mem::offset_of!(FfiParticle, position) == 0);
+    assert!(core::mem::offset_of!(FfiParticle, velocity) == 12);
+    assert!(core::mem::offset_of!(FfiParticle, angular_velocity) == 24);
+    assert!(core::mem::offset_of!(FfiParticle, color) == 36);
+    assert!(core::mem::offset_of!(FfiParticle, rotation) == 52);
+    assert!(core::mem::offset_of!(FfiParticle, custom_data) == 68);
+    assert!(core::mem::offset_of!(FfiParticle, age) == 84);
+    assert!(core::mem::offset_of!(FfiParticle, lifetime) == 88);
+    assert!(core::mem::offset_of!(FfiParticle, size) == 92);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -223,6 +352,15 @@ pub struct FfiParticleParameterValue {
     pub int_value: i32,
     pub kind: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiParticleParameterValue>() == 24);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, x) == 0);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, y) == 4);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, z) == 8);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, w) == 12);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, int_value) == 16);
+    assert!(core::mem::offset_of!(FfiParticleParameterValue, kind) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -243,6 +381,13 @@ pub struct FfiTextureRef {
     pub handle: u64,
     pub asset_id: [u8; 16],
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiTextureRef>() == 32);
+    assert!(core::mem::offset_of!(FfiTextureRef, kind) == 0);
+    assert!(core::mem::offset_of!(FfiTextureRef, _pad) == 1);
+    assert!(core::mem::offset_of!(FfiTextureRef, handle) == 8);
+    assert!(core::mem::offset_of!(FfiTextureRef, asset_id) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -252,6 +397,13 @@ pub struct FfiClockState {
     pub delta_secs: f32,
     pub paused: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiClockState>() == 24);
+    assert!(core::mem::offset_of!(FfiClockState, elapsed_secs) == 0);
+    assert!(core::mem::offset_of!(FfiClockState, scale) == 8);
+    assert!(core::mem::offset_of!(FfiClockState, delta_secs) == 12);
+    assert!(core::mem::offset_of!(FfiClockState, paused) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -292,6 +444,14 @@ pub struct FfiNodeSpawnOptions {
     pub pose_2d: FfiTransform2D,
     pub pose_3d: FfiTransform3D,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiNodeSpawnOptions>() == 72);
+    assert!(core::mem::offset_of!(FfiNodeSpawnOptions, parent) == 0);
+    assert!(core::mem::offset_of!(FfiNodeSpawnOptions, placement) == 8);
+    assert!(core::mem::offset_of!(FfiNodeSpawnOptions, keep_world_pose) == 9);
+    assert!(core::mem::offset_of!(FfiNodeSpawnOptions, pose_2d) == 12);
+    assert!(core::mem::offset_of!(FfiNodeSpawnOptions, pose_3d) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -323,6 +483,23 @@ pub struct FfiZone2D {
     pub _pad1: u8,
     pub _pad2: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZone2D>() == 64);
+    assert!(core::mem::offset_of!(FfiZone2D, profile) == 0);
+    assert!(core::mem::offset_of!(FfiZone2D, revision) == 16);
+    assert!(core::mem::offset_of!(FfiZone2D, size) == 24);
+    assert!(core::mem::offset_of!(FfiZone2D, radius) == 32);
+    assert!(core::mem::offset_of!(FfiZone2D, half_height) == 36);
+    assert!(core::mem::offset_of!(FfiZone2D, point_count) == 40);
+    assert!(core::mem::offset_of!(FfiZone2D, priority) == 44);
+    assert!(core::mem::offset_of!(FfiZone2D, blend_distance) == 48);
+    assert!(core::mem::offset_of!(FfiZone2D, weight) == 52);
+    assert!(core::mem::offset_of!(FfiZone2D, layers) == 56);
+    assert!(core::mem::offset_of!(FfiZone2D, shape) == 60);
+    assert!(core::mem::offset_of!(FfiZone2D, _pad0) == 61);
+    assert!(core::mem::offset_of!(FfiZone2D, _pad1) == 62);
+    assert!(core::mem::offset_of!(FfiZone2D, _pad2) == 63);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -356,6 +533,24 @@ pub struct FfiZone3D {
     pub _pad2: u8,
     pub _pad_tail: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZone3D>() == 72);
+    assert!(core::mem::offset_of!(FfiZone3D, profile) == 0);
+    assert!(core::mem::offset_of!(FfiZone3D, revision) == 16);
+    assert!(core::mem::offset_of!(FfiZone3D, size) == 24);
+    assert!(core::mem::offset_of!(FfiZone3D, radius) == 36);
+    assert!(core::mem::offset_of!(FfiZone3D, half_height) == 40);
+    assert!(core::mem::offset_of!(FfiZone3D, point_count) == 44);
+    assert!(core::mem::offset_of!(FfiZone3D, priority) == 48);
+    assert!(core::mem::offset_of!(FfiZone3D, blend_distance) == 52);
+    assert!(core::mem::offset_of!(FfiZone3D, weight) == 56);
+    assert!(core::mem::offset_of!(FfiZone3D, layers) == 60);
+    assert!(core::mem::offset_of!(FfiZone3D, shape) == 64);
+    assert!(core::mem::offset_of!(FfiZone3D, _pad0) == 65);
+    assert!(core::mem::offset_of!(FfiZone3D, _pad1) == 66);
+    assert!(core::mem::offset_of!(FfiZone3D, _pad2) == 67);
+    assert!(core::mem::offset_of!(FfiZone3D, _pad_tail) == 68);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -367,6 +562,15 @@ pub struct FfiZoneProjection2D {
     pub _pad1: u8,
     pub _pad2: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneProjection2D>() == 16);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, point) == 0);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, distance) == 8);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, inside) == 12);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, _pad0) == 13);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, _pad1) == 14);
+    assert!(core::mem::offset_of!(FfiZoneProjection2D, _pad2) == 15);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -374,6 +578,11 @@ pub struct FfiZoneBounds2D {
     pub min: Vec2,
     pub max: Vec2,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneBounds2D>() == 16);
+    assert!(core::mem::offset_of!(FfiZoneBounds2D, min) == 0);
+    assert!(core::mem::offset_of!(FfiZoneBounds2D, max) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -385,6 +594,15 @@ pub struct FfiZoneProjection3D {
     pub _pad1: u8,
     pub _pad2: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneProjection3D>() == 20);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, point) == 0);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, distance) == 12);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, inside) == 16);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, _pad0) == 17);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, _pad1) == 18);
+    assert!(core::mem::offset_of!(FfiZoneProjection3D, _pad2) == 19);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -392,6 +610,11 @@ pub struct FfiZoneBounds3D {
     pub min: Vec3,
     pub max: Vec3,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneBounds3D>() == 24);
+    assert!(core::mem::offset_of!(FfiZoneBounds3D, min) == 0);
+    assert!(core::mem::offset_of!(FfiZoneBounds3D, max) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -400,6 +623,12 @@ pub struct FfiZoneSnapshotInfo {
     pub zone_count: u32,
     pub _pad0: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneSnapshotInfo>() == 16);
+    assert!(core::mem::offset_of!(FfiZoneSnapshotInfo, revision) == 0);
+    assert!(core::mem::offset_of!(FfiZoneSnapshotInfo, zone_count) == 8);
+    assert!(core::mem::offset_of!(FfiZoneSnapshotInfo, _pad0) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -409,6 +638,13 @@ pub struct FfiZoneQuery2DInfo {
     pub layers: u32,
     pub _pad0: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneQuery2DInfo>() == 24);
+    assert!(core::mem::offset_of!(FfiZoneQuery2DInfo, snapshot_revision) == 0);
+    assert!(core::mem::offset_of!(FfiZoneQuery2DInfo, point) == 8);
+    assert!(core::mem::offset_of!(FfiZoneQuery2DInfo, layers) == 16);
+    assert!(core::mem::offset_of!(FfiZoneQuery2DInfo, _pad0) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -417,6 +653,12 @@ pub struct FfiZoneQuery3DInfo {
     pub point: Vec3,
     pub layers: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneQuery3DInfo>() == 24);
+    assert!(core::mem::offset_of!(FfiZoneQuery3DInfo, snapshot_revision) == 0);
+    assert!(core::mem::offset_of!(FfiZoneQuery3DInfo, point) == 8);
+    assert!(core::mem::offset_of!(FfiZoneQuery3DInfo, layers) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -434,6 +676,21 @@ pub struct FfiZoneContributionHeader {
     pub _pad2: u8,
     pub _pad3: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneContributionHeader>() == 56);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, source) == 0);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, profile_id) == 8);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, resolved_weight) == 24);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, factor) == 32);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, priority) == 36);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, block_offset) == 40);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, block_len) == 44);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, is_global) == 48);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, _pad0) == 49);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, _pad1) == 50);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, _pad2) == 51);
+    assert!(core::mem::offset_of!(FfiZoneContributionHeader, _pad3) == 52);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -448,3 +705,15 @@ pub struct FfiZoneHit {
     pub _pad2: u8,
     pub _pad3: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiZoneHit>() == 40);
+    assert!(core::mem::offset_of!(FfiZoneHit, source) == 0);
+    assert!(core::mem::offset_of!(FfiZoneHit, profile_id) == 8);
+    assert!(core::mem::offset_of!(FfiZoneHit, factor) == 24);
+    assert!(core::mem::offset_of!(FfiZoneHit, priority) == 28);
+    assert!(core::mem::offset_of!(FfiZoneHit, is_global) == 32);
+    assert!(core::mem::offset_of!(FfiZoneHit, _pad0) == 33);
+    assert!(core::mem::offset_of!(FfiZoneHit, _pad1) == 34);
+    assert!(core::mem::offset_of!(FfiZoneHit, _pad2) == 35);
+    assert!(core::mem::offset_of!(FfiZoneHit, _pad3) == 36);
+};

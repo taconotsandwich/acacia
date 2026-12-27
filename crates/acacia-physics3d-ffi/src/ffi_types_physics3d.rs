@@ -14,6 +14,19 @@ pub struct FfiColliderProps3D {
     pub friction_combine: u8,
     pub restitution_combine: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiColliderProps3D>() == 40);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, collision_membership) == 0);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, collision_mask) == 4);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, offset) == 8);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, friction) == 20);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, restitution) == 24);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, density) == 28);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, contact_skin) == 32);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, is_trigger) == 36);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, friction_combine) == 37);
+    assert!(core::mem::offset_of!(FfiColliderProps3D, restitution_combine) == 38);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,6 +57,19 @@ pub struct FfiColliderShape3D {
     pub rows: i32,
     pub cols: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiColliderShape3D>() == 44);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, kind) == 0);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, pad0) == 1);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, pad1) == 2);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, pad2) == 3);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, radius) == 4);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, half_height) == 8);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, half_extents) == 12);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, scale) == 24);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, rows) == 36);
+    assert!(core::mem::offset_of!(FfiColliderShape3D, cols) == 40);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +115,36 @@ pub struct FfiJoint3D {
     pub enable_collision: u8,
     pub broken: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiJoint3D>() == 120);
+    assert!(core::mem::offset_of!(FfiJoint3D, body_a) == 0);
+    assert!(core::mem::offset_of!(FfiJoint3D, body_b) == 8);
+    assert!(core::mem::offset_of!(FfiJoint3D, anchor_a) == 16);
+    assert!(core::mem::offset_of!(FfiJoint3D, anchor_b) == 28);
+    assert!(core::mem::offset_of!(FfiJoint3D, axis) == 40);
+    assert!(core::mem::offset_of!(FfiJoint3D, min_limit) == 52);
+    assert!(core::mem::offset_of!(FfiJoint3D, max_limit) == 56);
+    assert!(core::mem::offset_of!(FfiJoint3D, twist_min) == 60);
+    assert!(core::mem::offset_of!(FfiJoint3D, twist_max) == 64);
+    assert!(core::mem::offset_of!(FfiJoint3D, motor_target_velocity) == 68);
+    assert!(core::mem::offset_of!(FfiJoint3D, motor_target_position) == 72);
+    assert!(core::mem::offset_of!(FfiJoint3D, motor_stiffness) == 76);
+    assert!(core::mem::offset_of!(FfiJoint3D, motor_damping) == 80);
+    assert!(core::mem::offset_of!(FfiJoint3D, motor_max_force) == 84);
+    assert!(core::mem::offset_of!(FfiJoint3D, rest_length) == 88);
+    assert!(core::mem::offset_of!(FfiJoint3D, stiffness) == 92);
+    assert!(core::mem::offset_of!(FfiJoint3D, damping) == 96);
+    assert!(core::mem::offset_of!(FfiJoint3D, break_force) == 100);
+    assert!(core::mem::offset_of!(FfiJoint3D, break_torque) == 104);
+    assert!(core::mem::offset_of!(FfiJoint3D, kind) == 108);
+    assert!(core::mem::offset_of!(FfiJoint3D, has_limits) == 109);
+    assert!(core::mem::offset_of!(FfiJoint3D, has_twist_limits) == 110);
+    assert!(core::mem::offset_of!(FfiJoint3D, has_motor) == 111);
+    assert!(core::mem::offset_of!(FfiJoint3D, has_break_force) == 112);
+    assert!(core::mem::offset_of!(FfiJoint3D, has_break_torque) == 113);
+    assert!(core::mem::offset_of!(FfiJoint3D, enable_collision) == 114);
+    assert!(core::mem::offset_of!(FfiJoint3D, broken) == 115);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -100,6 +156,15 @@ pub struct FfiPhysicsQueryFfi {
     pub reserved: u8,
     pub ignore_entity: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPhysicsQueryFfi>() == 16);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, layer_mask) == 0);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, trigger_mode) == 4);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, hit_backfaces) == 5);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, has_ignore) == 6);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, reserved) == 7);
+    assert!(core::mem::offset_of!(FfiPhysicsQueryFfi, ignore_entity) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -109,6 +174,13 @@ pub struct FfiRaycastHitFfi {
     pub distance: f32,
     pub entity: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRaycastHitFfi>() == 40);
+    assert!(core::mem::offset_of!(FfiRaycastHitFfi, point) == 0);
+    assert!(core::mem::offset_of!(FfiRaycastHitFfi, normal) == 12);
+    assert!(core::mem::offset_of!(FfiRaycastHitFfi, distance) == 24);
+    assert!(core::mem::offset_of!(FfiRaycastHitFfi, entity) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -117,6 +189,12 @@ pub struct FfiBVec3 {
     pub y: u8,
     pub z: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBVec3>() == 3);
+    assert!(core::mem::offset_of!(FfiBVec3, x) == 0);
+    assert!(core::mem::offset_of!(FfiBVec3, y) == 1);
+    assert!(core::mem::offset_of!(FfiBVec3, z) == 2);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,3 +209,15 @@ pub struct FfiRigidbody3D {
     pub ccd_enabled: u8,
     pub has_mass_override: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRigidbody3D>() == 28);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, gravity_scale) == 0);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, linear_damping) == 4);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, angular_damping) == 8);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, mass_override) == 12);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, freeze_rotation) == 16);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, freeze_position) == 19);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, body_type) == 22);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, ccd_enabled) == 23);
+    assert!(core::mem::offset_of!(FfiRigidbody3D, has_mass_override) == 24);
+};

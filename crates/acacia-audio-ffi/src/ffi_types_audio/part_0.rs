@@ -9,6 +9,14 @@ pub struct FfiAudioSampleMemory {
     pub peak_bytes: u64,
     pub rejected_allocations: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioSampleMemory>() == 40);
+    assert!(core::mem::offset_of!(FfiAudioSampleMemory, limit_bytes) == 0);
+    assert!(core::mem::offset_of!(FfiAudioSampleMemory, pcm_bytes) == 8);
+    assert!(core::mem::offset_of!(FfiAudioSampleMemory, encoded_bytes) == 16);
+    assert!(core::mem::offset_of!(FfiAudioSampleMemory, peak_bytes) == 24);
+    assert!(core::mem::offset_of!(FfiAudioSampleMemory, rejected_allocations) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -19,6 +27,14 @@ pub struct FfiAudioBankInfo {
     pub pinned: u8,
     pub unloading: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioBankInfo>() == 24);
+    assert!(core::mem::offset_of!(FfiAudioBankInfo, id) == 0);
+    assert!(core::mem::offset_of!(FfiAudioBankInfo, asset_count) == 8);
+    assert!(core::mem::offset_of!(FfiAudioBankInfo, residency_leases) == 12);
+    assert!(core::mem::offset_of!(FfiAudioBankInfo, pinned) == 16);
+    assert!(core::mem::offset_of!(FfiAudioBankInfo, unloading) == 17);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +44,13 @@ pub struct FfiAudioMemoryUsage {
     pub peak_bytes: u64,
     pub rejected_allocations: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioMemoryUsage>() == 32);
+    assert!(core::mem::offset_of!(FfiAudioMemoryUsage, limit_bytes) == 0);
+    assert!(core::mem::offset_of!(FfiAudioMemoryUsage, reserved_bytes) == 8);
+    assert!(core::mem::offset_of!(FfiAudioMemoryUsage, peak_bytes) == 16);
+    assert!(core::mem::offset_of!(FfiAudioMemoryUsage, rejected_allocations) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -39,6 +62,15 @@ pub struct FfiAudioGeometryOcclusionOptions {
     pub dimension: u8,
     pub include_triggers: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioGeometryOcclusionOptions>() == 20);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, occlusion) == 0);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, obstruction) == 4);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, query_interval_seconds) == 8);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, layer_mask) == 12);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, dimension) == 16);
+    assert!(core::mem::offset_of!(FfiAudioGeometryOcclusionOptions, include_triggers) == 17);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -47,6 +79,12 @@ pub struct FfiAudioCue {
     pub id: u32,
     pub reserved: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioCue>() == 16);
+    assert!(core::mem::offset_of!(FfiAudioCue, frame) == 0);
+    assert!(core::mem::offset_of!(FfiAudioCue, id) == 8);
+    assert!(core::mem::offset_of!(FfiAudioCue, reserved) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -58,6 +96,15 @@ pub struct FfiAudioSampleLoop {
     pub fraction: u32,
     pub play_count: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioSampleLoop>() == 32);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, start) == 0);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, end) == 8);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, id) == 16);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, kind) == 20);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, fraction) == 24);
+    assert!(core::mem::offset_of!(FfiAudioSampleLoop, play_count) == 28);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -71,6 +118,17 @@ pub struct FfiAudioBusCpuCost {
     pub inclusive_window: u64,
     pub inclusive_measurements: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioBusCpuCost>() == 64);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, exclusive_avg_micros) == 0);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, exclusive_max_micros) == 8);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, inclusive_avg_micros) == 16);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, inclusive_max_micros) == 24);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, exclusive_window) == 32);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, exclusive_measurements) == 40);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, inclusive_window) == 48);
+    assert!(core::mem::offset_of!(FfiAudioBusCpuCost, inclusive_measurements) == 56);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -81,6 +139,14 @@ pub struct FfiAudioStreamBufferOptions {
     pub refill_percent: u32,
     pub prebuffer_percent: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioStreamBufferOptions>() == 20);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferOptions, ring_ms) == 0);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferOptions, decode_frames) == 4);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferOptions, read_chunk_bytes) == 8);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferOptions, refill_percent) == 12);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferOptions, prebuffer_percent) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -93,6 +159,16 @@ pub struct FfiAudioStreamBufferStatus {
     pub refill_count: u64,
     pub decoded_frames: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioStreamBufferStatus>() == 48);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, active_decoders) == 0);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, pending_decoders) == 4);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, buffered_frames) == 8);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, capacity_frames) == 16);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, requested_capacity_frames) == 24);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, refill_count) == 32);
+    assert!(core::mem::offset_of!(FfiAudioStreamBufferStatus, decoded_frames) == 40);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -114,6 +190,25 @@ pub struct FfiAudioGranularOptions {
     pub envelope: u8,
     pub looping: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioGranularOptions>() == 56);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, grains_per_second) == 0);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, grain_seconds) == 4);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, duration_spread) == 8);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, position_spread_seconds) == 12);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, grain_pitch) == 16);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, pitch_spread_semitones) == 20);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, pan) == 24);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, pan_spread) == 28);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, volume) == 32);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, volume_spread) == 36);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, probability) == 40);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, playback_rate) == 44);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, seed) == 48);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, max_grains) == 52);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, envelope) == 54);
+    assert!(core::mem::offset_of!(FfiAudioGranularOptions, looping) == 55);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -123,6 +218,13 @@ pub struct FfiAudioGranularStatus {
     pub active_grains: u32,
     pub reserved: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioGranularStatus>() == 24);
+    assert!(core::mem::offset_of!(FfiAudioGranularStatus, playhead_seconds) == 0);
+    assert!(core::mem::offset_of!(FfiAudioGranularStatus, dropped_grains) == 8);
+    assert!(core::mem::offset_of!(FfiAudioGranularStatus, active_grains) == 16);
+    assert!(core::mem::offset_of!(FfiAudioGranularStatus, reserved) == 20);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -131,6 +233,12 @@ pub struct FfiAudioOscillatorOptions {
     pub noise_seed: u32,
     pub waveform: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioOscillatorOptions>() == 16);
+    assert!(core::mem::offset_of!(FfiAudioOscillatorOptions, frequency) == 0);
+    assert!(core::mem::offset_of!(FfiAudioOscillatorOptions, noise_seed) == 8);
+    assert!(core::mem::offset_of!(FfiAudioOscillatorOptions, waveform) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -160,6 +268,17 @@ pub struct FfiAudioPcmStreamOptions {
     pub priority: u8,
     pub fade_shape: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioPcmStreamOptions>() == 24);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, sample_rate) == 0);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, latency_ms) == 4);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, bus) == 8);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, volume) == 12);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, fade_in_seconds) == 16);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, channels) == 20);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, priority) == 22);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamOptions, fade_shape) == 23);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -175,6 +294,19 @@ pub struct FfiAudioPcmStreamStatus {
     pub channels: u16,
     pub flags: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioPcmStreamStatus>() == 64);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, capacity_frames) == 0);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, buffered_frames) == 8);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, writable_frames) == 16);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, underrun_frames) == 24);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, generation) == 32);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, cursor_generation) == 40);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, consumed_frames) == 48);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, sample_rate) == 56);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, channels) == 60);
+    assert!(core::mem::offset_of!(FfiAudioPcmStreamStatus, flags) == 62);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -183,6 +315,12 @@ pub struct FfiAudioAutomationPoint {
     pub value: f32,
     pub shape: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioAutomationPoint>() == 16);
+    assert!(core::mem::offset_of!(FfiAudioAutomationPoint, dsp_sample) == 0);
+    assert!(core::mem::offset_of!(FfiAudioAutomationPoint, value) == 8);
+    assert!(core::mem::offset_of!(FfiAudioAutomationPoint, shape) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,6 +333,16 @@ pub struct FfiAudioAutomationTarget {
     pub kind: u8,
     pub tap: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioAutomationTarget>() == 32);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, generation) == 0);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, owner) == 8);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, destination) == 12);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, slot) == 16);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, index) == 20);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, kind) == 24);
+    assert!(core::mem::offset_of!(FfiAudioAutomationTarget, tap) == 25);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -202,6 +350,9 @@ pub struct FfiAudioEffectParameter {
     pub index: u32,
     pub value: FfiAudioEffectParameterValueView,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiAudioEffectParameter, index) == 0);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -225,6 +376,12 @@ pub struct FfiAudioVoiceSend {
     pub level: f32,
     pub pre_fader: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioVoiceSend>() == 12);
+    assert!(core::mem::offset_of!(FfiAudioVoiceSend, bus) == 0);
+    assert!(core::mem::offset_of!(FfiAudioVoiceSend, level) == 4);
+    assert!(core::mem::offset_of!(FfiAudioVoiceSend, pre_fader) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -245,6 +402,13 @@ pub struct FfiAudioEffectHandle {
     pub slot: u32,
     pub target_kind: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioEffectHandle>() == 24);
+    assert!(core::mem::offset_of!(FfiAudioEffectHandle, generation) == 0);
+    assert!(core::mem::offset_of!(FfiAudioEffectHandle, target_id) == 8);
+    assert!(core::mem::offset_of!(FfiAudioEffectHandle, slot) == 12);
+    assert!(core::mem::offset_of!(FfiAudioEffectHandle, target_kind) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -256,6 +420,15 @@ pub struct FfiAudioVoiceStatus {
     pub state: u8,
     pub sustaining: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioVoiceStatus>() == 40);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, dsp_sample) == 0);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, position_seconds) == 8);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, played_seconds) == 16);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, dropped_markers) == 24);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, state) == 32);
+    assert!(core::mem::offset_of!(FfiAudioVoiceStatus, sustaining) == 33);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -263,6 +436,11 @@ pub struct FfiAudioVoiceMarker {
     pub dsp_sample: u64,
     pub index: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioVoiceMarker>() == 16);
+    assert!(core::mem::offset_of!(FfiAudioVoiceMarker, dsp_sample) == 0);
+    assert!(core::mem::offset_of!(FfiAudioVoiceMarker, index) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -293,6 +471,34 @@ pub struct FfiAudioDiagnostics {
     pub stream_window: u64,
     pub stream_measurements: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioDiagnostics>() == 200);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, voices_rejected) == 0);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, scheduled_rejected) == 8);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, commands_dropped) == 16);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, callback_deadline_misses) == 24);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_avg_micros) == 32);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_max_micros) == 40);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, output_starvations) == 48);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, output_underrun_frames) == 56);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_starvations) == 64);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_underrun_frames) == 72);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, reclaim_overflow) == 80);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_avg_percent) == 88);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_max_percent) == 96);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_avg_micros) == 104);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_max_micros) == 112);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_processing_avg_micros) == 120);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_processing_max_micros) == 128);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_io_avg_micros) == 136);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_io_max_micros) == 144);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_io_calls) == 152);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_io_bytes) == 160);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_window) == 168);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, render_measurements) == 176);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_window) == 184);
+    assert!(core::mem::offset_of!(FfiAudioDiagnostics, stream_measurements) == 192);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -303,6 +509,14 @@ pub struct FfiAudioDeviceInfo {
     pub sample_rate: u32,
     pub backend: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioDeviceInfo>() == 12);
+    assert!(core::mem::offset_of!(FfiAudioDeviceInfo, kind) == 0);
+    assert!(core::mem::offset_of!(FfiAudioDeviceInfo, is_default) == 1);
+    assert!(core::mem::offset_of!(FfiAudioDeviceInfo, channels) == 2);
+    assert!(core::mem::offset_of!(FfiAudioDeviceInfo, sample_rate) == 4);
+    assert!(core::mem::offset_of!(FfiAudioDeviceInfo, backend) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -318,6 +532,19 @@ pub struct FfiAudioStreamBuffering {
     pub fragment_frames: u32,
     pub device_latency_nanos: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioStreamBuffering>() == 48);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, present) == 0);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, requested_frames) == 4);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, requested_latency_nanos) == 8);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, callback_frames) == 16);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, maximum_frames) == 20);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, target_frames) == 24);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, prebuffer_frames) == 28);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, minimum_request_frames) == 32);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, fragment_frames) == 36);
+    assert!(core::mem::offset_of!(FfiAudioStreamBuffering, device_latency_nanos) == 40);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -327,6 +554,13 @@ pub struct FfiAudioOutputFormat {
     pub backend: u8,
     pub buffering: FfiAudioStreamBuffering,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioOutputFormat>() == 56);
+    assert!(core::mem::offset_of!(FfiAudioOutputFormat, sample_rate) == 0);
+    assert!(core::mem::offset_of!(FfiAudioOutputFormat, channels) == 4);
+    assert!(core::mem::offset_of!(FfiAudioOutputFormat, backend) == 6);
+    assert!(core::mem::offset_of!(FfiAudioOutputFormat, buffering) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -339,6 +573,16 @@ pub struct FfiAudioInputFormat {
     pub channels: u16,
     pub buffering: FfiAudioStreamBuffering,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioInputFormat>() == 72);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, device_sample_rate) == 0);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, device_channels) == 4);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, capture_sample_rate) == 8);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, capture_channels) == 12);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, sample_rate) == 16);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, channels) == 20);
+    assert!(core::mem::offset_of!(FfiAudioInputFormat, buffering) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -347,6 +591,12 @@ pub struct FfiAudioInputPosition {
     pub consumed: u64,
     pub dsp_sample: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioInputPosition>() == 24);
+    assert!(core::mem::offset_of!(FfiAudioInputPosition, captured) == 0);
+    assert!(core::mem::offset_of!(FfiAudioInputPosition, consumed) == 8);
+    assert!(core::mem::offset_of!(FfiAudioInputPosition, dsp_sample) == 16);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -356,6 +606,13 @@ pub struct FfiAudioInputDiagnostics {
     pub monitor_overflow_frames: u64,
     pub monitor_underrun_frames: u64,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioInputDiagnostics>() == 32);
+    assert!(core::mem::offset_of!(FfiAudioInputDiagnostics, overflow_frames) == 0);
+    assert!(core::mem::offset_of!(FfiAudioInputDiagnostics, overflows) == 8);
+    assert!(core::mem::offset_of!(FfiAudioInputDiagnostics, monitor_overflow_frames) == 16);
+    assert!(core::mem::offset_of!(FfiAudioInputDiagnostics, monitor_underrun_frames) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -368,269 +625,13 @@ pub struct FfiAudioSpectrumSnapshot {
     pub first_bin: u32,
     pub centroid_hz: f32,
 }
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioConstantQSnapshot {
-    pub min_hz: f32,
-    pub bands_per_octave: u32,
-    pub sample_rate: u32,
-    pub window_size: u32,
-    pub dsp_sample: u64,
-    pub sequence: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioLoudnessSnapshot {
-    pub momentary_lufs: f32,
-    pub short_term_lufs: f32,
-    pub integrated_lufs: f32,
-    pub max_momentary_lufs: f32,
-    pub max_short_term_lufs: f32,
-    pub true_peak_dbtp: f32,
-    pub loudness_range_lu: f32,
-    pub percentile_10_lufs: f32,
-    pub percentile_95_lufs: f32,
-    pub sample_rate: u32,
-    pub dsp_sample: u64,
-    pub sequence: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioEnvelopeSnapshot {
-    pub level: f32,
-    pub sample_rate: u32,
-    pub dsp_sample: u64,
-    pub sequence: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioCaptureStatus {
-    pub frames: u64,
-    pub dropped_frames: u64,
-    pub finished: u8,
-    pub has_error: u8,
-    pub paused: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioSource {
-    pub bus_id: u32,
-    pub volume: f32,
-    pub playback_rate: f32,
-    pub pan: f32,
-    pub min_distance: f32,
-    pub max_distance: f32,
-    pub falloff_model: u8,
-    pub looping: u8,
-    pub is_playing: u8,
-    pub cone_enabled: u8,
-    pub cone_inner_angle: f32,
-    pub cone_outer_angle: f32,
-    pub cone_outer_gain: f32,
-    pub occlusion: f32,
-    pub obstruction: f32,
-    pub tempo: f32,
-    pub transpose_semitones: f32,
-    pub time_stretch_quality: u8,
-    pub listener_mask: u8,
-    pub listener_blend: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioBusInfo {
-    pub id: u32,
-    pub parent: u32,
-    pub vca: u32,
-    pub flags: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioBusMeter {
-    pub channels: u32,
-    pub peak: [f32; 64],
-    pub rms: [f32; 64],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioCpuCost {
-    pub avg_micros: u64,
-    pub max_micros: u64,
-    pub window: u64,
-    pub measurements: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioSidechain {
-    pub threshold_db: f32,
-    pub ratio: f32,
-    pub attack_seconds: f32,
-    pub release_seconds: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioListener {
-    pub position_x: f32,
-    pub position_y: f32,
-    pub position_z: f32,
-    pub forward_x: f32,
-    pub forward_y: f32,
-    pub forward_z: f32,
-    pub up_x: f32,
-    pub up_y: f32,
-    pub up_z: f32,
-    pub velocity_x: f32,
-    pub velocity_y: f32,
-    pub velocity_z: f32,
-    pub volume: f32,
-    pub weight: f32,
-    pub enabled: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioSpeakerLayout {
-    pub channels: u16,
-    pub speaker_count: u16,
-    pub speakers: [u8; 18],
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioMixMatrix {
-    pub input_channels: u16,
-    pub output_channels: u16,
-    pub gains: *const f32,
-    pub gain_count: u32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioCone {
-    pub inner_angle: f32,
-    pub outer_angle: f32,
-    pub outer_gain: f32,
-    pub forward_x: f32,
-    pub forward_y: f32,
-    pub forward_z: f32,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioQuantization {
-    pub kind: u8,
-    pub multiple: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioConcurrencyDiagnostics {
-    pub rejected: u64,
-    pub stolen: u64,
-    pub dropped_notices: u64,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioConcurrencySettings {
-    pub max_count: u32,
-    pub retrigger_seconds: f32,
-    pub steal_fade_seconds: f32,
-    pub rule: u8,
-    pub limit_to_owner: u8,
-    pub steal_fade_shape: u8,
-    pub reserved: u8,
-    pub duck_volume_scale: f32,
-    pub duck_attack_seconds: f32,
-    pub duck_recovery_seconds: f32,
-    pub duck_mode: u8,
-    pub duck_can_recover: u8,
-    pub duck_reserved: u16,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioTransitionStatus {
-    pub destination_seconds: f64,
-    pub start_sample: u64,
-    pub phase: u8,
-    pub late_policy: u8,
-    pub has_start_sample: u8,
-    pub cancellation_requested: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioBackendInfo {
-    pub backend: u8,
-    pub compiled: u8,
-    pub available: u8,
-    pub is_default: u8,
-    pub input: u8,
-    pub output: u8,
-    pub server_controls_rate_and_buffer: u8,
-    pub shared_duplex_rate_and_buffer: u8,
-    pub external_port_routing: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioLatencyCompensationStatus {
-    pub budget_frames: u32,
-    pub required_frames: u32,
-    pub state: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioPcmRead {
-    pub source_frame: u64,
-    pub host_time_nanos: u64,
-    pub dsp_sample: u64,
-    pub dropped_frames: u64,
-    pub frames: u32,
-    pub dsp_sample_rate: u32,
-    pub discontinuous: u8,
-    pub timestamp_source: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioInputDriftStatus {
-    pub correction_ppm: f32,
-    pub buffered_frames: u32,
-    pub target_frames: u32,
-    pub limited: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioInputProcessingCapabilities {
-    pub echo_cancellation: u8,
-    pub noise_suppression: u8,
-    pub automatic_gain_control: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioInputProcessingStatus {
-    pub echo_cancellation: u8,
-    pub noise_suppression: u8,
-    pub automatic_gain_control: u8,
-}
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiAudioPcmFormat {
-    pub sample_rate: u32,
-    pub channels: u16,
-}
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioSpectrumSnapshot>() == 40);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, sample_rate) == 0);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, window_size) == 4);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, dsp_sample) == 8);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, sequence) == 16);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, rms) == 24);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, first_bin) == 28);
+    assert!(core::mem::offset_of!(FfiAudioSpectrumSnapshot, centroid_hz) == 32);
+};

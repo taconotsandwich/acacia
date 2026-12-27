@@ -24,7 +24,7 @@ Package: `acacia-core`. Zone: runtime.
 | `script_host`, `script_reload`, `status`, `error_buffer` | `ScriptTypeId`, `CallbackMask`, `ScriptReloadMode`; `StatusCode` and the last-error buffer behind `acacia_error_get_last` |
 | `handle_ids`, `hook_registry` | One id space for asset, asset group, zone and MIDI device handles; `Registry`, the owner-keyed callbacks packages register |
 | `script_commands` | `CoreCommand` (with the hierarchy verbs `SetParent`, `RemoveParent` and `ReparentKeepingWorldPose`, and `TeleportTransform`), `WorldCommand`, `DeferredCommandScope`, `DeferredWorldScope`, the flush, the transform overlays and activity observers |
-| `ffi`, `types`, `conversions`, `generated` | Core C exports (entity, component, hierarchy, name, time (in a managed phase the scale and pause sets change the phase's `TimeSnapshot` and read back at once; the phase applies them to `Time`), events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_transform_{2d,3d}`, the one world pose read of scripts and domain exports, which shows applied and pending moves before propagation stores them; `world_ptr` frames; `Ffi*` types and layout assertions; `conversions::texture_ref`, the checked decoder of a script's `FfiTextureRef` |
+| `ffi`, `types`, `conversions` | Core C exports (entity, component, hierarchy, name, time (in a managed phase the scale and pause sets change the phase's `TimeSnapshot` and read back at once; the phase applies them to `Time`), events, `transform3d::{local, world}`, `transform2d::{local, world}`); `world_transform_{2d,3d}`, the one world pose read of scripts and domain exports, which shows applied and pending moves before propagation stores them; `world_ptr` frames; `Ffi*` types and inline layout assertions; `conversions::texture_ref`, the checked decoder of a script's `FfiTextureRef` |
 | `domain_ffi`, `scripted_component`, `checked_write`, `host_marker` | `domain_ffi_exports!` and export retention; whole-component and `check`/`apply` deferred reads and writes for domain exports; `acacia_ffi_main_program_marker` |
 | `dispatch`, `managed_dispatch`, `managed_phase_dispatch`, `managed_control_dispatch` | `ScriptDispatcher`, the managed play gate (`ManagedPlayError`), phase and control packets, poisoning |
 | `script_packet` | The packet wire (`wire`, `Opcode`), `limits`, `revision`, prepared reference transactions (`transaction::{digests, error}`) |
@@ -94,9 +94,9 @@ Package: `acacia-core`. Zone: runtime.
 7. `PACKET_MAGIC` mirrors `Magic` in
    `dotnet/Acacia/Engine/ScriptPacketWire.Core.cs`; the fixed-arena limits
    in `limits` are const-asserted equal to `fixed_field_arena`.
-8. The `Ffi*` types come from `bindings/output/ffi_types.rs`, and
-   `src/generated/layout_assertions.rs` is written by `acacia-bindgen`
-   (`emit_rust_assertions`); neither is edited by hand.
+8. The generated `Ffi*` types and their inline layout assertions come from
+   `bindings/output/ffi_types.rs`, written by `acacia-bindgen` and never
+   edited by hand; core `Ffi*` types in `types` assert their own layouts.
 9. A domain crate's `DOMAIN_FFI_EXPORTS` must list every `no_mangle`
    export in its sources; `unregistered_domain_ffi_exports` scans them,
    and `acacia-runtime` retains the tables so the linker keeps them.

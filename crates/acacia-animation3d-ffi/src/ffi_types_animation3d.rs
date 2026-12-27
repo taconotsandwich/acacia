@@ -6,6 +6,11 @@ pub struct FfiClipStreamingBudget {
     pub lookahead_seconds: f32,
     pub max_prefetch_segments: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiClipStreamingBudget>() == 8);
+    assert!(core::mem::offset_of!(FfiClipStreamingBudget, lookahead_seconds) == 0);
+    assert!(core::mem::offset_of!(FfiClipStreamingBudget, max_prefetch_segments) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,6 +22,15 @@ pub struct FfiClipStreamingStats {
     pub refused_prefetches: u32,
     pub loading_segments: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiClipStreamingStats>() == 32);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, referenced_bytes) == 0);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, evicted_segments) == 8);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, referenced_segments) == 16);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, prefetch_segments) == 20);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, refused_prefetches) == 24);
+    assert!(core::mem::offset_of!(FfiClipStreamingStats, loading_segments) == 28);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -24,3 +38,8 @@ pub struct FfiRootMotionDelta {
     pub translation: Vec3,
     pub rotation: FfiQuat,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRootMotionDelta>() == 28);
+    assert!(core::mem::offset_of!(FfiRootMotionDelta, translation) == 0);
+    assert!(core::mem::offset_of!(FfiRootMotionDelta, rotation) == 12);
+};

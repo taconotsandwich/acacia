@@ -240,12 +240,7 @@ fn rust_output_path(api_root: &Path, rust_out: &Path, name: &str) -> PathBuf {
 fn rust_outputs(model: &ApiModel) -> Vec<(String, String)> {
     use acacia_bindgen::emit_rust;
     [
-        ("layout_assertions.rs", emit_rust::emit_rust_assertions(model)),
         ("ffi_types.rs", emit_rust::emit_rust_ffi_types(model)),
-        (
-            "layout_hashes.rs",
-            acacia_bindgen::emit_layout_hashes::emit_layout_hashes(model),
-        ),
         (
             "managed_component_enablement.rs",
             emit_rust::emit_rust_managed_component_enablement(model),

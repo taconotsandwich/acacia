@@ -13,6 +13,18 @@ pub struct FfiAudioEffectParameterInfo {
     pub data_max_bytes: u32,
     pub bool_default: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioEffectParameterInfo>() == 36);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, shape) == 0);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, float_min) == 4);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, float_max) == 8);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, float_default) == 12);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, int_min) == 16);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, int_max) == 20);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, int_default) == 24);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, data_max_bytes) == 28);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterInfo, bool_default) == 32);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -21,6 +33,12 @@ pub struct FfiAudioProcessorFormat {
     pub channels: u32,
     pub sample_rate: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiAudioProcessorFormat>() == 12);
+    assert!(core::mem::offset_of!(FfiAudioProcessorFormat, max_frames) == 0);
+    assert!(core::mem::offset_of!(FfiAudioProcessorFormat, channels) == 4);
+    assert!(core::mem::offset_of!(FfiAudioProcessorFormat, sample_rate) == 8);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,6 +50,12 @@ pub struct FfiAudioEffectParameterValueView {
     pub data: *const u8,
     pub data_len: u32,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterValueView, kind) == 0);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterValueView, float_value) == 4);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterValueView, int_value) == 8);
+    assert!(core::mem::offset_of!(FfiAudioEffectParameterValueView, bool_value) == 12);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -42,6 +66,9 @@ pub struct FfiAudioProcessorParameter {
     pub data_default: *const u8,
     pub data_default_len: u32,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiAudioProcessorParameter, info) == 0);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -58,6 +85,10 @@ pub struct FfiAudioProcessorDescriptor {
     pub set_param: FfiAudioProcessorSetParam,
     pub release_context: FfiAudioProcessorDestroy,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiAudioProcessorDescriptor, abi_version) == 0);
+    assert!(core::mem::offset_of!(FfiAudioProcessorDescriptor, struct_size) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
@@ -98,6 +129,10 @@ pub struct FfiAudioPluginDescriptor {
     pub processors: *const FfiAudioPluginProcessor,
     pub processor_count: u32,
 }
+const _: () = {
+    assert!(core::mem::offset_of!(FfiAudioPluginDescriptor, abi_version) == 0);
+    assert!(core::mem::offset_of!(FfiAudioPluginDescriptor, struct_size) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]

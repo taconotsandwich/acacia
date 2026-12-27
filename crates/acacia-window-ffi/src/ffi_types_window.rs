@@ -27,6 +27,22 @@ pub struct FfiWindowDescriptor {
     pub cursor_lock_mode: u8,
     pub theme: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiWindowDescriptor>() == 20);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, width) == 0);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, height) == 4);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, resizable) == 8);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, transparent) == 9);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, decorations) == 10);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, click_through) == 11);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, fit_primary_monitor) == 12);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, always_on_top) == 13);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, mode) == 14);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, present_mode) == 15);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, cursor_visible) == 16);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, cursor_lock_mode) == 17);
+    assert!(core::mem::offset_of!(FfiWindowDescriptor, theme) == 18);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -41,3 +57,15 @@ pub struct FfiMonitorInfo {
     pub has_position: u8,
     pub is_primary: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiMonitorInfo>() == 40);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, scale_factor) == 0);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, position_x) == 8);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, position_y) == 12);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, width) == 16);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, height) == 20);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, refresh_rate_millihertz) == 24);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, video_mode_count) == 28);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, has_position) == 32);
+    assert!(core::mem::offset_of!(FfiMonitorInfo, is_primary) == 33);
+};

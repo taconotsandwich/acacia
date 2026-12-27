@@ -94,6 +94,50 @@ pub struct FfiCamera3D {
     pub exposure_metering: FfiExposureMetering,
     pub renderer_id: [u8; 16],
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiCamera3D>() == 168);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_field_of_view) == 0);
+    assert!(core::mem::offset_of!(FfiCamera3D, aspect) == 4);
+    assert!(core::mem::offset_of!(FfiCamera3D, orthographic_size) == 8);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_near_clip) == 12);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_far_clip) == 16);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_color_r) == 20);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_color_g) == 24);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_color_b) == 28);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_color_a) == 32);
+    assert!(core::mem::offset_of!(FfiCamera3D, viewport_x) == 36);
+    assert!(core::mem::offset_of!(FfiCamera3D, viewport_y) == 40);
+    assert!(core::mem::offset_of!(FfiCamera3D, viewport_width) == 44);
+    assert!(core::mem::offset_of!(FfiCamera3D, viewport_height) == 48);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_ev100) == 52);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_compensation) == 56);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_min_ev100) == 60);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_max_ev100) == 64);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_dark_to_light_speed) == 68);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_light_to_dark_speed) == 72);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_low_percent) == 76);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_high_percent) == 80);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_sensor_height) == 84);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_aperture) == 88);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_focus_distance) == 92);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_rotation) == 96);
+    assert!(core::mem::offset_of!(FfiCamera3D, shutter_time) == 100);
+    assert!(core::mem::offset_of!(FfiCamera3D, iso) == 104);
+    assert!(core::mem::offset_of!(FfiCamera3D, priority) == 108);
+    assert!(core::mem::offset_of!(FfiCamera3D, target_texture) == 112);
+    assert!(core::mem::offset_of!(FfiCamera3D, zone_anchor) == 120);
+    assert!(core::mem::offset_of!(FfiCamera3D, culling_mask) == 128);
+    assert!(core::mem::offset_of!(FfiCamera3D, lens_blade_count) == 132);
+    assert!(core::mem::offset_of!(FfiCamera3D, zone_layers) == 136);
+    assert!(core::mem::offset_of!(FfiCamera3D, projection_type) == 140);
+    assert!(core::mem::offset_of!(FfiCamera3D, clear_mode) == 141);
+    assert!(core::mem::offset_of!(FfiCamera3D, render_type) == 142);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_mode) == 143);
+    assert!(core::mem::offset_of!(FfiCamera3D, environment_effects) == 144);
+    assert!(core::mem::offset_of!(FfiCamera3D, has_exposure_mode) == 145);
+    assert!(core::mem::offset_of!(FfiCamera3D, exposure_metering) == 146);
+    assert!(core::mem::offset_of!(FfiCamera3D, renderer_id) == 147);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -138,6 +182,18 @@ pub struct FfiDirectionalLight3D {
     pub contact_shadows: u8,
     pub atmosphere_light: FfiAtmosphereLight,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 28);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, angular_diameter) == 16);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_resolution) == 20);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, casts_shadows) == 24);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, contact_shadows) == 25);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 26);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -152,6 +208,18 @@ pub struct FfiPointLight3D {
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiPointLight3D>() == 32);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiPointLight3D, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiPointLight3D, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiPointLight3D, range) == 16);
+    assert!(core::mem::offset_of!(FfiPointLight3D, source_radius) == 20);
+    assert!(core::mem::offset_of!(FfiPointLight3D, shadow_resolution) == 24);
+    assert!(core::mem::offset_of!(FfiPointLight3D, casts_shadows) == 28);
+    assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 29);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -168,6 +236,20 @@ pub struct FfiSpotLight3D {
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiSpotLight3D>() == 40);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, range) == 16);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, inner_angle) == 20);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, outer_angle) == 24);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, source_radius) == 28);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_resolution) == 32);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, casts_shadows) == 36);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 37);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -182,6 +264,18 @@ pub struct FfiRectLight {
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiRectLight>() == 32);
+    assert!(core::mem::offset_of!(FfiRectLight, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiRectLight, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiRectLight, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiRectLight, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiRectLight, size_x) == 16);
+    assert!(core::mem::offset_of!(FfiRectLight, size_y) == 20);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 24);
+    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 28);
+    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 29);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -195,6 +289,17 @@ pub struct FfiDiscLight {
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiDiscLight>() == 28);
+    assert!(core::mem::offset_of!(FfiDiscLight, color_r) == 0);
+    assert!(core::mem::offset_of!(FfiDiscLight, color_g) == 4);
+    assert!(core::mem::offset_of!(FfiDiscLight, color_b) == 8);
+    assert!(core::mem::offset_of!(FfiDiscLight, intensity) == 12);
+    assert!(core::mem::offset_of!(FfiDiscLight, radius) == 16);
+    assert!(core::mem::offset_of!(FfiDiscLight, shadow_resolution) == 20);
+    assert!(core::mem::offset_of!(FfiDiscLight, casts_shadows) == 24);
+    assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 25);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -220,6 +325,10 @@ impl FfiTextureMode {
 pub struct FfiMeshFilter {
     pub mesh: [u8; 16],
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiMeshFilter>() == 16);
+    assert!(core::mem::offset_of!(FfiMeshFilter, mesh) == 0);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -240,6 +349,15 @@ pub struct FfiMeshRenderer {
     pub lightmap_scale: f32,
     pub global_illumination: FfiGlobalIllumination,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiMeshRenderer>() == 28);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, material) == 0);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_order) == 16);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_layer) == 18);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, casts_shadows) == 19);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, lightmap_scale) == 20);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, global_illumination) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -247,6 +365,11 @@ pub struct FfiSkinInfluence {
     pub joint: u16,
     pub weight: f32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiSkinInfluence>() == 8);
+    assert!(core::mem::offset_of!(FfiSkinInfluence, joint) == 0);
+    assert!(core::mem::offset_of!(FfiSkinInfluence, weight) == 4);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -256,6 +379,13 @@ pub struct FfiDecal {
     pub layer_mask: u32,
     pub channels: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiDecal>() == 28);
+    assert!(core::mem::offset_of!(FfiDecal, material) == 0);
+    assert!(core::mem::offset_of!(FfiDecal, priority) == 16);
+    assert!(core::mem::offset_of!(FfiDecal, layer_mask) == 20);
+    assert!(core::mem::offset_of!(FfiDecal, channels) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -266,6 +396,14 @@ pub struct FfiBillboardRenderer {
     pub sort_order: i16,
     pub sort_layer: u8,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiBillboardRenderer>() == 28);
+    assert!(core::mem::offset_of!(FfiBillboardRenderer, material) == 0);
+    assert!(core::mem::offset_of!(FfiBillboardRenderer, size_x) == 16);
+    assert!(core::mem::offset_of!(FfiBillboardRenderer, size_y) == 20);
+    assert!(core::mem::offset_of!(FfiBillboardRenderer, sort_order) == 24);
+    assert!(core::mem::offset_of!(FfiBillboardRenderer, sort_layer) == 26);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -286,6 +424,16 @@ pub struct FfiProbeVolume {
     pub blend_distance: f32,
     pub priority: i32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiProbeVolume>() == 28);
+    assert!(core::mem::offset_of!(FfiProbeVolume, mode) == 0);
+    assert!(core::mem::offset_of!(FfiProbeVolume, size_x) == 4);
+    assert!(core::mem::offset_of!(FfiProbeVolume, size_y) == 8);
+    assert!(core::mem::offset_of!(FfiProbeVolume, size_z) == 12);
+    assert!(core::mem::offset_of!(FfiProbeVolume, spacing) == 16);
+    assert!(core::mem::offset_of!(FfiProbeVolume, blend_distance) == 20);
+    assert!(core::mem::offset_of!(FfiProbeVolume, priority) == 24);
+};
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -334,3 +482,21 @@ pub struct FfiReflectionProbe {
     pub importance: i32,
     pub culling_mask: u32,
 }
+const _: () = {
+    assert!(core::mem::size_of::<FfiReflectionProbe>() == 48);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, mode) == 0);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, update) == 1);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, time_sliced) == 2);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, influence) == 3);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, center_x) == 4);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, center_y) == 8);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, center_z) == 12);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, size_x) == 16);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, size_y) == 20);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, size_z) == 24);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, radius) == 28);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, blend_distance) == 32);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, box_projection) == 36);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, importance) == 40);
+    assert!(core::mem::offset_of!(FfiReflectionProbe, culling_mask) == 44);
+};
