@@ -112,6 +112,13 @@ pub struct SlotState2D {
     pub sequence_index: Option<u32>,
 }
 
+fn copy_opt_string(dst: &mut Option<String>, src: &Option<String>) {
+    match (dst, src) {
+        (Some(d), Some(s)) => d.clone_from(s),
+        (d, s) => *d = s.clone(),
+    }
+}
+
 /// Per-instance bone, slot, skin-activity, and skeleton-space transform state
 /// evaluated against an immutable [`Skeleton2D`].
 #[derive(Debug, Clone)]
@@ -342,10 +349,40 @@ impl SkeletonPose2D {
         for (i, slot) in skeleton.slots().iter().enumerate() {
             self.slots[i].color = slot.color;
             self.slots[i].dark_color = slot.dark_color;
-            self.slots[i].attachment.clone_from(&slot.attachment);
+            copy_opt_string(&mut self.slots[i].attachment, &slot.attachment);
             self.slots[i].sequence_index = None;
             self.draw_order[i] = i as u16;
         }
+    }
+
+    #[cfg(feature = "render")]
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.local_poses.clone_from(&other.local_poses);
+        self.inherit_modes.clone_from(&other.inherit_modes);
+        self.bone_active.clone_from(&other.bone_active);
+        self.ik_active.clone_from(&other.ik_active);
+        self.transform_active.clone_from(&other.transform_active);
+        self.path_active.clone_from(&other.path_active);
+        self.physics_active.clone_from(&other.physics_active);
+        self.world_affines.clone_from(&other.world_affines);
+        self.bone_eval_seq.clone_from(&other.bone_eval_seq);
+        self.eval_seq = other.eval_seq;
+        self.eval_pass_base = other.eval_pass_base;
+        if self.slots.len() == other.slots.len() {
+            for (dst, src) in self.slots.iter_mut().zip(&other.slots) {
+                dst.color = src.color;
+                dst.dark_color = src.dark_color;
+                copy_opt_string(&mut dst.attachment, &src.attachment);
+                dst.sequence_index = src.sequence_index;
+            }
+        } else {
+            self.slots.clone_from(&other.slots);
+        }
+        self.draw_order.clone_from(&other.draw_order);
+        self.flip_x = other.flip_x;
+        self.flip_y = other.flip_y;
+        #[cfg(test)]
+        self.eval_counts.clone_from(&other.eval_counts);
     }
 
     pub fn reset_to_setup_pose(&mut self, skeleton: &Skeleton2D) {

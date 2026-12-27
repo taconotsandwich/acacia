@@ -49,24 +49,96 @@ impl PoseSlot2D {
         self.deform.reset();
         self.constraints.reset_overrides();
     }
+
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.pose.copy_from(&other.pose);
+        self.deform.copy_from(&other.deform);
+        self.constraints
+            .ik_overrides
+            .clone_from(&other.constraints.ik_overrides);
+        self.constraints
+            .transform_overrides
+            .clone_from(&other.constraints.transform_overrides);
+        self.constraints
+            .path_overrides
+            .clone_from(&other.constraints.path_overrides);
+        self.constraints
+            .physics_overrides
+            .clone_from(&other.constraints.physics_overrides);
+    }
 }
 
 /// Reusable arena of `u8`-indexed [`PoseSlot2D`] buffers for graph evaluation.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct PoseArena2D {
-    slots: Vec<PoseSlot2D>,
+    pub(crate) slots: Vec<PoseSlot2D>,
+    pub(crate) scratch_slots: Vec<PoseSlot2D>,
+    pub(crate) scratch_weights: Vec<f32>,
+    pub(crate) touched_scratch: HashSet<PropertyId2D>,
 }
 
 impl PoseArena2D {
+    pub fn empty() -> Self {
+        Self::default()
+    }
+
     pub fn new(
         count: usize,
         skeleton: &Skeleton2D,
         skin: Option<&Skin2D>,
         custom_skin: Option<&CustomSkinData2D>,
     ) -> Self {
-        let template = PoseSlot2D::from_rest_pose(skeleton, skin, custom_skin);
-        Self {
-            slots: vec![template; count.max(1)],
+        let mut arena = Self::default();
+        arena.prepare(count, skeleton, skin, custom_skin);
+        arena
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.slots.clear();
+        self.scratch_slots.clear();
+        self.scratch_weights.clear();
+        self.touched_scratch.clear();
+    }
+
+    pub(crate) fn prepare(
+        &mut self,
+        count: usize,
+        skeleton: &Skeleton2D,
+        skin: Option<&Skin2D>,
+        custom_skin: Option<&CustomSkinData2D>,
+    ) {
+        let needed = count.max(1);
+        let shape_matches = self.slots.first().is_some_and(|s| {
+            s.pose.bone_count() == skeleton.bones().len() && s.pose.slot_count() == skeleton.slots().len()
+        });
+        if !shape_matches {
+            self.slots.clear();
+            self.scratch_slots.clear();
+        }
+        for slot in self.slots.iter_mut().take(needed) {
+            slot.reset_to_rest(skeleton, skin, custom_skin);
+        }
+        while self.slots.len() < needed {
+            self.slots.push(PoseSlot2D::from_rest_pose(skeleton, skin, custom_skin));
+        }
+    }
+
+    pub(crate) fn ensure_scratch_slots(
+        &mut self,
+        count: usize,
+        skeleton: &Skeleton2D,
+        skin: Option<&Skin2D>,
+        custom_skin: Option<&CustomSkinData2D>,
+    ) {
+        let shape_matches = self.scratch_slots.first().is_some_and(|s| {
+            s.pose.bone_count() == skeleton.bones().len() && s.pose.slot_count() == skeleton.slots().len()
+        });
+        if !shape_matches {
+            self.scratch_slots.clear();
+        }
+        while self.scratch_slots.len() < count {
+            self.scratch_slots
+                .push(PoseSlot2D::from_rest_pose(skeleton, skin, custom_skin));
         }
     }
 
@@ -78,12 +150,23 @@ impl PoseArena2D {
         &mut self.slots[usize::from(idx)]
     }
 
+    pub(crate) fn slot_and_touched_mut(&mut self, idx: u8) -> (&mut PoseSlot2D, &mut HashSet<PropertyId2D>) {
+        (&mut self.slots[usize::from(idx)], &mut self.touched_scratch)
+    }
+
     pub fn copy_slot(&mut self, src: u8, dst: u8) {
-        if src == dst {
+        let s = usize::from(src);
+        let d = usize::from(dst);
+        if s == d {
             return;
         }
-        let cloned = self.slots[usize::from(src)].clone();
-        self.slots[usize::from(dst)] = cloned;
+        if s < d {
+            let (left, right) = self.slots.split_at_mut(d);
+            right[0].copy_from(&left[s]);
+        } else {
+            let (left, right) = self.slots.split_at_mut(s);
+            left[d].copy_from(&right[0]);
+        }
     }
 }
 
@@ -115,9 +198,35 @@ pub fn sample_clip_2d(
     custom_skin: Option<&CustomSkinData2D>,
     out: &mut PoseSlot2D,
 ) {
+    let mut touched = HashSet::new();
+    sample_clip_2d_with_scratch(
+        skeleton,
+        clip,
+        prev_raw_cursor,
+        raw_cursor,
+        loop_mode,
+        skin,
+        custom_skin,
+        &mut touched,
+        out,
+    );
+}
+
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn sample_clip_2d_with_scratch(
+    skeleton: &Skeleton2D,
+    clip: &AnimationClip2D,
+    prev_raw_cursor: f32,
+    raw_cursor: f32,
+    loop_mode: LoopMode,
+    skin: Option<&Skin2D>,
+    custom_skin: Option<&CustomSkinData2D>,
+    touched: &mut HashSet<PropertyId2D>,
+    out: &mut PoseSlot2D,
+) {
     out.reset_to_rest(skeleton, skin, custom_skin);
+    touched.clear();
     let time = wrap_clip_time_2d(raw_cursor, clip.duration(), loop_mode);
-    let mut touched: HashSet<PropertyId2D> = HashSet::new();
     let params = TimelineApplyParams {
         time,
         prev_raw_cursor,
@@ -141,7 +250,7 @@ pub fn sample_clip_2d(
         &mut out.pose,
         &mut out.deform,
         &mut out.constraints,
-        &mut touched,
+        touched,
         &params,
     );
 }
@@ -389,7 +498,7 @@ pub fn additive_pose_slots(
     out: &mut PoseSlot2D,
 ) {
     let alpha = alpha.clamp(0.0, 1.0);
-    *out = base.clone();
+    out.copy_from(base);
     if alpha <= 0.0 {
         return;
     }
@@ -448,8 +557,9 @@ pub fn weighted_blend_slots(skeleton: &Skeleton2D, poses: &[(PoseSlot2D, f32)], 
     let Some((first, first_w)) = poses.first() else {
         return;
     };
-    *out = first.clone();
+    out.copy_from(first);
     let mut accumulated = (*first_w).max(0.0) / total_weight;
+    let mut current = first.clone();
     for (pose, weight) in poses.iter().skip(1) {
         let normalized = (*weight).max(0.0) / total_weight;
         if normalized <= 0.0 {
@@ -457,8 +567,38 @@ pub fn weighted_blend_slots(skeleton: &Skeleton2D, poses: &[(PoseSlot2D, f32)], 
         }
         let combined = (accumulated + normalized).max(f32::EPSILON);
         let alpha = (normalized / combined).clamp(0.0, 1.0);
-        let current = out.clone();
+        current.copy_from(out);
         blend_pose_slots(skeleton, &current, pose, alpha, None, out);
+        accumulated += normalized;
+    }
+}
+
+pub(crate) fn weighted_blend_scratch_slots(
+    skeleton: &Skeleton2D,
+    poses: &[PoseSlot2D],
+    weights: &[f32],
+    temp: &mut PoseSlot2D,
+    out: &mut PoseSlot2D,
+) {
+    let count = poses.len().min(weights.len());
+    let total_weight: f32 = weights[..count]
+        .iter()
+        .map(|w| if w.is_finite() && *w > 0.0 { *w } else { 0.0 })
+        .sum();
+    if count == 0 || total_weight <= 0.0 || !total_weight.is_finite() {
+        return;
+    }
+    out.copy_from(&poses[0]);
+    let mut accumulated = weights[0].max(0.0) / total_weight;
+    for i in 1..count {
+        let normalized = weights[i].max(0.0) / total_weight;
+        if normalized <= 0.0 {
+            continue;
+        }
+        let combined = (accumulated + normalized).max(f32::EPSILON);
+        let alpha = (normalized / combined).clamp(0.0, 1.0);
+        temp.copy_from(out);
+        blend_pose_slots(skeleton, temp, &poses[i], alpha, None, out);
         accumulated += normalized;
     }
 }

@@ -37,6 +37,18 @@ impl DeformState2D {
         }
     }
 
+    #[cfg(feature = "render")]
+    pub(crate) fn copy_from(&mut self, other: &Self) {
+        self.reset();
+        for src in &other.entries {
+            if !src.active {
+                continue;
+            }
+            let (buf, _) = self.buffer_and_scratch_mut(src.slot, &src.attachment, src.offsets.len());
+            buf.copy_from_slice(&src.offsets);
+        }
+    }
+
     /// Resets one `(slot, attachment)` FFD buffer to zero (used by `TrackMixBlend::Setup`
     /// prior to a deform timeline's first keyframe).
     pub fn clear_attachment(&mut self, slot: u16, attachment: &str) {

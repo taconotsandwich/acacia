@@ -128,8 +128,10 @@ Package: `acacia-animation2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules (`animator`, `engine`, `skeleton`, `tracks`,
-  `graph`, `skeletal_animator`, `renderer`, `sockets_physics`);
-  `tests/integration/main.rs` drives `collect_sprites`.
+  `graph`, `skeletal_animator`, `renderer`, `sockets_physics`, `inspection`);
+  `tests/integration/main.rs` drives `collect_sprites`; `benches/skeletal_eval.rs`
+  (`animation2d-skeletal` in `benchmarks.toml`) counts skeletal evaluation
+  instructions.
 - Steps: `breadth.acacia-animation2d`, `animation.playback.*`,
   `animation.assets.*`, and `animation.inspection.*`.
 
