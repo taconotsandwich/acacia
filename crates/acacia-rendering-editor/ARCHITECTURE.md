@@ -9,19 +9,21 @@ Package: `acacia-rendering`. Zone: tooling.
 ## Responsibilities
 
 - Implements `WorldView` with `ViewportRenderer`: a windowless app on the
-  editor UI's device that loads the edited node file and renders it into
-  an offscreen `FrameTarget` from an editor camera, with grid, guides,
-  selection, picking, tool overlays and transform gizmos.
-- Publishes frames as textures the editor UI samples (`PublishedFrames`)
-  and answers explicit captures through a GPU-to-CPU readback.
-- Bakes the project's renderers (`compile_project_renderers` against
+  editor UI's device rendering the edited node file into an offscreen
+  `FrameTarget` from an editor camera (`draws_3d` iff `WorldView3dProvider` is
+  linked), with grid, guides, selection, picking, tool overlays and gizmos.
+- Publishes frames as UI-sampled textures (`PublishedFrames`) and answers
+  explicit captures through a GPU-to-CPU readback.
+- Bakes project renderers (`compile_project_renderers` against
   `acacia_runtime::render_feature_registry`, mapping missing editor target
   manifests to `MissingEditorImportManifest`), assembles them
   (`assemble_renderers`), syncs project shaders onto `editor_shader_library()`
   via `ShaderVariantCache::replace_library`, runs
   `acacia_node::ScenePreparers::prepare` on library changes and hydrated
-  world loads, provides `WORLD_VIEW_FACTORY` and registers `PlayPresenter`
-  (device and plugins, shader sync, Game View offscreen ring).
+  world loads, registers `WORLD_VIEW_FACTORY` (installing `RenderCorePlugin`,
+  `AcaciaRenderer`, `render_pipeline_system`, selection outline, immediate
+  overlay, and with `post` the post chain when no 3D stage built one) and
+  registers `PlayPresenter` (device/plugins, shader sync, Game View ring).
 - With `graph`, declares `ShaderGraphSchema` for `acacia.shader`.
 
 ## Layout
@@ -40,15 +42,13 @@ Package: `acacia-rendering`. Zone: tooling.
 
 ## Key types
 
-- `ViewportRenderer`: one World View: its app, editor camera
-  (`EditorCamera`), spawned entities and their authoring ids, the
-  selection, gizmo state, and the last completed capture.
-- `PublishedFrames`: the exchange holding the frame the UI samples; it
-  follows a play session's own textures while one is shown.
+- `ViewportRenderer`: one World View: its app, editor camera (`EditorCamera`),
+  spawned entities and authoring ids, selection, gizmo state, and last capture.
+- `PublishedFrames`: exchange holding the UI-sampled frame; follows a play
+  session's own textures while one is shown.
 - `EditorViewportPipeline`: how packages add or remove viewport features.
 - `WORLD_VIEW_FACTORY`: the `WorldViewFactory` for `acacia-rendering`.
-- `ShaderGraphSchema` (`graph`): `acacia.shader` schema, validation and
-  connection policy.
+- `ShaderGraphSchema` (`graph`): `acacia.shader` schema, validation and connection policy.
 
 ## Invariants and decisions
 
@@ -119,18 +119,18 @@ Package: `acacia-rendering`. Zone: tooling.
   `acacia-gpu` (`editor-backend`), `acacia-app`, `acacia-asset`,
   `acacia-project`, `acacia-editor-protocol`; `host`: `acacia-editor`,
   `acacia-editor-host`, `acacia-editor-theme`, `acacia-gizmos`
-  (`authoring`), `acacia-spline`, `acacia-window`; `runtime`: `acacia-editor-runtime`, `acacia-editor-play`;
-  either: `acacia-editor-shaders`, `acacia-shader`, `acacia-node`; `graph`:
+  (`authoring`), `acacia-spline`, `acacia-window`; `post`: `acacia-post`;
+  `runtime`: `acacia-editor-runtime`, `acacia-editor-play`; either:
+  `acacia-editor-shaders`, `acacia-shader`, `acacia-node`; `graph`:
   `acacia-graph`, `acacia-graph-editor`, `acacia-editor-rs`,
   `acacia-script-rs`, `acacia-script-host`, `acacia-shader` (`graph-authoring`).
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, `acacia-play-child`,
-  `acacia-rendering3d-editor`, `acacia-environment-editor`;
-  `acacia-light2d-editor` in its tests.
+  `acacia-rendering3d-editor`, `acacia-environment-editor`, `acacia-light2d-editor` (tests).
 
 ## Features
 
-- `host`: editor World View; `runtime`: Play presenter; `graph`: shader
-  graph schema (`acacia.shader`).
+- `host`: editor World View; `post`: dimension-neutral post chain in non-3D
+  World Views; `runtime`: Play presenter; `graph`: `acacia.shader` schema.
 - `test-support`, `test-control`, `*-test-support`, `import-worker-fixtures`,
   `benchmarks`.
 

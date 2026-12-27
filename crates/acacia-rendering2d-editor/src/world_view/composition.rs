@@ -8,7 +8,10 @@ use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
-use acacia_render::{AcaciaImmediateOverlayFeature, AcaciaRenderer, CameraRenderers, CameraSourceKind, KindCameras};
+use acacia_render::{
+    AcaciaImmediateOverlayFeature, AcaciaRenderer, AcaciaSelectionOutlineFeature, CameraRenderers, CameraSourceKind,
+    KindCameras,
+};
 use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -33,14 +36,27 @@ fn project_composition(root: &Path) -> ProjectComposition {
     }
 }
 
+fn has_3d_scene(pipeline: &AcaciaRenderer) -> bool {
+    pipeline.has_feature("acacia::opaque") || pipeline.has_feature("acacia::gbuffer")
+}
+
 struct DirectCameraJobs(KindCameras);
 impl Resource for DirectCameraJobs {}
 
 fn configure_project_composition(app: &mut App, root: &Path) {
+    let has_3d = app
+        .world
+        .get_resource::<AcaciaRenderer>()
+        .is_some_and(|pipeline| has_3d_scene(&pipeline));
     if app.world.remove_resource::<DirectCameraJobs>().is_some() {
         app.world
             .resource_mut::<CameraRenderers>()
             .remove_kind_cameras(CameraSourceKind::Camera2D);
+    }
+    if !has_3d {
+        app.world
+            .resource_mut::<CameraRenderers>()
+            .remove_kind(CameraSourceKind::Camera2D);
     }
     if project_composition(root) != ProjectComposition::Direct {
         return;
@@ -48,13 +64,20 @@ fn configure_project_composition(app: &mut App, root: &Path) {
     let features = app.world.resource::<AcaciaRenderer>().feature_info();
     app.add_plugin(acacia_render2d::InterleavedCamera2DPlugin);
     let mut renderers = app.world.resource_mut::<CameraRenderers>();
-    let jobs = renderers.remove_kind_cameras(CameraSourceKind::Camera2D).unwrap();
+    let jobs = if has_3d {
+        renderers.remove_kind_cameras(CameraSourceKind::Camera2D)
+    } else {
+        None
+    };
     let pipeline = renderers.kind_renderer_mut(CameraSourceKind::Camera2D).unwrap();
+    pipeline.add_feature(Box::new(AcaciaSelectionOutlineFeature));
     pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     for feature in features {
         pipeline.set_feature_enabled(feature.id, feature.enabled);
     }
-    app.world.insert_resource(DirectCameraJobs(jobs));
+    if let Some(jobs) = jobs {
+        app.world.insert_resource(DirectCameraJobs(jobs));
+    }
 }
 
 /// Draw a 2D-only project through its 2D cameras directly, as its player
@@ -87,8 +110,14 @@ fn place_camera2d_layer(pipeline: &mut AcaciaRenderer, target: &'static str) {
     else {
         return;
     };
+    let has_3d = has_3d_scene(pipeline);
     pipeline.remove_feature(SPRITES_FEATURE_ID);
-    pipeline.add_feature_enabled(Box::new(AcaciaSpritesFeature::camera_2d_layer(target)), enabled);
+    let sprites = if has_3d {
+        AcaciaSpritesFeature::camera_2d_layer(target)
+    } else {
+        AcaciaSpritesFeature::with_target(target)
+    };
+    pipeline.add_feature_enabled(Box::new(sprites), enabled);
 }
 
 /// Whether the `Camera2D` layer draws into the `hdr` the tone map reads.
@@ -120,9 +149,14 @@ impl WorldViewExtension for Composition {
     fn set_project_root(&self, app: &mut App, root: &Path) {
         let target = if player_tone_maps_2d_layer(root) { "hdr" } else { "ldr" };
         if let Some(mut pipeline) = app.world.get_resource_mut::<AcaciaRenderer>() {
+            let post_assembly_kind = if has_3d_scene(&pipeline) {
+                CameraSourceKind::Camera3D
+            } else {
+                CameraSourceKind::Camera2D
+            };
             place_camera2d_layer(&mut pipeline, target);
             if let Some(mut renderers) = app.world.get_resource_mut::<CameraRenderers>() {
-                renderers.record_kind_post_assembly(CameraSourceKind::Camera3D, "camera2d_layer", move |pipeline| {
+                renderers.record_kind_post_assembly(post_assembly_kind, "camera2d_layer", move |pipeline| {
                     place_camera2d_layer(pipeline, target);
                 });
             }

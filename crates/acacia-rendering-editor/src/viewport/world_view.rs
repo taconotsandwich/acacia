@@ -84,7 +84,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn draws_3d(&self) -> bool {
-        true
+        self.view_3d.is_some()
     }
 
     fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3] {

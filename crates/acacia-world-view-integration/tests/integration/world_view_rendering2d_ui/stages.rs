@@ -23,7 +23,10 @@ fn shared_stages<'a>(stages: impl IntoIterator<Item = &'a WorldViewStage>) -> Ve
 #[test]
 fn app_stages_keep_the_fixed_world_view_bootstrap_order() {
     crate::initialize_editor_registry();
-    let mut expected = vec![(0, "acacia-rendering3d"), (10, "acacia-editor")];
+    let mut expected = Vec::new();
+    #[cfg(feature = "acacia-rendering3d")]
+    expected.push((0, "acacia-rendering3d"));
+    expected.push((10, "acacia-editor"));
     #[cfg(feature = "acacia-rendering2d")]
     expected.extend([
         (30, "acacia-rendering2d"),
@@ -45,12 +48,13 @@ fn app_stages_keep_the_fixed_world_view_bootstrap_order() {
 #[test]
 fn pipeline_stages_keep_removal_tonemap_world_ui_and_composite_order() {
     crate::initialize_editor_registry();
-    let mut expected = vec![
+    let mut expected = vec![(70, "acacia-ui")];
+    #[cfg(feature = "acacia-rendering3d")]
+    expected.extend([
         (30, "acacia-rendering3d"),
         (40, "acacia-rendering3d"),
-        (70, "acacia-ui"),
         (80, "acacia-rendering3d"),
-    ];
+    ]);
     #[cfg(feature = "acacia-rendering2d")]
     expected.push((60, "acacia-rendering2d"));
     expected.sort_unstable();

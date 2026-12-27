@@ -435,3 +435,37 @@ fn kind_initializers_apply_to_existing_and_later_pipelines_once_per_registration
     renderers.insert_kind(CameraSourceKind::Camera2D, AcaciaRenderer::new());
     assert_eq!(CALLS.load(Ordering::SeqCst), 3);
 }
+
+#[test]
+fn remove_kind_clears_kind_renderer_and_assembled_baseline() {
+    let mut world = World::new();
+    let mut live = AcaciaRenderer::new();
+    live.add_feature(test_feature("live_pass", vec![], vec![]));
+    world.insert_resource(live);
+
+    let mut kind = AcaciaRenderer::new();
+    kind.add_feature(test_feature("kind_pass", vec![], vec![]));
+    let mut renderers = CameraRenderers::default();
+    renderers.insert_kind(CameraSourceKind::Camera2D, kind);
+    world.insert_resource(renderers);
+
+    crate::config::assemble_default_renderers(&mut world).unwrap();
+    {
+        let mut renderers = world.resource_mut::<CameraRenderers>();
+        let removed = renderers
+            .remove_kind(CameraSourceKind::Camera2D)
+            .expect("Camera2D kind renderer was present");
+        assert!(removed.has_feature("kind_pass"));
+        assert!(renderers.kind_renderer(CameraSourceKind::Camera2D).is_none());
+        assert!(renderers.remove_kind(CameraSourceKind::Camera2D).is_none());
+    }
+
+    crate::config::assemble_default_renderers(&mut world).unwrap();
+    assert!(
+        world
+            .resource::<CameraRenderers>()
+            .kind_renderer(CameraSourceKind::Camera2D)
+            .is_none(),
+        "reassembly after remove_kind must not resurrect the removed kind from baseline"
+    );
+}

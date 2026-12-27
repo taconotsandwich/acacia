@@ -48,17 +48,19 @@ None.
 ## Dependencies
 
 - Unconditional (`acacia-core` and workspace): `acacia-app`, `acacia-asset`,
-  `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-editor-protocol`, `acacia-image`, `acacia-loader`,
-  `acacia-node`, `glam`, `tempfile`, `toml`, `uuid`.
+  `acacia-binary`, `acacia-core`, `acacia-ecs`, `acacia-editor-protocol`,
+  `acacia-image`, `acacia-loader`, `acacia-node`, `glam`, `tempfile`,
+  `toml`, `uuid`.
 - Optional domain and editor crates enabled by feature:
-  `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-curve`, `acacia-editor`,
+  `acacia-animation3d`, `acacia-animation3d-editor`, `acacia-editor`,
   `acacia-editor-host`, `acacia-editor-shaders`,
   `acacia-editor-test-support`, `acacia-environment`,
-  `acacia-environment-editor`, `acacia-gizmos`, `acacia-mesh`,
+  `acacia-environment-editor`, `acacia-gizmos`, `acacia-gpu`, `acacia-mesh`,
   `acacia-navigation`, `acacia-navigation-core-editor`,
   `acacia-navigation3d`, `acacia-navigation3d-editor`, `acacia-render`,
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
-  `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-spline`,
+  `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-rhi`,
+  `acacia-shader`, `acacia-shader-aot`, `acacia-spline`,
   `acacia-terrain2d`, `acacia-terrain2d-editor`, `acacia-tilemap`,
   `acacia-tilemap3d`, `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`,
   `acacia-ui-editor`, `acacia-ui-mount`, `acacia-ui-paint`,
@@ -70,7 +72,8 @@ None.
 - `acacia-rendering`: enables the base World View viewport host and
   rendering editor crates (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-shaders`, `acacia-editor-test-support`, `acacia-gizmos`,
-  `acacia-render`, `acacia-rendering-editor`, `acacia-window`).
+  `acacia-gpu`, `acacia-render`, `acacia-rendering-editor`, `acacia-rhi`,
+  `acacia-shader`, `acacia-shader-aot`, `acacia-window`).
 - `acacia-rendering2d`: implies `acacia-rendering` and enables 2D
   rendering, `acacia-rendering2d-editor`, and 2D fixtures.
 - `acacia-post`: implies `acacia-rendering` and enables World View

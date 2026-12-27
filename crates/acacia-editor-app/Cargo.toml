@@ -484,6 +484,7 @@ editor-package-acacia-post = [
     "acacia-editor-manifest/editor-package-acacia-post",
     "acacia-import/acacia-post",
     "acacia-editor-shaders/acacia-post",
+    "acacia-rendering-editor?/post",
 ]
 editor-package-acacia-rendering = [
     "acacia-runtime/acacia-rendering",
