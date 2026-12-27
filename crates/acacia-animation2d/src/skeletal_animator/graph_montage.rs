@@ -418,11 +418,6 @@ impl Animator2D {
         }
         let mut instance = MontageInstance2D::new(montage, handle, montage_id, options.speed);
         instance.on_owner_exit = options.on_owner_exit;
-        if montage_id != AssetId::NIL {
-            self.montage_handles
-                .entry(montage_id.value())
-                .or_insert_with(|| Handle::from_loaded(montage_id, Arc::new(montage.clone())));
-        }
         self.montage_instances.insert(slot.to_owned(), instance);
         self.playbacks.set_contribution(handle, PlaybackContribution::Active);
         self.touch_playback();
@@ -517,17 +512,10 @@ impl Animator2D {
         asset: impl Fn(AssetId) -> MontageAssetState2D,
         samples: &mut HashMap<String, Vec<ActiveMontageSample2D>>,
     ) {
-        let handles = &self.montage_handles;
-        let resolve = |id: AssetId| -> MontageAssetState2D {
-            if let Some(loaded) = handles.get(&id.value()).and_then(Handle::get) {
-                return MontageAssetState2D::Ready(loaded);
-            }
-            asset(id)
-        };
         let table = &mut self.playbacks;
         self.outgoing_montages.retain_mut(|outgoing| {
             let inst = &mut outgoing.instance;
-            let montage = match resolve(inst.montage_id) {
+            let montage = match asset(inst.montage_id) {
                 MontageAssetState2D::Ready(m) => m,
                 MontageAssetState2D::Loading => return true,
                 MontageAssetState2D::Lost => {
@@ -545,7 +533,7 @@ impl Animator2D {
 
         let mut ended: Vec<(String, PlaybackResult)> = Vec::new();
         for (slot, inst) in &mut self.montage_instances {
-            let montage = match resolve(inst.montage_id) {
+            let montage = match asset(inst.montage_id) {
                 MontageAssetState2D::Ready(m) => m,
                 MontageAssetState2D::Loading => continue,
                 MontageAssetState2D::Lost => {
@@ -560,7 +548,9 @@ impl Animator2D {
             if let Some(sample) = advance_montage_instance(inst, dt, &montage) {
                 samples.entry(slot.clone()).or_default().push(sample);
             }
-            if inst.has_ended() {
+            if montage.sections().get(usize::from(inst.current_section)).is_none() {
+                ended.push((slot.clone(), PlaybackResult::TargetLost));
+            } else if inst.has_ended() {
                 ended.push((slot.clone(), PlaybackResult::Completed));
             }
         }

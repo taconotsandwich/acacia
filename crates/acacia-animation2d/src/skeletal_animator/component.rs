@@ -178,8 +178,6 @@ pub struct Animator2D {
     pub(crate) montage_instances: HashMap<String, MontageInstance2D>,
     #[node_component(skip, default = Vec::new())]
     pub(crate) outgoing_montages: Vec<OutgoingMontage2D>,
-    #[node_component(skip, default = BTreeMap::new())]
-    pub(crate) montage_handles: BTreeMap<uuid::Uuid, Handle<crate::montage::Montage2D>>,
     #[node_component(skip, default = ActiveTagTracker::new())]
     pub(crate) graph_tag_tracker: ActiveTagTracker,
     #[node_component(skip, default = None)]
@@ -296,7 +294,6 @@ impl Animator2D {
             parameter_overrides: Vec::new(),
             montage_instances: HashMap::new(),
             outgoing_montages: Vec::new(),
-            montage_handles: BTreeMap::new(),
             graph_tag_tracker: ActiveTagTracker::new(),
             last_synced_graph: None,
             playback_revision: 0,

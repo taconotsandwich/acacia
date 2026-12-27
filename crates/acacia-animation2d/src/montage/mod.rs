@@ -435,7 +435,9 @@ impl MontageInstance2D {
         let Some(idx) = montage.section_index(section_name) else {
             return false;
         };
-        let section = &montage.sections[usize::from(idx)];
+        let Some(section) = montage.sections.get(usize::from(idx)) else {
+            return false;
+        };
         self.current_section = idx;
         self.cursor = section.entry_cursor(self.speed);
         true
@@ -490,9 +492,15 @@ impl MontageInstance2D {
             .flatten();
         match next {
             Some(next_idx) if ended => {
+                let Some(next_section) = montage.sections.get(usize::from(next_idx)) else {
+                    self.current_section = next_idx;
+                    self.blend_weight = 0.0;
+                    self.phase = MontagePhase2D::Finished;
+                    return None;
+                };
                 let left = self.current_section;
                 self.current_section = next_idx;
-                self.cursor = montage.sections[usize::from(next_idx)].entry_cursor(self.speed);
+                self.cursor = next_section.entry_cursor(self.speed);
                 return Some(SectionExit2D {
                     section: left,
                     from,

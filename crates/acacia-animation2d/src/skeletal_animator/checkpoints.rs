@@ -16,7 +16,7 @@ use glam::Vec2;
 
 use crate::graph::AnimationGraph2D;
 use crate::graph::eval::{GraphInstance2D, GraphRuntimeState2D};
-use crate::montage::{Montage2D, MontageInstance2D, OutgoingMontage2D};
+use crate::montage::{MontageInstance2D, OutgoingMontage2D};
 use crate::physics_sync::RagdollMapping2D;
 use crate::skeleton::{
     BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D,
@@ -158,7 +158,6 @@ struct Captured2D {
     graph: Handle<AnimationGraph2D>,
     last_synced_graph: Option<Arc<AnimationGraph2D>>,
     track_clips: Vec<Handle<AnimationClip2D>>,
-    montage_handles: BTreeMap<uuid::Uuid, Handle<Montage2D>>,
 }
 
 impl CapturedCheckpoint for Captured2D {
@@ -301,7 +300,6 @@ impl CapturedCheckpoint for Captured2D {
         anim.parameter_overrides = self.snapshot.parameter_overrides.clone();
         anim.montage_instances = self.snapshot.montage_instances.clone();
         anim.outgoing_montages = self.snapshot.outgoing_montages.clone();
-        anim.montage_handles = self.montage_handles.clone();
         anim.graph_tag_tracker = self.snapshot.graph_tag_tracker.clone();
         anim.last_synced_graph = self.last_synced_graph.clone();
         anim.playback_revision = self.snapshot.playback_revision;
@@ -352,6 +350,5 @@ pub fn capture_2d(world: &World, entity: Entity) -> Result<Box<dyn CapturedCheck
         graph: animator.graph_instance.graph.clone(),
         last_synced_graph: animator.last_synced_graph.clone(),
         track_clips,
-        montage_handles: animator.montage_handles.clone(),
     }))
 }

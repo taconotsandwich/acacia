@@ -347,24 +347,34 @@ pub(crate) fn synced_follower_cursor(
     follower_clip: &AnimationClip2D,
     sync: &SyncGroupConfig,
 ) -> f32 {
+    let duration = follower_clip.duration();
     let local_time = compute_sync_time(
         leader_time,
         leader_clip.sync_markers(),
         follower_clip.sync_markers(),
         leader_clip.duration(),
-        follower_clip.duration(),
+        duration,
         sync.marker_based,
     );
-    if follower_clip.duration() <= 0.0 {
+    if !duration.is_finite() || duration <= 0.0 || !previous_cursor.is_finite() || !local_time.is_finite() {
         return local_time;
     }
-    let duration = follower_clip.duration();
-    let cycle = (previous_cursor / duration).floor();
-    let mut cursor = cycle * duration + local_time;
-    while cursor + f32::EPSILON < previous_cursor {
-        cursor += duration;
+    let prev = f64::from(previous_cursor);
+    let dur = f64::from(duration);
+    let local = f64::from(local_time);
+    let base_cycle = (prev / dur).floor();
+    let mut cursor = base_cycle * dur + local;
+    let min_target = prev - f64::from(f32::EPSILON);
+    if cursor < min_target {
+        let extra_cycles = ((min_target - cursor) / dur).ceil();
+        cursor += extra_cycles.max(1.0) * dur;
     }
-    cursor
+    let cursor_f32 = cursor as f32;
+    if cursor_f32 + f32::EPSILON < previous_cursor {
+        previous_cursor
+    } else {
+        cursor_f32
+    }
 }
 
 pub(crate) fn blend_space_2d_weight(position: glam::Vec2, entry_position: glam::Vec2) -> f32 {

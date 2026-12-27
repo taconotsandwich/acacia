@@ -137,7 +137,24 @@ fn clip_translate(
     .expect("valid clip")
 }
 
+fn add_test_catalog_entry(server: &mut AssetServer, asset_id: AssetId, type_name: &str) {
+    if server.has_catalog_entry(asset_id) {
+        return;
+    }
+    let schema = acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    let key = format!("project://assets/{asset_id}.acaciadata");
+    let toml = format!(
+        "schema = {schema}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+         [[entries]]\nasset_id = \"{asset_id}\"\ntype_name = \"{type_name}\"\n\
+         content_group = 1\noffset = 0\ncompressed_size = 0\n\
+         uncompressed_size = 0\nkeys = [\"{key}\"]\n"
+    );
+    server.add_catalog(acacia_loader::TomlCatalog::from_toml(&toml).expect("valid test catalog"));
+}
+
 fn register_clip(server: &mut AssetServer, clip_id: AssetId, clip: &AnimationClip2D) {
+    use acacia_core::Asset;
+    add_test_catalog_entry(server, clip_id, AnimationClip2D::TYPE_NAME);
     let stored = StoredAnimationClip2D {
         version: ANIMATION_CLIP_2D_FORMAT_VERSION,
         name: clip.name().to_owned(),
@@ -148,7 +165,23 @@ fn register_clip(server: &mut AssetServer, clip_id: AssetId, clip: &AnimationCli
         sync_markers: clip.sync_markers().to_vec(),
     };
     let bytes = encode_animation_clip_2d(&stored).expect("encode clip");
-    let _ = server.load_from_bytes::<AnimationClip2D>(clip_id, &bytes);
+    let handle = server.load_from_bytes::<AnimationClip2D>(clip_id, &bytes);
+    server.process_dependencies();
+    assert!(handle.get().is_some(), "clip {clip_id} must load synchronously");
+}
+
+fn register_montage(
+    server: &mut AssetServer,
+    montage_id: AssetId,
+    montage: &crate::Montage2D,
+) -> Handle<crate::Montage2D> {
+    use acacia_core::Asset;
+    add_test_catalog_entry(server, montage_id, crate::Montage2D::TYPE_NAME);
+    let bytes = encode_montage_2d(montage).expect("encode montage");
+    let handle = server.load_from_bytes::<crate::Montage2D>(montage_id, &bytes);
+    server.process_dependencies();
+    assert!(handle.get().is_some(), "montage {montage_id} must load synchronously");
+    handle
 }
 
 #[test]
@@ -609,7 +642,7 @@ fn state_channel_follow_ons_masked_montage_hot_reload_and_checkpoint() {
 
     let graph_asset = compile_descriptor_2d(&graph_desc).expect("compile graph");
     let graph_handle = Handle::from_loaded(graph_id, Arc::new(graph_asset));
-    let montage_handle = Handle::from_loaded(montage_id, Arc::new(montage_asset));
+    let montage_handle = register_montage(&mut app.world.resource_mut::<AssetServer>(), montage_id, &montage_asset);
 
     let entity = app.world.spawn();
     let mut animator = Animator2D::new(skel_handle);
@@ -866,3 +899,5 @@ fn binary_decoders_reject_unvalidated_montage_and_oversized_graph_descriptors() 
         "compile_descriptor_2d must reject BlendSpace1D exceeding maximum entry count"
     );
 }
+
+mod reload_and_sync;
