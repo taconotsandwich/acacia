@@ -10,15 +10,40 @@ namespace Acacia.Engine.Tests;
 public sealed class Light2DExceptionTests
 {
     [Fact]
-    public void AFailureThatRefusedNoValueIsAPlainInvalidOperation()
+    public unsafe void AFailureThatRefusedNoValueIsAPlainInvalidOperation()
     {
-        if (!NativeFfiFixture.IsAvailable("2D light errors", "acacia_light2d_last_error"))
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "2D light errors",
+                "acacia_script_harness_install",
+                "acacia_script_harness_add_component",
+                "acacia_point_light2d_get",
+                "acacia_point_light2d_set",
+                "acacia_light2d_last_error"
+            )
+        )
             return;
+        using var harness = new ScriptHarness();
+        Node lit = World.CreateNode(NodeDimension.D2);
+        PointLight2D light = harness.AddComponent<PointLight2D>(lit);
+        Assert.Throws<Light2DException>(() => light.Dither = -0.1f);
+
         Light2DException.ThrowIfFailed(StatusCode.Ok, "set");
+
+        Node unlit = World.CreateNode(NodeDimension.D2);
+        FfiPointLight2D valid = new()
+        {
+            ColorR = 1f,
+            ColorG = 1f,
+            ColorB = 1f,
+            Intensity = 1f,
+            Radius = 1f,
+            Falloff = 1f,
+        };
+        StatusCode status = NativeMethods.acacia_point_light2d_set(unlit.Entity, (nint)(&valid));
+        Assert.Equal(StatusCode.ComponentNotFound, status);
         // Assert.Throws takes no derived type, so a Light2DException fails it.
-        Assert.Throws<InvalidOperationException>(() =>
-            Light2DException.ThrowIfFailed(StatusCode.ComponentNotFound, "set")
-        );
+        Assert.Throws<InvalidOperationException>(() => Light2DException.ThrowIfFailed(status, "set"));
     }
 
     [Fact]
