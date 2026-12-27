@@ -353,3 +353,215 @@ values = [4.0, 2.0]
     assert!(disk_after_del.contains("# Key1 preserved comment"));
     assert!(disk_after_del.contains("curve = ["));
 }
+
+#[test]
+fn review3_bone_translate_linear_stepped_linear_and_stepped_to_bezier_in_window() {
+    let skel = hero_skel_toml("hero");
+    let clip = "\
+type = \"acacia.animation2d.animationclip2d\"
+schema = \"acacia.animation_clip_2d\"
+version = 0
+name = \"move_step_ui\"
+skeleton = \"project://assets/rigs/hero.acaciadata\"
+duration = 1.0
+
+[[timelines]]
+kind = \"bone_translate\"
+bone = 1
+[[timelines.keys]]
+time = 0.0
+values = [5.0, 0.0]
+[[timelines.keys]]
+time = 1.0
+values = [10.0, 2.0]
+";
+    let harness = WindowHarness::with_files(&[
+        ("assets/rigs/hero.acaciadata", skel.into_bytes()),
+        ("assets/clips/move_step_ui.acaciadata", clip.as_bytes().to_vec()),
+    ]);
+    let skel_id = harness.asset_id("assets/rigs/hero.acaciadata");
+    let clip_id = harness.asset_id("assets/clips/move_step_ui.acaciadata");
+    let sample_xy = |t: f32| -> (f32, f32) {
+        let sess = harness.session.borrow();
+        let svc = sess.project_import_service().unwrap();
+        let sk = read_imported_skeleton_2d(&svc, sess.editor_state(), skel_id.parse().unwrap()).unwrap();
+        let (cl, _) = read_imported_clip_2d(&svc, sess.editor_state(), clip_id.parse().unwrap()).unwrap();
+        let mut preview = SkeletalClipPreview2D::new(std::sync::Arc::new(sk), None, std::sync::Arc::new(cl));
+        preview.scrub_to(t);
+        let pos = preview.pose().local_poses()[1].trs.position;
+        (pos.x - 10.0, pos.y)
+    };
+
+    harness.open_from_menu();
+    harness.click("curve-channel-next");
+
+    // 1. Linear -> Stepped sets whole key to stepped in 1 undo step.
+    harness.click("curve-mode-stepped");
+    let (sx, sy) = sample_xy(0.5);
+    assert!(
+        (sx - 5.0).abs() < 1e-3 && sy.abs() < 1e-3,
+        "Linear -> Stepped on bone_translate must hold [5.0, 0.0] at t=0.5, got ({sx}, {sy})"
+    );
+
+    // 2. Stepped -> Linear sets whole key back to linear in 1 undo step.
+    harness.click("curve-mode-linear");
+    let (lx, ly) = sample_xy(0.5);
+    assert!(
+        (lx - 7.5).abs() < 1e-3 && (ly - 1.0).abs() < 1e-3,
+        "Stepped -> Linear must restore [7.5, 1.0] at t=0.5, got ({lx}, {ly})"
+    );
+    assert!(harness.session.borrow_mut().undo().is_success());
+    let (ux, uy) = sample_xy(0.5);
+    assert!(
+        (ux - 5.0).abs() < 1e-3 && uy.abs() < 1e-3,
+        "single undo restores stepped"
+    );
+
+    // Refresh window view to the undone stepped state before clicking Bezier.
+    harness.tick_update(100.0);
+
+    // 3. Stepped -> Bezier gives selected channel (y) the handles and sibling (x) a straight line.
+    harness.type_text("curve-cx1", "0.2");
+    harness.type_text("curve-cy1", "4.0");
+    harness.type_text("curve-cx2", "0.8");
+    harness.type_text("curve-cy2", "-1.0");
+    harness.click("curve-apply-handles");
+    let (bx, by) = sample_xy(0.5);
+    let expected_y = evaluate_bezier_2d(0.0, 0.0, [0.2, 4.0, 0.8, -1.0], 1.0, 2.0, 0.5);
+    assert!(
+        (bx - 7.5).abs() < 1e-3 && (by - expected_y).abs() < 1e-2,
+        "Stepped -> Bezier must keep sibling x linear (7.5) and apply Bezier to y ({expected_y}), got ({bx}, {by})"
+    );
+    assert!(harness.session.borrow_mut().undo().is_success());
+    let (ux2, uy2) = sample_xy(0.5);
+    assert!(
+        (ux2 - 5.0).abs() < 1e-3 && uy2.abs() < 1e-3,
+        "single undo restores stepped"
+    );
+
+    // 4. On a non-stepped key, Linear still changes ONLY the selected channel, keeping sibling Bezier.
+    assert!(harness.session.borrow_mut().redo().is_success());
+    harness.tick_update(100.0);
+    harness.click("curve-channel-prev");
+    harness.click("curve-mode-linear");
+    let (nx, ny) = sample_xy(0.5);
+    assert!((nx - 7.5).abs() < 1e-3 && (ny - expected_y).abs() < 1e-2);
+}
+
+#[test]
+fn review3_bone_translate_insert_drag_and_delete_key_in_stepped_span_from_curve_surface() {
+    let skel = hero_skel_toml("hero");
+    let clip = "\
+type = \"acacia.animation2d.animationclip2d\"
+schema = \"acacia.animation_clip_2d\"
+version = 0
+name = \"step_surface\"
+skeleton = \"project://assets/rigs/hero.acaciadata\"
+duration = 1.0
+
+[[timelines]]
+kind = \"bone_translate\"
+bone = 1
+[[timelines.keys]]
+time = 0.0
+values = [5.0, 0.0]
+curve = \"stepped\"
+[[timelines.keys]]
+time = 1.0
+values = [10.0, 2.0]
+";
+    let harness = WindowHarness::with_files(&[
+        ("assets/rigs/hero.acaciadata", skel.into_bytes()),
+        ("assets/clips/step_surface.acaciadata", clip.as_bytes().to_vec()),
+    ]);
+    harness.open_from_menu();
+    harness.click("curve-channel-next");
+
+    // Insert a key inside the stepped span from the curve surface and drag it upward.
+    let ix = harness.binding_number("anim2d-curve-insert-0-x").unwrap_or(180.0) as f32 + 5.0;
+    let iy = harness.binding_number("anim2d-curve-insert-0-y").unwrap_or(70.0) as f32 + 5.0;
+    harness.pointer_drag("anim2d-curve-insert-0", [ix, iy], [ix, iy - 25.0]);
+
+    let disk_ins =
+        std::fs::read_to_string(harness.project_path().join("assets/clips/step_surface.acaciadata")).unwrap();
+    let (_, ch_ins) = inspect_clip_2d_channels(&disk_ins).unwrap();
+    assert_eq!(ch_ins[1].keys.len(), 3, "inserting in stepped span must add key 1");
+    assert_eq!(ch_ins[0].keys[0].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_ins[0].keys[1].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_ins[1].keys[0].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_ins[1].keys[1].curve, ScalarSpanCurve2D::Stepped);
+    assert!(
+        (ch_ins[0].keys[1].value - 5.0).abs() < 1e-4,
+        "sibling x sampled stepped"
+    );
+    let inserted_y = ch_ins[1].keys[1].value;
+    assert!(
+        inserted_y > 0.2,
+        "inserted key y must reflect upward drag, got {inserted_y}"
+    );
+
+    // Drag the newly inserted key in both time and value.
+    let p1x = harness.binding_number("anim2d-curve-point-1-x").unwrap() as f32 + 5.0;
+    let p1y = harness.binding_number("anim2d-curve-point-1-y").unwrap() as f32 + 5.0;
+    harness.pointer_drag("anim2d-curve-point-1", [p1x, p1y], [p1x - 25.0, p1y - 12.0]);
+
+    let disk_drag =
+        std::fs::read_to_string(harness.project_path().join("assets/clips/step_surface.acaciadata")).unwrap();
+    let (_, ch_drag) = inspect_clip_2d_channels(&disk_drag).unwrap();
+    assert_eq!(ch_drag[1].keys.len(), 3);
+    assert!(ch_drag[1].keys[1].time < ch_ins[1].keys[1].time - 0.01);
+    assert!(ch_drag[1].keys[1].value > inserted_y + 0.05);
+    assert_eq!(ch_drag[0].keys[1].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_drag[1].keys[1].curve, ScalarSpanCurve2D::Stepped);
+
+    // Delete the selected middle key from the curve surface.
+    harness.command("anim2d-curve-delete");
+    let disk_del =
+        std::fs::read_to_string(harness.project_path().join("assets/clips/step_surface.acaciadata")).unwrap();
+    let (_, ch_del) = inspect_clip_2d_channels(&disk_del).unwrap();
+    assert_eq!(
+        ch_del[1].keys.len(),
+        2,
+        "deleting middle key in stepped span must leave 2 keys"
+    );
+    assert_eq!(ch_del[0].keys[0].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_del[1].keys[0].curve, ScalarSpanCurve2D::Stepped);
+
+    // Dragging a stepped key earlier into a preceding linear span must also keep the key stepped.
+    let mixed_clip = "\
+type = \"acacia.animation2d.animationclip2d\"
+schema = \"acacia.animation_clip_2d\"
+version = 0
+name = \"mixed_step\"
+skeleton = \"project://assets/rigs/hero.acaciadata\"
+duration = 1.0
+
+[[timelines]]
+kind = \"bone_translate\"
+bone = 1
+[[timelines.keys]]
+time = 0.0
+values = [0.0, 0.0]
+[[timelines.keys]]
+time = 0.5
+values = [5.0, 1.0]
+curve = \"stepped\"
+[[timelines.keys]]
+time = 1.0
+values = [10.0, 2.0]
+";
+    let h2 = WindowHarness::with_files(&[
+        ("assets/rigs/hero.acaciadata", hero_skel_toml("hero").into_bytes()),
+        ("assets/clips/mixed_step.acaciadata", mixed_clip.as_bytes().to_vec()),
+    ]);
+    h2.open_from_menu();
+    h2.click("curve-channel-next");
+    let m1x = h2.binding_number("anim2d-curve-point-1-x").unwrap() as f32 + 5.0;
+    let m1y = h2.binding_number("anim2d-curve-point-1-y").unwrap() as f32 + 5.0;
+    h2.pointer_drag("anim2d-curve-point-1", [m1x, m1y], [m1x - 40.0, m1y]);
+    let disk_mixed = std::fs::read_to_string(h2.project_path().join("assets/clips/mixed_step.acaciadata")).unwrap();
+    let (_, ch_mixed) = inspect_clip_2d_channels(&disk_mixed).unwrap();
+    assert!(ch_mixed[1].keys[1].time < 0.45);
+    assert_eq!(ch_mixed[0].keys[1].curve, ScalarSpanCurve2D::Stepped);
+    assert_eq!(ch_mixed[1].keys[1].curve, ScalarSpanCurve2D::Stepped);
+}

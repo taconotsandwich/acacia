@@ -187,6 +187,7 @@ dependencies = [
  "acacia-asset",
  "acacia-binary",
  "acacia-core",
+ "acacia-curve",
  "acacia-ecs",
  "acacia-editor",
  "acacia-editor-build",

@@ -3,8 +3,11 @@
 //! [`SkeletonAuthoringWindow2D`].
 
 use acacia_animation2d::tracks::validate_bezier_handles_2d;
-use acacia_editor_rs::{CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, EditorGui, bind_curve, json};
+use acacia_editor_rs::{
+    CurveDomain, CurveEdit, CurveEditor, CurvePoint, CurveSurface, EditorGui, Value, bind_curve, json,
+};
 
+use crate::authoring::clip_keys::linear_bezier_handles;
 use crate::authoring::{ChannelKeyEdit2D, ClipChannelDescriptor2D, ScalarSpanCurve2D};
 use crate::curve_domain::{Bezier2DCurveDomain, Bezier2DSpanMode};
 use crate::routes::api;
@@ -92,13 +95,13 @@ impl SkeletonAuthoringWindow2D {
         })?;
         gui.on_action("curve-mode-linear", |window, _, action| {
             if is_click(action) {
-                window.apply_selected_span_curve(ScalarSpanCurve2D::Linear)?;
+                window.apply_linear_mode()?;
             }
             Ok(())
         })?;
         gui.on_action("curve-mode-stepped", |window, _, action| {
             if is_click(action) {
-                window.apply_selected_span_curve(ScalarSpanCurve2D::Stepped)?;
+                window.apply_whole_key_curve(json!("stepped"))?;
             }
             Ok(())
         })?;
@@ -198,6 +201,41 @@ impl SkeletonAuthoringWindow2D {
         self.paint()
     }
 
+    fn apply_whole_key_curve(&mut self, curve_arg: Value) -> Result<(), BoxError> {
+        let Some(ch) = self.channels.get(self.channel_cursor).cloned() else {
+            return Ok(());
+        };
+        let local_idx = self.curve.selected().unwrap_or(0);
+        let global_idx = self.curve_key_offset + local_idx;
+        if global_idx >= ch.keys.len() {
+            return Ok(());
+        }
+        self.invoke(
+            api::EDITOR_SESSION_ANIMATION2D_SET_CLIP_KEY_CURVE,
+            json!({
+                "assetId": self.clip_id,
+                "timelineIndex": ch.timeline_index,
+                "keyIndex": global_idx,
+                "curve": curve_arg,
+            }),
+        )?;
+        self.sync_from_session(false)?;
+        self.rebuild_curve_from_channel(true);
+        self.paint()
+    }
+
+    fn apply_linear_mode(&mut self) -> Result<(), BoxError> {
+        let Some(ch) = self.channels.get(self.channel_cursor) else {
+            return Ok(());
+        };
+        let global_idx = self.curve_key_offset + self.curve.selected().unwrap_or(0);
+        if ch.keys.get(global_idx).map(|k| k.curve) == Some(ScalarSpanCurve2D::Stepped) {
+            self.apply_whole_key_curve(json!("linear"))
+        } else {
+            self.apply_selected_span_curve(ScalarSpanCurve2D::Linear)
+        }
+    }
+
     fn apply_selected_span_curve(&mut self, span: ScalarSpanCurve2D) -> Result<(), BoxError> {
         let Some(ch) = self.channels.get(self.channel_cursor).cloned() else {
             return Ok(());
@@ -230,7 +268,7 @@ impl SkeletonAuthoringWindow2D {
             self.handles_text[2].trim().parse::<f32>().unwrap_or(0.75),
             self.handles_text[3].trim().parse::<f32>().unwrap_or(0.0),
         ];
-        let Some(ch) = self.channels.get(self.channel_cursor) else {
+        let Some(ch) = self.channels.get(self.channel_cursor).cloned() else {
             return Ok(());
         };
         let local_idx = self.curve.selected().unwrap_or(0);
@@ -247,7 +285,30 @@ impl SkeletonAuthoringWindow2D {
             parsed[3],
         ];
         validate_bezier_handles_2d(lo_t, hi_t, clamped)?;
-        self.apply_selected_span_curve(ScalarSpanCurve2D::Bezier(clamped))
+        if ch.keys.get(global_idx).map(|k| k.curve) == Some(ScalarSpanCurve2D::Stepped) {
+            if ch.channel_count <= 1 {
+                self.apply_whole_key_curve(json!(clamped))
+            } else {
+                let per_channel: Vec<[f32; 4]> = (0..ch.channel_count)
+                    .map(|idx| {
+                        if idx == ch.channel_index {
+                            clamped
+                        } else {
+                            let sib = self
+                                .channels
+                                .iter()
+                                .find(|c| c.timeline_index == ch.timeline_index && c.channel_index == idx);
+                            let v0 = sib.and_then(|c| c.keys.get(global_idx)).map_or(0.0, |k| k.value);
+                            let v1 = sib.and_then(|c| c.keys.get(global_idx + 1)).map_or(v0, |k| k.value);
+                            linear_bezier_handles(lo_t, v0, hi_t, v1)
+                        }
+                    })
+                    .collect();
+                self.apply_whole_key_curve(json!(per_channel))
+            }
+        } else {
+            self.apply_selected_span_curve(ScalarSpanCurve2D::Bezier(clamped))
+        }
     }
 
     fn step_scrub(&mut self, delta: f32) -> Result<(), BoxError> {

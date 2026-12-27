@@ -85,10 +85,15 @@ Package: `acacia-animation2d`. Zone: tooling.
    full inspection and preserve unapplied draft fields.
 5. `Bezier2DCurveDomain`, `set_clip_2d_channel_keys`, and
    `set_clip_2d_key_curve` share `evaluate_bezier_2d` and
-   `validate_bezier_handles_2d` with `acacia-animation2d`, page curves beyond
-   `CURVE_CAPACITY` without dropping off-window keys, preserve sibling channel
-   curves and TOML comments via de Casteljau subdivision, and scrub poses and
-   FFD offsets in `SkeletalClipPreview2D` without world side effects.
+   `validate_bezier_handles_2d` with `acacia-animation2d` and `CubicSegment`
+   with `acacia-curve`, page curves beyond `CURVE_CAPACITY` without dropping
+   off-window keys, preserve sibling channel curves and TOML comments via
+   `CubicSegment::split`, and scrub poses and FFD offsets in
+   `SkeletalClipPreview2D` without world side effects. Because `stepped`
+   belongs to the whole key on coupled multi-channel timelines, `Stepped` and
+   leaving a stepped key via `Linear` or `Bezier` update the whole key
+   (giving sibling channels straight lines for `Bezier`), while `Linear` and
+   `Bezier` on non-stepped keys update only the selected channel.
 6. Track descriptor registration runs once per process through `Once`.
 
 ## Dependencies
@@ -96,7 +101,7 @@ Package: `acacia-animation2d`. Zone: tooling.
 - `acacia-animation2d` (`render`), `acacia-editor-protocol`; `host` adds
   `acacia-animation2d/authoring`, `acacia-animation-core`,
   `acacia-animation2d-import`, `acacia-asset`, `acacia-binary`, `acacia-core`,
-  `acacia-editor`, `acacia-import`, `acacia-loader`, `glam`, `image`, `serde`,
+  `acacia-curve`, `acacia-editor`, `acacia-import`, `acacia-loader`, `glam`, `image`, `serde`,
   `serde_json`, `thiserror`, `toml`, `toml_edit`; `world-view` adds
   `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-editor`,
   `acacia-editor-host`, `acacia-loader`, `acacia-render2d`, `glam`,

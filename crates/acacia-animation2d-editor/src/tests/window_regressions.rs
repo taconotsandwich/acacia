@@ -26,9 +26,9 @@ use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, 
 use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, Value, json};
 use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_ui_api::{
-    UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase, UIEvent, UIEventId,
-    UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId, UIPointerType,
-    UIPropertyId, UIValue, engine, event_codec,
+    UIActionCommand, UIActionId, UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase,
+    UIEvent, UIEventId, UIEventKey, UIEventPhase, UIPointerButton, UIPointerButtons, UIPointerFacts, UIPointerId,
+    UIPointerType, UIPropertyId, UIValue, engine, event_codec,
 };
 use glam::{Vec2, Vec3};
 
@@ -338,6 +338,18 @@ impl WindowHarness {
             &UIActionPayloadData::Pointer(facts),
         );
         self.flush_and_tick(&format!("click '{id}'"));
+    }
+
+    pub(super) fn command(&self, id: &str) {
+        self.push_event(
+            id,
+            UIEventId::Command.at(UIEventPhase::End),
+            &UIActionPayloadData::Command(UIActionCommand {
+                action: UIActionId::from_name(id),
+                argument: None,
+            }),
+        );
+        self.flush_and_tick(&format!("command '{id}'"));
     }
 
     pub(super) fn type_text(&self, id: &str, text: &str) {

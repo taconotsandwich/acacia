@@ -12,6 +12,7 @@ use acacia_animation2d::tracks::{
     validate_bezier_handles_2d,
 };
 use acacia_core::AssetId;
+use acacia_curve::engine::CubicSegment;
 use acacia_editor::project::EditorProjectError;
 use acacia_editor::session::{EditorCommandResult, EditorSession};
 use glam::Vec2;
@@ -145,7 +146,7 @@ fn read_toml_handle_4(arr: &Array) -> Option<[f32; 4]> {
     ])
 }
 
-fn linear_bezier_handles(t0: f32, v0: f32, t1: f32, v1: f32) -> [f32; 4] {
+pub(crate) fn linear_bezier_handles(t0: f32, v0: f32, t1: f32, v1: f32) -> [f32; 4] {
     let dt = t1 - t0;
     let dv = v1 - v0;
     [
@@ -397,40 +398,6 @@ struct OldKeyRecord {
     table: Table,
 }
 
-fn solve_bezier_u_for_time(t0: f32, cx1: f32, cx2: f32, t1: f32, time: f32) -> f32 {
-    if time <= t0 {
-        return 0.0;
-    }
-    if time >= t1 || (t1 - t0).abs() <= 1e-7 {
-        return 1.0;
-    }
-    let eval_x = |u: f32| -> f32 {
-        let inv = 1.0 - u;
-        inv * inv * inv * t0 + 3.0 * inv * inv * u * cx1 + 3.0 * inv * u * u * cx2 + u * u * u * t1
-    };
-    let mut lo = 0.0_f32;
-    let mut hi = 1.0_f32;
-    for _ in 0..24 {
-        let mid = 0.5 * (lo + hi);
-        if eval_x(mid) < time {
-            lo = mid;
-        } else {
-            hi = mid;
-        }
-    }
-    0.5 * (lo + hi)
-}
-
-fn split_cubic_bezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, u: f32) -> ([Vec2; 4], [Vec2; 4]) {
-    let p01 = p0.lerp(p1, u);
-    let p12 = p1.lerp(p2, u);
-    let p23 = p2.lerp(p3, u);
-    let p012 = p01.lerp(p12, u);
-    let p123 = p12.lerp(p23, u);
-    let m = p012.lerp(p123, u);
-    ([p0, p01, p012, m], [m, p123, p23, p3])
-}
-
 fn subdivide_cubic_bezier_span(
     t0: f32,
     y0: f32,
@@ -440,22 +407,22 @@ fn subdivide_cubic_bezier_span(
     sub_t0: f32,
     sub_t1: f32,
 ) -> [f32; 4] {
-    let p0 = Vec2::new(t0, y0);
-    let p1 = Vec2::new(handles[0].clamp(t0, t1), handles[1]);
-    let p2 = Vec2::new(handles[2].clamp(t0, t1), handles[3]);
-    let p3 = Vec2::new(t1, y1);
-    let u1 = solve_bezier_u_for_time(t0, p1.x, p2.x, t1, sub_t1);
-    let (left_to_end, _) = split_cubic_bezier(p0, p1, p2, p3, u1);
-    let u0_raw = solve_bezier_u_for_time(t0, p1.x, p2.x, t1, sub_t0);
+    let time_seg = CubicSegment::new([t0, handles[0].clamp(t0, t1), handles[2].clamp(t0, t1), t1]);
+    let val_seg = CubicSegment::new([y0, handles[1], handles[3], y1]);
+    let u1 = time_seg.parameter_at(sub_t1);
+    let (left_t, _) = time_seg.split(u1);
+    let (left_y, _) = val_seg.split(u1);
+    let u0_raw = time_seg.parameter_at(sub_t0);
     let v0 = if u1 > 1e-6 { (u0_raw / u1).clamp(0.0, 1.0) } else { 0.0 };
-    let (_, sub_span) = split_cubic_bezier(left_to_end[0], left_to_end[1], left_to_end[2], left_to_end[3], v0);
+    let (_, sub_t) = left_t.split(v0);
+    let (_, sub_y) = left_y.split(v0);
     let lo = sub_t0.min(sub_t1);
     let hi = sub_t0.max(sub_t1);
     [
-        sub_span[1].x.clamp(lo, hi),
-        sub_span[1].y,
-        sub_span[2].x.clamp(lo, hi),
-        sub_span[2].y,
+        sub_t.points[1].clamp(lo, hi),
+        sub_y.points[1],
+        sub_t.points[2].clamp(lo, hi),
+        sub_y.points[2],
     ]
 }
 
@@ -506,12 +473,20 @@ fn resolve_sibling_span_curve(
     if let (Some(j0), Some(j1)) = (matched_old_idx, matched_next_old_idx)
         && j1 == j0 + 1
         && let Some(k0) = old_keys.get(j0)
-        && (k0.time - sub_t0).abs() <= TIME_MATCH_EPS
-        && old_keys
-            .get(j1)
-            .is_some_and(|k1| (k1.time - sub_t1).abs() <= TIME_MATCH_EPS)
     {
-        return k0.curves.get(ch).copied().unwrap_or(ScalarSpanCurve2D::Linear);
+        return match k0.curves.get(ch).copied().unwrap_or(ScalarSpanCurve2D::Linear) {
+            ScalarSpanCurve2D::Bezier(handles) => {
+                let lo = sub_t0.min(sub_t1);
+                let hi = sub_t0.max(sub_t1);
+                ScalarSpanCurve2D::Bezier([
+                    handles[0].clamp(lo, hi),
+                    handles[1],
+                    handles[2].clamp(lo, hi),
+                    handles[3],
+                ])
+            }
+            other => other,
+        };
     }
     if old_keys.len() < 2 || sub_t0 >= old_keys[old_keys.len() - 1].time || sub_t1 <= old_keys[0].time {
         return ScalarSpanCurve2D::Linear;
