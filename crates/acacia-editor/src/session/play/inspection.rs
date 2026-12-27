@@ -43,10 +43,6 @@ impl InspectionTransport for EditorSession {
         self.active_inspection_session()
     }
 
-    fn set_waker(&self, waker: std::task::Waker) {
-        EditorSession::set_waker(self, waker);
-    }
-
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
         self.inspect_active(request)
     }

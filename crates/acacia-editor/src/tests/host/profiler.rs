@@ -507,7 +507,7 @@ fn session_passes_its_waker_to_every_connected_remote_inspection_transport() {
 
     let count = Arc::new(Count(AtomicUsize::new(0)));
     let mut session = EditorSession::default();
-    session.set_waker(Waker::from(Arc::clone(&count)));
+    session.wake_on_remote_inspection(Waker::from(Arc::clone(&count)));
 
     let remote_session = Arc::new(Mutex::new(None));
     let remote_waker = Arc::new(Mutex::new(None));
@@ -528,6 +528,6 @@ fn session_passes_its_waker_to_every_connected_remote_inspection_transport() {
 
     // Setting a new waker forwards it to the already-connected transport.
     let next_count = Arc::new(Count(AtomicUsize::new(0)));
-    session.set_waker(Waker::from(Arc::clone(&next_count)));
+    session.wake_on_remote_inspection(Waker::from(Arc::clone(&next_count)));
     assert_eq!(next_count.0.load(Ordering::SeqCst), 1);
 }
