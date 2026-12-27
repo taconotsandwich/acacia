@@ -16,6 +16,8 @@ use acacia_core::Rect;
 use std::collections::HashMap;
 
 use acacia_core::{Asset, AssetId, Resource};
+#[cfg(feature = "render")]
+use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
 use glam::{UVec2, Vec2};
@@ -98,6 +100,9 @@ impl TileDef2D {
 #[derive(Debug, Clone)]
 pub struct Tileset2D {
     pub(crate) atlas: Handle<TextureAtlas>,
+    pub(crate) normal_atlas_id: Option<AssetId>,
+    #[cfg(feature = "render")]
+    pub(crate) normal_atlas: Option<Handle<Texture>>,
     pub(crate) tile_size: UVec2,
     pub(crate) tiles: Vec<TileDef2D>,
 }
@@ -201,6 +206,8 @@ pub struct StoredTileDef2D {
 #[serde(deny_unknown_fields)]
 pub struct StoredTileset2D {
     pub atlas: AssetId,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub normal_atlas: Option<AssetId>,
     pub tile_size: [u32; 2],
     pub tiles: Vec<StoredTileDef2D>,
 }

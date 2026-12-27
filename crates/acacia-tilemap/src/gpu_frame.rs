@@ -1,13 +1,15 @@
 use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::sync::Arc;
 
-use acacia_core::{Entity, Resource};
+use acacia_core::{Entity, FilterMode, Resource};
 use acacia_ecs::World;
 use acacia_gpu::{GpuDevice, GpuTextureId, TextureStore};
 use bytemuck::cast_slice;
 
 use crate::frame_prep::{
     CollectedTilemap, TilemapGeometryTableKey, TilemapInfoKey, TilemapLookupTableKey, TilemapPreparedFrame,
+    TilemapSortMode,
 };
 use crate::render_resources::TilemapRenderResources;
 use crate::tilemap::Tilemap2D;
@@ -22,7 +24,10 @@ use tint_table::TilemapTintTable;
 struct TilemapRenderResourceKey {
     info_tiles_bgl: usize,
     atlas_bgl: usize,
-    sampler: usize,
+    normal_bgl: usize,
+    sampler_nearest: usize,
+    sampler_linear: usize,
+    default_normal_bg: usize,
 }
 
 impl TilemapRenderResourceKey {
@@ -30,16 +35,21 @@ impl TilemapRenderResourceKey {
         Self {
             info_tiles_bgl: &resources.info_tiles_bgl as *const _ as usize,
             atlas_bgl: &resources.atlas_bgl as *const _ as usize,
-            sampler: &resources.sampler as *const _ as usize,
+            normal_bgl: &resources.normal_bgl as *const _ as usize,
+            sampler_nearest: &resources.sampler_nearest as *const _ as usize,
+            sampler_linear: &resources.sampler_linear as *const _ as usize,
+            default_normal_bg: Arc::as_ptr(&resources.default_normal_bind_group) as usize,
         }
     }
 }
 
 pub struct TilemapGpuDraw {
     pub(crate) prepared_index: usize,
-    pub(crate) cell_count: u32,
+    pub(crate) vertex_range: Range<u32>,
+    pub(crate) sort_key: u128,
     pub(crate) info_tiles_bind_group: Arc<acacia_gpu::api::BindGroup>,
     pub(crate) atlas_bind_group: Arc<acacia_gpu::api::BindGroup>,
+    pub(crate) normal_bind_group: Arc<acacia_gpu::api::BindGroup>,
 }
 
 /// GPU state of every drawn tilemap. A tilemap's slot, and the cell grid
@@ -48,7 +58,8 @@ pub struct TilemapGpuPreparedFrame {
     draws: Vec<TilemapGpuDraw>,
     slots: HashMap<Entity, TilemapGpuSlot>,
     grid_scratch: Vec<[u32; 2]>,
-    atlas_bind_groups: HashMap<GpuTextureId, Arc<acacia_gpu::api::BindGroup>>,
+    atlas_bind_groups: HashMap<(GpuTextureId, FilterMode), Arc<acacia_gpu::api::BindGroup>>,
+    normal_bind_groups: HashMap<(GpuTextureId, FilterMode), Arc<acacia_gpu::api::BindGroup>>,
     resource_key: Option<TilemapRenderResourceKey>,
 }
 
@@ -61,6 +72,7 @@ impl TilemapGpuPreparedFrame {
             slots: HashMap::new(),
             grid_scratch: Vec::new(),
             atlas_bind_groups: HashMap::new(),
+            normal_bind_groups: HashMap::new(),
             resource_key: None,
         }
     }
@@ -87,17 +99,22 @@ impl TilemapGpuPreparedFrame {
         if self.resource_key != Some(key) {
             self.slots.clear();
             self.atlas_bind_groups.clear();
+            self.normal_bind_groups.clear();
             self.resource_key = Some(key);
         }
 
         self.draws.clear();
         let grid_limit = cell_grid::storage_binding_limit(gpu);
         let mut live_atlases = HashSet::new();
+        let mut live_normals = HashSet::new();
         for (prepared_index, collected) in prepared.tilemaps.iter().enumerate() {
             let Ok(cell_count) = u32::try_from(collected.visible_cell_count()) else {
                 continue;
             };
             if cell_count == 0 {
+                continue;
+            }
+            if collected.sort_mode != TilemapSortMode::None && collected.draw_slices.is_empty() {
                 continue;
             }
             let Some(atlas_handle) = collected.atlas_texture else {
@@ -122,8 +139,11 @@ impl TilemapGpuPreparedFrame {
             else {
                 continue;
             };
-            live_atlases.insert(atlas_handle);
-            let atlas_bind_group = if let Some(bind_group) = self.atlas_bind_groups.get(&atlas_handle) {
+            let filter_mode = collected.atlas_filter_mode;
+            let sampler = resources.sampler(filter_mode);
+            let atlas_key = (atlas_handle, filter_mode);
+            live_atlases.insert(atlas_key);
+            let atlas_bind_group = if let Some(bind_group) = self.atlas_bind_groups.get(&atlas_key) {
                 bind_group.clone()
             } else {
                 let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
@@ -136,23 +156,69 @@ impl TilemapGpuPreparedFrame {
                         },
                         acacia_gpu::api::BindGroupEntry {
                             binding: 1,
-                            resource: acacia_gpu::api::BindingResource::Sampler(&resources.sampler),
+                            resource: acacia_gpu::api::BindingResource::Sampler(sampler),
                         },
                     ],
                 })?);
-                self.atlas_bind_groups.insert(atlas_handle, bind_group.clone());
+                self.atlas_bind_groups.insert(atlas_key, bind_group.clone());
                 bind_group
             };
 
-            self.draws.push(TilemapGpuDraw {
-                prepared_index,
-                cell_count,
-                info_tiles_bind_group,
-                atlas_bind_group,
-            });
+            let normal_bind_group = if let Some(normal_handle) = collected.normal_texture
+                && let Ok(normal_view) = textures.view(normal_handle)
+            {
+                let normal_key = (normal_handle, filter_mode);
+                live_normals.insert(normal_key);
+                if let Some(bind_group) = self.normal_bind_groups.get(&normal_key) {
+                    bind_group.clone()
+                } else {
+                    let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        label: Some("acacia.tilemap.normal_bg"),
+                        layout: &resources.normal_bgl,
+                        entries: &[
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 0,
+                                resource: acacia_gpu::api::BindingResource::TextureView(normal_view),
+                            },
+                            acacia_gpu::api::BindGroupEntry {
+                                binding: 1,
+                                resource: acacia_gpu::api::BindingResource::Sampler(sampler),
+                            },
+                        ],
+                    })?);
+                    self.normal_bind_groups.insert(normal_key, bind_group.clone());
+                    bind_group
+                }
+            } else {
+                resources.default_normal_bind_group.clone()
+            };
+
+            if collected.sort_mode == TilemapSortMode::None {
+                self.draws.push(TilemapGpuDraw {
+                    prepared_index,
+                    vertex_range: 0..(6 * cell_count),
+                    sort_key: collected.sort_key,
+                    info_tiles_bind_group,
+                    atlas_bind_group,
+                    normal_bind_group,
+                });
+            } else {
+                for slice in &collected.draw_slices {
+                    self.draws.push(TilemapGpuDraw {
+                        prepared_index,
+                        vertex_range: slice.vertex_range.clone(),
+                        sort_key: slice.sort_key,
+                        info_tiles_bind_group: info_tiles_bind_group.clone(),
+                        atlas_bind_group: atlas_bind_group.clone(),
+                        normal_bind_group: normal_bind_group.clone(),
+                    });
+                }
+            }
         }
 
         self.atlas_bind_groups.retain(|atlas, _| live_atlases.contains(atlas));
+        self.normal_bind_groups
+            .retain(|normal, _| live_normals.contains(normal));
         self.slots
             .retain(|entity, _| world.get_component::<Tilemap2D>(*entity).is_some());
         Ok(())

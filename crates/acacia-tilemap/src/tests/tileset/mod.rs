@@ -65,6 +65,7 @@ unexpected = true
 fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
     let stored = StoredTileset2D {
         atlas: AssetId::new(),
+        normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![
             StoredTileDef2D {
@@ -128,15 +129,44 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
 
 #[test]
 fn tileset_tile_lookup_returns_definition_or_none() {
-    let ts = Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::new(16, 16),
-        tiles: vec![
+    let ts = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::new(16, 16),
+        vec![
             TileDef2D::from_rect(Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0))),
             TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
         ],
-    };
+    );
     assert!(ts.tile_by_id(0).is_some());
     assert_eq!(ts.tile_by_id(1).unwrap().sprite_rect.min(), Vec2::new(16.0, 0.0));
     assert!(ts.tile_by_id(2).is_none());
+}
+
+#[test]
+fn stored_tileset_normal_atlas_is_optional_and_round_trips() {
+    let atlas = AssetId::new();
+    let without = StoredTileset2D {
+        atlas,
+        normal_atlas: None,
+        tile_size: [16, 16],
+        tiles: Vec::new(),
+    };
+    let text_without = toml::to_string(&without).expect("serialize");
+    assert!(
+        !text_without.contains("normal_atlas"),
+        "absent normal_atlas must be omitted from serialized output"
+    );
+    let parsed_without: StoredTileset2D = toml::from_str(&text_without).expect("deserialize");
+    assert_eq!(parsed_without.normal_atlas, None);
+
+    let normal_atlas = AssetId::new();
+    let with_normal = StoredTileset2D {
+        atlas,
+        normal_atlas: Some(normal_atlas),
+        tile_size: [16, 16],
+        tiles: Vec::new(),
+    };
+    let text_with = toml::to_string(&with_normal).expect("serialize");
+    let parsed_with: StoredTileset2D = toml::from_str(&text_with).expect("deserialize");
+    assert_eq!(parsed_with.normal_atlas, Some(normal_atlas));
 }

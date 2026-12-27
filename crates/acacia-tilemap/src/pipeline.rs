@@ -139,20 +139,31 @@ pub struct TilemapPipelineDescriptor {
     pub mask_interaction: SpriteMaskInteraction,
 }
 
-/// Build the tilemap render pipeline. `view_bgl` and `atlas_bgl` come from
-/// `acacia-render2d` so the view uniform + atlas bindings stay compatible
-/// between the sprite and tilemap features.
+/// Build the tilemap render pipeline. `view_bgl`, `atlas_bgl`, and `normal_bgl`
+/// come from `acacia-render2d` so view, atlas, and normal-map bindings stay
+/// compatible across 2D render contributors. Unlit pipelines bind groups 0..=2;
+/// lit pipelines bind group 3 (`normal_bgl`) for companion tileset normal maps.
 pub fn create_tilemap_pipeline(
     gpu: &GpuDevice,
     shader: &ShaderModule,
     view_bgl: &BindGroupLayout,
     info_tiles_bgl: &BindGroupLayout,
     atlas_bgl: &BindGroupLayout,
+    normal_bgl: Option<&BindGroupLayout>,
     desc: TilemapPipelineDescriptor,
 ) -> Result<RenderPipeline, GpuError> {
+    let lit_layouts = [
+        Some(view_bgl),
+        Some(info_tiles_bgl),
+        Some(atlas_bgl),
+        desc.lit
+            .then(|| normal_bgl.expect("lit tilemaps require the normal layout")),
+    ];
+    let unlit_layouts = [Some(view_bgl), Some(info_tiles_bgl), Some(atlas_bgl)];
+    let bind_group_layouts: &[Option<&BindGroupLayout>] = if desc.lit { &lit_layouts } else { &unlit_layouts };
     let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.render2d.pipeline_layout"),
-        bind_group_layouts: &[Some(view_bgl), Some(info_tiles_bgl), Some(atlas_bgl)],
+        bind_group_layouts,
         immediate_size: 0,
     })?;
     let color = ColorTargetState {

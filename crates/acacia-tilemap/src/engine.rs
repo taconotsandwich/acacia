@@ -17,7 +17,9 @@ pub mod tilemap2d {
         Tileset2D,
     };
     #[cfg(feature = "tilemap2d")]
-    use acacia_core::Color;
+    use acacia_core::{AssetId, Color};
+    #[cfg(feature = "render")]
+    use acacia_image::Texture;
 
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
@@ -53,9 +55,28 @@ pub mod tilemap2d {
     pub fn new_tileset_2d(atlas: Handle<TextureAtlas>, tile_size: UVec2, tiles: Vec<TileDef2D>) -> Tileset2D {
         Tileset2D {
             atlas,
+            normal_atlas_id: None,
+            #[cfg(feature = "render")]
+            normal_atlas: None,
             tile_size,
             tiles,
         }
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn tileset_2d_normal_atlas_id(tileset: &Tileset2D) -> Option<AssetId> {
+        tileset.normal_atlas_id
+    }
+
+    #[cfg(feature = "render")]
+    pub fn tileset_2d_normal_atlas(tileset: &Tileset2D) -> Option<&Handle<Texture>> {
+        tileset.normal_atlas.as_ref()
+    }
+
+    #[cfg(feature = "render")]
+    pub fn tileset_2d_set_normal_atlas(tileset: &mut Tileset2D, normal_atlas: Option<Handle<Texture>>) {
+        tileset.normal_atlas_id = normal_atlas.as_ref().map(Handle::id).filter(|&id| id != AssetId::NIL);
+        tileset.normal_atlas = normal_atlas.filter(|handle| handle.id() != AssetId::NIL);
     }
 
     #[cfg(feature = "tilemap2d")]

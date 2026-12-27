@@ -24,12 +24,12 @@ use std::{
     sync::Arc,
 };
 
-use acacia_core::{AssetId, Entity, Resource, TypedComponentTypeId};
+use acacia_core::{AssetId, Entity, FilterMode, Resource, TypedComponentTypeId};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
-use acacia_render2d::{SpriteAtlasTextures, TextureAtlas, camera2d::PixelsPerUnit};
+use acacia_render2d::{SpriteAtlasTextures, SpriteNormalMapBindings, TextureAtlas, camera2d::PixelsPerUnit};
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;
 
@@ -234,6 +234,15 @@ pub struct CollectedTilemap {
     /// loaded but its texture upload hasn't completed; the render feature
     /// skips draws in this case (mirrors `acacia-render2d::CollectedSprite`).
     pub atlas_texture: Option<GpuTextureId>,
+    /// Sampler filter mode resolved from the tileset's `TextureAtlas`.
+    pub atlas_filter_mode: FilterMode,
+    /// Optional uploaded companion normal-map GPU texture for lit passes.
+    pub normal_texture: Option<GpuTextureId>,
+    /// Depth-sorting mode resolved from the tilemap entity's marker components.
+    pub sort_mode: TilemapSortMode,
+    /// Per-slice draw ranges and sort keys when `sort_mode != TilemapSortMode::None`.
+    /// Empty for unsorted tilemaps, which use the single full-range draw path.
+    pub draw_slices: Vec<TilemapDrawSlice>,
     /// Per-frame dense atlas index (also encoded into `sort_key`).
     pub atlas_index: u32,
     /// Convenience access to the tileset handle. Re-emitted so the consuming
@@ -402,6 +411,10 @@ fn prepare_tilemap_with_prepared_tables(
         upload_keys,
         atlas_asset: tileset.atlas.id(),
         atlas_texture: acacia_render2d::engine::atlas_gpu_texture(atlas),
+        atlas_filter_mode: atlas.filter_mode(),
+        normal_texture: None,
+        sort_mode: TilemapSortMode::None,
+        draw_slices: Vec::new(),
         atlas_index,
         tileset: tilemap.tileset().clone(),
     })
@@ -559,8 +572,11 @@ fn stagger_bits(tilemap: &Tilemap2D, layout: &GridLayout) -> u32 {
 }
 
 mod animation;
+mod slices;
 mod system;
 
+pub(crate) use slices::build_tilemap_draw_slices;
+pub use slices::{TilemapDrawSlice, TilemapSortMode};
 pub(crate) use system::prepare_tilemap_frame;
 pub use system::{TilemapFramePrepCache, TilemapFramePrepScratch, TilemapPreparedFrame, prepare_tilemap_frame_system};
 #[cfg(test)]

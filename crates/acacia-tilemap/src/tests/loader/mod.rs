@@ -15,6 +15,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
     let atlas_id = AssetId::new();
     let stored = StoredTileset2D {
         atlas: atlas_id,
+        normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
             sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
@@ -40,6 +41,7 @@ fn loader_resolves_atlas_handle_and_records_dependency() {
 fn loader_translates_stored_collisions_to_runtime_variants() {
     let stored = StoredTileset2D {
         atlas: AssetId::new(),
+        normal_atlas: None,
         tile_size: [8, 8],
         tiles: vec![
             StoredTileDef2D {
@@ -80,6 +82,7 @@ fn loader_translates_stored_collisions_to_runtime_variants() {
 fn loader_carries_per_tile_properties_into_runtime() {
     let stored = StoredTileset2D {
         atlas: AssetId::new(),
+        normal_atlas: None,
         tile_size: [16, 16],
         tiles: vec![StoredTileDef2D {
             sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
@@ -127,6 +130,7 @@ fn loader_translates_binary_navigation_data_without_requiring_the_navigation_fea
     .collect();
     let bytes = serialise(&StoredTileset2D {
         atlas: AssetId::new(),
+        normal_atlas: None,
         tile_size: [16, 16],
         tiles: definitions,
     });
@@ -186,6 +190,7 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
     let make_bytes = |duration_secs: f64| {
         let mut value = acacia_binary::to_value(&StoredTileset2D {
             atlas: AssetId::new(),
+            normal_atlas: None,
             tile_size: [16, 16],
             tiles: vec![StoredTileDef2D {
                 sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
@@ -230,4 +235,43 @@ fn loader_rejects_non_positive_or_non_finite_animation_frame_durations() {
             .expect_err("invalid animation duration must fail");
         assert!(matches!(err, AssetError::Deserialize(_)), "duration={bad_duration}");
     }
+}
+
+#[test]
+fn loader_resolves_companion_normal_atlas_and_skips_nil() {
+    let atlas_id = AssetId::new();
+    let normal_id = AssetId::new();
+    let stored = StoredTileset2D {
+        atlas: atlas_id,
+        normal_atlas: Some(normal_id),
+        tile_size: [16, 16],
+        tiles: Vec::new(),
+    };
+    let mut ctx = LoadContext::new(AssetId::new());
+    let ts = Tileset2DLoader
+        .load(&serialise(&stored), &mut ctx)
+        .expect("load tileset with normal atlas");
+    assert_eq!(ctx.dependencies, vec![atlas_id, normal_id]);
+    assert_eq!(
+        crate::engine::tilemap2d::tileset_2d_normal_atlas_id(&ts),
+        Some(normal_id)
+    );
+    #[cfg(feature = "render")]
+    assert_eq!(
+        crate::engine::tilemap2d::tileset_2d_normal_atlas(&ts).map(Handle::id),
+        Some(normal_id)
+    );
+
+    let nil_stored = StoredTileset2D {
+        atlas: atlas_id,
+        normal_atlas: Some(AssetId::NIL),
+        tile_size: [16, 16],
+        tiles: Vec::new(),
+    };
+    let mut nil_ctx = LoadContext::new(AssetId::new());
+    let nil_ts = Tileset2DLoader
+        .load(&serialise(&nil_stored), &mut nil_ctx)
+        .expect("load tileset with nil normal atlas");
+    assert_eq!(nil_ctx.dependencies, vec![atlas_id]);
+    assert_eq!(crate::engine::tilemap2d::tileset_2d_normal_atlas_id(&nil_ts), None);
 }

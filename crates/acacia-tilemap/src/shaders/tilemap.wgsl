@@ -58,6 +58,8 @@
 //                      times the linear layer color).
 // Group 2 binding 0 = atlas texture.
 // Group 2 binding 1 = atlas sampler.
+// Group 3 binding 0 = companion normal-map texture (LIT_TARGET only).
+// Group 3 binding 1 = companion normal-map sampler (LIT_TARGET only).
 
 #import "shaders/common/view_uniform.wgsl"
 #import "shaders/common/color.wgsl"
@@ -93,6 +95,10 @@ const STAGGER_FIRST_SHIFTED: u32 = 2u;
 @group(1) @binding(4) var<storage, read> tint_table: array<vec4<f32>, 256>;
 @group(2) @binding(0) var atlas_texture: texture_2d<f32>;
 @group(2) @binding(1) var atlas_sampler: sampler;
+#ifdef LIT_TARGET
+@group(3) @binding(0) var normal_texture: texture_2d<f32>;
+@group(3) @binding(1) var normal_sampler: sampler;
+#endif
 
 const CELL_FLIP_HORIZONTAL: u32 = 1u;
 const CELL_FLIP_VERTICAL: u32 = 2u;
@@ -111,6 +117,8 @@ struct VertexOutput {
     @location(3) uv_max: vec2<f32>,
     // The cell's linear tint, constant over the quad.
     @location(4) tint: vec4<f32>,
+    // Packed tile flip flags, constant over the quad.
+    @location(5) @interpolate(flat) cell_flags: u32,
 };
 
 // `n * (n + 1) / 2`: cells on the first `n` diagonals of a range at least
@@ -239,6 +247,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
         out.uv_min = vec2<f32>(0.0, 0.0);
         out.uv_max = vec2<f32>(0.0, 0.0);
         out.tint = vec4<f32>(0.0, 0.0, 0.0, 0.0);
+        out.cell_flags = 0u;
         return out;
     }
 
@@ -310,6 +319,7 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VertexOutput {
     out.uv_min = uv_min;
     out.uv_max = uv_max;
     out.tint = tint_table[(cell_flags >> CELL_TINT_SHIFT) & 0xFFu];
+    out.cell_flags = cell_flags;
     return out;
 }
 
@@ -333,7 +343,10 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     // texel. Mirrors the sprite shader's fragment-side clamp.
     let atlas_size = vec2<f32>(textureDimensions(atlas_texture, 0));
     let half_texel = 0.5 / max(atlas_size, vec2<f32>(1.0));
-    let uv = clamp(in.uv, in.uv_min + half_texel, in.uv_max - half_texel);
+    let uv_center = (in.uv_min + in.uv_max) * 0.5;
+    let uv_lo = min(in.uv_min + half_texel, uv_center);
+    let uv_hi = max(in.uv_max - half_texel, uv_lo);
+    let uv = clamp(in.uv, uv_lo, uv_hi);
 
     // Atlas textures are uploaded as sRGB textures. Store-time sRGB conversion
     // happens automatically only on sRGB render targets; browser canvas targets
@@ -358,8 +371,27 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     var out: FragmentOutput;
     out.color = vec4<f32>(encoded * alpha, alpha);
 #ifdef LIT_TARGET
-    // A tile is flat and faces the viewer, as a sprite without a normal map.
-    out.normal = vec4<f32>(0.0, 0.0, 1.0, 1.0);
+    let normal_sample = textureSample(normal_texture, normal_sampler, uv);
+    var n = normal_sample.rgb * 2.0 - vec3<f32>(1.0);
+    // Apply Tiled's forward image transform (diagonal, horizontal, vertical)
+    // to the tangent-space normal. Image +V points down while world/normal +Y
+    // points up, so swapping (u, v) reflects across the main diagonal and maps
+    // (nx, ny) -> (-ny, -nx).
+    if ((in.cell_flags & CELL_FLIP_DIAGONAL) != 0u) {
+        n = vec3<f32>(-n.y, -n.x, n.z);
+    }
+    if ((in.cell_flags & CELL_FLIP_HORIZONTAL) != 0u) {
+        n.x = -n.x;
+    }
+    if ((in.cell_flags & CELL_FLIP_VERTICAL) != 0u) {
+        n.y = -n.y;
+    }
+    var view_normal = vec3<f32>(0.0, 0.0, 1.0);
+    let len_sq = dot(n, n);
+    if (len_sq > 0.00000001) {
+        view_normal = n * inverseSqrt(len_sq);
+    }
+    out.normal = vec4<f32>(view_normal, 1.0);
 #endif
     return out;
 }

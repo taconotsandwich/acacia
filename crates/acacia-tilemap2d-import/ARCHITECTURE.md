@@ -11,7 +11,8 @@ Package: `acacia-tilemap`. Zone: tooling.
 - Registers three importers: `TilesetImporter` (`tilesetimport`),
   `TiledMapImporter` (`tmx`, `tmj`) and `TileDataImporter` (`tile-data`).
 - Parses Tiled maps and tilesets in both their XML and JSON forms.
-- Slices a tileset image into tiles, packs the atlas texture and emits
+- Slices a tileset image into tiles, packs the atlas texture, bakes an
+  optional companion normal map as a linear straight-alpha texture, and emits
   its sprites, `TextureAtlas` and `Tileset2D`.
 - Holds no tile format: `Tileset2D`, `TileData2D`, `TileCell2D` and the stored
   tileset types are `acacia-tilemap`'s.
@@ -42,7 +43,10 @@ Package: `acacia-tilemap`. Zone: tooling.
 1. A Tiled map is parsed by content (JSON or XML; base64 layer data may be
    zlib, gzip or zstd compressed) and checked by `validate_supported_map`.
 2. Each embedded or external tileset is emitted under subasset keys named
-   by its first GID, with a fixed texture baseline.
+   by its first GID, with a fixed texture baseline; a sibling `<stem>_n` or
+   `<stem>_normal` image (or `[texture] normal_map` on `.tilesetimport`)
+   emits a linear normal-map subasset recorded on `StoredTileset2D.normal_atlas`
+   and as an analysis source input.
 3. Each tile layer is split by tileset: one `TileData2D` per layer and
    tileset pair that has cells, keeping Tiled's flip flags in `TileCell2D`.
 4. The primary output is a packed node file: a root, one `Tilemap2D` child
@@ -87,8 +91,8 @@ Package: `acacia-tilemap`. Zone: tooling.
 - `src/tests/` has a module per source module: Tiled parsing and
   validation and the stagger fields, embedded, external and multiple
   tilesets, object layers, projection rows and stagger on both axes and
-  indices, layer tint, also on a hexagonal map, reimport stability,
-  tileset settings and slicing.
+  indices, layer tint, also on a hexagonal map, companion normal-map
+  discovery and emission, reimport stability, tileset settings and slicing.
 - `tests/integration/tiled_full_pipeline.rs` imports a Tiled map and loads
   its node file with the `Tilemap2D` and `Collider2D` descriptors. It checks
   the emitted version against `acacia_node::NODE_FILE_FORMAT`.

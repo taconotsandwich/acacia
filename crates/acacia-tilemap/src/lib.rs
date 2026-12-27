@@ -92,8 +92,8 @@ pub mod visible_range;
 pub use collision::{TilemapColliderChild, TilemapColliderState, generate_tilemap_2d_colliders_system};
 #[cfg(feature = "render")]
 pub use frame_prep::{
-    CollectedTilemap, TilemapInfo, TilemapPreparedFrame, TilemapUploadKeys, prepare_tilemap,
-    prepare_tilemap_frame_system,
+    CollectedTilemap, TilemapDrawSlice, TilemapInfo, TilemapPreparedFrame, TilemapSortMode, TilemapUploadKeys,
+    prepare_tilemap, prepare_tilemap_frame_system,
 };
 #[cfg(feature = "render")]
 pub use gpu_frame::{TilemapGpuPreparedFrame, upload_tilemap_gpu_frame_system};
@@ -116,7 +116,7 @@ pub use render_plugin::TilemapRenderPlugin2D;
 #[cfg(feature = "render")]
 pub use render_resources::{TilemapRenderResources, prepare_tilemap_render_resources_system};
 #[cfg(feature = "render")]
-pub use sort::encode_tilemap_sort_key;
+pub use sort::{encode_tilemap_sort_key, encode_tilemap_sort_key_with_depth};
 pub use tile_data::{
     TileCell2D, TileData2D, TileData2DDecodeError, TileData2DLoader, TileDataLenMismatch, TilemapBoundsError2D,
 };

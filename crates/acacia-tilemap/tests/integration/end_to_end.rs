@@ -7,14 +7,14 @@
 //! separately by `tests/pixel_snapshot.rs`.
 
 use acacia_app::{App, SortLayer, SortOrder};
-use acacia_core::{AssetId, RectInt};
+use acacia_core::{AssetId, FilterMode, RectInt};
 use acacia_ecs::transform2d::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_render::AcaciaRenderer;
 use acacia_render2d::{Camera2D, DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit, ScreenSize, SpritePlugin, TextureAtlas};
 use acacia_tilemap::{
     CollectedTilemap, TileCell2D, TileData2D, Tilemap2D, TilemapInfo, TilemapPlugin2D, TilemapPreparedFrame,
-    TilemapRenderPlugin2D, TilemapUploadKeys, Tileset2D,
+    TilemapRenderPlugin2D, TilemapSortMode, TilemapUploadKeys, Tileset2D,
 };
 use glam::{IVec2, UVec2, Vec2};
 
@@ -212,6 +212,10 @@ fn prepared_frame_is_cleared_when_no_camera_is_active() {
             upload_keys: TilemapUploadKeys::from_info(&stale_info, stale_tileset_id, stale_atlas_id, 0),
             atlas_asset: stale_atlas_id,
             atlas_texture: None,
+            atlas_filter_mode: FilterMode::Linear,
+            normal_texture: None,
+            sort_mode: TilemapSortMode::None,
+            draw_slices: Vec::new(),
             atlas_index: 0,
             tileset: stale_handle,
         });

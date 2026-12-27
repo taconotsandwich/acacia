@@ -8,7 +8,7 @@ use super::TileAnimations;
 use crate::frame_prep::prepare_tilemap;
 use crate::tile_data::TileCell2D;
 use crate::tilemap::Tilemap2D;
-use crate::tileset::{TileAnimationFrame, TileDef2D, Tileset2D};
+use crate::tileset::{TileAnimationFrame, TileDef2D};
 
 #[test]
 fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
@@ -24,11 +24,11 @@ fn apply_swaps_uv_and_geom_tables_when_animation_advances() {
         },
     ];
     let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
-    let tileset = Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: vec![tile0, tile1],
-    };
+    let tileset = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![tile0, tile1],
+    );
     let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 32,
         height: 16,
@@ -80,11 +80,11 @@ fn apply_rebuilds_cached_tables_when_animation_step_advances_again() {
         },
     ];
     let tile1 = TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0)));
-    let tileset = Tileset2D {
-        atlas: Handle::<TextureAtlas>::new(AssetId::new()),
-        tile_size: UVec2::splat(16),
-        tiles: vec![tile0, tile1],
-    };
+    let tileset = crate::engine::tilemap2d::new_tileset_2d(
+        Handle::<TextureAtlas>::new(AssetId::new()),
+        UVec2::splat(16),
+        vec![tile0, tile1],
+    );
     let atlas = acacia_render2d::engine::texture_atlas_from_data(acacia_render2d::engine::TextureAtlasData {
         width: 32,
         height: 16,

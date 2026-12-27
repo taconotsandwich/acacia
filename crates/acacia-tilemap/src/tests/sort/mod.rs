@@ -60,3 +60,19 @@ fn atlas_index_only_orders_within_a_layer() {
     let tilemap_b = encode_tilemap_sort_key(SortLayer::new(0), SortOrder::new(0), 2);
     assert!(tilemap_a < tilemap_b, "atlas_index must order within a layer");
 }
+
+#[test]
+fn tilemap_sort_key_with_depth_orders_ascending_and_round_trips() {
+    use acacia_render::sort_key::decode_depth;
+
+    let (layer, order) = (SortLayer::new(2), SortOrder::new(4));
+    let north = encode_tilemap_sort_key_with_depth(layer, order, -12.5, 0);
+    let mid = encode_tilemap_sort_key_with_depth(layer, order, 0.0, 0);
+    let south = encode_tilemap_sort_key_with_depth(layer, order, 12.5, 0);
+
+    assert!(north < mid && mid < south);
+    assert_eq!(decode_depth(north), -12.5);
+    assert_eq!(decode_depth(mid), 0.0);
+    assert_eq!(decode_depth(south), 12.5);
+    assert_eq!(mid, encode_tilemap_sort_key(layer, order, 0));
+}
