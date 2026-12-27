@@ -5,7 +5,7 @@ namespace Acacia.Engine.Tests;
 
 /// <summary>
 /// The managed <see cref="RectInt"/>. Each case mirrors a Rust test in
-/// <c>crates/acacia-tilemap/src/tests/rect_int/mod.rs</c>.
+/// <c>crates/acacia-core/src/tests/rect_int/mod.rs</c>.
 /// </summary>
 public class RectIntTests
 {

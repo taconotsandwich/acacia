@@ -14,7 +14,7 @@ namespace Acacia.Engine.Tilemap3D;
 /// </para>
 /// <para>
 /// The Rust <c>CellOrientation</c> uses the same table, pinned by
-/// <c>crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt</c>, so
+/// <c>crates/acacia-tilemap3d/src/tests/fixtures/cell_orientations.txt</c>, so
 /// an index means the same rotation on both sides of the boundary.
 /// </para>
 /// </remarks>

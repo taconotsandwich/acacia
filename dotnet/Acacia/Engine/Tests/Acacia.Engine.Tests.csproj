@@ -55,7 +55,7 @@
     <None Update="Fixtures/*.acaciadata" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-tween/tests/fixtures/clip.json"
           Link="Fixtures/tween-clip.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../../crates/acacia-tilemap/src/tests/fixtures/cell_orientations.txt"
+    <None Include="../../../../crates/acacia-tilemap3d/src/tests/fixtures/cell_orientations.txt"
           Link="Fixtures/cell_orientations.txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../../../crates/acacia-animation3d/tests/fixtures/animation-graph-motion-match.bin"
           Link="Fixtures/animation-graph-motion-match.bin" CopyToOutputDirectory="PreserveNewest" />
