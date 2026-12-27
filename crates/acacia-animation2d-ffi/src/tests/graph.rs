@@ -385,8 +385,9 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
         );
         let flag = b"flag";
         // SAFETY: `flag` points to 4 valid UTF-8 bytes.
+        let status = unsafe { acacia_animator2d_set_bool(ffi_e, flag.as_ptr(), 4, 2) };
         assert_eq!(
-            unsafe { acacia_animator2d_set_bool(ffi_e, flag.as_ptr(), 4, 2) },
+            status,
             StatusCode::InvalidArgument,
             "acacia_animator2d_set_bool must reject non-0/1 bool byte"
         );
@@ -396,22 +397,19 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
 
         let speed = b"speed";
         // SAFETY: `speed` points to 5 valid UTF-8 bytes.
+        let status = unsafe { acacia_animator2d_set_owned_float(ffi_e, 55, speed.as_ptr(), 5, f32::NAN) };
         assert_eq!(
-            unsafe { acacia_animator2d_set_owned_float(ffi_e, 55, speed.as_ptr(), 5, f32::NAN) },
+            status,
             StatusCode::InvalidArgument,
             "deferred set_owned_float must reject NaN immediately"
         );
         // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        assert_eq!(
-            unsafe { acacia_animator2d_set_owned_float(ffi_e, 55, speed.as_ptr(), 5, 6.25) },
-            StatusCode::Ok
-        );
+        let status = unsafe { acacia_animator2d_set_owned_float(ffi_e, 55, speed.as_ptr(), 5, 6.25) };
+        assert_eq!(status, StatusCode::Ok);
         let mut fval = 0.0_f32;
         // SAFETY: `speed` points to 5 valid UTF-8 bytes.
-        assert_eq!(
-            unsafe { acacia_animator2d_get_float(ffi_e, speed.as_ptr(), 5, Out::from(&mut fval)) },
-            StatusCode::Ok
-        );
+        let status = unsafe { acacia_animator2d_get_float(ffi_e, speed.as_ptr(), 5, Out::from(&mut fval)) };
+        assert_eq!(status, StatusCode::Ok);
         assert!(
             (fval - 6.25).abs() < 1e-5,
             "same-frame deferred get_float must observe owned override via overlay"
@@ -432,10 +430,8 @@ fn ffi_graph_deferred_overlay_nil_and_invalid_owned_rejections() {
         );
         let sec = b"slash";
         // SAFETY: `sec` points to 5 valid UTF-8 bytes.
-        assert_eq!(
-            unsafe { acacia_animator2d_montage_jump(ffi_dead, FfiPlaybackHandle { id: 1 }, sec.as_ptr(), 5) },
-            StatusCode::EntityDead
-        );
+        let status = unsafe { acacia_animator2d_montage_jump(ffi_dead, FfiPlaybackHandle { id: 1 }, sec.as_ptr(), 5) };
+        assert_eq!(status, StatusCode::EntityDead);
 
         exit_deferred();
         end_script_overlay();

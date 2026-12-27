@@ -14,12 +14,15 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 use acacia_loader::{AssetServer, Handle};
 
-use crate::graph::eval::{ActiveMontageSample2D, EvalContext2D, evaluate_graph_2d, resolve_clip_2d};
+use crate::graph::AnimationGraph2D;
+use crate::graph::eval::{
+    ActiveMontageSample2D, EvalContext2D, SampledClipRange2D, evaluate_graph_2d, resolve_clip_2d,
+};
 use crate::graph::pose_ops::PoseArena2D;
 use crate::montage::{Montage2D, MontageAssetState2D};
 use crate::skeleton::{
-    CustomSkinData2D, CustomSkinTable2D, SkeletonConstraintContext2D, SkeletonConstraintState2D, SkeletonPose2D,
-    evaluate_pose_with_constraints,
+    CustomSkinData2D, CustomSkinTable2D, Skeleton2D, SkeletonConstraintContext2D, SkeletonConstraintState2D,
+    SkeletonPose2D, evaluate_pose_with_constraints,
 };
 use crate::tracks::{AnimationClip2D, TrackMixerApplyContext2D, TrackPlayOptions2D, TrackTagNotification2D};
 
@@ -374,128 +377,10 @@ fn evaluate_entity(
         custom_skin: custom_skin_arc.as_deref(),
         delta_seconds: dt,
     };
-    let mut graph_evaluated = false;
-    if let Some(graph) = graph_arc {
-        if !anim.is_synced_to(&graph) {
-            anim.sync_to_graph(&graph);
-        }
-        let scaled_dt = if dt.is_finite() && dt > 0.0 {
-            dt * anim.speed
-        } else {
-            0.0
-        };
-        let mut active_montage_samples: HashMap<String, Vec<ActiveMontageSample2D>> = HashMap::new();
-        anim.advance_montages(
-            scaled_dt,
-            |montage_id| resolve_montage_state(server, montage_id),
-            &mut active_montage_samples,
-        );
-        let mut arena = PoseArena2D::new(
-            usize::from(graph.max_concurrent_poses()).max(1),
-            &skeleton_arc,
-            ctx.skin,
-            ctx.custom_skin,
-        );
-        let eval_ctx = EvalContext2D {
-            delta_time: scaled_dt,
-            skeleton: &skeleton_arc,
-            skin: ctx.skin,
-            custom_skin: ctx.custom_skin,
-            asset_server: server,
-            active_montages: (!active_montage_samples.is_empty()).then_some(&active_montage_samples),
-        };
-        let eval_result = evaluate_graph_2d(
-            graph.nodes(),
-            &mut anim.graph_instance,
-            &anim.parameters,
-            &mut arena,
-            &eval_ctx,
-        );
-        anim.settle_play_channels(graph.nodes());
-        anim.parameters.reset_triggers();
-
-        if let Some(out_slot) = eval_result.output_slot {
-            let slot = arena.slot(out_slot);
-            anim.pose = slot.pose.clone();
-            anim.pose.set_flip(anim.flip_x, anim.flip_y);
-            anim.deform_state = slot.deform.clone();
-            anim.constraint_state.ik_overrides = slot.constraints.ik_overrides.clone();
-            anim.constraint_state.transform_overrides = slot.constraints.transform_overrides.clone();
-            anim.constraint_state.path_overrides = slot.constraints.path_overrides.clone();
-            anim.constraint_state.physics_overrides = slot.constraints.physics_overrides.clone();
-            graph_evaluated = true;
-        }
-
-        if !anim.graph_instance.runtime.silence_tags {
-            let mut loaded_graph_clips: Vec<(Arc<AnimationClip2D>, f32, f32, LoopMode)> = Vec::new();
-            for range in &eval_result.sampled_clips {
-                if let Some(clip) = resolve_clip_2d(server, range.clip_id) {
-                    loaded_graph_clips.push((clip, range.previous_cursor, range.cursor, range.loop_mode));
-                }
-            }
-            let mut loaded_montage_sections: Vec<(Arc<Montage2D>, u16, f32, f32, bool)> = Vec::new();
-            for samples in active_montage_samples.values() {
-                for sample in samples {
-                    if let MontageAssetState2D::Ready(montage) = resolve_montage_state(server, sample.montage_id) {
-                        if let Some(exit) = sample.left_section {
-                            loaded_montage_sections.push((
-                                Arc::clone(&montage),
-                                exit.section,
-                                exit.from,
-                                exit.to,
-                                false,
-                            ));
-                        }
-                        loaded_montage_sections.push((
-                            montage,
-                            sample.section,
-                            sample.previous_cursor,
-                            sample.cursor,
-                            true,
-                        ));
-                    }
-                }
-            }
-            let mut tag_samples: Vec<AnimationTagSample<'_>> = Vec::new();
-            for (clip, prev, cur, loop_mode) in &loaded_graph_clips {
-                if !clip.tags().is_empty() {
-                    tag_samples.push(AnimationTagSample {
-                        tags: clip.tags(),
-                        previous_cursor: *prev,
-                        cursor: *cur,
-                        duration: clip.duration(),
-                        loop_mode: *loop_mode,
-                        lands: true,
-                    });
-                }
-            }
-            for (montage, sec_idx, prev, cur, lands) in &loaded_montage_sections {
-                if let Some(section) = montage.sections().get(usize::from(*sec_idx))
-                    && !section.tags().is_empty()
-                {
-                    let start = section.clip_start();
-                    let span = section.clip_end() - start;
-                    tag_samples.push(AnimationTagSample {
-                        tags: section.tags(),
-                        previous_cursor: *prev - start,
-                        cursor: *cur - start,
-                        duration: span,
-                        loop_mode: LoopMode::Once,
-                        lands: *lands,
-                    });
-                }
-            }
-            let graph_events = anim.graph_tag_tracker.update_many(tag_samples);
-            for (tag_name, event_type, payload) in graph_events {
-                anim.pending_tags.push(TrackTagNotification2D {
-                    track: 0,
-                    tag_name,
-                    event_type,
-                    payload,
-                });
-            }
-        }
-    }
+    let graph_evaluated = match graph_arc {
+        Some(graph) => evaluate_loaded_graph_and_montages(anim, &graph, &skeleton_arc, &ctx, server, dt),
+        None => false,
+    };
 
     let loaded_slice = &anim.loaded_clips_scratch;
     let step_tags = if graph_evaluated {
@@ -566,6 +451,134 @@ fn evaluate_entity(
 
     if !anim.pending_tags.is_empty() {
         emit_notifications(entity, anim.pending_tags.drain(..), tag_events, engine_events);
+    }
+}
+
+fn evaluate_loaded_graph_and_montages(
+    anim: &mut Animator2D,
+    graph: &Arc<AnimationGraph2D>,
+    skeleton_arc: &Skeleton2D,
+    ctx: &TrackMixerApplyContext2D<'_>,
+    server: Option<&AssetServer>,
+    dt: f32,
+) -> bool {
+    if !anim.is_synced_to(graph) {
+        anim.sync_to_graph(graph);
+    }
+    let scaled_dt = if dt.is_finite() && dt > 0.0 {
+        dt * anim.speed
+    } else {
+        0.0
+    };
+    let mut active_montage_samples: HashMap<String, Vec<ActiveMontageSample2D>> = HashMap::new();
+    anim.advance_montages(
+        scaled_dt,
+        |montage_id| resolve_montage_state(server, montage_id),
+        &mut active_montage_samples,
+    );
+    let mut arena = PoseArena2D::new(
+        usize::from(graph.max_concurrent_poses()).max(1),
+        skeleton_arc,
+        ctx.skin,
+        ctx.custom_skin,
+    );
+    let eval_ctx = EvalContext2D {
+        delta_time: scaled_dt,
+        skeleton: skeleton_arc,
+        skin: ctx.skin,
+        custom_skin: ctx.custom_skin,
+        asset_server: server,
+        active_montages: (!active_montage_samples.is_empty()).then_some(&active_montage_samples),
+    };
+    let eval_result = evaluate_graph_2d(
+        graph.nodes(),
+        &mut anim.graph_instance,
+        &anim.parameters,
+        &mut arena,
+        &eval_ctx,
+    );
+    anim.settle_play_channels(graph.nodes());
+    anim.parameters.reset_triggers();
+
+    let mut graph_evaluated = false;
+    if let Some(out_slot) = eval_result.output_slot {
+        let slot = arena.slot(out_slot);
+        anim.pose = slot.pose.clone();
+        anim.pose.set_flip(anim.flip_x, anim.flip_y);
+        anim.deform_state = slot.deform.clone();
+        anim.constraint_state.ik_overrides = slot.constraints.ik_overrides.clone();
+        anim.constraint_state.transform_overrides = slot.constraints.transform_overrides.clone();
+        anim.constraint_state.path_overrides = slot.constraints.path_overrides.clone();
+        anim.constraint_state.physics_overrides = slot.constraints.physics_overrides.clone();
+        graph_evaluated = true;
+    }
+
+    if !anim.graph_instance.runtime.silence_tags {
+        collect_graph_and_montage_tags(anim, &eval_result.sampled_clips, &active_montage_samples, server);
+    }
+    graph_evaluated
+}
+
+fn collect_graph_and_montage_tags(
+    anim: &mut Animator2D,
+    sampled_clips: &[SampledClipRange2D],
+    active_montage_samples: &HashMap<String, Vec<ActiveMontageSample2D>>,
+    server: Option<&AssetServer>,
+) {
+    let mut loaded_graph_clips: Vec<(Arc<AnimationClip2D>, f32, f32, LoopMode)> = Vec::new();
+    for range in sampled_clips {
+        if let Some(clip) = resolve_clip_2d(server, range.clip_id) {
+            loaded_graph_clips.push((clip, range.previous_cursor, range.cursor, range.loop_mode));
+        }
+    }
+    let mut loaded_montage_sections: Vec<(Arc<Montage2D>, u16, f32, f32, bool)> = Vec::new();
+    for samples in active_montage_samples.values() {
+        for sample in samples {
+            if let MontageAssetState2D::Ready(montage) = resolve_montage_state(server, sample.montage_id) {
+                if let Some(exit) = sample.left_section {
+                    loaded_montage_sections.push((Arc::clone(&montage), exit.section, exit.from, exit.to, false));
+                }
+                loaded_montage_sections.push((montage, sample.section, sample.previous_cursor, sample.cursor, true));
+            }
+        }
+    }
+    let mut tag_samples: Vec<AnimationTagSample<'_>> = Vec::new();
+    for (clip, prev, cur, loop_mode) in &loaded_graph_clips {
+        if !clip.tags().is_empty() {
+            tag_samples.push(AnimationTagSample {
+                tags: clip.tags(),
+                previous_cursor: *prev,
+                cursor: *cur,
+                duration: clip.duration(),
+                loop_mode: *loop_mode,
+                lands: true,
+            });
+        }
+    }
+    for (montage, sec_idx, prev, cur, lands) in &loaded_montage_sections {
+        if let Some(section) = montage.sections().get(usize::from(*sec_idx))
+            && !section.tags().is_empty()
+        {
+            let start = section.clip_start();
+            let span = section.clip_end() - start;
+            tag_samples.push(AnimationTagSample {
+                tags: section.tags(),
+                previous_cursor: *prev - start,
+                cursor: *cur - start,
+                duration: span,
+                loop_mode: LoopMode::Once,
+                lands: *lands,
+            });
+        }
+    }
+    let graph_events = anim.graph_tag_tracker.update_many(tag_samples);
+    for (tag_name, event_type, payload) in graph_events {
+        anim.pending_tags.push(TrackTagNotification2D {
+            track: 0,
+            tag_name,
+            event_type,
+            payload,
+        });
     }
 }
 
