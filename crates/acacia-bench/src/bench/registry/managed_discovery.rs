@@ -14,6 +14,10 @@ const IGNORED_DIRECTORIES: [&str; 7] = [
     "target",
 ];
 
+/// Ignored checkout-root directory holding fetched dev tools and local check
+/// settings (`/local/` in `.gitignore`).
+const CHECKOUT_LOCAL_DIR: &str = "local";
+
 #[derive(Debug)]
 pub(super) struct ManagedTargetContract {
     pub(super) id: String,
@@ -110,7 +114,7 @@ fn discover_managed_benchmarks(root: &Path) -> Result<ManagedDiscovery, String> 
                 .file_type()
                 .map_err(|err| format!("read managed benchmark discovery file type {}: {err}", path.display()))?;
             if file_type.is_dir() {
-                if !is_ignored_directory(&path) {
+                if !is_ignored_directory(root, &path) {
                     pending.push(path);
                 }
                 continue;
@@ -128,10 +132,10 @@ fn discover_managed_benchmarks(root: &Path) -> Result<ManagedDiscovery, String> 
     Ok(discovery)
 }
 
-fn is_ignored_directory(path: &Path) -> bool {
-    path.file_name()
-        .and_then(|value| value.to_str())
-        .is_some_and(|name| IGNORED_DIRECTORIES.contains(&name))
+fn is_ignored_directory(root: &Path, path: &Path) -> bool {
+    let name = path.file_name().and_then(|value| value.to_str());
+    name.is_some_and(|name| IGNORED_DIRECTORIES.contains(&name))
+        || (path.parent() == Some(root) && name == Some(CHECKOUT_LOCAL_DIR))
         || path.join(".git").exists()
 }
 
