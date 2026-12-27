@@ -13,6 +13,8 @@ use crate::playback::{STOP_PLAYBACK, WAIT_FOR_PLAYBACK};
 #[cfg(feature = "animation3d")]
 use crate::pose::{OBSERVE_MONTAGE_SLOT, OBSERVE_TAG, PLAY_MONTAGE, PLAY_STATE, QUEUE_STATE};
 #[cfg(feature = "animation2d")]
+use crate::skeletal2d::PLAY_TRACK_CLIP;
+#[cfg(feature = "animation2d")]
 use crate::sprite::{OBSERVE_FINISHED, OBSERVE_FRAME, PLAY_SPRITE_CLIP};
 
 const CATEGORY: &str = "Animation";
@@ -22,7 +24,11 @@ const PLAYBACK_WAIT_CONDITION: &str = "acacia.animation.PlaybackWaitCondition";
 const OBSERVATION: &str = "acacia.animation.AnimationObservation";
 const COMPLETION: &str = "acacia.animation.AnimationTaskCompletion";
 #[cfg(feature = "animation2d")]
+const LOOP_MODE: &str = "acacia.animation.LoopMode";
+#[cfg(feature = "animation2d")]
 const SPRITE_REPLACEMENT: &str = "acacia.animation2d.SpriteReplacement";
+#[cfg(feature = "animation2d")]
+const TRACK_MIX_BLEND: &str = "acacia.animation2d.TrackMixBlend";
 #[cfg(feature = "animation3d")]
 const SLOT_REPLACEMENT: &str = "acacia.animation3d.SlotReplacement";
 #[cfg(feature = "animation3d")]
@@ -97,6 +103,18 @@ pub(crate) fn listed(declared: NativeTaskType) -> NativeTaskType {
             .with_enum_type("Completion", COMPLETION)
             .with_claim("Target", held_until_finished("sprite-animator", &[], false))
             .with_claim("Playback", playback_key()),
+        #[cfg(feature = "animation2d")]
+        PLAY_TRACK_CLIP => list(
+            declared,
+            "Play 2D Track Clip",
+            "Plays a 2D skeletal clip on an Animator2D track.",
+        )
+        .with_enum_type("LoopMode", LOOP_MODE)
+        .with_enum_type("MixBlend", TRACK_MIX_BLEND)
+        .with_enum_type("Completion", COMPLETION)
+        .with_enum_type("OnExit", PLAYBACK_STOP)
+        .with_claim("Track", held_until_finished("skeletal2d-track", &["Target"], false))
+        .with_claim("Playback", playback_key()),
         #[cfg(feature = "animation3d")]
         SET_BOOL => set(
             list(declared, "Set Pose Bool", "Sets a bool parameter on an Animator3D."),

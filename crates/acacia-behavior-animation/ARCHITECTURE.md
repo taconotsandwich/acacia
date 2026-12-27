@@ -26,7 +26,7 @@ Package: `acacia-behavior`. Zone: runtime.
 |---|---|
 | `lib` | `TASK_GROUPS`, `task_types` and `BehaviorAnimationPlugin` |
 | `playback` | Target resolution, failure logging, keyed playbacks, `PlaybackRun` (an owned playback from claim to release), and the `stop-playback` and `wait-for-playback` tasks |
-| `sprite` | `observe-finished`, `observe-frame` and `play-sprite-clip` on `SpriteAnimator` |
+| `sprite`, `skeletal2d` | `observe-finished`, `observe-frame` and `play-sprite-clip` on `SpriteAnimator`; `play-track-clip` on `Animator2D` |
 | `pose` | `observe-montage-slot`, `observe-tag`, `play-montage`, `play-state` and `queue-state` on `Animator3D` |
 | `parameter` | `set-bool`, `set-int`, `set-float`, `set-vector3` and `fire-trigger` on `Animator3D` |
 | `catalog` | The palette listing of each type (`graph-authoring`) |
@@ -96,7 +96,7 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Features
 
-- `animation2d`: the shared and the sprite tasks.
+- `animation2d`: the shared, sprite, and 2D skeletal track tasks.
 - `animation3d`: the shared and the pose tasks.
 - `graph-authoring`: the palette listing, with
   `acacia-behavior/graph-authoring`.

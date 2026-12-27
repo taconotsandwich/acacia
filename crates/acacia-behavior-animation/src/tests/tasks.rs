@@ -15,6 +15,7 @@ pub(super) const WAIT_FOR_PLAYBACK: &str = "acacia.animation.wait-for-playback";
 pub(super) const OBSERVE_FINISHED: &str = "acacia.animation2d.observe-finished";
 pub(super) const OBSERVE_FRAME: &str = "acacia.animation2d.observe-frame";
 pub(super) const PLAY_SPRITE_CLIP: &str = "acacia.animation2d.play-sprite-clip";
+pub(super) const PLAY_TRACK_CLIP: &str = "acacia.animation2d.play-track-clip";
 pub(super) const OBSERVE_MONTAGE_SLOT: &str = "acacia.animation3d.observe-montage-slot";
 pub(super) const OBSERVE_TAG: &str = "acacia.animation3d.observe-tag";
 pub(super) const PLAY_MONTAGE: &str = "acacia.animation3d.play-montage";

@@ -5,8 +5,8 @@ use acacia_behavior::authoring::{BehaviorTaskCatalog, BehaviorTaskClaim, Behavio
 use acacia_behavior_animation::task_types;
 
 use super::tasks::{
-    OBSERVE_FRAME, OBSERVE_TAG, PLAY_MONTAGE, PLAY_SPRITE_CLIP, PLAY_STATE, QUEUE_STATE, SET_FLOAT, STOP_PLAYBACK,
-    WAIT_FOR_PLAYBACK,
+    OBSERVE_FRAME, OBSERVE_TAG, PLAY_MONTAGE, PLAY_SPRITE_CLIP, PLAY_STATE, PLAY_TRACK_CLIP, QUEUE_STATE, SET_FLOAT,
+    STOP_PLAYBACK, WAIT_FOR_PLAYBACK,
 };
 
 fn catalog() -> BehaviorTaskCatalog {
@@ -41,6 +41,7 @@ fn every_task_type_is_listed_in_the_animation_category() {
         assert_ne!(entry.name, entry.id);
     }
     assert_eq!(task(&catalog, PLAY_SPRITE_CLIP).name, "Play Sprite Clip");
+    assert_eq!(task(&catalog, PLAY_TRACK_CLIP).name, "Play 2D Track Clip");
     assert_eq!(task(&catalog, QUEUE_STATE).name, "Queue Pose State");
 }
 
@@ -84,6 +85,22 @@ fn choice_fields_take_their_enum_types_from_their_domain() {
             members(&["WhenFinished", "WhenStarted"])
         )
     );
+    let track = task(&catalog, PLAY_TRACK_CLIP);
+    assert_eq!(
+        choice(&track, "LoopMode"),
+        (
+            "acacia.animation.LoopMode".to_string(),
+            members(&["Once", "Loop", "PingPong"])
+        )
+    );
+    assert_eq!(
+        choice(&track, "MixBlend"),
+        (
+            "acacia.animation2d.TrackMixBlend".to_string(),
+            members(&["Setup", "First", "Replace", "Add"])
+        )
+    );
+    assert_eq!(choice(&track, "OnExit").0, "acacia.animation.PlaybackStop");
     let montage = task(&catalog, PLAY_MONTAGE);
     assert_eq!(choice(&montage, "Replacement").0, "acacia.animation3d.SlotReplacement");
     assert_eq!(choice(&montage, "OnExit").0, "acacia.animation.PlaybackStop");
@@ -141,6 +158,8 @@ fn a_playing_task_claims_its_key_and_its_animator_until_it_finishes() {
     assert_eq!(key.held_while.as_deref(), Some("Completion"));
     assert_eq!(key.held_value.as_deref(), Some("WhenFinished"));
     assert_eq!(claim(PLAY_SPRITE_CLIP, "Target").group, "sprite-animator");
+    assert_eq!(claim(PLAY_TRACK_CLIP, "Track").group, "skeletal2d-track");
+    assert_eq!(claim(PLAY_TRACK_CLIP, "Track").with, ["Target"]);
 
     let slot = claim(PLAY_MONTAGE, "Montage");
     assert_eq!(slot.group, "montage");
