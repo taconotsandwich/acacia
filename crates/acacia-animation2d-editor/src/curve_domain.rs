@@ -45,6 +45,13 @@ impl Bezier2DCurveDomain {
         }
     }
 
+    pub fn with_time_range(mut self, min_t: f64, max_t: f64) -> Self {
+        if min_t.is_finite() && max_t.is_finite() && min_t < max_t {
+            self.time_axis = CurveAxis::new([min_t, max_t], "s");
+        }
+        self
+    }
+
     /// Registers `modes` so [`CurveEditor`] accepts every active cubic Bezier
     /// span `[cx1, cy1, cx2, cy2]` alongside `Linear` and `Stepped`.
     pub fn with_span_modes(mut self, modes: impl IntoIterator<Item = Bezier2DSpanMode>) -> Self {

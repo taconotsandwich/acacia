@@ -41,6 +41,13 @@ fn optional_bool_arg(request: &EditorHostRequest, name: &str) -> Result<Option<b
     }
 }
 
+fn optional_u64_arg(request: &EditorHostRequest, name: &str) -> Result<Option<u64>, EditorHostResponse> {
+    if !request.arguments.contains_key(name) {
+        return Ok(None);
+    }
+    integer_arg::<u64>(request, name).map(Some)
+}
+
 fn optional_usize_arg(request: &EditorHostRequest, name: &str) -> Result<Option<usize>, EditorHostResponse> {
     if !request.arguments.contains_key(name) {
         return Ok(None);
@@ -250,6 +257,7 @@ fn dispatch_configure_authoring_tool(
         optional_u16_arg(request, "selectedBone")?.map(Some)
     };
     let patch = SkeletonAuthoringConfigPatch2D {
+        opened_asset_id: optional_string_arg(request, "openedAssetId"),
         mode,
         node_id: optional_string_arg(request, "nodeId"),
         skeleton_asset_id: optional_string_arg(request, "skeletonAssetId"),
@@ -342,9 +350,11 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         Animation2DRoute::StartSpriteMeshBake => dispatch_start_sprite_mesh_bake(session, request),
         Animation2DRoute::PollSpriteMeshBake => Ok(command_response(poll_skin_mesh_bake(session), None)),
         Animation2DRoute::ScrubClipPreview => dispatch_scrub_clip_preview(session, request),
-        Animation2DRoute::InspectAuthoringState => Ok(EditorHostResponse::success(Some(EditorHostValue::from_json(
-            inspect_skeleton_authoring_state_2d(session),
-        )))),
+        Animation2DRoute::InspectAuthoringState => optional_u64_arg(request, "sinceRevision").map(|since| {
+            EditorHostResponse::success(Some(EditorHostValue::from_json(inspect_skeleton_authoring_state_2d(
+                session, since,
+            ))))
+        }),
     };
     match result {
         Ok(resp) | Err(resp) => resp,

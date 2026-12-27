@@ -328,10 +328,12 @@ fn local_to_weighted_upgrade_preserves_integer_coords_binds_slot_bone_and_keeps_
 
     let mut ext = SkeletonPicking2D::new();
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: fix.node_id.clone(),
         selected_bone: Some(0),
         show_mesh_wireframe: true,
         gizmo_target: None,
         stroke_mode: Some(SkeletonStrokeMode2D::WeightBrush {
+            node_id: fix.node_id.clone(),
             skin_asset_id: fix.skin_id.clone(),
             slot: 1,
             attachment: "blade_mesh".into(),
@@ -436,6 +438,7 @@ fn bone_setup_gizmo_drag_converts_world_to_parent_bone_local_space() {
     let target_world = Vec2::new(65.0, 35.0);
     let mut ext = SkeletonPicking2D::new();
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: fix.node_id.clone(),
         selected_bone: Some(1),
         show_mesh_wireframe: false,
         gizmo_target: Some(SkeletonAuthoringTarget2D::BoneSetup {
@@ -494,15 +497,16 @@ fn ffd_weighted_mesh_gestures_convert_world_delta_to_per_influence_bone_spaces()
     let world_delta_a = Vec2::new(12.0, -8.0);
     let mut ext = SkeletonPicking2D::new();
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: fix.node_id.clone(),
         selected_bone: None,
         show_mesh_wireframe: true,
         gizmo_target: Some(SkeletonAuthoringTarget2D::FfdVertex {
+            node_id: fix.node_id.clone(),
             clip_asset_id: fix.clip_id.clone(),
             slot: 1,
             attachment: "blade_mesh".into(),
             key_time: 0.2,
             vertex_index: 0,
-            base_world_pos: base_world_verts[0],
             world_pos: base_world_verts[0],
         }),
         stroke_mode: None,
@@ -519,16 +523,17 @@ fn ffd_weighted_mesh_gestures_convert_world_delta_to_per_influence_bone_spaces()
 
     let world_delta_b = Vec2::new(-6.0, 14.0);
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: fix.node_id.clone(),
         selected_bone: None,
         show_mesh_wireframe: true,
         gizmo_target: None,
         stroke_mode: Some(SkeletonStrokeMode2D::FfdDrag {
+            node_id: fix.node_id.clone(),
             clip_asset_id: fix.clip_id.clone(),
             slot: 1,
             attachment: "blade_mesh".into(),
             key_time: 0.8,
             vertex_index: 1,
-            start_screen: Vec2::ZERO,
             pixels_per_unit: 1.0,
         }),
     });
@@ -621,15 +626,16 @@ fn ffd_inserts_keys_in_time_order_and_samples_existing_deform_between_keys() {
         };
         let mut ext = SkeletonPicking2D::new();
         ext.set_overlay_state(SkeletonViewportOverlayState2D {
+            node_id: fix.node_id.clone(),
             selected_bone: None,
             show_mesh_wireframe: false,
             gizmo_target: Some(SkeletonAuthoringTarget2D::FfdVertex {
+                node_id: fix.node_id.clone(),
                 clip_asset_id: fix.clip_id.clone(),
                 slot: 1,
                 attachment: "blade_mesh".into(),
                 key_time,
                 vertex_index: 0,
-                base_world_pos: base_world_verts[0],
                 world_pos: base_world_verts[0],
             }),
             stroke_mode: None,

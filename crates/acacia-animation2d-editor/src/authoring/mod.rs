@@ -87,7 +87,7 @@ pub(crate) fn commit_authoring_operation(
     outcome: Result<AssetFilesystemOperation, EditorProjectError>,
     error_prefix: &str,
 ) -> EditorCommandResult {
-    session
+    let result = session
         .edit_context()
         .commit_with(
             outcome.map(|operation| (operation, ())),
@@ -102,12 +102,19 @@ pub(crate) fn commit_authoring_operation(
             |_, ()| {},
             |session, err| session.edit_context().report(error_prefix, "animation2d", err),
         )
-        .0
+        .0;
+    if result.is_success() {
+        session_tool::refresh_open_authoring_session(session);
+    }
+    result
 }
 
 #[cfg(test)]
 #[path = "../tests/clip_authoring.rs"]
 mod clip_authoring_tests;
+#[cfg(all(test, feature = "shell"))]
+#[path = "../tests/curve_regressions.rs"]
+mod curve_regression_tests;
 #[cfg(all(test, feature = "world-view"))]
 #[path = "../tests/space_and_revert.rs"]
 mod space_and_revert_tests;
@@ -117,3 +124,6 @@ mod tests;
 #[cfg(all(test, feature = "shell"))]
 #[path = "../tests/user_tools.rs"]
 mod user_tool_tests;
+#[cfg(all(test, feature = "shell"))]
+#[path = "../tests/window_regressions.rs"]
+mod window_regression_tests;

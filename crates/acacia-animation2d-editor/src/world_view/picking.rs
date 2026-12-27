@@ -32,6 +32,7 @@ const WEIGHT_DISC_DIAMETER_PX: f32 = 6.0;
 #[derive(Clone, Debug)]
 enum ActiveStroke2D {
     WeightBrush {
+        node_id: String,
         skin_asset_id: String,
         slot: u16,
         attachment: String,
@@ -39,6 +40,7 @@ enum ActiveStroke2D {
         samples: Vec<SkeletonWeightStrokeSample2D>,
     },
     FfdDrag {
+        node_id: String,
         clip_asset_id: String,
         slot: u16,
         attachment: String,
@@ -64,7 +66,7 @@ impl SkeletonPicking2D {
         Self::default()
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "host"))]
     pub(crate) fn set_overlay_state(&mut self, overlay: SkeletonViewportOverlayState2D) {
         self.overlay = overlay;
     }
@@ -73,7 +75,7 @@ impl SkeletonPicking2D {
         &self.overlay
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, feature = "host"))]
     pub(crate) fn has_active_stroke(&self) -> bool {
         self.active_stroke.is_some()
     }
@@ -181,16 +183,16 @@ impl WorldViewExtension for SkeletonPicking2D {
                         })
                     }
                     SkeletonAuthoringTarget2D::FfdVertex {
+                        node_id,
                         clip_asset_id,
                         slot,
                         attachment,
                         key_time,
                         vertex_index,
-                        base_world_pos,
-                        ..
+                        world_pos,
                     } => {
-                        let delta = world_xy - base_world_pos;
-                        let node_aff = active_node_world_affine_2d(context, None);
+                        let delta = world_xy - world_pos;
+                        let node_aff = active_node_world_affine_2d(context, explicit_node(&node_id));
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -221,6 +223,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                 };
                 match mode {
                     SkeletonStrokeMode2D::WeightBrush {
+                        node_id,
                         skin_asset_id,
                         slot,
                         attachment,
@@ -230,6 +233,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                     } => {
                         let world_pt = Self::screen_to_world_2d(context, pointer.position);
                         self.active_stroke = Some(ActiveStroke2D::WeightBrush {
+                            node_id,
                             skin_asset_id,
                             slot,
                             attachment,
@@ -243,17 +247,17 @@ impl WorldViewExtension for SkeletonPicking2D {
                         WorldViewPointerOutcome::Captured
                     }
                     SkeletonStrokeMode2D::FfdDrag {
+                        node_id,
                         clip_asset_id,
                         slot,
                         attachment,
                         key_time,
                         vertex_index,
-                        start_screen,
                         pixels_per_unit,
                     } => {
-                        let _ = start_screen;
                         let screen = Vec2::from_array(pointer.position);
                         self.active_stroke = Some(ActiveStroke2D::FfdDrag {
+                            node_id,
                             clip_asset_id,
                             slot,
                             attachment,
@@ -299,6 +303,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                 };
                 match stroke {
                     ActiveStroke2D::WeightBrush {
+                        node_id,
                         skin_asset_id,
                         slot,
                         attachment,
@@ -325,7 +330,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 })
                             })
                             .collect();
-                        let node_aff = active_node_world_affine_2d(context, None);
+                        let node_aff = active_node_world_affine_2d(context, explicit_node(&node_id));
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -340,6 +345,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                         })
                     }
                     ActiveStroke2D::FfdDrag {
+                        node_id,
                         clip_asset_id,
                         slot,
                         attachment,
@@ -359,7 +365,7 @@ impl WorldViewExtension for SkeletonPicking2D {
                                 -(end_screen.y - start_screen.y) / pixels_per_unit,
                             )
                         };
-                        let node_aff = active_node_world_affine_2d(context, None);
+                        let node_aff = active_node_world_affine_2d(context, explicit_node(&node_id));
                         WorldViewPointerOutcome::Gesture(WorldViewGesture {
                             package: PACKAGE,
                             payload: json!({
@@ -380,7 +386,9 @@ impl WorldViewExtension for SkeletonPicking2D {
     }
 
     fn draw_guides(&self, context: &WorldViewContext<'_>, painter: &mut dyn WorldViewGuidePainter) {
-        if context.info.surface != WorldViewSurface::Editor || context.selection.is_empty() {
+        if context.info.surface != WorldViewSurface::Editor
+            || (self.overlay.node_id.is_empty() && context.selection.is_empty())
+        {
             return;
         }
         let scale = context.info.scale_factor as f32;
@@ -393,7 +401,12 @@ impl WorldViewExtension for SkeletonPicking2D {
         let screen = |pt: Vec2| context.projection.screen_point(Vec3::new(pt.x, pt.y, 0.0));
 
         for (&entity, node_id) in context.entity_to_node {
-            if !context.selection.contains(node_id) {
+            let matches_target = if !self.overlay.node_id.is_empty() {
+                node_id == &self.overlay.node_id
+            } else {
+                context.selection.contains(node_id)
+            };
+            if !matches_target {
                 continue;
             }
             let Some(guides) = acacia_animation2d::engine::collect_skeleton_2d_guides(
@@ -451,8 +464,14 @@ impl WorldViewExtension for SkeletonPicking2D {
     }
 }
 
+fn explicit_node(node_id: &str) -> Option<&str> {
+    (!node_id.is_empty()).then_some(node_id)
+}
+
 fn active_node_world_affine_2d(context: &WorldViewContext<'_>, explicit_node_id: Option<&str>) -> Affine2 {
-    let target = explicit_node_id.or_else(|| context.selection.first().map(String::as_str));
+    let target = explicit_node_id
+        .filter(|id| !id.is_empty())
+        .or_else(|| context.selection.first().map(String::as_str));
     if let Some(target_id) = target {
         for (&entity, mapped_id) in context.entity_to_node {
             if mapped_id == target_id

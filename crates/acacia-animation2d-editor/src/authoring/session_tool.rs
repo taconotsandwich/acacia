@@ -2,7 +2,7 @@
 //! [`EditorSession`]) projecting [`SkeletonViewportOverlayState2D`] into
 //! [`EditorPanelSnapshot::extensions`], holding the isolated
 //! [`SkeletalClipPreview2D`] scrubber, and tracking off-thread sprite mesh bake
-//! status and errors.
+//! status, errors, and monotonic state revisions.
 
 use std::collections::HashSet;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -14,10 +14,11 @@ use acacia_animation2d_import::MeshBakeError;
 use acacia_core::AssetId;
 use acacia_editor::project::AssetDocument;
 use acacia_editor::session::{
-    EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent, PreviewHooks,
-    PreviewSubject,
+    EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession, PreviewDisposition, PreviewEvent,
+    PreviewHooks, PreviewSubject,
 };
-use acacia_editor::state::{EditorPanelSnapshot, NodeDimension};
+use acacia_editor::state::{EditorPanelSnapshot, EditorState, NodeDimension};
+use acacia_import::ProjectImportService;
 use glam::{Affine2, Vec2};
 use serde::{Deserialize, Serialize};
 
@@ -71,6 +72,7 @@ impl AuthoringToolMode2D {
 /// Partial update applied by `Animation2DRoute::ConfigureAuthoringTool`.
 #[derive(Clone, Debug, Default)]
 pub struct SkeletonAuthoringConfigPatch2D {
+    pub opened_asset_id: Option<String>,
     pub mode: Option<AuthoringToolMode2D>,
     pub node_id: Option<String>,
     pub skeleton_asset_id: Option<String>,
@@ -110,6 +112,7 @@ type BakeReceiver = Mutex<Receiver<Result<MeshBakeJobOutcome2D, MeshBakeError>>>
 /// Session-owned 2D skeletal authoring state projecting
 /// [`SkeletonViewportOverlayState2D`] into `snapshot.extensions`.
 pub struct SkeletonAuthoringSession2D {
+    pub revision: u64,
     pub mode: AuthoringToolMode2D,
     pub node_id: String,
     pub skeleton_asset_id: String,
@@ -140,6 +143,7 @@ pub struct SkeletonAuthoringSession2D {
 impl Default for SkeletonAuthoringSession2D {
     fn default() -> Self {
         Self {
+            revision: 1,
             mode: AuthoringToolMode2D::Inspect,
             node_id: String::new(),
             skeleton_asset_id: String::new(),
@@ -172,6 +176,7 @@ impl Default for SkeletonAuthoringSession2D {
 impl std::fmt::Debug for SkeletonAuthoringSession2D {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("SkeletonAuthoringSession2D")
+            .field("revision", &self.revision)
             .field("mode", &self.mode)
             .field("skeleton_asset_id", &self.skeleton_asset_id)
             .field("skin_asset_id", &self.skin_asset_id)
@@ -219,11 +224,52 @@ fn compose_node_world_affine_2d(snapshot: &EditorPanelSnapshot, node_id: &str) -
     world
 }
 
+fn find_first_matching_skin(
+    service: &ProjectImportService,
+    state: &EditorState,
+    skeleton_id: AssetId,
+) -> Option<(String, Arc<Skin2D>)> {
+    for asset in state.assets().iter().filter(|a| a.kind == SKIN_2D_TYPE) {
+        if let Ok(id) = asset.id.parse::<AssetId>()
+            && let Ok(skin) = read_imported_skin_2d(service, state, id)
+            && acacia_animation2d::engine::skin_skeleton_id(&skin) == skeleton_id
+        {
+            return Some((asset.id.clone(), Arc::new(skin)));
+        }
+    }
+    None
+}
+
+fn find_first_matching_clip(
+    service: &ProjectImportService,
+    state: &EditorState,
+    skeleton_id: AssetId,
+) -> Option<(String, Arc<AnimationClip2D>)> {
+    for asset in state.assets().iter().filter(|a| a.kind == ANIMATION_CLIP_2D_TYPE) {
+        if let Ok(id) = asset.id.parse::<AssetId>()
+            && let Ok((clip, _)) = read_imported_clip_2d(service, state, id)
+            && acacia_animation2d::engine::clip_2d_skeleton_id(&clip) == skeleton_id
+        {
+            return Some((asset.id.clone(), Arc::new(clip)));
+        }
+    }
+    None
+}
+
 impl SkeletonAuthoringSession2D {
+    pub fn clip_preview(&self) -> Option<&SkeletalClipPreview2D> {
+        self.clip_preview.as_ref()
+    }
+
+    fn bump_revision(&mut self) {
+        self.revision = self.revision.wrapping_add(1).max(1);
+    }
+
     pub(crate) fn set_pending_bake(&mut self, rx: Receiver<Result<MeshBakeJobOutcome2D, MeshBakeError>>) {
         self.pending_bake = Some(Mutex::new(rx));
         self.bake_status = "Baking sprite mesh...".into();
         self.last_bake_error = None;
+        self.bump_revision();
     }
 
     pub(crate) fn has_pending_bake(&self) -> bool {
@@ -238,6 +284,7 @@ impl SkeletonAuthoringSession2D {
         match polled {
             Ok(done) => {
                 self.pending_bake = None;
+                self.bump_revision();
                 Some(done)
             }
             Err(TryRecvError::Empty) => None,
@@ -245,6 +292,7 @@ impl SkeletonAuthoringSession2D {
                 self.pending_bake = None;
                 self.bake_status.clear();
                 self.last_bake_error = Some("2D sprite mesh baker worker disconnected.".into());
+                self.bump_revision();
                 None
             }
         }
@@ -254,12 +302,14 @@ impl SkeletonAuthoringSession2D {
         self.pending_bake = None;
         self.bake_status = status;
         self.last_bake_error = None;
+        self.bump_revision();
     }
 
     pub(crate) fn record_bake_error(&mut self, error: String) {
         self.pending_bake = None;
         self.bake_status.clear();
         self.last_bake_error = Some(error);
+        self.bump_revision();
     }
 
     fn resolve_attachments(&self) -> Vec<InspectedAttachment2D> {
@@ -312,66 +362,90 @@ impl SkeletonAuthoringSession2D {
     }
 
     pub(crate) fn refresh_from_session(&mut self, session: &EditorSession) {
+        self.bump_revision();
         let Ok(service) = session.project_import_service() else {
             return;
         };
         let state = session.editor_state();
 
-        // Auto-select first matching project assets when unset.
+        // 1. Resolve Skeleton2D first (inferring from explicit skin/clip when unset,
+        //    else choosing the first project Skeleton2D).
+        if self.skeleton_asset_id.is_empty()
+            && let Ok(skin_id) = self.skin_asset_id.parse::<AssetId>()
+            && let Ok(skin) = read_imported_skin_2d(&service, state, skin_id)
+        {
+            let linked = acacia_animation2d::engine::skin_skeleton_id(&skin);
+            if linked != AssetId::NIL {
+                self.skeleton_asset_id = linked.to_string();
+            }
+        }
+        if self.skeleton_asset_id.is_empty()
+            && let Ok(clip_id) = self.clip_asset_id.parse::<AssetId>()
+            && let Ok((clip, _)) = read_imported_clip_2d(&service, state, clip_id)
+        {
+            let linked = acacia_animation2d::engine::clip_2d_skeleton_id(&clip);
+            if linked != AssetId::NIL {
+                self.skeleton_asset_id = linked.to_string();
+            }
+        }
         if self.skeleton_asset_id.is_empty()
             && let Some(found) = state.assets().iter().find(|a| a.kind == SKELETON_2D_TYPE)
         {
             self.skeleton_asset_id = found.id.clone();
         }
-        if self.skin_asset_id.is_empty()
-            && let Some(found) = state.assets().iter().find(|a| a.kind == SKIN_2D_TYPE)
-        {
-            self.skin_asset_id = found.id.clone();
-        }
-        if self.clip_asset_id.is_empty()
-            && let Some(found) = state.assets().iter().find(|a| a.kind == ANIMATION_CLIP_2D_TYPE)
-        {
-            self.clip_asset_id = found.id.clone();
-        }
 
-        self.skin = self
-            .skin_asset_id
-            .parse::<AssetId>()
-            .ok()
-            .and_then(|id| read_imported_skin_2d(&service, state, id).ok())
-            .map(Arc::new);
-
-        if self.skeleton_asset_id.is_empty()
-            && let Some(skin) = self.skin.as_deref()
-        {
-            let linked = acacia_animation2d::engine::skin_skeleton_id(skin);
-            if linked != AssetId::NIL {
-                self.skeleton_asset_id = linked.to_string();
-            }
-        }
-
-        self.clip = self
-            .clip_asset_id
-            .parse::<AssetId>()
-            .ok()
-            .and_then(|id| read_imported_clip_2d(&service, state, id).ok())
-            .map(|(clip, _)| Arc::new(clip));
-
-        if self.skeleton_asset_id.is_empty()
-            && let Some(clip) = self.clip.as_deref()
-        {
-            let linked = acacia_animation2d::engine::clip_2d_skeleton_id(clip);
-            if linked != AssetId::NIL {
-                self.skeleton_asset_id = linked.to_string();
-            }
-        }
-
-        self.skeleton = self
-            .skeleton_asset_id
-            .parse::<AssetId>()
-            .ok()
+        let chosen_skel_id = self.skeleton_asset_id.parse::<AssetId>().ok();
+        self.skeleton = chosen_skel_id
             .and_then(|id| read_imported_skeleton_2d(&service, state, id).ok())
             .map(Arc::new);
+
+        // 2. Validate or pick Skin2D strictly matching `chosen_skel_id` (else leave empty).
+        self.skin = None;
+        if !self.skin_asset_id.is_empty() {
+            if let Ok(skin_id) = self.skin_asset_id.parse::<AssetId>()
+                && let Ok(skin) = read_imported_skin_2d(&service, state, skin_id)
+            {
+                let linked = acacia_animation2d::engine::skin_skeleton_id(&skin);
+                if chosen_skel_id.is_none_or(|sid| linked == AssetId::NIL || linked == sid) {
+                    self.skin = Some(Arc::new(skin));
+                } else {
+                    self.skin_asset_id.clear();
+                }
+            } else {
+                self.skin_asset_id.clear();
+            }
+        }
+        if self.skin_asset_id.is_empty()
+            && let Some(sid) = chosen_skel_id
+            && let Some((found_id, found_skin)) = find_first_matching_skin(&service, state, sid)
+        {
+            self.skin_asset_id = found_id;
+            self.skin = Some(found_skin);
+        }
+
+        // 3. Validate or pick AnimationClip2D strictly matching `chosen_skel_id` (else leave empty).
+        self.clip = None;
+        if !self.clip_asset_id.is_empty() {
+            if let Ok(clip_id) = self.clip_asset_id.parse::<AssetId>()
+                && let Ok((clip, _)) = read_imported_clip_2d(&service, state, clip_id)
+            {
+                let linked = acacia_animation2d::engine::clip_2d_skeleton_id(&clip);
+                if chosen_skel_id.is_none_or(|sid| linked == AssetId::NIL || linked == sid) {
+                    self.clip = Some(Arc::new(clip));
+                } else {
+                    self.clip_asset_id.clear();
+                }
+            } else {
+                self.clip_asset_id.clear();
+            }
+        }
+        if self.clip_asset_id.is_empty()
+            && let Some(sid) = chosen_skel_id
+            && let Some((found_id, found_clip)) = find_first_matching_clip(&service, state, sid)
+        {
+            self.clip_asset_id = found_id;
+            self.clip = Some(found_clip);
+        }
 
         if let Some(skel) = self.skeleton.as_deref() {
             let bone_count = acacia_animation2d::engine::skeleton_bones(skel).len();
@@ -392,6 +466,13 @@ impl SkeletonAuthoringSession2D {
         }
 
         let attachments = self.resolve_attachments();
+        if !self.attachment.is_empty()
+            && !attachments
+                .iter()
+                .any(|a| a.slot == self.slot && a.name == self.attachment)
+        {
+            self.attachment.clear();
+        }
         if self.attachment.is_empty()
             && let Some(first) = attachments.first()
         {
@@ -459,6 +540,7 @@ impl SkeletonAuthoringSession2D {
                     && !self.attachment.is_empty()
                 {
                     stroke_mode = Some(SkeletonStrokeMode2D::WeightBrush {
+                        node_id: active_node.to_owned(),
                         skin_asset_id: target_skin.clone(),
                         slot: self.slot,
                         attachment: self.attachment.clone(),
@@ -471,12 +553,12 @@ impl SkeletonAuthoringSession2D {
             AuthoringToolMode2D::FfdDrag => {
                 if !self.clip_asset_id.is_empty() && !self.attachment.is_empty() {
                     stroke_mode = Some(SkeletonStrokeMode2D::FfdDrag {
+                        node_id: active_node.to_owned(),
                         clip_asset_id: self.clip_asset_id.clone(),
                         slot: self.slot,
                         attachment: self.attachment.clone(),
                         key_time: self.scrub_time,
                         vertex_index: self.vertex_index,
-                        start_screen: Vec2::ZERO,
                         pixels_per_unit: self.pixels_per_unit,
                     });
                     if let (Some(skel), Some(verts)) = (
@@ -486,23 +568,21 @@ impl SkeletonAuthoringSession2D {
                         let slot_bone = acacia_animation2d::engine::skeleton_slots(skel)
                             .get(usize::from(self.slot))
                             .map_or(0, |s| s.bone);
-                        let mut base_out = Vec::new();
-                        let setup_pose = SkeletonPose2D::new(skel);
-                        setup_pose.deform_vertices(slot_bone, verts, None, &mut base_out);
-                        let mut cur_out = base_out.clone();
+                        let mut cur_out = Vec::new();
                         if let Some(preview) = self.clip_preview.as_ref() {
                             let ffd = preview.deform_offsets(self.slot, &self.attachment);
                             preview.pose().deform_vertices(slot_bone, verts, ffd, &mut cur_out);
+                        } else {
+                            SkeletonPose2D::new(skel).deform_vertices(slot_bone, verts, None, &mut cur_out);
                         }
-                        let vi = usize::from(self.vertex_index);
-                        if let (Some(&base_pt), Some(&cur_pt)) = (base_out.get(vi), cur_out.get(vi)) {
+                        if let Some(&cur_pt) = cur_out.get(usize::from(self.vertex_index)) {
                             gizmo_target = Some(SkeletonAuthoringTarget2D::FfdVertex {
+                                node_id: active_node.to_owned(),
                                 clip_asset_id: self.clip_asset_id.clone(),
                                 slot: self.slot,
                                 attachment: self.attachment.clone(),
                                 key_time: self.scrub_time,
                                 vertex_index: self.vertex_index,
-                                base_world_pos: node_affine.transform_point2(base_pt),
                                 world_pos: node_affine.transform_point2(cur_pt),
                             });
                         }
@@ -512,6 +592,7 @@ impl SkeletonAuthoringSession2D {
         }
 
         SkeletonViewportOverlayState2D {
+            node_id: self.node_id.clone(),
             selected_bone: self.selected_bone,
             show_mesh_wireframe: self.show_mesh_wireframe,
             gizmo_target,
@@ -536,7 +617,7 @@ impl SkeletonAuthoringSession2D {
                     .map(|(idx, b)| {
                         let pos = u16::try_from(idx)
                             .ok()
-                            .and_then(|b| pose.bone_world_affine(b))
+                            .and_then(|bi| pose.bone_world_affine(bi))
                             .map_or([0.0, 0.0], |a| a.translation.to_array());
                         InspectedBone2D {
                             index: idx as u16,
@@ -557,7 +638,9 @@ impl SkeletonAuthoringSession2D {
             .unwrap_or_default();
 
         serde_json::json!({
+            "unchanged": false,
             "open": true,
+            "revision": self.revision,
             "mode": self.mode.as_str(),
             "nodeId": self.node_id,
             "skeletonAssetId": self.skeleton_asset_id,
@@ -633,15 +716,11 @@ pub(crate) fn with_authoring_session_mut<R>(
 }
 
 pub(crate) fn refresh_open_authoring_session(session: &mut EditorSession) {
-    if session.preview::<SkeletonAuthoringSession2D>().is_none() {
-        return;
-    }
-    let Some((owner, current)) = session.preview_mut::<SkeletonAuthoringSession2D>() else {
+    let Some((_, current)) = session.preview_mut::<SkeletonAuthoringSession2D>() else {
         return;
     };
-    let _ = owner;
-    // Clone current config, refresh against `&EditorSession`, and write back.
     let mut updated = SkeletonAuthoringSession2D {
+        revision: current.revision,
         mode: current.mode,
         node_id: current.node_id.clone(),
         skeleton_asset_id: current.skeleton_asset_id.clone(),
@@ -670,6 +749,62 @@ pub(crate) fn refresh_open_authoring_session(session: &mut EditorSession) {
     }
 }
 
+struct OpenedAssetTarget2D {
+    skeleton: Option<String>,
+    skin: Option<String>,
+    clip: Option<String>,
+}
+
+fn resolve_opened_asset_target(session: &EditorSession, opened_id: &str) -> Result<OpenedAssetTarget2D, String> {
+    let state = session.editor_state();
+    let kind = state
+        .assets()
+        .iter()
+        .find(|a| a.id == opened_id)
+        .map(|a| a.kind.clone())
+        .or_else(|| AssetDocument::open(state, opened_id).ok().and_then(|d| d.type_header()))
+        .ok_or_else(|| format!("Asset '{opened_id}' was not found in the open project."))?;
+    let service = session.project_import_service().ok();
+    match kind.as_str() {
+        SKELETON_2D_TYPE => Ok(OpenedAssetTarget2D {
+            skeleton: Some(opened_id.to_owned()),
+            skin: None,
+            clip: None,
+        }),
+        SKIN_2D_TYPE => {
+            let linked_skel = service
+                .as_ref()
+                .zip(opened_id.parse::<AssetId>().ok())
+                .and_then(|(svc, id)| read_imported_skin_2d(svc, state, id).ok())
+                .map(|skin| acacia_animation2d::engine::skin_skeleton_id(&skin))
+                .filter(|&sid| sid != AssetId::NIL)
+                .map(|sid| sid.to_string());
+            Ok(OpenedAssetTarget2D {
+                skeleton: linked_skel,
+                skin: Some(opened_id.to_owned()),
+                clip: None,
+            })
+        }
+        ANIMATION_CLIP_2D_TYPE => {
+            let linked_skel = service
+                .as_ref()
+                .zip(opened_id.parse::<AssetId>().ok())
+                .and_then(|(svc, id)| read_imported_clip_2d(svc, state, id).ok())
+                .map(|(clip, _)| acacia_animation2d::engine::clip_2d_skeleton_id(&clip))
+                .filter(|&sid| sid != AssetId::NIL)
+                .map(|sid| sid.to_string());
+            Ok(OpenedAssetTarget2D {
+                skeleton: linked_skel,
+                skin: None,
+                clip: Some(opened_id.to_owned()),
+            })
+        }
+        other => Err(format!(
+            "Asset '{opened_id}' has type '{other}', which is not a 2D skeletal authoring asset."
+        )),
+    }
+}
+
 pub fn configure_skeleton_authoring_tool_2d(
     session: &mut EditorSession,
     patch: SkeletonAuthoringConfigPatch2D,
@@ -680,17 +815,17 @@ pub fn configure_skeleton_authoring_tool_2d(
         return EditorCommandResult::failed(
             "Brush radius must be finite and positive.",
             "animation2d",
-            acacia_editor::session::EditorCommandErrorKind::Validation,
+            EditorCommandErrorKind::Validation,
             REFRESH.to_vec(),
         );
     }
     if let Some(s) = patch.brush_strength
-        && (!s.is_finite() || !(0.0..=1.0).contains(&s))
+        && (!s.is_finite() || !(-1.0..=1.0).contains(&s))
     {
         return EditorCommandResult::failed(
-            "Brush strength must lie in [0.0, 1.0].",
+            "Brush strength must lie in [-1.0, 1.0].",
             "animation2d",
-            acacia_editor::session::EditorCommandErrorKind::Validation,
+            EditorCommandErrorKind::Validation,
             REFRESH.to_vec(),
         );
     }
@@ -700,13 +835,47 @@ pub fn configure_skeleton_authoring_tool_2d(
         return EditorCommandResult::failed(
             "Pixels per unit must be finite and positive.",
             "animation2d",
-            acacia_editor::session::EditorCommandErrorKind::Validation,
+            EditorCommandErrorKind::Validation,
             REFRESH.to_vec(),
         );
     }
 
+    let opened_resolved = match patch.opened_asset_id.as_deref().filter(|s| !s.trim().is_empty()) {
+        Some(opened_id) => match resolve_opened_asset_target(session, opened_id.trim()) {
+            Ok(target) => Some(target),
+            Err(msg) => {
+                return EditorCommandResult::failed(
+                    msg,
+                    "animation2d",
+                    EditorCommandErrorKind::Validation,
+                    REFRESH.to_vec(),
+                );
+            }
+        },
+        None => None,
+    };
+
     ensure_authoring_session(session);
     with_authoring_session_mut(session, |tool| {
+        if let Some(opened) = opened_resolved {
+            if let Some(skel_id) = opened.skeleton {
+                if tool.skeleton_asset_id != skel_id {
+                    if opened.skin.is_none() {
+                        tool.skin_asset_id.clear();
+                    }
+                    if opened.clip.is_none() {
+                        tool.clip_asset_id.clear();
+                    }
+                }
+                tool.skeleton_asset_id = skel_id;
+            }
+            if let Some(skin_id) = opened.skin {
+                tool.skin_asset_id = skin_id;
+            }
+            if let Some(clip_id) = opened.clip {
+                tool.clip_asset_id = clip_id;
+            }
+        }
         if let Some(mode) = patch.mode {
             tool.mode = mode;
         }
@@ -714,6 +883,14 @@ pub fn configure_skeleton_authoring_tool_2d(
             tool.node_id = node_id;
         }
         if let Some(skel_id) = patch.skeleton_asset_id {
+            if tool.skeleton_asset_id != skel_id {
+                if patch.skin_asset_id.is_none() {
+                    tool.skin_asset_id.clear();
+                }
+                if patch.clip_asset_id.is_none() {
+                    tool.clip_asset_id.clear();
+                }
+            }
             tool.skeleton_asset_id = skel_id;
         }
         if let Some(skin_id) = patch.skin_asset_id {
@@ -785,7 +962,7 @@ pub fn scrub_skeletal_clip_preview_2d(
         return EditorCommandResult::failed(
             "Scrub time must be finite and >= 0.",
             "animation2d",
-            acacia_editor::session::EditorCommandErrorKind::Validation,
+            EditorCommandErrorKind::Validation,
             REFRESH.to_vec(),
         );
     }
@@ -806,36 +983,25 @@ pub fn scrub_skeletal_clip_preview_2d(
     )
 }
 
-pub fn inspect_skeleton_authoring_state_2d(session: &EditorSession) -> serde_json::Value {
+pub fn inspect_skeleton_authoring_state_2d(session: &EditorSession, since_revision: Option<u64>) -> serde_json::Value {
     match session.preview::<SkeletonAuthoringSession2D>() {
-        Some((_, tool)) => tool.to_inspection_json(),
+        Some((_, tool)) => {
+            if since_revision == Some(tool.revision) {
+                serde_json::json!({
+                    "unchanged": true,
+                    "open": true,
+                    "revision": tool.revision,
+                    "bakeInFlight": tool.has_pending_bake(),
+                })
+            } else {
+                tool.to_inspection_json()
+            }
+        }
         None => serde_json::json!({
+            "unchanged": since_revision == Some(0),
             "open": false,
-            "mode": "inspect",
-            "nodeId": "",
-            "skeletonAssetId": "",
-            "skinAssetId": "",
-            "clipAssetId": "",
-            "selectedBone": serde_json::Value::Null,
-            "slot": 0,
-            "attachment": "",
-            "vertexIndex": 0,
-            "brushRadius": 24.0,
-            "brushStrength": 0.5,
-            "pixelsPerUnit": 1.0,
-            "showMeshWireframe": false,
-            "timelineIndex": 0,
-            "channelIndex": 0,
-            "scrubTime": 0.0,
-            "clipDuration": 1.0,
-            "channels": [],
-            "bones": [],
-            "attachments": [],
-            "previewActive": false,
-            "previewFfdOffsets": [],
+            "revision": 0,
             "bakeInFlight": false,
-            "bakeStatus": "",
-            "bakeError": "",
         }),
     }
 }

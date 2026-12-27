@@ -14,12 +14,12 @@ pub enum SkeletonAuthoringTarget2D {
         world_pos: Vec2,
     },
     FfdVertex {
+        node_id: String,
         clip_asset_id: String,
         slot: u16,
         attachment: String,
         key_time: f32,
         vertex_index: u16,
-        base_world_pos: Vec2,
         world_pos: Vec2,
     },
 }
@@ -29,6 +29,7 @@ pub enum SkeletonAuthoringTarget2D {
 #[derive(Clone, Debug, PartialEq)]
 pub enum SkeletonStrokeMode2D {
     WeightBrush {
+        node_id: String,
         skin_asset_id: String,
         slot: u16,
         attachment: String,
@@ -37,12 +38,12 @@ pub enum SkeletonStrokeMode2D {
         strength: f32,
     },
     FfdDrag {
+        node_id: String,
         clip_asset_id: String,
         slot: u16,
         attachment: String,
         key_time: f32,
         vertex_index: u16,
-        start_screen: Vec2,
         pixels_per_unit: f32,
     },
 }
@@ -59,6 +60,7 @@ pub struct SkeletonWeightStrokeSample2D {
 /// `SkeletonAuthoringSession2D` and read by `SkeletonPicking2D`.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SkeletonViewportOverlayState2D {
+    pub node_id: String,
     pub selected_bone: Option<u16>,
     pub show_mesh_wireframe: bool,
     pub gizmo_target: Option<SkeletonAuthoringTarget2D>,

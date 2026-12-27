@@ -21,11 +21,14 @@ Package: `acacia-animation2d`. Zone: tooling.
   `UndoableRoutes`, `PackageRouteHandler`, `ViewportGestureProvider`,
   `SkeletonAuthoringSession2D` (`PreviewHooks`), transactional `toml_edit`
   bone/constraint/mesh/weight/FFD/channel-curve rewrites, and off-thread
-  `MeshBakeWorker2D` submission and polling.
+  `MeshBakeWorker2D` submission and polling. `AddBone`, `ReparentBone`, and
+  `UpsertConstraint` operate as session/CLI/agent routes without buttons in
+  `SkeletonAuthoringWindow2D`.
 - (`shell`) Exposes `SkeletonAuthoringWindow2D` (`#[editor_window]`,
   `Window/2D Skeleton Authoring`) backed by `editor-assets/authoring-2d.html`
-  for interactive viewport tool selection, sprite mesh baking with error
-  readouts, `CurveEditor<Bezier2DCurveDomain>` keyframe/tangent editing, and
+  for interactive viewport tool selection (additive and subtractive weight
+  painting in `[-1, 1]`), sprite mesh baking with error readouts, paged
+  `CurveEditor<Bezier2DCurveDomain>` keyframe/tangent editing, and
   `SkeletalClipPreview2D` scrubbing.
 - (`graph`) Exposes `#[graph_schema("acacia.animation2d")]` delegating schema,
   validation, connection rules, and graph/montage asset-backed choices to
@@ -64,24 +67,28 @@ Package: `acacia-animation2d`. Zone: tooling.
    `SkeletonClipper2D` polygon clipping, and `separator_slots` painter sort
    key so viewport clicks match rendered pixels.
 2. `SkeletonAuthoringSession2D::project` publishes
-   `SkeletonViewportOverlayState2D` into `snapshot.extensions`, which is the
-   single production source for `SkeletonPicking2D` overlays and stroke modes.
+   `SkeletonViewportOverlayState2D` (including explicit `node_id` targeting)
+   into `snapshot.extensions`, the single production source for
+   `SkeletonPicking2D`; closing or disabling `SkeletonAuthoringWindow2D`
+   tears down `SkeletonAuthoringSession2D`.
 3. Weight-brush, bone-setup, and FFD drags preview in memory during `Drag`,
    discard on `Cancel`, and emit one gesture on `Release`, recording one undo
    step per stroke with `OnImportFailure::RevertAndReimport`. Bone drags solve
-   in parent-bone-local setup space, weight dabs and added bind positions
-   preserve setup-pose positions across node and bone transforms, FFD writes
+   in parent-bone-local setup space, weight dabs (`[-1, 1]`) preserve
+   setup-pose positions across node and bone transforms, FFD writes
    per-influence bone-local deltas sampled in ascending timestamp order, and
    layout changes conflicting with existing `deform` timelines are refused.
 4. `submit_skin_mesh_bake` resolves project files through `acacia-editor` path
-   helpers and enqueues onto `MeshBakeWorker2D` off-thread; `poll_skin_mesh_bake`
-   (driven by `SkeletonAuthoringWindow2D`'s update interval) commits the baked
-   weighted mesh as one undo step or surfaces `MeshBakeError` in the window.
+   helpers and enqueues onto `MeshBakeWorker2D` off-thread; `SkeletonAuthoringWindow2D`
+   polls `PollSpriteMeshBake` only while `bakeInFlight` is active and passes
+   `sinceRevision` to `InspectAuthoringState` so unchanged update ticks skip
+   full inspection and preserve unapplied draft fields.
 5. `Bezier2DCurveDomain`, `set_clip_2d_channel_keys`, and
    `set_clip_2d_key_curve` share `evaluate_bezier_2d` and
-   `validate_bezier_handles_2d` with `acacia-animation2d`, and
-   `SkeletalClipPreview2D` scrubs poses and FFD offsets in isolation without
-   world entities or tag side effects.
+   `validate_bezier_handles_2d` with `acacia-animation2d`, page curves beyond
+   `CURVE_CAPACITY` without dropping off-window keys, preserve sibling channel
+   curves and TOML comments via de Casteljau subdivision, and scrub poses and
+   FFD offsets in `SkeletalClipPreview2D` without world side effects.
 6. Track descriptor registration runs once per process through `Once`.
 
 ## Dependencies
@@ -108,9 +115,10 @@ Package: `acacia-animation2d`. Zone: tooling.
 ## Testing
 
 - Unit tests in `src/tests/` (`picking_and_authoring.rs`, `clip_authoring.rs`,
-  `space_and_revert.rs`, `user_tools.rs`, `graph.rs`, `timeline.rs`) cover
-  deformed/clipped triangle picking, parent/setup/bone space transforms,
-  `RevertAndReimport` rollback, single-undo-per-stroke gestures, user-driven
+  `space_and_revert.rs`, `user_tools.rs`, `curve_regressions.rs`,
+  `window_regressions.rs`, `graph.rs`, `timeline.rs`) cover deformed/clipped
+  triangle picking, parent/setup/bone space transforms, `RevertAndReimport`
+  rollback, single-undo-per-stroke gestures, user-driven
   `SkeletonAuthoringWindow2D` viewport/bake/curve/scrub workflows, graph
   choices, and timeline tracks.
 - `tests/integration/main.rs` (needs `runtime`): exercises sprite inspection

@@ -167,6 +167,7 @@ acacia_editor_protocol::route_group! {
         agent: true,
         description: "Configure active 2D viewport authoring mode, guides, brush parameters, and target assets.",
         arguments: [
+            ("openedAssetId", "string", false, "Optional 2D asset id opened into the authoring window."),
             ("mode", "string", false, "Tool mode: inspect, bone_move, weight_brush, or ffd_drag."),
             ("nodeId", "string", false, "Optional 2D world node id; defaults to the selected node."),
             ("skeletonAssetId", "string", false, "Active Skeleton2D asset id."),
@@ -178,7 +179,7 @@ acacia_editor_protocol::route_group! {
             ("attachment", "string", false, "Target attachment name."),
             ("vertexIndex", "integer", false, "Target mesh vertex index for FFD."),
             ("brushRadius", "number", false, "Weight brush radius (> 0)."),
-            ("brushStrength", "number", false, "Weight brush strength in [0, 1]."),
+            ("brushStrength", "number", false, "Weight brush strength in [-1, 1] (negative removes weight)."),
             ("pixelsPerUnit", "number", false, "Pixels per world unit (> 0)."),
             ("showMeshWireframe", "boolean", false, "Whether World View draws mesh wireframe guides."),
             ("timelineIndex", "integer", false, "Selected clip timeline lane index."),
@@ -257,7 +258,9 @@ acacia_editor_protocol::route_group! {
         scope: Session,
         agent: true,
         description: "Read the current 2D authoring tool configuration, bones, attachments, bake status, and preview.",
-        arguments: [],
+        arguments: [
+            ("sinceRevision", "integer", false, "Optional last seen session revision; omits unchanged payload."),
+        ],
         result: "object: current 2D skeleton authoring tool state",
         requirements: [RouteRequirement::EnginePackage("acacia-animation2d")],
         refresh: [],

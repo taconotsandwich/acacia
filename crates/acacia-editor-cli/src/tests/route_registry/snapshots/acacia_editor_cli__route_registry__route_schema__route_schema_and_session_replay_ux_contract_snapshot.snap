@@ -4120,6 +4120,11 @@ expression: value
       "api": "Acacia.Editor.Session.Animation2D.ConfigureAuthoringTool",
       "arguments": [
         {
+          "name": "openedAssetId",
+          "required": false,
+          "type": "string"
+        },
+        {
           "name": "mode",
           "required": false,
           "type": "string"
@@ -4332,7 +4337,13 @@ expression: value
     },
     {
       "api": "Acacia.Editor.Session.Animation2D.InspectAuthoringState",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "sinceRevision",
+          "required": false,
+          "type": "integer"
+        }
+      ],
       "kind": "command+value",
       "refresh": [],
       "requirements": [

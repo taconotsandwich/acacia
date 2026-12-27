@@ -345,9 +345,6 @@ pub fn poll_skin_mesh_bake(session: &mut EditorSession) -> EditorCommandResult {
                 with_authoring_session_mut(session, |tool| {
                     tool.record_bake_completed(format!("Baked {verts} vertices, {tris} triangles."));
                 });
-                if let Some((owner, _)) = session.preview::<super::session_tool::SkeletonAuthoringSession2D>() {
-                    let _ = owner;
-                }
                 super::session_tool::refresh_open_authoring_session(session);
             } else {
                 let err_msg = result.message.clone();

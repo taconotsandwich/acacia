@@ -1,3 +1,4 @@
+#[cfg(feature = "world-view")]
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -14,7 +15,9 @@ use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_editor::project::{EditorProjectError, create_unimported_project_asset, import_project_asset};
 use acacia_editor::session::EditorSession;
 use acacia_loader::Handle;
-use glam::{Affine2, Vec2, Vec3};
+#[cfg(feature = "world-view")]
+use glam::Vec3;
+use glam::{Affine2, Vec2};
 
 use super::*;
 #[cfg(feature = "world-view")]
@@ -385,10 +388,12 @@ duration = 1.0
 
     let mut ext = SkeletonPicking2D::new();
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: String::new(),
         selected_bone: Some(1),
         show_mesh_wireframe: true,
         gizmo_target: None,
         stroke_mode: Some(SkeletonStrokeMode2D::WeightBrush {
+            node_id: String::new(),
             skin_asset_id: skin_id.clone(),
             slot: 0,
             attachment: "chest".into(),
@@ -481,16 +486,17 @@ duration = 1.0
 
     // Same single-undo-per-stroke guarantee for FFD vertex dragging.
     ext.set_overlay_state(SkeletonViewportOverlayState2D {
+        node_id: String::new(),
         selected_bone: None,
         show_mesh_wireframe: true,
         gizmo_target: None,
         stroke_mode: Some(SkeletonStrokeMode2D::FfdDrag {
+            node_id: String::new(),
             clip_asset_id: clip_id,
             slot: 0,
             attachment: "chest".into(),
             key_time: 0.5,
             vertex_index: 2,
-            start_screen: Vec2::ZERO,
             pixels_per_unit: 10.0,
         }),
     });

@@ -368,6 +368,7 @@ values = [1.0]
         self.call("windowPresent", json!({ WINDOW_ID: 1 }));
         let snap = self.call("windowSnapshot", Value::Null);
         assert_eq!(snap["failures"], json!([]), "{context} reported window failure: {snap}");
+        self.tick_update(100.0);
     }
 
     fn click(&self, id: &str) {
@@ -478,12 +479,15 @@ fn embedded_authoring_2d_html_compiles_and_contains_every_bound_control_id() {
         "tool-wireframe",
         "tool-mode-bone",
         "tool-mode-weight",
+        "tool-weight-erase",
         "tool-mode-ffd",
         "tool-close",
         "bake-sprite",
         "bake-run",
         "bake-status",
         "bake-error",
+        "curve-page-prev",
+        "curve-page-next",
         "anim2d-curve-surface",
         "anim2d-curve-line",
         "anim2d-curve-point-0",
@@ -742,7 +746,14 @@ fn user_opens_and_drags_2d_clip_curve_and_scrubs_skeletal_preview_in_window() {
         let (_, tool) = sess
             .preview::<crate::authoring::SkeletonAuthoringSession2D>()
             .expect("open authoring session");
-        let _ = tool;
+        let session_rot = tool
+            .clip_preview()
+            .expect("active SkeletalClipPreview2D")
+            .pose()
+            .local_poses()[1]
+            .trs
+            .rotation;
+        assert!((session_rot - expected_mid).abs() < 1e-3);
         let svc = sess.project_import_service().unwrap();
         let (clip, _) = read_imported_clip_2d(&svc, sess.editor_state(), harness.clip_id.parse().unwrap()).unwrap();
         let skel = read_imported_skeleton_2d(&svc, sess.editor_state(), harness.skeleton_id.parse().unwrap()).unwrap();

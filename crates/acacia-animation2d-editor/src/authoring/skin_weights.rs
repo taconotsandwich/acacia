@@ -405,6 +405,12 @@ fn apply_weight_stroke_to_doc(
     let slot_bone = slot_data.bone;
 
     let setup_pose = SkeletonPose2D::new(skeleton);
+    let slot_bone_aff = setup_pose.bone_world_affine(slot_bone).unwrap_or(Affine2::IDENTITY);
+    let inv_slot_bone = if slot_bone_aff.matrix2.determinant().abs() > DET_EPSILON {
+        slot_bone_aff.inverse()
+    } else {
+        Affine2::IDENTITY
+    };
     let target_bone_aff = setup_pose.bone_world_affine(target_bone).ok_or_else(|| {
         invalid_edit(format!(
             "target bone {target_bone} exceeds skeleton bone count {}",
@@ -563,7 +569,11 @@ fn apply_weight_stroke_to_doc(
         parsed.truncate(MAX_BONE_INFLUENCES_PER_VERTEX_2D);
         parsed.retain(|(_, _, w)| *w > 1e-5);
         if parsed.is_empty() {
-            parsed.push((target_bone, target_bind_pos, 1.0));
+            if total_delta < 0.0 && target_bone != slot_bone {
+                parsed.push((slot_bone, inv_slot_bone.transform_point2(vertex_setup_skel), 1.0));
+            } else {
+                parsed.push((target_bone, target_bind_pos, 1.0));
+            }
         }
         let sum: f32 = parsed.iter().map(|(_, _, w)| *w).sum();
         let inv_sum = if sum > 0.0 { 1.0 / sum } else { 1.0 };
@@ -818,6 +828,10 @@ pub(crate) fn upsert_deform_vertex_delta(
             && tl.get("slot").and_then(Item::as_integer) == Some(i64::from(slot))
             && tl.get("attachment").and_then(Item::as_str) == Some(attachment_name)
     });
+    let all_zero_delta = entry_deltas.iter().all(|(_, d)| d.length_squared() <= 1e-12);
+    if existing_tl.is_some() && all_zero_delta {
+        return Ok(());
+    }
     let tl_idx = match existing_tl {
         Some(idx) => {
             let tl = timelines.get(idx).expect("checked index");

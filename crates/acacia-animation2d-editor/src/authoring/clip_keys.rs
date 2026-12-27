@@ -8,7 +8,7 @@ use std::sync::Arc;
 use acacia_animation_core::LoopMode;
 use acacia_animation2d::skeleton::{Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D};
 use acacia_animation2d::tracks::{
-    AnimationClip2D, DeformState2D, TrackMixer2D, TrackMixerApplyContext2D, TrackPlayOptions2D,
+    AnimationClip2D, DeformState2D, TrackMixer2D, TrackMixerApplyContext2D, TrackPlayOptions2D, evaluate_bezier_2d,
     validate_bezier_handles_2d,
 };
 use acacia_core::AssetId;
@@ -19,6 +19,9 @@ use serde::{Deserialize, Serialize};
 use toml_edit::{Array, ArrayOfTables, DocumentMut, Item, Table, Value};
 
 use super::{ANIMATION_CLIP_2D_TYPE, commit_authoring_operation, invalid_edit, rewrite_toml_asset_journaled};
+
+const TIME_MATCH_EPS: f32 = 1e-5;
+const LINEAR_HANDLE_EPS: f32 = 1e-4;
 
 /// Curve shape written onto `timelines[timeline_index].keys[key_index].curve`
 /// of an `acacia.animation2d.animationclip2d` document.
@@ -142,7 +145,28 @@ fn read_toml_handle_4(arr: &Array) -> Option<[f32; 4]> {
     ])
 }
 
-fn read_key_channel_curve(key_tbl: &Table, channel_index: usize) -> ScalarSpanCurve2D {
+fn linear_bezier_handles(t0: f32, v0: f32, t1: f32, v1: f32) -> [f32; 4] {
+    let dt = t1 - t0;
+    let dv = v1 - v0;
+    [
+        t0 + dt / 3.0,
+        v0 + dv / 3.0,
+        t0 + dt * (2.0 / 3.0),
+        v0 + dv * (2.0 / 3.0),
+    ]
+}
+
+fn is_collinear_linear_handles(t0: f32, v0: f32, t1: f32, v1: f32, handles: [f32; 4]) -> bool {
+    let expected = linear_bezier_handles(t0, v0, t1, v1);
+    let scale = (v1 - v0).abs().max((t1 - t0).abs()).max(1.0);
+    let tol = LINEAR_HANDLE_EPS * scale;
+    (handles[0] - expected[0]).abs() <= tol
+        && (handles[1] - expected[1]).abs() <= tol
+        && (handles[2] - expected[2]).abs() <= tol
+        && (handles[3] - expected[3]).abs() <= tol
+}
+
+fn read_key_channel_curve_raw(key_tbl: &Table, channel_index: usize) -> ScalarSpanCurve2D {
     let Some(item) = key_tbl.get("curve") else {
         return ScalarSpanCurve2D::Linear;
     };
@@ -163,6 +187,28 @@ fn read_key_channel_curve(key_tbl: &Table, channel_index: usize) -> ScalarSpanCu
         .and_then(Value::as_array)
         .and_then(read_toml_handle_4)
         .map_or(ScalarSpanCurve2D::Linear, ScalarSpanCurve2D::Bezier)
+}
+
+fn read_key_channel_curve(
+    key_tbl: &Table,
+    arity: usize,
+    channel_index: usize,
+    t0: f32,
+    v0: f32,
+    next_tv: Option<(f32, f32)>,
+) -> ScalarSpanCurve2D {
+    match read_key_channel_curve_raw(key_tbl, channel_index) {
+        ScalarSpanCurve2D::Bezier(h) if arity > 1 => {
+            if let Some((t1, v1)) = next_tv
+                && is_collinear_linear_handles(t0, v0, t1, v1, h)
+            {
+                ScalarSpanCurve2D::Linear
+            } else {
+                ScalarSpanCurve2D::Bezier(h)
+            }
+        }
+        other => other,
+    }
 }
 
 fn handle_to_toml_array([cx1, cy1, cx2, cy2]: [f32; 4]) -> Value {
@@ -224,10 +270,11 @@ pub fn inspect_clip_2d_channels(doc_text: &str) -> Result<(f32, Vec<ClipChannelD
                     .map(|c| format!("constraint {c}"))
             })
             .unwrap_or_else(|| format!("lane {tl_idx}"));
+        let key_tables: Vec<&Table> = keys.iter().collect();
         for ch_idx in 0..arity {
             let (unit, suffix) = channel_unit_and_suffix(kind, ch_idx);
-            let mut ch_keys = Vec::with_capacity(keys.len());
-            for key_tbl in keys.iter() {
+            let mut ch_keys = Vec::with_capacity(key_tables.len());
+            for (k_idx, &key_tbl) in key_tables.iter().enumerate() {
                 let Some(t) = read_toml_time(key_tbl.get("time")) else {
                     continue;
                 };
@@ -237,7 +284,17 @@ pub fn inspect_clip_2d_channels(doc_text: &str) -> Result<(f32, Vec<ClipChannelD
                     .and_then(|a| a.get(ch_idx))
                     .and_then(read_toml_num)
                     .unwrap_or(0.0);
-                let curve = read_key_channel_curve(key_tbl, ch_idx);
+                let next_tv = key_tables.get(k_idx + 1).and_then(|next_tbl| {
+                    let nt = read_toml_time(next_tbl.get("time"))?;
+                    let nv = next_tbl
+                        .get("values")
+                        .and_then(Item::as_array)
+                        .and_then(|a| a.get(ch_idx))
+                        .and_then(read_toml_num)
+                        .unwrap_or(val);
+                    Some((nt, nv))
+                });
+                let curve = read_key_channel_curve(key_tbl, arity, ch_idx, t, val, next_tv);
                 ch_keys.push(ChannelKeyEdit2D {
                     time: t,
                     value: val,
@@ -332,40 +389,174 @@ fn validate_edited_channel_keys(keys: &[ChannelKeyEdit2D]) -> Result<(), EditorP
     Ok(())
 }
 
-fn sample_old_channel_linear(old_rows: &[(f32, Vec<f32>)], ch: usize, t: f32) -> f32 {
-    if old_rows.is_empty() {
+#[derive(Clone)]
+struct OldKeyRecord {
+    time: f32,
+    values: Vec<f32>,
+    curves: Vec<ScalarSpanCurve2D>,
+    table: Table,
+}
+
+fn solve_bezier_u_for_time(t0: f32, cx1: f32, cx2: f32, t1: f32, time: f32) -> f32 {
+    if time <= t0 {
         return 0.0;
     }
-    if t <= old_rows[0].0 || old_rows.len() == 1 {
-        return old_rows[0].1.get(ch).copied().unwrap_or(0.0);
+    if time >= t1 || (t1 - t0).abs() <= 1e-7 {
+        return 1.0;
     }
-    let last = &old_rows[old_rows.len() - 1];
-    if t >= last.0 {
-        return last.1.get(ch).copied().unwrap_or(0.0);
+    let eval_x = |u: f32| -> f32 {
+        let inv = 1.0 - u;
+        inv * inv * inv * t0 + 3.0 * inv * inv * u * cx1 + 3.0 * inv * u * u * cx2 + u * u * u * t1
+    };
+    let mut lo = 0.0_f32;
+    let mut hi = 1.0_f32;
+    for _ in 0..24 {
+        let mid = 0.5 * (lo + hi);
+        if eval_x(mid) < time {
+            lo = mid;
+        } else {
+            hi = mid;
+        }
     }
-    let seg = old_rows
-        .partition_point(|(kt, _)| *kt <= t)
+    0.5 * (lo + hi)
+}
+
+fn split_cubic_bezier(p0: Vec2, p1: Vec2, p2: Vec2, p3: Vec2, u: f32) -> ([Vec2; 4], [Vec2; 4]) {
+    let p01 = p0.lerp(p1, u);
+    let p12 = p1.lerp(p2, u);
+    let p23 = p2.lerp(p3, u);
+    let p012 = p01.lerp(p12, u);
+    let p123 = p12.lerp(p23, u);
+    let m = p012.lerp(p123, u);
+    ([p0, p01, p012, m], [m, p123, p23, p3])
+}
+
+fn subdivide_cubic_bezier_span(
+    t0: f32,
+    y0: f32,
+    handles: [f32; 4],
+    t1: f32,
+    y1: f32,
+    sub_t0: f32,
+    sub_t1: f32,
+) -> [f32; 4] {
+    let p0 = Vec2::new(t0, y0);
+    let p1 = Vec2::new(handles[0].clamp(t0, t1), handles[1]);
+    let p2 = Vec2::new(handles[2].clamp(t0, t1), handles[3]);
+    let p3 = Vec2::new(t1, y1);
+    let u1 = solve_bezier_u_for_time(t0, p1.x, p2.x, t1, sub_t1);
+    let (left_to_end, _) = split_cubic_bezier(p0, p1, p2, p3, u1);
+    let u0_raw = solve_bezier_u_for_time(t0, p1.x, p2.x, t1, sub_t0);
+    let v0 = if u1 > 1e-6 { (u0_raw / u1).clamp(0.0, 1.0) } else { 0.0 };
+    let (_, sub_span) = split_cubic_bezier(left_to_end[0], left_to_end[1], left_to_end[2], left_to_end[3], v0);
+    let lo = sub_t0.min(sub_t1);
+    let hi = sub_t0.max(sub_t1);
+    [
+        sub_span[1].x.clamp(lo, hi),
+        sub_span[1].y,
+        sub_span[2].x.clamp(lo, hi),
+        sub_span[2].y,
+    ]
+}
+
+fn evaluate_old_channel_curve(old_keys: &[OldKeyRecord], ch: usize, t: f32) -> f32 {
+    if old_keys.is_empty() {
+        return 0.0;
+    }
+    if t <= old_keys[0].time || old_keys.len() == 1 {
+        return old_keys[0].values.get(ch).copied().unwrap_or(0.0);
+    }
+    let last = &old_keys[old_keys.len() - 1];
+    if t >= last.time {
+        return last.values.get(ch).copied().unwrap_or(0.0);
+    }
+    let seg = old_keys
+        .partition_point(|k| k.time <= t)
         .saturating_sub(1)
-        .min(old_rows.len() - 2);
-    let (t0, ref v0) = old_rows[seg];
-    let (t1, ref v1) = old_rows[seg + 1];
-    let y0 = v0.get(ch).copied().unwrap_or(0.0);
-    let y1 = v1.get(ch).copied().unwrap_or(0.0);
-    let span = (t1 - t0).max(1e-6);
-    y0 + (y1 - y0) * ((t - t0) / span).clamp(0.0, 1.0)
+        .min(old_keys.len() - 2);
+    let k0 = &old_keys[seg];
+    let k1 = &old_keys[seg + 1];
+    let y0 = k0.values.get(ch).copied().unwrap_or(0.0);
+    let y1 = k1.values.get(ch).copied().unwrap_or(0.0);
+    let mode = k0.curves.get(ch).copied().unwrap_or(ScalarSpanCurve2D::Linear);
+    match mode {
+        ScalarSpanCurve2D::Stepped => y0,
+        ScalarSpanCurve2D::Linear => {
+            let span = (k1.time - k0.time).max(1e-6);
+            y0 + (y1 - y0) * ((t - k0.time) / span).clamp(0.0, 1.0)
+        }
+        ScalarSpanCurve2D::Bezier(handles) => evaluate_bezier_2d(k0.time, y0, handles, k1.time, y1, t),
+    }
+}
+
+fn resolve_sibling_span_curve(
+    old_keys: &[OldKeyRecord],
+    matched_old_idx: Option<usize>,
+    matched_next_old_idx: Option<usize>,
+    ch: usize,
+    sub_t0: f32,
+    next_t: Option<f32>,
+) -> ScalarSpanCurve2D {
+    let Some(sub_t1) = next_t else {
+        return matched_old_idx
+            .and_then(|j| old_keys.get(j))
+            .and_then(|k| k.curves.get(ch).copied())
+            .unwrap_or(ScalarSpanCurve2D::Linear);
+    };
+    if let (Some(j0), Some(j1)) = (matched_old_idx, matched_next_old_idx)
+        && j1 == j0 + 1
+        && let Some(k0) = old_keys.get(j0)
+        && (k0.time - sub_t0).abs() <= TIME_MATCH_EPS
+        && old_keys
+            .get(j1)
+            .is_some_and(|k1| (k1.time - sub_t1).abs() <= TIME_MATCH_EPS)
+    {
+        return k0.curves.get(ch).copied().unwrap_or(ScalarSpanCurve2D::Linear);
+    }
+    if old_keys.len() < 2 || sub_t0 >= old_keys[old_keys.len() - 1].time || sub_t1 <= old_keys[0].time {
+        return ScalarSpanCurve2D::Linear;
+    }
+    let seg = old_keys
+        .partition_point(|k| k.time <= sub_t0 + TIME_MATCH_EPS)
+        .saturating_sub(1)
+        .min(old_keys.len() - 2);
+    let k0 = &old_keys[seg];
+    let k1 = &old_keys[seg + 1];
+    let mode = k0.curves.get(ch).copied().unwrap_or(ScalarSpanCurve2D::Linear);
+    match mode {
+        ScalarSpanCurve2D::Linear => ScalarSpanCurve2D::Linear,
+        ScalarSpanCurve2D::Stepped => ScalarSpanCurve2D::Stepped,
+        ScalarSpanCurve2D::Bezier(handles) => {
+            if sub_t1 <= k1.time + TIME_MATCH_EPS && sub_t0 >= k0.time - TIME_MATCH_EPS {
+                let y0 = k0.values.get(ch).copied().unwrap_or(0.0);
+                let y1 = k1.values.get(ch).copied().unwrap_or(0.0);
+                ScalarSpanCurve2D::Bezier(subdivide_cubic_bezier_span(
+                    k0.time, y0, handles, k1.time, y1, sub_t0, sub_t1,
+                ))
+            } else {
+                let lo = sub_t0.min(sub_t1);
+                let hi = sub_t0.max(sub_t1);
+                ScalarSpanCurve2D::Bezier([
+                    handles[0].clamp(lo, hi),
+                    handles[1],
+                    handles[2].clamp(lo, hi),
+                    handles[3],
+                ])
+            }
+        }
+    }
 }
 
 fn write_key_curve_on_table(
     tbl: &mut Table,
-    arity: usize,
-    channel_index: usize,
-    span: ScalarSpanCurve2D,
+    per_channel_modes: &[ScalarSpanCurve2D],
     t0: f32,
-    next_t: Option<f32>,
-    old_tbl: Option<&Table>,
-) {
-    if arity == 1 || matches!(span, ScalarSpanCurve2D::Stepped) {
-        match span {
+    cur_vals: &[f32],
+    next_t_vals: Option<(f32, &[f32])>,
+) -> Result<(), EditorProjectError> {
+    let arity = per_channel_modes.len();
+    if arity == 1 {
+        match per_channel_modes[0] {
             ScalarSpanCurve2D::Linear => {
                 tbl.remove("curve");
             }
@@ -376,39 +567,78 @@ fn write_key_curve_on_table(
                 tbl["curve"] = Item::Value(handle_to_toml_array(handles));
             }
         }
-        return;
+        return Ok(());
     }
-    let t1 = next_t.unwrap_or(t0 + 1.0);
-    let default_linear = [t0 + (t1 - t0) / 3.0, 0.0, t0 + (t1 - t0) * 2.0 / 3.0, 0.0];
-    let mut per_ch = Vec::with_capacity(arity);
-    let mut any_bezier = false;
-    for ch in 0..arity {
-        let mode = if ch == channel_index {
-            span
-        } else {
-            old_tbl.map_or(ScalarSpanCurve2D::Linear, |old| read_key_channel_curve(old, ch))
-        };
-        match mode {
-            ScalarSpanCurve2D::Bezier(mut h) => {
-                if t1 >= t0 {
-                    h[0] = h[0].clamp(t0, t1);
-                    h[2] = h[2].clamp(t0, t1);
-                }
-                any_bezier = true;
-                per_ch.push(h);
-            }
-            ScalarSpanCurve2D::Linear | ScalarSpanCurve2D::Stepped => per_ch.push(default_linear),
-        }
+    let stepped_count = per_channel_modes
+        .iter()
+        .filter(|m| matches!(m, ScalarSpanCurve2D::Stepped))
+        .count();
+    if stepped_count == arity {
+        tbl["curve"] = toml_edit::value("stepped");
+        return Ok(());
     }
+    if stepped_count > 0 {
+        return Err(invalid_edit(
+            "coupled multi-channel key cannot mix 'stepped' with linear or Bezier channels; \
+             keep all channels of the key stepped or use single-channel timelines",
+        ));
+    }
+    let any_bezier = per_channel_modes
+        .iter()
+        .any(|m| matches!(m, ScalarSpanCurve2D::Bezier(_)));
     if !any_bezier {
         tbl.remove("curve");
-    } else {
-        let mut outer = Array::new();
-        for h in per_ch {
-            outer.push(handle_to_toml_array(h));
-        }
-        tbl["curve"] = Item::Value(Value::Array(outer));
+        return Ok(());
     }
+    let (t1, next_vals) = match next_t_vals {
+        Some((nt, nv)) => (nt, nv),
+        None => (t0 + 1.0, cur_vals),
+    };
+    let mut outer = Array::new();
+    for (ch, &mode) in per_channel_modes.iter().enumerate() {
+        let h = match mode {
+            ScalarSpanCurve2D::Bezier(mut handles) => {
+                if t1 >= t0 {
+                    handles[0] = handles[0].clamp(t0, t1);
+                    handles[2] = handles[2].clamp(t0, t1);
+                }
+                handles
+            }
+            ScalarSpanCurve2D::Linear => {
+                let v0 = cur_vals.get(ch).copied().unwrap_or(0.0);
+                let v1 = next_vals.get(ch).copied().unwrap_or(v0);
+                linear_bezier_handles(t0, v0, t1, v1)
+            }
+            ScalarSpanCurve2D::Stepped => unreachable!("checked stepped_count == 0"),
+        };
+        outer.push(handle_to_toml_array(h));
+    }
+    tbl["curve"] = Item::Value(Value::Array(outer));
+    Ok(())
+}
+
+fn match_edited_keys_to_old(edited: &[ChannelKeyEdit2D], old_keys: &[OldKeyRecord]) -> Vec<Option<usize>> {
+    let mut used = vec![false; old_keys.len()];
+    let mut matched = vec![None; edited.len()];
+    for (i, key) in edited.iter().enumerate() {
+        if let Some(j) = old_keys
+            .iter()
+            .enumerate()
+            .position(|(j, old)| !used[j] && (old.time - key.time).abs() <= TIME_MATCH_EPS)
+        {
+            used[j] = true;
+            matched[i] = Some(j);
+        }
+    }
+    if edited.len() == old_keys.len() {
+        for i in 0..edited.len() {
+            if matched[i].is_none() && !used[i] {
+                used[i] = true;
+                matched[i] = Some(i);
+            }
+        }
+    }
+    matched
 }
 
 fn apply_channel_keys_edit(
@@ -448,52 +678,95 @@ fn apply_channel_keys_edit(
             "channel index {channel_index} exceeds timeline channel count {arity}"
         )));
     }
-    let old_tables: Vec<Table> = existing.iter().cloned().collect();
-    let old_rows: Vec<(f32, Vec<f32>)> = old_tables
+
+    let raw_tables: Vec<Table> = existing.iter().cloned().collect();
+    let raw_tv: Vec<(f32, Vec<f32>)> = raw_tables
         .iter()
-        .filter_map(|k| {
-            let t = read_toml_time(k.get("time"))?;
-            let vals: Vec<f32> = k
-                .get("values")
-                .and_then(Item::as_array)?
-                .iter()
-                .map(|v| read_toml_num(v).unwrap_or(0.0))
+        .map(|k| {
+            let t = read_toml_time(k.get("time")).unwrap_or(0.0);
+            let vals: Vec<f32> = (0..arity)
+                .map(|ch| {
+                    k.get("values")
+                        .and_then(Item::as_array)
+                        .and_then(|a| a.get(ch))
+                        .and_then(read_toml_num)
+                        .unwrap_or(0.0)
+                })
                 .collect();
-            Some((t, vals))
+            (t, vals)
+        })
+        .collect();
+    let old_keys: Vec<OldKeyRecord> = raw_tables
+        .into_iter()
+        .enumerate()
+        .map(|(k_idx, table)| {
+            let (t, ref vals) = raw_tv[k_idx];
+            let curves = (0..arity)
+                .map(|ch| {
+                    let next_tv = raw_tv
+                        .get(k_idx + 1)
+                        .map(|(nt, nv)| (*nt, nv.get(ch).copied().unwrap_or(vals[ch])));
+                    read_key_channel_curve(&table, arity, ch, t, vals[ch], next_tv)
+                })
+                .collect();
+            OldKeyRecord {
+                time: t,
+                values: vals.clone(),
+                curves,
+                table,
+            }
         })
         .collect();
 
-    let same_len = edited.len() == old_tables.len();
-    let mut rebuilt = ArrayOfTables::new();
+    let matched = match_edited_keys_to_old(edited, &old_keys);
+    let mut new_values: Vec<Vec<f32>> = Vec::with_capacity(edited.len());
     for (idx, key) in edited.iter().enumerate() {
-        let mut tbl = if same_len {
-            old_tables[idx].clone()
-        } else {
-            Table::new()
-        };
-        tbl["time"] = toml_edit::value(f64::from(key.time));
-        let mut arr = Array::new();
+        let mut row = Vec::with_capacity(arity);
         for ch in 0..arity {
             let v = if ch == channel_index {
                 key.value
-            } else if same_len {
-                old_rows.get(idx).and_then(|(_, r)| r.get(ch).copied()).unwrap_or(0.0)
+            } else if let Some(old_j) = matched[idx] {
+                old_keys[old_j].values.get(ch).copied().unwrap_or(0.0)
             } else {
-                sample_old_channel_linear(&old_rows, ch, key.time)
+                evaluate_old_channel_curve(&old_keys, ch, key.time)
             };
+            row.push(v);
+        }
+        new_values.push(row);
+    }
+
+    let mut rebuilt = ArrayOfTables::new();
+    for (idx, key) in edited.iter().enumerate() {
+        let mut tbl = match matched[idx] {
+            Some(old_j) => old_keys[old_j].table.clone(),
+            None => Table::new(),
+        };
+        tbl["time"] = toml_edit::value(f64::from(key.time));
+        let mut arr = Array::new();
+        for &v in &new_values[idx] {
             arr.push(f64::from(v));
         }
         tbl["values"] = Item::Value(Value::Array(arr));
+
         let next_t = edited.get(idx + 1).map(|n| n.time);
-        write_key_curve_on_table(
-            &mut tbl,
-            arity,
-            channel_index,
-            key.curve,
-            key.time,
-            next_t,
-            same_len.then(|| &old_tables[idx]),
-        );
+        let next_old = matched.get(idx + 1).copied().flatten();
+        let mut modes = Vec::with_capacity(arity);
+        for ch in 0..arity {
+            if ch == channel_index {
+                modes.push(key.curve);
+            } else {
+                modes.push(resolve_sibling_span_curve(
+                    &old_keys,
+                    matched[idx],
+                    next_old,
+                    ch,
+                    key.time,
+                    next_t,
+                ));
+            }
+        }
+        let next_t_vals = next_t.zip(new_values.get(idx + 1)).map(|(nt, nv)| (nt, nv.as_slice()));
+        write_key_curve_on_table(&mut tbl, &modes, key.time, &new_values[idx], next_t_vals)?;
         rebuilt.push(tbl);
     }
     tl["keys"] = Item::ArrayOfTables(rebuilt);
