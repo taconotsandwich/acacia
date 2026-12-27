@@ -3,13 +3,13 @@
 //! SDK but its own and no development packages, and writes only where the
 //! user's own directories are.
 //!
-//! The test exports the checkout it was built from (its tracked files,
-//! `vendor/` and the engine stamp, without `.git`), installs a CLI-only dev
-//! bundle built from that export into a read-only prefix, and deletes the
-//! export with everything its build wrote. The installed CLI then runs with a
-//! cleared environment in which the user's directories are the sandbox's
-//! ACACIA_HOME, CARGO_HOME, rustup home, temporary directory and projects, and
-//! the home itself stays empty.
+//! The test exports the checkout it was built from (its tracked files and
+//! the engine stamp, without `.git`), installs a CLI-only dev bundle built from
+//! that export into a read-only prefix, and deletes the export with everything
+//! its build wrote. The installed CLI then runs with a cleared environment in
+//! which the user's directories are the sandbox's ACACIA_HOME, CARGO_HOME,
+//! rustup home, temporary directory and projects, and the home itself stays
+//! empty.
 
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -31,7 +31,7 @@ use acacia_project::{
 
 /// The engine packages the two samples enable, and so the bundle's. Audio and
 /// input link the operating system's sound and device libraries, and 3D
-/// animation compiles the C++ sources the bundle ships.
+/// animation exercises the animation runtime package.
 const SAMPLE_PACKAGES: &str = "acacia-animation3d,acacia-audio,acacia-input,acacia-script-cs,acacia-script-rs";
 const SLOT: &str = "isolation";
 

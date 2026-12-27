@@ -106,9 +106,9 @@ without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuil
 9. Bundle and Play staging share platform filters and destination reservations
    (case-insensitive on Windows and Apple platforms): a collision fails in both.
 10. An engine source copy (`engine_snapshot::retain`) holds exactly the files
-    Git tracks (without `.git`, every file) as the working tree has them, and
-    `vendor/` without its download caches. A missing tracked file or `vendor/`,
-    or a source or identity that changes while copying fails it.
+    Git tracks (without `.git`, every file) as the working tree has them. A
+    missing tracked file, or a source or identity that changes while copying,
+    fails it.
 11. A runtime project's `[native_plugins]` crates of every kind name no
     engine crate but `acacia`: importer plugins use `acacia::editor::assets`
     beside `acacia::plugin`. `engine_dependencies::check` reads the manifests

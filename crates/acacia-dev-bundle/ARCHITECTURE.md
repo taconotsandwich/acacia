@@ -89,11 +89,10 @@ Package: none. Zone: dev.
    one without them, or from two prefixes, is not bundled.
 7. Every bundle carries the engine source it was built from, with the samples,
    at `Bundle::engine_source_dir`, because every game build compiles engine
-   source: the files Git tracks, as they are in the working tree, and `vendor/`,
-   with `engine-build.json` holding the identity `build_bundle` captured, copied
-   by `acacia_project::native_plugins::engine_snapshot::retain`. Staging fails
-   when a tracked file or `vendor/` is missing or the source is not the captured
-   one.
+   source: the files Git tracks, as they are in the working tree, with
+   `engine-build.json` holding the identity `build_bundle` captured, copied by
+   `acacia_project::native_plugins::engine_snapshot::retain`. Staging fails
+   when a tracked file is missing or the source is not the captured one.
 8. A bundle build writes under its source's `acacia_paths::engine_output_root`:
    staging lock, editor package build manifest, stages, applications, packages
    and, unless `CARGO_TARGET_DIR` names another, the output of every cargo call.
@@ -123,9 +122,8 @@ Package: none. Zone: dev.
 ## Testing
 
 - `src/tests/`: options, plan, cargo and .NET arguments, platforms, staging (the
-  engine source snapshot holds exactly the tracked files, `vendor/` and its
-  stamp, and `cargo metadata --locked` resolves it), signing, packaging, the
-  normal install transaction, and slot install, activation, links, metadata,
+  engine source snapshot holds exactly the tracked files and its stamp, and
+  `cargo metadata --locked` resolves it), signing, packaging, the normal install transaction, and slot install, activation, links, metadata,
   inventory, uninstall and security (`dev_install/named_security_tests/`).
 - `tests/integration/`: help and slot command routing, and normal uninstall,
   without build tools. Steps: `breadth.acacia-dev-bundle`;

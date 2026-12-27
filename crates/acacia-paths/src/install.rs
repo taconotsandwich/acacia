@@ -164,8 +164,7 @@ impl Bundle {
     }
 
     /// The engine source snapshot: every tracked file of the engine checkout
-    /// the install was built from, `vendor/`, the samples and the identity
-    /// stamp.
+    /// the install was built from, the samples and the identity stamp.
     pub fn engine_source_dir(&self) -> PathBuf {
         self.resources_dir().join("engine")
     }
