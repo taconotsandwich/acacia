@@ -195,9 +195,9 @@ fn root_motion_is_suppressed_only_while_physics_owns_the_controller() {
 fn invalid_controller_does_not_change_body_types_or_swallow_root_motion() {
     let mut app = app(true);
     let (controller, body) = controlled(&mut app);
-    let rootless = RagdollMapping::default()
+    let rootless = RagdollMapping3D::default()
         .with_recovery_root_bone(0)
-        .with_bones(app.world.get::<RagdollMapping>(controller).unwrap().bones().to_vec());
+        .with_bones(app.world.get::<RagdollMapping3D>(controller).unwrap().bones().to_vec());
     app.world.insert(controller, rootless);
     request(&mut app, controller, true, 0.0);
     tick(&mut app);

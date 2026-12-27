@@ -28,7 +28,6 @@ const QUAD_DUMMY_UVS: [Vec2; 4] = [Vec2::ZERO; 4];
 
 /// Schedule set name for [`sync_skeleton_shadow_caster_system`] in
 /// `Phase::PreRender`, ordered before `acacia-light2d`'s `"PrepareShadow2DFrame"`.
-#[cfg(feature = "lighting-2d")]
 pub const SYNC_SKELETON_SHADOW_CASTER_2D_SET: &str = "SyncSkeletonShadowCaster2D";
 
 /// Source key identifying 2D skeletal polygons inside

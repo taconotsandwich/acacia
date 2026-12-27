@@ -1,6 +1,6 @@
 use super::*;
 use crate::clip::streaming::SegmentedClip;
-use crate::ragdoll::RagdollMapping;
+use crate::ragdoll::RagdollMapping3D;
 
 /// Split the entity's clip into half-second pose segments, none of them loaded.
 fn segment_clip(app: &mut App, entity: Entity) -> SegmentedClip {
@@ -27,7 +27,7 @@ fn segment_clip(app: &mut App, entity: Entity) -> SegmentedClip {
 /// segmented clip.
 fn segmented_scene() -> (App, Entity, SegmentedClip) {
     let (mut app, entity) = scene(AnimationUpdateMode::Frame);
-    app.world.insert(entity, RagdollMapping::default());
+    app.world.insert(entity, RagdollMapping3D::default());
     let baked = segment_clip(&mut app, entity);
     tick(&mut app, 0.1, FrameExecution::UpdateOnly);
     (app, entity, baked)

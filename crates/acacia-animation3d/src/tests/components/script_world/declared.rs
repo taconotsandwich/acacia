@@ -120,7 +120,7 @@ fn scene(server: AssetServer, skeleton: SkeletonRef) -> (ScriptHarness, Entity) 
     );
     harness.add_component(node, skeleton);
     #[cfg(feature = "physics")]
-    harness.add_component(node, crate::ragdoll::RagdollMapping::default());
+    harness.add_component(node, crate::ragdoll::RagdollMapping3D::default());
     #[cfg(feature = "physics")]
     harness.add_component(node, crate::ragdoll::RagdollControl::default());
     (harness, node)

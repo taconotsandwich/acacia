@@ -82,6 +82,7 @@ editor-package-acacia-physics2d = [
     "dep:acacia-physics2d",
     "dep:acacia-physics2d-rapier",
     "acacia-physics2d/authoring",
+    "acacia-animation2d?/physics-2d",
     "acacia-tilemap?/physics-2d",
     "acacia-terrain?/physics-2d",
     "acacia-particles2d?/physics-2d",

@@ -1,6 +1,6 @@
 use super::scene::{Scene, loaded_graph};
 use super::*;
-use crate::ragdoll::{RagdollBoneBinding, RagdollMapping};
+use crate::ragdoll::{RagdollBoneBinding, RagdollMapping3D};
 
 fn socket(skeleton_entity: Entity, bone_index: u16) -> SocketAttachment3D {
     SocketAttachment3D {
@@ -27,7 +27,7 @@ fn socket_and_ragdoll_bones_are_kept_for_their_entity_only() {
     let body = world.spawn();
     world.insert(
         ragdoll,
-        RagdollMapping::default().with_bones(vec![RagdollBoneBinding {
+        RagdollMapping3D::default().with_bones(vec![RagdollBoneBinding {
             bone_index: 2,
             body,
             physics_weight: 1.0,

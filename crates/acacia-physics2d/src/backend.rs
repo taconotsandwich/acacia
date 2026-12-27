@@ -99,6 +99,12 @@ pub trait PhysicsBackend2D: Send + Sync {
     /// Wake a sleeping body.
     fn wake_up(&mut self, entity: Entity);
 
+    /// Set the next target position for a kinematic body.
+    fn move_position(&mut self, entity: Entity, target: Vec2);
+
+    /// Set the next target rotation (radians) for a kinematic body.
+    fn move_rotation(&mut self, entity: Entity, target: f32);
+
     /// Every entity currently tracked as a rigid body.
     fn tracked_entities(&self) -> Vec<Entity>;
 

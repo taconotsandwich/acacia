@@ -2,7 +2,7 @@
 //! checks before it starts, and the state a script reads back.
 
 use crate::components::Animator3D;
-use crate::ragdoll::{RagdollControl, RagdollMapping};
+use crate::ragdoll::{RagdollControl, RagdollMapping3D};
 use acacia_animation_core::{AnimationUpdateMode, RagdollState, RagdollTransitionError};
 
 /// The animator a ragdoll request runs on: present, and ticking on the fixed
@@ -22,7 +22,7 @@ pub fn check_animator(animator: Option<&Animator3D>, require_fixed: bool) -> Res
 /// outlived it, since no body would follow.
 pub fn check_transition(
     animator: Option<&Animator3D>,
-    mapping: Option<&RagdollMapping>,
+    mapping: Option<&RagdollMapping3D>,
     seconds: f32,
 ) -> Result<f32, RagdollTransitionError> {
     check_animator(animator, true)?;
@@ -43,7 +43,7 @@ pub fn apply_transition(control: &mut RagdollControl, simulate: bool, seconds: f
 
 /// What a script reads of the ragdoll of a node with an authored `mapping` and
 /// its `control`: nothing without a mapping, even when a control outlived it.
-pub fn state(mapping: Option<&RagdollMapping>, control: Option<&RagdollControl>) -> Option<RagdollState> {
+pub fn state(mapping: Option<&RagdollMapping3D>, control: Option<&RagdollControl>) -> Option<RagdollState> {
     mapping.and(control).map(|control| RagdollState {
         phase: control.phase(),
         weight: control.weight(),

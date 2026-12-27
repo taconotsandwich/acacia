@@ -94,3 +94,33 @@ fn child_collider_sits_at_its_offset_plus_local_position_and_follows_property_ch
     assert_eq!(updated.collision_groups().memberships.bits(), 4);
     assert_eq!(updated.collision_groups().filter.bits(), 8);
 }
+
+#[test]
+fn kinematic_move_position_and_rotation_drive_next_step_pose() {
+    use acacia_core::BodyType;
+    use std::f32::consts::FRAC_PI_4;
+
+    let mut backend = RapierBackend2D::new();
+    let entity = Entity::new(7, 1);
+    backend.sync_entity(
+        entity,
+        &Rigidbody2D::default().with_body_type(BodyType::Kinematic),
+        Vec2::new(1.0, 2.0),
+        0.0,
+        Some(&circle(0.5)),
+    );
+
+    backend.move_position(entity, Vec2::new(6.0, -4.0));
+    backend.move_rotation(entity, FRAC_PI_4);
+    backend.step(0.1, Vec2::ZERO);
+
+    let (pos, angle) = backend.body_pose(entity).expect("kinematic body exists");
+    assert!(
+        (pos - Vec2::new(6.0, -4.0)).length() < 1e-4,
+        "expected kinematic position (6, -4), got {pos:?}"
+    );
+    assert!(
+        (angle - FRAC_PI_4).abs() < 1e-4,
+        "expected kinematic angle FRAC_PI_4, got {angle}"
+    );
+}

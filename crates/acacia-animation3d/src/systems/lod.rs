@@ -34,7 +34,7 @@ pub(super) struct AnimationBindingSource<'a> {
     /// The entity's skeleton asset, which bound retarget maps target.
     pub(super) skeleton_id: AssetId,
     pub(super) entity: Option<Entity>,
-    pub(super) ragdoll: Option<&'a crate::ragdoll::RagdollMapping>,
+    pub(super) ragdoll: Option<&'a crate::ragdoll::RagdollMapping3D>,
 }
 
 pub(super) struct AnimationPoseBinding {

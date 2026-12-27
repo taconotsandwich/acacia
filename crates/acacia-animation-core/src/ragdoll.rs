@@ -23,7 +23,7 @@ pub enum RagdollTransitionError {
     MissingAnimator,
     #[error("ragdoll requires Animator3D.UpdateMode = Fixed")]
     UpdateMode,
-    #[error("entity has no RagdollMapping; author one on the prefab")]
+    #[error("entity has no RagdollMapping3D; author one on the prefab")]
     MissingMapping,
     #[error("ragdoll transition duration must be finite and nonnegative")]
     Duration,

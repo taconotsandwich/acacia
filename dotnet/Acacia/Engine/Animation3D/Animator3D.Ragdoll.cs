@@ -8,7 +8,7 @@ namespace Acacia.Engine.Animation3D;
 public sealed partial class Animator3D
 {
     /// <summary>
-    /// Hand the bodies of the node's authored RagdollMapping the animated pose and
+    /// Hand the bodies of the node's authored RagdollMapping3D the animated pose and
     /// velocity, then blend on fixed ticks. Requires Fixed update mode; a node
     /// without a mapping refuses.
     /// </summary>

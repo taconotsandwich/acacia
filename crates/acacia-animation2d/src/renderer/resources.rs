@@ -161,6 +161,7 @@ const MAX_CACHED_RESIDENT_SKINS: usize = 256;
 
 #[derive(Debug, Default, Clone)]
 struct ResidentSkinTextures {
+    #[cfg(test)]
     atlas_ids: Vec<AssetId>,
     uploaded_atlas_ids: Vec<AssetId>,
     normal_ids: Vec<AssetId>,
@@ -233,14 +234,11 @@ impl SkeletonTextureCache2D {
         self.resident_skins.len()
     }
 
-    pub fn skeleton_atlas_ids(&self, skeleton_id: AssetId) -> Option<&[AssetId]> {
+    #[cfg(test)]
+    pub(crate) fn skeleton_atlas_ids(&self, skeleton_id: AssetId) -> Option<&[AssetId]> {
         self.resident_skeletons
             .get(&skeleton_id)
             .map(|res| res.atlas_ids.as_slice())
-    }
-
-    pub fn skin_atlas_ids(&self, skin_id: AssetId) -> Option<&[AssetId]> {
-        self.resident_skins.get(&skin_id).map(|res| res.atlas_ids.as_slice())
     }
 }
 
@@ -402,6 +400,7 @@ impl SkinUploadScanContext<'_> {
         let mut all_loaded = true;
         let atlas_id = sprite.atlas().id();
         if atlas_id != AssetId::NIL {
+            #[cfg(test)]
             if !resident.atlas_ids.contains(&atlas_id) {
                 resident.atlas_ids.push(atlas_id);
             }

@@ -81,7 +81,7 @@ fn a_cloned_ragdoll_drives_the_copies_of_its_own_bodies() {
     };
     world.insert(
         character,
-        RagdollMapping::default().with_bones(vec![bone(0, body), bone(1, outside)]),
+        RagdollMapping3D::default().with_bones(vec![bone(0, body), bone(1, outside)]),
     );
 
     let copy = world
@@ -91,10 +91,10 @@ fn a_cloned_ragdoll_drives_the_copies_of_its_own_bodies() {
     let [body_copy] = children(&world, copy)[..] else {
         panic!("the copy has the body");
     };
-    let mapping = world.get::<RagdollMapping>(copy).expect("the copy keeps its ragdoll");
+    let mapping = world.get::<RagdollMapping3D>(copy).expect("the copy keeps its ragdoll");
     assert_eq!(mapping.bones(), [bone(0, body_copy), bone(1, outside)]);
     assert_eq!(
-        world.get::<RagdollMapping>(character).unwrap().bones(),
+        world.get::<RagdollMapping3D>(character).unwrap().bones(),
         [bone(0, body), bone(1, outside)]
     );
 }

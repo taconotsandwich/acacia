@@ -9,6 +9,7 @@ use acacia_core::{AssetId, ClockId, ComponentTypeId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
 
+use crate::physics_sync::RagdollMapping2D;
 use crate::skeleton::{
     CustomSkinHandle2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
 };
@@ -45,6 +46,7 @@ pub struct AnimatorSnapshot2D {
     pub pose: SkeletonPose2D,
     pub deform_state: DeformState2D,
     pub physics: Vec<PhysicsConstraintState2D>,
+    pub ragdoll: Option<(bool, RagdollMapping2D)>,
     pub playbacks: PlaybackTable,
     pub pending_tags: Vec<TrackTagNotification2D>,
 }
@@ -71,6 +73,9 @@ impl AnimatorSnapshot2D {
         if animator.pose.bone_count() != skeleton.bones().len() {
             return Err("Animator2D pose has not been evaluated for its Skeleton2D".into());
         }
+        let ragdoll = world
+            .get_component::<RagdollMapping2D>(entity)
+            .map(|mapping| (world.is_component_enabled::<RagdollMapping2D>(entity), mapping.clone()));
         Ok(Self {
             entity,
             animator_enabled: world.is_component_enabled::<Animator2D>(entity),
@@ -93,6 +98,7 @@ impl AnimatorSnapshot2D {
             pose: animator.pose.clone(),
             deform_state: animator.deform_state.clone(),
             physics: animator.constraint_state.capture_physics_snapshot(),
+            ragdoll,
             playbacks: animator.playbacks.clone(),
             pending_tags: animator.pending_tags.clone(),
         })
@@ -111,6 +117,9 @@ impl CapturedCheckpoint for Captured2D {
     fn restore(&mut self, world: &mut World) -> Result<(), String> {
         if !world.component_is_enableable(ComponentTypeId::of::<Animator2D>()) {
             return Err("Animator2D must be registered as enableable".into());
+        }
+        if world.get_component::<RagdollMapping2D>(self.snapshot.entity).is_some() != self.snapshot.ragdoll.is_some() {
+            return Err("checkpoint RagdollMapping2D presence changed since capture".into());
         }
         let skeleton_arc = {
             let animator = world
@@ -151,6 +160,21 @@ impl CapturedCheckpoint for Captured2D {
 
         if !world.set_component_enabled::<Animator2D>(self.snapshot.entity, self.snapshot.animator_enabled) {
             return Err("Animator2D must be registered as enableable".into());
+        }
+
+        if let Some((ragdoll_enabled, ref saved_ragdoll)) = self.snapshot.ragdoll {
+            if !world.set_component_enabled::<RagdollMapping2D>(self.snapshot.entity, ragdoll_enabled) {
+                return Err("RagdollMapping2D must be registered as enableable".into());
+            }
+            if let Some(mut mapping) = world.get_component_mut::<RagdollMapping2D>(self.snapshot.entity)
+                && *mapping != *saved_ragdoll
+            {
+                *mapping = saved_ragdoll.clone();
+            }
+        }
+        #[cfg(feature = "physics-2d")]
+        if let Some(mut cache) = world.get_resource_mut::<crate::physics_sync::AnimationPhysicsCache2D>() {
+            cache.clear_entity(self.snapshot.entity);
         }
 
         let skel_ptr = Arc::as_ptr(&skeleton_arc) as usize;

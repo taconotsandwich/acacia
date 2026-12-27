@@ -15,7 +15,7 @@ use crate::skinning::{SkinningData, compute_skinning_matrices_into};
 
 use super::evaluation_cache::AnimationEvaluationCache;
 use super::socket_attachments::global_transform_to_mat4;
-use crate::ragdoll::{RagdollBodyTarget, RagdollControl, RagdollMapping, blend_physics_pose_into};
+use crate::ragdoll::{RagdollBodyTarget, RagdollControl, RagdollMapping3D, blend_physics_pose_into};
 use acacia_physics3d::Rigidbody3D;
 use glam::Quat;
 use std::collections::BTreeMap;
@@ -48,7 +48,7 @@ type PhysicsControllerQuery<'w> = Query<
         Entity,
         &'static SkeletonRef,
         &'static PoseOutput,
-        &'static RagdollMapping,
+        &'static RagdollMapping3D,
         &'static WorldTransform3D,
         &'static RagdollControl,
     ),

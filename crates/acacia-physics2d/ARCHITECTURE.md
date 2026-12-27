@@ -18,7 +18,7 @@ Package: `acacia-physics2d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `backend` | `PhysicsBackend2D`, the object-safe backend contract |
+| `backend` | `PhysicsBackend2D`, the object-safe backend contract (including kinematic `move_position` and `move_rotation`) |
 | `components` | `Rigidbody2D` and `WorldId2D`, `Collider2D` with its `ColliderShape2D` (Circle, Box, Capsule, Polygon, Edge), `Joint2D` with its `JointKind2D`, `CharacterController2D`, `Interpolation`, `PrevWorldTransform2D` |
 | `components::rigidbody::script_world` | With `native-scripts`, the `Rigidbody2D` calls of Rust scripts: velocities, forces, waking |
 | `events` | `CollisionEvent2D`, `TriggerEvent2D`, `JointBrokenEvent2D`, `ContactPoint2D` |

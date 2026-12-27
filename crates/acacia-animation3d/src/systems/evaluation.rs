@@ -87,7 +87,7 @@ pub(super) type AnimationEvaluateItem<'a> = (
     Option<&'a mut MorphWeights>,
     Option<&'a WorldTransform3D>,
     Option<&'a mut RootMotionDelta>,
-    Option<&'a crate::ragdoll::RagdollMapping>,
+    Option<&'a crate::ragdoll::RagdollMapping3D>,
     Option<&'a mut AnimatorDebug3D>,
 );
 

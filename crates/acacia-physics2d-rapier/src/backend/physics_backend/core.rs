@@ -203,6 +203,22 @@ impl PhysicsBackend2D for RapierBackend2D {
     fn wake_up(&mut self, entity: Entity) {
         self.core.wake_up(entity);
     }
+    fn move_position(&mut self, entity: Entity, target: Vec2) {
+        if let Some(body) = self.body_mut(entity)
+            && body.is_kinematic()
+        {
+            let (_, angle) = pos_angle_from_pose(body.next_position());
+            body.set_next_kinematic_position(pose_from_pos_angle(target, angle));
+        }
+    }
+    fn move_rotation(&mut self, entity: Entity, target: f32) {
+        if let Some(body) = self.body_mut(entity)
+            && body.is_kinematic()
+        {
+            let (pos, _) = pos_angle_from_pose(body.next_position());
+            body.set_next_kinematic_position(pose_from_pos_angle(pos, target));
+        }
+    }
     fn tracked_entities(&self) -> Vec<Entity> {
         self.core.tracked_entities()
     }

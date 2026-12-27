@@ -11,7 +11,7 @@ use glam::{Mat4, Vec3};
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef, asset_can_arrive};
 use crate::graph::eval::PhysicsWorld3D;
-use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping};
+use crate::ragdoll::{RagdollControl, RagdollError, RagdollMapping3D};
 use crate::skeleton::{BoneTransform, Skeleton3D};
 use crate::skinning::compute_model_space_bone;
 use acacia_animation_core::AnimationUpdateMode;
@@ -49,10 +49,10 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
     let mut reports = HashSet::new();
     place_bodies(world, &mut reports);
     let mut entities = Vec::new();
-    world.query_each::<(Entity, &RagdollMapping, &Animator3D), Active, ()>(|(entity, _, _)| entities.push(entity));
+    world.query_each::<(Entity, &RagdollMapping3D, &Animator3D), Active, ()>(|(entity, _, _)| entities.push(entity));
     let mut owners = HashMap::<Entity, usize>::new();
     for &entity in &entities {
-        if let Some(mapping) = world.get_component::<RagdollMapping>(entity) {
+        if let Some(mapping) = world.get_component::<RagdollMapping3D>(entity) {
             for binding in mapping.bones() {
                 *owners.entry(binding.body).or_default() += 1;
             }
@@ -65,7 +65,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
         };
         // `place_bodies` reported why this mapping has no placements yet.
         if !world
-            .get_component::<RagdollMapping>(entity)
+            .get_component::<RagdollMapping3D>(entity)
             .is_some_and(|mapping| mapping.has_body_placements())
         {
             continue;
@@ -152,7 +152,7 @@ pub fn animation_prepare_ragdolls(world: &mut World) {
 /// stand, so it never makes the prepare propagate.
 fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
     let mut unplaced = Vec::new();
-    world.query_each::<(Entity, &RagdollMapping), IncludeInactive, ()>(|(activity, (entity, mapping))| {
+    world.query_each::<(Entity, &RagdollMapping3D), IncludeInactive, ()>(|(activity, (entity, mapping))| {
         if !mapping.has_body_placements() {
             unplaced.push((entity, activity));
         }
@@ -161,7 +161,7 @@ fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
         world.propagate_transforms_3d();
     }
     for (entity, activity) in unplaced {
-        let mut mapping = world.get_component::<RagdollMapping>(entity).unwrap().clone();
+        let mut mapping = world.get_component::<RagdollMapping3D>(entity).unwrap().clone();
         let placed = mapping.place_bodies(
             world
                 .get_component::<WorldTransform3D>(entity)
@@ -172,7 +172,7 @@ fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
                     .map(|body| global_transform_to_mat4(*body))
             },
         );
-        *world.get_component_mut::<RagdollMapping>(entity).unwrap() = mapping;
+        *world.get_component_mut::<RagdollMapping3D>(entity).unwrap() = mapping;
         if let Err(error) = placed
             && activity.is_active()
         {
@@ -185,14 +185,14 @@ fn place_bodies(world: &mut World, reports: &mut HashSet<(Entity, String)>) {
 /// the placements `place_bodies` took against the skeleton's rest pose.
 fn derive_body_offsets(world: &mut World, entity: Entity, skeleton: &Skeleton3D) -> Result<(), RagdollError> {
     let offsets = {
-        let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
+        let mapping = world.get_component::<RagdollMapping3D>(entity).unwrap();
         if mapping.has_body_offsets() {
             return Ok(());
         }
         mapping.rest_body_offsets(skeleton)?
     };
     world
-        .get_component_mut::<RagdollMapping>(entity)
+        .get_component_mut::<RagdollMapping3D>(entity)
         .unwrap()
         .set_body_offsets(offsets);
     Ok(())
@@ -227,7 +227,7 @@ fn plan(
     owners: &HashMap<Entity, usize>,
     dt: f32,
 ) -> Result<ControlPlan, RagdollError> {
-    let mapping = world.get_component::<RagdollMapping>(entity).unwrap();
+    let mapping = world.get_component::<RagdollMapping3D>(entity).unwrap();
     if world.get_component::<Rigidbody3D>(entity).is_some() {
         return Err(RagdollError::Body(entity));
     }

@@ -1,7 +1,7 @@
 use acacia_animation_core::RagdollPhase;
 use acacia_derive::Component;
 
-/// Fixed-step blend state of a [`RagdollMapping`](super::RagdollMapping),
+/// Fixed-step blend state of a [`RagdollMapping3D`](super::RagdollMapping3D),
 /// which the engine adds beside every mapping and alone writes. Scripts start
 /// a transition through `Animator3D`. Recovery keeps the mapping's recovery
 /// root bone in place and retains the controller's facing and scale; game code

@@ -11,19 +11,19 @@ use acacia_node::{NodeComponent, NodeComponentRegistry};
 use super::*;
 use crate::components::Animator3D;
 use crate::engine::ragdoll::{check_transition, state};
-use crate::node_descriptors::register_ragdoll_mapping_descriptor;
+use crate::node_descriptors::register_ragdoll_mapping_3d_descriptor;
 use crate::runtime_plugin::AnimationRuntimePlugin;
 use acacia_animation_core::{AnimationUpdateMode, ParameterLayout, RagdollTransitionError};
 
 /// The `DescriptorId` and every `FieldId` of the mapping: a baked node file
 /// and the editor address the component and its fields by them.
 const DESCRIPTOR_PIN: &str = "\
-key acacia.animation.RagdollMapping
-id 60dd12a3-1d4d-51c3-88a8-c0be6ea715cc
+key acacia.animation.RagdollMapping3D
+id e3475bb6-0241-5ab0-b6f5-dac2db73dc9b
 field 0 RecoveryRootBone
-  id d134b1b6-3f98-5f93-9a83-49d9cda1df93
+  id 371f4021-491d-5efa-96bf-7e96b2cbcfa0
 field 1 Bones
-  id 37463d1c-d899-5a37-aed1-18c10fdd99c8
+  id c34a9cc7-18b3-54bf-910e-4b25e898ee42
 ";
 
 const DEFAULT_VALUE_PIN: &str = "\
@@ -38,14 +38,14 @@ const SPINE_ID: uuid::Uuid = uuid::Uuid::from_u128(0x5a1d_0000_0000_4000_8000_00
 
 fn registry() -> NodeComponentRegistry {
     let mut registry = NodeComponentRegistry::new();
-    register_ragdoll_mapping_descriptor(&mut registry);
+    register_ragdoll_mapping_3d_descriptor(&mut registry);
     registry
 }
 
 fn world() -> World {
     let mut world = World::new();
     acacia_node::register_node_runtime_components(&mut world);
-    world.register_component::<RagdollMapping>("RagdollMapping");
+    world.register_component::<RagdollMapping3D>("RagdollMapping3D");
     world
 }
 
@@ -67,7 +67,7 @@ fn authored(root: i64, rows: Vec<Value>) -> Value {
 fn load(world: &mut World, value: &Value) -> Result<Entity, acacia_node::NodeError> {
     let entity = world.spawn();
     let registry = registry();
-    let registration = registry.get_by_name("RagdollMapping").unwrap();
+    let registration = registry.get_by_name("RagdollMapping3D").unwrap();
     (registration.deserialize_fn)(world, entity, value)?;
     Ok(entity)
 }
@@ -87,15 +87,15 @@ id = "{CONTROLLER_ID}"
 name = "Character"
 dimension = "3d"
 
-[node.components.RagdollMapping]
+[node.components.RagdollMapping3D]
 RecoveryRootBone = 1
 
-[[node.components.RagdollMapping.Bones]]
+[[node.components.RagdollMapping3D.Bones]]
 BoneIndex = 1
 Body = "{PELVIS_ID}"
 PhysicsWeight = 1.0
 
-[[node.components.RagdollMapping.Bones]]
+[[node.components.RagdollMapping3D.Bones]]
 BoneIndex = 2
 Body = "{SPINE_ID}"
 PhysicsWeight = 0.5
@@ -120,11 +120,11 @@ parent = "{CONTROLLER_ID}"
 #[test]
 fn the_saved_form_keeps_its_ids_and_starts_empty() {
     assert_eq!(
-        descriptor_id_report(&RagdollMapping::component_descriptor()),
+        descriptor_id_report(&RagdollMapping3D::component_descriptor()),
         DESCRIPTOR_PIN
     );
     assert_eq!(
-        value_report(&RagdollMapping::default_component_value()),
+        value_report(&RagdollMapping3D::default_component_value()),
         DEFAULT_VALUE_PIN
     );
 }
@@ -138,7 +138,7 @@ fn every_spawned_character_maps_its_own_bodies() {
         let spawned =
             acacia_node::instantiate_node_file_with_sources(&mut world, &registry, &file, Default::default()).unwrap();
         let mapping = world
-            .get_component::<RagdollMapping>(spawned.source_entities[&CONTROLLER_ID])
+            .get_component::<RagdollMapping3D>(spawned.source_entities[&CONTROLLER_ID])
             .unwrap();
         assert_eq!(mapping.recovery_root_bone(), 1);
         assert_eq!(
@@ -168,7 +168,7 @@ fn saving_writes_each_rows_body_id_and_loads_back_to_the_same_rows() {
     let holder = world.spawn();
     world.add_component(
         holder,
-        RagdollMapping::default().with_recovery_root_bone(3).with_bones(vec![
+        RagdollMapping3D::default().with_recovery_root_bone(3).with_bones(vec![
             RagdollBoneBinding {
                 bone_index: 3,
                 body,
@@ -182,7 +182,7 @@ fn saving_writes_each_rows_body_id_and_loads_back_to_the_same_rows() {
         ]),
     );
     let registry = registry();
-    let registration = registry.get_by_name("RagdollMapping").unwrap();
+    let registration = registry.get_by_name("RagdollMapping3D").unwrap();
 
     let saved = (registration.serialize_fn.as_ref().unwrap())(&world, holder)
         .unwrap()
@@ -191,11 +191,11 @@ fn saving_writes_each_rows_body_id_and_loads_back_to_the_same_rows() {
     let body_id = body_id.hyphenated().to_string();
     assert_eq!(saved, authored(3, vec![row(3, &body_id, 0.25), row(4, "", 1.0)]));
     let loaded = load(&mut world, &saved).unwrap();
-    let mapping = world.get_component::<RagdollMapping>(loaded).unwrap();
+    let mapping = world.get_component::<RagdollMapping3D>(loaded).unwrap();
     assert_eq!(mapping.recovery_root_bone(), 3);
     assert_eq!(
         mapping.bones(),
-        world.get_component::<RagdollMapping>(holder).unwrap().bones()
+        world.get_component::<RagdollMapping3D>(holder).unwrap().bones()
     );
 }
 
@@ -208,7 +208,7 @@ fn a_row_without_a_weight_takes_the_whole_simulated_pose() {
     let entity = load(&mut world, &authored(2, vec![Value::Table(bare)])).unwrap();
 
     assert_eq!(
-        world.get_component::<RagdollMapping>(entity).unwrap().bones(),
+        world.get_component::<RagdollMapping3D>(entity).unwrap().bones(),
         [RagdollBoneBinding {
             bone_index: 2,
             body: Entity::PLACEHOLDER,
@@ -242,7 +242,7 @@ fn malformed_rows_fail_the_component_and_name_the_row() {
         let error = load(&mut world, &value).unwrap_err();
         assert_eq!(
             error.to_string(),
-            format!("component deserialization error: RagdollMapping: {message}")
+            format!("component deserialization error: RagdollMapping3D: {message}")
         );
     }
 }
@@ -254,7 +254,7 @@ fn the_engine_adds_and_keeps_the_control_of_every_mapping() {
     app.add_plugin(AnimationRuntimePlugin);
     let entity = app.world.spawn();
 
-    app.world.insert(entity, RagdollMapping::default());
+    app.world.insert(entity, RagdollMapping3D::default());
 
     assert_eq!(
         app.world.get::<RagdollControl>(entity).as_deref(),
@@ -273,12 +273,12 @@ fn a_control_left_after_its_mapping_is_removed_starts_and_reads_no_ragdoll() {
     let mut animator = crate::engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
     animator.set_update_mode(AnimationUpdateMode::Fixed);
     app.world.insert(entity, animator);
-    app.world.insert(entity, RagdollMapping::default());
+    app.world.insert(entity, RagdollMapping3D::default());
 
-    assert!(app.world.remove_component::<RagdollMapping>(entity));
+    assert!(app.world.remove_component::<RagdollMapping3D>(entity));
 
     let animator = app.world.get::<Animator3D>(entity);
-    let mapping = app.world.get::<RagdollMapping>(entity);
+    let mapping = app.world.get::<RagdollMapping3D>(entity);
     let control = app.world.get::<RagdollControl>(entity);
     assert!(control.is_some());
     assert_eq!(

@@ -28,7 +28,7 @@ fn scene(mode: AnimationUpdateMode) -> (World, Entity) {
     let mut animator = engine::animator_new(AssetId::NIL, 0, &ParameterLayout::default());
     animator.set_update_mode(mode);
     world.insert(entity, animator);
-    world.insert(entity, RagdollMapping::default());
+    world.insert(entity, RagdollMapping3D::default());
     world.insert(entity, RagdollControl::default());
     (world, entity)
 }
@@ -125,7 +125,7 @@ fn a_node_without_a_mapping_and_malformed_requests_are_refused() {
     world.insert(left, animator);
     world.insert(left, RagdollControl::default());
     let bare = world.spawn();
-    world.insert(bare, RagdollMapping::default());
+    world.insert(bare, RagdollMapping3D::default());
     world.insert(bare, RagdollControl::default());
     let dead = world.spawn();
     world.despawn(dead);
@@ -138,14 +138,14 @@ fn a_node_without_a_mapping_and_malformed_requests_are_refused() {
         );
         assert_eq!(peek_last_error(), RagdollTransitionError::MissingMapping.to_string());
         assert_eq!(read_state(unmapped).0, StatusCode::ComponentNotFound);
-        assert_eq!(peek_last_error(), "entity has no RagdollMapping");
+        assert_eq!(peek_last_error(), "entity has no RagdollMapping3D");
         assert_eq!(
             acacia_animator3d_ragdoll_transition(left.into(), 1, 0.5),
             StatusCode::ComponentNotFound
         );
         assert_eq!(peek_last_error(), RagdollTransitionError::MissingMapping.to_string());
         assert_eq!(read_state(left).0, StatusCode::ComponentNotFound);
-        assert_eq!(peek_last_error(), "entity has no RagdollMapping");
+        assert_eq!(peek_last_error(), "entity has no RagdollMapping3D");
         assert_eq!(
             acacia_animator3d_ragdoll_transition(bare.into(), 1, 0.5),
             StatusCode::ComponentNotFound
