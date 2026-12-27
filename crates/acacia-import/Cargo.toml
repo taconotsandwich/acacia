@@ -23,6 +23,7 @@ default = [
     "acacia-window",
     "acacia-rendering2d",
     "acacia-animation2d",
+    "acacia-import-spine",
     "acacia-tilemap",
     "acacia-lighting2d",
     "acacia-post",
@@ -260,6 +261,10 @@ acacia-tilemap3d = [
 acacia-navigation = ["acacia-core"]
 acacia-physics = ["acacia-core"]
 acacia-agent = ["acacia-core"]
+acacia-import-spine = [
+    "acacia-animation2d",
+    "dep:acacia-import-spine",
+]
 
 [dependencies]
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
@@ -283,6 +288,7 @@ acacia-fs = { path = "../acacia-fs", features = ["watch"] }
 acacia-gltf = { path = "../acacia-gltf", default-features = false, optional = true }
 acacia-fbx = { path = "../acacia-fbx", default-features = false, optional = true }
 acacia-obj = { path = "../acacia-obj", default-features = false, optional = true }
+acacia-import-spine = { path = "../acacia-import-spine", optional = true }
 acacia-import-protocol = { path = "../acacia-import-protocol" }
 acacia-process-supervisor = { path = "../acacia-process-supervisor" }
 # Hosts the .NET runtime that runs managed `[AssetImporter]` classes.

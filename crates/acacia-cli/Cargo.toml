@@ -94,6 +94,7 @@ default = [
     "acacia-window",
     "acacia-rendering2d",
     "acacia-animation2d",
+    "acacia-import-spine",
     "acacia-tilemap",
     "acacia-lighting2d",
     "acacia-post",
@@ -483,6 +484,13 @@ acacia-agent = [
     "acacia-import-cli?/acacia-agent",
     "acacia-editor-cli?/editor-package-acacia-agent",
     "dep:acacia-editor-mcp",
+]
+acacia-import-spine = [
+    "acacia-animation2d",
+    "acacia-build?/acacia-import-spine",
+    "acacia-run?/acacia-import-spine",
+    "acacia-test-runner?/acacia-import-spine",
+    "acacia-import-cli?/acacia-import-spine",
 ]
 
 [lints]

@@ -215,6 +215,20 @@ facade_features = ["acacia-animation2d"]
 facade_feature_entries = ["dep:acacia-animation-core", "dep:acacia-animation2d"]
 build_feature_entries = ["dep:acacia-animation2d"]
 
+[[packages]]
+id = "acacia-import-spine"
+display_name = "Spine 2D Import"
+description = "Editor and build-time import for Spine 4.2 JSON, binary skel, and atlas rigs."
+kind = "optional"
+domain = "tooling"
+requires = ["acacia-animation2d"]
+crates = ["acacia-import-spine"]
+runtime_features = []
+import_features = ["acacia-import-spine"]
+editor_features = []
+editor_app_features = ["editor-package-acacia-import-spine"]
+import_feature_entries = ["dep:acacia-import-spine"]
+
 
 [[packages]]
 id = "acacia-tilemap"

@@ -231,6 +231,7 @@ default = [
     "editor-package-acacia-window",
     "editor-package-acacia-rendering2d",
     "editor-package-acacia-animation2d",
+    "editor-package-acacia-import-spine",
     "editor-package-acacia-tilemap",
     "editor-package-acacia-lighting2d",
     "editor-package-acacia-post",
@@ -617,6 +618,11 @@ editor-package-acacia-agent = [
     "acacia-import/acacia-agent",
     "acacia-editor-shaders/acacia-agent",
     "acacia-editor-host/acacia-agent",
+]
+editor-package-acacia-import-spine = [
+    "editor-package-acacia-animation2d",
+    "acacia-import/acacia-import-spine",
+    "acacia-editor-shaders/acacia-import-spine",
 ]
 
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -3225,6 +3225,7 @@ dependencies = [
  "acacia-image",
  "acacia-import-core",
  "acacia-import-protocol",
+ "acacia-import-spine",
  "acacia-import-test-support",
  "acacia-light2d",
  "acacia-light3d",
@@ -3327,6 +3328,28 @@ dependencies = [
  "acacia-process-supervisor",
  "serde",
  "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "acacia-import-spine"
+version = "0.1.0"
+dependencies = [
+ "acacia-animation-core",
+ "acacia-animation2d",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-core",
+ "acacia-import-core",
+ "acacia-import-support",
+ "acacia-import-test-support",
+ "acacia-render2d",
+ "acacia-value",
+ "glam 0.34.2",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
  "thiserror 2.0.21",
 ]
 

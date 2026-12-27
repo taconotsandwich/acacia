@@ -1,0 +1,32 @@
+[package]
+name = "acacia-import-spine"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[dependencies]
+acacia-animation-core = { path = "../acacia-animation-core" }
+acacia-animation2d = { path = "../acacia-animation2d", default-features = false, features = ["asset-data"] }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", default-features = false, features = ["std", "typed-payload-encoding"] }
+acacia-core = { path = "../acacia-core" }
+acacia-import-core = { path = "../acacia-import-core", default-features = false }
+acacia-import-support = { path = "../acacia-import-support", default-features = false, features = [
+    "sprite",
+    "texture",
+] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-value = { path = "../acacia-value", default-features = false, features = ["std"] }
+glam.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+acacia-import-test-support = { path = "../acacia-import-test-support" }
+tempfile.workspace = true
+
+[lints]
+workspace = true

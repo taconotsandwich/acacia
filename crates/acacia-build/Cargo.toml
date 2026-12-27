@@ -18,6 +18,7 @@ default = [
     "acacia-window",
     "acacia-rendering2d",
     "acacia-animation2d",
+    "acacia-import-spine",
     "acacia-tilemap",
     "acacia-lighting2d",
     "acacia-post",
@@ -282,6 +283,10 @@ acacia-physics = [
 acacia-agent = [
     "acacia-core",
     "acacia-import/acacia-agent",
+]
+acacia-import-spine = [
+    "acacia-animation2d",
+    "acacia-import/acacia-import-spine",
 ]
 
 [dependencies]

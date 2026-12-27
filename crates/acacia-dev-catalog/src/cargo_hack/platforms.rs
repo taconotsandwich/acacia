@@ -74,6 +74,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-import-cli"
         | "acacia-import-core"
         | "acacia-import-protocol"
+        | "acacia-import-spine"
         | "acacia-import-support"
         | "acacia-import-test-support"
         | "acacia-input-editor"
