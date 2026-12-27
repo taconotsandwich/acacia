@@ -72,7 +72,7 @@ Package: none. Zone: runtime.
 - Dependents: the domain `-ffi` crates, `acacia-audio-dsp`, `acacia-scripting-core`,
   `acacia-script-cs`, `acacia-runtime`, `acacia-boot`,
   `acacia-boot-linkcheck`, `acacia-dylib`, `acacia-net` (tests),
-  `acacia-tween`, `acacia-ui-mount`, `acacia-ui` (tests), `acacia-xatlas`
+  `acacia-tween`, `acacia-ui-mount`, `acacia-ui` (tests)
   and the editor crates.
 
 ## Features

@@ -27,7 +27,7 @@ Package: none. Zone: tooling.
 | `node_build` | The generated `NodeFile`: synthesized root, render, skin, animation, camera and light components, deterministic node UUIDs |
 | `material`, `packing` | The compiled `.acaciadata` material envelope through `toml_edit`; packing PBR texture pairs into one channel-packed texture |
 | `morph_schema` | `MorphBindingSchema` and the descriptors the C# source generator turns into typed morph classes |
-| `lightmap_uv` | Generates a second UV set through `acacia-xatlas` and remaps the mesh (`mesh`) |
+| `lightmap_uv` | Generates a second UV set through `brigalow` and remaps the mesh (`mesh`) |
 | `settings`, `settings_schema`, `settings_decode`, `settings_resolve`, `compression_settings` | `ModelImportSettings`, its `ImporterSettingsSchema`, `decode_model_import_settings`, `ResolvedModelImportSettings`; clip compression and streaming settings (`animation`) |
 | `texture` | `TextureEncoder`, `TextureEncodeRequest`, `PassthroughEncoder` |
 | `importer_support`, `source_dependency`, `frontend_helpers` | Shared analyze and validate steps for frontends, `ModelSourceDependency`, camera, light and bind-pose helpers |
@@ -86,7 +86,7 @@ node file takes the primary asset id; the rest are sub-assets.
 ## Dependencies
 
 - `acacia-core`, `acacia-asset` and `acacia-binary` (authoring),
-  `acacia-node`, `acacia-curve`; `acacia-mesh` and `acacia-xatlas` with
+  `acacia-node`, `acacia-curve`; `acacia-mesh` and `brigalow` with
   `mesh`, `acacia-animation-core` and `acacia-animation3d` with
   `animation`, `acacia-light3d` with `lights`.
 - Dependents: `acacia-gltf`, `acacia-fbx`, `acacia-obj`, `acacia-ufbx`,
