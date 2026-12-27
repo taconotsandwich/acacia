@@ -50,6 +50,15 @@ impl PoseSlot2D {
         self.constraints.reset_overrides();
     }
 
+    pub(crate) fn matches_skeleton_shape(&self, skeleton: &Skeleton2D) -> bool {
+        self.pose.bone_count() == skeleton.bones().len()
+            && self.pose.slot_count() == skeleton.slots().len()
+            && self.constraints.ik_overrides.len() == skeleton.ik_constraints().len()
+            && self.constraints.transform_overrides.len() == skeleton.transform_constraints().len()
+            && self.constraints.path_overrides.len() == skeleton.path_constraints().len()
+            && self.constraints.physics_overrides.len() == skeleton.physics_constraints().len()
+    }
+
     pub(crate) fn copy_from(&mut self, other: &Self) {
         self.pose.copy_from(&other.pose);
         self.deform.copy_from(&other.deform);
@@ -108,9 +117,7 @@ impl PoseArena2D {
         custom_skin: Option<&CustomSkinData2D>,
     ) {
         let needed = count.max(1);
-        let shape_matches = self.slots.first().is_some_and(|s| {
-            s.pose.bone_count() == skeleton.bones().len() && s.pose.slot_count() == skeleton.slots().len()
-        });
+        let shape_matches = self.slots.first().is_some_and(|s| s.matches_skeleton_shape(skeleton));
         if !shape_matches {
             self.slots.clear();
             self.scratch_slots.clear();
@@ -130,9 +137,10 @@ impl PoseArena2D {
         skin: Option<&Skin2D>,
         custom_skin: Option<&CustomSkinData2D>,
     ) {
-        let shape_matches = self.scratch_slots.first().is_some_and(|s| {
-            s.pose.bone_count() == skeleton.bones().len() && s.pose.slot_count() == skeleton.slots().len()
-        });
+        let shape_matches = self
+            .scratch_slots
+            .first()
+            .is_some_and(|s| s.matches_skeleton_shape(skeleton));
         if !shape_matches {
             self.scratch_slots.clear();
         }

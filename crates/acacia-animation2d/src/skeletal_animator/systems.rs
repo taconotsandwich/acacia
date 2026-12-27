@@ -314,6 +314,7 @@ fn evaluate_entity(
         anim.pose = SkeletonPose2D::new(&skeleton_arc);
         anim.constraint_state = SkeletonConstraintState2D::new(&skeleton_arc);
         anim.deform_state.reset();
+        anim.graph_instance.runtime.pose_arena_scratch.clear();
         anim.bound_skeleton_ptr = skel_ptr;
     }
     anim.bound_skin_ptr = skin_ptr;
