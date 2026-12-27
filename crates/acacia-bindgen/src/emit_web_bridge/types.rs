@@ -2,34 +2,26 @@ use std::fmt::Write as _;
 
 use crate::loader::ApiModel;
 use crate::schema::{TypeKind, parse_asset_ref, parse_fn_pointer};
-use crate::type_size::{FieldSize, field_alignment, field_size, parse_fixed_array, primitive_size, to_snake_case};
+use crate::type_size::{FieldSize, field_alignment, field_size, parse_fixed_array, primitive_size};
 
-pub(super) fn c_helper_return_type(model: &ApiModel, ty: &str) -> String {
+pub(super) fn rust_helper_return_type(model: &ApiModel, ty: &str) -> String {
     if is_callback(model, ty) {
-        return "uint32_t".into();
+        return "u32".into();
     }
     if ty == "void" {
-        return "void".to_string();
+        return "()".to_string();
     }
     if let Some((_, _, field_ty)) = single_field_struct_return(model, ty) {
-        return c_type(model, field_ty);
+        return rust_type(field_ty);
     }
-    if model
+    if let Some(def) = model
         .types
         .iter()
-        .any(|candidate| candidate.name == ty && candidate.kind == TypeKind::Enum)
+        .find(|candidate| candidate.name == ty && candidate.kind == TypeKind::Enum)
     {
-        return c_scalar_type(
-            model
-                .types
-                .iter()
-                .find(|candidate| candidate.name == ty)
-                .map(|candidate| candidate.repr.as_str())
-                .unwrap_or("i32"),
-        )
-        .to_string();
+        return rust_scalar_type(&def.repr).to_string();
     }
-    c_type(model, ty)
+    rust_type(ty)
 }
 
 pub(super) fn single_field_struct_return<'a>(model: &'a ApiModel, ty: &'a str) -> Option<(String, &'a str, &'a str)> {
@@ -41,7 +33,7 @@ pub(super) fn single_field_struct_return<'a>(model: &'a ApiModel, ty: &'a str) -
     if !is_scalar_for_wasm(model, &field.ty) {
         return None;
     }
-    Some((c_named_type(ty), field.name.as_str(), field.ty.as_str()))
+    Some((rust_named_type(ty), field.name.as_str(), field.ty.as_str()))
 }
 
 pub(super) fn is_scalar_for_wasm(model: &ApiModel, ty: &str) -> bool {
@@ -115,65 +107,80 @@ pub(super) fn web_field_offsets<'a>(
     Some(fields)
 }
 
-pub(super) fn c_type(model: &ApiModel, ty: &str) -> String {
+pub(super) fn rust_type(ty: &str) -> String {
     if parse_asset_ref(ty).is_some() {
-        return "acacia_asset_ref_t".to_string();
+        return "AcaciaAssetRef".to_string();
     }
     if let Some(callback) = parse_fn_pointer(ty) {
-        let params: Vec<String> = callback.params.iter().map(|param| c_type(model, param)).collect();
-        return format!("{} (*)({})", c_type(model, callback.returns), params.join(", "));
-    }
-    if let Some(inner) = ty.strip_prefix("*const *const ") {
-        return format!("const {}* const*", c_type(model, inner));
-    }
-    if let Some(inner) = ty.strip_prefix("*mut *const ") {
-        return format!("const {}**", c_type(model, inner));
+        let params: Vec<String> = callback.params.iter().map(|param| rust_type(param)).collect();
+        let ret = if callback.returns == "void" {
+            String::new()
+        } else {
+            format!(" -> {}", rust_type(callback.returns))
+        };
+        return format!("Option<unsafe extern \"C\" fn({}){ret}>", params.join(", "));
     }
     if let Some(inner) = ty.strip_prefix("*const ") {
-        return format!("const {}*", c_type(model, inner));
+        let target = if inner == "void" {
+            "c_void".to_string()
+        } else {
+            rust_type(inner)
+        };
+        return format!("*const {target}");
     }
     if let Some(inner) = ty.strip_prefix("*mut ") {
-        return format!("{}*", c_type(model, inner));
+        let target = if inner == "void" {
+            "c_void".to_string()
+        } else {
+            rust_type(inner)
+        };
+        return format!("*mut {target}");
     }
     if let Some((inner, len)) = parse_fixed_array(ty) {
-        return format!("{}[{len}]", c_type(model, inner));
+        return format!("[{}; {len}]", rust_type(inner));
     }
-    if let Some(scalar) = c_scalar_type_opt(ty) {
+    if let Some(scalar) = rust_scalar_type_opt(ty) {
         return scalar.to_string();
     }
-    if model
-        .types
-        .iter()
-        .any(|candidate| candidate.name == ty && candidate.kind != TypeKind::Primitive)
-    {
-        return c_named_type(ty);
-    }
-    c_named_type(ty)
+    rust_named_type(ty)
 }
 
-pub(super) fn c_scalar_type(ty: &str) -> &'static str {
-    c_scalar_type_opt(ty).unwrap_or("int32_t")
+pub(super) fn rust_scalar_type(ty: &str) -> &'static str {
+    rust_scalar_type_opt(ty).unwrap_or("i32")
 }
 
-fn c_scalar_type_opt(ty: &str) -> Option<&'static str> {
+fn rust_scalar_type_opt(ty: &str) -> Option<&'static str> {
     match ty {
-        "f32" => Some("float"),
-        "f64" => Some("double"),
-        "u8" | "bool" => Some("uint8_t"),
-        "u16" => Some("uint16_t"),
-        "i16" => Some("int16_t"),
-        "u32" => Some("uint32_t"),
-        "u64" => Some("uint64_t"),
-        "i32" => Some("int32_t"),
-        "i64" => Some("int64_t"),
-        "usize" => Some("size_t"),
-        "void" => Some("void"),
+        "f32" => Some("f32"),
+        "f64" => Some("f64"),
+        "u8" | "bool" => Some("u8"),
+        "i8" => Some("i8"),
+        "u16" => Some("u16"),
+        "i16" => Some("i16"),
+        "u32" => Some("u32"),
+        "u64" => Some("u64"),
+        "i32" => Some("i32"),
+        "i64" => Some("i64"),
+        "usize" => Some("usize"),
+        "isize" => Some("isize"),
+        "void" => Some("()"),
         _ => None,
     }
 }
 
-pub(super) fn c_named_type(ty: &str) -> String {
-    format!("acacia_{}_t", to_snake_case(ty))
+pub(super) fn rust_named_type(ty: &str) -> String {
+    format!("Acacia{ty}")
+}
+
+pub(super) fn rust_ident(name: &str) -> String {
+    match name {
+        "as" | "async" | "await" | "break" | "const" | "continue" | "crate" | "dyn" | "else" | "enum" | "extern"
+        | "false" | "fn" | "for" | "gen" | "if" | "impl" | "in" | "let" | "loop" | "match" | "mod" | "move" | "mut"
+        | "pub" | "ref" | "return" | "self" | "Self" | "static" | "struct" | "super" | "trait" | "true" | "type"
+        | "unsafe" | "use" | "where" | "while" | "abstract" | "become" | "box" | "do" | "final" | "macro"
+        | "override" | "priv" | "try" | "typeof" | "unsized" | "virtual" | "yield" => format!("r#{name}"),
+        _ => name.to_string(),
+    }
 }
 
 pub(super) fn js_scalar_type(model: &ApiModel, ty: &str) -> String {
@@ -224,7 +231,7 @@ pub(super) fn field_named_base(ty: &str) -> Option<&str> {
     if let Some((inner, _)) = parse_fixed_array(base) {
         base = inner;
     }
-    if parse_asset_ref(base).is_some() || c_scalar_type_opt(base).is_some() {
+    if parse_asset_ref(base).is_some() || rust_scalar_type_opt(base).is_some() {
         None
     } else {
         Some(base)

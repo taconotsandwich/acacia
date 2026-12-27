@@ -2,10 +2,18 @@
 fn buffer_release_bridge_copies_owned_results_and_releases_each_heap_once() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let workspace_model = ApiModel::load_workspace(&root).unwrap();
-    let workspace_c = emit_web_bridge_c(&workspace_model);
-    assert!(workspace_c.contains("acacia_ui_document_get_element_by_id"));
-    assert!(workspace_c.contains("acacia_ui_element_get_text_content"));
-    assert!(workspace_c.contains("acacia_events_drain"));
+    let workspace_bridge = emit_web_bridge_rust(&workspace_model);
+    assert!(
+        workspace_bridge
+            .rust_source
+            .contains("acacia_ui_document_get_element_by_id")
+    );
+    assert!(
+        workspace_bridge
+            .rust_source
+            .contains("acacia_ui_element_get_text_content")
+    );
+    assert!(workspace_bridge.rust_source.contains("acacia_events_drain"));
 
     let model = ApiModel::load_str(
         r#"
@@ -44,8 +52,12 @@ params = [
 "#,
     )
     .unwrap();
-    let c = emit_web_bridge_c(&model);
-    assert!(c.contains("uint8_t** out_message, int32_t* out_len"));
+    let bridge = emit_web_bridge_rust(&model);
+    assert!(
+        bridge
+            .rust_source
+            .contains("out_message: *mut *mut u8, out_len: *mut i32")
+    );
     let mut script = emit_web_bridge_js(&model);
     script.push_str(r#"
 const assert = (condition, message) => { if (!condition) throw new Error(message); };

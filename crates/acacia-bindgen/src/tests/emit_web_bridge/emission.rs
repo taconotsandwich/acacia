@@ -1,9 +1,9 @@
     use crate::loader::ApiModel;
 
     #[test]
-    fn full_api_c_bridge_exports_script_control_entry_points() {
+    fn full_api_rust_bridge_exports_script_control_entry_points() {
         let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
-        let content = emit_web_bridge_c(&model);
+        let bridge = emit_web_bridge_rust(&model);
 
         for symbol in [
             "acacia_script_report_engine_access_fatal",
@@ -12,8 +12,12 @@
             "acacia_script_collect_handles",
         ] {
             assert!(
-                content.contains(&format!(" {symbol}(")),
-                "browser C bridge is missing {symbol}"
+                bridge.rust_source.contains(&format!("fn {symbol}(")),
+                "browser Rust bridge is missing {symbol}"
+            );
+            assert!(
+                bridge.js_library.contains(&format!("__acacia_web_{symbol}:")),
+                "browser JS library is missing __acacia_web_{symbol}"
             );
         }
 
@@ -45,7 +49,7 @@
     #[test]
     fn full_api_bridge_exports_browser_replication_network_entry_points() {
         let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
-        let c = emit_web_bridge_c(&model);
+        let bridge = emit_web_bridge_rust(&model);
         let js = emit_web_bridge_js(&model);
 
         for symbol in [
@@ -63,8 +67,12 @@
             "acacia_net_replication_outbound_complete",
         ] {
             assert!(
-                c.contains(&format!(" {symbol}(")),
-                "browser C bridge is missing {symbol}"
+                bridge.rust_source.contains(&format!("fn {symbol}(")),
+                "browser Rust bridge is missing {symbol}"
+            );
+            assert!(
+                bridge.js_library.contains(&format!("__acacia_web_{symbol}:")),
+                "browser JS library is missing __acacia_web_{symbol}"
             );
             assert!(
                 js.contains(&format!("\"{symbol}\"")),
@@ -234,7 +242,7 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
     }
 
     #[test]
-    fn c_bridge_maps_i64_to_stdint_type() {
+    fn rust_bridge_maps_i64_to_rust_type() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -252,15 +260,20 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         )
         .unwrap();
 
-        let content = emit_web_bridge_c(&model);
-        assert!(content.contains("int64_t value"));
-        assert!(content.contains("int64_t* out_value"));
-        assert!(content.contains("EM_JS(int64_t"));
-        assert!(!content.contains("acacia_i64_t"));
+        let bridge = emit_web_bridge_rust(&model);
+        assert!(bridge.rust_source.contains("value: i64"));
+        assert!(bridge.rust_source.contains("out_value: *mut i64"));
+        assert!(
+            bridge
+                .rust_source
+                .contains("fn __acacia_web_acacia_test_i64(value: i64, out_value: *mut i64) -> i64;")
+        );
+        assert!(bridge.js_library.contains("__acacia_web_acacia_test_i64: function(value, out_value)"));
+        assert!(!bridge.rust_source.contains("Acaciai64"));
     }
 
     #[test]
-    fn c_bridge_retains_generated_wrappers_for_browser_pinvoke() {
+    fn rust_bridge_exports_wrappers_for_pinvoke_and_limits_emcc_exports_to_js_entries() {
         let model = ApiModel::load_str(
             r#"
             [[types]]
@@ -307,14 +320,40 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         )
         .unwrap();
 
-        let content = emit_web_bridge_c(&model);
-        assert!(content.contains(
-            "EMSCRIPTEN_KEEPALIVE int32_t acacia_video_events_read(acacia_video_event_t* out_events, int32_t out_capacity)"
+        let bridge = emit_web_bridge_rust(&model);
+        assert!(bridge.rust_source.contains(concat!(
+            "#[unsafe(no_mangle)]\n",
+            "pub extern \"C\" fn acacia_video_events_read(",
+            "out_events: *mut AcaciaVideoEvent, out_capacity: i32) -> i32 {",
+        )));
+        assert!(bridge.rust_source.contains(
+            "fn __acacia_web_acacia_video_events_read(out_events: *mut AcaciaVideoEvent, out_capacity: i32) -> i32;"
         ));
-        assert!(content.contains("EM_JS(int32_t, __acacia_web_acacia_video_events_read"));
-        assert!(content.contains(
-            "EMSCRIPTEN_KEEPALIVE int32_t acacia_ui_free_string(const uint8_t* ptr, int32_t len)"
+        assert!(bridge.rust_source.contains(
+            "#[unsafe(no_mangle)]\npub extern \"C\" fn acacia_ui_free_string(ptr: *const u8, len: i32) -> i32 {"
         ));
+        assert!(
+            bridge
+                .js_library
+                .contains("__acacia_web_acacia_video_events_read: function(out_events, out_capacity)")
+        );
+
+        let unthreaded = bridge.emcc_exported_functions(false);
+        assert_eq!(
+            unthreaded,
+            [
+                "_acacia_web_managed_call_0",
+                "_acacia_web_managed_call_2",
+                "_acacia_web_managed_call_4",
+                "_acacia_web_managed_data_load",
+                "_acacia_web_managed_free",
+                "_acacia_web_audio_start",
+            ]
+        );
+        let threaded = bridge.emcc_exported_functions(true);
+        assert!(threaded.contains(&"_acacia_web_audio_finish".to_string()));
+        assert!(!unthreaded.contains(&"_acacia_video_events_read".to_string()));
+        assert!(!unthreaded.contains(&"_acacia_ui_free_string".to_string()));
     }
 
     #[test]
@@ -436,17 +475,100 @@ assert(outbound.join(",") === "9,2,6,5,3", `outbound bytes ${outbound}`);
         )
         .unwrap();
 
-        let c = emit_web_bridge_c(&model);
+        let bridge = emit_web_bridge_rust(&model);
         assert!(
-            c.contains(
-                "EM_JS(void, __acacia_web_acacia_apply_pair, (acacia_mode_t mode, const acacia_pair_t* pair)"
-            ),
-            "{c}"
+            bridge
+                .rust_source
+                .contains("fn __acacia_web_acacia_apply_pair(mode: AcaciaMode, pair: *const AcaciaPair);"),
+            "{}",
+            bridge.rust_source
         );
-        assert!(c.contains("__acacia_web_acacia_apply_pair(mode, &pair);"), "{c}");
+        assert!(
+            bridge
+                .rust_source
+                .contains("unsafe { __acacia_web_acacia_apply_pair(mode, &pair); }"),
+            "{}",
+            bridge.rust_source
+        );
+        assert!(
+            bridge
+                .js_library
+                .contains("__acacia_web_acacia_apply_pair: function(mode, pair)"),
+            "{}",
+            bridge.js_library
+        );
 
         let js = emit_web_bridge_js(&model);
         let spec = js_function_spec(&js, "acacia_apply_pair");
         assert!(spec.contains("{ kind: \"scalar\", type: \"i32\" },"), "{spec}");
         assert!(spec.contains("{ kind: \"valuePtr\", size: 8, align: 4 },"), "{spec}");
+    }
+
+    #[test]
+    fn full_api_rust_bridge_compiles_for_wasm32_and_js_library_parses() {
+        let model = ApiModel::load_workspace(&crate::checkout::workspace_root()).unwrap();
+        let bridge = emit_web_bridge_rust(&model);
+        let dir = tempfile::tempdir().unwrap();
+        let rs_path = dir.path().join("acacia_web_bridge.rs");
+        let js_lib_path = dir.path().join("acacia_web_bridge.lib.js");
+        std::fs::write(&rs_path, &bridge.rust_source).unwrap();
+        std::fs::write(&js_lib_path, &bridge.js_library).unwrap();
+
+        for (label, threaded) in [("unthreaded", false), ("threaded", true)] {
+            let obj_path = dir.path().join(format!("acacia_web_bridge_{label}.o"));
+            let mut command = std::process::Command::new("rustc");
+            command
+                .args([
+                    "--crate-type=lib",
+                    "--crate-name",
+                    "acacia_web_bridge",
+                    "--edition=2024",
+                    "--target",
+                    "wasm32-unknown-unknown",
+                    "-C",
+                    "opt-level=z",
+                    "-C",
+                    "panic=abort",
+                    "-C",
+                    "target-cpu=mvp",
+                    "--emit=obj",
+                    "--check-cfg",
+                    "cfg(acacia_web_threads)",
+                    "-D",
+                    "warnings",
+                ])
+                .arg("-o")
+                .arg(&obj_path)
+                .arg(&rs_path);
+            if threaded {
+                command.args(["--cfg", "acacia_web_threads"]);
+            }
+            let output = command.output().unwrap();
+            assert!(
+                output.status.success(),
+                "{label} rustc failed:\n{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            let bytes = std::fs::read(&obj_path).unwrap();
+            assert!(bytes.starts_with(b"\0asm"), "{label} output is not a Wasm object");
+        }
+
+        let node = std::process::Command::new("node")
+            .arg("--check")
+            .arg(&js_lib_path)
+            .output()
+            .unwrap();
+        assert!(
+            node.status.success(),
+            "JS library syntax check failed:\n{}",
+            String::from_utf8_lossy(&node.stderr)
+        );
+
+        let unthreaded = bridge.emcc_exported_functions(false);
+        let threaded = bridge.emcc_exported_functions(true);
+        assert_eq!(unthreaded.len(), 17);
+        assert_eq!(threaded.len(), 18);
+        assert!(threaded.contains(&"_acacia_web_audio_finish".to_string()));
+        assert!(!unthreaded.contains(&"_acacia_web_audio_finish".to_string()));
+        assert!(unthreaded.contains(&"_acacia_web_processor_direction".to_string()));
     }

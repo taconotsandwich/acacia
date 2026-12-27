@@ -55,9 +55,15 @@
   <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaEntryAssembly)' == 'true' And '$(AcaciaBrowserExportsFile)' != ''">
     <Compile Include="$(AcaciaBrowserExportsFile)" Link="AcaciaBrowserExports.g.cs" />
   </ItemGroup>
-  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''">
-    <NativeFileReference Include="$(AcaciaWebBridgeC)" />
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeObject)' != ''">
+    <NativeFileReference Include="$(AcaciaWebBridgeObject)" />
     <EmccExportedRuntimeMethod Include="wasmMemory" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeJsLibrary)' != ''">
+    <LinkerArg Include="--js-library &quot;$(AcaciaWebBridgeJsLibrary)&quot;" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeExports)' != ''">
+    <EmccExportedFunction Include="$(AcaciaWebBridgeExports.Split('|'))" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(AcaciaNativeAot)' == 'true'">
@@ -97,7 +103,6 @@
     <CompilerVisibleProperty Include="AcaciaTestAssembly" />
     <CompilerVisibleProperty Include="AcaciaTestEntryAssembly" />
     <CompilerVisibleProperty Include="AcaciaBrowser" />
-    <CompilerVisibleProperty Include="AcaciaWebBridgeC" />
     <CompilerVisibleProperty Include="RootNamespace" />
     <CompilerVisibleProperty Include="MSBuildProjectDirectory" />
     <Using Include="System.Numerics" />

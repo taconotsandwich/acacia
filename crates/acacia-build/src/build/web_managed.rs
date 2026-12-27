@@ -45,7 +45,7 @@ pub(super) fn build_web_csharp_project(
     let publish_dir = release_publish_dir.as_ref().map_or(output_dir, |dir| dir.path());
     reset_metadata_assembly_list(metadata_assembly_list)?;
 
-    let (bridge_c, bridge_js, host_js, browser_exports_cs) = write_web_bridge_artifacts(ctx)?;
+    let bridge = write_web_bridge_artifacts(ctx)?;
     let configuration = match ctx.profile {
         BuildProfile::Dev => "Debug",
         BuildProfile::Release => "Release",
@@ -68,9 +68,11 @@ pub(super) fn build_web_csharp_project(
         test_assemblies: test_assemblies.as_ref(),
     };
     let sdk_args = sdk_props.msbuild_arguments()?;
-    let host_js_arg = msbuild_absolute_path(&host_js)?;
-    let bridge_c_arg = msbuild_absolute_path(&bridge_c)?;
-    let browser_exports_arg = msbuild_absolute_path(&browser_exports_cs)?;
+    let host_js_arg = msbuild_absolute_path(&bridge.host_js_path)?;
+    let bridge_object_arg = msbuild_absolute_path(&bridge.object_path)?;
+    let bridge_js_library_arg = msbuild_absolute_path(&bridge.js_library_path)?;
+    let browser_exports_arg = msbuild_absolute_path(&bridge.browser_exports_cs_path)?;
+    let bridge_exports = bridge.emcc_exports.join("|");
 
     let dotnet = &dotnet.ensure_wasm_tools(&ctx.dotnet_control())?;
     let dotnet_output = DotnetOutput::acquire(ctx, &engine_settings)?;
@@ -100,16 +102,22 @@ pub(super) fn build_web_csharp_project(
         &browser_exports_arg.to_string_lossy(),
     ));
     arguments.push(msbuild_property_arg(
-        "AcaciaWebBridgeC",
-        &bridge_c_arg.to_string_lossy(),
+        "AcaciaWebBridgeObject",
+        &bridge_object_arg.to_string_lossy(),
     ));
+    arguments.push(msbuild_property_arg(
+        "AcaciaWebBridgeJsLibrary",
+        &bridge_js_library_arg.to_string_lossy(),
+    ));
+    arguments.push(msbuild_property_arg("AcaciaWebBridgeExports", &bridge_exports));
 
     let mut inputs = vec![
         sdk_package,
         browser_engine_dll.as_path(),
-        &bridge_c,
-        &host_js,
-        &browser_exports_cs,
+        &bridge.object_path,
+        &bridge.js_library_path,
+        &bridge.host_js_path,
+        &bridge.browser_exports_cs_path,
     ];
     inputs.extend(test_assemblies.iter().map(|tests| tests.testing_dll.as_path()));
     let receipt = BrowserPublishReceipt::capture(ctx, dotnet.version(), &arguments, &inputs)?;
@@ -154,7 +162,7 @@ pub(super) fn build_web_csharp_project(
     )?;
     write_dotnet_boot_config(output_dir, &assembly_name, Some(&browser_runtime_token))?;
     write_web_managed_config(output_dir, &assembly_name)?;
-    std::fs::copy(&bridge_js, output_dir.join("acacia_web_bridge.js"))?;
+    std::fs::copy(&bridge.js_path, output_dir.join("acacia_web_bridge.js"))?;
     Ok(())
 }
 

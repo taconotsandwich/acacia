@@ -1,5 +1,5 @@
 /// Managed code and Rust keep separate function tables in the browser, so a function pointer
-/// cannot cross the bridge: the C bridge still declares it, and the JS bridge refuses the call
+/// cannot cross the bridge: the Rust bridge still declares it, and the JS bridge refuses the call
 /// before it reaches Rust.
 #[test]
 fn a_function_pointer_param_is_refused_by_the_browser_bridge() {
@@ -28,14 +28,28 @@ params = [
     )
     .unwrap();
 
-    let c = emit_web_bridge_c(&model);
+    let bridge = emit_web_bridge_rust(&model);
     for expected in [
-        "EM_JS(uint64_t, __acacia_web_acacia_listen, (uint8_t mode, uintptr_t callback), {",
-        "uint64_t acacia_listen(uint8_t mode, uint8_t (*callback)(uint64_t, int32_t)) {",
-        "return (uint64_t)__acacia_web_acacia_listen(mode, (uintptr_t)callback);",
+        "fn __acacia_web_acacia_listen(mode: u8, callback: usize) -> u64;",
+        concat!(
+            "pub extern \"C\" fn acacia_listen(mode: u8, ",
+            "callback: Option<unsafe extern \"C\" fn(u64, i32) -> u8>) -> u64 {",
+        ),
+        "unsafe { __acacia_web_acacia_listen(mode, callback.map_or(0usize, |f| f as usize)) }",
     ] {
-        assert!(c.contains(expected), "missing {expected} in\n{c}");
+        assert!(
+            bridge.rust_source.contains(expected),
+            "missing {expected} in\n{}",
+            bridge.rust_source
+        );
     }
+    assert!(
+        bridge
+            .js_library
+            .contains("__acacia_web_acacia_listen: function(mode, callback)"),
+        "{}",
+        bridge.js_library
+    );
 
     let mut script = emit_web_bridge_js(&model);
     let spec = js_function_spec(&script, "acacia_listen");

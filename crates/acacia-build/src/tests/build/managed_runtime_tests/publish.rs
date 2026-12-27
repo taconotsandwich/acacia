@@ -32,25 +32,47 @@ fn browser_targets_scope_entry_only_app_properties_to_the_entry() {
 }
 
 #[test]
-fn browser_targets_export_the_managed_memory_with_the_bridge() {
+fn browser_targets_wire_the_rust_bridge_object_js_library_exports_and_managed_memory() {
     // The managed bridge installs its audio processor host at every managed
     // boot, and the host needs the managed WebAssembly.Memory. A build without
     // the audio worklet is not threaded, so Emscripten keeps the memory off the
     // module unless the bridge's items export it.
     let targets = read_acacia_sdk_targets();
-    let bridge = targets
+    let object_group = targets
         .split("<ItemGroup ")
-        .find(|group| group.contains("<NativeFileReference Include=\"$(AcaciaWebBridgeC)\" />"))
-        .unwrap_or_else(|| panic!("no bridge item group:\n{targets}"));
+        .find(|group| group.contains("<NativeFileReference Include=\"$(AcaciaWebBridgeObject)\" />"))
+        .unwrap_or_else(|| panic!("no bridge object item group:\n{targets}"));
     assert!(
-        bridge.starts_with(
-            "Condition=\"'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeC)' != ''\">"
+        object_group.starts_with(
+            "Condition=\"'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeObject)' != ''\">"
         ),
-        "{bridge}"
+        "{object_group}"
     );
     assert!(
-        bridge.contains("<EmccExportedRuntimeMethod Include=\"wasmMemory\" />"),
-        "{bridge}"
+        object_group.contains("<EmccExportedRuntimeMethod Include=\"wasmMemory\" />"),
+        "{object_group}"
+    );
+    let js_lib_group = targets
+        .split("<ItemGroup ")
+        .find(|group| {
+            group.contains("<LinkerArg Include=\"--js-library &quot;$(AcaciaWebBridgeJsLibrary)&quot;\" />")
+        })
+        .unwrap_or_else(|| panic!("no bridge JS library item group:\n{targets}"));
+    assert!(
+        js_lib_group.starts_with(
+            "Condition=\"'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeJsLibrary)' != ''\">"
+        ),
+        "{js_lib_group}"
+    );
+    let exports_group = targets
+        .split("<ItemGroup ")
+        .find(|group| group.contains("<EmccExportedFunction Include=\"$(AcaciaWebBridgeExports.Split('|'))\" />"))
+        .unwrap_or_else(|| panic!("no bridge exports item group:\n{targets}"));
+    assert!(
+        exports_group.starts_with(
+            "Condition=\"'$(AcaciaBrowser)' == 'true' And '$(AcaciaWebBridgeExports)' != ''\">"
+        ),
+        "{exports_group}"
     );
 }
 
