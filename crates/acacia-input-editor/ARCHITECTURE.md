@@ -30,7 +30,8 @@ Package: `acacia-input`. Zone: tooling.
 ## Key types
 
 - `PlayGamepads`: a provider polled in the editor process; held buttons
-  and axes are tracked per pad so a disconnect releases them in the game.
+  and axes are tracked per pad so a disconnect releases them in the game,
+  and events buffered while stopped are discarded on Play entry.
   It reads through `GilrsProvider::without_haptics`: Play sends no rumble
   back, so no gilrs force feedback thread runs for it.
 - `PendingInput`: the session's held keys, buttons, axes and events,

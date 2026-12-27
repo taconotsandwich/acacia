@@ -208,3 +208,72 @@ fn gamepads_go_to_the_game_view_focused_last() {
     assert_eq!(press(false), east(false), "the Game View's window let go");
     services.shutdown();
 }
+
+#[test]
+fn gamepad_inputs_buffered_while_resting_outside_play_do_not_replay_on_play_entry() {
+    use acacia_editor_host::session_thread::SessionThread;
+    use std::time::{Duration, Instant};
+
+    crate::initialize_editor_registry();
+    let pad = Pad::default();
+    pad.connect(100);
+    let pad_for_thread = pad.clone();
+    let backend = Backend::default();
+    let inputs = backend.inputs();
+    let thread = SessionThread::spawn_services(move || {
+        let services = services_for_session(session(Backend::default()));
+        services.session().borrow_mut().install_play_backend(backend).unwrap();
+        services.read_play_input(Box::new(PlayGamepads::new(Box::new(pad_for_thread))));
+        Ok(Rc::try_unwrap(services).unwrap_or_else(|_| unreachable!("unique services")))
+    })
+    .expect("spawn session thread");
+    let handle = thread.handle();
+    handle.run_frames(Duration::from_millis(5), std::task::Waker::noop().clone());
+    handle.with_session(|_| ()).unwrap();
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let mut rev = handle.revision();
+    let mut quiet_since = Instant::now();
+    while quiet_since.elapsed() < Duration::from_millis(60) {
+        assert!(Instant::now() < deadline, "session thread did not settle to rest");
+        std::thread::sleep(Duration::from_millis(5));
+        let now_rev = handle.revision();
+        if now_rev != rev {
+            rev = now_rev;
+            quiet_since = Instant::now();
+        }
+    }
+    let settled_version = handle.version();
+
+    pad.button(100, "South", true);
+    pad.axis(100, "LeftStickX", 0.75);
+    std::thread::sleep(Duration::from_millis(40));
+    assert_eq!(
+        handle.version(),
+        settled_version,
+        "session remained parked with no timer due"
+    );
+    assert!(gamepad_inputs(&inputs).is_empty());
+
+    handle
+        .with_session(|session| session.enter_play_mode().unwrap())
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(30));
+    assert_eq!(
+        gamepad_inputs(&inputs),
+        Vec::new(),
+        "gamepad events buffered at rest outside Play replayed into Play"
+    );
+
+    pad.button(100, "North", true);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while gamepad_inputs(&inputs).is_empty() {
+        assert!(Instant::now() < deadline, "live Play gamepad press never arrived");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(
+        gamepad_inputs(&inputs),
+        vec![(100, "North".to_owned(), PlayGamepadValue::Button(true))]
+    );
+    thread.stop().unwrap();
+}
