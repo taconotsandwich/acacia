@@ -53,6 +53,7 @@ members = [
     "crates/acacia-graph",
     "crates/acacia-graph-import",
     "crates/acacia-import-core",
+    "crates/acacia-import-spine",
     "crates/acacia-import-support",
     "crates/acacia-import-test-support",
     "crates/acacia-import-protocol",

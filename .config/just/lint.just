@@ -170,6 +170,7 @@ _lint-runtime *args:
         -p acacia-import-core \
         -p acacia-import-cli \
         -p acacia-import-protocol \
+        -p acacia-import-spine \
         -p acacia-import-support \
         -p acacia-import-test-support \
         -p acacia-inspection \

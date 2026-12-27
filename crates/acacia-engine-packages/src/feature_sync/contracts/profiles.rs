@@ -82,6 +82,7 @@ pub(crate) fn editor_build_profile_contract_report(
         "acacia-import-gltf",
         "acacia-import-fbx,acacia-animation3d",
         "acacia-import-obj",
+        "acacia-import-spine",
         "acacia-video",
     ] {
         let plan = resolve_editor_build_plan(&profile_root, selection)?;

@@ -23,6 +23,7 @@ default = [
     "acacia-window",
     "acacia-rendering2d",
     "acacia-animation2d",
+    "acacia-import-spine",
     "acacia-tilemap",
     "acacia-lighting2d",
     "acacia-post",
@@ -160,6 +161,7 @@ acacia-water = [
 ]
 acacia-physics = ["acacia-core"]
 acacia-agent = ["acacia-core"]
+acacia-import-spine = ["acacia-animation2d"]
 
 [dependencies]
 acacia-shader = { path = "../acacia-shader", optional = true }

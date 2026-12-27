@@ -267,6 +267,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(two_d.packages.contains(EDITOR_CORE_PACKAGE));
     assert!(two_d.packages.contains("acacia-rendering2d"));
     assert!(two_d.packages.contains("acacia-animation2d"));
+    assert!(two_d.packages.contains("acacia-import-spine"));
     assert!(two_d.packages.contains("acacia-rendering"));
     assert!(!two_d.packages.contains("acacia-timeline"));
     assert!(!two_d.packages.contains("acacia-rendering3d"));
@@ -290,6 +291,7 @@ fn editor_profile_tomls_resolve_through_catalog() {
     assert!(three_d.packages.contains("acacia-terrain3d"));
     assert!(three_d.packages.contains("acacia-tilemap3d"));
     assert!(!three_d.packages.contains("acacia-rendering2d"));
+    assert!(!three_d.packages.contains("acacia-import-spine"));
     let two_d_leaks = three_d
         .packages
         .enabled()

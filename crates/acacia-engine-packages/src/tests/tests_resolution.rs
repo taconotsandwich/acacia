@@ -267,6 +267,22 @@ fn render3d_package_depends_on_shared_rendering() {
 }
 
 #[test]
+fn spine_importer_is_an_independent_2d_tooling_package() {
+    let spec = package_spec("acacia-import-spine").unwrap();
+    assert_eq!(spec.domain, EnginePackageDomain::Tooling);
+    assert_eq!(spec.requires, ["acacia-animation2d"]);
+    assert_eq!(spec.crates, ["acacia-import-spine"]);
+    assert!(spec.runtime_features.is_empty());
+    assert!(spec.server_runtime_features.is_empty());
+    assert_eq!(spec.import_features, ["acacia-import-spine"]);
+
+    let resolved = resolve_engine_packages(["acacia-import-spine"]).unwrap();
+    assert!(resolved.contains("acacia-animation2d"));
+    assert!(resolved.contains("acacia-rendering2d"));
+    assert!(!resolved.contains("acacia-rendering3d"));
+}
+
+#[test]
 fn model_format_importers_are_independent_tooling_packages() {
     for (package, owned_crate) in [
         ("acacia-import-gltf", "acacia-gltf"),

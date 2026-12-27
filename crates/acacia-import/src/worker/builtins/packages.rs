@@ -39,6 +39,8 @@ const PACKAGE_IMPORT_GLTF: &str = "acacia-import-gltf";
 const PACKAGE_IMPORT_FBX: &str = "acacia-import-fbx";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-obj"))]
 const PACKAGE_IMPORT_OBJ: &str = "acacia-import-obj";
+#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-spine"))]
+const PACKAGE_IMPORT_SPINE: &str = "acacia-import-spine";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-terrain3d"))]
 const PACKAGE_TERRAIN: &str = "acacia-terrain3d";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-tilemap3d"))]
@@ -89,6 +91,8 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
     register_fbx_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-import-obj")]
     register_obj_importer(registry, &package_enabled);
+    #[cfg(feature = "acacia-import-spine")]
+    register_spine_importer(registry, &package_enabled);
     #[cfg(feature = "acacia-audio")]
     if package_enabled(PACKAGE_AUDIO) {
         acacia_audio_import::register(registry);
@@ -119,6 +123,7 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
         feature = "acacia-import-gltf",
         feature = "acacia-import-fbx",
         feature = "acacia-import-obj",
+        feature = "acacia-import-spine",
         feature = "acacia-audio",
         feature = "acacia-video",
         feature = "acacia-terrain3d",
@@ -252,6 +257,13 @@ fn register_obj_importer(registry: &mut impl ImporterRegistry, package_enabled: 
     }
 }
 
+#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-import-spine"))]
+fn register_spine_importer(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+    if package_enabled(PACKAGE_IMPORT_SPINE) {
+        acacia_import_spine::register(registry);
+    }
+}
+
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-video"))]
 fn register_video_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
     if package_enabled(PACKAGE_VIDEO) {
@@ -288,3 +300,7 @@ mod video_tests;
 #[cfg(all(test, feature = "acacia-graph", feature = "acacia-rendering"))]
 #[path = "../../tests/worker/builtins/packages/graph.rs"]
 mod graph_tests;
+
+#[cfg(all(test, feature = "acacia-animation2d", feature = "acacia-import-spine"))]
+#[path = "../../tests/worker/builtins/packages/spine.rs"]
+mod spine_tests;

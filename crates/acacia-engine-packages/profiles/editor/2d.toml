@@ -8,6 +8,7 @@ packages = [
   "acacia-input",
   "acacia-rendering2d",
   "acacia-animation2d",
+  "acacia-import-spine",
   "acacia-tilemap",
     "acacia-terrain2d",
   "acacia-ui",

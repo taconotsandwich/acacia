@@ -1,59 +1,78 @@
 # acacia-animation2d-import
 
-The import worker's typed-data importer for sprite animation: it bakes an
-authored `.acaciadata` sprite clip into the `StoredSpriteAnimationClip`
-that `acacia-animation2d` loads.
+The import worker's typed-data importers and mesh baker for 2D animation: it
+bakes authored `.acaciadata` sprite clips, 2D skeletons, skins, and skeletal
+animation clips into the stored payloads `acacia-animation2d` loads, and
+extracts weighted 2D sprite meshes from RGBA silhouettes.
 
 Package: `acacia-animation2d`. Zone: tooling.
 
 ## Responsibilities
 
-- Owns the `acacia.animation2d.spriteanimationclip` importer: parse,
-  validate, declare the frame sprites as references, encode, write.
-- Holds no clip format or timing rules of its own: the stored type comes
-  from `acacia-animation2d`, the direction and playback helpers from
-  `acacia-animation-core`, and the encoding from `encode_stored` in
-  `acacia-import-support`.
+- Owns the typed-data importers for `acacia.animation2d.spriteanimationclip`,
+  `acacia.animation2d.skeleton2d`, `acacia.animation2d.skin2d`, and
+  `acacia.animation2d.animationclip2d`.
+- Owns `mesh_baker` for silhouette contour extraction, constrained Delaunay
+  triangulation, and smooth inverse-distance bone auto-weighting.
+- Holds no runtime playback or codec definitions of its own: stored asset
+  types and validators come from `acacia-animation2d`, playback helpers from
+  `acacia-animation-core`, and binary payload envelopes from `acacia-binary`
+  and `acacia-import-support`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `sprite_animation_clip` | `SpriteAnimationClipDocument` (schema `acacia.sprite_animation_clip`), the importer and its `PlaybackDirection` variant table |
+| `sprite_animation_clip` | `SpriteAnimationClipDocument` (schema `acacia.sprite_animation_clip`) importer |
+| `skin_document` | Shared TOML attachment, vertex, pose, color, and enum helpers |
+| `skeleton2d` | `Skeleton2DDocument` (schema `acacia.skeleton_2d`) importer |
+| `skin2d` | `Skin2DDocument` (schema `acacia.skin_2d`) importer |
+| `animation_clip2d`, `animation_clip2d/timelines` | `AnimationClip2DDocument` (schema `acacia.animation_clip_2d`) importer and timeline validators |
+| `mesh_baker` | Marching-squares contour extraction, CDT mesh baking, bone weights |
 
 ## Key types
 
-- `SpriteAnimationClipDocument`: type, schema, optional name,
-  `repeat_count`, `direction` and frames of sprite and duration.
+- `SpriteAnimationClipDocument`, `Skeleton2DDocument`, `Skin2DDocument`,
+  `AnimationClip2DDocument`: strict TOML schemas validated with field paths.
+- `SpriteMeshBakeOptions`, `BakedSpriteMesh2D`, `BoneSegment2D`,
+  `MeshBakeError`: sprite-to-mesh contour baking and bone weighting API.
 
 ## Invariants and decisions
 
-1. The document is strict: unknown keys, another type or schema, no
-   frames, or a duration that is not finite and positive is an error
-   that names its field (`frames[i].duration`).
-2. `references` names each frame's sprite by its field
-   (`frames[i].sprite`), so a sprite that is no asset fails on that frame.
-3. A clip is refused when `playback_cycle_duration` finds no valid period
-   for its direction, or a finite `repeat_count` makes
-   `playback_repeat_duration` infinite: the same helpers that time the
-   animator's playback.
-4. Every declared sprite is a dependency of the output.
+1. Every authored document is strict (`deny_unknown_fields`): unknown keys,
+   wrong type or schema, non-zero format version, or invalid geometry/curve
+   fields fail with the exact field path.
+2. Every asset reference (`skeleton`, sprite, sequence frame, named skin,
+   named clip) is declared in `references` and recorded as an output
+   dependency.
+3. Weighted attachment vertices sort `(SkinInfluence, bind_position)` pairs
+   strongest-first in lockstep so `bind_positions` stays aligned with
+   `SkinInfluences::new`.
+4. `Skeleton2D`, `Skin2D`, and `AnimationClip2D` outputs validate through
+   `acacia_animation2d::engine` (`skeleton_from_stored`, `skin_from_stored`,
+   `clip_2d_from_stored`) and encode with `acacia_binary::typed_payload::encode`,
+   matching their loaders byte for byte.
+5. `bake_sprite_mesh` emits boundary hull vertices first, Y-up CCW indices,
+   and finite `[0..1]` UVs; `compute_auto_bone_weights` produces normalized
+   strongest-first `SkinInfluences`.
 
 ## Dependencies
 
 - `acacia-animation-core`, `acacia-animation2d` (`asset-data`),
-  `acacia-import-core`, `acacia-import-support` (`sprite`), `acacia-asset`,
-  `acacia-core`.
+  `acacia-asset` (`authoring`), `acacia-binary` (`typed-payload-encoding`),
+  `acacia-core`, `acacia-import-core`, `acacia-import-support` (`sprite`),
+  `acacia-value`, `earcutr`, `glam`, `serde`, `thiserror`.
 - Dependent: `acacia-import`, behind its `acacia-animation2d` feature.
 
 ## Testing
 
-- `src/tests/sprite_animation_clip/mod.rs`: the direction table, field
-  rules, schema identity and the named bad sprite, with
-  `acacia-import-test-support` and `tempfile` projects.
+- Unit tests in `src/tests/{sprite_animation_clip,skeleton2d,skin2d,
+  animation_clip2d,mesh_baker}/mod.rs` cover loader round-trips, field-path
+  validation errors, contour mesh baking, and bone auto-weighting.
 - Steps: `breadth.acacia-animation2d-import`.
 
 ## Entry points
 
-- `register`, which `crates/acacia-import/src/worker/builtins/packages.rs`
-  calls when the `acacia-animation2d` package is enabled.
+- `register`, called by `crates/acacia-import/src/worker/builtins/packages.rs`
+  when `acacia-animation2d` is enabled.
+- `bake_sprite_mesh`, `compute_auto_bone_weights`, `compute_bind_positions`.
