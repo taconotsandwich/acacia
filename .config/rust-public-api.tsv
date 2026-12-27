@@ -94,10 +94,221 @@ acacia-animation-core	Acacia.Engine	variant	SlotReplacement	Cut	unit	script
 acacia-animation-core	Acacia.Engine	variant	SlotReplacement	Reject	unit	script
 acacia-animation-core	Acacia.Engine	variant	TagEventType	Enter	unit	script
 acacia-animation-core	Acacia.Engine	variant	TagEventType	Exit	unit	script
+acacia-animation2d	Acacia.Engine	const	BonePose2D	IDENTITY		script
+acacia-animation2d	Acacia.Engine	data_enum	SkeletonRendererError			script
+acacia-animation2d	Acacia.Engine	enum	Animator2DError			script
+acacia-animation2d	Acacia.Engine	enum	CustomSkin2DError			script
+acacia-animation2d	Acacia.Engine	enum	RagdollMode2D			script
 acacia-animation2d	Acacia.Engine	enum	SpritePlayError			script
 acacia-animation2d	Acacia.Engine	enum	SpriteReplacement			script
+acacia-animation2d	Acacia.Engine	enum	TrackMixBlend			script
+acacia-animation2d	Acacia.Engine	field	BonePose2D	shear		script
+acacia-animation2d	Acacia.Engine	field	BonePose2D	trs		script
+acacia-animation2d	Acacia.Engine	field	IKConstraintIndex	value		script
+acacia-animation2d	Acacia.Engine	field	PathConstraintIndex	value		script
+acacia-animation2d	Acacia.Engine	field	PhysicsConstraintIndex	value		script
+acacia-animation2d	Acacia.Engine	field	RagdollBoneEntry2D	body_entity		script
+acacia-animation2d	Acacia.Engine	field	RagdollBoneEntry2D	bone_name		script
+acacia-animation2d	Acacia.Engine	field	RagdollBoneEntry2D	physics_weight		script
+acacia-animation2d	Acacia.Engine	field	SlotIndex	value		script
+acacia-animation2d	Acacia.Engine	field	SlotTintOverride2D	color		script
+acacia-animation2d	Acacia.Engine	field	SlotTintOverride2D	dark_color		script
 acacia-animation2d	Acacia.Engine	field	SpriteAnimatorFinishedEvent	clip		script
 acacia-animation2d	Acacia.Engine	field	SpriteAnimatorFinishedEvent	entity		script
+acacia-animation2d	Acacia.Engine	field	SpritePlayOptions	owner		script
+acacia-animation2d	Acacia.Engine	field	SpritePlayOptions	replacement		script
+acacia-animation2d	Acacia.Engine	field	SpritePlayOptions	speed		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	alpha		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	attachment_threshold		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	draw_order_threshold		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	event_threshold		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	fade		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	hold_previous		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	looped		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	mix_blend		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	owner		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	shortest_rotation		script
+acacia-animation2d	Acacia.Engine	field	TrackPlayOptions	speed		script
+acacia-animation2d	Acacia.Engine	field	TransformConstraintIndex	value		script
+acacia-animation2d	Acacia.Engine	method	AnimationClip2D	duration	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	auto_play	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	bone_count	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	capture_checkpoint	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_bone_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_bone_overrides	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_ik_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_path_constraint_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_physics_constraint_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_skin	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_slot_attachment_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_slot_attachment_overrides	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_track	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_tracks	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clear_transform_constraint_override	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	clock	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	enter_ragdoll	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	flip_x	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	flip_y	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_index	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_local_pose	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_bone_world_pose	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_ragdoll_state	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_slot_index	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_alpha	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_playback	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_speed	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	get_track_time	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	hit_test_bounding_box	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	is_tag_active	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	physics_rotate	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	physics_translate	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	play_track	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	play_track_with_options	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	query_playback	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	recover_from_ragdoll	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	release_owner	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	release_playback	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	reset_physics	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	sample_point_attachment	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	seek_track	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_auto_play	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_bone_local_override	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_clip	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_clock	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_custom_skin	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_empty_track	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_x	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_flip_y	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_ik_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_path_constraint_position	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_physics_constraint_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_skeleton	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_skin	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_slot_attachment	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_speed	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_track_alpha	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_track_speed	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_transform_constraint_mix	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	set_update_mode	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	slot_count	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	speed	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	stop_playback	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	then_empty_track	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	then_track	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	update_mode	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_auto_play	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_clock	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_flip_x	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_flip_y	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_speed	self	script
+acacia-animation2d	Acacia.Engine	method	Animator2D	with_update_mode	self	script
+acacia-animation2d	Acacia.Engine	method	BonePose2D	new	assoc	script
+acacia-animation2d	Acacia.Engine	method	CustomSkin2D	add_skin	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	CustomSkin2D	clear	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	CustomSkin2D	copy_slot_entry	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	CustomSkin2D	new	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	CustomSkin2D	remove_slot_entry	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	RagdollBoneEntry2D	new	assoc	script
+acacia-animation2d	Acacia.Engine	method	RagdollBoneEntry2D	with_physics_weight	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	blend_duration	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	blend_weight	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	bones	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	mode	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	phase	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	recovery_root_bone	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	set_blend_duration	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	set_bones	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	set_mode	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	set_recovery_root_bone	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_blend_duration	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_bones	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_mode	self	script
+acacia-animation2d	Acacia.Engine	method	RagdollMapping2D	with_recovery_root_bone	self	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	bone_count	self	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_bone_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_clip	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_ik_constraint_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_path_constraint_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_physics_constraint_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_skin	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_slot_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	get_transform_constraint_index	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	Skeleton2D	slot_count	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	attachment_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	is_trigger	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	set_attachment_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	set_is_trigger	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	set_slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	set_source	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	source	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	with_attachment_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	with_is_trigger	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	with_slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonCollider	with_source	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	clear_slot_tint_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	clear_slot_tint_overrides	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	color	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	dark_color	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	fill	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	is_visible	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	premultiplied_alpha	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	separator_slots	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_color	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_dark_color	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_fill	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_premultiplied_alpha	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_separator_slots	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_slot_tint_override	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_sort_layer	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_sort_order	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_texture_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	set_visible	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	slot_tint_override	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	sort_layer	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	sort_order	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	texture_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_color	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_dark_color	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_fill	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_premultiplied_alpha	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_sort_layer	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_sort_order	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_texture_override	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonRenderer	with_visible	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonShadowCaster	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonShadowCaster	set_source_slot	self	script
+acacia-animation2d	Acacia.Engine	method	SkeletonShadowCaster	source_slot	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SkeletonShadowCaster	with_source_slot	self	script
+acacia-animation2d	Acacia.Engine	method	SlotTintOverride2D	new	assoc|fallible	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	bone_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	local_offset	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	offset_position	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	offset_rotation	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	offset_scale	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_bone_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_local_offset	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_offset_position	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_offset_rotation	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_offset_scale	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	set_source	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	source	self|fallible	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_bone_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_local_offset	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_offset_position	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_offset_rotation	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_offset_scale	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_slot_name	self	script
+acacia-animation2d	Acacia.Engine	method	SocketAttachment2D	with_source	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimationClip	playback_duration	self|fallible	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimator	clock	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimator	current_frame	ctx|fallible	script
@@ -119,15 +330,74 @@ acacia-animation2d	Acacia.Engine	method	SpriteAnimator	set_speed	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimator	speed	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimator	stop_playback	self	script
 acacia-animation2d	Acacia.Engine	method	SpriteAnimator	time	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	bone_index	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	import_scale	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	of	ctx|fallible	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	set_bone_index	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	set_import_scale	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	with_bone_index	self	script
+acacia-animation2d	Acacia.Engine	method	TransformAnimationTarget2D	with_import_scale	self	script
+acacia-animation2d	Acacia.Engine	struct	AnimationClip2D			script
+acacia-animation2d	Acacia.Engine	struct	Animator2D			script
+acacia-animation2d	Acacia.Engine	struct	BonePose2D		pub_fields=trs,shear	script
+acacia-animation2d	Acacia.Engine	struct	CustomSkin2D			script
+acacia-animation2d	Acacia.Engine	struct	IKConstraintIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	struct	PathConstraintIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	struct	PhysicsConstraintIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	struct	RagdollBoneEntry2D		pub_fields=bone_name,body_entity,physics_weight	script
+acacia-animation2d	Acacia.Engine	struct	RagdollMapping2D			script
+acacia-animation2d	Acacia.Engine	struct	Skeleton2D			script
+acacia-animation2d	Acacia.Engine	struct	SkeletonCollider			script
+acacia-animation2d	Acacia.Engine	struct	SkeletonRenderer			script
+acacia-animation2d	Acacia.Engine	struct	SkeletonShadowCaster			script
+acacia-animation2d	Acacia.Engine	struct	Skin2D			script
+acacia-animation2d	Acacia.Engine	struct	SlotIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	struct	SlotTintOverride2D		pub_fields=color,dark_color	script
+acacia-animation2d	Acacia.Engine	struct	SocketAttachment2D			script
 acacia-animation2d	Acacia.Engine	struct	SpriteAnimationClip			script
 acacia-animation2d	Acacia.Engine	struct	SpriteAnimator			script
 acacia-animation2d	Acacia.Engine	struct	SpriteAnimatorFinishedEvent		pub_fields=entity,clip	script
+acacia-animation2d	Acacia.Engine	struct	SpritePlayOptions		pub_fields=speed,owner,replacement	script
+acacia-animation2d	Acacia.Engine	struct	TrackPlayOptions		pub_fields=looped,fade,mix_blend,alpha,speed,hold_previous,shortest_rotation,event_threshold,attachment_threshold,draw_order_threshold,owner	script
+acacia-animation2d	Acacia.Engine	struct	TransformAnimationTarget2D			script
+acacia-animation2d	Acacia.Engine	struct	TransformConstraintIndex		pub_fields=value	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	EmptyAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	IndexOutOfRange	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidAlpha	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidFade	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidParameter	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	InvalidSpeed	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	MissingAnimator	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	MixTableFull	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	PredecessorNotFound	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	QueueFull	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	TrackNotActive	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	TrackOutOfBounds	unit	script
+acacia-animation2d	Acacia.Engine	variant	Animator2DError	UnresolvedAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	CapacityExceeded	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	EmptyAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	NoSkinStore	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SkeletonMismatch	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SkinNotFound	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	SlotEntryNotFound	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	UnresolvedAsset	unit	script
+acacia-animation2d	Acacia.Engine	variant	CustomSkin2DError	WorldDropped	unit	script
+acacia-animation2d	Acacia.Engine	variant	RagdollMode2D	Animated	unit	script
+acacia-animation2d	Acacia.Engine	variant	RagdollMode2D	Ragdoll	unit	script
+acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	ColorOutOfRange	unit	script
+acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	NonFiniteColor	unit	script
+acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	SlotIndexOutOfRange	data	script
+acacia-animation2d	Acacia.Engine	variant	SkeletonRendererError	TooManySeparatorSlots	data	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	EmptyClip	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	MissingAnimator	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	Speed	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpritePlayError	UnresolvedClip	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Interrupt	unit	script
 acacia-animation2d	Acacia.Engine	variant	SpriteReplacement	Reject	unit	script
+acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Add	unit	script
+acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	First	unit	script
+acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Replace	unit	script
+acacia-animation2d	Acacia.Engine	variant	TrackMixBlend	Setup	unit	script
 acacia-animation3d	Acacia.Engine	enum	ChainIKSolver			script
 acacia-animation3d	Acacia.Engine	method	AnimationClip3D	duration	self	script
 acacia-animation3d	Acacia.Engine	method	AnimationClip3D	sample_rate	self	script

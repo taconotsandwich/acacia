@@ -423,26 +423,30 @@ fn custom_skin_table_uses_generational_slots_and_composes_entries() {
     let weapon = Skin2D::from_stored(&weapon_stored, None).unwrap();
     let foreign = Skin2D::from_stored(&foreign_stored, None).unwrap();
 
-    let mut table = CustomSkinTable2D::new();
+    let table = CustomSkinTable2D::new();
     assert!(table.get(CustomSkinHandle2D::INVALID).is_none());
 
     let handle = table.insert(CustomSkinData2D::new(skel_a)).expect("slot available");
     assert!(handle.is_valid());
     {
-        let custom = table.get_mut(handle).unwrap();
-        custom.add_skin(&armor).unwrap();
-        assert_eq!(custom.bones(), &[1]);
-        assert!(custom.attachment(1, "chest").is_some());
-        assert!(custom.copy_slot_entry(2, "sword", &weapon).unwrap());
-        assert!(!custom.copy_slot_entry(2, "missing", &weapon).unwrap());
+        table.add_skin(handle, &armor).unwrap();
+        let snap = table.get(handle).unwrap();
+        assert_eq!(snap.bones(), &[1]);
+        assert!(snap.attachment(1, "chest").is_some());
+        drop(snap);
+        table.copy_slot_entry(handle, 2, "sword", &weapon).unwrap();
         assert_eq!(
-            custom.add_skin(&foreign),
-            Err(SkeletonValidationError::SkinSkeletonMismatch)
+            table.copy_slot_entry(handle, 2, "missing", &weapon),
+            Err(crate::skeleton::CustomSkin2DError::SlotEntryNotFound)
         );
-        assert!(custom.remove_slot_entry(1, "chest"));
-        assert!(!custom.remove_slot_entry(1, "chest"));
-        custom.clear();
-        assert!(custom.bones().is_empty());
+        assert_eq!(
+            table.add_skin(handle, &foreign),
+            Err(crate::skeleton::CustomSkin2DError::SkeletonMismatch)
+        );
+        assert!(table.remove_slot_entry(handle, 1, "chest").unwrap());
+        assert!(!table.remove_slot_entry(handle, 1, "chest").unwrap());
+        table.clear_skin(handle).unwrap();
+        assert!(table.get(handle).unwrap().bones().is_empty());
     }
 
     assert!(table.remove(handle).is_some());

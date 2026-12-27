@@ -14,7 +14,10 @@ use acacia_ecs::system::param::{EventWriter, Query, Res, ResMut};
 use acacia_ecs::{Active, FixedTimestep};
 use acacia_loader::{AssetServer, Handle};
 
-use crate::skeleton::{CustomSkinData2D, CustomSkinTable2D, SkeletonConstraintState2D, SkeletonPose2D};
+use crate::skeleton::{
+    CustomSkinData2D, CustomSkinTable2D, SkeletonConstraintContext2D, SkeletonConstraintState2D, SkeletonPose2D,
+    evaluate_pose_with_constraints,
+};
 use crate::tracks::{AnimationClip2D, TrackMixerApplyContext2D, TrackPlayOptions2D, TrackTagNotification2D};
 
 use super::component::Animator2D;
@@ -209,10 +212,10 @@ fn evaluate_entity(
         .filter(|s| s.skeleton_id() == AssetId::NIL || s.skeleton_id() == skeleton_id);
     let skin_ptr = skin_arc.as_ref().map_or(0, |s| Arc::as_ptr(s) as usize);
 
-    let custom_skin_ref = custom_skins
+    let custom_skin_arc = custom_skins
         .and_then(|table| table.get(animator.custom_skin))
         .filter(|cs| cs.skeleton_id() == AssetId::NIL || cs.skeleton_id() == skeleton_id);
-    let custom_skin_rev = custom_skin_ref.map_or(0, CustomSkinData2D::revision);
+    let custom_skin_rev = custom_skin_arc.as_deref().map_or(0, CustomSkinData2D::revision);
 
     let upgraded_clip = resolve_upgraded_handle(&animator.clip, server);
     let wants_auto_play = !animator.initial_clip_started
@@ -354,11 +357,11 @@ fn evaluate_entity(
 
     let ctx = TrackMixerApplyContext2D {
         skin: skin_arc.as_deref(),
-        custom_skin: custom_skin_ref,
+        custom_skin: custom_skin_arc.as_deref(),
         delta_seconds: dt,
     };
     let loaded_slice = &anim.loaded_clips_scratch;
-    let step_tags = anim.mixer.step_and_apply(
+    let step_tags = anim.mixer.step_without_constraints(
         &skeleton_arc,
         &mut anim.pose,
         &mut anim.deform_state,
@@ -371,6 +374,23 @@ fn evaluate_entity(
                 .map(|idx| loaded_slice[idx].1.as_ref())
         },
     );
+    anim.apply_persistent_overrides(&skeleton_arc);
+    {
+        let deform_ref = &anim.deform_state;
+        let ffd_lookup = |slot: u16, attachment: &str| deform_ref.offsets(slot, attachment);
+        let constraint_ctx = SkeletonConstraintContext2D {
+            skin: ctx.skin,
+            custom_skin: ctx.custom_skin,
+            delta_seconds: if dt.is_finite() && dt > 0.0 { dt } else { 0.0 },
+            ffd_lookup: Some(&ffd_lookup),
+        };
+        evaluate_pose_with_constraints(
+            &skeleton_arc,
+            &mut anim.pose,
+            &mut anim.constraint_state,
+            &constraint_ctx,
+        );
+    }
     anim.loaded_clips_scratch.clear();
     anim.pending_tags.extend(step_tags);
 

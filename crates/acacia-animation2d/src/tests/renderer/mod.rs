@@ -816,8 +816,8 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
     for _ in 0..12 {
         let e = world.spawn();
         let mut anim = Animator2D::new(skel_handle.clone());
-        anim.set_skin(skin_handle.clone());
-        anim.set_custom_skin(custom_handle);
+        anim.set_skin_handle(skin_handle.clone());
+        anim.set_custom_skin_handle(custom_handle);
         world.add_component(e, anim);
         world.add_component(e, SkeletonRenderer::new());
     }
@@ -852,10 +852,8 @@ fn texture_upload_scans_skeleton_and_skin_once_while_resident() {
 
     // Mutating CustomSkinData2D bumps its revision -> rescans ONLY the 1 custom-skin entry (0 after clear).
     world
-        .resource_mut::<CustomSkinTable2D>()
-        .get_mut(custom_handle)
-        .unwrap()
-        .add_skin(&skin_handle.get().unwrap())
+        .resource::<CustomSkinTable2D>()
+        .add_skin(custom_handle, &skin_handle.get().unwrap())
         .unwrap();
     upload_skeleton_textures(&mut world);
     assert_eq!(

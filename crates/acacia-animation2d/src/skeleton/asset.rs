@@ -3,15 +3,19 @@
 
 use std::collections::BTreeSet;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_animation_core::BoneIndex;
+use acacia_core::{Asset, AssetId, AssetRef, Resource};
 use serde::{Deserialize, Serialize};
+
+use crate::tracks::AnimationClip2D;
 
 use super::attachment::ResolvedAttachment2D;
 use super::skin::{SkeletonCounts2D, Skin2D, StoredSkin2D};
 use super::types::{
-    BoneData2D, IKConstraintData2D, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_NAMED_SUBASSETS_2D, MAX_SLOTS_2D,
-    PathConstraintData2D, PhysicsConstraintData2D, SKELETON2D_FORMAT_VERSION, SkeletonValidationError, SlotData2D,
-    TransformConstraintData2D, is_valid_unit_color,
+    BoneData2D, IKConstraintData2D, IKConstraintIndex, MAX_BONES_2D, MAX_CONSTRAINTS_2D, MAX_NAMED_SUBASSETS_2D,
+    MAX_SLOTS_2D, PathConstraintData2D, PathConstraintIndex, PhysicsConstraintData2D, PhysicsConstraintIndex,
+    SKELETON2D_FORMAT_VERSION, SkeletonValidationError, SlotData2D, SlotIndex, TransformConstraintData2D,
+    TransformConstraintIndex, is_valid_unit_color,
 };
 
 /// One step in the precompiled, allocation-free per-frame skeleton evaluation schedule.
@@ -65,7 +69,7 @@ impl Asset for Skeleton2D {
 }
 
 impl Skeleton2D {
-    pub fn from_stored(stored: StoredSkeleton2D) -> Result<Self, SkeletonValidationError> {
+    pub(crate) fn from_stored(stored: StoredSkeleton2D) -> Result<Self, SkeletonValidationError> {
         if stored.version != SKELETON2D_FORMAT_VERSION {
             return Err(SkeletonValidationError::UnsupportedVersion(stored.version));
         }
@@ -128,104 +132,149 @@ impl Skeleton2D {
         })
     }
 
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
-    pub fn bones(&self) -> &[BoneData2D] {
+    pub(crate) fn bones(&self) -> &[BoneData2D] {
         &self.bones
     }
 
-    pub fn slots(&self) -> &[SlotData2D] {
+    pub(crate) fn slots(&self) -> &[SlotData2D] {
         &self.slots
     }
 
-    pub fn default_skin(&self) -> &Skin2D {
+    pub(crate) fn default_skin(&self) -> &Skin2D {
         &self.default_skin
     }
 
-    pub fn ik_constraints(&self) -> &[IKConstraintData2D] {
+    pub(crate) fn ik_constraints(&self) -> &[IKConstraintData2D] {
         &self.ik_constraints
     }
 
-    pub fn transform_constraints(&self) -> &[TransformConstraintData2D] {
+    pub(crate) fn transform_constraints(&self) -> &[TransformConstraintData2D] {
         &self.transform_constraints
     }
 
-    pub fn path_constraints(&self) -> &[PathConstraintData2D] {
+    pub(crate) fn path_constraints(&self) -> &[PathConstraintData2D] {
         &self.path_constraints
     }
 
-    pub fn physics_constraints(&self) -> &[PhysicsConstraintData2D] {
+    pub(crate) fn physics_constraints(&self) -> &[PhysicsConstraintData2D] {
         &self.physics_constraints
     }
 
-    pub fn update_plan(&self) -> &[UpdateOp2D] {
+    pub(crate) fn update_plan(&self) -> &[UpdateOp2D] {
         &self.update_plan
     }
 
-    pub fn sprite_dependencies(&self) -> &[AssetId] {
+    pub(crate) fn sprite_dependencies(&self) -> &[AssetId] {
         self.default_skin.sprite_dependencies()
     }
 
-    pub fn bone_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn bone_index(&self, name: &str) -> Option<u16> {
         self.bones
             .iter()
             .position(|bone| bone.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn slot_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn slot_index(&self, name: &str) -> Option<u16> {
         self.slots
             .iter()
             .position(|slot| slot.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn ik_constraint_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn ik_constraint_index(&self, name: &str) -> Option<u16> {
         self.ik_constraints
             .iter()
             .position(|c| c.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn transform_constraint_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn transform_constraint_index(&self, name: &str) -> Option<u16> {
         self.transform_constraints
             .iter()
             .position(|c| c.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn path_constraint_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn path_constraint_index(&self, name: &str) -> Option<u16> {
         self.path_constraints
             .iter()
             .position(|c| c.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn physics_constraint_index(&self, name: &str) -> Option<u16> {
+    pub(crate) fn physics_constraint_index(&self, name: &str) -> Option<u16> {
         self.physics_constraints
             .iter()
             .position(|c| c.name == name)
             .map(|idx| idx as u16)
     }
 
-    pub fn named_skin(&self, name: &str) -> Option<AssetId> {
+    pub(crate) fn named_skin(&self, name: &str) -> Option<AssetId> {
         self.named_skins
             .binary_search_by(|(k, _)| k.as_str().cmp(name))
             .ok()
             .map(|idx| self.named_skins[idx].1)
     }
 
-    pub fn named_clip(&self, name: &str) -> Option<AssetId> {
+    pub(crate) fn named_clip(&self, name: &str) -> Option<AssetId> {
         self.named_clips
             .binary_search_by(|(k, _)| k.as_str().cmp(name))
             .ok()
             .map(|idx| self.named_clips[idx].1)
     }
 
-    pub fn default_attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
+    pub(crate) fn default_attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
         self.default_skin.attachment(slot, name)
+    }
+
+    // --- Script-facing asset queries ----------------------------------------
+
+    pub fn bone_count(&self) -> u16 {
+        self.bones.len() as u16
+    }
+
+    pub fn slot_count(&self) -> u16 {
+        self.slots.len() as u16
+    }
+
+    pub fn get_bone_index(&self, name: &str) -> Option<BoneIndex> {
+        self.bone_index(name).map(|value| BoneIndex { value })
+    }
+
+    pub fn get_slot_index(&self, name: &str) -> Option<SlotIndex> {
+        self.slot_index(name).map(|value| SlotIndex { value })
+    }
+
+    pub fn get_ik_constraint_index(&self, name: &str) -> Option<IKConstraintIndex> {
+        self.ik_constraint_index(name).map(|value| IKConstraintIndex { value })
+    }
+
+    pub fn get_transform_constraint_index(&self, name: &str) -> Option<TransformConstraintIndex> {
+        self.transform_constraint_index(name)
+            .map(|value| TransformConstraintIndex { value })
+    }
+
+    pub fn get_path_constraint_index(&self, name: &str) -> Option<PathConstraintIndex> {
+        self.path_constraint_index(name)
+            .map(|value| PathConstraintIndex { value })
+    }
+
+    pub fn get_physics_constraint_index(&self, name: &str) -> Option<PhysicsConstraintIndex> {
+        self.physics_constraint_index(name)
+            .map(|value| PhysicsConstraintIndex { value })
+    }
+
+    pub fn get_clip(&self, name: &str) -> Option<AssetRef<AnimationClip2D>> {
+        self.named_clip(name).map(AssetRef::new)
+    }
+
+    pub fn get_skin(&self, name: &str) -> Option<AssetRef<Skin2D>> {
+        self.named_skin(name).map(AssetRef::new)
     }
 }
 

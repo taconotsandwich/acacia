@@ -831,7 +831,7 @@ impl Asset for AnimationClip2D {
 }
 
 impl AnimationClip2D {
-    pub fn from_stored(stored: StoredAnimationClip2D) -> Result<Self, AnimationClip2DValidationError> {
+    pub(crate) fn from_stored(stored: StoredAnimationClip2D) -> Result<Self, AnimationClip2DValidationError> {
         if stored.version != ANIMATION_CLIP_2D_FORMAT_VERSION {
             return Err(AnimationClip2DValidationError::UnsupportedVersion(stored.version));
         }
@@ -887,11 +887,11 @@ impl AnimationClip2D {
         })
     }
 
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
-    pub fn skeleton_id(&self) -> AssetId {
+    pub(crate) fn skeleton_id(&self) -> AssetId {
         self.skeleton
     }
 
@@ -899,11 +899,11 @@ impl AnimationClip2D {
         self.duration
     }
 
-    pub fn timelines(&self) -> &[Timeline2D] {
+    pub(crate) fn timelines(&self) -> &[Timeline2D] {
         &self.timelines
     }
 
-    pub fn tags(&self) -> &[AnimationTag] {
+    pub(crate) fn tags(&self) -> &[AnimationTag] {
         &self.tags
     }
 }

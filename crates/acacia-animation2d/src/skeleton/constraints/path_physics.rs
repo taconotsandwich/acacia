@@ -90,6 +90,29 @@ impl PhysicsConstraintState2D {
         self.prev_world_angle = None;
     }
 
+    pub fn translate(&mut self, delta: Vec2) {
+        if !delta.is_finite() {
+            return;
+        }
+        if let Some(prev) = &mut self.prev_world_origin {
+            *prev -= delta;
+        }
+    }
+
+    pub fn rotate(&mut self, origin: Vec2, radians: f32) {
+        if !origin.is_finite() || !radians.is_finite() {
+            return;
+        }
+        let (sin_a, cos_a) = (-radians).sin_cos();
+        if let Some(prev) = &mut self.prev_world_origin {
+            let rel = *prev - origin;
+            *prev = origin + Vec2::new(rel.x * cos_a - rel.y * sin_a, rel.x * sin_a + rel.y * cos_a);
+        }
+        if let Some(prev_angle) = &mut self.prev_world_angle {
+            *prev_angle -= radians;
+        }
+    }
+
     pub fn translation_offset(&self) -> Vec2 {
         Vec2::new(self.tx.offset, self.ty.offset)
     }

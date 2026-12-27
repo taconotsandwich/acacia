@@ -30,7 +30,8 @@ pub use curve::{
 pub use deform::DeformState2D;
 pub use entry::{
     MAX_MIX_TABLE_ENTRIES_2D, MAX_MIXING_FROM_PER_TRACK_2D, MAX_TRACK_QUEUE_2D, MAX_TRACKS_2D, QueuedTrackEntry2D,
-    TrackEntry2D, TrackMixBlend, TrackMixerError2D, TrackMixerSnapshot2D, TrackPlayOptions2D, TrackSlotSnapshot2D,
+    TrackEntry2D, TrackMixBlend, TrackMixerError2D, TrackMixerSnapshot2D, TrackPlayOptions, TrackPlayOptions2D,
+    TrackSlotSnapshot2D,
 };
 #[cfg(feature = "render")]
 pub use loader::AnimationClip2DLoader;

@@ -16,6 +16,7 @@
 pub mod animator;
 pub mod clip;
 pub mod engine;
+mod engine_skeletal;
 #[cfg(feature = "render")]
 pub mod inspection;
 #[cfg(feature = "render")]
@@ -77,7 +78,8 @@ pub use shaders::{
 pub use shaders::{SKELETON2D_LIT_SHADER_NAME, SKELETON2D_SHADER_NAME};
 #[cfg(feature = "render")]
 pub use skeletal_animator::{
-    ANIM_EVALUATE_2D_SET, Animator2D, AnimatorSnapshot2D, CHECKPOINT_DOMAIN_2D, animator_2d_evaluate_system,
+    ANIM_EVALUATE_2D_SET, Animator2D, Animator2DError, AnimatorSnapshot2D, CHECKPOINT_DOMAIN_2D,
+    animator_2d_evaluate_system,
 };
 #[cfg(feature = "render")]
 pub use sockets::{

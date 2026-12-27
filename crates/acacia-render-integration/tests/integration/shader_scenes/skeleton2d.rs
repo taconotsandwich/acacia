@@ -352,9 +352,12 @@ fn single_region_skeleton(
         }),
     });
     let stored = stored_skeleton_2d("single", bones, slots, entries);
-    let skel = Skeleton2D::from_stored(stored).unwrap();
+    let skel = acacia_animation2d::engine::skeleton_from_stored(stored).unwrap();
     let map = HashMap::from([(sprite_id, sprite.clone())]);
-    hydrate_sprites(skel.default_skin().entries(), &map);
+    hydrate_sprites(
+        acacia_animation2d::engine::skin_entries(acacia_animation2d::engine::skeleton_default_skin(&skel)),
+        &map,
+    );
     loaded_id(AssetId::new(), skel)
 }
 
@@ -405,10 +408,10 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         None,
     );
     let skel_entity = skel_app.world.spawn();
-    let mut anim = Animator2D::new(skel_handle.clone());
-    *anim.pose_mut() = SkeletonPose2D::new(&skel_handle.get().unwrap());
+    let mut anim = acacia_animation2d::engine::animator_2d_new(skel_handle.clone());
+    *acacia_animation2d::engine::animator_2d_pose_mut(&mut anim) = SkeletonPose2D::new(&skel_handle.get().unwrap());
     skel_app.world.add_component(skel_entity, anim);
-    skel_app.world.add_component(skel_entity, SkeletonRenderer::new());
+    skel_app.world.add_component(skel_entity, SkeletonRenderer::default());
     skel_app.world.add_component(
         skel_entity,
         acacia_ecs::Transform2D::identity()
@@ -479,10 +482,10 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             Some(10.0),
         );
         let e = app.world.spawn();
-        let mut a = Animator2D::new(clipped_skel.clone());
-        *a.pose_mut() = SkeletonPose2D::new(&clipped_skel.get().unwrap());
+        let mut a = acacia_animation2d::engine::animator_2d_new(clipped_skel.clone());
+        *acacia_animation2d::engine::animator_2d_pose_mut(&mut a) = SkeletonPose2D::new(&clipped_skel.get().unwrap());
         app.world.add_component(e, a);
-        app.world.add_component(e, SkeletonRenderer::new());
+        app.world.add_component(e, SkeletonRenderer::default());
         app.world.add_component(e, WorldTransform2D::default());
 
         let px = render_pixels(&mut app, &gpu, output);
@@ -542,10 +545,10 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             None,
         );
         let e_dark = app.world.spawn();
-        let mut a_dark = Animator2D::new(dark_skel.clone());
-        *a_dark.pose_mut() = SkeletonPose2D::new(&dark_skel.get().unwrap());
+        let mut a_dark = acacia_animation2d::engine::animator_2d_new(dark_skel.clone());
+        *acacia_animation2d::engine::animator_2d_pose_mut(&mut a_dark) = SkeletonPose2D::new(&dark_skel.get().unwrap());
         app.world.add_component(e_dark, a_dark);
-        app.world.add_component(e_dark, SkeletonRenderer::new());
+        app.world.add_component(e_dark, SkeletonRenderer::default());
         app.world.add_component(
             e_dark,
             acacia_ecs::Transform2D::identity()
@@ -573,11 +576,11 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             None,
         );
         let e_add = app.world.spawn();
-        let mut a_add = Animator2D::new(add_skel.clone());
-        *a_add.pose_mut() = SkeletonPose2D::new(&add_skel.get().unwrap());
+        let mut a_add = acacia_animation2d::engine::animator_2d_new(add_skel.clone());
+        *acacia_animation2d::engine::animator_2d_pose_mut(&mut a_add) = SkeletonPose2D::new(&add_skel.get().unwrap());
         app.world.add_component(e_add, a_add);
         app.world
-            .add_component(e_add, SkeletonRenderer::new().with_sort_order(SortOrder::new(2)));
+            .add_component(e_add, SkeletonRenderer::default().with_sort_order(SortOrder::new(2)));
         app.world.add_component(
             e_add,
             acacia_ecs::Transform2D::identity()
@@ -717,11 +720,11 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
         None,
     );
     let mid = app.world.spawn();
-    let mut anim = Animator2D::new(lit_skel.clone());
-    *anim.pose_mut() = SkeletonPose2D::new(&lit_skel.get().unwrap());
+    let mut anim = acacia_animation2d::engine::animator_2d_new(lit_skel.clone());
+    *acacia_animation2d::engine::animator_2d_pose_mut(&mut anim) = SkeletonPose2D::new(&lit_skel.get().unwrap());
     app.world.add_component(mid, anim);
     app.world
-        .add_component(mid, SkeletonRenderer::new().with_sort_order(SortOrder::new(0)));
+        .add_component(mid, SkeletonRenderer::default().with_sort_order(SortOrder::new(0)));
     app.world.add_component(mid, WorldTransform2D::default());
 
     // Sprite AFTER skeleton (SortOrder(5)) at world (+18, 0) -> screen (50, 32).
@@ -866,7 +869,7 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
     let stored_skel = stored_skeleton_2d("bench_hero", bones, slots, default_entries);
     let stored_skin = stored_skin_2d("armor", skel_id, skin_entries);
 
-    let skel = Skeleton2D::from_stored(stored_skel).unwrap();
+    let skel = acacia_animation2d::engine::skeleton_from_stored(stored_skel).unwrap();
     let counts = SkeletonCounts2D {
         bones: 2,
         slots: 30,
@@ -875,10 +878,13 @@ fn build_30_attachment_skeleton_and_skin(sprite_id: AssetId, sprite: &Sprite) ->
         path_constraints: 0,
         physics_constraints: 0,
     };
-    let skin = Skin2D::from_stored(&stored_skin, Some(counts)).unwrap();
+    let skin = acacia_animation2d::engine::skin_from_stored(&stored_skin, Some(counts)).unwrap();
     let map = HashMap::from([(sprite_id, sprite.clone())]);
-    hydrate_sprites(skel.default_skin().entries(), &map);
-    hydrate_sprites(skin.entries(), &map);
+    hydrate_sprites(
+        acacia_animation2d::engine::skin_entries(acacia_animation2d::engine::skeleton_default_skin(&skel)),
+        &map,
+    );
+    hydrate_sprites(acacia_animation2d::engine::skin_entries(&skin), &map);
     (loaded_id(skel_id, skel), loaded_id(skin_id, skin))
 }
 
@@ -931,14 +937,14 @@ fn skeleton_gpu_buffers_and_texture_scans_reuse_steady_state_and_cull_offscreen(
 
     for i in 0..10u32 {
         let e = world.spawn();
-        let mut anim = Animator2D::new(skel_handle.clone());
-        anim.set_skin(skin_handle.clone());
+        let mut anim = acacia_animation2d::engine::animator_2d_new(skel_handle.clone());
+        acacia_animation2d::engine::animator_2d_set_skin(&mut anim, skin_handle.clone());
         let mut pose = SkeletonPose2D::new(&skel_arc);
         pose.refresh_skin_activity(&skel_arc, Some(&skin_arc), None);
         pose.evaluate_world_transforms(&skel_arc);
-        *anim.pose_mut() = pose;
+        *acacia_animation2d::engine::animator_2d_pose_mut(&mut anim) = pose;
         world.add_component(e, anim);
-        world.add_component(e, SkeletonRenderer::new());
+        world.add_component(e, SkeletonRenderer::default());
         world.add_component(
             e,
             acacia_ecs::Transform2D::identity()

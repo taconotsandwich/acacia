@@ -47,8 +47,37 @@ pub enum SlotBlendMode {
     Screen = 3,
 }
 
+/// A slot of a 2D skeleton, by its position in the skeleton's slot list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct SlotIndex {
+    pub value: u16,
+}
+
+/// An IK constraint of a 2D skeleton, by its position in the skeleton's IK list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct IKConstraintIndex {
+    pub value: u16,
+}
+
+/// A transform constraint of a 2D skeleton, by its position in the skeleton's transform constraint list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct TransformConstraintIndex {
+    pub value: u16,
+}
+
+/// A path constraint of a 2D skeleton, by its position in the skeleton's path constraint list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PathConstraintIndex {
+    pub value: u16,
+}
+
+/// A physics constraint of a 2D skeleton, by its position in the skeleton's physics constraint list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct PhysicsConstraintIndex {
+    pub value: u16,
+}
+
 /// Local 2D bone pose extending [`NodePose2D`] with X/Y shear angles in radians.
-#[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BonePose2D {
@@ -72,7 +101,7 @@ impl BonePose2D {
         Self { trs, shear }
     }
 
-    pub fn is_finite(self) -> bool {
+    pub(crate) fn is_finite(self) -> bool {
         self.trs.position.is_finite()
             && self.trs.rotation.is_finite()
             && self.trs.scale.is_finite()
@@ -82,7 +111,7 @@ impl BonePose2D {
     /// Converts this local bone pose into a 2x3 affine matrix, delegating to
     /// [`NodePose2D::to_affine`] when unsheared and applying X/Y shear angles
     /// in radians when sheared.
-    pub fn to_affine(self) -> Affine2 {
+    pub(crate) fn to_affine(self) -> Affine2 {
         if self.shear == Vec2::ZERO {
             return self.trs.to_affine();
         }

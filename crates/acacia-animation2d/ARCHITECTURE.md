@@ -31,21 +31,22 @@ Package: `acacia-animation2d`. Zone: runtime.
 | `clip`, `loader` | `SpriteAnimationClip`, `StoredSpriteAnimationClip` (built without `render`), `SpriteAnimationClipLoader` |
 | `animator` | `SpriteAnimator`, `SpritePlayOptions`, `SpriteReplacement`, `SpritePlayError`, `SpriteAnimatorFinishedEvent`, `sprite_animator_tick_system` |
 | `plugin`, `node_descriptors` | `AnimationPlugin2D`, `register_animation_2d_loaders`, effective-sprite contributor (`SPRITE_ANIMATOR_OVERRIDE_ID`), `.node` descriptor registrations |
-| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D`, timelines, `DeformState2D`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
-| `skeletal_animator` | `Animator2D`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), `PlaybackTable` track lifecycle, `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore |
+| `skeleton`, `tracks` | `Skeleton2D`, `Skin2D`, `CustomSkin2D`, `CustomSkinTable2D`, `BonePose2D`, typed slot/constraint indices, `SkeletonPose2D`, 6 attachment kinds, IK/transform/path/physics solvers, `SkeletonClipper2D`; `AnimationClip2D`, timelines, `DeformState2D`, `TrackPlayOptions`, `TrackMixer2D`, `.acaciadata` codecs/loaders |
+| `skeletal_animator` | `Animator2D`, `Animator2DError`, `ANIM_EVALUATE_2D_SET` (`Frame`/`Fixed`), `PlaybackTable` track lifecycle, persistent slot/bone/constraint overrides (`overrides`), `AnimationTagEvent` dispatch, `CHECKPOINT_DOMAIN_2D` capture/restore, and (`native-scripts`) `CallAccess`/`ScriptCtx` world calls (`script_world`) |
 | `renderer`, `shaders` | `SkeletonRenderer`, `SkeletonRenderPlugin2D` (`SKELETON2D_DRAW_CONTRIBUTOR`), 4-mode `SlotBlendMode` + `LIT` MRT pipelines, `SkeletonShadowCaster`; `skeleton2d.wgsl` variant sets |
 | `sockets`, `transform_target`, `physics_sync` | `SocketAttachment2D` (`WorldPlacedComponents` + child propagation), `TransformAnimationTarget2D` (nearest ancestor `Animator2D`), `SkeletonCollider` (`BoundingBox` -> `Collider2D`), `RagdollMapping2D` (`Kinematic`/`Dynamic` fixed-step coupling) |
-| `inspection`, `engine`, `script` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview`; engine-internal `clip_handle` and checked writes; opt-in `script` re-exports |
+| `inspection`, `engine`, `script` | `SpriteInspectionProvider`, `SpriteAnimationInspectionRecorder`, `SpriteAnimationPreview`; engine-internal asset/handle wrappers and `check_*`/`apply_*` writes (`engine`, `engine_skeletal`); opt-in `script` re-exports |
 
 ## Key types
 
 - `SpriteAnimationClip` and `SpriteAnimator`: flipbook frame handles,
   `frame_offsets`, repeat/direction, playhead, speed, clock and `PlaybackTable`.
-- `Skeleton2D`, `Skin2D`, `CustomSkinTable2D`, `SkeletonPose2D`,
-  `SkeletonClipper2D`, `AnimationClip2D`, `DeformState2D`, `TrackMixer2D` and
-  `Animator2D`: 2D skeletal rig, skin/custom-skin tables, constraints, FFD
-  deformation, multi-track `TrackMixBlend` mixing, `BoneMask`, `PlaybackTable`
-  and `CHECKPOINT_DOMAIN_2D` snapshots.
+- `Skeleton2D`, `Skin2D`, `CustomSkin2D`, `CustomSkinTable2D`, `BonePose2D`,
+  `SkeletonPose2D`, `SkeletonClipper2D`, `AnimationClip2D`, `DeformState2D`,
+  `TrackPlayOptions`, `TrackMixer2D` and `Animator2D`: 2D skeletal rig,
+  host-vtable composite skins, constraints, FFD deformation, multi-track
+  `TrackMixBlend` mixing, persistent overrides, `BoneMask`, `PlaybackTable` and
+  `CHECKPOINT_DOMAIN_2D` snapshots.
 - `SkeletonRenderer`, `SkeletonRenderPlugin2D` and `SkeletonShadowCaster`:
   two-color tinting, `Fill`/`TextureRef`/tint overrides, `separator_slots`
   `SortOrder` splitting, `SkeletonClipper2D` batching, and 2D shadow hulls.

@@ -1,6 +1,9 @@
 //! Immutable `Skin2D` tables and generational [`acacia_core::SlotTable`]-backed
 //! runtime mix-and-match `CustomSkinData2D`.
 
+use std::fmt;
+use std::sync::{Arc, Mutex, Weak};
+
 use acacia_core::{Asset, AssetId, Resource, SlotTable};
 use acacia_loader::Handle;
 use acacia_render2d::sprite_asset::Sprite;
@@ -71,7 +74,7 @@ impl Asset for Skin2D {
 }
 
 impl Skin2D {
-    pub fn from_stored(
+    pub(crate) fn from_stored(
         stored: &StoredSkin2D,
         counts: Option<SkeletonCounts2D>,
     ) -> Result<Self, SkeletonValidationError> {
@@ -160,43 +163,43 @@ impl Skin2D {
         })
     }
 
-    pub fn name(&self) -> &str {
+    pub(crate) fn name(&self) -> &str {
         &self.name
     }
 
-    pub fn skeleton_id(&self) -> AssetId {
+    pub(crate) fn skeleton_id(&self) -> AssetId {
         self.skeleton
     }
 
-    pub fn bones(&self) -> &[u16] {
+    pub(crate) fn bones(&self) -> &[u16] {
         &self.bones
     }
 
-    pub fn ik_constraints(&self) -> &[u16] {
+    pub(crate) fn ik_constraints(&self) -> &[u16] {
         &self.ik_constraints
     }
 
-    pub fn transform_constraints(&self) -> &[u16] {
+    pub(crate) fn transform_constraints(&self) -> &[u16] {
         &self.transform_constraints
     }
 
-    pub fn path_constraints(&self) -> &[u16] {
+    pub(crate) fn path_constraints(&self) -> &[u16] {
         &self.path_constraints
     }
 
-    pub fn physics_constraints(&self) -> &[u16] {
+    pub(crate) fn physics_constraints(&self) -> &[u16] {
         &self.physics_constraints
     }
 
-    pub fn entries(&self) -> &[ResolvedSkinEntry2D] {
+    pub(crate) fn entries(&self) -> &[ResolvedSkinEntry2D] {
         &self.entries
     }
 
-    pub fn sprite_dependencies(&self) -> &[AssetId] {
+    pub(crate) fn sprite_dependencies(&self) -> &[AssetId] {
         &self.sprite_dependencies
     }
 
-    pub fn attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
+    pub(crate) fn attachment(&self, slot: u16, name: &str) -> Option<&ResolvedAttachment2D> {
         self.entries
             .binary_search_by(|entry| {
                 entry
@@ -226,48 +229,412 @@ impl CustomSkinHandle2D {
     pub const fn is_valid(self) -> bool {
         self.generation != 0
     }
+
+    pub const fn to_raw(self) -> u64 {
+        ((self.generation as u64) << 32) | (self.index as u64)
+    }
+
+    pub const fn from_raw(raw: u64) -> Self {
+        Self {
+            index: raw as u32,
+            generation: (raw >> 32) as u32,
+        }
+    }
+}
+
+/// Refcounted binding token held by every [`crate::Animator2D`] and checkpoint
+/// snapshot bound to a runtime [`super::CustomSkin2D`].
+///
+/// While at least one [`Arc<CustomSkinPin2D>`] exists, a managed GC finalizer
+/// (`release_finalized`) marks the slot ownerless without removing its data;
+/// dropping the last pin then frees the slot automatically. An explicit
+/// `Dispose()` / Rust `Drop` (`release`) removes the slot immediately.
+#[derive(Debug)]
+pub struct CustomSkinPin2D {
+    store: Weak<dyn CustomSkinStore2D>,
+    handle: CustomSkinHandle2D,
+}
+
+impl Drop for CustomSkinPin2D {
+    fn drop(&mut self) {
+        if let Some(store) = self.store.upgrade() {
+            store.on_last_pin_dropped(self.handle);
+        }
+    }
+}
+
+/// Process-unique FFI owner entry holding a weak store handle and a
+/// [`CustomSkinHandle2D`] without pinning the world or triggering `Drop` on
+/// clone.
+#[derive(Debug, Clone)]
+pub struct CustomSkinOwnerRef2D {
+    store: Weak<dyn CustomSkinStore2D>,
+    handle: CustomSkinHandle2D,
+}
+
+impl CustomSkinOwnerRef2D {
+    pub fn is_world_alive(&self) -> bool {
+        self.store.strong_count() > 0
+    }
+
+    pub fn belongs_to_table(&self, table: &CustomSkinTable2D) -> bool {
+        Weak::ptr_eq(&self.store, &table.weak_store())
+    }
+
+    pub fn handle(&self) -> CustomSkinHandle2D {
+        self.handle
+    }
+
+    pub fn add_skin(&self, skin: &Skin2D) -> Result<(), super::CustomSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+        store.add_skin(self.handle, skin).map_err(Into::into)
+    }
+
+    pub fn copy_slot_entry(
+        &self,
+        slot: u16,
+        entry_name: &str,
+        source_skin: &Skin2D,
+    ) -> Result<(), super::CustomSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+        store
+            .copy_slot_entry(self.handle, slot, entry_name, source_skin)
+            .map_err(Into::into)
+    }
+
+    pub fn remove_slot_entry(&self, slot: u16, entry_name: &str) -> Result<bool, super::CustomSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+        store
+            .remove_slot_entry(self.handle, slot, entry_name)
+            .map_err(Into::into)
+    }
+
+    pub fn clear(&self) -> Result<(), super::CustomSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+        store.clear(self.handle).map_err(Into::into)
+    }
+
+    pub fn pin_binding(&self) -> Result<(CustomSkinHandle2D, Arc<CustomSkinPin2D>), super::CustomSkin2DError> {
+        let store = self.store.upgrade().ok_or(super::CustomSkin2DError::WorldDropped)?;
+        let pin = store.pin_binding(&self.store, self.handle)?;
+        Ok((self.handle, pin))
+    }
+
+    pub fn release_explicit(&self) {
+        if self.handle.is_valid()
+            && let Some(store) = self.store.upgrade()
+        {
+            let _ = store.release(self.handle);
+        }
+    }
+
+    pub fn release_finalized(&self) {
+        if self.handle.is_valid()
+            && let Some(store) = self.store.upgrade()
+        {
+            store.release_finalized(self.handle);
+        }
+    }
+}
+
+/// Host-side vtable backing [`CustomSkinTable2D`] and owned [`super::CustomSkin2D`]
+/// handles so plugin dylibs never mutate or drop host-allocated `Handle<Sprite>`
+/// entries across image boundaries.
+pub(crate) trait CustomSkinStore2D: Send + Sync + fmt::Debug {
+    fn len(&self) -> usize;
+    fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D>;
+    fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>>;
+    fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), CustomSkinStoreError>;
+    fn copy_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot: u16,
+        entry_name: &str,
+        source_skin: &Skin2D,
+    ) -> Result<(), CustomSkinStoreError>;
+    fn remove_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot: u16,
+        entry_name: &str,
+    ) -> Result<bool, CustomSkinStoreError>;
+    fn clear(&self, handle: CustomSkinHandle2D) -> Result<(), CustomSkinStoreError>;
+    fn pin_binding(
+        &self,
+        self_weak: &Weak<dyn CustomSkinStore2D>,
+        handle: CustomSkinHandle2D,
+    ) -> Result<Arc<CustomSkinPin2D>, CustomSkinStoreError>;
+    fn release(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D>;
+    fn release_finalized(&self, handle: CustomSkinHandle2D);
+    fn on_last_pin_dropped(&self, handle: CustomSkinHandle2D);
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CustomSkinStoreError {
+    SkinNotFound,
+    SkeletonMismatch,
+    SlotEntryNotFound,
+    CapacityExceeded,
+}
+
+#[derive(Debug)]
+struct CustomSkinSlot2D {
+    data: Arc<CustomSkinData2D>,
+    binding_pin: Weak<CustomSkinPin2D>,
+    owner_alive: bool,
+}
+
+#[derive(Debug, Default)]
+struct HostCustomSkinStore2D {
+    slots: Mutex<SlotTable<CustomSkinSlot2D>>,
+}
+
+impl CustomSkinStore2D for HostCustomSkinStore2D {
+    fn len(&self) -> usize {
+        self.slots.lock().unwrap_or_else(|p| p.into_inner()).len()
+    }
+
+    fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D> {
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let (index, generation) = slots.insert(CustomSkinSlot2D {
+            data: Arc::new(skin),
+            binding_pin: Weak::new(),
+            owner_alive: true,
+        })?;
+        Some(CustomSkinHandle2D { index, generation })
+    }
+
+    fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>> {
+        if !handle.is_valid() {
+            return None;
+        }
+        let slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        slots
+            .get(handle.index, handle.generation)
+            .ok()
+            .map(|slot| Arc::clone(&slot.data))
+    }
+
+    fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), CustomSkinStoreError> {
+        if !handle.is_valid() {
+            return Err(CustomSkinStoreError::SkinNotFound);
+        }
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let slot = slots
+            .get_mut(handle.index, handle.generation)
+            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+        Arc::make_mut(&mut slot.data).add_skin(skin).map_err(|err| match err {
+            SkeletonValidationError::SkinSkeletonMismatch => CustomSkinStoreError::SkeletonMismatch,
+            _ => CustomSkinStoreError::CapacityExceeded,
+        })
+    }
+
+    fn copy_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot_idx: u16,
+        entry_name: &str,
+        source_skin: &Skin2D,
+    ) -> Result<(), CustomSkinStoreError> {
+        if !handle.is_valid() {
+            return Err(CustomSkinStoreError::SkinNotFound);
+        }
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let slot = slots
+            .get_mut(handle.index, handle.generation)
+            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+        match Arc::make_mut(&mut slot.data).copy_slot_entry(slot_idx, entry_name, source_skin) {
+            Ok(true) => Ok(()),
+            Ok(false) => Err(CustomSkinStoreError::SlotEntryNotFound),
+            Err(SkeletonValidationError::SkinSkeletonMismatch) => Err(CustomSkinStoreError::SkeletonMismatch),
+            Err(_) => Err(CustomSkinStoreError::CapacityExceeded),
+        }
+    }
+
+    fn remove_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot_idx: u16,
+        entry_name: &str,
+    ) -> Result<bool, CustomSkinStoreError> {
+        if !handle.is_valid() {
+            return Err(CustomSkinStoreError::SkinNotFound);
+        }
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let slot = slots
+            .get_mut(handle.index, handle.generation)
+            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+        Ok(Arc::make_mut(&mut slot.data).remove_slot_entry(slot_idx, entry_name))
+    }
+
+    fn clear(&self, handle: CustomSkinHandle2D) -> Result<(), CustomSkinStoreError> {
+        if !handle.is_valid() {
+            return Err(CustomSkinStoreError::SkinNotFound);
+        }
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let slot = slots
+            .get_mut(handle.index, handle.generation)
+            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+        Arc::make_mut(&mut slot.data).clear();
+        Ok(())
+    }
+
+    fn pin_binding(
+        &self,
+        self_weak: &Weak<dyn CustomSkinStore2D>,
+        handle: CustomSkinHandle2D,
+    ) -> Result<Arc<CustomSkinPin2D>, CustomSkinStoreError> {
+        if !handle.is_valid() {
+            return Err(CustomSkinStoreError::SkinNotFound);
+        }
+        let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+        let slot = slots
+            .get_mut(handle.index, handle.generation)
+            .map_err(|_| CustomSkinStoreError::SkinNotFound)?;
+        if let Some(pin) = slot.binding_pin.upgrade() {
+            return Ok(pin);
+        }
+        let pin = Arc::new(CustomSkinPin2D {
+            store: Weak::clone(self_weak),
+            handle,
+        });
+        slot.binding_pin = Arc::downgrade(&pin);
+        Ok(pin)
+    }
+
+    fn release(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D> {
+        if !handle.is_valid() {
+            return None;
+        }
+        let removed = {
+            let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+            slots.remove(handle.index, handle.generation).ok()
+        };
+        removed.map(|slot| Arc::unwrap_or_clone(slot.data))
+    }
+
+    fn release_finalized(&self, handle: CustomSkinHandle2D) {
+        if !handle.is_valid() {
+            return;
+        }
+        let removed = {
+            let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+            let Ok(slot) = slots.get_mut(handle.index, handle.generation) else {
+                return;
+            };
+            slot.owner_alive = false;
+            if slot.binding_pin.strong_count() == 0 {
+                slots.remove(handle.index, handle.generation).ok()
+            } else {
+                None
+            }
+        };
+        drop(removed);
+    }
+
+    fn on_last_pin_dropped(&self, handle: CustomSkinHandle2D) {
+        if !handle.is_valid() {
+            return;
+        }
+        let removed = {
+            let mut slots = self.slots.lock().unwrap_or_else(|p| p.into_inner());
+            let should_remove = slots
+                .get(handle.index, handle.generation)
+                .is_ok_and(|slot| !slot.owner_alive && slot.binding_pin.strong_count() == 0);
+            if should_remove {
+                slots.remove(handle.index, handle.generation).ok()
+            } else {
+                None
+            }
+        };
+        drop(removed);
+    }
 }
 
 /// World/session storage of runtime [`CustomSkinData2D`] instances backed by
-/// [`acacia_core::SlotTable`] so stale or double-released handles never alias.
-#[derive(Debug, Default)]
+/// [`acacia_core::SlotTable`] behind a host-owned trait object so stale or
+/// double-released handles never alias and plugin dylibs drop safely.
+#[derive(Debug)]
 pub struct CustomSkinTable2D {
-    slots: SlotTable<CustomSkinData2D>,
+    store: Arc<dyn CustomSkinStore2D>,
+}
+
+impl Default for CustomSkinTable2D {
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 impl Resource for CustomSkinTable2D {}
 
 impl CustomSkinTable2D {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
-            slots: SlotTable::new(),
+            store: Arc::new(HostCustomSkinStore2D::default()),
         }
     }
 
-    pub fn insert(&mut self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D> {
-        let (index, generation) = self.slots.insert(skin)?;
-        Some(CustomSkinHandle2D { index, generation })
+    pub fn len(&self) -> usize {
+        self.store.len()
     }
 
-    pub fn get(&self, handle: CustomSkinHandle2D) -> Option<&CustomSkinData2D> {
-        if !handle.is_valid() {
-            return None;
-        }
-        self.slots.get(handle.index, handle.generation).ok()
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
     }
 
-    pub fn get_mut(&mut self, handle: CustomSkinHandle2D) -> Option<&mut CustomSkinData2D> {
-        if !handle.is_valid() {
-            return None;
-        }
-        self.slots.get_mut(handle.index, handle.generation).ok()
+    pub(crate) fn weak_store(&self) -> Weak<dyn CustomSkinStore2D> {
+        Arc::downgrade(&self.store)
     }
 
-    pub fn remove(&mut self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D> {
-        if !handle.is_valid() {
-            return None;
-        }
-        self.slots.remove(handle.index, handle.generation).ok()
+    pub fn create_owner(&self, skeleton_id: AssetId) -> Option<CustomSkinOwnerRef2D> {
+        let handle = self.insert(CustomSkinData2D::new(skeleton_id))?;
+        Some(CustomSkinOwnerRef2D {
+            store: self.weak_store(),
+            handle,
+        })
+    }
+
+    pub fn insert(&self, skin: CustomSkinData2D) -> Option<CustomSkinHandle2D> {
+        self.store.insert(skin)
+    }
+
+    pub fn get(&self, handle: CustomSkinHandle2D) -> Option<Arc<CustomSkinData2D>> {
+        self.store.get(handle)
+    }
+
+    pub fn add_skin(&self, handle: CustomSkinHandle2D, skin: &Skin2D) -> Result<(), super::CustomSkin2DError> {
+        self.store.add_skin(handle, skin).map_err(Into::into)
+    }
+
+    pub fn copy_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot: u16,
+        entry_name: &str,
+        source_skin: &Skin2D,
+    ) -> Result<(), super::CustomSkin2DError> {
+        self.store
+            .copy_slot_entry(handle, slot, entry_name, source_skin)
+            .map_err(Into::into)
+    }
+
+    pub fn remove_slot_entry(
+        &self,
+        handle: CustomSkinHandle2D,
+        slot: u16,
+        entry_name: &str,
+    ) -> Result<bool, super::CustomSkin2DError> {
+        self.store
+            .remove_slot_entry(handle, slot, entry_name)
+            .map_err(Into::into)
+    }
+
+    pub fn clear_skin(&self, handle: CustomSkinHandle2D) -> Result<(), super::CustomSkin2DError> {
+        self.store.clear(handle).map_err(Into::into)
+    }
+
+    pub fn remove(&self, handle: CustomSkinHandle2D) -> Option<CustomSkinData2D> {
+        self.store.release(handle)
     }
 }
 

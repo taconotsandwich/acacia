@@ -4,15 +4,18 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_animation_core::{AnimationFade, AnimationUpdateMode, LoopMode};
+use acacia_animation_core::{AnimationFade, AnimationTag, AnimationUpdateMode, LoopMode};
 use acacia_core::playback::{
     PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop, PlaybackTable,
 };
 use acacia_core::{AssetId, ClockId};
 use acacia_ecs::Component;
 use acacia_loader::Handle;
+use glam::Vec2;
 
-use crate::skeleton::{CustomSkinHandle2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D};
+use crate::skeleton::{
+    BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+};
 use crate::tracks::{
     AnimationClip2D, DeformState2D, TrackEntry2D, TrackMixer2D, TrackMixerError2D, TrackPlayOptions2D,
     TrackTagNotification2D,
@@ -113,6 +116,8 @@ pub struct Animator2D {
     pub(crate) constraint_state: SkeletonConstraintState2D,
     #[node_component(skip, default = CustomSkinHandle2D::default())]
     pub(crate) custom_skin: CustomSkinHandle2D,
+    #[node_component(skip, default = None)]
+    pub(crate) custom_skin_binding: Option<Arc<CustomSkinPin2D>>,
     #[node_component(skip, default = PlaybackTable::new())]
     pub(crate) playbacks: PlaybackTable,
     #[node_component(skip, default = Vec::new())]
@@ -141,7 +146,74 @@ pub struct Animator2D {
     pub(crate) bound_custom_skin_rev: u64,
     #[node_component(skip, default = 0)]
     pub(crate) restore_revision: u64,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) slot_attachment_overrides: BTreeMap<u16, Option<String>>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) bone_local_overrides: BTreeMap<u16, (BonePose2D, f32)>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) ik_overrides_persistent: BTreeMap<u16, (f32, f32, i8)>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) transform_overrides_persistent: BTreeMap<u16, (f32, Vec2, Vec2, f32)>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) path_position_overrides_persistent: BTreeMap<u16, (f32, f32)>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) path_mix_overrides_persistent: BTreeMap<u16, (f32, Vec2)>,
+    #[node_component(skip, default = BTreeMap::new())]
+    pub(crate) physics_overrides_persistent: BTreeMap<u16, f32>,
 }
+
+/// Error returned when a script call on [`Animator2D`] cannot be performed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Animator2DError {
+    /// The node is dead or carries no [`Animator2D`].
+    MissingAnimator,
+    /// The asset reference is empty.
+    EmptyAsset,
+    /// The asset table could not resolve the asset id under the expected type.
+    UnresolvedAsset,
+    /// Track index exceeds [`crate::tracks::MAX_TRACKS_2D`].
+    TrackOutOfBounds,
+    /// The requested track has no active entry.
+    TrackNotActive,
+    /// The predecessor playback handle is not active or queued on any track.
+    PredecessorNotFound,
+    /// The track follow-on queue is at capacity.
+    QueueFull,
+    /// The directed mix transition table is at capacity.
+    MixTableFull,
+    /// A bone, slot, or constraint index is out of valid bounds.
+    IndexOutOfRange,
+    /// Fade duration or curve parameters are invalid.
+    InvalidFade,
+    /// Playback speed is not finite or is negative.
+    InvalidSpeed,
+    /// Blend alpha or mix weight is outside `0.0..=1.0` or not finite.
+    InvalidAlpha,
+    /// A numeric parameter (delay, seek time, vector, softness, or bend) is invalid.
+    InvalidParameter,
+}
+
+impl core::fmt::Display for Animator2DError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str(match self {
+            Self::MissingAnimator => "the node has no Animator2D",
+            Self::EmptyAsset => "the animation asset reference is empty",
+            Self::UnresolvedAsset => "the animation asset could not be resolved",
+            Self::TrackOutOfBounds => "track index exceeds maximum track count",
+            Self::TrackNotActive => "track has no active entry",
+            Self::PredecessorNotFound => "predecessor playback handle is not active or queued",
+            Self::QueueFull => "track follow-on queue is full",
+            Self::MixTableFull => "mix transition table is full",
+            Self::IndexOutOfRange => "bone, slot, or constraint index is out of bounds",
+            Self::InvalidFade => "animation fade duration or curve is invalid",
+            Self::InvalidSpeed => "animation speed must be finite and not negative",
+            Self::InvalidAlpha => "blend weight must be finite in 0.0..=1.0",
+            Self::InvalidParameter => "invalid animation parameter",
+        })
+    }
+}
+
+impl core::error::Error for Animator2DError {}
 
 impl Default for Animator2D {
     fn default() -> Self {
@@ -153,7 +225,7 @@ impl Animator2D {
     /// Creates an [`Animator2D`] bound to `skeleton` with `LoopMode::Loop`,
     /// `auto_play = true`, `speed = 1.0`, `AnimationUpdateMode::Frame`, and
     /// `ClockId::GAME`.
-    pub fn new(skeleton: Handle<Skeleton2D>) -> Self {
+    pub(crate) fn new(skeleton: Handle<Skeleton2D>) -> Self {
         Self {
             skeleton,
             skin: Handle::new(AssetId::NIL),
@@ -170,6 +242,7 @@ impl Animator2D {
             deform_state: DeformState2D::new(),
             constraint_state: SkeletonConstraintState2D::empty(),
             custom_skin: CustomSkinHandle2D::INVALID,
+            custom_skin_binding: None,
             playbacks: PlaybackTable::new(),
             pending_tags: Vec::new(),
             clip_handles: BTreeMap::new(),
@@ -184,45 +257,56 @@ impl Animator2D {
             bound_custom_skin: CustomSkinHandle2D::INVALID,
             bound_custom_skin_rev: 0,
             restore_revision: 0,
+            slot_attachment_overrides: BTreeMap::new(),
+            bone_local_overrides: BTreeMap::new(),
+            ik_overrides_persistent: BTreeMap::new(),
+            transform_overrides_persistent: BTreeMap::new(),
+            path_position_overrides_persistent: BTreeMap::new(),
+            path_mix_overrides_persistent: BTreeMap::new(),
+            physics_overrides_persistent: BTreeMap::new(),
         }
     }
 
-    pub fn skeleton(&self) -> &Handle<Skeleton2D> {
+    pub(crate) fn skeleton(&self) -> &Handle<Skeleton2D> {
         &self.skeleton
     }
 
     /// Binds a different [`Skeleton2D`] handle, terminating any running owned
     /// playbacks on the old skeleton as [`PlaybackResult::TargetLost`] and
     /// resetting runtime pose/constraint buffers.
-    pub fn set_skeleton(&mut self, skeleton: Handle<Skeleton2D>) {
+    pub(crate) fn set_skeleton_handle(&mut self, skeleton: Handle<Skeleton2D>) {
         if self.skeleton.id() != skeleton.id() {
-            for track in 0..self.mixer.track_count() {
-                let exited = self.mixer.clear_track_with_result(track, PlaybackResult::TargetLost);
-                self.pending_tags.extend(exited);
-            }
-            self.mixer.drain_playback_outcomes(&mut self.playbacks);
-            self.clip_handles.clear();
-            self.referenced_clips_scratch.clear();
-            self.loaded_clips_scratch.clear();
-            self.failed_clips_scratch.clear();
-            self.pose = SkeletonPose2D::empty();
-            self.deform_state.reset();
-            self.constraint_state = SkeletonConstraintState2D::empty();
-            self.bound_skeleton_ptr = 0;
-            self.bound_skin_ptr = 0;
-            self.bound_custom_skin_rev = 0;
-            self.resolved_clip_refs = 0;
-            self.initial_clip_started = false;
-            self.pose_dirty = true;
+            self.reset_for_skeleton_change();
         }
         self.skeleton = skeleton;
     }
 
-    pub fn skin(&self) -> &Handle<Skin2D> {
+    pub(crate) fn reset_for_skeleton_change(&mut self) {
+        for track in 0..self.mixer.track_count() {
+            let exited = self.mixer.clear_track_with_result(track, PlaybackResult::TargetLost);
+            self.pending_tags.extend(exited);
+        }
+        self.mixer.drain_playback_outcomes(&mut self.playbacks);
+        self.clip_handles.clear();
+        self.referenced_clips_scratch.clear();
+        self.loaded_clips_scratch.clear();
+        self.failed_clips_scratch.clear();
+        self.pose = SkeletonPose2D::empty();
+        self.deform_state.reset();
+        self.constraint_state = SkeletonConstraintState2D::empty();
+        self.bound_skeleton_ptr = 0;
+        self.bound_skin_ptr = 0;
+        self.bound_custom_skin_rev = 0;
+        self.resolved_clip_refs = 0;
+        self.initial_clip_started = false;
+        self.pose_dirty = true;
+    }
+
+    pub(crate) fn skin(&self) -> &Handle<Skin2D> {
         &self.skin
     }
 
-    pub fn set_skin(&mut self, skin: Handle<Skin2D>) {
+    pub(crate) fn set_skin_handle(&mut self, skin: Handle<Skin2D>) {
         if self.skin.id() != skin.id() {
             self.bound_skin_ptr = 0;
             self.pose_dirty = true;
@@ -230,22 +314,31 @@ impl Animator2D {
         self.skin = skin;
     }
 
-    pub fn custom_skin(&self) -> CustomSkinHandle2D {
+    pub(crate) fn custom_skin(&self) -> CustomSkinHandle2D {
         self.custom_skin
     }
 
-    pub fn set_custom_skin(&mut self, custom_skin: CustomSkinHandle2D) {
+    pub(crate) fn set_custom_skin_handle(&mut self, custom_skin: CustomSkinHandle2D) {
+        self.set_custom_skin_binding(custom_skin, None);
+    }
+
+    pub(crate) fn set_custom_skin_binding(
+        &mut self,
+        custom_skin: CustomSkinHandle2D,
+        binding: Option<Arc<CustomSkinPin2D>>,
+    ) {
         if self.custom_skin != custom_skin {
             self.custom_skin = custom_skin;
             self.pose_dirty = true;
         }
+        self.custom_skin_binding = binding;
     }
 
-    pub fn clip(&self) -> &Handle<AnimationClip2D> {
+    pub(crate) fn clip(&self) -> &Handle<AnimationClip2D> {
         &self.clip
     }
 
-    pub fn set_clip(&mut self, clip: Handle<AnimationClip2D>) {
+    pub(crate) fn set_clip_handle(&mut self, clip: Handle<AnimationClip2D>) {
         if self.clip.id() != clip.id() {
             self.initial_clip_started = false;
             self.pose_dirty = true;
@@ -253,11 +346,11 @@ impl Animator2D {
         self.clip = clip;
     }
 
-    pub fn loop_mode(&self) -> LoopMode {
+    pub(crate) fn loop_mode(&self) -> LoopMode {
         self.loop_mode
     }
 
-    pub fn set_loop_mode(&mut self, loop_mode: LoopMode) {
+    pub(crate) fn set_loop_mode(&mut self, loop_mode: LoopMode) {
         self.loop_mode = loop_mode;
     }
 
@@ -274,6 +367,12 @@ impl Animator2D {
         }
     }
 
+    #[must_use]
+    pub fn with_auto_play(mut self, auto_play: bool) -> Self {
+        self.set_auto_play(auto_play);
+        self
+    }
+
     pub fn speed(&self) -> f32 {
         self.speed
     }
@@ -287,12 +386,24 @@ impl Animator2D {
         }
     }
 
+    #[must_use]
+    pub fn with_speed(mut self, speed: f32) -> Self {
+        self.set_speed(speed);
+        self
+    }
+
     pub fn update_mode(&self) -> AnimationUpdateMode {
         self.update_mode
     }
 
     pub fn set_update_mode(&mut self, mode: AnimationUpdateMode) {
         self.update_mode = mode;
+    }
+
+    #[must_use]
+    pub fn with_update_mode(mut self, mode: AnimationUpdateMode) -> Self {
+        self.set_update_mode(mode);
+        self
     }
 
     pub fn clock(&self) -> &str {
@@ -305,11 +416,17 @@ impl Animator2D {
         }
     }
 
-    pub fn clock_id(&self) -> ClockId {
+    #[must_use]
+    pub fn with_clock(mut self, clock: &str) -> Self {
+        self.set_clock(clock);
+        self
+    }
+
+    pub(crate) fn clock_id(&self) -> ClockId {
         self.clock
     }
 
-    pub fn set_clock_id(&mut self, clock: ClockId) {
+    pub(crate) fn set_clock_id(&mut self, clock: ClockId) {
         self.clock = clock;
     }
 
@@ -324,6 +441,12 @@ impl Animator2D {
         }
     }
 
+    #[must_use]
+    pub fn with_flip_x(mut self, flip_x: bool) -> Self {
+        self.set_flip_x(flip_x);
+        self
+    }
+
     pub fn flip_y(&self) -> bool {
         self.flip_y
     }
@@ -335,59 +458,58 @@ impl Animator2D {
         }
     }
 
-    pub fn pose(&self) -> &SkeletonPose2D {
+    #[must_use]
+    pub fn with_flip_y(mut self, flip_y: bool) -> Self {
+        self.set_flip_y(flip_y);
+        self
+    }
+
+    pub(crate) fn pose(&self) -> &SkeletonPose2D {
         &self.pose
     }
 
-    pub fn pose_mut(&mut self) -> &mut SkeletonPose2D {
+    pub(crate) fn pose_mut(&mut self) -> &mut SkeletonPose2D {
         self.pose_dirty = true;
         &mut self.pose
     }
 
-    pub fn deform_state(&self) -> &DeformState2D {
+    pub(crate) fn deform_state(&self) -> &DeformState2D {
         &self.deform_state
     }
 
-    pub fn constraint_state(&self) -> &SkeletonConstraintState2D {
+    #[cfg(test)]
+    pub(crate) fn constraint_state(&self) -> &SkeletonConstraintState2D {
         &self.constraint_state
     }
 
-    pub fn mixer(&self) -> &TrackMixer2D {
+    #[cfg(test)]
+    pub(crate) fn mixer(&self) -> &TrackMixer2D {
         &self.mixer
     }
 
-    pub fn default_fade(&self) -> AnimationFade {
-        self.mixer.default_fade()
-    }
-
-    pub fn set_default_fade(&mut self, fade: AnimationFade) -> Result<(), TrackMixerError2D> {
-        self.mixer.set_default_fade(fade)
-    }
-
-    pub fn set_mix(&mut self, from: AssetId, to: AssetId, fade: AnimationFade) -> Result<(), TrackMixerError2D> {
-        self.mixer.set_mix(from, to, fade)
-    }
-
-    pub fn mix_for(&self, from: Option<AssetId>, to: Option<AssetId>) -> AnimationFade {
-        self.mixer.mix_for(from, to)
-    }
-
-    pub fn track(&self, track: usize) -> Option<&TrackEntry2D> {
+    #[cfg(test)]
+    pub(crate) fn track(&self, track: usize) -> Option<&TrackEntry2D> {
         self.mixer.track(track)
     }
 
-    /// Returns `true` if `tag_name` is active on any track of this animator.
-    pub fn is_tag_active(&self, tag_name: &str) -> bool {
+    /// Returns `true` if `tag` is active on any track of this animator.
+    pub fn is_tag_active(&self, tag: &AnimationTag) -> bool {
+        self.mixer.is_tag_active(&tag.name)
+    }
+
+    pub(crate) fn is_tag_active_named(&self, tag_name: &str) -> bool {
         self.mixer.is_tag_active(tag_name)
     }
 
-    pub fn restore_revision(&self) -> u64 {
+    #[cfg(test)]
+    pub(crate) fn restore_revision(&self) -> u64 {
         self.restore_revision
     }
 
     // --- Direct multi-track playback ----------------------------------------
 
-    pub fn play_track(
+    #[cfg(test)]
+    pub(crate) fn play_track_handle(
         &mut self,
         track: usize,
         clip: Handle<AnimationClip2D>,
@@ -411,26 +533,7 @@ impl Animator2D {
         Ok(self.mixer.track_mut(track).expect("installed track entry"))
     }
 
-    pub fn queue_track(
-        &mut self,
-        track: usize,
-        clip: Handle<AnimationClip2D>,
-        delay: Option<f32>,
-        options: TrackPlayOptions2D,
-    ) -> Result<(), TrackMixerError2D> {
-        let clip_id = clip.id();
-        let opts = options.with_playback(PlaybackHandle::INVALID);
-        self.mixer.queue_animation(track, clip_id, delay, opts)?;
-        self.clip_handles.insert(clip_id.value(), clip);
-        if track == 0 {
-            self.initial_clip_started = true;
-        }
-        self.pose_dirty = true;
-        self.mixer.drain_playback_outcomes(&mut self.playbacks);
-        Ok(())
-    }
-
-    pub fn set_empty_track(
+    pub(crate) fn set_empty_track_inner(
         &mut self,
         track: usize,
         fade: AnimationFade,
@@ -439,25 +542,6 @@ impl Animator2D {
         self.mixer.drain_playback_outcomes(&mut self.playbacks);
         self.pose_dirty = true;
         Ok(self.mixer.track_mut(track).expect("installed empty track entry"))
-    }
-
-    pub fn set_empty_tracks(&mut self, fade: AnimationFade) -> Result<(), TrackMixerError2D> {
-        self.mixer.set_empty_animations(fade)?;
-        self.mixer.drain_playback_outcomes(&mut self.playbacks);
-        self.pose_dirty = true;
-        Ok(())
-    }
-
-    pub fn queue_empty_track(
-        &mut self,
-        track: usize,
-        fade: AnimationFade,
-        delay: Option<f32>,
-    ) -> Result<(), TrackMixerError2D> {
-        self.mixer.queue_empty_animation(track, fade, delay)?;
-        self.mixer.drain_playback_outcomes(&mut self.playbacks);
-        self.pose_dirty = true;
-        Ok(())
     }
 
     pub fn clear_track(&mut self, track: usize) {
@@ -480,11 +564,12 @@ impl Animator2D {
     // --- Owned playback (`PlaybackTable`) -----------------------------------
 
     /// Reserves a [`PlaybackHandle`] for a deferred playback command.
-    pub fn issue_playback(&self) -> PlaybackHandle {
+    pub(crate) fn issue_playback(&self) -> PlaybackHandle {
         self.playbacks.issue()
     }
 
-    pub fn play_track_owned(
+    #[cfg(any(test, feature = "native-scripts"))]
+    pub(crate) fn play_track_owned(
         &mut self,
         track: usize,
         clip: Handle<AnimationClip2D>,
@@ -495,7 +580,7 @@ impl Animator2D {
         handle
     }
 
-    pub fn play_track_owned_as(
+    pub(crate) fn play_track_owned_as(
         &mut self,
         handle: PlaybackHandle,
         track: usize,
@@ -519,7 +604,8 @@ impl Animator2D {
         self.mixer.drain_playback_outcomes(&mut self.playbacks);
     }
 
-    pub fn queue_track_owned(
+    #[cfg(test)]
+    pub(crate) fn queue_track_owned(
         &mut self,
         track: usize,
         clip: Handle<AnimationClip2D>,
@@ -531,7 +617,7 @@ impl Animator2D {
         handle
     }
 
-    pub fn queue_track_owned_as(
+    pub(crate) fn queue_track_owned_as(
         &mut self,
         handle: PlaybackHandle,
         track: usize,
@@ -595,7 +681,7 @@ impl Animator2D {
         self.playbacks.state(handle)
     }
 
-    pub fn playbacks(&self) -> &PlaybackTable {
+    pub(crate) fn playbacks(&self) -> &PlaybackTable {
         &self.playbacks
     }
 

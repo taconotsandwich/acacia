@@ -463,7 +463,7 @@ fn skeleton_collider_syncs_deformed_polygon_guards_n27_and_toggles_on_missing_at
 
     let anim_entity = app.world.spawn();
     let mut anim = Animator2D::new(skel_handle);
-    anim.set_clip(clip_handle);
+    anim.set_clip_handle(clip_handle);
     anim.set_loop_mode(LoopMode::Once);
     app.world.add_component(anim_entity, anim);
     app.world.add_component(

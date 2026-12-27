@@ -291,7 +291,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
         } else {
             let mut setup = SkeletonPose2D::new(&skeleton);
             setup.set_flip(animator.flip_x(), animator.flip_y());
-            setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin);
+            setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin.as_deref());
             setup.evaluate_world_transforms(&skeleton);
             fallback_pose = setup;
             &fallback_pose
@@ -308,7 +308,7 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
             pose,
             animator.deform_state(),
             skin.as_deref(),
-            custom_skin,
+            custom_skin.as_deref(),
             &renderer,
             &ctx,
             &mut scratch,

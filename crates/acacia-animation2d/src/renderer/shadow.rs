@@ -56,13 +56,15 @@ pub struct SkeletonShadowCaster {
 }
 
 impl SkeletonShadowCaster {
-    pub const fn new() -> Self {
+    #[cfg(all(test, feature = "lighting-2d"))]
+    pub(crate) const fn new() -> Self {
         Self {
             source_slot: String::new(),
         }
     }
 
-    pub fn from_slot(slot_name: impl Into<String>) -> Self {
+    #[cfg(test)]
+    pub(crate) fn from_slot(slot_name: impl Into<String>) -> Self {
         Self {
             source_slot: slot_name.into(),
         }
@@ -321,7 +323,7 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                 } else {
                     let mut setup = SkeletonPose2D::new(&skeleton);
                     setup.set_flip(animator.flip_x(), animator.flip_y());
-                    setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin);
+                    setup.refresh_skin_activity(&skeleton, skin.as_deref(), custom_skin.as_deref());
                     setup.evaluate_world_transforms(&skeleton);
                     fallback_pose = setup;
                     &fallback_pose
@@ -334,7 +336,7 @@ pub fn sync_skeleton_shadow_caster_system(world: &mut World) {
                     pose,
                     animator.deform_state(),
                     skin.as_deref(),
-                    custom_skin,
+                    custom_skin.as_deref(),
                     &mut polygon,
                 );
                 if polygon.len() >= 3 {

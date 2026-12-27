@@ -1,6 +1,7 @@
 //! 2D skeletal animation checkpoint capture and restore hook registered in
 //! [`acacia_animation_core::CheckpointDomains`] under [`CHECKPOINT_DOMAIN_2D`].
 
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use acacia_animation_core::{AnimationUpdateMode, CapturedCheckpoint, LoopMode};
@@ -8,10 +9,12 @@ use acacia_core::playback::PlaybackTable;
 use acacia_core::{AssetId, ClockId, ComponentTypeId, Entity};
 use acacia_ecs::World;
 use acacia_loader::{AssetServer, Handle};
+use glam::Vec2;
 
 use crate::physics_sync::RagdollMapping2D;
 use crate::skeleton::{
-    CustomSkinHandle2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D, SkeletonPose2D, Skin2D,
+    BonePose2D, CustomSkinHandle2D, CustomSkinPin2D, PhysicsConstraintState2D, Skeleton2D, SkeletonConstraintState2D,
+    SkeletonPose2D, Skin2D,
 };
 use crate::tracks::{AnimationClip2D, DeformState2D, MAX_TRACKS_2D, TrackMixerSnapshot2D, TrackTagNotification2D};
 
@@ -39,6 +42,7 @@ pub struct AnimatorSnapshot2D {
     pub flip_x: bool,
     pub flip_y: bool,
     pub custom_skin: CustomSkinHandle2D,
+    pub custom_skin_binding: Option<Arc<CustomSkinPin2D>>,
     pub bound_custom_skin: CustomSkinHandle2D,
     pub bound_custom_skin_rev: u64,
     pub initial_clip_started: bool,
@@ -49,6 +53,13 @@ pub struct AnimatorSnapshot2D {
     pub ragdoll: Option<(bool, RagdollMapping2D)>,
     pub playbacks: PlaybackTable,
     pub pending_tags: Vec<TrackTagNotification2D>,
+    pub slot_attachment_overrides: BTreeMap<u16, Option<String>>,
+    pub bone_local_overrides: BTreeMap<u16, (BonePose2D, f32)>,
+    pub ik_overrides_persistent: BTreeMap<u16, (f32, f32, i8)>,
+    pub transform_overrides_persistent: BTreeMap<u16, (f32, Vec2, Vec2, f32)>,
+    pub path_position_overrides_persistent: BTreeMap<u16, (f32, f32)>,
+    pub path_mix_overrides_persistent: BTreeMap<u16, (f32, Vec2)>,
+    pub physics_overrides_persistent: BTreeMap<u16, f32>,
 }
 
 impl AnimatorSnapshot2D {
@@ -91,6 +102,7 @@ impl AnimatorSnapshot2D {
             flip_x: animator.flip_x,
             flip_y: animator.flip_y,
             custom_skin: animator.custom_skin,
+            custom_skin_binding: animator.custom_skin_binding.clone(),
             bound_custom_skin: animator.bound_custom_skin,
             bound_custom_skin_rev: animator.bound_custom_skin_rev,
             initial_clip_started: animator.initial_clip_started,
@@ -101,6 +113,13 @@ impl AnimatorSnapshot2D {
             ragdoll,
             playbacks: animator.playbacks.clone(),
             pending_tags: animator.pending_tags.clone(),
+            slot_attachment_overrides: animator.slot_attachment_overrides.clone(),
+            bone_local_overrides: animator.bone_local_overrides.clone(),
+            ik_overrides_persistent: animator.ik_overrides_persistent.clone(),
+            transform_overrides_persistent: animator.transform_overrides_persistent.clone(),
+            path_position_overrides_persistent: animator.path_position_overrides_persistent.clone(),
+            path_mix_overrides_persistent: animator.path_mix_overrides_persistent.clone(),
+            physics_overrides_persistent: animator.physics_overrides_persistent.clone(),
         })
     }
 }
@@ -215,6 +234,7 @@ impl CapturedCheckpoint for Captured2D {
         anim.flip_x = self.snapshot.flip_x;
         anim.flip_y = self.snapshot.flip_y;
         anim.custom_skin = self.snapshot.custom_skin;
+        anim.custom_skin_binding = self.snapshot.custom_skin_binding.clone();
         anim.bound_custom_skin = self.snapshot.bound_custom_skin;
         anim.bound_custom_skin_rev = self.snapshot.bound_custom_skin_rev;
         anim.initial_clip_started = self.snapshot.initial_clip_started;
@@ -222,6 +242,13 @@ impl CapturedCheckpoint for Captured2D {
         anim.deform_state = self.snapshot.deform_state.clone();
         anim.playbacks = self.snapshot.playbacks.clone();
         anim.pending_tags = self.snapshot.pending_tags.clone();
+        anim.slot_attachment_overrides = self.snapshot.slot_attachment_overrides.clone();
+        anim.bone_local_overrides = self.snapshot.bone_local_overrides.clone();
+        anim.ik_overrides_persistent = self.snapshot.ik_overrides_persistent.clone();
+        anim.transform_overrides_persistent = self.snapshot.transform_overrides_persistent.clone();
+        anim.path_position_overrides_persistent = self.snapshot.path_position_overrides_persistent.clone();
+        anim.path_mix_overrides_persistent = self.snapshot.path_mix_overrides_persistent.clone();
+        anim.physics_overrides_persistent = self.snapshot.physics_overrides_persistent.clone();
         for handle in &self.track_clips {
             if handle.id() != AssetId::NIL {
                 anim.clip_handles.insert(handle.id().value(), handle.clone());

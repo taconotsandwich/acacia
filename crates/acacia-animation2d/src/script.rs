@@ -1,11 +1,24 @@
-//! Script-facing API re-exports.
+//! Script-facing API re-exports for `acacia::animation2d`
+//! (`Acacia.Engine.Animation2D`).
 
-pub use crate::SpriteAnimationClip;
+pub use crate::clip::SpriteAnimationClip;
+pub use crate::skeleton::{
+    BonePose2D, CustomSkin2D, CustomSkin2DError, IKConstraintIndex, PathConstraintIndex, PhysicsConstraintIndex,
+    Skeleton2D, Skin2D, SlotIndex, TransformConstraintIndex,
+};
+pub use crate::tracks::{AnimationClip2D, TrackMixBlend, TrackPlayOptions};
+
 #[cfg(feature = "render")]
-pub use crate::SpriteAnimator;
+pub use crate::animator::{
+    SpriteAnimator, SpriteAnimatorFinishedEvent, SpritePlayError, SpritePlayOptions, SpriteReplacement,
+};
 #[cfg(feature = "render")]
-pub use crate::SpriteAnimatorFinishedEvent;
+pub use crate::physics_sync::{RagdollBoneEntry2D, RagdollMapping2D, RagdollMode2D, SkeletonCollider};
 #[cfg(feature = "render")]
-pub use crate::SpritePlayError;
+pub use crate::renderer::{SkeletonRenderer, SkeletonRendererError, SkeletonShadowCaster, SlotTintOverride2D};
 #[cfg(feature = "render")]
-pub use crate::SpriteReplacement;
+pub use crate::skeletal_animator::{Animator2D, Animator2DError};
+#[cfg(feature = "render")]
+pub use crate::sockets::SocketAttachment2D;
+#[cfg(feature = "render")]
+pub use crate::transform_target::TransformAnimationTarget2D;

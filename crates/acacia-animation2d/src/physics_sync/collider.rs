@@ -58,7 +58,8 @@ pub struct SkeletonCollider {
 }
 
 impl SkeletonCollider {
-    pub fn new(slot_name: impl Into<String>) -> Self {
+    #[cfg(test)]
+    pub(crate) fn new(slot_name: impl Into<String>) -> Self {
         Self {
             slot_name: slot_name.into(),
             ..Self::default()
@@ -290,6 +291,7 @@ fn sample_bounding_box_vertices(world: &World, entity: Entity, sc: &SkeletonColl
     };
 
     let attachment = custom_skin
+        .as_deref()
         .and_then(|cs| cs.attachment(slot_idx, attachment_name))
         .or_else(|| skin.as_deref().and_then(|s| s.attachment(slot_idx, attachment_name)))
         .or_else(|| skeleton.default_attachment(slot_idx, attachment_name));
