@@ -3485,6 +3485,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_mask_interaction();
         #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_get_material();
+        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_size();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_sort_layer();
@@ -3512,6 +3514,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sprite_renderer_set_flip_y();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_mask_interaction();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_sprite_renderer_set_material();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_size();
         #[cfg(feature = "acacia-rendering2d")]
@@ -7972,6 +7976,8 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_mask_interaction as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_get_material as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_size as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_sort_layer as *const () as usize);
@@ -7999,6 +8005,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sprite_renderer_set_flip_y as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_mask_interaction as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_sprite_renderer_set_material as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_size as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

@@ -539,7 +539,10 @@ pub(super) fn resolve_authored_bind_group(
     let fallback_sampler = res.samplers.get(defaults.material_sampler).ok()?;
 
     let mut uniform_words = object
-        .map_or(asset.instance.uniform_words.as_slice(), |object| object.words)
+        .map_or(
+            acacia_render::engine::material_instance_uniform_words(&asset.instance),
+            |object| object.words,
+        )
         .to_vec();
     patch_authored_uniforms(&asset.shader.properties, &mut uniform_words, globals, blit_tint);
 
@@ -550,10 +553,9 @@ pub(super) fn resolve_authored_bind_group(
         None
     };
 
+    let instance_textures = acacia_render::engine::material_instance_textures(&asset.instance);
     let explicit_source_binding = blit_source.and_then(|_| {
-        asset
-            .instance
-            .textures
+        instance_textures
             .iter()
             .find(|tex| {
                 matches!(
@@ -561,7 +563,7 @@ pub(super) fn resolve_authored_bind_group(
                     "source" | "source_texture" | "main_tex" | "_MainTex" | "input"
                 )
             })
-            .or_else(|| asset.instance.textures.first())
+            .or_else(|| instance_textures.first())
             .map(|tex| tex.binding)
     });
 
@@ -578,7 +580,7 @@ pub(super) fn resolve_authored_bind_group(
     }
 
     let material_textures = world.get_resource::<MaterialBindGroupStore>();
-    for (index, (tex_desc, handle)) in asset.instance.textures.iter().zip(&asset.textures).enumerate() {
+    for (index, (tex_desc, handle)) in instance_textures.iter().zip(&asset.textures).enumerate() {
         let override_view = globals
             .textures
             .iter()

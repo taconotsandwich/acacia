@@ -27,9 +27,10 @@ pub(crate) const MAX_SORTING_GROUP_DEPTH: usize = 64;
 /// while still sorting strictly before `WorldUI`/`WorldText`.
 pub(crate) const SORTING_GROUP_W1_TAG: u32 = 0xFE;
 
-/// Groups descendant 2D renderers so they sort atomically against the rest of
-/// the 2D scene at this group's `(sort_layer, sort_order, sort_depth)`, while
-/// sorting their own children recursively in true painter order across atlases.
+/// Groups descendant [`SpriteRenderer`] sprites so they sort atomically against
+/// the rest of the 2D scene at this group's `(sort_layer, sort_order,
+/// sort_depth)`, while sorting their own children recursively in true painter
+/// order across atlases.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, Component)]
 #[component(enableable)]
 pub struct SortingGroup {

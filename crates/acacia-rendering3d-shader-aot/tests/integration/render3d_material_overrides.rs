@@ -12,8 +12,8 @@ use acacia_material::{
     AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, Material, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render::material::{
-    MaterialBlendMode, MaterialCullMode, MaterialInstance, MaterialInstanceTexture, MaterialPass, MaterialPassTag,
-    MaterialProperty, MaterialPropertyKind, MaterialSampler, MaterialShader, MaterialTextureBinding,
+    MaterialBlendMode, MaterialCullMode, MaterialInstanceTexture, MaterialPass, MaterialPassTag, MaterialProperty,
+    MaterialPropertyKind, MaterialSampler, MaterialShader, MaterialTextureBinding,
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, FrameTarget, RenderGraph, RenderGraphContext, RenderPassEvent,
@@ -306,7 +306,7 @@ fn tinted_material(tag: MaterialPassTag, gain: f32) -> AuthoredMaterialAsset {
             blend: MaterialBlendMode::Opaque,
         }],
     };
-    let instance = MaterialInstance {
+    let instance = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
         shader: AssetRef::new(id),
         shader_descriptor_digest: shader.descriptor_digest,
         value_digest: [6; 32],
@@ -318,7 +318,7 @@ fn tinted_material(tag: MaterialPassTag, gain: f32) -> AuthoredMaterialAsset {
             color_space: map.color_space,
             texture: AssetRef::new(AssetId::NIL),
         }],
-    };
+    });
     let variant = VariantKey::new(TINTED_SURFACE.name, BTreeSet::new());
     AuthoredMaterialAsset::new(
         Arc::new(instance),

@@ -199,7 +199,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
     let cov_id = AssetId::new();
     let tex_mat_id = AssetId::new();
     let encode_inst = |words: Vec<u32>, tex_id: AssetId| {
-        let inst = MaterialInstance {
+        let inst = acacia_render::engine::material_instance_from_data(acacia_render::engine::MaterialInstanceData {
             shader: acacia_core::AssetRef::new(fixture.shader_id),
             shader_descriptor_digest: fixture.shader_asset.descriptor_digest,
             value_digest: [9; 32],
@@ -211,7 +211,7 @@ fn populate_assets(server: &mut AssetServer, fixture: &MaterialFixture) {
                 color_space: TextureColorSpace::Linear,
                 texture: acacia_core::AssetRef::new(tex_id),
             }],
-        };
+        });
         binary_value::encode(&to_value(&inst).unwrap()).unwrap()
     };
 

@@ -4,8 +4,7 @@
 use acacia_core::{AssetId, AssetRef, MaterialPipelineKind, TextureColorSpace};
 use acacia_ecs::{IntoSystem, System, World};
 use acacia_render::material::{
-    MaterialInstance, MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialShader,
-    MaterialTextureBinding,
+    MaterialInstanceTexture, MaterialProperty, MaterialPropertyKind, MaterialShader, MaterialTextureBinding,
 };
 use acacia_render3d::{MaterialPropertyKey, pbr_material_keys, unlit_material_keys};
 use acacia_rhi::ShaderStages;
@@ -43,19 +42,21 @@ fn value(world: &World, material: MaterialId, key: MaterialPropertyKey) -> Optio
 fn authored(first: f32) -> AuthoredMaterialAsset {
     let texture = AssetRef::new(AssetId::new());
     AuthoredMaterialAsset::new(
-        Arc::new(MaterialInstance {
-            shader: AssetRef::new(AssetId::new()),
-            shader_descriptor_digest: [3; 32],
-            value_digest: [4; 32],
-            uniform_words: (0..8u8).map(|word| (first + f32::from(word)).to_bits()).collect(),
-            textures: vec![MaterialInstanceTexture {
-                name: "foam".to_string(),
-                binding: 1,
-                sampler_binding: 2,
-                color_space: TextureColorSpace::Srgb,
-                texture,
-            }],
-        }),
+        Arc::new(acacia_render::engine::material_instance_from_data(
+            acacia_render::engine::MaterialInstanceData {
+                shader: AssetRef::new(AssetId::new()),
+                shader_descriptor_digest: [3; 32],
+                value_digest: [4; 32],
+                uniform_words: (0..8u8).map(|word| (first + f32::from(word)).to_bits()).collect(),
+                textures: vec![MaterialInstanceTexture {
+                    name: "foam".to_string(),
+                    binding: 1,
+                    sampler_binding: 2,
+                    color_space: TextureColorSpace::Srgb,
+                    texture,
+                }],
+            },
+        )),
         Arc::new(MaterialShader {
             shader: AssetRef::new(AssetId::new()),
             abi_digest: [1; 32],

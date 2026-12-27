@@ -465,8 +465,13 @@ fn compile_one_material_instance(
         Ok(compiled) => {
             let compiled_bytes =
                 encode_compiled_material_instance(&compiled).map_err(ShaderLibraryBuildError::Build)?;
-            save_material_instance_unit(request.cache_dir, cache_key, compiled.value_digest, &compiled_bytes)
-                .map_err(ShaderLibraryBuildError::Build)?;
+            save_material_instance_unit(
+                request.cache_dir,
+                cache_key,
+                acacia_render::engine::material_instance_value_digest(&compiled),
+                &compiled_bytes,
+            )
+            .map_err(ShaderLibraryBuildError::Build)?;
             stats.material_instance_compiles += 1;
             let dependencies = material_instance_dependencies(&compiled);
             outputs.insert(
@@ -602,12 +607,14 @@ fn try_keep_last_good_material_instance(
     let Ok(decoded) = decode_compiled_material_instance(&prev.compiled_bytes) else {
         return false;
     };
-    if decoded.value_digest == [0; 32] || decoded.shader_descriptor_digest == [0; 32] {
+    let value_digest = acacia_render::engine::material_instance_value_digest(&decoded);
+    let shader_digest = acacia_render::engine::material_instance_shader_descriptor_digest(&decoded);
+    if value_digest == [0; 32] || shader_digest == [0; 32] {
         return false;
     }
     active_material_shaders
-        .get(&decoded.shader.id())
-        .is_some_and(|shader| shader.descriptor_digest == decoded.shader_descriptor_digest)
+        .get(&acacia_render::engine::material_instance_shader(&decoded).id())
+        .is_some_and(|shader| shader.descriptor_digest == shader_digest)
 }
 
 fn decode_material_shader_descriptor(
@@ -648,10 +655,11 @@ fn material_shader_dependencies(shader: &MaterialShader) -> Vec<AssetId> {
 
 fn material_instance_dependencies(instance: &MaterialInstance) -> Vec<AssetId> {
     let mut ids = BTreeSet::new();
-    if !instance.shader.is_nil() {
-        ids.insert(instance.shader.id().value());
+    let shader = acacia_render::engine::material_instance_shader(instance);
+    if !shader.is_nil() {
+        ids.insert(shader.id().value());
     }
-    for texture in &instance.textures {
+    for texture in acacia_render::engine::material_instance_textures(instance) {
         if !texture.texture.is_nil() {
             ids.insert(texture.texture.id().value());
         }

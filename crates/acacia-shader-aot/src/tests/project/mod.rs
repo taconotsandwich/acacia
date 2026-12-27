@@ -221,3 +221,40 @@ fn fs_main(input: AcaciaUIVertexOutput) -> @location(0) vec4<f32> {{
     assert!(composed.wgsl.contains("fn acacia_ui_vertex"));
     assert!(composed.wgsl.contains("fn acacia_ui_masked_output"));
 }
+
+#[test]
+fn public_sprite_material_module_composes_into_project_shader() {
+    let source = format!(
+        r#"#import "{SPRITE_MATERIAL_SHADER_IMPORT}"
+
+@vertex
+fn vs_main(input: AcaciaSpriteVertexInput) -> AcaciaSpriteVertexOutput {{
+    return acacia_sprite_vertex(input);
+}}
+
+@fragment
+fn fs_main(input: AcaciaSpriteVertexOutput) -> @location(0) vec4<f32> {{
+    let texel = acacia_sprite_sample_straight(input, input.uv);
+    let neighbor = acacia_sprite_sample_in_bounds(input, input.uv + acacia_sprite_texel_size());
+    let tint = acacia_sprite_tint_linear(input);
+    let alpha = max(texel.a, neighbor.a) * tint.a;
+    return acacia_sprite_output(input, vec4<f32>(texel.rgb * tint.rgb, alpha));
+}}
+"#
+    );
+    let composed = compose_project_shader(
+        &ProjectShaderSource {
+            library_key: "project://sprite_fx".to_string(),
+            virtual_path: "assets/shaders/sprite_fx.wgsl".to_string(),
+            source,
+        },
+        &no_imports(),
+    )
+    .expect("public sprite material ABI module should compose");
+
+    assert!(!composed.wgsl.contains("#import"));
+    assert!(composed.wgsl.contains("struct AcaciaSpriteViewUniform"));
+    assert!(composed.wgsl.contains("fn acacia_sprite_vertex"));
+    assert!(composed.wgsl.contains("fn acacia_sprite_sample_in_bounds"));
+    assert!(composed.wgsl.contains("fn acacia_sprite_output"));
+}

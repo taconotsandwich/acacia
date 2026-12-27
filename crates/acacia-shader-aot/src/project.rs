@@ -40,6 +40,7 @@ pub const CAMERA_SHADER_IMPORT: &str = "@acacia/render/camera.wgsl";
 pub const SURFACE_SHADER_IMPORT: &str = "@acacia/render/surface.wgsl";
 pub const LIGHTING_SHADER_IMPORT: &str = "@acacia/render/lighting.wgsl";
 pub const UI_MATERIAL_SHADER_IMPORT: &str = "@acacia/ui/material.wgsl";
+pub const SPRITE_MATERIAL_SHADER_IMPORT: &str = "@acacia/render2d/sprite_material.wgsl";
 
 const CAMERA_SHADER_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
@@ -57,11 +58,16 @@ const UI_MATERIAL_SHADER_SOURCE: &str = include_str!(concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../../shaders/public/ui/material.wgsl"
 ));
+const SPRITE_MATERIAL_SHADER_SOURCE: &str = include_str!(concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../shaders/public/render2d/sprite_material.wgsl"
+));
 const PUBLIC_SHADER_IMPORTS: &[(&str, &str)] = &[
     (CAMERA_SHADER_IMPORT, CAMERA_SHADER_SOURCE),
     (SURFACE_SHADER_IMPORT, SURFACE_SHADER_SOURCE),
     (LIGHTING_SHADER_IMPORT, LIGHTING_SHADER_SOURCE),
     (UI_MATERIAL_SHADER_IMPORT, UI_MATERIAL_SHADER_SOURCE),
+    (SPRITE_MATERIAL_SHADER_IMPORT, SPRITE_MATERIAL_SHADER_SOURCE),
     (
         "@acacia/render/environment.wgsl",
         include_str!("../../../shaders/public/render/environment.wgsl"),

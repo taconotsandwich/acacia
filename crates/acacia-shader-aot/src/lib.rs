@@ -49,8 +49,8 @@ pub use package::{
 };
 pub use project::{
     CAMERA_SHADER_IMPORT, LIGHTING_SHADER_IMPORT, PUBLIC_SHADER_IMPORT_PREFIX, ProjectShaderError, ProjectShaderSource,
-    SURFACE_SHADER_IMPORT, UI_MATERIAL_SHADER_IMPORT, compose_project_shader, preprocess_project_shader,
-    project_shader_abi_digest, validate_wgsl_source,
+    SPRITE_MATERIAL_SHADER_IMPORT, SURFACE_SHADER_IMPORT, UI_MATERIAL_SHADER_IMPORT, compose_project_shader,
+    preprocess_project_shader, project_shader_abi_digest, validate_wgsl_source,
 };
 pub use selection::player_shader_registries;
 

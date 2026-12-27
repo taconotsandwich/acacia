@@ -29,6 +29,7 @@ use crate::sprite_patches::{
 
 use super::groups::GroupedSlotAssignment;
 use super::masked::{MaskedSpriteRecord, build_masked_sprite_record};
+use super::material::{build_material_sprite_records, refresh_material_records_atlas_metadata};
 use super::polygon::{PolygonSpriteRecord, build_polygon_sprite_record};
 use super::{
     ALPHA_STRAIGHT_BIT, FILTER_LINEAR_BIT, FLAG_ATLAS_READY, GpuSpriteRecord, NOT_INTERPOLATED_POS, SpriteGpuTable,
@@ -149,6 +150,7 @@ impl SpriteGpuTable {
         self.overridden_entities.remove(&entity);
         self.polygon_records.remove(&entity);
         self.masked_records.remove(&entity);
+        self.custom_material_records.remove(&entity);
         if self.had_sorting_groups && self.group_assignments.remove(&entity).is_some() {
             self.group_topology_removed
                 .store(true, std::sync::atomic::Ordering::Release);
@@ -413,6 +415,90 @@ impl SpriteGpuTable {
         } else {
             None
         };
+
+        if let Some(material_handle) = renderer.material().cloned() {
+            if !self.polygon_records.is_empty() {
+                self.polygon_records.remove(&entity);
+            }
+            if !self.masked_records.is_empty() {
+                self.masked_records.remove(&entity);
+            }
+            self.free_entity_extra_slots(entity);
+            self.mask_off_slot(
+                primary_slot,
+                Some(atlas_id),
+                normal_asset,
+                Some(effective_sprite_id),
+                renderer.filter_mode(),
+                eff_filter,
+            );
+            let is_polygon_mesh =
+                renderer.draw_mode() == SpriteDrawMode::Simple && valid_sprite_mesh(&sprite).is_some();
+            let mut patches = std::mem::take(&mut self.patches_scratch);
+            let use_patches = !is_polygon_mesh && renderer.draw_mode() != SpriteDrawMode::Simple;
+            if use_patches {
+                let clamped = build_sprite_patches(
+                    &sprite,
+                    &atlas,
+                    renderer.draw_mode(),
+                    renderer.size(),
+                    renderer.flip_x(),
+                    renderer.flip_y(),
+                    &mut patches,
+                );
+                if clamped && self.warned_tiled_cap.insert(entity) {
+                    tracing::warn!(
+                        target: "acacia_render2d",
+                        ?entity,
+                        size = ?renderer.size(),
+                        max_quads = MAX_TILED_SPRITE_QUADS,
+                        "Tiled SpriteRenderer exceeds per-copy quad cap; truncating tiles"
+                    );
+                } else if !clamped && !self.warned_tiled_cap.is_empty() {
+                    self.warned_tiled_cap.remove(&entity);
+                }
+            } else {
+                if !self.warned_tiled_cap.is_empty() {
+                    self.warned_tiled_cap.remove(&entity);
+                }
+                patches.clear();
+            }
+
+            let old_copies = self.custom_material_records.remove(&entity).unwrap_or_default();
+            let (new_copies, any_moved) = build_material_sprite_records(
+                entity,
+                material_handle,
+                effective_handle,
+                is_polygon_mesh,
+                &patches,
+                use_patches,
+                &parallax_val,
+                &renderer,
+                &transform,
+                layer_mask,
+                sort_mode,
+                group,
+                &sprite,
+                &atlas,
+                atlas_id,
+                atlas_idx,
+                atlas_ready,
+                wrapped_this_frame,
+                &old_copies,
+            );
+            self.patches_scratch = patches;
+            if any_moved {
+                self.material_moved.push(entity);
+            }
+            if !new_copies.is_empty() {
+                self.custom_material_records.insert(entity, new_copies);
+            }
+            return;
+        }
+
+        if !self.custom_material_records.is_empty() {
+            self.custom_material_records.remove(&entity);
+        }
 
         if renderer.mask_interaction() != SpriteMaskInteraction::None {
             if !self.polygon_records.is_empty() {
@@ -827,6 +913,10 @@ impl SpriteGpuTable {
                 let flip_y = (rec.instance.flags_atlas & 2) != 0;
                 rec.instance.flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
             }
+        }
+
+        if !self.custom_material_records.is_empty() {
+            refresh_material_records_atlas_metadata(self.custom_material_records.values_mut(), atlas_index);
         }
     }
 }

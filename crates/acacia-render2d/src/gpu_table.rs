@@ -7,6 +7,7 @@
 
 pub(crate) mod groups;
 pub(crate) mod masked;
+pub(crate) mod material;
 pub(crate) mod polygon;
 mod slots;
 mod sync;
@@ -36,6 +37,7 @@ use crate::sprite_patches::{SpritePatch, compose_patch_affine, effective_filter_
 
 pub(crate) use groups::GroupedSlotAssignment;
 pub(crate) use masked::{MaskedSpriteRecord, PreparedMaskedSpriteDraw, cull_and_sort_masked_records};
+pub(crate) use material::{CustomMaterialSpriteRecord, PreparedMaterialSpriteDraw, cull_and_sort_material_records};
 pub(crate) use polygon::{PolygonSpriteRecord, PreparedPolygonDraw, cull_and_sort_polygon_records};
 
 pub(crate) const SORT_MODE_NONE: u32 = 0;
@@ -507,6 +509,8 @@ pub(crate) struct SpriteGpuTable {
     polygon_records: HashMap<Entity, Vec<PolygonSpriteRecord>>,
     polygon_moved: Vec<Entity>,
     masked_records: HashMap<Entity, Vec<MaskedSpriteRecord>>,
+    custom_material_records: HashMap<Entity, Vec<CustomMaterialSpriteRecord>>,
+    material_moved: Vec<Entity>,
     warned_tiled_cap: HashSet<Entity>,
     patches_scratch: Vec<SpritePatch>,
 
@@ -599,6 +603,8 @@ impl SpriteGpuTable {
             polygon_records: HashMap::new(),
             polygon_moved: Vec::new(),
             masked_records: HashMap::new(),
+            custom_material_records: HashMap::new(),
+            material_moved: Vec::new(),
             warned_tiled_cap: HashSet::new(),
             patches_scratch: Vec::new(),
             had_sorting_groups: false,
@@ -653,7 +659,7 @@ impl SpriteGpuTable {
     }
 
     pub(crate) fn live_count(&self) -> usize {
-        self.live_count + self.polygon_live_count() + self.masked_live_count()
+        self.live_count + self.polygon_live_count() + self.masked_live_count() + self.material_live_count()
     }
 
     pub(crate) fn has_polygon_records(&self) -> bool {
@@ -663,6 +669,26 @@ impl SpriteGpuTable {
                 .values()
                 .flat_map(|copies| copies.iter())
                 .any(|rec| rec.mesh_sprite_id.is_some())
+            || self
+                .custom_material_records
+                .values()
+                .flat_map(|copies| copies.iter())
+                .any(|rec| rec.mesh_sprite_id.is_some())
+    }
+
+    pub(crate) fn has_material_records(&self) -> bool {
+        !self.custom_material_records.is_empty()
+    }
+
+    pub(crate) fn material_live_count(&self) -> usize {
+        if self.custom_material_records.is_empty() {
+            return 0;
+        }
+        self.custom_material_records
+            .values()
+            .flat_map(|copies| copies.iter())
+            .filter(|rec| rec.visible && rec.layer_mask != 0)
+            .count()
     }
 
     pub(crate) fn polygon_live_count(&self) -> usize {
@@ -720,22 +746,45 @@ impl SpriteGpuTable {
             .count()
     }
 
+    /// Count of live visible custom-material sprite copies/patches intersecting `culling_mask`.
+    pub(crate) fn material_live_count_for_mask(&self, culling_mask: u32) -> usize {
+        if culling_mask == 0 || self.custom_material_records.is_empty() {
+            return 0;
+        }
+        self.custom_material_records
+            .values()
+            .flat_map(|copies| copies.iter())
+            .filter(|rec| rec.visible && (rec.layer_mask & culling_mask) != 0)
+            .count()
+    }
+
     /// True iff at least one visible masked sprite intersects `culling_mask`.
     pub(crate) fn has_masked_sprites_for_mask(&self, culling_mask: u32) -> bool {
-        if culling_mask == 0 || self.masked_records.is_empty() {
+        if culling_mask == 0 {
             return false;
         }
         self.masked_records
             .values()
             .flat_map(|copies| copies.iter())
             .any(|rec| rec.visible && (rec.layer_mask & culling_mask) != 0)
+            || self
+                .custom_material_records
+                .values()
+                .flat_map(|copies| copies.iter())
+                .any(|rec| {
+                    rec.mask_interaction != crate::sprite_mask::SpriteMaskInteraction::None
+                        && rec.visible
+                        && (rec.layer_mask & culling_mask) != 0
+                })
     }
 
-    /// Count of live visible sprites (quads + polygons + masked) intersecting `culling_mask`.
+    /// Count of live visible sprites (quads + polygons + masked + custom materials)
+    /// intersecting `culling_mask`.
     pub(crate) fn live_count_for_mask(&self, culling_mask: u32) -> usize {
         self.quad_live_count_for_mask(culling_mask)
             + self.polygon_live_count_for_mask(culling_mask)
             + self.masked_live_count_for_mask(culling_mask)
+            + self.material_live_count_for_mask(culling_mask)
     }
 
     pub(crate) fn sorting_group_index(&self) -> Option<&SortingGroupIndex> {
@@ -785,6 +834,29 @@ impl SpriteGpuTable {
                 }
             }
         }
+        for copies in self.custom_material_records.values() {
+            for rec in copies {
+                if let Some(sprite_id) = rec.mesh_sprite_id {
+                    handles.entry(sprite_id).or_insert_with(|| rec.sprite_handle.clone());
+                }
+            }
+        }
+        handles
+    }
+
+    /// Collect one representative [`Handle<acacia_render::material::MaterialInstance>`]
+    /// for every custom material referenced by active sprites.
+    pub(crate) fn collect_material_handles(
+        &self,
+    ) -> HashMap<AssetId, Handle<acacia_render::material::MaterialInstance>> {
+        let mut handles = HashMap::new();
+        for copies in self.custom_material_records.values() {
+            for rec in copies {
+                handles
+                    .entry(rec.material_id)
+                    .or_insert_with(|| rec.material_handle.clone());
+            }
+        }
         handles
     }
 
@@ -802,6 +874,14 @@ impl SpriteGpuTable {
             return Vec::new();
         }
         cull_and_sort_masked_records(self.masked_records.values(), params)
+    }
+
+    /// Cull and sort persistent custom-material sprite records for `params`.
+    pub(crate) fn cull_and_sort_materials(&self, params: &SpriteCullParams) -> Vec<PreparedMaterialSpriteDraw> {
+        if self.custom_material_records.is_empty() {
+            return Vec::new();
+        }
+        cull_and_sort_material_records(self.custom_material_records.values(), params)
     }
 
     /// Populate `out` with [`PreparedAtlas`] entries for atlases referenced by
@@ -833,7 +913,15 @@ impl SpriteGpuTable {
                     .values()
                     .flat_map(|copies| copies.iter())
                     .any(|rec| rec.visible && rec.atlas_id == entry.asset_id && (rec.layer_mask & culling_mask) != 0);
-            if referenced_quad || referenced_poly || referenced_masked {
+            let referenced_material = !referenced_quad
+                && !referenced_poly
+                && !referenced_masked
+                && self
+                    .custom_material_records
+                    .values()
+                    .flat_map(|copies| copies.iter())
+                    .any(|rec| rec.visible && rec.atlas_id == entry.asset_id && (rec.layer_mask & culling_mask) != 0);
+            if referenced_quad || referenced_poly || referenced_masked || referenced_material {
                 out.push(PreparedAtlas {
                     asset_id: entry.asset_id,
                     texture: entry.texture,

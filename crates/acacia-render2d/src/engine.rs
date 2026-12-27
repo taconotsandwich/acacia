@@ -439,6 +439,14 @@ pub fn apply_set_mask_interaction(target: &mut SpriteRenderer, interaction: Spri
 }
 
 #[cfg(feature = "render")]
+pub fn apply_set_material(
+    target: &mut SpriteRenderer,
+    material: Option<Handle<acacia_render::material::MaterialInstance>>,
+) {
+    target.material = material;
+}
+
+#[cfg(feature = "render")]
 pub fn check_set_alpha_cutoff(_current: &SpriteMask, cutoff: f32) -> Result<f32, SpriteMaskError> {
     if cutoff.is_finite() && (0.0..=1.0).contains(&cutoff) {
         Ok(cutoff)

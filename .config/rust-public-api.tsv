@@ -6744,6 +6744,7 @@ acacia-render	Acacia.Engine	const	MaterialPassTag	BUILT_IN		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	DEPTH_ONLY		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	OPAQUE		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	SHADOW		script
+acacia-render	Acacia.Engine	const	MaterialPassTag	SPRITE		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	TRANSPARENT		script
 acacia-render	Acacia.Engine	const	MaterialPassTag	UI		script
 acacia-render	Acacia.Engine	const	RenderBufferHandle	INVALID		script
@@ -7074,6 +7075,7 @@ acacia-render	Acacia.Engine	struct	GraphBufferDesc			script
 acacia-render	Acacia.Engine	struct	GraphBufferUsage			script
 acacia-render	Acacia.Engine	struct	GraphTextureDesc			script
 acacia-render	Acacia.Engine	struct	Graphics			script
+acacia-render	Acacia.Engine	struct	MaterialInstance			script
 acacia-render	Acacia.Engine	struct	MaterialPassTag			script
 acacia-render	Acacia.Engine	struct	RasterPassBuilder			script
 acacia-render	Acacia.Engine	struct	RenderBufferHandle			script
@@ -7339,6 +7341,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	flip_y	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	is_visible	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	mask_interaction	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	material	self|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	new	assoc	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	pivot_mode	self	script
@@ -7349,6 +7352,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_x	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_flip_y	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_mask_interaction	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_material	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	set_sort_layer	self	script
@@ -7365,6 +7369,7 @@ acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_fill	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_filter_mode	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_flip	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_mask_interaction	self	script
+acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_material	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_pivot	self	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_size	self|fallible	script
 acacia-render2d	Acacia.Engine	method	SpriteRenderer	with_sort_layer	self	script

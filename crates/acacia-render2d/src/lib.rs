@@ -75,6 +75,8 @@ pub mod sprite_mask;
 #[cfg(feature = "render")]
 pub mod sprite_mask_serde;
 #[cfg(feature = "render")]
+pub(crate) mod sprite_material;
+#[cfg(feature = "render")]
 pub(crate) mod sprite_patches;
 #[cfg(feature = "render")]
 pub mod sprite_renderer_serde;

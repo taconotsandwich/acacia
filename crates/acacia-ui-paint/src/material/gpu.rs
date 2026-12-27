@@ -356,7 +356,8 @@ impl UIMaterialGpuState {
         }
         .ok_or_else(|| "UI material asset is not loaded yet".to_string())?;
         if let Some(instance) = &loaded.instance
-            && instance.shader_descriptor_digest != loaded.shader.descriptor_digest
+            && acacia_render::engine::material_instance_shader_descriptor_digest(instance)
+                != loaded.shader.descriptor_digest
         {
             return Err("material instance was baked against a different shader descriptor".to_string());
         }
@@ -565,7 +566,7 @@ impl UIMaterialGpuState {
                 })
                 .or_else(|| {
                     loaded.instance.as_ref().and_then(|inst| {
-                        inst.textures
+                        acacia_render::engine::material_instance_textures(inst)
                             .iter()
                             .find(|t| t.binding == tex_binding.binding)
                             .map(|t| t.texture.id())
@@ -699,9 +700,9 @@ fn pack_material_uniforms(
     let word_len = size.div_ceil(4);
     let mut words = vec![0u32; word_len];
     if let Some(instance) = instance
-        && instance.uniform_words.len() == word_len
+        && acacia_render::engine::material_instance_uniform_words(instance).len() == word_len
     {
-        words.copy_from_slice(&instance.uniform_words);
+        words.copy_from_slice(acacia_render::engine::material_instance_uniform_words(instance));
     } else {
         for prop in &shader.properties {
             write_uniform_word_property(&mut words, prop, &prop.default)?;

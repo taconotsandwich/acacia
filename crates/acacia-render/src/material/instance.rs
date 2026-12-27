@@ -19,11 +19,11 @@ pub struct MaterialInstanceDescriptor {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct MaterialInstance {
-    pub shader: AssetRef<MaterialShader>,
-    pub shader_descriptor_digest: [u8; 32],
-    pub value_digest: [u8; 32],
-    pub uniform_words: Vec<u32>,
-    pub textures: Vec<MaterialInstanceTexture>,
+    pub(crate) shader: AssetRef<MaterialShader>,
+    pub(crate) shader_descriptor_digest: [u8; 32],
+    pub(crate) value_digest: [u8; 32],
+    pub(crate) uniform_words: Vec<u32>,
+    pub(crate) textures: Vec<MaterialInstanceTexture>,
 }
 
 impl Resource for MaterialInstance {}

@@ -41,7 +41,9 @@ use bytemuck::{Pod, Zeroable};
 /// ```text
 ///  bit 0       flip_x
 ///  bit 1       flip_y
-///  bits 2..8   reserved
+///  bit 2       alpha_straight (custom sprite materials)
+///  bit 3       target_srgb_encode (custom sprite materials)
+///  bits 4..8   reserved
 ///  bits 8..32  atlas_index (per-frame dense index)
 /// ```
 #[repr(C)]
@@ -69,6 +71,8 @@ const _: () = assert!(
 /// Bit constants for `flags_atlas`.
 pub const INSTANCE_FLIP_X: u32 = 1 << 0;
 pub const INSTANCE_FLIP_Y: u32 = 1 << 1;
+pub(crate) const INSTANCE_ALPHA_STRAIGHT: u32 = 1 << 2;
+pub(crate) const INSTANCE_TARGET_SRGB_ENCODE: u32 = 1 << 3;
 pub const INSTANCE_ATLAS_SHIFT: u32 = 8;
 pub const INSTANCE_ATLAS_MASK: u32 = 0x00FF_FFFF; // 24 bits
 

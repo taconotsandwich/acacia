@@ -7,6 +7,8 @@ use std::collections::HashMap;
 use acacia_core::{AssetId, FilterMode, Resource};
 use acacia_ecs::world::World;
 use acacia_gpu::{GpuDevice, GpuTextureId};
+use acacia_loader::AssetServer;
+use acacia_shader::ShaderVariantCache;
 
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_selection::{Render2DView, active_render_camera_2d};
@@ -16,6 +18,7 @@ use crate::polygon_mesh::SpritePolygonMeshCache;
 use crate::render_feature::CollectedSprite;
 use crate::render_resources::SpriteRenderResources;
 use crate::sprite_asset::SpriteAlphaEncoding;
+use crate::sprite_material::SpriteMaterialGpuCache;
 
 /// `AssetId(Texture) → GpuTextureId` map for sprite normal-map images that
 /// already have a GPU texture allocated.
@@ -201,6 +204,26 @@ pub(crate) fn prepare_sprite_frame(world: &mut World, view: Option<&Render2DView
     if world.get_resource::<SpritePreparedFrame>().is_none() {
         world.insert_resource(SpritePreparedFrame::default());
     }
+    if world.get_resource::<SpriteMaterialGpuCache>().is_none() {
+        world.insert_resource(SpriteMaterialGpuCache::default());
+    }
+
+    {
+        let material_cache = world.resource::<SpriteMaterialGpuCache>();
+        if table.has_material_records() || !material_cache.is_empty() {
+            let resources = world.resource::<SpriteRenderResources>();
+            let assets = world.get_resource::<AssetServer>();
+            let shaders = world.get_resource::<ShaderVariantCache>();
+            let active_materials = table.collect_material_handles();
+            material_cache.prepare(
+                &gpu,
+                &resources,
+                assets.as_deref(),
+                shaders.as_deref(),
+                &active_materials,
+            );
+        }
+    }
 
     let sorted_buffer = if high_water > 0 {
         let resources = world.resource::<SpriteRenderResources>();
@@ -251,6 +274,9 @@ pub(crate) fn register_frame_prep_system(app: &mut acacia_app::App) {
     }
     if app.world.get_resource::<SpriteGpuCullerResource>().is_none() {
         app.add_resource(SpriteGpuCullerResource::new());
+    }
+    if app.world.get_resource::<SpriteMaterialGpuCache>().is_none() {
+        app.add_resource(SpriteMaterialGpuCache::default());
     }
     app.add_exclusive_system(acacia_ecs::Phase::PreRender, prepare_sprite_frame_system);
 }

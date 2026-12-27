@@ -69,12 +69,13 @@ public sealed class ScriptRenderFeatureTests
     [Fact]
     public void MaterialPassTag_ExposesBuiltInConstantsAndOpenCustomTags()
     {
-        Assert.Equal(5, MaterialPassTag.BuiltIn.Count);
+        Assert.Equal(6, MaterialPassTag.BuiltIn.Count);
         Assert.Equal("opaque", MaterialPassTag.Opaque.Name);
         Assert.Equal("transparent", MaterialPassTag.Transparent.Name);
         Assert.Equal("shadow", MaterialPassTag.Shadow.Name);
         Assert.Equal("depth_only", MaterialPassTag.DepthOnly.Name);
         Assert.Equal("ui", MaterialPassTag.UI.Name);
+        Assert.Equal("sprite", MaterialPassTag.Sprite.Name);
         Assert.Equal(MaterialPassTag.Opaque, default);
         Assert.All(MaterialPassTag.BuiltIn, tag => Assert.True(tag.IsBuiltIn));
 
@@ -83,6 +84,7 @@ public sealed class ScriptRenderFeatureTests
         Assert.True(MaterialPassTag.DepthOnly.DefaultDepthWrite);
         Assert.False(MaterialPassTag.Transparent.DefaultDepthWrite);
         Assert.False(MaterialPassTag.UI.DefaultDepthWrite);
+        Assert.False(MaterialPassTag.Sprite.DefaultDepthWrite);
 
         var custom = new MaterialPassTag("outline");
         Assert.Equal("outline", custom.Name);
