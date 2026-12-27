@@ -123,6 +123,8 @@ fn light2d_round_trips_non_default_values() {
         .and_then(|light| light.with_intensity(3.0))
         .and_then(|light| light.with_radius(8.0))
         .and_then(|light| light.with_falloff(2.0))
+        .map(|light| light.with_falloff_bands(4))
+        .and_then(|light| light.with_dither(0.75))
         .unwrap();
     let directional = DirectionalLight2D::default()
         .with_color(Color::new(0.8, 0.8, 1.0, 1.0))
@@ -165,6 +167,7 @@ fn light2d_inserts_viewport_resource() {
         .expect("LightViewport2D resource not inserted by LightPlugin2D");
     assert_eq!(viewport.world_rect, [0.0; 4]);
     assert_eq!(viewport.cam_uniform, [0.0; 4]);
+    assert_eq!(viewport.pixel_grid, [0.0; 4]);
 }
 
 #[test]

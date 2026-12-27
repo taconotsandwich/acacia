@@ -131,10 +131,11 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                 self.target.clone()
             };
             let output_rect = (pass_target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT).then_some(native);
-            let camera = world
-                .get_resource::<LightViewport2D>()
+            let light_viewport = world.get_resource::<LightViewport2D>().map(|viewport| *viewport);
+            let camera = light_viewport
                 .zip(output_extent(graph, world))
                 .map(|(viewport, (width, height))| viewport.uniform_over(width, height, native));
+            let pixel_grid = light_viewport.map_or([0.0; 4], |viewport| viewport.pixel_grid);
             let view_stream = self.view.clone();
 
             let resources = std::sync::Arc::clone(&self.resources);
@@ -200,13 +201,14 @@ impl AcaciaRenderFeature for AcaciaLightRenderFeature2D {
                         tracing::warn!("light2d: baked shader package is not linked");
                         return;
                     };
-                    // The camera viewport, then the background a clearing camera
-                    // lights its sprites over.
+                    // The camera viewport, the background a clearing camera
+                    // lights its sprites over, and the art-pixel grid parameters.
                     let view = [
                         camera,
                         background.map_or([0.0; 4], |color| {
                             [color.r as f32, color.g as f32, color.b as f32, color.a as f32]
                         }),
+                        pixel_grid,
                     ];
                     let Ok(view_buffer) = view_stream.write(res.gpu, bytemuck::bytes_of(&view), |buffer, bytes| {
                         ctx.write_buffer(buffer, 0, bytes)

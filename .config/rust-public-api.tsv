@@ -4789,15 +4789,21 @@ acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_color	self|fallible	
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_direction	self|fallible	script
 acacia-light2d	Acacia.Engine	method	DirectionalLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	color	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	dither	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	falloff	self	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	intensity	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	radius	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_dither	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	set_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	set_radius	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_color	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_dither	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff	self|fallible	script
+acacia-light2d	Acacia.Engine	method	PointLight2D	with_falloff_bands	self	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_intensity	self|fallible	script
 acacia-light2d	Acacia.Engine	method	PointLight2D	with_radius	self|fallible	script
 acacia-light2d	Acacia.Engine	method	ShadowCaster	clear	self	script
@@ -4810,6 +4816,7 @@ acacia-light2d	Acacia.Engine	struct	PointLight2D			script
 acacia-light2d	Acacia.Engine	struct	ShadowCaster			script
 acacia-light2d	Acacia.Engine	variant	Light2DError	ColorOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	DirectionOutOfRange	unit	script
+acacia-light2d	Acacia.Engine	variant	Light2DError	DitherOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	FalloffOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	IntensityOutOfRange	unit	script
 acacia-light2d	Acacia.Engine	variant	Light2DError	RadiusOutOfRange	unit	script

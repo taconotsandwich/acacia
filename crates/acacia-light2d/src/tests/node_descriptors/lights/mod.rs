@@ -58,6 +58,10 @@ field 4 Radius
   id 05755e80-767e-559d-a8c7-90cba0eb5ac5
 field 5 Falloff
   id 9552711d-74db-5cd6-b93c-4a4b821b5a16
+field 6 FalloffBands
+  id a6d0e074-5d49-5d76-b2d9-1de46d533ecd
+field 7 Dither
+  id 0251e0e1-5536-54d7-8854-7f16648e8b8e
 ";
 
 /// The authored table a freshly added `AmbientLight` starts from.
@@ -86,7 +90,9 @@ table
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
+  Dither = float 0.0
   Falloff = float 1.0
+  FalloffBands = int 0
   Intensity = float 1.0
   Radius = float 5.0
 ";
@@ -212,6 +218,8 @@ fn point_descriptor_round_trips() {
             intensity: 2.0,
             radius: 10.0,
             falloff: 2.0,
+            falloff_bands: 4,
+            dither: 0.75,
         },
     );
 
@@ -227,6 +235,24 @@ fn point_descriptor_round_trips() {
     assert_eq!(light.intensity, 2.0);
     assert_eq!(light.radius, 10.0);
     assert_eq!(light.falloff, 2.0);
+    assert_eq!(light.falloff_bands, 4);
+    assert_eq!(light.dither, 0.75);
+}
+
+#[test]
+fn point_light_absent_falloff_bands_and_dither_decode_to_defaults() {
+    let mut world = World::new();
+    world.register_component::<PointLight2D>("PointLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_point_light_2d_descriptor(&mut registry);
+
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name("PointLight2D").unwrap();
+    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
+
+    let light = world.get_component::<PointLight2D>(entity).unwrap();
+    assert_eq!(light.falloff_bands, 0);
+    assert_eq!(light.dither, 0.0);
 }
 
 /// A table carrying none of the group's keys decodes to white pointing down,

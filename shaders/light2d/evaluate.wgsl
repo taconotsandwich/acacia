@@ -1,4 +1,21 @@
-fn evaluate_light_2d(surface_color: vec3<f32>, view_normal: vec3<f32>, frag_world: vec2<f32>) -> vec3<f32> {
+fn bayer4x4_centered(cell: vec2<i32>) -> f32 {
+    let x = u32(cell.x) & 3u;
+    let y = u32(cell.y) & 3u;
+    var bayer = array<f32, 16>(
+         0.0,  8.0,  2.0, 10.0,
+        12.0,  4.0, 14.0,  6.0,
+         3.0, 11.0,  1.0,  9.0,
+        15.0,  7.0, 13.0,  5.0,
+    );
+    return (bayer[y * 4u + x] + 0.5) / 16.0 - 0.5;
+}
+
+fn evaluate_light_2d(
+    surface_color: vec3<f32>,
+    view_normal: vec3<f32>,
+    frag_world: vec2<f32>,
+    dither_cell: vec2<i32>,
+) -> vec3<f32> {
     if (light_buffer.count == 0u) {
         return surface_color;
     }
@@ -60,12 +77,18 @@ fn evaluate_light_2d(surface_color: vec3<f32>, view_normal: vec3<f32>, frag_worl
                 }
 
                 if (!in_shadow) {
-                    let t   = clamp(1.0 - dist / radius, 0.0, 1.0);
-                    let att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
+                    let t = clamp(1.0 - dist / radius, 0.0, 1.0);
+                    var att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
+                    let bands = light.spot_angles.z;
+                    if (bands >= 1.0) {
+                        let dither = clamp(light.spot_angles.w, 0.0, 1.0);
+                        let offset = select(0.0, dither * bayer4x4_centered(dither_cell), dither > 0.0);
+                        att = clamp(floor(att * bands + 0.5 + offset) / bands, 0.0, 1.0);
+                    }
 
                     // Lift to 3D with z=1 — same convention as directional lights.
                     let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
-                    let n_dot_l  = max(dot(view_normal, l_dir_3d), 0.0);
+                    let n_dot_l = max(dot(view_normal, l_dir_3d), 0.0);
 
                     lit += surface_color * color * intensity * att * n_dot_l;
                 }

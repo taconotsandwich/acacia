@@ -2035,6 +2035,8 @@ internal struct FfiPointLight2D
     public float Intensity;
     public float Radius;
     public float Falloff;
+    public float Dither;
+    public uint FalloffBands;
 }
 
 #endif

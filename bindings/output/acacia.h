@@ -458,6 +458,7 @@ typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_RADIUS_OUT_OF_RANGE 2
 #define ACACIA_LIGHT2_D_ERROR_FALLOFF_OUT_OF_RANGE 3
 #define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
+#define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 5
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -566,15 +567,6 @@ struct acacia_ffi_volumetric_fog {
     float scattering;
     float absorption;
     float anisotropy;
-};
-
-struct acacia_point_light2_d {
-    float color_r;
-    float color_g;
-    float color_b;
-    float intensity;
-    float radius;
-    float falloff;
 };
 
 struct acacia_directional_light2_d {
@@ -1116,6 +1108,17 @@ struct acacia_disc_light {
     uint32_t shadow_resolution;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
+};
+
+struct acacia_point_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float dither;
+    uint32_t falloff_bands;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {

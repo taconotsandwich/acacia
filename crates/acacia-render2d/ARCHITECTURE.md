@@ -21,7 +21,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
   ranks), culls, sorts and packs quads on GPU (`sprite_cull.wgsl` +
   `KeyedSort`), and interleaves slices with polygon/masked sprites and
   8-bit stencil passes; also draws 3D-camera world sprites and `Camera2D`
-  jobs (with `lighting-2d`, into colour and normal targets).
+  jobs (with `lighting-2d`, into colour/normal targets and updating
+  `LightViewport2D` with world bounds and `pixel_grid`).
 
 ## Layout
 
@@ -37,7 +38,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | `frame_prep`, `atlas_index`, `atlas_upload`, `instance`, `view_uniform` | `SpritePreparedFrame`, `SpriteInstanceBuffer`, UUID-ordered `SpriteAtlasIndex`, `SpriteNormalIndex`, atlas textures, `SpriteInstance`, `SpriteViewBuffer` |
 | `pipeline`, `render_resources` | Sprite shaders (`src/shaders/`), `SPRITE_STENCIL_FORMAT`, `sprite_stencil_depth_state`, AOT variants (`pipeline::shader_variants`), `SpriteRenderResources` (`pipelines`, `stencil_pipelines`) |
 | `camera_jobs`, `plugin`, `render_plugin` | `Camera2D` render jobs; `SpritePlugin`, `RenderPlugin2D`, `SpriteRenderPrepPlugin`, `Camera2DJobsPlugin`, `InterleavedCamera2DPlugin` |
-| `light2d_viewport`, `ui_integration` | `LightViewport2D` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
+| `light2d_viewport`, `ui_integration` | `LightViewport2D` world rect and `pixel_grid` updates (`lighting-2d`); catalog sprites as UI images (`ui-integration`) |
 | `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine asset builders, `effective_sprite_size_world`, state accessors and `check_*`/`apply_*` writes |
 
 ## Key types

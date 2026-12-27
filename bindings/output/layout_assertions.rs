@@ -1130,13 +1130,15 @@ const _: () = {
     assert!(std::mem::offset_of!(FfiDiscLight, shadow_resolution) == 20);
     assert!(std::mem::offset_of!(FfiDiscLight, casts_shadows) == 24);
     assert!(std::mem::offset_of!(FfiDiscLight, contact_shadows) == 25);
-    assert!(std::mem::size_of::<FfiPointLight2D>() == 24);
+    assert!(std::mem::size_of::<FfiPointLight2D>() == 32);
     assert!(std::mem::offset_of!(FfiPointLight2D, color_r) == 0);
     assert!(std::mem::offset_of!(FfiPointLight2D, color_g) == 4);
     assert!(std::mem::offset_of!(FfiPointLight2D, color_b) == 8);
     assert!(std::mem::offset_of!(FfiPointLight2D, intensity) == 12);
     assert!(std::mem::offset_of!(FfiPointLight2D, radius) == 16);
     assert!(std::mem::offset_of!(FfiPointLight2D, falloff) == 20);
+    assert!(std::mem::offset_of!(FfiPointLight2D, dither) == 24);
+    assert!(std::mem::offset_of!(FfiPointLight2D, falloff_bands) == 28);
     assert!(std::mem::size_of::<FfiDirectionalLight2D>() == 24);
     assert!(std::mem::offset_of!(FfiDirectionalLight2D, color_r) == 0);
     assert!(std::mem::offset_of!(FfiDirectionalLight2D, color_g) == 4);

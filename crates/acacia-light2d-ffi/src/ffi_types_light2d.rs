@@ -10,6 +10,7 @@ impl FfiLight2DError {
     pub const RADIUS_OUT_OF_RANGE: Self = Self(2);
     pub const FALLOFF_OUT_OF_RANGE: Self = Self(3);
     pub const DIRECTION_OUT_OF_RANGE: Self = Self(4);
+    pub const DITHER_OUT_OF_RANGE: Self = Self(5);
 }
 
 #[repr(C)]
@@ -21,6 +22,8 @@ pub struct FfiPointLight2D {
     pub intensity: f32,
     pub radius: f32,
     pub falloff: f32,
+    pub dither: f32,
+    pub falloff_bands: u32,
 }
 
 #[repr(C)]

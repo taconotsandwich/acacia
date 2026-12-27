@@ -70,6 +70,26 @@ pub fn apply_set_point_light_2d_falloff(target: &mut PointLight2D, falloff: f32)
     target.falloff = falloff;
 }
 
+pub fn check_set_point_light_2d_falloff_bands(_current: &PointLight2D, falloff_bands: u32) -> u32 {
+    falloff_bands
+}
+
+pub fn apply_set_point_light_2d_falloff_bands(target: &mut PointLight2D, falloff_bands: u32) {
+    target.falloff_bands = falloff_bands;
+}
+
+pub fn check_set_point_light_2d_dither(_current: &PointLight2D, dither: f32) -> Result<f32, Light2DError> {
+    if (0.0..=1.0).contains(&dither) {
+        Ok(dither)
+    } else {
+        Err(Light2DError::DitherOutOfRange)
+    }
+}
+
+pub fn apply_set_point_light_2d_dither(target: &mut PointLight2D, dither: f32) {
+    target.dither = dither;
+}
+
 pub fn check_set_directional_light_2d_color(
     _current: &DirectionalLight2D,
     color: Color,

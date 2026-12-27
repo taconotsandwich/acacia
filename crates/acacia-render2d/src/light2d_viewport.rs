@@ -26,7 +26,9 @@ use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
 
 use crate::camera_selection::{ExclusiveCamera2D, select_active_camera_2d};
-use crate::camera2d::pixel_perfect::{output_is_capture, resolve_camera_2d_projection_for_output};
+use crate::camera2d::pixel_perfect::{
+    PixelScalingMode, PixelSnapMode, output_is_capture, resolve_camera_2d_projection_for_output,
+};
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize, target_size};
 
 /// `PreRender` system: find the active `Camera2D`, compute its world-space
@@ -89,6 +91,16 @@ fn light_viewport(
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;
+    let step = 1.0 / (ppu.0.abs().max(f32::EPSILON) * camera.zoom().abs().max(f32::EPSILON));
+    let valid_step = step.is_finite() && step > 0.0;
+    let snap_active = camera.pixel_snap_mode() != PixelSnapMode::None
+        || (camera.scaling_mode() == PixelScalingMode::PixelPerfectViewport && camera.smooth_camera());
+    let (origin_x, origin_y, snap_step) = if snap_active && valid_step {
+        (cam_pos.x - half_w, cam_pos.y - half_h, step)
+    } else {
+        (0.0, 0.0, 0.0)
+    };
+    let dither_step = if valid_step { step } else { 0.0 };
 
     // The lighting pass maps this onto the part of the target it lights.
     LightViewport2D {
@@ -101,6 +113,7 @@ fn light_viewport(
         cam_uniform: [cam_pos.x, cam_pos.y, half_w, half_h],
         viewport: proj.active_viewport,
         viewport_pixels: letterboxed.then_some(proj.active_pixels),
+        pixel_grid: [origin_x, origin_y, snap_step, dither_step],
     }
 }
 
