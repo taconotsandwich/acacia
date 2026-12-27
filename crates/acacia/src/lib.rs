@@ -263,10 +263,10 @@ pub mod persistence {
     #[cfg(feature = "script")]
     pub use acacia_script_rs::script::{Options, OptionsType, SaveSystem};
 }
-#[cfg(feature = "acacia-terrain2d")]
-pub use acacia_terrain_runtime::script::terrain2d;
 #[cfg(feature = "acacia-terrain3d")]
-pub use acacia_terrain_runtime::script::terrain3d;
+pub use acacia_terrain_runtime::script as terrain3d;
+#[cfg(feature = "acacia-terrain2d")]
+pub use acacia_terrain2d::script as terrain2d;
 #[cfg(feature = "acacia-tilemap")]
 pub use acacia_tilemap::script as tilemap2d;
 #[cfg(any(feature = "acacia-tilemap", feature = "acacia-tilemap3d"))]

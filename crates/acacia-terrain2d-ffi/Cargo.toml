@@ -18,7 +18,7 @@ acacia-scripting-core = { path = "../acacia-scripting-core", default-features = 
 acacia-scripting-ffi = { path = "../acacia-scripting-ffi", default-features = false }
 acacia-spline = { path = "../acacia-spline", default-features = false }
 acacia-spline-ffi = { path = "../acacia-spline-ffi", default-features = false }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"] }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false }
 glam.workspace = true
 uuid.workspace = true
 

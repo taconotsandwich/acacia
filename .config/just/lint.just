@@ -263,6 +263,7 @@ _lint-runtime *args:
         -p acacia-storage \
         -p acacia-target-device-runner \
         -p acacia-terrain \
+        -p acacia-terrain2d \
         -p acacia-terrain2d-ffi \
         -p acacia-terrain2d-shader-aot \
         -p acacia-terrain3d-ffi \
@@ -412,7 +413,8 @@ _lint-runtime *args:
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
         --features acacia-terrain/source \
-        --features acacia-terrain/terrain2d \
+        --features acacia-terrain2d/authoring \
+        --features acacia-terrain2d/shader-authoring \
         --features acacia-terrain2d-shader-aot/acacia-lighting2d \
         --features acacia-terrain3d-ffi/authoring \
         --features acacia-tilemap/render \

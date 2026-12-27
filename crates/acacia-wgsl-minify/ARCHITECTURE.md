@@ -45,7 +45,7 @@ None.
 - A build dependency of the crates that embed WGSL: `acacia-render`,
   `acacia-render2d`, `acacia-render3d`, `acacia-material`, `acacia-post`,
   `acacia-light2d`, `acacia-light3d`, `acacia-environment`,
-  `acacia-terrain`, `acacia-tilemap`, `acacia-water`, `acacia-vfx`,
+  `acacia-terrain`, `acacia-terrain2d`, `acacia-tilemap`, `acacia-water`, `acacia-vfx`,
   `acacia-ui-paint`. Each calls it from its `build.rs`.
 
 ## Testing

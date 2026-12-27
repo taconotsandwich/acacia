@@ -77,7 +77,7 @@ pub mod components;
 pub mod data;
 #[cfg(feature = "render-3d")]
 pub mod debug;
-#[cfg(any(feature = "terrain2d", feature = "terrain3d"))]
+#[cfg(feature = "terrain3d")]
 pub mod engine;
 #[cfg(feature = "render-3d")]
 mod forward;
@@ -117,8 +117,6 @@ mod script_world;
 pub mod stored;
 #[cfg(feature = "terrain3d")]
 pub mod streaming;
-#[cfg(feature = "terrain2d")]
-pub mod terrain2d;
 #[cfg(feature = "terrain3d")]
 pub mod tile_content;
 #[cfg(feature = "terrain3d")]

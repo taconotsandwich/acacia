@@ -16,11 +16,5 @@ mod shader_parse;
 mod streaming_asset_io;
 #[cfg(all(feature = "physics-3d", feature = "terrain3d"))]
 mod streaming_collider_integration;
-#[cfg(all(feature = "terrain2d", feature = "authoring"))]
-mod terrain2d;
-#[cfg(all(feature = "terrain2d", not(feature = "render-2d")))]
-mod terrain2d_assets;
-#[cfg(all(feature = "terrain2d", feature = "shader-authoring"))]
-mod terrain2d_shaders;
 #[cfg(all(feature = "render-3d", feature = "physics-3d"))]
 mod terrain_despawn_cleanup;

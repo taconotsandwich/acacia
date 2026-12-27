@@ -1,4 +1,9 @@
+#![forbid(unsafe_code)]
+
 //! Terrain2D: a spline shape with a tiled fill, edges and corners.
+
+pub mod engine;
+pub mod script;
 
 #[cfg(feature = "physics-2d")]
 mod collider;

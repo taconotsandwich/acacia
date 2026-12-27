@@ -212,7 +212,7 @@ pub fn authoring_components() -> AuthoringComponents {
 
     #[cfg(feature = "acacia-terrain2d")]
     register_owned(&mut registry, &mut owners, &["acacia-terrain2d"], |registry| {
-        acacia_terrain::terrain2d::register_terrain_2d_descriptor(registry);
+        acacia_terrain2d::register_terrain_2d_descriptor(registry);
     });
 
     #[cfg(feature = "acacia-terrain3d")]

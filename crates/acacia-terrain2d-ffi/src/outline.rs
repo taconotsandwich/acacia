@@ -1,7 +1,7 @@
 use acacia_ffi_abi::{ArgError, Out, query_out_slice};
 use acacia_scripting_core::{StatusCode, report};
 use acacia_spline_ffi::FfiSplinePoint2D;
-use acacia_terrain::terrain2d::Terrain2D;
+use acacia_terrain2d::Terrain2D;
 
 use crate::types::{FfiShapePointStyle, copy_outline, invalid, point_styles, spline};
 

@@ -18,7 +18,7 @@ pub(super) fn add_package_render_plugins(app: &mut App, config: &RuntimeConfig) 
         }
         #[cfg(feature = "acacia-terrain2d")]
         if config.has_package("acacia-terrain2d") {
-            app.add_plugin(acacia_terrain_runtime::terrain2d::TerrainRenderPlugin2D);
+            app.add_plugin(acacia_terrain2d::TerrainRenderPlugin2D);
         }
         #[cfg(feature = "acacia-tilemap")]
         if config.has_package("acacia-tilemap") {

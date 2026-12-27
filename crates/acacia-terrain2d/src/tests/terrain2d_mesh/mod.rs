@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use acacia_spline::SplinePoint2D;
 
 use super::*;
-use crate::terrain2d::{ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill};
+use crate::{ShapeAngleRange, ShapeCornerKind, ShapeCornerSprite, ShapeFill};
 
 const EPSILON: f32 = 1e-4;
 

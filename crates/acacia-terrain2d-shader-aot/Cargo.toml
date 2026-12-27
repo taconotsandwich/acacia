@@ -9,13 +9,13 @@ license = "MPL-2.0"
 publish = false
 
 [features]
-acacia-lighting2d = ["dep:acacia-light2d", "dep:acacia-render2d", "acacia-render2d/lighting-2d", "acacia-terrain/render-2d"]
+acacia-lighting2d = ["dep:acacia-light2d", "dep:acacia-render2d", "acacia-render2d/lighting-2d", "acacia-terrain2d/render-2d"]
 
 [dependencies]
 acacia-light2d = { path = "../acacia-light2d", features = ["shader-authoring"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-shader-groups = { path = "../acacia-shader-groups" }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["shader-authoring", "terrain2d"] }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, features = ["shader-authoring"] }
 
 [lints]
 workspace = true

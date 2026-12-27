@@ -45,7 +45,7 @@ rendering2d-test-support = ["test-support", "dep:acacia-render2d", "acacia-edito
 ui-test-support = ["test-support", "dep:acacia-ui-mount", "dep:acacia-ui-paint", "acacia-editor-test-support/ui-fixtures"]
 tilemap-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-tilemap-core", "dep:acacia-tilemap", "acacia-tilemap/render", "acacia-editor-test-support/tilemap-fixtures"]
 tilemap3d-test-support = ["test-support", "rendering3d-test-support", "dep:acacia-tilemap3d"]
-terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-terrain", "acacia-terrain/render-2d"]
+terrain2d-test-support = ["test-support", "rendering2d-test-support", "dep:acacia-terrain2d", "acacia-terrain2d/render-2d"]
 navigation3d-test-support = ["test-support", "dep:acacia-navigation3d"]
 animation3d-test-support = ["test-support", "dep:acacia-animation3d"]
 environment3d-test-support = ["test-support"]
@@ -113,7 +113,7 @@ acacia-ui-paint = { path = "../acacia-ui-paint", optional = true }
 acacia-tilemap-core = { path = "../acacia-tilemap-core", optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-navigation3d = { path = "../acacia-navigation3d", features = ["authoring"], optional = true }
 acacia-animation3d = { path = "../acacia-animation3d", features = ["runtime-render"], optional = true }
 glam.workspace = true

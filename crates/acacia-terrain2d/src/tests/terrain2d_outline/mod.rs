@@ -3,7 +3,7 @@ use acacia_core::Geometry2D;
 use acacia_spline::SplineData;
 use glam::Vec2;
 
-use crate::terrain2d::{ShapePointStyle, Terrain2D};
+use crate::{ShapePointStyle, Terrain2D};
 
 const EPSILON: f32 = 1e-4;
 

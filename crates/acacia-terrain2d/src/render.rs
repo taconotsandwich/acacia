@@ -162,5 +162,5 @@ fn submit_terrain_draw(
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_render/mod.rs"]
+#[path = "tests/terrain2d_render/mod.rs"]
 mod tests;

@@ -250,5 +250,5 @@ impl AssetLoader for ShapeProfileLoader {
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_profile/mod.rs"]
+#[path = "tests/terrain2d_profile/mod.rs"]
 mod tests;

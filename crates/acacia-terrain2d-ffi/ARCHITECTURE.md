@@ -11,7 +11,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 - Exports the spline and its point styles, every `Terrain2D` property and
   the stateless `acacia_terrain2d_compute_outline` and
   `acacia_terrain2d_split_style`. Holds no shape logic: the terrain is
-  `acacia-terrain`'s `Terrain2D`, and spline points cross the ABI as
+  `acacia-terrain2d`'s `Terrain2D`, and spline points cross the ABI as
   `acacia-spline-ffi`'s `FfiSplinePoint2D`, read with its
   `read_spline2d`.
 
@@ -36,7 +36,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`.
 2. Writes go through `acacia_scripting_core::checked_write` with
-   `acacia_terrain::engine::terrain2d::{check_terrain_2d, apply_terrain_2d}`:
+   `acacia_terrain2d::engine::{check_terrain_2d, apply_terrain_2d}`:
    each edit copies, validates and rejects invalid shapes before mutation,
    and deferred flushes preserve errors instead of swallowing them.
 3. A spline and its styles cross together with one count, so the two
@@ -45,7 +45,7 @@ Package: `acacia-terrain2d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-terrain` (`terrain2d`), `acacia-spline`, `acacia-spline-ffi`,
+- `acacia-terrain2d`, `acacia-spline`, `acacia-spline-ffi`,
   `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-scripting-ffi`,
   `acacia-ecs`, `acacia-loader`, `acacia-app`, `acacia-core`. Dependent:
   `acacia-runtime`.

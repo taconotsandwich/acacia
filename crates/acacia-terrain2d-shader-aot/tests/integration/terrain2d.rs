@@ -22,7 +22,7 @@ use acacia_rhi::{
 };
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
-use acacia_terrain::terrain2d::{
+use acacia_terrain2d::{
     SHAPE_SHADER_VARIANTS, ShapeAngleRange, ShapeFill, ShapePointStyle, Terrain2D, TerrainPlugin2D,
     TerrainRenderPlugin2D,
 };
@@ -112,7 +112,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
     acacia_render2d::engine::set_sprite_normal_map(&mut edge, Some(loaded(normal_image.as_ref().clone())));
     let mut terrain = Terrain2D::default();
     terrain.set_fill_pixels_per_unit(1.0).unwrap();
-    terrain.set_profile(loaded(acacia_terrain::engine::terrain2d::new_shape_profile(
+    terrain.set_profile(loaded(acacia_terrain2d::engine::new_shape_profile(
         ShapeFill {
             texture: Some(fill),
             normal_map: Some(normal),

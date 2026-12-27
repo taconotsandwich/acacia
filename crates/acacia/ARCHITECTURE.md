@@ -29,7 +29,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The core tier modules, `script`, `testing`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, a per-dimension submodule of a crate's `script`, or a `pub mod` that lists items of several script modules by name |
+| `src/lib.rs` | The core tier modules, `script`, `testing`, `__private`, `editor` and one module per namespace: `pub use <crate>::script as <module>` for a crate that holds the namespace alone, or a `pub mod` that lists items of several script modules by name |
 | `tests/integration/` | The integration binary: `tween_targets` and the `rust_facade` probes |
 
 ## Key types
@@ -47,7 +47,7 @@ Package: none. Zone: runtime.
   `tweening` `acacia-tween`, `lighting2d` and `lighting3d` `acacia-light2d` and `acacia-light3d`, `environments`
   `acacia-environment`, `http` `acacia-http-server`, `particles` `acacia-vfx` (on either particle feature).
   `tilemap` (`acacia-tilemap-core`), `tilemap2d` (`acacia-tilemap`) and `tilemap3d` (`acacia-tilemap3d`) each turn
-  on with their package (`tilemap` on either); `terrain2d` and `terrain3d` are submodules of `acacia-terrain`'s script module.
+  on with their package (`tilemap` on either); `terrain2d` and `terrain3d` are `acacia-terrain2d` and `acacia-terrain`.
 - Modules listing items by name per C# namespace: `animation` (`acacia-core`'s `Playback*` and `acacia-animation-core`'s shared graph, tag, checkpoint, bone, root-motion and ragdoll items; either animation package),
   `compute` (`acacia-compute`'s `ComputeShader`/`ComputeBuffer`/`AsyncGpuReadback`, `Shader`, `ComputeBufferType`, `GpuReadbackRequest`), `physics` (`BodyType`, `CombineMode`, `PhysicsEventPhase`, `CollisionFilter`,
   `CollisionSettings`; either physics package), `post` (its 3D overrides with `acacia-rendering3d`), `rendering`

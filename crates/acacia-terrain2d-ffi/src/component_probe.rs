@@ -4,7 +4,7 @@ pub(crate) fn exists(
     kind: u32,
 ) -> Option<(acacia_core::ComponentTypeId, bool)> {
     match kind {
-        80 => acacia_scripting_ffi::component_exists!(80, world, entity, acacia_terrain::terrain2d::Terrain2D),
+        80 => acacia_scripting_ffi::component_exists!(80, world, entity, acacia_terrain2d::Terrain2D),
         _ => None,
     }
 }

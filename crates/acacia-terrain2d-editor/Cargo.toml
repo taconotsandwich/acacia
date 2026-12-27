@@ -18,7 +18,7 @@ plugin = [
     "dep:acacia-editor-rs",
     "dep:acacia-script-rs",
     "dep:acacia-spline",
-    "dep:acacia-terrain",
+    "dep:acacia-terrain2d",
     "dep:serde",
     "dep:serde_json",
     "dep:thiserror",
@@ -31,7 +31,7 @@ host = [
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-spline",
-    "dep:acacia-terrain",
+    "dep:acacia-terrain2d",
     "dep:glam",
     "dep:serde",
     "dep:serde_json",
@@ -43,8 +43,8 @@ world-view = [
     "dep:acacia-ecs",
     "dep:acacia-editor-host",
     "dep:acacia-render",
-    "dep:acacia-terrain",
-    "acacia-terrain/render-2d",
+    "dep:acacia-terrain2d",
+    "acacia-terrain2d/render-2d",
     "dep:glam",
 ]
 
@@ -58,7 +58,7 @@ acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-render = { path = "../acacia-render", optional = true }
 acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain2d"], optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 glam = { workspace = true, optional = true }
 serde = { workspace = true, optional = true }
 serde_json = { workspace = true, optional = true }

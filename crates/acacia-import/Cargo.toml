@@ -250,8 +250,7 @@ acacia-water = [
 ]
 acacia-terrain2d = [
     "acacia-rendering2d",
-    "dep:acacia-terrain",
-    "acacia-terrain/terrain2d",
+    "dep:acacia-terrain2d",
 ]
 acacia-tilemap3d = [
     "acacia-rendering3d",
@@ -301,6 +300,7 @@ acacia-rendering-shader-aot = { path = "../acacia-rendering-shader-aot", optiona
 acacia-shader = { path = "../acacia-shader", optional = true }
 acacia-shader-aot = { path = "../acacia-shader-aot", optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-ui-core = { path = "../acacia-ui-core", optional = true }
 acacia-animation2d-import = { path = "../acacia-animation2d-import", optional = true }
 acacia-rendering2d-import = { path = "../acacia-rendering2d-import", optional = true }

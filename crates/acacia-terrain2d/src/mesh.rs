@@ -374,5 +374,5 @@ fn bounds_of<'v>(vertices: impl Iterator<Item = &'v ShapeVertex>) -> Rect {
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_mesh/mod.rs"]
+#[path = "tests/terrain2d_mesh/mod.rs"]
 mod tests;

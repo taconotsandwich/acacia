@@ -1,7 +1,7 @@
 use acacia_core::Entity;
 use acacia_scripting_core::ffi::world_ptr::with_world_mut;
 use acacia_scripting_core::{StatusCode, types::FfiEntity};
-use acacia_terrain::terrain2d::Terrain2D;
+use acacia_terrain2d::Terrain2D;
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]

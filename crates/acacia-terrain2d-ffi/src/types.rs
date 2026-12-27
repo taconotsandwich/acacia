@@ -4,7 +4,7 @@ use acacia_ffi_abi::copy_exact;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_spline_ffi::{FfiSplinePoint2D, read_spline2d};
-use acacia_terrain::terrain2d::ShapePointStyle;
+use acacia_terrain2d::ShapePointStyle;
 use glam::Vec2;
 
 /// The wire form of a [`ShapePointStyle`]: `corner` is zero or one, and the padding
@@ -32,8 +32,7 @@ impl FfiShapePointStyle {
             sprite_variant: self.sprite_variant,
             corner: self.corner != 0,
         };
-        acacia_terrain::engine::terrain2d::validate_shape_point_style(&style)
-            .map_err(|error| invalid(error.to_string()))?;
+        acacia_terrain2d::engine::validate_shape_point_style(&style).map_err(|error| invalid(error.to_string()))?;
         Ok(style)
     }
 

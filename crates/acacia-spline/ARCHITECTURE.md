@@ -81,7 +81,7 @@ spline through `with_points`; a save, with `authoring`, writes them back.
   `acacia-script-host` (`native-scripts`) for `ScriptCtx`; all without
   default features. External: `glam`, `libm`, `serde`, `thiserror`.
 - Must not depend on `acacia-spline-ffi`, which depends on it.
-- Dependents: `acacia-terrain`, `acacia-terrain2d-editor`,
+- Dependents: `acacia-terrain2d`, `acacia-terrain2d-editor`,
   `acacia-terrain2d-ffi`, `acacia-spline-ffi`, `acacia-runtime`,
   `acacia-boot`, `acacia-import`, `acacia-build`, `acacia-editor-manifest`,
   `acacia-editor-host`, `acacia-editor-runtime`, `acacia-rendering-editor`,

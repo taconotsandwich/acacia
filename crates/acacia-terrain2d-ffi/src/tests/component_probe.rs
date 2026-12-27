@@ -1,5 +1,5 @@
 use acacia_scripting_ffi::ffi::component_probe::managed_component_exists;
-use acacia_terrain::terrain2d::Terrain2D;
+use acacia_terrain2d::Terrain2D;
 
 const TERRAIN_2D_KIND: u32 = 80;
 

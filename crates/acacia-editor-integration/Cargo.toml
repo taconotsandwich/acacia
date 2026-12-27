@@ -219,8 +219,7 @@ acacia-terrain2d = [
     "acacia-runtime/acacia-terrain2d",
     "acacia-editor-manifest?/editor-package-acacia-terrain2d",
     "acacia-editor-shaders?/acacia-terrain2d",
-    "dep:acacia-terrain",
-    "acacia-terrain/terrain2d",
+    "dep:acacia-terrain2d",
     "dep:acacia-terrain2d-editor",
     "acacia-terrain2d-editor/routes",
 ]
@@ -512,7 +511,7 @@ acacia-render3d = { path = "../acacia-render3d", features = ["shader-authoring"]
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-storage = { path = "../acacia-storage", optional = true }
 acacia-spline = { path = "../acacia-spline", default-features = false, optional = true }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-test = { path = "../acacia-test", features = ["native"], optional = true }
 acacia-tween = { path = "../acacia-tween", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", default-features = false, optional = true }

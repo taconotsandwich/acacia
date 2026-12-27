@@ -142,8 +142,7 @@ acacia-import-obj = [
 acacia-terrain2d = [
     "acacia-rendering2d",
     "acacia-import/acacia-terrain2d",
-    "dep:acacia-terrain",
-    "acacia-terrain/terrain2d",
+    "dep:acacia-terrain2d",
     "dep:acacia-terrain2d-shader-aot",
 ]
 acacia-terrain3d = [
@@ -357,6 +356,7 @@ acacia-physics3d = { path = "../acacia-physics3d", optional = true }
 acacia-animation2d = { path = "../acacia-animation2d", features = ["authoring"], optional = true }
 acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"], optional = true }
 acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, optional = true }
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 acacia-ui = { path = "../acacia-ui", features = ["authoring"], optional = true }

@@ -1,7 +1,7 @@
 //! Where a Terrain2D's shape mesh covers a World View point.
 
 use acacia_ecs::WorldTransform2D;
-use acacia_terrain::terrain2d::{ShapeMesh, ShapeVertex};
+use acacia_terrain2d::{ShapeMesh, ShapeVertex};
 use glam::Vec2;
 
 /// Test whether `world_pt` lands in a triangle of a Terrain2D's `mesh`, its

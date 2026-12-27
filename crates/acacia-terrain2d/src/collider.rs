@@ -78,5 +78,5 @@ fn offset_outline(points: &mut [Vec2], closed: bool, offset: f32) {
 }
 
 #[cfg(test)]
-#[path = "../tests/terrain2d_collider/mod.rs"]
+#[path = "tests/terrain2d_collider/mod.rs"]
 mod tests;

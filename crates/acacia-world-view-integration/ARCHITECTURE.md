@@ -58,8 +58,8 @@ None.
   `acacia-navigation`, `acacia-navigation-core-editor`,
   `acacia-navigation3d`, `acacia-navigation3d-editor`, `acacia-render`,
   `acacia-render2d`, `acacia-render3d`, `acacia-rendering-editor`,
-  `acacia-rendering2d-editor`, `acacia-rendering3d-editor`,
-  `acacia-terrain`, `acacia-terrain2d-editor`, `acacia-tilemap`,
+  `acacia-rendering2d-editor`, `acacia-rendering3d-editor`, `acacia-spline`,
+  `acacia-terrain2d`, `acacia-terrain2d-editor`, `acacia-tilemap`,
   `acacia-tilemap3d`, `acacia-tilemap3d-editor`, `acacia-tilemap2d-editor`,
   `acacia-ui-editor`, `acacia-ui-mount`, `acacia-ui-paint`,
   `acacia-window`.
@@ -90,7 +90,7 @@ None.
   `acacia-navigation-core-editor`, `acacia-navigation3d`, and
   `acacia-navigation3d-editor`, forwarding World View navigation support.
 - `acacia-terrain2d`: implies `acacia-rendering2d` and enables
-  `acacia-curve`, `acacia-terrain` and `acacia-terrain2d-editor`.
+  `acacia-spline`, `acacia-terrain2d` and `acacia-terrain2d-editor`.
 - `acacia-tilemap`: implies `acacia-rendering2d` and enables
   `acacia-tilemap`, `acacia-tilemap2d-editor`, and 2D tilemap fixtures.
 - `acacia-tilemap3d`: implies `acacia-rendering3d` and enables

@@ -1,4 +1,4 @@
-use acacia_terrain::terrain2d::{ShapeProfile, StoredShapeFill, StoredShapeProfile};
+use acacia_terrain2d::{ShapeProfile, StoredShapeFill, StoredShapeProfile};
 
 use super::import_catalog::publish;
 use super::*;
