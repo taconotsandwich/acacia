@@ -136,8 +136,10 @@ pub(super) fn step_merge_package_assets_with_catalog(
         return Ok(());
     }
 
-    // Load the project's asset registry.
-    let mut project_registry = ProjectImportStore::open(&ctx.project_dir)?.registry().clone();
+    // Load the project's asset registry and exclude ignored assets in memory.
+    let mut project_registry = ctx
+        .project_ignore
+        .filter_registry(ProjectImportStore::open(&ctx.project_dir)?.registry());
     validate_registry_for_build(ctx, importer_catalog, &project_registry)?;
 
     let mut total_merged = 0;
@@ -231,28 +233,19 @@ pub(super) fn step_pack_nodes_with_catalog(
             .map_err(AssetBuildError::CompiledScriptMetadataConflict)?;
     }
     let authoring = acacia_import::authoring_components();
-    let ignore = ProjectIgnore::load(&ctx.project_dir).map_err(AssetBuildError::from)?;
+    let ignore = &ctx.project_ignore;
     let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?, ignore.clone())?;
-    validate_registry_for_build(ctx, importer_catalog, resolver.source_resolver.store().registry())?;
-    // The catalog step builds its entries from this same registry, so an id it
-    // does not hold is an id no player will ever be able to load.
-    let registered_assets: HashSet<acacia_core::AssetId> = resolver
-        .source_resolver
-        .store()
-        .registry()
-        .all_entries()
-        .iter()
-        .map(|entry| entry.id())
-        .collect();
-    let mut ignored_assets = ctx.ignored_registry_assets.clone();
-    for entry in resolver.source_resolver.store().registry().all_entries() {
-        let key = entry.key();
-        if key.scheme() == "project" {
-            let path = key.path_without_scheme();
-            let source_path = path.split('#').next().unwrap_or(path);
-            if ignore.is_ignored(&ctx.project_dir.join(source_path), false) {
-                ignored_assets.insert(entry.id(), source_path.to_string());
-            }
+    let full_registry = resolver.source_resolver.store().registry();
+    let filtered_registry = ignore.filter_registry(full_registry);
+    validate_registry_for_build(ctx, importer_catalog, &filtered_registry)?;
+    // The catalog step builds its entries from this same filtered registry, so
+    // an id it does not hold is an id no player will ever be able to load.
+    let registered_assets: HashSet<acacia_core::AssetId> =
+        filtered_registry.all_entries().iter().map(|entry| entry.id()).collect();
+    let mut ignored_assets = HashMap::new();
+    for entry in full_registry.all_entries() {
+        if let Some(source_path) = ignore.ignored_registry_entry_path(entry) {
+            ignored_assets.insert(entry.id(), source_path.to_string());
         }
     }
     let inputs = PackInputs {

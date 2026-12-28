@@ -7,6 +7,14 @@ use super::paths::source_path_from_registry_path;
 
 impl ImportPipeline {
     pub(crate) fn stale_assets(&self) -> Result<Vec<AssetId>, ImportFailure> {
+        let ignore = self.load_project_ignore()?;
+        self.stale_assets_with_ignore(&ignore)
+    }
+
+    fn stale_assets_with_ignore(
+        &self,
+        ignore: &acacia_project::ignore::ProjectIgnore,
+    ) -> Result<Vec<AssetId>, ImportFailure> {
         let mut stale = Vec::new();
 
         for entry in self.registry.all_entries() {
@@ -20,6 +28,9 @@ impl ImportPipeline {
                 continue;
             };
             let full_path = self.asset_dir.join(source_path);
+            if ignore.is_ignored(&full_path, false) {
+                continue;
+            }
             if self.registry_validation_mode == super::RegistryValidationMode::TolerateUnbound
                 && self
                     .importer_registry
@@ -97,11 +108,11 @@ impl ImportPipeline {
     /// relative to the committed registry and this target's manifest.
     pub(crate) fn has_pending_changes(&self) -> Result<bool, ImportFailure> {
         let ignore = self.load_project_ignore()?;
-        let has_deleted_imported = self.deleted_sources(&ignore)?.into_iter().any(|(id, key)| {
+        let has_deleted_imported = self.deleted_sources()?.into_iter().any(|(id, key)| {
             self.registry.lookup(id).is_some_and(|entry| entry.importer().is_some())
                 || self.manifest.get(&key).is_some()
         });
-        if has_deleted_imported {
+        if has_deleted_imported || !self.ignored_manifest_sources(&ignore).is_empty() {
             return Ok(true);
         }
         for file in self.discover_importable_files(&ignore)? {
@@ -122,7 +133,7 @@ impl ImportPipeline {
                 return Ok(true);
             }
         }
-        if !self.stale_assets()?.is_empty() {
+        if !self.stale_assets_with_ignore(&ignore)?.is_empty() {
             return Ok(true);
         }
         self.has_pending_stage2_changes()

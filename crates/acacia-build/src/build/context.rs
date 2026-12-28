@@ -94,10 +94,8 @@ pub struct BuildContext {
     /// The runtime settings files this build lists, stages and validates,
     /// selected on first use.
     pub(super) project_settings: std::sync::OnceLock<super::runtime_manifest::ProjectSettingsSelection>,
-    /// Project registry asset ids whose source path matches `.acaciaignore`,
-    /// captured before `step_import` prunes them so node packing reports a
-    /// clear `.acaciaignore` error when a world references one.
-    pub(super) ignored_registry_assets: std::collections::HashMap<acacia_core::AssetId, String>,
+    /// Project `.acaciaignore` rules loaded once for this build.
+    pub(super) project_ignore: acacia_project::ignore::ProjectIgnore,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -191,9 +189,8 @@ impl BuildContext {
             product_name,
         );
         let asset_dir = project_dir.join("assets");
-        let ignore =
+        let project_ignore =
             acacia_project::ignore::ProjectIgnore::load(&project_dir).map_err(crate::error::AssetBuildError::from)?;
-        let ignored_registry_assets = collect_ignored_registry_assets(&project_dir, &ignore);
         let engine_source_root = acacia_paths::engine_source_root();
         let engine_identity = acacia_engine_identity::capture::from_source(&engine_source_root)?;
         let engine_output_root = acacia_paths::engine_output_root(&engine_source_root)?;
@@ -230,7 +227,7 @@ impl BuildContext {
             managed_zone_schema_manifest: None,
             managed_mode_override: None,
             project_settings: std::sync::OnceLock::new(),
-            ignored_registry_assets,
+            project_ignore,
         })
     }
 
@@ -377,26 +374,4 @@ pub(super) fn validate_engine_package_target_support(
         detail,
     }
     .into())
-}
-
-fn collect_ignored_registry_assets(
-    project_dir: &Path,
-    ignore: &acacia_project::ignore::ProjectIgnore,
-) -> std::collections::HashMap<acacia_core::AssetId, String> {
-    let mut ignored = std::collections::HashMap::new();
-    let Ok(store) = acacia_asset::ProjectImportStore::open(project_dir) else {
-        return ignored;
-    };
-    for entry in store.registry().all_entries() {
-        let key = entry.key();
-        if key.scheme() != "project" {
-            continue;
-        }
-        let path = key.path_without_scheme();
-        let source_path = path.split('#').next().unwrap_or(path);
-        if ignore.is_ignored(&project_dir.join(source_path), false) {
-            ignored.insert(entry.id(), source_path.to_string());
-        }
-    }
-    ignored
 }

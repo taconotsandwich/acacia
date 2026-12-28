@@ -186,10 +186,23 @@ fn normalize_project_path(path: &Path) -> Option<PathBuf> {
 pub(super) struct ImportOutputIndex {
     target: ImportTarget,
     store: ProjectImportStore,
+    filtered_registry: AssetRegistry,
+    ignored_asset_ids: std::collections::HashSet<AssetId>,
 }
 
 impl ImportOutputIndex {
+    #[cfg(test)]
     pub(super) fn load(project_root: &Path, target: &ImportTarget) -> Result<Self, BuildError> {
+        let ignore =
+            acacia_project::ignore::ProjectIgnore::load(project_root).map_err(crate::error::AssetBuildError::from)?;
+        Self::load_with_ignore(project_root, target, &ignore)
+    }
+
+    pub(super) fn load_with_ignore(
+        project_root: &Path,
+        target: &ImportTarget,
+        ignore: &acacia_project::ignore::ProjectIgnore,
+    ) -> Result<Self, BuildError> {
         let store = ProjectImportStore::open(project_root).map_err(super::import_lifetime::import_store_error)?;
         let manifest = store
             .manifest(target)
@@ -198,6 +211,9 @@ impl ImportOutputIndex {
             })?;
         for record in manifest.all_records() {
             let source_key = record.action.primary().source_key();
+            if source_key.scheme() == "project" && ignore.is_ignored_relative(source_key.path_without_scheme(), false) {
+                continue;
+            }
             if !store.record_outputs_are_valid(record).map_err(|source| {
                 ContentGroupBuildError::ValidateImportOutputs {
                     source_key: source_key.to_owned(),
@@ -212,9 +228,19 @@ impl ImportOutputIndex {
                 .into());
             }
         }
+        let filtered_registry = ignore.filter_registry(store.registry());
+        let ignored_asset_ids = store
+            .registry()
+            .all_entries()
+            .iter()
+            .filter(|entry| ignore.ignored_registry_entry_path(entry).is_some())
+            .map(|entry| entry.id())
+            .collect();
         Ok(Self {
             target: target.clone(),
             store,
+            filtered_registry,
+            ignored_asset_ids,
         })
     }
 
@@ -223,7 +249,11 @@ impl ImportOutputIndex {
     }
 
     pub(super) fn registry(&self) -> &AssetRegistry {
-        self.store.registry()
+        &self.filtered_registry
+    }
+
+    pub(super) fn ignored_asset_ids(&self) -> &std::collections::HashSet<AssetId> {
+        &self.ignored_asset_ids
     }
 
     pub(super) fn read(&self, asset_id: AssetId) -> Result<Option<Vec<u8>>, BuildError> {
