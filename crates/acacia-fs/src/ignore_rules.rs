@@ -74,8 +74,25 @@ impl IgnoreRules {
     /// Returns [`IgnoreError`] when a directory or ignore file cannot be read
     /// or when an ignore file contains an invalid pattern.
     pub fn from_root(root: &Path, filename: &str, skip_dirs: &[&str]) -> Result<Self, IgnoreError> {
+        Self::from_root_skipping(root, filename, skip_dirs, &[])
+    }
+
+    /// Like [`Self::from_root`], additionally skipping any root-relative
+    /// directory paths listed in `skip_paths` without inspecting them.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`IgnoreError`] when a directory or ignore file cannot be read
+    /// or when an ignore file contains an invalid pattern.
+    pub fn from_root_skipping(
+        root: &Path,
+        filename: &str,
+        skip_dirs: &[&str],
+        skip_paths: &[PathBuf],
+    ) -> Result<Self, IgnoreError> {
         let mut rules = Self::empty(root.to_path_buf(), filename.to_owned());
-        rules.load_dir(root, Path::new(""), skip_dirs)?;
+        let normalized_skips: Vec<PathBuf> = skip_paths.iter().filter_map(|path| normalize_relative(path)).collect();
+        rules.load_dir(root, Path::new(""), skip_dirs, &normalized_skips)?;
         Ok(rules)
     }
 
@@ -130,7 +147,13 @@ impl IgnoreRules {
         self.match_single(&rel, is_dir) == MatchDecision::Ignored
     }
 
-    fn load_dir(&mut self, dir: &Path, rel_dir: &Path, skip_dirs: &[&str]) -> Result<(), IgnoreError> {
+    fn load_dir(
+        &mut self,
+        dir: &Path,
+        rel_dir: &Path,
+        skip_dirs: &[&str],
+        skip_paths: &[PathBuf],
+    ) -> Result<(), IgnoreError> {
         let ignore_path = dir.join(&self.filename);
         match fs::metadata(&ignore_path) {
             Ok(meta) if meta.is_file() => {
@@ -171,6 +194,9 @@ impl IgnoreRules {
                 continue;
             }
             let child_rel = rel_dir.join(&name);
+            if skip_paths.iter().any(|skipped| skipped == &child_rel) {
+                continue;
+            }
             if self.match_single(&child_rel, true) == MatchDecision::Ignored {
                 continue;
             }
@@ -178,7 +204,7 @@ impl IgnoreRules {
         }
         subdirs.sort_by(|left, right| left.1.cmp(&right.1));
         for (child_path, child_rel) in subdirs {
-            self.load_dir(&child_path, &child_rel, skip_dirs)?;
+            self.load_dir(&child_path, &child_rel, skip_dirs, skip_paths)?;
         }
         Ok(())
     }

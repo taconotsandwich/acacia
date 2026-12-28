@@ -11,6 +11,8 @@ use std::{
 
 pub use acacia_fs::{IgnoreError, IgnoreRules};
 
+use crate::manifest::ProjectManifest;
+
 /// Name of the gitignore-syntax ignore file recognized at the project root and
 /// in subdirectories.
 pub const ACACIA_IGNORE_FILE: &str = ".acaciaignore";
@@ -38,7 +40,9 @@ impl ProjectIgnore {
     ///
     /// A missing `.acaciaignore` is normal and produces an empty rule set.
     pub fn load(project_root: &Path) -> Result<Self, IgnoreError> {
-        let rules = IgnoreRules::from_root(project_root, ACACIA_IGNORE_FILE, PROJECT_IGNORE_SKIP_DIRS)?;
+        let skip_paths = project_skip_paths(project_root);
+        let rules =
+            IgnoreRules::from_root_skipping(project_root, ACACIA_IGNORE_FILE, PROJECT_IGNORE_SKIP_DIRS, &skip_paths)?;
         Ok(Self { rules: Arc::new(rules) })
     }
 
@@ -100,6 +104,17 @@ impl ProjectIgnore {
         }
         false
     }
+}
+
+fn project_skip_paths(project_root: &Path) -> Vec<PathBuf> {
+    let Ok(manifest) = ProjectManifest::load(project_root) else {
+        return Vec::new();
+    };
+    manifest
+        .native_plugins
+        .values()
+        .filter_map(|plugin| plugin.crate_path().map(PathBuf::from))
+        .collect()
 }
 
 #[cfg(test)]

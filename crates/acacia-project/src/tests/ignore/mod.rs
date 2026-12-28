@@ -90,3 +90,25 @@ fn manifest_and_acaciaignore_cannot_be_ignored() {
     assert!(!ignore.is_ignored_relative("assets/.acaciaignore", false));
     assert!(!ignore.is_ignored(&root.join("assets/.acaciaignore"), false));
 }
+
+#[test]
+fn load_skips_native_plugin_script_crate_directories() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    let script_crate = root.join("assets/scripts/rust");
+    std::fs::create_dir_all(&script_crate).unwrap();
+    std::fs::write(
+        root.join("acacia.toml"),
+        concat!(
+            "[engine.packages]\nenabled = []\n\n",
+            "[native_plugins]\n",
+            "game = { path = \"assets/scripts/rust\", importers = false }\n",
+        ),
+    )
+    .unwrap();
+    // Invalid rule inside a script crate must never be read.
+    std::fs::write(script_crate.join(".acaciaignore"), "[z-a]\n").unwrap();
+
+    let ignore = ProjectIgnore::load(root).expect("script crate directory must not be scanned");
+    assert!(ignore.is_empty());
+}
