@@ -350,7 +350,11 @@ fn check_rejects_world_referencing_ignored_instance_or_ignored_startup_world() {
     let project = dir.path();
     std::fs::write(
         project.join("acacia.toml"),
-        "[project]\nname = \"check-ignored-ref\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+        concat!(
+            "[project]\nname = \"check-ignored-ref\"\n",
+            "[engine.packages]\nenabled = []\n",
+            "[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+        ),
     )
     .unwrap();
     std::fs::create_dir_all(project.join("assets/worlds")).unwrap();

@@ -356,7 +356,12 @@ fn step_pack_nodes_rejects_ignored_startup_world_and_ignored_instance() {
     std::fs::create_dir_all(project_dir.join("assets/raw")).unwrap();
     std::fs::write(
         project_dir.join("acacia.toml"),
-        "[project]\nname = \"ignored-world\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+        concat!(
+            "[project]\nname = \"ignored-world\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = []\n",
+            "[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+        ),
     )
     .unwrap();
     let world_body = format!(

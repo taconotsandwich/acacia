@@ -31,7 +31,14 @@ fn root_rules_handle_globs_directories_negation_and_ancestors() {
     let root = temp.path();
     write_file(
         &root.join(".acaciaignore"),
-        b"# comments and blanks\n\n*.psd\n!assets/keep.psd\nassets/raw/\n!assets/raw/cannot-reinclude.png\nassets/scratch/*\n!assets/scratch/keep.txt\n/top-only.txt\n",
+        concat!(
+            "# comments and blanks\n\n",
+            "*.psd\n!assets/keep.psd\n",
+            "assets/raw/\n!assets/raw/cannot-reinclude.png\n",
+            "assets/scratch/*\n!assets/scratch/keep.txt\n",
+            "/top-only.txt\n",
+        )
+        .as_bytes(),
     );
 
     let rules = IgnoreRules::from_root(root, ".acaciaignore", &[]).unwrap();
