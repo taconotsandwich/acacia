@@ -194,3 +194,43 @@ fn a_source_escaping_the_project_root_is_rejected() {
         );
     }
 }
+
+#[test]
+fn resource_directory_staging_excludes_acaciaignore_matches_and_ignore_files() {
+    let project = TempDir::new().unwrap();
+    let payload = TempDir::new().unwrap();
+    let payload_dir = payload.path().join("native-payload");
+    write(&project.path().join(".acaciaignore"), "*.psd\nmodels/face/raw/\n");
+    write(&project.path().join("models/face/.acaciaignore"), "!keep.psd\n");
+    write(&project.path().join("models/face/weights.bin"), "weights");
+    write(&project.path().join("models/face/scratch.psd"), "scratch");
+    write(&project.path().join("models/face/keep.psd"), "keep");
+    write(&project.path().join("models/face/raw/source.bin"), "raw");
+    let bundle = BundleSection {
+        resources: vec![resource("models/face", Some("Models/face"))],
+        ..BundleSection::default()
+    };
+
+    stage_editor_play_native_payload(project.path(), &bundle, "macos", &payload_dir).unwrap();
+
+    assert!(payload_dir.join("Models/face/weights.bin").is_file());
+    assert!(payload_dir.join("Models/face/keep.psd").is_file());
+    assert!(!payload_dir.join("Models/face/scratch.psd").exists());
+    assert!(!payload_dir.join("Models/face/raw").exists());
+    assert!(!payload_dir.join("Models/face/.acaciaignore").exists());
+}
+
+#[test]
+fn resource_directory_staging_fails_on_invalid_acaciaignore() {
+    let project = TempDir::new().unwrap();
+    let payload = TempDir::new().unwrap();
+    write(&project.path().join(".acaciaignore"), "[z-a]\n");
+    write(&project.path().join("models/face/weights.bin"), "weights");
+    let bundle = BundleSection {
+        resources: vec![resource("models/face", Some("Models/face"))],
+        ..BundleSection::default()
+    };
+
+    let error = stage_editor_play_native_payload(project.path(), &bundle, "macos", payload.path()).unwrap_err();
+    assert_eq!(error.kind(), std::io::ErrorKind::InvalidData);
+}

@@ -3,6 +3,8 @@ use std::{
     path::{Path, PathBuf},
 };
 
+use crate::ignore::{IgnoreError, ProjectIgnore};
+
 pub(super) struct ResourceEntry {
     pub source: PathBuf,
     pub relative: PathBuf,
@@ -36,13 +38,18 @@ fn resolve(root: &Path, source: &Path) -> Result<PathBuf, Error> {
 
 pub(super) fn resource_tree(project_dir: &Path, source: &Path) -> Result<Vec<ResourceEntry>, Error> {
     let root = std::fs::canonicalize(project_dir)?;
+    let ignore = ProjectIgnore::load(&root).map_err(|error| match error {
+        IgnoreError::ReadDir { source, .. } | IgnoreError::ReadFile { source, .. } => source,
+        IgnoreError::ParseRule { .. } => Error::new(ErrorKind::InvalidData, error.to_string()),
+    })?;
     let mut entries = Vec::new();
-    visit(&root, source, Path::new(""), &mut Vec::new(), &mut entries)?;
+    visit(&root, &ignore, source, Path::new(""), &mut Vec::new(), &mut entries)?;
     Ok(entries)
 }
 
 fn visit(
     root: &Path,
+    ignore: &ProjectIgnore,
     source: &Path,
     relative: &Path,
     ancestors: &mut Vec<PathBuf>,
@@ -55,6 +62,11 @@ fn visit(
             ErrorKind::InvalidInput,
             format!("unsupported bundle source '{}'", source.display()),
         ));
+    }
+    if !relative.as_os_str().is_empty()
+        && (ignore.is_ignore_file(&resolved) || ignore.is_ignored(&resolved, metadata.is_dir()))
+    {
+        return Ok(());
     }
     entries.push(ResourceEntry {
         source: resolved.clone(),
@@ -72,10 +84,12 @@ fn visit(
             ));
         }
         ancestors.push(resolved.clone());
-        for entry in std::fs::read_dir(&resolved)? {
-            let entry = entry?;
+        let mut children = std::fs::read_dir(&resolved)?.collect::<Result<Vec<_>, _>>()?;
+        children.sort_by_key(|entry| entry.file_name());
+        for entry in children {
             visit(
                 root,
+                ignore,
                 &entry.path(),
                 &relative.join(entry.file_name()),
                 ancestors,
