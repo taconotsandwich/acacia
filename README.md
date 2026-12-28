@@ -55,7 +55,7 @@ running the editor or the toolset on Windows is not planned yet.
 - `crates/`: every Rust crate.
   - The engine is split into packages, declared in
     `crates/acacia-engine-packages/catalog/packages.toml`. A project turns on the packages it
-    uses in its `acacia.toml`.
+    uses in its `<project-name>.acaprj` file.
   - Games link the `acacia` facade crate.
   - The `acacia` command-line tool, the launcher and the editor are built from here too.
 - `dotnet/Acacia/`: the C# assemblies that scripts and editor extensions compile against.
