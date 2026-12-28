@@ -493,6 +493,11 @@ impl BackgroundWorkCoordinator {
             {
                 watcher.note_manifest_changed();
             }
+            if state.pending_dirty_files.ignore
+                && let Some(watcher) = state.import_watcher.as_mut()
+            {
+                watcher.note_ignore_changed();
+            }
             if state.pending_dirty_files.scripts || state.pending_dirty_files.manifest {
                 state.script_refresh.mark_dirty();
             }
@@ -561,6 +566,11 @@ impl BackgroundWorkCoordinator {
             && let Some(watcher) = state.import_watcher.as_mut()
         {
             watcher.note_manifest_changed();
+        }
+        if dirty.ignore
+            && let Some(watcher) = state.import_watcher.as_mut()
+        {
+            watcher.note_ignore_changed();
         }
         // An imported output the editor, its views or the running game
         // failed to load is imported again from source, once per object;

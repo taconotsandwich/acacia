@@ -276,3 +276,73 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
     assert_eq!(watcher.due(retry), None);
     watcher.shutdown();
 }
+
+#[test]
+fn editing_acaciaignore_while_open_drops_newly_ignored_and_imports_newly_allowed() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().expect("create project temp dir");
+    let root = project.path().join("ignore-live");
+    EditorSession::create_project(&root, None).expect("create project");
+    let main_world = std::fs::read_to_string(root.join("assets/worlds/main.acacia")).expect("read main world");
+    std::fs::write(root.join("assets/keep.acacia"), &main_world).expect("write keep");
+    std::fs::write(root.join("assets/scratch.acacia"), &main_world).expect("write scratch");
+    let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
+    assert!(session.assets().iter().any(|asset| asset.path == "assets/keep.acacia"));
+    assert!(
+        session
+            .assets()
+            .iter()
+            .any(|asset| asset.path == "assets/scratch.acacia")
+    );
+
+    let mut project_files = crate::project_files::ProjectFilesWatcher::new(&session);
+    let script_refresh = ScriptRefresh::new(&session);
+    let dirty = project_files.classify_for_test(&session, &script_refresh, &[root.join(".acaciaignore")]);
+    assert!(dirty.ignore, "root .acaciaignore edits must set dirty.ignore");
+
+    let mut watcher = build_import_watcher(&session).expect("watch the project");
+    settle(&mut watcher, &mut session);
+
+    std::fs::write(root.join(".acaciaignore"), "scratch.acacia\n").expect("ignore scratch");
+    watcher.note_ignore_changed();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        watcher.tick(&mut session);
+        if watcher.due(Instant::now()).is_none() {
+            break;
+        }
+        assert!(Instant::now() < deadline, "watcher did not settle after ignoring");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    assert!(session.assets().iter().any(|asset| asset.path == "assets/keep.acacia"));
+    assert!(
+        !session
+            .assets()
+            .iter()
+            .any(|asset| asset.path == "assets/scratch.acacia"),
+        "newly ignored asset must leave session assets"
+    );
+
+    std::fs::write(root.join(".acaciaignore"), "").expect("unignore scratch");
+    watcher.note_ignore_changed();
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        watcher.tick(&mut session);
+        if watcher.due(Instant::now()).is_none() {
+            break;
+        }
+        assert!(Instant::now() < deadline, "watcher did not settle after unignoring");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let scratch = session
+        .assets()
+        .iter()
+        .find(|asset| asset.path == "assets/scratch.acacia")
+        .expect("newly allowed asset must rejoin session assets");
+    assert_eq!(
+        scratch.lifecycle_state,
+        acacia_editor::state::AssetLifecycleState::Imported,
+        "newly allowed asset must import automatically"
+    );
+    watcher.shutdown();
+}

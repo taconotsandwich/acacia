@@ -12,6 +12,7 @@ use acacia_fs::watch::{
     EventWatcher, WatchBatch,
     notify::{self, EventKind, RecursiveMode},
 };
+use acacia_project::ignore::ACACIA_IGNORE_FILE;
 
 use crate::import_watcher::script_refresh::{
     ScriptRefresh, ScriptWatchRoots, has_pruned_relative_component, is_cargo_manifest_file,
@@ -49,6 +50,7 @@ impl FileWatcher for EventWatcher {
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct DirtyProjectFiles {
     pub(crate) manifest: bool,
+    pub(crate) ignore: bool,
     pub(crate) player_settings: bool,
     pub(crate) lighting_profile: bool,
     pub(crate) recents: bool,
@@ -60,6 +62,7 @@ impl DirtyProjectFiles {
     pub(crate) fn initial() -> Self {
         Self {
             manifest: true,
+            ignore: false,
             player_settings: true,
             lighting_profile: true,
             recents: true,
@@ -70,6 +73,7 @@ impl DirtyProjectFiles {
 
     pub(crate) fn mark_all(&mut self) {
         self.manifest = true;
+        self.ignore = true;
         self.player_settings = true;
         self.lighting_profile = true;
         self.recents = true;
@@ -78,6 +82,7 @@ impl DirtyProjectFiles {
 
     pub(crate) fn merge(&mut self, other: Self) {
         self.manifest |= other.manifest;
+        self.ignore |= other.ignore;
         self.player_settings |= other.player_settings;
         self.lighting_profile |= other.lighting_profile;
         self.recents |= other.recents;
@@ -93,6 +98,7 @@ pub(crate) struct ProjectFilesWatcher {
     raw_project: PathBuf,
     project: Option<PathBuf>,
     manifest_file: Option<PathBuf>,
+    ignore_file: Option<PathBuf>,
     settings_dir: Option<PathBuf>,
     assets_dir: Option<PathBuf>,
     recents_file: Option<PathBuf>,
@@ -116,6 +122,7 @@ impl ProjectFilesWatcher {
             raw_project: PathBuf::new(),
             project: None,
             manifest_file: None,
+            ignore_file: None,
             settings_dir: None,
             assets_dir: None,
             recents_file: None,
@@ -282,6 +289,7 @@ impl ProjectFilesWatcher {
         let has_project = !raw_project.as_os_str().is_empty();
         self.project = has_project.then(|| normalize_watch_path(&raw_project));
         self.manifest_file = has_project.then(|| normalize_watch_path(&raw_project.join("acacia.toml")));
+        self.ignore_file = has_project.then(|| normalize_watch_path(&raw_project.join(ACACIA_IGNORE_FILE)));
         self.settings_dir = has_project.then(|| normalize_watch_path(&raw_project.join("settings")));
         self.assets_dir = has_project.then(|| normalize_watch_path(&raw_project.join("assets")));
 
@@ -458,10 +466,18 @@ impl ProjectFilesWatcher {
         };
         if project.starts_with(norm) {
             dirty.manifest = true;
+            dirty.ignore = true;
             dirty.player_settings = true;
             dirty.lighting_profile = true;
             dirty.scripts = true;
             dirty.resync = true;
+            return;
+        }
+        if self.ignore_file.as_deref() == Some(norm)
+            || (norm.starts_with(project)
+                && norm.file_name().and_then(|name| name.to_str()) == Some(ACACIA_IGNORE_FILE))
+        {
+            dirty.ignore = true;
             return;
         }
         if is_ignored_temp_file(norm) {

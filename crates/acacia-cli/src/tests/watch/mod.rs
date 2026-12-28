@@ -19,6 +19,7 @@ fn a_project_is_its_manifest_and_the_trees_it_has() {
         project_inputs(project.path()),
         [
             Input::File(project.path().join("acacia.toml")),
+            Input::File(project.path().join(".acaciaignore")),
             Input::Tree(project.path().join("assets")),
         ]
     );
@@ -28,7 +29,12 @@ fn a_project_is_its_manifest_and_the_trees_it_has() {
 fn output_tools_leave_beside_the_sources_is_not_a_change() {
     // Hidden directories above the tree do not count, only those inside it.
     let tree = Input::Tree(PathBuf::from("/home/.cache/game/assets"));
-    for source in ["a.acacia", "scripts/csharp/Actor.cs", "scripts/rust/src/lib.rs"] {
+    for source in [
+        "a.acacia",
+        ".acaciaignore",
+        "scripts/csharp/Actor.cs",
+        "scripts/rust/src/lib.rs",
+    ] {
         assert!(tree.covers(&Path::new("/home/.cache/game/assets").join(source)));
     }
     for generated in [
@@ -108,4 +114,50 @@ fn a_command_that_heeds_the_end_of_its_input_ends_by_itself() {
         eventually("a change did not run the command again", || logged().len() == 3);
     });
     assert_eq!(log, ["started", "cancelled", "started", "cancelled"]);
+}
+
+#[test]
+fn acaciaignore_skips_ignored_changes_and_reloads_when_edited() {
+    let project = tempfile::tempdir().unwrap();
+    let assets = project.path().join("assets");
+    std::fs::create_dir(&assets).unwrap();
+    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = \"watch\"\n").unwrap();
+    std::fs::write(project.path().join(".acaciaignore"), "ignored.txt\n").unwrap();
+    let log = project.path().join("log");
+    let logged = || -> Vec<String> {
+        std::fs::read_to_string(&log)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect()
+    };
+    let stop = AtomicBool::new(false);
+    let inputs = project_inputs(project.path());
+    std::thread::scope(|scope| {
+        let (log, stop, inputs) = (&log, &stop, &inputs);
+        let watching = scope.spawn(move || {
+            let command = || {
+                let mut command = Command::new("sh");
+                command
+                    .arg("-c")
+                    .arg("echo started >> \"$LOG\"; exec sleep 60")
+                    .env("LOG", log);
+                command
+            };
+            run_until_stopped(command, inputs, stop, Duration::from_millis(100))
+        });
+        let watched = StopOnDrop(stop);
+        eventually("the command never started", || logged().len() == 1);
+        std::fs::write(assets.join("ignored.txt"), "one").unwrap();
+        std::thread::sleep(QUIET * 3);
+        assert_eq!(logged().len(), 1, "ignored file must not re-trigger watch");
+
+        std::fs::write(project.path().join(".acaciaignore"), "").unwrap();
+        eventually("editing .acaciaignore must re-trigger watch", || logged().len() == 2);
+
+        std::fs::write(assets.join("ignored.txt"), "two").unwrap();
+        eventually("newly allowed file must trigger watch", || logged().len() == 3);
+        drop(watched);
+        watching.join().unwrap().unwrap();
+    });
 }

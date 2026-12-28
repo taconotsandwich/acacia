@@ -64,10 +64,10 @@ Package: none. Zone: tooling.
 
 1. The CLI owns no build validation; its manifest names neither `acacia-core` nor `acacia-loader`.
 2. `check` and `doctor` write only job records. `check` reports every failing input.
-3. `--watch` re-executes its command line without the flag as a child in its own process group,
-   restarting it when an input changes: the end of the child's stdin cancels its work, here or in
-   the editor, and after `CANCEL_GRACE` it is ended. It counts only writes, waits for `QUIET`, and
-   ignores hidden entries and a build's `bin`, `obj`, `target` and `caches`.
+3. `--watch` re-executes its command line without `--watch` as a child in its own process group,
+   restarting on input writes after `QUIET` (closing stdin cancels; `CANCEL_GRACE` kills). It skips
+   hidden entries (except `.acaciaignore`), `.acaciaignore` matches, `bin`, `obj`, `target` and
+   `caches`, and reloads `.acaciaignore` rules on change.
 4. `pkg` keeps `acacia.toml` formatting through `toml_edit`. `lockfile_entry` builds every lock
    entry, so path dependencies and overrides never reach `packages.lock`. `remove` refuses, before
    it writes either file, a name `validate_package_name` refuses and a package another entry depends

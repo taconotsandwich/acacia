@@ -205,3 +205,26 @@ fn missing_outputs_finds_removed_source_files_from_service() {
         .expect("missing outputs under asset dir");
     assert!(missing_dir.contains(&gone_id));
 }
+
+#[test]
+fn rescan_marks_assets_newly_ignored_by_acaciaignore_missing() {
+    let project = tempfile::tempdir().unwrap();
+    let assets = project.path().join("assets");
+    std::fs::create_dir_all(&assets).unwrap();
+    std::fs::write(assets.join("keep.txt"), b"keep").unwrap();
+    std::fs::write(assets.join("scratch.txt"), b"scratch").unwrap();
+    std::fs::write(project.path().join(".acaciaignore"), "scratch.txt\n").unwrap();
+
+    let mut registry = acacia_asset::AssetRegistry::new();
+    let keep = registry
+        .register_authored_source("assets/keep.txt", "test.text")
+        .unwrap();
+    let scratch = registry
+        .register_authored_source("assets/scratch.txt", "test.text")
+        .unwrap();
+    let manifest = acacia_asset::ImportManifest::new(acacia_asset::ImportTarget::default());
+
+    let missing = collect_missing_outputs(project.path(), &registry, &manifest, &[], true).unwrap();
+    assert_eq!(missing, HashSet::from([scratch]));
+    assert!(!missing.contains(&keep));
+}
