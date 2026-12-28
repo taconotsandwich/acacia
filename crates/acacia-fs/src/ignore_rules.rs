@@ -102,6 +102,11 @@ impl IgnoreRules {
     }
 
     #[must_use]
+    pub fn canonical_root(&self) -> Option<&Path> {
+        self.canonical_root.as_deref()
+    }
+
+    #[must_use]
     pub fn filename(&self) -> &str {
         &self.filename
     }
@@ -154,6 +159,7 @@ impl IgnoreRules {
         skip_dirs: &[&str],
         skip_paths: &[PathBuf],
     ) -> Result<(), IgnoreError> {
+        let is_subdir = !rel_dir.as_os_str().is_empty();
         let ignore_path = dir.join(&self.filename);
         match fs::metadata(&ignore_path) {
             Ok(meta) if meta.is_file() => {
@@ -162,6 +168,7 @@ impl IgnoreRules {
             }
             Ok(_) => {}
             Err(error) if error.kind() == io::ErrorKind::NotFound => {}
+            Err(error) if is_subdir && error.kind() == io::ErrorKind::PermissionDenied => return Ok(()),
             Err(source) => {
                 return Err(IgnoreError::ReadFile {
                     path: ignore_path,
@@ -171,19 +178,40 @@ impl IgnoreRules {
         }
 
         let mut subdirs = Vec::new();
-        let read_dir = fs::read_dir(dir).map_err(|source| IgnoreError::ReadDir {
-            path: dir.to_path_buf(),
-            source,
-        })?;
+        let read_dir = match fs::read_dir(dir) {
+            Ok(read_dir) => read_dir,
+            Err(error)
+                if is_subdir && matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::NotFound) =>
+            {
+                return Ok(());
+            }
+            Err(source) => {
+                return Err(IgnoreError::ReadDir {
+                    path: dir.to_path_buf(),
+                    source,
+                });
+            }
+        };
         for entry in read_dir {
             let entry = entry.map_err(|source| IgnoreError::ReadDir {
                 path: dir.to_path_buf(),
                 source,
             })?;
-            let file_type = entry.file_type().map_err(|source| IgnoreError::ReadDir {
-                path: entry.path(),
-                source,
-            })?;
+            let file_type = match entry.file_type() {
+                Ok(file_type) => file_type,
+                Err(error)
+                    if is_subdir
+                        && matches!(error.kind(), io::ErrorKind::PermissionDenied | io::ErrorKind::NotFound) =>
+                {
+                    continue;
+                }
+                Err(source) => {
+                    return Err(IgnoreError::ReadDir {
+                        path: entry.path(),
+                        source,
+                    });
+                }
+            };
             if !file_type.is_dir() {
                 continue;
             }

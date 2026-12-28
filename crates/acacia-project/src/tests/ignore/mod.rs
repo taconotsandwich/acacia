@@ -112,3 +112,83 @@ fn load_skips_native_plugin_script_crate_directories() {
     let ignore = ProjectIgnore::load(root).expect("script crate directory must not be scanned");
     assert!(ignore.is_empty());
 }
+
+#[test]
+fn load_skips_imports_store_and_unreadable_subdirectories() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join("imports/.acaciaignore"), b"[z-a]\n");
+
+    #[cfg(unix)]
+    let locked = {
+        use std::os::unix::fs::PermissionsExt;
+        let locked = root.join("unreadable-folder");
+        std::fs::create_dir_all(&locked).unwrap();
+        std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).unwrap();
+        locked
+    };
+
+    let loaded = ProjectIgnore::load(root);
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755));
+    }
+
+    let ignore = loaded.expect("imports store and unreadable subdirs must not fail load");
+    assert!(ignore.is_empty());
+}
+
+#[test]
+fn filter_registry_and_validate_node_references_cover_primary_and_subassets() {
+    let temp = TempDir::new().unwrap();
+    let root = temp.path();
+    write(&root.join(".acaciaignore"), b"assets/raw/\n");
+    let ignore = ProjectIgnore::load(root).unwrap();
+
+    let keep = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(1));
+    let ignored = acacia_core::AssetId::from_uuid(uuid::Uuid::from_u128(2));
+    let mut registry = acacia_asset::AssetRegistry::from_toml(&format!(
+        r#"schema = 0
+
+[[assets]]
+id = "{keep}"
+path = "assets/keep.png"
+type_name = "acacia.asset.texture"
+key = "project://assets/keep.png"
+
+[[assets]]
+id = "{ignored}"
+path = "assets/raw/sheet.png"
+type_name = "acacia.asset.texture"
+key = "project://assets/raw/sheet.png"
+
+[assets.importer]
+importer_id = "test.texture"
+settings = {{}}
+"#
+    ))
+    .unwrap();
+    let ignored_sub = registry
+        .register_generated_subasset(ignored, "sprite", "acacia.asset.sprite")
+        .unwrap();
+
+    let filtered = ignore.filter_registry(&registry);
+    assert!(filtered.lookup(keep).is_some());
+    assert!(filtered.lookup(ignored).is_none());
+    assert!(filtered.lookup(ignored_sub).is_none());
+    assert!(registry.lookup(ignored).is_some(), "source registry is not mutated");
+
+    let issues = ignore.validate_node_references(
+        [("Prop", "assets/raw/prop.acacia"), ("Ok", "assets/keep.acacia")],
+        [
+            (keep, "Hero.Sprite".to_string()),
+            (ignored_sub, "Hero.Sprite".to_string()),
+        ],
+        Some(&registry),
+    );
+    assert_eq!(issues.len(), 2, "{issues:?}");
+    assert!(issues[0].contains("assets/raw/prop.acacia") && issues[0].contains(".acaciaignore"));
+    assert!(issues[1].contains(&ignored_sub.to_string()) && issues[1].contains(".acaciaignore"));
+}
