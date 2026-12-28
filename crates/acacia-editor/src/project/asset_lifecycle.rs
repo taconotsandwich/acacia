@@ -5,8 +5,9 @@ use acacia_asset::{
     ImportManifest, ImporterCatalog, ProjectImportStore, ProjectImportWrite,
     registry::{AssetRegistry, RegistryEntry},
 };
-use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_pruned};
+use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_ignoring};
 use acacia_import::{ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction};
+use acacia_project::ignore::ProjectIgnore;
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState};
@@ -225,17 +226,35 @@ fn reconcile_source_assets(
     service.validate_registry(registry)?;
     let project_dir = project_dir.canonicalize()?;
     let project_dir = project_dir.as_path();
+    let ignore = ProjectIgnore::load(project_dir)?;
+    let mut changed = false;
+    let ignored_ids: Vec<_> = registry
+        .all_entries()
+        .iter()
+        .filter(|entry| {
+            let key = entry.key();
+            if key.scheme() != "project" || key.fragment().is_some() {
+                return false;
+            }
+            let path = key.path_without_scheme();
+            Path::new(path).starts_with("assets") && ignore.is_ignored(&project_dir.join(path), false)
+        })
+        .map(|entry| entry.id())
+        .collect();
+    for id in ignored_ids {
+        registry.remove_source_or_subasset(id);
+        changed = true;
+    }
     let assets_dir = project_dir.join("assets");
     if !assets_dir.is_dir() {
-        return Ok(false);
+        return Ok(changed);
     }
     // The files come back sorted by path, so newly-discovered source assets
     // are registered in a deterministic order instead of whatever order the
     // filesystem hands back - the registration order here is what every
     // downstream asset listing (editor UI, `GetAssets`, `Search`,
     // `Session.Snapshot`) ultimately reflects.
-    let discovered = collect_source_asset_files(&assets_dir, service)?;
-    let mut changed = false;
+    let discovered = collect_source_asset_files(&ignore, &assets_dir, service)?;
     for absolute in discovered {
         let Ok(relative) = absolute.strip_prefix(project_dir) else {
             continue;
@@ -293,13 +312,15 @@ pub(super) fn canonical_source_asset_type(
 /// fixtures it embeds and its build's `target/` belong to the crate, whatever
 /// their file type. Symbolic links are skipped.
 fn collect_source_asset_files(
+    ignore: &ProjectIgnore,
     assets_dir: &Path,
     service: &ProjectImportService,
 ) -> Result<Vec<PathBuf>, EditorProjectError> {
     let script_crates = script_crate_dirs(service)?;
-    let files = walk_files_pruned(
+    let files = walk_files_ignoring(
         assets_dir,
         WalkOptions::default().skip_hidden().symlinks(SymlinkPolicy::Skip),
+        ignore.rules().clone(),
         move |below| is_script_crate_dir(&script_crates, below) || is_build_output_dir(below),
     )?;
     let mut sources = Vec::new();

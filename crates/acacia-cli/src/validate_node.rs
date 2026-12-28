@@ -84,7 +84,7 @@ impl NodeValidator {
     fn validate_components(
         &self,
         node_file: &acacia_node::NodeFile,
-        _project_root: Option<&Path>,
+        project_root: Option<&Path>,
         _enabled_packages: Option<&[String]>,
     ) -> Vec<String> {
         let (canonical, mut issues) = acacia_node::canonicalize_node_components(node_file, &self.registry);
@@ -117,6 +117,9 @@ impl NodeValidator {
                 }
             }
         }
+        if let Some(root) = project_root {
+            issues.extend(validate_ignored_references(&self.registry, &canonical, root));
+        }
         issues
     }
 }
@@ -132,6 +135,51 @@ pub(crate) fn find_enclosing_project_root(path: &Path) -> Option<PathBuf> {
         .ancestors()
         .find(|dir| dir.join("acacia.toml").is_file())
         .map(Path::to_path_buf)
+}
+
+#[cfg(not(feature = "build"))]
+fn validate_ignored_references(
+    registry: &acacia_node::NodeComponentRegistry,
+    canonical: &acacia_node::NodeFile,
+    project_root: &Path,
+) -> Vec<String> {
+    let ignore = match acacia_project::ignore::ProjectIgnore::load(project_root) {
+        Ok(ignore) => ignore,
+        Err(error) => return vec![error.to_string()],
+    };
+    let mut issues = Vec::new();
+    for node in &canonical.nodes {
+        if let Some(instance) = node.instance.as_deref() {
+            let base = instance.split('#').next().unwrap_or(instance);
+            if ignore.is_ignored(&project_root.join(base), false) {
+                issues.push(format!(
+                    "node '{}': instance '{instance}' is ignored by .acaciaignore",
+                    node.name
+                ));
+            }
+        }
+    }
+    if let Ok(store) = acacia_asset::ProjectImportStore::open(project_root)
+        && let Ok(references) = acacia_node::collect_resolvable_node_asset_references(registry, canonical)
+    {
+        for reference in references {
+            if let Some(entry) = store.registry().lookup(reference.id) {
+                let key = entry.key();
+                if key.scheme() == "project" {
+                    let path = key.path_without_scheme();
+                    let source_path = path.split('#').next().unwrap_or(path);
+                    if ignore.is_ignored(&project_root.join(source_path), false) {
+                        issues.push(format!(
+                            "asset {} ('{source_path}') referenced by '{}' is ignored by .acaciaignore",
+                            reference.id,
+                            reference.location()
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    issues
 }
 
 pub(crate) fn project_enabled_packages(project_root: &Path) -> Option<Vec<String>> {

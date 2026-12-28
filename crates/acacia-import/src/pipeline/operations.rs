@@ -261,10 +261,11 @@ impl ImportPipeline {
     }
 
     fn canonical_selected_sources(&self, paths: &[PathBuf]) -> Result<BTreeSet<PathBuf>, ImportFailure> {
+        let ignore = self.load_project_ignore()?;
         paths
             .iter()
             .map(|path| {
-                self.canonical_import_source(path).map_err(|error| {
+                let canonical = self.canonical_import_source(path).map_err(|error| {
                     let kind = match &error {
                         AssetRegistryError::IO(error) if error.kind() == std::io::ErrorKind::NotFound => {
                             ImportFailureKind::SourceNotFound
@@ -279,7 +280,20 @@ impl ImportPipeline {
                         kind,
                         error,
                     )
-                })
+                })?;
+                if ignore.is_ignored(&canonical, false) {
+                    return Err(source_failure(
+                        FailingSource::at(path),
+                        &self.target,
+                        ImportFailurePhase::Preparation,
+                        ImportFailureKind::InvalidInput,
+                        AssetRegistryError::Import(format!(
+                            "import source `{}` is ignored by .acaciaignore",
+                            path.display()
+                        )),
+                    ));
+                }
+                Ok(canonical)
             })
             .collect()
     }

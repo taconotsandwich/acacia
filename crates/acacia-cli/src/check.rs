@@ -151,10 +151,12 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
             check_project(project, &validator, call, &mut report);
         }
         (Some(path), None, None, None) if path.is_dir() => {
+            let ignore = load_check_ignore(call.project, &mut report);
             if let Err(error) = check_nodes(
                 &path,
                 &validator,
                 call.project,
+                ignore.as_ref(),
                 packages().as_deref(),
                 call,
                 &mut report,
@@ -225,18 +227,36 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
 }
 
 fn check_project(root: &Path, validator: &NodeValidator, call: &RouteCall, report: &mut CheckReport) {
+    let ignore = load_check_ignore(Some(root), report);
     let enabled_packages = match ProjectManifest::load(root) {
-        Ok(manifest) => match manifest.resolve_engine_packages() {
-            Ok(packages) => {
-                let enabled = packages.enabled().to_vec();
-                record(report, validator.validate_compiled_packages(&enabled));
-                Some(enabled)
+        Ok(manifest) => {
+            if let Some(rules) = ignore.as_ref() {
+                for (kind, world) in [
+                    ("startup world", manifest.build.startup_world.as_deref()),
+                    ("server startup world", manifest.build.server_startup_world.as_deref()),
+                ] {
+                    if let Some(world) = world
+                        && rules.is_ignored(&root.join(world), false)
+                    {
+                        report.checked += 1;
+                        report
+                            .errors
+                            .push(format!("{kind} '{world}' is ignored by .acaciaignore"));
+                    }
+                }
             }
-            Err(error) => {
-                record(report, Err(error.into()));
-                None
+            match manifest.resolve_engine_packages() {
+                Ok(packages) => {
+                    let enabled = packages.enabled().to_vec();
+                    record(report, validator.validate_compiled_packages(&enabled));
+                    Some(enabled)
+                }
+                Err(error) => {
+                    record(report, Err(error.into()));
+                    None
+                }
             }
-        },
+        }
         Err(error) => {
             record(report, Err(error.into()));
             None
@@ -244,10 +264,12 @@ fn check_project(root: &Path, validator: &NodeValidator, call: &RouteCall, repor
     };
     let assets = root.join("assets");
     if assets.exists()
+        && !ignore.as_ref().is_some_and(|ignore| ignore.is_ignored(&assets, true))
         && let Err(error) = check_nodes(
             &assets,
             validator,
             Some(root),
+            ignore.as_ref(),
             enabled_packages.as_deref(),
             call,
             report,
@@ -257,11 +279,27 @@ fn check_project(root: &Path, validator: &NodeValidator, call: &RouteCall, repor
     }
 }
 
-/// Check every node file under `directory`, until the call is cancelled.
+fn load_check_ignore(
+    project_root: Option<&Path>,
+    report: &mut CheckReport,
+) -> Option<acacia_project::ignore::ProjectIgnore> {
+    let root = project_root?;
+    match acacia_project::ignore::ProjectIgnore::load(root) {
+        Ok(ignore) => Some(ignore),
+        Err(error) => {
+            report.checked += 1;
+            report.errors.push(error.to_string());
+            None
+        }
+    }
+}
+
+/// Check every non-ignored node file under `directory`, until the call is cancelled.
 fn check_nodes(
     directory: &Path,
     validator: &NodeValidator,
     project_root: Option<&Path>,
+    ignore: Option<&acacia_project::ignore::ProjectIgnore>,
     enabled_packages: Option<&[String]>,
     call: &RouteCall,
     report: &mut CheckReport,
@@ -274,8 +312,11 @@ fn check_nodes(
         }
         let file_type = entry.file_type()?;
         let path = entry.path();
+        if ignore.is_some_and(|rules| rules.is_ignored(&path, file_type.is_dir())) {
+            continue;
+        }
         if file_type.is_dir() {
-            check_nodes(&path, validator, project_root, enabled_packages, call, report)?;
+            check_nodes(&path, validator, project_root, ignore, enabled_packages, call, report)?;
         } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "acacia") {
             record_file(
                 report,

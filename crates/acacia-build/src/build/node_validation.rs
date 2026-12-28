@@ -97,6 +97,53 @@ pub(super) fn validate_authored_node_file(
         );
     }
     issues.extend(validate_canonical_components(authoring, &canonical, project_root));
+    if let Some(root) = project_root {
+        issues.extend(validate_ignored_references(authoring.registry(), &canonical, root));
+    }
+    issues
+}
+
+fn validate_ignored_references(
+    registry: &NodeComponentRegistry,
+    canonical: &NodeFile,
+    project_root: &Path,
+) -> Vec<String> {
+    let ignore = match acacia_project::ignore::ProjectIgnore::load(project_root) {
+        Ok(ignore) => ignore,
+        Err(error) => return vec![error.to_string()],
+    };
+    let mut issues = Vec::new();
+    for node in &canonical.nodes {
+        if let Some(instance) = node.instance.as_deref() {
+            let base = instance.split('#').next().unwrap_or(instance);
+            if ignore.is_ignored(&project_root.join(base), false) {
+                issues.push(format!(
+                    "node '{}': instance '{instance}' is ignored by .acaciaignore",
+                    node.name
+                ));
+            }
+        }
+    }
+    if let Ok(store) = acacia_asset::ProjectImportStore::open(project_root)
+        && let Ok(references) = acacia_node::collect_resolvable_node_asset_references(registry, canonical)
+    {
+        for reference in references {
+            if let Some(entry) = store.registry().lookup(reference.id) {
+                let key = entry.key();
+                if key.scheme() == "project" {
+                    let path = key.path_without_scheme();
+                    let source_path = path.split('#').next().unwrap_or(path);
+                    if ignore.is_ignored(&project_root.join(source_path), false) {
+                        issues.push(format!(
+                            "asset {} ('{source_path}') referenced by '{}' is ignored by .acaciaignore",
+                            reference.id,
+                            reference.location()
+                        ));
+                    }
+                }
+            }
+        }
+    }
     issues
 }
 

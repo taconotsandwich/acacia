@@ -57,3 +57,31 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
             .any(|entry| entry.message.contains("outdated asset import"))
     );
 }
+
+#[test]
+fn asset_registry_scan_skips_files_matched_by_acaciaignore() {
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().join("ignore-scan");
+    std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
+    std::fs::create_dir_all(project.join("assets/scratch")).unwrap();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"ignore-scan\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    std::fs::write(project.join(".acaciaignore"), "assets/scratch/\n").unwrap();
+    std::fs::write(project.join("assets/scripts/csharp/Keep.cs"), "class Keep {}").unwrap();
+    std::fs::write(project.join("assets/scratch/Drop.cs"), "class Drop {}").unwrap();
+
+    let mut state = EditorState::default();
+    let (_, service) = open_project_into_state(&mut state, &project, None).unwrap();
+    let paths = |state: &EditorState| -> Vec<String> { state.assets().iter().map(|a| a.path.clone()).collect() };
+    assert!(paths(&state).contains(&"assets/scripts/csharp/Keep.cs".to_string()));
+    assert!(!paths(&state).contains(&"assets/scratch/Drop.cs".to_string()));
+
+    // Newly ignored asset leaves the list on rescan; newly allowed asset joins it.
+    std::fs::write(project.join(".acaciaignore"), "assets/scripts/csharp/Keep.cs\n").unwrap();
+    rescan_project_assets(&service, &mut state, None).unwrap();
+    assert!(!paths(&state).contains(&"assets/scripts/csharp/Keep.cs".to_string()));
+    assert!(paths(&state).contains(&"assets/scratch/Drop.cs".to_string()));
+}

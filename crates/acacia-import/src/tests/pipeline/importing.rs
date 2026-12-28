@@ -645,3 +645,47 @@ fn import_file_drops_manifest_record_of_newly_claimed_sidecar() {
     );
 
 }
+
+#[test]
+fn import_all_respects_acaciaignore_prunes_newly_ignored_and_rejects_explicit_import() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let keep = asset_dir.join("keep.txt");
+    let drop_file = asset_dir.join("raw/drop.txt");
+    let reinclude = asset_dir.join("nested/keep.txt");
+    let nested_drop = asset_dir.join("nested/skip.txt");
+    fs::create_dir_all(drop_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(reinclude.parent().unwrap()).unwrap();
+    fs::write(&keep, b"keep").unwrap();
+    fs::write(&drop_file, b"drop").unwrap();
+    fs::write(&reinclude, b"reinclude").unwrap();
+    fs::write(&nested_drop, b"skip").unwrap();
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n!assets/keep.txt\n").unwrap();
+    fs::write(asset_dir.join("nested/.acaciaignore"), b"!keep.txt\n").unwrap();
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
+    let outcomes = pipeline.import_all().expect("import respecting .acaciaignore");
+    let imported_paths: Vec<&str> = outcomes.iter().map(|o| o.source_path.as_str()).collect();
+    assert_eq!(imported_paths, vec!["keep.txt", "nested/keep.txt"]);
+
+    let err = pipeline
+        .import_file(&drop_file)
+        .expect_err("explicit import of ignored source must fail");
+    assert_eq!(err.kind(), acacia_import_protocol::ImportFailureKind::InvalidInput);
+    assert!(err.to_string().contains(".acaciaignore"), "{err}");
+
+    // Adding an already-imported file to .acaciaignore marks pending changes and prunes it on full import.
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n").unwrap();
+    assert!(pipeline.has_pending_changes().expect("pending changes after ignore edit"));
+    let outcomes = pipeline.import_all().expect("prune newly ignored assets");
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(outcomes[0].source_path, "nested/keep.txt");
+    assert!(pipeline.registry().lookup_by_path("assets/keep.txt").is_none());
+
+    // Malformed .acaciaignore fails preparation with InvalidInput.
+    fs::write(project_root.join(".acaciaignore"), b"[z-a]\n").unwrap();
+    let err = pipeline
+        .import_all()
+        .expect_err("malformed .acaciaignore must fail import");
+    assert_eq!(err.kind(), acacia_import_protocol::ImportFailureKind::InvalidInput);
+}

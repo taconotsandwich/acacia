@@ -60,8 +60,14 @@ impl ProjectIgnore {
     }
 
     /// Whether `path` (project-relative or under the project root) is ignored.
+    ///
+    /// The project manifest (`acacia.toml`) and `.acaciaignore` files can never
+    /// be ignored.
     #[must_use]
     pub fn is_ignored(&self, path: &Path, is_dir: bool) -> bool {
+        if !is_dir && self.is_protected_file(path) {
+            return false;
+        }
         self.rules.is_ignored(path, is_dir)
     }
 
@@ -69,7 +75,30 @@ impl ProjectIgnore {
     /// `"assets/raw/hero.psd"`) is ignored.
     #[must_use]
     pub fn is_ignored_relative(&self, rel_path: &str, is_dir: bool) -> bool {
-        self.rules.is_ignored(Path::new(rel_path), is_dir)
+        self.is_ignored(Path::new(rel_path), is_dir)
+    }
+
+    fn is_protected_file(&self, path: &Path) -> bool {
+        if self.rules.is_ignore_file(path) {
+            return true;
+        }
+        let rel = path
+            .strip_prefix(self.rules.root())
+            .ok()
+            .or_else(|| (!path.is_absolute()).then_some(path));
+        if let Some(rel) = rel {
+            let trimmed = rel.strip_prefix(".").unwrap_or(rel);
+            if trimmed == Path::new("acacia.toml") {
+                return true;
+            }
+        }
+        if let Ok(canon_root) = std::fs::canonicalize(self.rules.root())
+            && let Ok(rel) = path.strip_prefix(&canon_root)
+            && rel == Path::new("acacia.toml")
+        {
+            return true;
+        }
+        false
     }
 }
 

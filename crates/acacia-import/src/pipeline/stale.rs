@@ -96,14 +96,15 @@ impl ImportPipeline {
     /// Whether the project has added, removed, or stale importable sources
     /// relative to the committed registry and this target's manifest.
     pub(crate) fn has_pending_changes(&self) -> Result<bool, ImportFailure> {
-        let has_deleted_imported = self.deleted_sources()?.into_iter().any(|(id, key)| {
+        let ignore = self.load_project_ignore()?;
+        let has_deleted_imported = self.deleted_sources(&ignore)?.into_iter().any(|(id, key)| {
             self.registry.lookup(id).is_some_and(|entry| entry.importer().is_some())
                 || self.manifest.get(&key).is_some()
         });
         if has_deleted_imported {
             return Ok(true);
         }
-        for file in self.discover_importable_files()? {
+        for file in self.discover_importable_files(&ignore)? {
             let registry_path = self.registry_asset_path(&file).map_err(|error| {
                 source_failure(
                     FailingSource::at(&file),

@@ -2,10 +2,11 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{ImportTarget, ProjectImportStore, ProjectNodeInstanceSourceResolver, ResolvedNodeInstanceSource};
-use acacia_fs::{WalkOptions, walk_files};
+use acacia_fs::{WalkOptions, walk_files, walk_files_ignoring};
 use acacia_import::{ProjectImportService, RegistryValidationMode};
 use acacia_loader::StartupWorldPaths;
 use acacia_node::{NodeError, NodeFile, NodeInstanceResolver};
+use acacia_project::ignore::ProjectIgnore;
 use acacia_project::scaffold::{EntryProjectError, resolve_entry_csproj};
 use acacia_script_fields::{
     ScriptReferenceFieldRegistry,
@@ -230,7 +231,8 @@ pub(super) fn step_pack_nodes_with_catalog(
             .map_err(AssetBuildError::CompiledScriptMetadataConflict)?;
     }
     let authoring = acacia_import::authoring_components();
-    let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?)?;
+    let ignore = ProjectIgnore::load(&ctx.project_dir).map_err(AssetBuildError::from)?;
+    let mut resolver = ProjectRegistryResolver::new(&ctx.project_dir, ctx.import_target()?, ignore.clone())?;
     validate_registry_for_build(ctx, importer_catalog, resolver.source_resolver.store().registry())?;
     // The catalog step builds its entries from this same registry, so an id it
     // does not hold is an id no player will ever be able to load.
@@ -242,12 +244,24 @@ pub(super) fn step_pack_nodes_with_catalog(
         .iter()
         .map(|entry| entry.id())
         .collect();
+    let mut ignored_assets = ctx.ignored_registry_assets.clone();
+    for entry in resolver.source_resolver.store().registry().all_entries() {
+        let key = entry.key();
+        if key.scheme() == "project" {
+            let path = key.path_without_scheme();
+            let source_path = path.split('#').next().unwrap_or(path);
+            if ignore.is_ignored(&ctx.project_dir.join(source_path), false) {
+                ignored_assets.insert(entry.id(), source_path.to_string());
+            }
+        }
+    }
     let inputs = PackInputs {
         ctx,
         field_map: field_map.as_ref(),
         script_references: &script_references,
         authoring: &authoring,
         registered_assets: &registered_assets,
+        ignored_assets: &ignored_assets,
     };
     let mut packed_outputs: HashSet<PathBuf> = HashSet::new();
     let mut capabilities = PackedNodeCapabilities::default();
@@ -256,7 +270,7 @@ pub(super) fn step_pack_nodes_with_catalog(
     let trees_dir = ctx.asset_dir.join("worlds");
     if trees_dir.exists() {
         // Capabilities retain the first world carrying reference tables.
-        for entry in walk_files(&trees_dir, WalkOptions::default())? {
+        for entry in walk_files_ignoring(&trees_dir, WalkOptions::default(), ignore.rules().clone(), |_| false)? {
             if entry.extension().and_then(|e| e.to_str()) == Some("acacia") {
                 let out_path = pack_node_file(&inputs, &entry, &mut resolver, &mut capabilities)?;
                 if packed_outputs.insert(out_path) {
@@ -271,7 +285,31 @@ pub(super) fn step_pack_nodes_with_catalog(
     if let Some(startup_world) = ctx.manifest.build.startup_world.as_deref() {
         let startup_world = StartupWorldPaths::new(startup_world).map_err(AssetBuildError::InvalidStartupWorld)?;
         let startup_path = ctx.project_dir.join(startup_world.source());
+        if ignore.is_ignored(&startup_path, false) {
+            return Err(AssetBuildError::IgnoredByAcaciaIgnore {
+                kind: "startup world",
+                path: startup_world.source().to_string(),
+            }
+            .into());
+        }
         let out_path = pack_node_file(&inputs, &startup_path, &mut resolver, &mut capabilities)?;
+        if packed_outputs.insert(out_path) {
+            count += 1;
+        }
+    }
+    if ctx.role.is_server()
+        && let Some(server_world) = ctx.manifest.build.server_startup_world.as_deref()
+    {
+        let server_world = StartupWorldPaths::new(server_world).map_err(AssetBuildError::InvalidStartupWorld)?;
+        let server_path = ctx.project_dir.join(server_world.source());
+        if ignore.is_ignored(&server_path, false) {
+            return Err(AssetBuildError::IgnoredByAcaciaIgnore {
+                kind: "server startup world",
+                path: server_world.source().to_string(),
+            }
+            .into());
+        }
+        let out_path = pack_node_file(&inputs, &server_path, &mut resolver, &mut capabilities)?;
         if packed_outputs.insert(out_path) {
             count += 1;
         }
@@ -289,6 +327,7 @@ struct PackInputs<'a> {
     script_references: &'a ScriptReferenceFieldRegistry,
     authoring: &'a acacia_import::AuthoringComponents,
     registered_assets: &'a HashSet<acacia_core::AssetId>,
+    ignored_assets: &'a HashMap<acacia_core::AssetId, String>,
 }
 
 fn pack_node_file(
@@ -303,6 +342,7 @@ fn pack_node_file(
         script_references,
         authoring,
         registered_assets,
+        ignored_assets,
     } = *inputs;
     let content = std::fs::read_to_string(source_path)?;
     let tree_file = acacia_node::parse_node_file(&content).map_err(|source| AssetBuildError::ParseNodeFile {
@@ -376,7 +416,7 @@ fn pack_node_file(
         }
         .into());
     }
-    validate_node_asset_references(source_path, &tree_file, authoring, registered_assets)?;
+    validate_node_asset_references(source_path, &tree_file, authoring, registered_assets, ignored_assets)?;
     let mut out_path = ctx.paths.data_dir().join(asset_relative_path(ctx, source_path)?);
     out_path.set_extension("bin");
     if let Some(parent) = out_path.parent() {
@@ -405,6 +445,7 @@ fn validate_node_asset_references(
     tree_file: &NodeFile,
     authoring: &acacia_import::AuthoringComponents,
     registered_assets: &HashSet<acacia_core::AssetId>,
+    ignored_assets: &HashMap<acacia_core::AssetId, String>,
 ) -> Result<(), BuildError> {
     let references =
         acacia_node::collect_resolvable_node_asset_references(authoring.registry(), tree_file).map_err(|source| {
@@ -417,6 +458,16 @@ fn validate_node_asset_references(
     let mut unresolved: Vec<String> = Vec::new();
     let mut reported: HashSet<(String, acacia_core::AssetId)> = HashSet::new();
     for reference in references {
+        if let Some(ignored_path) = ignored_assets.get(&reference.id) {
+            let location = reference.location();
+            if reported.insert((location.clone(), reference.id)) {
+                unresolved.push(format!(
+                    "asset {} ('{ignored_path}') referenced by '{location}' is ignored by .acaciaignore",
+                    reference.id
+                ));
+            }
+            continue;
+        }
         if registered_assets.contains(&reference.id) {
             continue;
         }
@@ -483,13 +534,17 @@ fn asset_relative_path(ctx: &BuildContext, source_path: &Path) -> Result<PathBuf
 /// thin per-crate glue for the
 /// acacia-node [`NodeInstanceResolver`] trait.
 struct ProjectRegistryResolver {
+    project_root: PathBuf,
+    ignore: ProjectIgnore,
     source_resolver: ProjectNodeInstanceSourceResolver,
     cache: HashMap<String, NodeFile>,
 }
 
 impl ProjectRegistryResolver {
-    fn new(project_root: &Path, target: ImportTarget) -> Result<Self, std::io::Error> {
+    fn new(project_root: &Path, target: ImportTarget, ignore: ProjectIgnore) -> Result<Self, std::io::Error> {
         Ok(Self {
+            project_root: project_root.to_path_buf(),
+            ignore,
             source_resolver: ProjectNodeInstanceSourceResolver::open(project_root, target)?,
             cache: HashMap::new(),
         })
@@ -516,6 +571,13 @@ impl NodeInstanceResolver for ProjectRegistryResolver {
     fn resolve(&mut self, source_path: &str) -> Result<NodeFile, NodeError> {
         if let Some(existing) = self.cache.get(source_path) {
             return Ok(existing.clone());
+        }
+        let base_path = source_path.split('#').next().unwrap_or(source_path);
+        if self.ignore.is_ignored(&self.project_root.join(base_path), false) {
+            return Err(NodeError::IO(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                format!("node instance '{source_path}' is ignored by .acaciaignore"),
+            )));
         }
         let source = self.source_resolver.resolve(source_path).map_err(NodeError::IO)?;
         let node_file = match source {

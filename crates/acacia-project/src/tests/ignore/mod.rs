@@ -59,3 +59,34 @@ fn invalid_acaciaignore_pattern_returns_error() {
     let error = ProjectIgnore::load(project.path()).unwrap_err();
     assert!(matches!(error, IgnoreError::ParseRule { .. }));
 }
+
+#[test]
+fn rules_stop_at_project_root_and_ignore_gitignore() {
+    let outer = TempDir::new().unwrap();
+    let project = outer.path().join("game");
+    write(&outer.path().join(".acaciaignore"), b"*.png\n");
+    write(&project.join(".gitignore"), b"*.png\n");
+    write(&project.join("assets/hero.png"), b"png");
+
+    let ignore = ProjectIgnore::load(&project).unwrap();
+    assert!(ignore.is_empty());
+    assert!(!ignore.is_ignored_relative("assets/hero.png", false));
+}
+
+#[test]
+fn manifest_and_acaciaignore_cannot_be_ignored() {
+    let project = TempDir::new().unwrap();
+    let root = project.path();
+    write(&root.join(".acaciaignore"), b"*\n");
+    write(&root.join("acacia.toml"), b"");
+    write(&root.join("assets/.acaciaignore"), b"");
+
+    let ignore = ProjectIgnore::load(root).unwrap();
+    assert!(ignore.is_ignored_relative("assets/hero.png", false));
+    assert!(!ignore.is_ignored_relative("acacia.toml", false));
+    assert!(!ignore.is_ignored(&root.join("acacia.toml"), false));
+    assert!(!ignore.is_ignored_relative(".acaciaignore", false));
+    assert!(!ignore.is_ignored(&root.join(".acaciaignore"), false));
+    assert!(!ignore.is_ignored_relative("assets/.acaciaignore", false));
+    assert!(!ignore.is_ignored(&root.join("assets/.acaciaignore"), false));
+}

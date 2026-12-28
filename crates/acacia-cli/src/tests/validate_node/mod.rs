@@ -312,3 +312,92 @@ body_type = "Dynamic"
     assert!(project_err.contains("main.acacia"), "{project_err}");
     assert!(project_err.contains("Crate"), "{project_err}");
 }
+
+#[test]
+fn check_skips_node_files_matched_by_acaciaignore_and_reports_invalid_rules() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"check-ignore\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let worlds_dir = project.join("assets/worlds");
+    let raw_dir = project.join("assets/raw");
+    std::fs::create_dir_all(&worlds_dir).unwrap();
+    std::fs::create_dir_all(&raw_dir).unwrap();
+    std::fs::write(worlds_dir.join("main.acacia"), valid_node_file()).unwrap();
+    std::fs::write(raw_dir.join("broken.acacia"), "not a valid node file").unwrap();
+    std::fs::write(project.join(".acaciaignore"), "assets/raw/\n").unwrap();
+
+    crate::check::cmd_check(check_args(None, project.to_path_buf())).unwrap();
+
+    std::fs::write(project.join(".acaciaignore"), "[z-a]\n").unwrap();
+    let CliError::ValidationIssues { issues } =
+        crate::check::cmd_check(check_args(None, project.to_path_buf())).unwrap_err()
+    else {
+        panic!("expected ValidationIssues for invalid .acaciaignore");
+    };
+    assert!(
+        issues.iter().any(|issue| issue.contains("invalid ignore rule")),
+        "{issues:?}"
+    );
+}
+
+#[test]
+fn check_rejects_world_referencing_ignored_instance_or_ignored_startup_world() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path();
+    std::fs::write(
+        project.join("acacia.toml"),
+        "[project]\nname = \"check-ignored-ref\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+    )
+    .unwrap();
+    std::fs::create_dir_all(project.join("assets/worlds")).unwrap();
+    std::fs::create_dir_all(project.join("assets/raw")).unwrap();
+    std::fs::write(project.join("assets/raw/prop.acacia"), valid_node_file()).unwrap();
+    std::fs::write(
+        project.join("assets/worlds/main.acacia"),
+        format!(
+            r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "Tree"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Prop"
+order = 0
+dimension = "3d"
+instance = "assets/raw/prop.acacia"
+"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(project.join(".acaciaignore"), "assets/raw/\n").unwrap();
+
+    let CliError::ValidationIssues { issues } =
+        crate::check::cmd_check(check_args(None, project.to_path_buf())).unwrap_err()
+    else {
+        panic!("expected ValidationIssues for ignored instance");
+    };
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue.contains("assets/raw/prop.acacia") && issue.contains(".acaciaignore")),
+        "{issues:?}"
+    );
+
+    std::fs::write(project.join(".acaciaignore"), "assets/worlds/main.acacia\n").unwrap();
+    let CliError::ValidationIssues { issues } =
+        crate::check::cmd_check(check_args(None, project.to_path_buf())).unwrap_err()
+    else {
+        panic!("expected ValidationIssues for ignored startup world");
+    };
+    assert!(
+        issues
+            .iter()
+            .any(|issue| issue.contains("startup world") && issue.contains(".acaciaignore")),
+        "{issues:?}"
+    );
+}
