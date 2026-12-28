@@ -8,8 +8,12 @@ Package: none. Zone: runtime.
 
 ## Responsibilities
 
-- Owns one walk contract (`walk_files`, `walk_files_pruned`), so every
-  caller sees the same ordering, symbolic-link and missing-root behavior.
+- Owns one walk contract (`walk_files`, `walk_files_pruned`,
+  `walk_files_ignoring`), so every caller sees the same ordering,
+  symbolic-link, ignore-file and missing-root behavior.
+- Owns gitignore-style custom ignore-file matching (`IgnoreRules`,
+  `IgnoreError`), loading a named ignore file at a root and its
+  non-ignored subdirectories with standard gitignore precedence.
 - Owns executable lookup (`find_executable`, `find_executable_in`) and
   directory copies (`copy_dir_recursive`, `copy_dir_if_exists`).
 - Owns the debounced watcher behind `acacia run --watch`, `acacia check
@@ -22,6 +26,7 @@ Package: none. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | crate root (`src/lib.rs`) | `WalkOptions`, `SymlinkPolicy`, `MissingDir`, the walks over the `ignore` crate's parallel walker, the copies, the `PATH` lookups over `which` |
+| `ignore_rules` | `IgnoreRules` and `IgnoreError`: gitignore-rule matching for custom ignore files across a root and its subdirectories |
 | `watch` | `EventWatcher` and `WatchBatch`; re-exports `notify` and `DebouncedEvent` |
 | `watch::observed` | Builds the native watcher so every raw event also reaches the quiet tracker |
 | `watch::identity` | `ObservedCache`, the debouncer's file-id cache, which also reports the ids it resolves renames with |
@@ -33,6 +38,9 @@ Package: none. Zone: runtime.
 - `WalkOptions`: sorted, missing root is an error, hidden entries kept,
   links returned as files and two worker threads by default; builder
   methods change each.
+- `IgnoreRules`: compiled gitignore matchers keyed by root-relative
+  directory, supporting both point queries (`is_ignored`,
+  `is_ignore_file`) and directory pruning during `walk_files_ignoring`.
 - `EventWatcher`: one native watcher under a `notify-debouncer-full`
   debouncer. `drain` returns the batches that are ready; it never blocks.
   `set_waker` takes a `std::task::Waker` that is woken when `drain` has a
@@ -107,7 +115,9 @@ the waker.
 - `src/tests/lib/` holds the walk, copy and lookup tests
   (`src/tests/lib/walk_contract.rs`, `src/tests/lib/executable.rs`, which
   writes its fixture tools through
-  `acacia_process_supervisor::write_executable`, a dev-dependency).
+  `acacia_process_supervisor::write_executable`, a dev-dependency), and
+  `src/tests/ignore_rules/` holds the gitignore-rule and `walk_files_ignoring`
+  tests.
   `src/tests/watch/` drives `PendingEvents` through a synthetic channel
   and one native watcher, and `src/tests/watch/settle/` the settle thread
   through a synthetic channel on the real clock; these compile only with

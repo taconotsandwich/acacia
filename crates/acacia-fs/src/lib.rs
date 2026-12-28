@@ -5,10 +5,16 @@ use std::{
     fs, io,
     num::NonZeroUsize,
     path::{Path, PathBuf},
-    sync::mpsc::{self, Sender},
+    sync::{
+        Arc,
+        mpsc::{self, Sender},
+    },
 };
 
 use ignore::{DirEntry, WalkBuilder, WalkState};
+
+pub mod ignore_rules;
+pub use ignore_rules::{IgnoreError, IgnoreRules};
 
 #[cfg(feature = "watch")]
 pub mod watch;
@@ -145,6 +151,30 @@ pub fn walk_files_pruned(
     options: WalkOptions,
     prune: impl Fn(&Path) -> bool + Send + Sync + 'static,
 ) -> io::Result<Vec<PathBuf>> {
+    walk_files_with_filter(dir, options, None, prune)
+}
+
+/// Like [`walk_files_pruned`], and also filters files and prunes directories
+/// matched by `ignore`.
+///
+/// # Errors
+///
+/// The same as [`walk_files`].
+pub fn walk_files_ignoring(
+    dir: &Path,
+    options: WalkOptions,
+    ignore: Arc<IgnoreRules>,
+    prune: impl Fn(&Path) -> bool + Send + Sync + 'static,
+) -> io::Result<Vec<PathBuf>> {
+    walk_files_with_filter(dir, options, Some(ignore), prune)
+}
+
+fn walk_files_with_filter(
+    dir: &Path,
+    options: WalkOptions,
+    ignore: Option<Arc<IgnoreRules>>,
+    prune: impl Fn(&Path) -> bool + Send + Sync + 'static,
+) -> io::Result<Vec<PathBuf>> {
     // Only this initial read may turn NotFound into an empty success. It also
     // preserves read_dir's errors for file roots and its handling of root links.
     match fs::read_dir(dir) {
@@ -159,6 +189,10 @@ pub fn walk_files_pruned(
         Err(error) => return Err(error),
     }
 
+    if ignore.as_ref().is_some_and(|rules| rules.is_ignored(dir, true)) {
+        return Ok(Vec::new());
+    }
+
     // ignore treats a bare `-` as stdin, while our API treats it as a directory.
     let walk_root = if dir == Path::new("-") {
         Path::new(".").join(dir)
@@ -167,18 +201,32 @@ pub fn walk_files_pruned(
     };
     let (sender, results) = mpsc::channel();
     let prune_root = walk_root.clone();
+    let filter_dir = dir.to_path_buf();
     WalkBuilder::new(&walk_root)
         .standard_filters(false)
         .follow_links(false)
         .threads(options.threads.get())
         // A visitor's Skip happens after read_dir. Filter before scheduling so
-        // pruned and hidden subtrees are never opened in the first place.
+        // pruned, hidden and ignored subtrees are never opened in the first place.
         .filter_entry(move |entry| {
+            let is_dir = entry.file_type().is_some_and(|kind| kind.is_dir());
             let hidden = options.skip_hidden && entry.file_name().as_encoded_bytes().starts_with(b".");
-            let pruned = entry.file_type().is_some_and(|kind| kind.is_dir())
+            let pruned = is_dir
                 && (options.skip_dirs.iter().any(|name| entry.file_name() == *name)
                     || entry.path().strip_prefix(&prune_root).is_ok_and(&prune));
-            !(hidden || pruned)
+            let ignored = ignore.as_ref().is_some_and(|rules| {
+                let candidate = if filter_dir == Path::new("-") {
+                    entry
+                        .path()
+                        .strip_prefix(&prune_root)
+                        .map(|rel| filter_dir.join(rel))
+                        .unwrap_or_else(|_| entry.path().to_path_buf())
+                } else {
+                    entry.path().to_path_buf()
+                };
+                rules.is_ignored(&candidate, is_dir)
+            });
+            !(hidden || pruned || ignored)
         })
         .build_parallel()
         .run(|| {
