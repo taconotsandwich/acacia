@@ -10,6 +10,29 @@ fn decode_runtime_manifest(ctx: &BuildContext) -> RuntimeManifest {
 }
 
 #[test]
+fn packed_runtime_manifest_uses_acaprj_file_stem_as_project_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path().join("browser-quest");
+    std::fs::create_dir(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("acacia-browser-quest.acaprj"),
+        "[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let ctx = BuildContext::new(
+        &project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::detect_host(),
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    step_write_runtime_manifest(&ctx).unwrap();
+    let manifest = decode_runtime_manifest(&ctx);
+    assert_eq!(manifest.project_name, "acacia-browser-quest");
+}
+
+#[test]
 fn game_outputs_preserve_engine_identity() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(

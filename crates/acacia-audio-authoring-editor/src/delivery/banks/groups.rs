@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use serde::Deserialize;
 
-/// Failure when parsing content groups from `acacia.toml` or resolving their catalog closure.
+/// Failure when parsing content groups from `<name>.acaprj` or resolving their catalog closure.
 #[derive(Debug, thiserror::Error)]
 pub enum ContentGroupError {
     #[error("{0}")]

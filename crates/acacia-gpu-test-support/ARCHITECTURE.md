@@ -45,14 +45,15 @@ Package: `acacia-rendering`. Zone: tooling.
    locks are recovered, so a panicking test cannot strand a device. With
    `ACACIA_PIPELINE_PROFILE` set, teardown prints the pipeline statistics.
 5. `play_project_on_linked_gpu` writes `[graphics] software_adapter` into
-   a project's `acacia.toml` to match the adapter class of `linked_gpu`,
-   because Play mode and Players read that setting, not
+   a project's `<name>.acaprj` manifest (resolved through
+   `acacia_project::manifest::find_project_manifest`) to match the adapter class
+   of `linked_gpu`, because Play mode and Players read that setting, not
    `ACACIA_GPU_TEST_ADAPTER`.
 
 ## Dependencies
 
 - `acacia-gpu` for `test_helpers` and `GpuDevice`, `acacia-rhi` for
-  `DeviceClass`, `acacia-core`; external `toml`.
+  `DeviceClass`, `acacia-core`, `acacia-project`; external `toml`.
 - Dependents: dev-dependency of rendering and `-shader-aot` crates and
   of `acacia-ui-editor`;
   optional dependency of `acacia-cli` and `acacia-test-runner` (their

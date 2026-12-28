@@ -34,6 +34,8 @@ const CANCEL_GRACE: Duration = Duration::from_secs(10);
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Input {
     File(PathBuf),
+    /// Any `<name>.acaprj` project manifest directly inside this project root.
+    ManifestDir(PathBuf),
     Tree(PathBuf),
 }
 
@@ -52,6 +54,7 @@ impl Input {
                     )),
                 }
             }
+            Self::ManifestDir(dir) => Ok(Self::ManifestDir(dir.canonicalize()?)),
             Self::Tree(path) => Ok(Self::Tree(path.canonicalize()?)),
         }
     }
@@ -61,6 +64,7 @@ impl Input {
     fn watched(&self) -> Option<(&Path, RecursiveMode)> {
         match self {
             Self::File(path) => path.parent().map(|parent| (parent, RecursiveMode::NonRecursive)),
+            Self::ManifestDir(dir) => Some((dir, RecursiveMode::NonRecursive)),
             Self::Tree(path) => Some((path, RecursiveMode::Recursive)),
         }
     }
@@ -68,6 +72,9 @@ impl Input {
     fn covers(&self, path: &Path) -> bool {
         match self {
             Self::File(file) => path == file,
+            Self::ManifestDir(dir) => {
+                path.parent() == Some(dir.as_path()) && acacia_project::manifest::is_project_manifest_path(path)
+            }
             Self::Tree(tree) => path
                 .strip_prefix(tree)
                 .is_ok_and(|inside| !inside.components().any(|part| is_generated(part.as_os_str()))),
@@ -90,7 +97,7 @@ fn is_generated(name: &std::ffi::OsStr) -> bool {
 pub fn project_inputs(project: &Path) -> Vec<Input> {
     let project = std::path::absolute(project).unwrap_or_else(|_| project.to_owned());
     let mut inputs = vec![
-        Input::File(project.join("acacia.toml")),
+        Input::ManifestDir(project.clone()),
         Input::File(project.join(ACACIA_IGNORE_FILE)),
     ];
     inputs.extend(

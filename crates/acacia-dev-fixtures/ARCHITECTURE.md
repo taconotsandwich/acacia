@@ -78,9 +78,10 @@ Package: none. Zone: dev.
 - `acacia-dev-support` (workspace root, exit, `require_produced`),
   `acacia-engine-packages` (`scoped_cargo_features` and engine package
   resolution), `acacia-native-libs` (ELF/Mach-O native library collection
-  and staging in `cli-workloads`), `serde_json`, `sha2`, `tempfile`,
-  `thiserror`, `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
-  `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
+  and staging in `cli-workloads`), `acacia-project` (`find_project_manifest`),
+  `serde_json`, `sha2`, `tempfile`, `thiserror`, `toml`. Feature `benchmarks`
+  adds the engine crates the examples use, among them `acacia-build`,
+  `acacia-import`, `acacia-paths`, `acacia-shader` and
   `acacia-benchmark-support`. In tests, `acacia-process-supervisor`
   (`write_executable` for the fake tools they run).
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),

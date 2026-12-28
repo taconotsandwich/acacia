@@ -64,7 +64,7 @@ pub enum ContentGroupBuildError {
 
     #[error(
         "asset '{path}' has type '{type_name}', which only the engine packages {packages:?} load, and the project \
-         disables all of them. Add one to [engine.packages] enabled in acacia.toml or remove the asset"
+         disables all of them. Add one to [engine.packages] enabled in the project manifest or remove the asset"
     )]
     AssetTypeNeedsPackage {
         path: String,

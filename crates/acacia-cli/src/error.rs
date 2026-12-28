@@ -168,7 +168,7 @@ pub enum CliError {
     #[error("the project has no running job '{job}' for a worker to do")]
     WorkerJobMissing { job: acacia_editor_protocol::jobs::JobId },
 
-    #[error("cannot rewrite the engine packages of acacia.toml: {0}")]
+    #[error("cannot rewrite the engine packages of the project manifest: {0}")]
     EnginePackagesManifest(String),
 
     #[cfg(feature = "build")]

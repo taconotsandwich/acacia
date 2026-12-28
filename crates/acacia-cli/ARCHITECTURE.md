@@ -68,7 +68,7 @@ Package: none. Zone: tooling.
    restarting on input writes after `QUIET` (closing stdin cancels; `CANCEL_GRACE` kills). It skips
    hidden entries (except `.acaciaignore`), `.acaciaignore` matches, `bin`, `obj`, `target` and
    `caches`, and reloads `.acaciaignore` rules on change.
-4. `pkg` keeps `acacia.toml` formatting through `toml_edit`. `lockfile_entry` builds every lock
+4. `pkg` keeps `<name>.acaprj` formatting through `toml_edit`. `lockfile_entry` builds every lock
    entry, so path dependencies and overrides never reach `packages.lock`. `remove` refuses, before
    it writes either file, a name `validate_package_name` refuses and a package another entry depends
    on. `publish` commits, tags `v<version>` and pushes; only the push may fail, with a warning.

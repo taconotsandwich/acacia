@@ -19,7 +19,6 @@ benchmarks = [
     "dep:acacia-import",
     "dep:acacia-node",
     "dep:acacia-paths",
-    "dep:acacia-project",
     "dep:acacia-rhi",
     "dep:acacia-scripting-build",
     "dep:acacia-shader",
@@ -73,7 +72,7 @@ acacia-shader = {path = "../acacia-shader", default-features = false, optional =
 acacia-dev-support = { path = "../acacia-dev-support" }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-native-libs = { path = "../acacia-native-libs" }
-acacia-project = { path = "../acacia-project", optional = true }
+acacia-project = { path = "../acacia-project" }
 serde_json.workspace = true
 sha2.workspace = true
 tempfile.workspace = true

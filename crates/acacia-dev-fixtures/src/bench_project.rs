@@ -9,8 +9,12 @@ use std::{
 pub enum BenchProjectError {
     #[error("resolve workspace root from CARGO_MANIFEST_DIR")]
     WorkspaceRootNotFound,
-    #[error("sample project is missing {}", path.display())]
-    MissingManifest { path: PathBuf },
+    #[error("sample project manifest in {}: {source}", path.display())]
+    MissingManifest {
+        path: PathBuf,
+        #[source]
+        source: acacia_project::manifest::ManifestError,
+    },
     #[error("sample project is missing {}", path.display())]
     MissingAssetsDir { path: PathBuf },
     #[error("create project directory {}: {source}", path.display())]
@@ -70,12 +74,14 @@ pub fn workspace_root() -> Result<PathBuf, BenchProjectError> {
         .ok_or(BenchProjectError::WorkspaceRootNotFound)
 }
 
-/// Validates that `project_dir` contains `acacia.toml` and `assets/`.
+/// Validates that `project_dir` contains a unique `<name>.acaprj` manifest and `assets/`.
 pub fn validate_project_layout(project_dir: &Path) -> Result<(), BenchProjectError> {
-    let manifest = project_dir.join("acacia.toml");
-    if !manifest.is_file() {
-        return Err(BenchProjectError::MissingManifest { path: manifest });
-    }
+    acacia_project::manifest::find_project_manifest(project_dir).map_err(|source| {
+        BenchProjectError::MissingManifest {
+            path: project_dir.to_path_buf(),
+            source,
+        }
+    })?;
     let assets_dir = project_dir.join("assets");
     if !assets_dir.is_dir() {
         return Err(BenchProjectError::MissingAssetsDir { path: assets_dir });

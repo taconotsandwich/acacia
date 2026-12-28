@@ -34,7 +34,7 @@ pub struct Selection {
     /// Maximum seconds per project image build, separate from authored case timeouts.
     #[arg(long, default_value_t = 1800, value_parser = clap::value_parser!(u64).range(1..))]
     pub build_timeout_secs: u64,
-    /// Project directory containing acacia.toml.
+    /// Project directory containing `<project-name>.acaprj`.
     #[arg(long, default_value = ".")]
     pub project: PathBuf,
     /// Select one suite: cargo (Rust script crate Cargo tests) or engine. Both when omitted.

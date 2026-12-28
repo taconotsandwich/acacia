@@ -137,7 +137,7 @@ pub fn linked_gpu() -> Option<GpuDevice> {
 pub fn play_project_on_linked_gpu(project: &Path) {
     let gpu = linked_gpu().expect("the project renders on a GPU");
     let software = matches!(gpu.adapter_info().device_class, DeviceClass::Software);
-    let path = project.join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(project).unwrap();
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest
         .entry("graphics")

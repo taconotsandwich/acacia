@@ -38,7 +38,7 @@ Package: none. Zone: runtime.
 
 - `BenchmarkSamples::require`: checks that `ACACIA_BENCH_SAMPLES` holds
   exactly the requested sample ids, each an absolute canonical project
-  directory named after its id with an `acacia.toml`, an active import
+  directory named after its id with `<id>.acaprj`, an active import
   generation and a node-file v1 startup world, and derives each sample's
   workload seed with FNV-1a over its manifest, asset registry and world.
 - `Instructions`: counts come from Callgrind dumps, so its duration

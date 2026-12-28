@@ -9,7 +9,10 @@ use crate::{
     error::CliError,
     manifest::ProjectManifest,
     routes::{self, RouteCall, RouteReport, path_for_worker},
-    validate_node::{NodeCheckContext, NodeValidator, find_enclosing_project_root, project_enabled_packages},
+    validate_node::{
+        NodeCheckContext, NodeValidator, find_enclosing_project_root, has_project_manifest_or_legacy,
+        project_enabled_packages,
+    },
     watch::{Input, project_inputs, rerun_on_change},
 };
 
@@ -84,7 +87,7 @@ pub fn cmd_check(args: CheckArgs) -> Result<(), CliError> {
                     return Err(CliError::ValidationIssues { issues: report.errors });
                 }
             }
-            project = project.filter(|project| project.join("acacia.toml").is_file());
+            project = project.filter(|project| has_project_manifest_or_legacy(project));
         }
         Some(path) if path.is_dir() && is_project_root(&path) => project = Some(path),
         Some(path) => {
@@ -223,7 +226,7 @@ fn check_dlc(_dlc: &Path, _base: &Path, _report: &mut CheckReport) -> Result<(),
 }
 
 fn is_project_root(path: &Path) -> bool {
-    path.join("acacia.toml").is_file() || path.join("assets").is_dir()
+    has_project_manifest_or_legacy(path) || path.join("assets").is_dir()
 }
 
 fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {

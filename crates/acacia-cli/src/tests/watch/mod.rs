@@ -18,7 +18,7 @@ fn a_project_is_its_manifest_and_the_trees_it_has() {
     assert_eq!(
         project_inputs(project.path()),
         [
-            Input::File(project.path().join("acacia.toml")),
+            Input::ManifestDir(project.path().to_path_buf()),
             Input::File(project.path().join(".acaciaignore")),
             Input::Tree(project.path().join("assets")),
         ]
@@ -47,9 +47,11 @@ fn output_tools_leave_beside_the_sources_is_not_a_change() {
         assert!(!tree.covers(&Path::new("/home/.cache/game/assets").join(generated)));
     }
     assert!(!tree.covers(Path::new("/home/.cache/game/build/player")));
-    let file = Input::File(PathBuf::from("/game/acacia.toml"));
-    assert!(file.covers(Path::new("/game/acacia.toml")));
-    assert!(!file.covers(Path::new("/game/other.toml")));
+    let manifest_dir = Input::ManifestDir(PathBuf::from("/game"));
+    assert!(manifest_dir.covers(Path::new("/game/my-game.acaprj")));
+    assert!(!manifest_dir.covers(Path::new("/game/.hidden.acaprj")));
+    assert!(!manifest_dir.covers(Path::new("/game/sub/my-game.acaprj")));
+    assert!(!manifest_dir.covers(Path::new("/game/other.toml")));
 }
 
 /// Ends the watch also when a test fails.
@@ -121,7 +123,7 @@ fn acaciaignore_skips_ignored_changes_and_reloads_when_edited() {
     let project = tempfile::tempdir().unwrap();
     let assets = project.path().join("assets");
     std::fs::create_dir(&assets).unwrap();
-    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = \"watch\"\n").unwrap();
+    std::fs::write(project.path().join("watch.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
     std::fs::write(project.path().join(".acaciaignore"), "ignored.txt\n").unwrap();
     let log = project.path().join("log");
     let logged = || -> Vec<String> {
