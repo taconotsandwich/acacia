@@ -374,7 +374,7 @@ fn should_skip_sample_entry(file_name: &OsStr) -> bool {
 
 fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) -> Result<(), ProjectError> {
     std::fs::create_dir_all(acacia_paths::project_cache_dir(project_dir))?;
-    rewrite_manifest_project_name(&project_dir.join("acacia.toml"), name)?;
+    rename_sample_manifest(project_dir, name)?;
     crate::cargo_workspace::load(project_dir)?;
     rust_project::rewrite_native_plugin_dependency_paths(project_dir, template_dir)?;
     apply_sample_package_defaults(project_dir)?;
@@ -431,16 +431,12 @@ fn write_sort_layers_settings(project_dir: &Path, packages: &ResolvedEnginePacka
     Ok(())
 }
 
-fn rewrite_manifest_project_name(manifest_path: &Path, name: &str) -> Result<(), ProjectError> {
-    let text = std::fs::read_to_string(manifest_path)?;
-    let mut document = text
-        .parse::<toml_edit::DocumentMut>()
-        .map_err(|source| ProjectError::EditToml {
-            path: manifest_path.to_path_buf(),
-            source: Box::new(source),
-        })?;
-    document["project"]["name"] = toml_edit::value(name);
-    std::fs::write(manifest_path, document.to_string())?;
+fn rename_sample_manifest(project_dir: &Path, name: &str) -> Result<(), ProjectError> {
+    let current = crate::manifest::find_project_manifest(project_dir)?;
+    let target = project_dir.join(crate::manifest::project_manifest_filename(name));
+    if current != target {
+        std::fs::rename(&current, &target)?;
+    }
     Ok(())
 }
 
@@ -564,7 +560,8 @@ fn create_project_package_driven(
         std::fs::create_dir_all(project_dir.join("assets/scripts/csharp"))?;
     }
 
-    rewrite_manifest_packages(&project_dir.join("acacia.toml"), &engine_packages, scaffold_csharp)?;
+    let manifest_path = crate::manifest::find_project_manifest(project_dir)?;
+    rewrite_manifest_packages(&manifest_path, &engine_packages, scaffold_csharp)?;
     // After the rewrite, never before it: until now the enabled list is still
     // the sample's, not the set the user asked for.
     rust_project::apply_engine_package_features(project_dir, &resolved_packages)?;

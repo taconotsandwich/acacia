@@ -76,8 +76,8 @@ impl ProjectIgnore {
 
     /// Whether `path` (project-relative or under the project root) is ignored.
     ///
-    /// The project manifest (`acacia.toml`) and `.acaciaignore` files can never
-    /// be ignored.
+    /// Top-level `*.acaprj` project manifests and `.acaciaignore` files can
+    /// never be ignored.
     #[must_use]
     pub fn is_ignored(&self, path: &Path, is_dir: bool) -> bool {
         if self.rules.is_empty() {
@@ -193,7 +193,9 @@ impl ProjectIgnore {
             .or_else(|| (!path.is_absolute()).then_some(path));
         if let Some(rel) = rel {
             let trimmed = rel.strip_prefix(".").unwrap_or(rel);
-            if trimmed == Path::new("acacia.toml") {
+            if trimmed.parent().is_none_or(|parent| parent.as_os_str().is_empty())
+                && crate::manifest::is_project_manifest_path(trimmed)
+            {
                 return true;
             }
         }

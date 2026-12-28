@@ -3,7 +3,7 @@ use super::*;
 fn fixture(destination: &Path) {
     let mut fixtures = BTreeMap::new();
     for name in ["first", "second"] {
-        for relative in FILES {
+        for relative in project_files(name) {
             let relative = PathBuf::from(name).join(relative);
             let path = destination.join("projects").join(&relative);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -40,8 +40,8 @@ fn retained_projects_load_and_copy_without_the_preparation_build_directory() {
     let prepared = Prepared::load(destination.path()).unwrap();
     let home = tempfile::tempdir().unwrap();
     let projects = prepared.copy_projects(destination.path(), home.path());
-    for project in projects {
-        for relative in FILES {
+    for (name, project) in ["first", "second"].into_iter().zip(projects) {
+        for relative in project_files(name) {
             if relative == "scripts/Cargo.toml" {
                 let manifest: toml::Value =
                     toml::from_str(&fs::read_to_string(project.join(relative)).unwrap()).unwrap();

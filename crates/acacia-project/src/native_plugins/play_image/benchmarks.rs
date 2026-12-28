@@ -131,11 +131,11 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
     )
     .unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        format!(
-            "[project]\nname = \"{name}\"\n[engine]\nversion = \"0.1.0\"\n\
-             [engine.packages]\nenabled = [\"acacia-script-rs\"]\n\
-             [native_plugins]\nscripts = {{ path = \"scripts\", importers = false }}\n"
+        root.join(crate::manifest::project_manifest_filename(name)),
+        concat!(
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
+            "[native_plugins]\nscripts = { path = \"scripts\", importers = false }\n",
         ),
     )
     .unwrap();

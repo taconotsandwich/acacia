@@ -127,7 +127,7 @@ fn generated_images_use_only_the_selected_play_switches() {
         ("linux_decorations", None),
         ("platform_accessibility", None),
     ];
-    let project = "[project]\nname = \"feature-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []";
+    let project = "[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []";
     let assert_selection = |project: &str, expected: &[&str]| {
         let project = crate::manifest::ProjectManifest::from_toml(project).unwrap();
         for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
@@ -191,7 +191,7 @@ fn generated_images_use_only_the_selected_play_switches() {
 fn child_capability_switches_cover_defaults_each_off_alone_and_all_off() {
     let root = EngineSource::editor_root().unwrap();
     let workspace = tempfile::tempdir().unwrap();
-    let base = "[project]\nname = \"child-switches\"\n[engine]\nversion = \"0.1.0\"\n\
+    let base = "[engine]\nversion = \"0.1.0\"\n\
                 [engine.packages]\nenabled = [\"acacia-input\"]\n";
     let cases: &[(&str, &[&str])] = &[
         ("", &["gamepad", "input-maps", "node-references"]),

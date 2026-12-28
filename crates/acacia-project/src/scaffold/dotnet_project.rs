@@ -22,7 +22,7 @@ pub const PROJECT_INPUT_SETTINGS: &str = "settings/project/input.acaciadata";
 /// A game project may be a single entry `.csproj` or an entry plus one or more
 /// library `.csproj` files wired via `ProjectReference`. When more than one is
 /// present the entry must be named explicitly via `[scripting].entry_assembly`
-/// in `acacia.toml`; there is no silent first-match guess.
+/// in the `.acaprj` project manifest; there is no silent first-match guess.
 #[derive(Debug, thiserror::Error)]
 pub enum EntryProjectError {
     /// No `.csproj` was found under the scripts directory at all.
@@ -33,7 +33,7 @@ pub enum EntryProjectError {
     /// so the entry assembly is ambiguous.
     #[error(
         "multiple C# script projects were found under {dir}, so the entry game \
-         assembly is ambiguous. Set `entry_assembly` under [scripting] in acacia.toml \
+         assembly is ambiguous. Set `entry_assembly` under [scripting] in the .acaprj manifest \
          to the assembly name of the entry project (the one the engine loads at \
          startup).\ncandidates:\n{list}"
     )]
@@ -42,7 +42,7 @@ pub enum EntryProjectError {
     /// `[scripting].entry_assembly` is set but no `.csproj` produces that
     /// assembly name.
     #[error(
-        "[scripting].entry_assembly = \"{name}\" in acacia.toml does not match the \
+        "[scripting].entry_assembly = \"{name}\" in the .acaprj manifest does not match the \
          assembly name of any C# script project under {dir}.\ncandidates (assembly \
          name = project):\n{list}"
     )]

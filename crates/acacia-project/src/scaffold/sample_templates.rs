@@ -200,7 +200,11 @@ fn validate_sample_project(source_dir: &Path, id: &str) -> Result<(), ProjectErr
             path: source_dir.to_path_buf(),
         });
     }
-    let manifest_path = source_dir.join("acacia.toml");
+    let manifest_path =
+        crate::manifest::find_project_manifest(source_dir).map_err(|_| ProjectError::SampleMissingManifest {
+            id: id.to_owned(),
+            path: source_dir.join(crate::manifest::project_manifest_filename(id)),
+        })?;
     if !manifest_path.is_file() {
         return Err(ProjectError::SampleMissingManifest {
             id: id.to_owned(),

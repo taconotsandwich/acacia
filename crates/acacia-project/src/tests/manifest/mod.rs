@@ -16,19 +16,25 @@ fn parse_test_manifest(toml: &str) -> ProjectManifest {
 #[test]
 fn project_names_require_lowercase_kebab_case() {
     for name in ["project-name", "game", "3d-game", "level-42"] {
-        let manifest = parse_test_manifest(&format!("[project]\nname = {name:?}\n"));
+        let manifest = ProjectManifest::from_toml_named(&with_engine_packages(""), name).unwrap();
         assert_eq!(manifest.project.name, name);
     }
     for name in ["", "Game", "my game", "my_game", "-game", "game-", "my--game", "über"] {
-        let input = with_engine_packages(&format!("[project]\nname = {name:?}\n"));
+        let input = with_engine_packages("");
         assert!(
             matches!(
-                ProjectManifest::from_toml(&input),
+                ProjectManifest::from_toml_named(&input, name),
                 Err(ManifestError::InvalidProjectName(_))
             ),
             "accepted invalid project name {name:?}"
         );
     }
+    // [project].name is dropped from TOML and rejected as an unknown field.
+    let legacy_name = with_engine_packages("[project]\nname = \"my-game\"\n");
+    assert!(
+        matches!(ProjectManifest::from_toml(&legacy_name), Err(ManifestError::Parse(_))),
+        "[project].name must be rejected in TOML"
+    );
 }
 
 #[test]
@@ -47,7 +53,6 @@ version = "0.1.0"
 fn parse_full_manifest() {
     let toml = r#"
 [project]
-name = "my-game"
 version = "1.0.0"
 
 [engine]
@@ -60,7 +65,7 @@ startup_world = "assets/worlds/main.acacia"
 runtime = "nativeaot"
 entry_assembly = "GameAssembly"
 "#;
-    let manifest = parse_test_manifest(toml);
+    let manifest = ProjectManifest::from_toml_named(&with_engine_packages(toml), "my-game").unwrap();
     assert_eq!(manifest.project.name, "my-game");
     assert_eq!(manifest.project.version, "1.0.0");
     assert_eq!(manifest.engine.version, "0.3.0");
@@ -101,13 +106,10 @@ fn load_missing_file_returns_not_found() {
 #[test]
 fn load_from_temp_dir() {
     let dir = tempfile::tempdir().unwrap();
-    let manifest_path = dir.path().join("acacia.toml");
+    let manifest_path = dir.path().join("test-project.acaprj");
     std::fs::write(
         &manifest_path,
         r#"
-[project]
-name = "test-project"
-
 [engine]
 version = "0.1.0"
 
@@ -119,6 +121,76 @@ enabled = []
 
     let manifest = ProjectManifest::load(dir.path()).unwrap();
     assert_eq!(manifest.project.name, "test-project");
+}
+
+#[test]
+fn find_project_manifest_handles_none_one_two_dotfiles_dirs_and_legacy_acacia_toml() {
+    let temp = tempfile::tempdir().unwrap();
+
+    // None -> NotFound
+    let empty = temp.path().join("empty");
+    std::fs::create_dir(&empty).unwrap();
+    assert!(matches!(find_project_manifest(&empty), Err(ManifestError::NotFound(_))));
+
+    // Dotfile and directory named *.acaprj are ignored -> still NotFound
+    std::fs::write(empty.join(".hidden.acaprj"), "").unwrap();
+    std::fs::write(empty.join(".acaprj"), "").unwrap();
+    std::fs::create_dir(empty.join("dir.acaprj")).unwrap();
+    assert!(matches!(find_project_manifest(&empty), Err(ManifestError::NotFound(_))));
+
+    // Legacy acacia.toml with no .acaprj -> LegacyManifestFound (never reads acacia.toml)
+    let legacy = temp.path().join("legacy");
+    std::fs::create_dir(&legacy).unwrap();
+    std::fs::write(legacy.join("acacia.toml"), "not even valid toml [[[").unwrap();
+    let err = find_project_manifest(&legacy).unwrap_err();
+    assert!(
+        matches!(err, ManifestError::LegacyManifestFound { .. }),
+        "expected LegacyManifestFound: {err}"
+    );
+    assert!(err.to_string().contains("acacia.toml") && err.to_string().contains(".acaprj"));
+
+    // One valid manifest -> Ok (ignoring dotfile and dir beside it)
+    let one = temp.path().join("one");
+    std::fs::create_dir(&one).unwrap();
+    std::fs::write(one.join(".hidden.acaprj"), "").unwrap();
+    std::fs::create_dir(one.join("folder.acaprj")).unwrap();
+    let expected = one.join("my-game.acaprj");
+    std::fs::write(&expected, "[engine.packages]\nenabled = []\n").unwrap();
+    assert_eq!(find_project_manifest(&one).unwrap(), expected);
+    assert_eq!(ProjectManifest::load(&one).unwrap().project.name, "my-game");
+
+    // Invalid stem -> InvalidProjectName
+    let bad_stem = temp.path().join("bad-stem");
+    std::fs::create_dir(&bad_stem).unwrap();
+    std::fs::write(bad_stem.join("My_Game.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
+    assert!(matches!(
+        ProjectManifest::load(&bad_stem),
+        Err(ManifestError::InvalidProjectName(_))
+    ));
+
+    // Two manifests -> MultipleManifests
+    let two = temp.path().join("two");
+    std::fs::create_dir(&two).unwrap();
+    std::fs::write(two.join("alpha.acaprj"), "").unwrap();
+    std::fs::write(two.join("beta.acaprj"), "").unwrap();
+    let err = find_project_manifest(&two).unwrap_err();
+    assert!(
+        matches!(err, ManifestError::MultipleManifests { ref manifests, .. } if manifests == &["alpha.acaprj", "beta.acaprj"]),
+        "expected MultipleManifests: {err}"
+    );
+}
+
+#[test]
+fn normalize_project_dir_input_strips_acaprj_file_name() {
+    assert_eq!(
+        normalize_project_dir_input(Path::new("/projects/demo/my-game.acaprj")).unwrap(),
+        PathBuf::from("/projects/demo")
+    );
+    assert_eq!(
+        normalize_project_dir_input(Path::new("my-game.acaprj")),
+        Err(ProjectPathError::Invalid)
+    );
+    assert_eq!(normalize_project_dir_input(Path::new("")), Err(ProjectPathError::Empty));
 }
 
 #[test]
@@ -236,7 +308,6 @@ world = ["{id_c}"]
 fn parse_native_plugins() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [engine]
@@ -270,7 +341,6 @@ noise = { path = "plugins/noise", importers = false, editor = true }
 fn parse_absent_native_plugins_defaults_to_empty() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [engine]
@@ -284,7 +354,6 @@ version = "0.1.0"
 fn package_dependency_fields_parse() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [packages]
@@ -302,7 +371,6 @@ pixel-fx = { git = "https://example.com/pixel-fx", tag = "v1.0.0" }
 fn package_dependency_unknown_field_fails() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [packages]
@@ -315,7 +383,7 @@ pixel-fx = { git = "https://example.com/pixel-fx", tage = "v1.0.0" }
 #[test]
 fn fixed_manifest_sections_reject_unknown_fields() {
     for section in [
-        "[project]\nname = \"test\"\nunexpected = true\n",
+        "[project]\nunexpected = true\n",
         "[engine]\nversion = \"0.1.0\"\nunexpected = true\n",
         "[scripting]\nruntime = \"coreclr\"\nunexpected = true\n",
         "[assets]\nunexpected = true\n",
@@ -345,7 +413,6 @@ fn fixed_settings_documents_reject_unknown_fields() {
 fn engine_package_dependencies_are_resolved() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [engine.packages]
@@ -366,7 +433,6 @@ enabled = ["acacia-ui"]
 fn required_engine_package_cannot_be_listed() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [engine.packages]
@@ -390,7 +456,6 @@ fn unknown_top_level_table_is_rejected_by_name() {
 fn unknown_engine_package_is_rejected() {
     let toml = r#"
 [project]
-name = "test"
 version = "0.1.0"
 
 [engine.packages]
@@ -434,12 +499,16 @@ mod play_plans;
 fn validate_project_directory_reports_manifest_status() {
     let temp = tempfile::tempdir().unwrap();
     let valid_project = temp.path().join("valid");
-    crate::scaffold::create_project(&valid_project, "valid", crate::scaffold::ScaffoldOptions::default()).unwrap();
+    std::fs::create_dir(&valid_project).unwrap();
+    std::fs::write(valid_project.join("valid.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
     let manifest_missing = temp.path().join("manifest-missing");
     std::fs::create_dir(&manifest_missing).unwrap();
     let invalid_manifest = temp.path().join("invalid");
     std::fs::create_dir(&invalid_manifest).unwrap();
-    std::fs::write(invalid_manifest.join("acacia.toml"), "bad = [").unwrap();
+    std::fs::write(invalid_manifest.join("invalid.acaprj"), "bad = [").unwrap();
+    let legacy_manifest = temp.path().join("legacy");
+    std::fs::create_dir(&legacy_manifest).unwrap();
+    std::fs::write(legacy_manifest.join("acacia.toml"), "[engine.packages]\nenabled = []\n").unwrap();
 
     assert_eq!(
         validate_project_directory(&valid_project),
@@ -451,6 +520,10 @@ fn validate_project_directory_reports_manifest_status() {
     );
     assert_eq!(
         validate_project_directory(&invalid_manifest),
+        ProjectDirectoryStatus::ManifestInvalid
+    );
+    assert_eq!(
+        validate_project_directory(&legacy_manifest),
         ProjectDirectoryStatus::ManifestInvalid
     );
     assert_eq!(

@@ -18,7 +18,7 @@ fn missing_acaciaignore_loads_as_empty_rule_set() {
     assert!(ignore.is_empty());
     assert!(!ignore.is_ignored_relative("assets/hero.png", false));
     assert!(ignore.is_ignore_file(&project.path().join(".acaciaignore")));
-    assert!(!ignore.is_ignore_file(&project.path().join("acacia.toml")));
+    assert!(!ignore.is_ignore_file(&project.path().join("demo.acaprj")));
 }
 
 #[test]
@@ -78,13 +78,15 @@ fn manifest_and_acaciaignore_cannot_be_ignored() {
     let project = TempDir::new().unwrap();
     let root = project.path();
     write(&root.join(".acaciaignore"), b"*\n");
-    write(&root.join("acacia.toml"), b"");
+    write(&root.join("my-game.acaprj"), b"");
     write(&root.join("assets/.acaciaignore"), b"");
+    write(&root.join("assets/nested.acaprj"), b"");
 
     let ignore = ProjectIgnore::load(root).unwrap();
     assert!(ignore.is_ignored_relative("assets/hero.png", false));
-    assert!(!ignore.is_ignored_relative("acacia.toml", false));
-    assert!(!ignore.is_ignored(&root.join("acacia.toml"), false));
+    assert!(ignore.is_ignored_relative("assets/nested.acaprj", false));
+    assert!(!ignore.is_ignored_relative("my-game.acaprj", false));
+    assert!(!ignore.is_ignored(&root.join("my-game.acaprj"), false));
     assert!(!ignore.is_ignored_relative(".acaciaignore", false));
     assert!(!ignore.is_ignored(&root.join(".acaciaignore"), false));
     assert!(!ignore.is_ignored_relative("assets/.acaciaignore", false));
@@ -98,7 +100,7 @@ fn load_skips_native_plugin_script_crate_directories() {
     let script_crate = root.join("assets/scripts/rust");
     std::fs::create_dir_all(&script_crate).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("game.acaprj"),
         concat!(
             "[engine.packages]\nenabled = []\n\n",
             "[native_plugins]\n",
