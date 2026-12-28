@@ -65,10 +65,8 @@ public sealed class AcaciaSdkTests
         Directory.CreateDirectory(testsDir);
 
         File.WriteAllText(
-            Path.Combine(projectDir, "acacia.toml"),
+            Path.Combine(projectDir, "clean-game.acaprj"),
             """
-            [project]
-            name = "clean-game"
             [engine]
             version = "0.1.0"
             [engine.packages]
@@ -129,6 +127,7 @@ public sealed class AcaciaSdkTests
             Path.Combine(scriptsDir, "PlayerBehaviour.cs"),
             """
             using Acacia.Engine;
+            using Acacia.Engine.Input;
 
             namespace CleanGame.Scripts;
 
@@ -221,6 +220,169 @@ public sealed class AcaciaSdkTests
         string[] metadataAssemblies = File.ReadAllLines(metadataList);
         Assert.Contains(metadataAssemblies, p => p.EndsWith("GameAssembly.dll", StringComparison.Ordinal));
         Assert.Contains(metadataAssemblies, p => p.EndsWith("Acacia.Engine.dll", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ProjectRootDiscoveryMatchesFindProjectManifestRules()
+    {
+        string workspace = FindWorkspaceRoot();
+        string dotnetVersion = ReadPinnedDotnetVersion(workspace);
+
+        using var temp = new TempDir();
+        string feedDir = Path.Combine(temp.Path, "feed");
+        Directory.CreateDirectory(feedDir);
+        PackSdk(workspace, feedDir);
+
+        string isolatedHome = Path.Combine(temp.Path, "home");
+        string nugetPackages = Path.Combine(isolatedHome, ".nuget", "packages");
+        WriteIsolatedNuGetConfig(isolatedHome, feedDir);
+
+        (string ProjectRoot, string ManifestError) EvaluateRoot(string projectDir)
+        {
+            string scriptsDir = Path.Combine(projectDir, "assets", "scripts", "csharp");
+            Directory.CreateDirectory(scriptsDir);
+            WriteGlobalJson(projectDir, dotnetVersion);
+            string csprojPath = WriteMinimalCsproj(scriptsDir, "DiscoveryProbe");
+
+            var result = RunDotnet(
+                projectDir,
+                isolatedHome,
+                nugetPackages,
+                "msbuild",
+                csprojPath,
+                "--nologo",
+                "--disable-build-servers",
+                "-getProperty:AcaciaProjectRoot",
+                "-getProperty:_AcaciaManifestError"
+            );
+            Assert.True(
+                result.ExitCode == 0,
+                $"dotnet msbuild failed ({result.ExitCode}):\n{result.Stdout}\n{result.Stderr}"
+            );
+            using var doc = System.Text.Json.JsonDocument.Parse(result.Stdout);
+            var props = doc.RootElement.GetProperty("Properties");
+            return (
+                props.GetProperty("AcaciaProjectRoot").GetString() ?? string.Empty,
+                props.GetProperty("_AcaciaManifestError").GetString() ?? string.Empty
+            );
+        }
+
+        // Case 1: none -> empty AcaciaProjectRoot, no error (standalone library mode).
+        string noneDir = Path.Combine(temp.Path, "case-none");
+        var noneResult = EvaluateRoot(noneDir);
+        Assert.Equal(string.Empty, noneResult.ProjectRoot);
+        Assert.Equal(string.Empty, noneResult.ManifestError);
+
+        // Case 2: dot-files (.hidden.acaprj, .acaprj) ignored.
+        string dotDir = Path.Combine(temp.Path, "case-dotfile");
+        Directory.CreateDirectory(dotDir);
+        File.WriteAllText(Path.Combine(dotDir, ".hidden.acaprj"), "[engine.packages]\nenabled = []\n");
+        File.WriteAllText(Path.Combine(dotDir, ".acaprj"), "[engine.packages]\nenabled = []\n");
+        var dotResult = EvaluateRoot(dotDir);
+        Assert.Equal(string.Empty, dotResult.ProjectRoot);
+        Assert.Equal(string.Empty, dotResult.ManifestError);
+
+        // Case 3: directory named x.acaprj ignored.
+        string dirNamedDir = Path.Combine(temp.Path, "case-dir-named-acaprj");
+        Directory.CreateDirectory(Path.Combine(dirNamedDir, "x.acaprj"));
+        var dirNamedResult = EvaluateRoot(dirNamedDir);
+        Assert.Equal(string.Empty, dirNamedResult.ProjectRoot);
+        Assert.Equal(string.Empty, dirNamedResult.ManifestError);
+
+        // Case 4: one valid *.acaprj (even alongside dot-file and x.acaprj directory) -> resolves root.
+        string oneDir = Path.Combine(temp.Path, "case-one");
+        Directory.CreateDirectory(Path.Combine(oneDir, "x.acaprj"));
+        File.WriteAllText(Path.Combine(oneDir, ".hidden.acaprj"), "[engine.packages]\nenabled = []\n");
+        File.WriteAllText(Path.Combine(oneDir, "my-game.acaprj"), "[engine.packages]\nenabled = []\n");
+        var oneResult = EvaluateRoot(oneDir);
+        Assert.NotEmpty(oneResult.ProjectRoot);
+        Assert.Equal(Path.GetFullPath(oneDir), Path.GetFullPath(oneResult.ProjectRoot));
+        Assert.Equal(string.Empty, oneResult.ManifestError);
+
+        // Case 5: two *.acaprj files -> build fails with clear multiple-manifest error.
+        string twoDir = Path.Combine(temp.Path, "case-two");
+        Directory.CreateDirectory(twoDir);
+        File.WriteAllText(Path.Combine(twoDir, "first.acaprj"), "[engine.packages]\nenabled = []\n");
+        File.WriteAllText(Path.Combine(twoDir, "second.acaprj"), "[engine.packages]\nenabled = []\n");
+        var twoResult = EvaluateRoot(twoDir);
+        Assert.Equal(string.Empty, twoResult.ProjectRoot);
+        Assert.Contains("Multiple *.acaprj manifests", twoResult.ManifestError, StringComparison.Ordinal);
+
+        string twoCsproj = Path.Combine(twoDir, "assets", "scripts", "csharp", "DiscoveryProbe.csproj");
+        var twoBuild = RunDotnet(
+            twoDir,
+            isolatedHome,
+            nugetPackages,
+            "build",
+            twoCsproj,
+            "--nologo",
+            "--disable-build-servers"
+        );
+        Assert.NotEqual(0, twoBuild.ExitCode);
+        Assert.Contains(
+            "Multiple *.acaprj manifests",
+            twoBuild.Stdout + twoBuild.Stderr,
+            StringComparison.Ordinal
+        );
+
+        // Case 6: legacy acacia.toml without *.acaprj -> build fails with rename hint, never falls back.
+        string legacyDir = Path.Combine(temp.Path, "case-legacy");
+        Directory.CreateDirectory(legacyDir);
+        File.WriteAllText(Path.Combine(legacyDir, "acacia.toml"), "[engine.packages]\nenabled = []\n");
+        var legacyResult = EvaluateRoot(legacyDir);
+        Assert.Equal(string.Empty, legacyResult.ProjectRoot);
+        Assert.Contains("acacia.toml", legacyResult.ManifestError, StringComparison.Ordinal);
+        Assert.Contains(".acaprj", legacyResult.ManifestError, StringComparison.Ordinal);
+
+        string legacyCsproj = Path.Combine(legacyDir, "assets", "scripts", "csharp", "DiscoveryProbe.csproj");
+        var legacyBuild = RunDotnet(
+            legacyDir,
+            isolatedHome,
+            nugetPackages,
+            "build",
+            legacyCsproj,
+            "--nologo",
+            "--disable-build-servers"
+        );
+        Assert.NotEqual(0, legacyBuild.ExitCode);
+        Assert.Contains("acacia.toml", legacyBuild.Stdout + legacyBuild.Stderr, StringComparison.Ordinal);
+        Assert.Contains(".acaprj", legacyBuild.Stdout + legacyBuild.Stderr, StringComparison.Ordinal);
+    }
+
+    private static void WriteGlobalJson(string dir, string dotnetVersion)
+    {
+        File.WriteAllText(
+            Path.Combine(dir, "global.json"),
+            $$"""
+            {
+              "sdk": {
+                "version": "{{dotnetVersion}}",
+                "rollForward": "disable",
+                "allowPrerelease": false
+              },
+              "msbuild-sdks": {
+                "Acacia.Sdk": "{{SdkVersion}}"
+              }
+            }
+            """
+        );
+    }
+
+    private static string WriteMinimalCsproj(string scriptsDir, string name)
+    {
+        string csprojPath = Path.Combine(scriptsDir, $"{name}.csproj");
+        File.WriteAllText(
+            csprojPath,
+            """
+            <Project Sdk="Acacia.Sdk">
+              <PropertyGroup>
+                <TargetFramework>net10.0</TargetFramework>
+                <Nullable>enable</Nullable>
+              </PropertyGroup>
+            </Project>
+            """
+        );
+        return csprojPath;
     }
 
     private static string FindWorkspaceRoot()

@@ -133,12 +133,18 @@
     </PropertyGroup>
   </Target>
 
+  <Target Name="AcaciaValidateProjectManifest"
+          BeforeTargets="PrepareForBuild;ResolveAssemblyReferences;GenerateMSBuildEditorConfigFileCore;CoreCompile;GenerateBuildRuntimeConfigurationFiles;Restore">
+    <Error Condition="'$(_AcaciaManifestError)' != ''"
+           Text="$(_AcaciaManifestError)" />
+  </Target>
+
   <!-- Prepare the woven Acacia.Engine assembly on demand when a caller (such as
        plain `dotnet build` or an IDE) did not supply AcaciaEngineAssembly, then
        wire engine references and generator AdditionalFiles. -->
   <Target Name="AcaciaPrepareEngine"
           BeforeTargets="PrepareForBuild;ResolveAssemblyReferences;GenerateMSBuildEditorConfigFileCore;CoreCompile;GenerateBuildRuntimeConfigurationFiles"
-          DependsOnTargets="AcaciaResolveCli">
+          DependsOnTargets="AcaciaValidateProjectManifest;AcaciaResolveCli">
     <PropertyGroup>
       <_AcaciaNeedsPrepare Condition="'$(AcaciaEngineAssembly)' == '' Or !Exists('$(AcaciaEngineAssembly)')">true</_AcaciaNeedsPrepare>
       <_AcaciaSdkStateDir>$([MSBuild]::NormalizeDirectory('$(IntermediateOutputPath)', 'acacia-sdk'))</_AcaciaSdkStateDir>
