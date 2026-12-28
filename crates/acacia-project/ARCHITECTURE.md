@@ -1,6 +1,6 @@
 # acacia-project
 
-The project model the tools share: `acacia.toml` and its settings files, Play
+The project model the tools share: `<name>.acaprj` and its settings files, Play
 plans, project scaffolding, native plugin builds (Play image, editor native
 plugins, importer snapshots), bundle staging and tag renames in authored files.
 
@@ -8,7 +8,7 @@ Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Parses and validates `acacia.toml` into `ProjectManifest`, including the
+- Parses and validates `<name>.acaprj` into `ProjectManifest`, including the
   engine package selection, resolved through `acacia-engine-packages`.
 - Creates projects by copying a sample and rewriting it for its name,
   packages and C# project files (`Sdk="Acacia.Sdk"`, `global.json`). The
@@ -28,7 +28,7 @@ Package: none. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| `manifest` | `ProjectManifest` (`<name>.acaprj`, `PROJECT_MANIFEST_EXTENSION`, `find_project_manifest`, `manifest_name_from_path`; project name derived solely from filename stem, legacy `acacia.toml` refused without fallback) and its sections; `load_persistence_settings`; project name and directory validation; default projects and packages folders (`default_projects_root`, `default_packages_root`); `build_config.rs` (`HostProfileSelectError`, `[build.release]`, `[build.features]`), `native_build.rs`, `launch.rs` (`LaunchTableError`), `engine_packages.rs` (`engine_packages_manifest_bytes`, `engine_packages_value`) |
+| `manifest` | `ProjectManifest` (`<name>.acaprj`, `PROJECT_MANIFEST_EXTENSION`, `find_project_manifest`, `manifest_name_from_path`; project name derived solely from filename stem, `[project].save_name` / `effective_save_name` decouple save folders from project name, legacy `acacia.toml` refused without fallback) and its sections; `manifest/rename.rs` (`rename_project`, `ProjectRenameResult`); `load_persistence_settings`; project name and directory validation; default projects and packages folders (`default_projects_root`, `default_packages_root`); `build_config.rs` (`HostProfileSelectError`, `[build.release]`, `[build.features]`), `native_build.rs`, `launch.rs` (`LaunchTableError`), `engine_packages.rs` (`engine_packages_manifest_bytes`, `engine_packages_value`) |
 | `play_plan` | `PlayPlan`, `InstanceSpec`, `InstanceTarget`, `InstanceView`: the `[[plans.<name>.instance]]` tables as written, and the name rule (`PlayNameError`); `src/play_plan/resolved.rs` checks and expands them (`ResolvedPlan`, `ResolvedInstance`, `PlayPlanError`); `src/play_plan/launch_text.rs` parses the references in launch values (`LaunchReference`, `ReferenceSource`, `LaunchTextError`) |
 | `scaffold` | `create_project` and `create_project_with_packages`; `src/scaffold/sample_templates.rs` reads the samples catalog of `acacia_paths::engine_source_root`, which gives each sample its label, description, icon name and order (`TemplatePreset`); `dotnet_project` writes `Sdk="Acacia.Sdk"` csproj, sln and `global.json` (pinning `.NET` SDK and `Acacia.Sdk`); `rust_project` anchors plugin path dependencies and gives a plugin's `acacia` dependency the dimensions the project's packages imply |
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play image), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |

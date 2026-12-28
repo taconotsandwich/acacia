@@ -12,7 +12,13 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
         .map(|package| format!("\"{package}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    std::fs::write(root.join("build.acaprj"), format!("[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n")).unwrap();
+    std::fs::write(
+        root.join("build.acaprj"),
+        format!(
+            "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
+    )
+    .unwrap();
 }
 
 fn build_fixture(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {

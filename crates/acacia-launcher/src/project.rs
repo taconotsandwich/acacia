@@ -338,6 +338,24 @@ pub fn register_project(
     })
 }
 
+/// Rename a closed project by renaming its `<name>.acaprj` manifest without
+/// renaming its directory. Refuses if an editor currently has the project open.
+pub fn rename_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+    new_name: &str,
+) -> Result<acacia_project::manifest::ProjectRenameResult, LauncherError> {
+    validate_project_name(new_name)?;
+    store.reload(config)?;
+    let listed = listed_path(config, project_folder(path.as_ref())?);
+    if !listed.exists() {
+        return Err(LauncherError::ProjectNotFound(listed.display().to_string()));
+    }
+    ensure_closed(config, &listed)?;
+    Ok(acacia_project::manifest::rename_project(&listed, new_name)?)
+}
+
 fn list_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
@@ -378,10 +396,8 @@ fn has_project_manifest_or_legacy(path: &Path) -> bool {
     matches!(
         acacia_project::manifest::find_project_manifest(path),
         Ok(_)
-            | Err(
-                acacia_project::manifest::ManifestError::MultipleManifests { .. }
-                    | acacia_project::manifest::ManifestError::LegacyManifestFound { .. }
-            )
+            | Err(acacia_project::manifest::ManifestError::MultipleManifests { .. }
+                | acacia_project::manifest::ManifestError::LegacyManifestFound { .. })
     )
 }
 

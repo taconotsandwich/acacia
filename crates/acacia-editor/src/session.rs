@@ -294,6 +294,18 @@ impl Default for EditorSession {
 }
 
 impl EditorSession {
+    pub(crate) fn apply_project_rename(&mut self, result: &acacia_project::manifest::ProjectRenameResult) {
+        self.workspace.state.set_project_name(result.new_name.clone());
+        self.workspace.state.report_info(
+            format!(
+                "Renamed project '{}' to '{}' (save data uses '{}').",
+                result.old_name, result.new_name, result.save_name
+            ),
+            "editor",
+        );
+        self.publish_snapshot();
+    }
+
     pub fn presentation(&self) -> &crate::presentation::EditorPresentation {
         &self.presentation
     }

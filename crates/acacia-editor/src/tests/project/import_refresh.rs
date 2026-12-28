@@ -6,7 +6,7 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
     let project = temp.path().join("old-ui-import");
     std::fs::create_dir_all(project.join("assets/ui")).unwrap();
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap(),
+        project.join("old-ui-import.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();

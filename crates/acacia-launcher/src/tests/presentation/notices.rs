@@ -66,7 +66,10 @@ fn a_folder_without_a_manifest_is_not_a_project() {
     let notice = import_failed(folder.path(), &error);
     assert_eq!(
         notice.text,
-        format!("Not an Acacia project: {} has no .acaprj manifest", folder.path().display())
+        format!(
+            "Not an Acacia project: {} has no .acaprj manifest",
+            folder.path().display()
+        )
     );
 
     std::fs::write(folder.path().join("test-project.acaprj"), "broken").unwrap();

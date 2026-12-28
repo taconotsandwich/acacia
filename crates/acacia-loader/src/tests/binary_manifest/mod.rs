@@ -10,6 +10,7 @@ fn full_manifest() -> RuntimeManifest {
     RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: "Demo Project".to_string(),
+        save_name: "demo-save".to_string(),
         startup_world: Some("worlds/main.acacia".to_string()),
         startup_node_bin: Some("worlds/main.bin".to_string()),
         engine_packages: vec!["acacia-core".to_string(), "acacia-rendering".to_string()],
@@ -58,6 +59,7 @@ fn minimal_manifest() -> RuntimeManifest {
     RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
+        save_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
         engine_packages: Vec::new(),
@@ -327,6 +329,7 @@ fn unknown_enum_tag_returns_error() {
     bytes.extend_from_slice(&MAGIC);
     write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
     write_str(&mut bytes, "proj").unwrap();
+    write_str(&mut bytes, "proj").unwrap();
     write_opt_str(&mut bytes, None).unwrap();
     write_opt_str(&mut bytes, None).unwrap();
     write_str_vec(&mut bytes, &[]).unwrap();
@@ -343,6 +346,7 @@ fn unknown_software_adapter_policy_tag_is_rejected() {
     let mut bytes = Vec::new();
     bytes.extend_from_slice(&MAGIC);
     write_u32(&mut bytes, RUNTIME_MANIFEST_VERSION);
+    write_str(&mut bytes, "proj").unwrap();
     write_str(&mut bytes, "proj").unwrap();
     write_opt_str(&mut bytes, None).unwrap();
     write_opt_str(&mut bytes, None).unwrap();

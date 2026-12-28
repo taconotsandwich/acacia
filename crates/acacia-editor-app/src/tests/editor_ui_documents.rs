@@ -109,7 +109,9 @@ fn imported_project(sources: &[(&str, &str)], ui_package: bool) -> tempfile::Tem
     let packages = if ui_package { "\"acacia-ui\"" } else { "" };
     std::fs::write(
         project.path().join("editor-ui-documents.acaprj"),
-        format!("[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"),
+        format!(
+            "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
     )
     .unwrap();
     for (path, contents) in sources {

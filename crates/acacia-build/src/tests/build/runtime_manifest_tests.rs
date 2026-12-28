@@ -15,12 +15,35 @@ fn packed_runtime_manifest_uses_acaprj_file_stem_as_project_name() {
     let project_dir = dir.path().join("browser-quest");
     std::fs::create_dir(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia-browser-quest.acaprj"),
+        project_dir.join("browser-quest-remake.acaprj"),
+        "[project]\nsave_name = \"acacia-browser-quest\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    for role in [RuntimeRole::Client, RuntimeRole::Server] {
+        let ctx = BuildContext::new(
+            &project_dir,
+            BuildProfile::Dev,
+            TargetPlatform::detect_host(),
+            role,
+            None,
+        )
+        .unwrap();
+        step_write_runtime_manifest(&ctx).unwrap();
+        let manifest = decode_runtime_manifest(&ctx);
+        assert_eq!(manifest.project_name, "browser-quest-remake");
+        assert_eq!(manifest.save_name, "acacia-browser-quest");
+    }
+
+    // Without [project].save_name, runtime.bin carries the .acaprj stem as save_name.
+    let no_save_dir = dir.path().join("plain-folder");
+    std::fs::create_dir(&no_save_dir).unwrap();
+    std::fs::write(
+        no_save_dir.join("stem-only.acaprj"),
         "[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let ctx = BuildContext::new(
-        &project_dir,
+        &no_save_dir,
         BuildProfile::Dev,
         TargetPlatform::detect_host(),
         RuntimeRole::Client,
@@ -29,7 +52,8 @@ fn packed_runtime_manifest_uses_acaprj_file_stem_as_project_name() {
     .unwrap();
     step_write_runtime_manifest(&ctx).unwrap();
     let manifest = decode_runtime_manifest(&ctx);
-    assert_eq!(manifest.project_name, "acacia-browser-quest");
+    assert_eq!(manifest.project_name, "stem-only");
+    assert_eq!(manifest.save_name, "stem-only");
 }
 
 #[test]

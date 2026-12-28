@@ -382,7 +382,7 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
         ids.shader_id, ids.include_id
     );
     std::fs::write(
-        project_dir.join("stage2-reuse-test.acaprj"),
+        acacia_project::manifest::find_project_manifest(project_dir).unwrap(),
         format!(
             "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = [\"acacia-rendering\"]\n{extra}"

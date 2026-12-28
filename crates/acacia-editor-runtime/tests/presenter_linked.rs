@@ -129,9 +129,7 @@ fn project_enabling(packages: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("stub-presenter.acaprj"),
-        format!(
-            "[project]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"
-        ),
+        format!("[project]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"),
     )
     .unwrap();
     let mut write = ProjectImportStore::begin_write(project.path()).unwrap();

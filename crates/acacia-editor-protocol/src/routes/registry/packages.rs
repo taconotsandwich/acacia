@@ -31,4 +31,21 @@ route_group! {
              project manifest."
         ],
     }
+    PROJECT_RENAME => ProjectRename {
+        api: "Acacia.Project.Rename",
+        kind: CommandValue,
+        scope: Project,
+        agent: true,
+        description: "Rename the project by renaming its <name>.acaprj manifest without renaming the folder.",
+        arguments: [
+            ("name", "string", true, "New project name (lowercase ASCII kebab-case)."),
+        ],
+        result: "object { oldName: string, newName: string, manifestPath: string, \
+                 saveName: string, saveNameWritten: bool }",
+        requirements: [crate::routes::RouteRequirement::OpenProject],
+        refresh: [crate::routes::RefreshTarget::Project],
+        notes: [
+            "Writes [project].save_name with the old name if absent so desktop, Play, and browser saves stay linked."
+        ],
+    }
 }

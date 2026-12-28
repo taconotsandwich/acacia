@@ -438,7 +438,10 @@ fn pkg_install_rejects_dependency_cycle_without_publication() {
     assert!(!env.project_dir.join("caches").exists());
     assert!(!env.project_dir.join("builds").exists());
     assert!(!env.git_cache_root.exists());
-    assert_eq!(fs::read(env.project_dir.join("test-project.acaprj")).unwrap(), manifest_before);
+    assert_eq!(
+        fs::read(env.project_dir.join("test-project.acaprj")).unwrap(),
+        manifest_before
+    );
     assert_eq!(snapshot_tree(&env.registry_root), registry_before);
     env.verify_upstream_repos_clean();
 }

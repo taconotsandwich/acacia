@@ -20,6 +20,7 @@ fn manifest() -> RuntimeManifest {
     RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: "Content Image Test".to_string(),
+        save_name: "content-image-test".to_string(),
         startup_world: Some("worlds/main.acacia".to_string()),
         startup_node_bin: Some("nodes/main.bin".to_string()),
         engine_packages: vec!["acacia-core".to_string()],

@@ -114,7 +114,11 @@ fn a_project_opens_without_its_importers_when_their_assemblies_are_not_listed() 
     let root = temp.path().canonicalize().unwrap();
     let list = acacia_paths::editor_script_metadata_assembly_list(&root);
     for (folder, file, text) in [
-        (root.clone(), "importer-test.acaprj", "[engine.packages]\nenabled = []\n"),
+        (
+            root.clone(),
+            "importer-test.acaprj",
+            "[engine.packages]\nenabled = []\n",
+        ),
         (
             root.join("assets/scripts/csharp"),
             "game.csproj",

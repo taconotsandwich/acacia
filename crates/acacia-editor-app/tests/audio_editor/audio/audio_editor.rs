@@ -26,7 +26,9 @@ fn audio_editor(packages: &str) -> (tempfile::TempDir, App, SessionThread, acaci
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("audio.acaprj"),
-        format!("[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"),
+        format!(
+            "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
     )
     .unwrap();
     let mut editor = EditorState::default();

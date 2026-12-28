@@ -13,6 +13,7 @@ mod graphics_config;
 mod launch;
 mod native_build;
 mod native_plugin_dep;
+mod rename;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostProfileSelectError, HostSelection, TracingLevel,
@@ -22,6 +23,7 @@ pub use graphics_config::GraphicsSection;
 pub use launch::LaunchTableError;
 pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
+pub use rename::{ProjectRenameResult, rename_project, write_manifest_save_name};
 
 /// File extension (without leading dot) of an Acacia project manifest.
 pub const PROJECT_MANIFEST_EXTENSION: &str = "acaprj";
@@ -115,6 +117,19 @@ pub fn find_project_manifest(project_dir: &Path) -> Result<PathBuf, ManifestErro
 pub enum ManifestError {
     #[error(transparent)]
     InvalidProjectName(#[from] InvalidProjectName),
+
+    #[error("invalid [project].save_name '{name}': {source}")]
+    InvalidSaveName {
+        name: String,
+        #[source]
+        source: InvalidProjectName,
+    },
+
+    #[error("failed to edit project manifest TOML: {0}")]
+    EditToml(#[source] Box<toml_edit::TomlError>),
+
+    #[error("[project] in the project manifest must be a table")]
+    ProjectSectionNotTable,
 
     #[error("failed to parse project manifest: {0}")]
     Parse(#[from] toml::de::Error),
@@ -417,12 +432,25 @@ pub struct ProjectSection {
     #[serde(skip, default = "default_project_name")]
     pub name: String,
 
+    /// Stable save-data folder / browser storage key, decoupled from the
+    /// `.acaprj` filename and project directory. Defaults to [`Self::name`]
+    /// when omitted.
+    #[serde(default)]
+    pub save_name: Option<String>,
+
     #[serde(default = "default_version")]
     pub version: String,
 
     /// Runtime projects exclude authoring dependencies; tools explicitly host them.
     #[serde(default)]
     pub kind: ProjectKind,
+}
+
+impl ProjectSection {
+    /// Save-data key for desktop saves, Play saves, and browser storage.
+    pub fn effective_save_name(&self) -> &str {
+        self.save_name.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -437,6 +465,7 @@ impl Default for ProjectSection {
     fn default() -> Self {
         Self {
             name: default_project_name(),
+            save_name: None,
             version: default_version(),
             kind: ProjectKind::Runtime,
         }
@@ -697,6 +726,12 @@ impl ProjectManifest {
         }
         let mut manifest: Self = raw.try_into()?;
         manifest.project.name = name.to_owned();
+        if let Some(save_name) = manifest.project.save_name.as_deref() {
+            validate_project_name(save_name).map_err(|source| ManifestError::InvalidSaveName {
+                name: save_name.to_owned(),
+                source,
+            })?;
+        }
         manifest.validate_bundle_paths()?;
         native_plugin_dep::validate_native_plugin_libraries(&manifest.native_plugins)?;
         manifest.validate_play_plans()?;

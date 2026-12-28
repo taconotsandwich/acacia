@@ -37,6 +37,8 @@ impl RuntimeGraphicsConfig {
 pub(crate) struct RuntimeConfig {
     pub(crate) engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub(crate) project_name: String,
+    #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
+    pub(crate) save_name: String,
     #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) graphics: RuntimeGraphicsConfig,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
@@ -102,6 +104,7 @@ impl Default for RuntimeConfig {
         Self {
             engine_identity: acacia_engine_identity::compiled(),
             project_name: String::new(),
+            save_name: String::new(),
             graphics: RuntimeGraphicsConfig::default(),
             startup_world: None,
             startup_node_bin: None,
@@ -176,6 +179,7 @@ impl RuntimeConfig {
         Ok(Self {
             engine_identity: manifest.engine_identity,
             project_name: manifest.project_name,
+            save_name: manifest.save_name,
             startup_world: manifest.startup_world,
             startup_node_bin: manifest.startup_node_bin,
             engine_packages: manifest.engine_packages,

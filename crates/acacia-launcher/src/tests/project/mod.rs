@@ -571,7 +571,12 @@ fn registering_a_listed_project_keeps_when_it_was_opened() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let made = create_with(&store, &mut config, "game", &[]).unwrap();
 
-    let registered = register_project(&store, &mut config, acacia_project::manifest::find_project_manifest(&made.path).unwrap()).unwrap();
+    let registered = register_project(
+        &store,
+        &mut config,
+        acacia_project::manifest::find_project_manifest(&made.path).unwrap(),
+    )
+    .unwrap();
 
     assert_eq!(registered, made);
     assert_eq!(config.known_projects.len(), 1);

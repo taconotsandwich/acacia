@@ -15,8 +15,7 @@ use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
 use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::test_support::world_view::TestWorldView;
 
-const MANIFEST: &str =
-    "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
+const MANIFEST: &str = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
 const HUD: &str = "assets/ui/hud.html";
 const ELEMENTS: [&str; 2] = ["first", "second"];
 /// A child can take this long to start and load a project on a loaded machine.

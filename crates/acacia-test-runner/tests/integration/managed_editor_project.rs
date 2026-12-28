@@ -24,7 +24,9 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
             fs::remove_file(marker).unwrap();
         }
     }
-    let manifest = fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap()).unwrap();
+    let manifest =
+        fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap())
+            .unwrap();
     fs::write(
         acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap(),
         manifest.replace("\"acacia-input\"", "\"acacia-input\", \"acacia-ui\""),

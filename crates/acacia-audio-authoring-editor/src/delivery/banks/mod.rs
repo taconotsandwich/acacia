@@ -248,8 +248,8 @@ fn read_plan() -> Result<DeliveryPlan, String> {
         .as_str()
         .filter(|name| !name.is_empty())
         .ok_or_else(|| "Open project has no manifest name.".to_owned())?;
-    let manifest = std::fs::read_to_string(root.join(format!("{project_name}.acaprj")))
-        .map_err(|error| error.to_string())?;
+    let manifest =
+        std::fs::read_to_string(root.join(format!("{project_name}.acaprj"))).map_err(|error| error.to_string())?;
     let catalog = context
         .invoke(api::EDITOR_SESSION_ASSETS_SEARCH, json!({}))
         .map_err(|error| error.to_string())?;

@@ -305,7 +305,7 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
     let project_dir = temp.path().join("sample-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+        project_dir.join("sample-project.acaprj"),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -365,7 +365,7 @@ fn opening_a_never_imported_project_heals_it_without_reporting_a_missing_target(
     let project_dir = temp.path().join("fresh-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+        project_dir.join("fresh-project.acaprj"),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -481,7 +481,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     let project_dir = temp.path().join("template-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+        project_dir.join("template-project.acaprj"),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();

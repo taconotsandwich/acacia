@@ -431,11 +431,40 @@ fn routes_on_a_project_need_its_path() {
         api::LAUNCHER_PROJECTS_CHECK,
         api::LAUNCHER_PROJECTS_REGISTER,
         api::LAUNCHER_PROJECTS_REMOVE,
+        api::LAUNCHER_PROJECTS_RENAME,
     ] {
         let error = fixture.refused(api, json!({}));
         assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{api}");
         assert!(error.message.contains("'path' is required"), "{api}: {}", error.message);
     }
+}
+
+#[test]
+fn launcher_rename_route_renames_manifest_preserves_save_name_and_keeps_folder() {
+    let fixture = Fixture::new();
+    let created = fixture.create("alpha-game");
+    let project_dir = fixture.temp.path().join("projects/alpha-game");
+    assert!(project_dir.join("alpha-game.acaprj").is_file());
+
+    let renamed = fixture.ask(
+        api::LAUNCHER_PROJECTS_RENAME,
+        json!({"path": created["path"], "name": "beta-game"}),
+    );
+    assert_eq!(renamed["oldName"], "alpha-game");
+    assert_eq!(renamed["newName"], "beta-game");
+    assert_eq!(renamed["saveName"], "alpha-game");
+    assert_eq!(renamed["saveNameWritten"], false);
+    assert!(project_dir.is_dir());
+    assert!(project_dir.join("beta-game.acaprj").is_file());
+    assert!(!project_dir.join("alpha-game.acaprj").exists());
+
+    // Refuses while an editor holds the project lock.
+    let _lock = EditorLock::acquire(&project_dir, HostMode::Live).unwrap();
+    let err = fixture.refused(
+        api::LAUNCHER_PROJECTS_RENAME,
+        json!({"path": created["path"], "name": "gamma-game"}),
+    );
+    assert_eq!(err.kind, EditorHostErrorKind::State);
 }
 
 /// The arguments of a start, a JSON object.

@@ -162,13 +162,14 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
 fn package_manifest_change_reports_a_changed_package_set_only() {
     let project = tempfile::tempdir().expect("create project temp dir");
     let project_dir = project.path();
-    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
-    let manifest = |name: &str, enabled: &str| {
+    let manifest_path = project_dir.join("packages.acaprj");
+    let manifest = |version: &str, enabled: &str| {
         format!(
-            "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{enabled}]\n"
+            "[project]\nversion = \"{version}\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+             [engine.packages]\nenabled = [{enabled}]\n"
         )
     };
-    std::fs::write(&manifest_path, manifest("packages", "")).expect("write initial manifest");
+    std::fs::write(&manifest_path, manifest("0.1.0", "")).expect("write initial manifest");
     let mut observed = PackageManifest::read(project_dir).expect("read initial manifest");
     let mut packages_changed = |text: &str| {
         std::fs::write(&manifest_path, text).expect("write manifest");
@@ -178,17 +179,17 @@ fn package_manifest_change_reports_a_changed_package_set_only() {
             .packages_changed
     };
 
-    assert!(packages_changed(&manifest("packages", "\"acacia-ui\"")));
+    assert!(packages_changed(&manifest("0.1.0", "\"acacia-ui\"")));
     assert!(
-        !packages_changed(&manifest("renamed", "\"acacia-ui\"")),
-        "a rename leaves the packages"
+        !packages_changed(&manifest("0.2.0", "\"acacia-ui\"")),
+        "a metadata edit leaves the packages"
     );
     assert!(
-        !packages_changed("[project\nname = \"broken\"\n"),
+        !packages_changed("[project\nversion = \"broken\"\n"),
         "an invalid manifest keeps the packages it last resolved to"
     );
     assert!(
-        !packages_changed(&manifest("fixed", "\"acacia-ui\"")),
+        !packages_changed(&manifest("0.3.0", "\"acacia-ui\"")),
         "the fixed manifest enables what the last good one did"
     );
     assert!(packages_changed(&manifest("fixed", "")));

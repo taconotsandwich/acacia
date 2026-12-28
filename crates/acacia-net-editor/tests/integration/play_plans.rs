@@ -261,9 +261,7 @@ fn play_offers_the_plans_only_where_networking_is_enabled() {
     ensure_editor_registry_with(register);
     let project = tempfile::tempdir().unwrap();
     let offered = |package: &str| -> Vec<String> {
-        let manifest = format!(
-            "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"{package}\"]\n"
-        );
+        let manifest = format!("[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"{package}\"]\n");
         std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
         let mut state = EditorState::default();
         state.set_project("arena", project.path().to_string_lossy(), "Loaded");

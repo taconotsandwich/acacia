@@ -51,6 +51,11 @@ pub(crate) fn validate_key(key: &str) -> Result<(), PersistenceError> {
     Ok(())
 }
 
+/// Key prefix used by browser `localStorage` for `app_name`.
+pub fn browser_storage_prefix(app_name: &str) -> String {
+    format!("acacia:{}:", sanitize_app_name(app_name))
+}
+
 pub(crate) fn sanitize_app_name(app_name: &str) -> String {
     let mut out = String::with_capacity(app_name.len().max(1));
     for ch in app_name.chars() {

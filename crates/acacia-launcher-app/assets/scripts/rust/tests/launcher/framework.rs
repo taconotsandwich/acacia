@@ -102,7 +102,12 @@ impl ScriptTest for CreateProject {
             16 => {
                 Expect::equal("Delete canceled", state.status.as_str())?;
                 Expect::equal(1, state.controller.projects().len())?;
-                Expect::is_true(state.controller.projects()[0].path.join("test-project.acaprj").is_file())?;
+                Expect::is_true(
+                    state.controller.projects()[0]
+                        .path
+                        .join("test-project.acaprj")
+                        .is_file(),
+                )?;
                 test.observe("created-package", &self.package)?;
                 return Ok(TestStep::Complete);
             }

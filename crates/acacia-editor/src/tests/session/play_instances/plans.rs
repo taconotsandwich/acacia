@@ -74,11 +74,7 @@ impl Project {
             "[project]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = {packages:?}\n{plans}"
         );
-        std::fs::write(
-            acacia_project::manifest::find_project_manifest(self.root()).unwrap(),
-            manifest,
-        )
-        .unwrap();
+        std::fs::write(self.root().join("arena-game.acaprj"), manifest).unwrap();
     }
 
     fn paths(&self) -> AcaciaPaths {
@@ -221,7 +217,10 @@ fn play_offers_the_editors_plan_then_the_projects_then_the_packages() {
 #[test]
 fn without_a_manifest_or_a_project_the_client_plan_is_the_only_one() {
     let project = Project::new("");
-    std::fs::remove_file(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.root())).unwrap()).unwrap();
+    std::fs::remove_file(
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.root())).unwrap(),
+    )
+    .unwrap();
 
     assert_eq!(offered(&project.open().session), ["Client"]);
     assert_eq!(offered(&EditorSession::new()), ["Client"]);
@@ -643,7 +642,7 @@ fn play_needs_the_builds_of_the_roles_its_plan_starts() {
     let refusal = play.session.play_roles(None).unwrap_err();
     assert!(matches!(refusal, SessionPlanError::WebInstance { .. }), "{refusal:?}");
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(project.root()).unwrap(),
+        acacia_project::manifest::find_project_manifest(&project.root()).unwrap(),
         "[",
     )
     .unwrap();
@@ -813,7 +812,12 @@ fn a_preset_that_makes_no_sound_plan_starts_nothing() {
 #[test]
 fn the_choice_is_kept_for_the_user_and_the_project() {
     let project = Project::new(DUEL_AND_SOLO);
-    let manifest = || std::fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.root())).unwrap()).unwrap();
+    let manifest = || {
+        std::fs::read_to_string(
+            acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.root())).unwrap(),
+        )
+        .unwrap()
+    };
     let before = manifest();
     let mut play = project.open();
     play.session.choose_play_plan("match", clients(3)).unwrap();

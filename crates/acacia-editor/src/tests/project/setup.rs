@@ -56,11 +56,9 @@ fn enable_test_engine_package(project_dir: &Path, package: &str) {
 }
 
 fn write_minimal_test_project_manifest(project_dir: &Path) {
-    std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
-        "[engine.packages]\nenabled = []\n",
-    )
-    .unwrap();
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_dir)
+        .unwrap_or_else(|_| project_dir.join("test-project.acaprj"));
+    std::fs::write(manifest_path, "[engine.packages]\nenabled = []\n").unwrap();
 }
 
 #[test]

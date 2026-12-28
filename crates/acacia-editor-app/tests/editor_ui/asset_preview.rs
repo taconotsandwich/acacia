@@ -304,7 +304,8 @@ fn sprite_preview_drag_edits_border_and_pivot_undoably() {
     let thread = SessionThread::spawn(move || {
         crate::initialize_editor_registry();
         EditorSession::create_project(&root_for_thread, None).unwrap();
-        let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root_for_thread)).unwrap();
+        let manifest_path =
+            acacia_project::manifest::find_project_manifest(std::path::Path::new(&root_for_thread)).unwrap();
         let mut manifest = std::fs::read_to_string(&manifest_path)
             .unwrap()
             .parse::<toml_edit::DocumentMut>()

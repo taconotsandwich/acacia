@@ -54,7 +54,11 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     let dir = tempfile::tempdir().unwrap();
     let plugin = dir.path().join("plugin");
     std::fs::create_dir_all(plugin.join("src")).unwrap();
-    std::fs::write(dir.path().join("cancel-probe.acaprj"), "[project]\n[engine.packages]\nenabled=[]\n[native_plugins]\nprobe={path='plugin', importers=false}\n").unwrap();
+    std::fs::write(
+        dir.path().join("cancel-probe.acaprj"),
+        "[project]\n[engine.packages]\nenabled=[]\n[native_plugins]\nprobe={path='plugin', importers=false}\n",
+    )
+    .unwrap();
     std::fs::write(
         plugin.join("Cargo.toml"),
         "[package]\nname='cancel-probe'\nversion='0.1.0'\nedition='2021'\n[lib]\ncrate-type=['cdylib']\n",

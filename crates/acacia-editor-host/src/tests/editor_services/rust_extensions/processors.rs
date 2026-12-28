@@ -31,7 +31,7 @@ fn noting_builds(calls: &Arc<Mutex<Vec<Value>>>) -> Arc<dyn crate::builds::Route
 #[test]
 fn package_editor_processors_build_route_and_events_share_the_real_host_pipeline() {
     let fixture = Fixture::new(&["processors"]);
-    let manifest = fixture.project.path().join("test-project.acaprj");
+    let manifest = acacia_project::manifest::find_project_manifest(fixture.project.path()).unwrap();
     let contents = std::fs::read_to_string(&manifest).unwrap().replace(
         "enabled = []",
         "enabled = [\"acacia-platform-build\", \"acacia-platform-linux\"]",

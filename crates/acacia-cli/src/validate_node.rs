@@ -142,10 +142,8 @@ pub(crate) fn has_project_manifest_or_legacy(dir: &Path) -> bool {
     matches!(
         acacia_project::manifest::find_project_manifest(dir),
         Ok(_)
-            | Err(
-                acacia_project::manifest::ManifestError::MultipleManifests { .. }
-                    | acacia_project::manifest::ManifestError::LegacyManifestFound { .. }
-            )
+            | Err(acacia_project::manifest::ManifestError::MultipleManifests { .. }
+                | acacia_project::manifest::ManifestError::LegacyManifestFound { .. })
     )
 }
 

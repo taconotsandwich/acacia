@@ -350,6 +350,7 @@ pub(crate) fn encode_runtime_manifest_with_packages(packages: &[&str]) -> Vec<u8
     acacia_loader::binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
+        save_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
         engine_packages: packages.iter().map(|package| (*package).to_string()).collect(),

@@ -5,10 +5,7 @@ use super::{companions::CompanionPlan, *};
 use crate::run::tests::page_launch_values;
 
 fn manifest(plans: &str) -> ProjectManifest {
-    ProjectManifest::from_toml(&format!(
-        "[project]\n[engine.packages]\nenabled = []\n{plans}"
-    ))
-    .unwrap()
+    ProjectManifest::from_toml(&format!("[project]\n[engine.packages]\nenabled = []\n{plans}")).unwrap()
 }
 
 /// A project whose plan `versus` has these instances, each the body of its

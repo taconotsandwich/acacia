@@ -17,7 +17,13 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
         .map(|package| format!("\"{package}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    std::fs::write(root.join("chrome.acaprj"), format!("[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n")).unwrap();
+    std::fs::write(
+        root.join("chrome.acaprj"),
+        format!(
+            "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
+    )
+    .unwrap();
 }
 
 /// A project with one world, `packages` and a 640 x 360 player window, its

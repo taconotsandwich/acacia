@@ -57,6 +57,7 @@ fn write_runtime_manifest(
     let manifest = RuntimeManifest {
         engine_identity: ctx.engine_identity.clone(),
         project_name: ctx.manifest.project.name.clone(),
+        save_name: ctx.manifest.project.effective_save_name().to_owned(),
         startup_world,
         startup_node_bin,
         engine_packages: runtime_manifest_engine_packages(ctx),

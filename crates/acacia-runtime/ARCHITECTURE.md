@@ -27,7 +27,7 @@ Package: `acacia-core`. Zone: runtime.
 
 - `AppBoot`: boot inputs (`at` data dir, `launch_values`, `graphics`,
   `prepare` hook after packages, assets and startup world, before scripts);
-  `RuntimeConfig` is the decoded runtime manifest.
+  `RuntimeConfig` is the decoded runtime manifest (`save_name` keys persistence).
 - `StartupError` collects boot errors; run, loop, composition and scripting host failures have their own errors
   (`HeadlessRunError`, `NativeRunError`, `ServerRunError`, `NativeScriptHostError`, `ManagedPlayError`, ...).
 - `PlayerComposition`: the plugins a packed player of the same project

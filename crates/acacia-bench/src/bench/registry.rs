@@ -220,7 +220,10 @@ pub(super) fn sample_path(root: &Path, sample: &str) -> Result<PathBuf, String> 
     let source = root.join("samples").join(sample);
     let manifest_name = format!("{sample}.acaprj");
     if !source.join(&manifest_name).is_file() {
-        return Err(format!("sample {sample} has no {manifest_name} in {}", source.display()));
+        return Err(format!(
+            "sample {sample} has no {manifest_name} in {}",
+            source.display()
+        ));
     }
     Ok(source)
 }

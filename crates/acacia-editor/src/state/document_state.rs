@@ -49,6 +49,14 @@ impl EditorState {
             .push(ConsoleEntry::info("Project state refreshed.", "editor"));
     }
 
+    pub fn project_name(&self) -> &str {
+        &self.project_name
+    }
+
+    pub fn set_project_name(&mut self, name: impl Into<String>) {
+        self.project_name = name.into();
+    }
+
     pub fn set_world_document(&mut self, relative_path: impl Into<String>, header: &NodeHeader) {
         self.world_document = Some(WorldDocumentMetadata {
             relative_path: relative_path.into(),

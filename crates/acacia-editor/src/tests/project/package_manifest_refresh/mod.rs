@@ -120,8 +120,8 @@ fn assert_writer_lease_is_released(probe: File) {
 #[test]
 fn pending_refresh_recovery_restores_manifest_and_original_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -153,8 +153,8 @@ fn pending_refresh_recovery_restores_manifest_and_original_head() {
 #[test]
 fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -190,8 +190,8 @@ fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
 #[test]
 fn commit_marker_failure_rolls_back_both_persistent_heads() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -219,8 +219,8 @@ fn commit_marker_failure_rolls_back_both_persistent_heads() {
 #[test]
 fn failed_rollback_retains_both_leases_until_retry_completes() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -268,8 +268,8 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
 #[test]
 fn failed_committed_retirement_blocks_writers_until_retry() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -309,8 +309,8 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
 #[test]
 fn recovery_fault_retains_journal_and_a_later_retry_completes() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -343,9 +343,9 @@ fn recovery_fault_retains_journal_and_a_later_retry_completes() {
 #[test]
 fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
-    let external_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
+    let external_manifest = b"[project]\nversion = \"0.3.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -366,8 +366,8 @@ fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
 #[test]
 fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -401,8 +401,8 @@ fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
 #[test]
 fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
@@ -420,7 +420,7 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
         recover_interrupted_package_refresh(project.path()).expect_err("live refresh must not be recovered");
     assert!(recovery_error.contains("active project fence"));
     let second_error =
-        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\n".to_vec()))
+        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nversion = \"0.4.0\"\n".to_vec()))
             .err()
             .expect("second refresh must not start");
     assert!(second_error.contains("active project fence"));
@@ -437,8 +437,8 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
 #[test]
 fn transform_and_journal_use_the_same_manifest_snapshot() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
 
     let refresh = PackageManifestRefresh::begin(project.path(), |snapshot| {
@@ -461,8 +461,8 @@ fn transform_and_journal_use_the_same_manifest_snapshot() {
 #[test]
 fn pending_recovery_refuses_to_rewind_a_later_import_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -487,8 +487,8 @@ fn pending_recovery_refuses_to_rewind_a_later_import_head() {
 #[test]
 fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -517,8 +517,8 @@ fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
 #[test]
 fn malformed_commit_marker_fails_closed() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
@@ -538,8 +538,8 @@ fn malformed_commit_marker_fails_closed() {
 #[test]
 fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\n";
-    let candidate_manifest = b"[project]\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);

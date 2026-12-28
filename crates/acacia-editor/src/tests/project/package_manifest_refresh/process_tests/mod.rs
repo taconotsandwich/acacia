@@ -38,8 +38,8 @@ fn run_helper(project: &Path, action: &str) -> Output {
 fn subprocess_readers_cannot_complete_a_mixed_snapshot_and_writers_are_excluded() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\n".to_vec()))
-        .expect("begin refresh");
+    let refresh =
+        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\n".to_vec())).expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
     let read = run_helper(project.path(), "read");
@@ -73,8 +73,9 @@ fn subprocess_readers_cannot_complete_a_mixed_snapshot_and_writers_are_excluded(
 fn subprocesses_fail_closed_between_head_and_manifest_recovery() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest = std::fs::read(project.path().join("candidate.acaprj")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\n".to_vec()))
+    let original_manifest = std::fs::read(acacia_project::manifest::find_project_manifest(project.path()).unwrap())
+        .expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nversion = \"0.2.0\"\n".to_vec()))
         .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
     let mut write = refresh.begin_import_write().expect("begin candidate write");
@@ -107,7 +108,8 @@ fn subprocesses_fail_closed_between_head_and_manifest_recovery() {
     let recovered = ProjectImportStore::open(project.path()).expect("recovered store");
     assert_eq!(recovered.generation_sha256(), Some(&original_head));
     assert_eq!(
-        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path())).unwrap()).expect("restored manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path())).unwrap())
+            .expect("restored manifest"),
         original_manifest
     );
     let read_after_recovery = run_helper(project.path(), "read");
@@ -128,7 +130,9 @@ fn package_refresh_fence_subprocess_helper() {
     match action.to_str().expect("UTF-8 package refresh action") {
         "read" => {
             let result = (|| {
-                let manifest = std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap())?;
+                let manifest = std::fs::read(
+                    acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap(),
+                )?;
                 let store = ProjectImportStore::open(&project)?;
                 println!(
                     "manifest-bytes={} head={}",

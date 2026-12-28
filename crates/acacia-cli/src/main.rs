@@ -265,6 +265,20 @@ enum Commands {
         no_git: bool,
     },
 
+    /// Rename an Acacia project without renaming its directory.
+    Rename {
+        /// New project name (lowercase ASCII kebab-case).
+        name: String,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Emit structured rename JSON on stdout.
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Internal integrations.
     #[command(hide = true)]
     Internal {
@@ -668,6 +682,8 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             template,
             no_git,
         } => cmd_new(&LauncherStore::discover()?, &name, force, &template, no_git),
+
+        Commands::Rename { name, project, json } => acacia_cli::rename::cmd_rename(&project, &name, json),
 
         Commands::Internal { action } => match action {
             InternalAction::Route { api, project } => routes::run_for_parent(&api, &project),

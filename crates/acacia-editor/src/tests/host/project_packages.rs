@@ -98,7 +98,10 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         ),
     );
     assert!(set.is_success(), "SetEnabled failed: {set:?}");
-    let manifest = std::fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).unwrap();
+    let manifest = std::fs::read_to_string(
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+    )
+    .unwrap();
     assert!(manifest.contains(r#""acacia-ui""#));
     assert!(manifest.contains(r#""acacia-rendering2d""#));
     assert!(manifest.contains(r#""acacia-import-obj""#));
@@ -380,4 +383,52 @@ fn host_lists_builtin_importer_descriptors() {
         .expect("image importer descriptor");
     assert_eq!(string_field(image, "package"), "acacia-rendering");
     assert_eq!(string_field(image, "stage"), "source");
+}
+
+#[test]
+fn host_project_rename_updates_name_and_preserves_save_name_and_assets() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("rename-folder");
+    let (session, _) = EditorSession::create_project(&project_dir, None).unwrap();
+    let mut host = EditorFixture::with_session(session);
+
+    let world_before = host
+        .session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/worlds/main.acacia")
+        .cloned()
+        .expect("startup world asset");
+    let set_labels = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.SetLabels")
+            .with_argument("id", world_before.id.clone().into())
+            .with_argument("labels", EditorHostValue::List(vec!["hero".into()])),
+    );
+    assert!(set_labels.is_success(), "SetLabels failed: {set_labels:?}");
+
+    let response =
+        host.dispatch(EditorHostRequest::new("Acacia.Project.Rename").with_argument("name", "renamed-title".into()));
+    assert!(response.is_success(), "Acacia.Project.Rename failed: {response:?}");
+    let value = response.value.unwrap();
+    assert_eq!(string_field(&value, "oldName"), "rename-folder");
+    assert_eq!(string_field(&value, "newName"), "renamed-title");
+    assert_eq!(string_field(&value, "saveName"), "rename-folder");
+
+    // Folder stays untouched, manifest file is renamed, live project_name updates,
+    // and existing asset IDs + labels survive intact.
+    assert!(project_dir.exists());
+    assert!(project_dir.join("renamed-title.acaprj").is_file());
+    assert!(!project_dir.join("rename-folder.acaprj").exists());
+    assert_eq!(host.session.snapshot().project_name, "renamed-title");
+    let world_after = host
+        .session
+        .snapshot()
+        .assets
+        .iter()
+        .find(|asset| asset.path == "assets/worlds/main.acacia")
+        .cloned()
+        .expect("startup world asset after rename");
+    assert_eq!(world_after.id, world_before.id);
+    assert_eq!(world_after.labels, vec!["hero".to_string()]);
 }

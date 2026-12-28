@@ -124,7 +124,10 @@ pub fn run_cases(runner: &TestRunner, project: &Path, host: TestHost, runtime: T
 pub fn create_project(project: &Path) {
     let files = [
         ("Cargo.toml", include_str!("../managed_project/Cargo.toml")),
-        ("managed-test-project.acaprj", include_str!("../managed_project/managed-test-project.acaprj")),
+        (
+            "managed-test-project.acaprj",
+            include_str!("../managed_project/managed-test-project.acaprj"),
+        ),
         (
             "assets/worlds/counter.acacia",
             include_str!("../managed_project/counter.acacia"),

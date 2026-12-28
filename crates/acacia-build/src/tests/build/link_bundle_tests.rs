@@ -479,7 +479,7 @@ fn step6_bundle_goes_where_the_build_asks() {
     let project_dir = dir.path().join("game");
     std::fs::create_dir(&project_dir).unwrap();
     let manifest = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n";
-    std::fs::write(project_dir.join("test-project.acaprj"), manifest).unwrap();
+    std::fs::write(project_dir.join("my-game.acaprj"), manifest).unwrap();
     let mut ctx = BuildContext::new(
         &project_dir,
         BuildProfile::Release,

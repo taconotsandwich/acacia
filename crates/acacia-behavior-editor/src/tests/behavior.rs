@@ -46,9 +46,7 @@ struct Editor {
 impl Editor {
     fn with_packages(packages: &[&str]) -> Self {
         let project = tempfile::tempdir().expect("a project folder");
-        let manifest = format!(
-            "[project]\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = {packages:?}\n"
-        );
+        let manifest = format!("[project]\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = {packages:?}\n");
         std::fs::write(project.path().join("test-project.acaprj"), manifest).expect("the manifest is written");
         let session = LinkedEditorSession::default();
         let failures = session

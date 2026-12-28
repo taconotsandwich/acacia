@@ -24,7 +24,7 @@ use crate::launch::start::{StartedEditor, StartingEditor};
 use crate::project::checks::ProjectCheck;
 use crate::project::{
     NewProject, ProjectInfo, ProjectStart, clear_recent_projects, create_package, create_project, default_template_id,
-    listed_path, project_folder, project_info, prune_recent_projects, register_project, scan_projects,
+    listed_path, project_folder, project_info, prune_recent_projects, register_project, rename_project, scan_projects,
     set_package_root, set_project_root,
 };
 use crate::sessions::{ensure_closed, unregister_project};
@@ -48,6 +48,7 @@ pub fn dispatch(
         LauncherRoute::LauncherPackagesCreate => make_package(store, fields),
         LauncherRoute::LauncherLauncherRegisterExistingProject => register(store, fields),
         LauncherRoute::LauncherLauncherRemoveRecentProject => remove(store, fields),
+        LauncherRoute::LauncherLauncherRenameProject => rename(store, fields),
         LauncherRoute::LauncherLauncherClearRecentProjects => clear_recent(store, fields),
         LauncherRoute::LauncherLauncherValidateProjectPath => check(store, fields),
         LauncherRoute::LauncherLauncherSettings => settings(store),
@@ -207,6 +208,24 @@ fn remove(
     }
     unregister_project(store, &mut config, listed)?;
     Ok(None)
+}
+
+fn rename(
+    store: &LauncherStore,
+    fields: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<EditorHostValue>, EditorHostError> {
+    let path = required_path(fields, "path")?;
+    let name =
+        optional(fields, "name", "a string", EditorHostValue::as_str)?.ok_or_else(|| invalid("'name' is required."))?;
+    let mut config = store.load_config()?.config;
+    let result = rename_project(store, &mut config, &path, name)?;
+    Ok(Some(EditorHostValue::from_json(json!({
+        "oldName": result.old_name,
+        "newName": result.new_name,
+        "manifestPath": result.new_manifest.display().to_string(),
+        "saveName": result.save_name,
+        "saveNameWritten": result.save_name_written,
+    }))))
 }
 
 fn clear_recent(

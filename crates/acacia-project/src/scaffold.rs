@@ -437,6 +437,7 @@ fn rename_sample_manifest(project_dir: &Path, name: &str) -> Result<(), ProjectE
     if current != target {
         std::fs::rename(&current, &target)?;
     }
+    crate::manifest::write_manifest_save_name(&target, name)?;
     Ok(())
 }
 

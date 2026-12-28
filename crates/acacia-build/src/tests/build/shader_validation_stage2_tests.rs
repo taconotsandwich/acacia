@@ -313,7 +313,7 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
     // Disable `acacia-compute` in acacia.toml without re-importing: stamp
     // mismatch must fail the build naming the target.
     std::fs::write(
-        project_dir.join("compute-stage2-test.acaprj"),
+        acacia_project::manifest::find_project_manifest(project_dir).unwrap(),
         "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )

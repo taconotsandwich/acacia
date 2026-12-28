@@ -635,11 +635,7 @@ fn projects_without_rust_use_the_prebuilt_child_only_for_the_default_selection()
                 "[project]\n[engine]\nversion = \"0.1.0\"\n\
                  [engine.packages]\nenabled = {packages}\n[build.features]\n{switch}"
             );
-            std::fs::write(
-                acacia_project::manifest::find_project_manifest(project.path()).unwrap(),
-                manifest,
-            )
-            .unwrap();
+            std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
             assert_eq!(
                 native_plugin_build_state(project.path(), RuntimeRole::Client),
                 if needs_image {

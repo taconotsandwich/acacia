@@ -544,3 +544,116 @@ fn packages_default_to_a_folder_in_the_projects_folder() {
         Path::new("Documents/Acacia").join("Packages")
     );
 }
+
+#[test]
+fn save_name_is_validated_and_defaults_to_project_name() {
+    let without =
+        ProjectManifest::from_toml_named(&with_engine_packages("[project]\nversion = \"0.1.0\"\n"), "lantern").unwrap();
+    assert_eq!(without.project.save_name, None);
+    assert_eq!(without.project.effective_save_name(), "lantern");
+
+    let with_save = ProjectManifest::from_toml_named(
+        &with_engine_packages("[project]\nsave_name = \"acacia-browser-quest\"\nversion = \"0.1.0\"\n"),
+        "browser-quest-remake",
+    )
+    .unwrap();
+    assert_eq!(with_save.project.name, "browser-quest-remake");
+    assert_eq!(with_save.project.save_name.as_deref(), Some("acacia-browser-quest"));
+    assert_eq!(with_save.project.effective_save_name(), "acacia-browser-quest");
+
+    for invalid in ["", "My Game", "bad_name", "../escape", "Upper"] {
+        let err = ProjectManifest::from_toml_named(
+            &with_engine_packages(&format!("[project]\nsave_name = \"{invalid}\"\n")),
+            "valid-game",
+        )
+        .unwrap_err();
+        assert!(
+            matches!(err, ManifestError::InvalidSaveName { .. }),
+            "expected InvalidSaveName for {invalid:?}, got {err:?}"
+        );
+    }
+}
+
+#[test]
+fn rename_project_writes_save_name_when_absent_preserves_when_present_and_handles_case_only() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("unrelated-folder");
+    std::fs::create_dir(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("alpha.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+
+    // 1. Rename a project without save_name: writes save_name = "alpha" in the same transaction.
+    let first = rename_project(&project_dir, "beta").unwrap();
+    assert_eq!(first.old_name, "alpha");
+    assert_eq!(first.new_name, "beta");
+    assert_eq!(first.save_name, "alpha");
+    assert!(first.save_name_written);
+    assert!(!project_dir.join("alpha.acaprj").exists());
+    assert!(project_dir.join("beta.acaprj").is_file());
+    assert!(project_dir.is_dir(), "project folder must never be renamed");
+    let loaded = ProjectManifest::load(&project_dir).unwrap();
+    assert_eq!(loaded.project.name, "beta");
+    assert_eq!(loaded.project.save_name.as_deref(), Some("alpha"));
+    assert_eq!(loaded.project.effective_save_name(), "alpha");
+
+    // 2. Second rename with save_name already present: leaves save_name untouched.
+    let second = rename_project(&project_dir, "gamma").unwrap();
+    assert_eq!(second.old_name, "beta");
+    assert_eq!(second.new_name, "gamma");
+    assert_eq!(second.save_name, "alpha");
+    assert!(!second.save_name_written);
+    assert!(!project_dir.join("beta.acaprj").exists());
+    assert!(project_dir.join("gamma.acaprj").is_file());
+    let loaded = ProjectManifest::load(&project_dir).unwrap();
+    assert_eq!(loaded.project.name, "gamma");
+    assert_eq!(loaded.project.effective_save_name(), "alpha");
+
+    // 3. Manual rename on disk with save_name present keeps save_name intact.
+    std::fs::rename(project_dir.join("gamma.acaprj"), project_dir.join("delta.acaprj")).unwrap();
+    let loaded = ProjectManifest::load(&project_dir).unwrap();
+    assert_eq!(loaded.project.name, "delta");
+    assert_eq!(loaded.project.effective_save_name(), "alpha");
+
+    // 4. Invalid new name is rejected before touching disk.
+    assert!(matches!(
+        rename_project(&project_dir, "Bad Name"),
+        Err(ManifestError::InvalidProjectName(_))
+    ));
+    assert!(project_dir.join("delta.acaprj").is_file());
+
+    // 5. Case-only rename (Game.acaprj -> game.acaprj) succeeds through two-step temp rename.
+    let case_dir = temp.path().join("case-folder");
+    std::fs::create_dir(&case_dir).unwrap();
+    std::fs::write(case_dir.join("Game.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
+    let renamed_case = rename_project(&case_dir, "game").unwrap();
+    assert_eq!(renamed_case.old_name, "Game");
+    assert_eq!(renamed_case.new_name, "game");
+    assert_eq!(renamed_case.save_name, "game");
+    assert!(renamed_case.save_name_written);
+    assert!(case_dir.join("game.acaprj").is_file());
+    let loaded_case = ProjectManifest::load(&case_dir).unwrap();
+    assert_eq!(loaded_case.project.name, "game");
+    assert_eq!(loaded_case.project.effective_save_name(), "game");
+}
+
+#[test]
+fn scaffolded_project_gets_its_own_save_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path().join("folder-name");
+    crate::scaffold::create_project(
+        &dir,
+        "my-cool-game",
+        crate::scaffold::ScaffoldOptions {
+            skip_git_init: true,
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let manifest = ProjectManifest::load(&dir).unwrap();
+    assert_eq!(manifest.project.name, "my-cool-game");
+    assert_eq!(manifest.project.save_name.as_deref(), Some("my-cool-game"));
+    assert_eq!(manifest.project.effective_save_name(), "my-cool-game");
+}

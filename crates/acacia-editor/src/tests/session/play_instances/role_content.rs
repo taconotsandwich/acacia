@@ -38,8 +38,9 @@ fn left_out(name: &str) -> Option<UnloadedComponent> {
 }
 
 fn refused(name: &str, package: &str) -> Option<UnloadedComponent> {
-    let reason =
-        format!("requires the disabled engine package '{package}'; add it to [engine.packages] enabled in the project manifest");
+    let reason = format!(
+        "requires the disabled engine package '{package}'; add it to [engine.packages] enabled in the project manifest"
+    );
     Some(UnloadedComponent::refused(component(name), reason))
 }
 
@@ -104,7 +105,11 @@ fn a_game_that_starts_later_is_told_what_play_began_with() {
     };
     let mut play = Play::of_project(project.path(), [Game::default(), waiting]);
     play.enter().unwrap();
-    std::fs::write(project.path().join("test-project.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
+    std::fs::write(
+        project.path().join("test-project.acaprj"),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
 
     play.publish(0, "net.seed", "7");
     play.step().unwrap();

@@ -91,6 +91,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
     let manifest = RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: "Scene readiness".into(),
+        save_name: "scene-readiness".into(),
         startup_world: None,
         startup_node_bin: None,
         engine_packages: vec![

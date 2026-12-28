@@ -54,7 +54,7 @@ fn dressed(node: Node) -> Node {
 fn level_session() -> (tempfile::TempDir, EditorSession) {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path())).unwrap(),
+        project.path().join("roles.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();

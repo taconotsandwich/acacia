@@ -1,6 +1,6 @@
 use base64::Engine;
 
-use super::{PersistenceBackend, PersistenceError, sanitize_app_name, validate_key};
+use super::{PersistenceBackend, PersistenceError, browser_storage_prefix, validate_key};
 
 pub struct LocalStorageBackend {
     namespace: String,
@@ -9,7 +9,7 @@ pub struct LocalStorageBackend {
 impl LocalStorageBackend {
     pub fn for_app(app_name: &str) -> Self {
         Self {
-            namespace: format!("acacia:{}:", sanitize_app_name(app_name)),
+            namespace: browser_storage_prefix(app_name),
         }
     }
 

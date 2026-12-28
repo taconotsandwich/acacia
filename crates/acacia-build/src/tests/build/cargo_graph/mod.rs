@@ -153,11 +153,9 @@ fn tool_projects_admit_authoring_without_weakening_runtime_or_backend_guards() {
 
 #[test]
 fn project_kind_is_explicit_and_defaults_to_runtime() {
-    let manifest: acacia_project::manifest::ProjectManifest =
-        toml::from_str("[project]\n").unwrap();
+    let manifest: acacia_project::manifest::ProjectManifest = toml::from_str("[project]\n").unwrap();
     assert_eq!(manifest.project.kind, ProjectKind::Runtime);
-    let manifest: acacia_project::manifest::ProjectManifest =
-        toml::from_str("[project]\nkind = 'tool'\n").unwrap();
+    let manifest: acacia_project::manifest::ProjectManifest = toml::from_str("[project]\nkind = 'tool'\n").unwrap();
     assert_eq!(manifest.project.kind, ProjectKind::Tool);
     assert!(toml::from_str::<acacia_project::manifest::ProjectManifest>("[project]\nkind = 'unchecked'\n").is_err());
 }

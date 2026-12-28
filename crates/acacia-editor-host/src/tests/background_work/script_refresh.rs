@@ -92,7 +92,11 @@ impl Fixture {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
-        std::fs::write(root.join("refresh.acaprj"), "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n").unwrap();
+        std::fs::write(
+            root.join("refresh.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+        )
+        .unwrap();
         std::fs::write(
             root.join("assets/scripts/csharp/Game.csproj"),
             "<Project Sdk=\"Acacia.Sdk\" />",
