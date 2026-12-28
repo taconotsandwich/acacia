@@ -7,11 +7,10 @@ fn pack_content_groups_writes_group_files() {
     let id_b = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -81,11 +80,10 @@ fn generate_catalog_round_trip() {
     let id_b = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

@@ -179,9 +179,8 @@ mod real_nextest {
         std::fs::create_dir_all(crate_dir.join("src")).unwrap();
         std::fs::create_dir_all(crate_dir.join("tests")).unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
+            project.path().join("cargo-test-game.acaprj"),
             r#"[project]
-name = "cargo-test-game"
 version = "0.1.0"
 
 [engine.packages]

@@ -138,6 +138,15 @@ impl NodeValidator {
     }
 }
 
+pub(crate) fn has_project_manifest_or_legacy(dir: &Path) -> bool {
+    matches!(
+        acacia_project::manifest::find_project_manifest(dir),
+        Ok(_)
+            | Err(acacia_project::manifest::ManifestError::MultipleManifests { .. }
+                | acacia_project::manifest::ManifestError::LegacyManifestFound { .. })
+    )
+}
+
 pub(crate) fn find_enclosing_project_root(path: &Path) -> Option<PathBuf> {
     let absolute = std::path::absolute(path).ok()?;
     let start = if absolute.is_dir() {
@@ -147,7 +156,7 @@ pub(crate) fn find_enclosing_project_root(path: &Path) -> Option<PathBuf> {
     };
     start
         .ancestors()
-        .find(|dir| dir.join("acacia.toml").is_file())
+        .find(|dir| has_project_manifest_or_legacy(dir))
         .map(Path::to_path_buf)
 }
 

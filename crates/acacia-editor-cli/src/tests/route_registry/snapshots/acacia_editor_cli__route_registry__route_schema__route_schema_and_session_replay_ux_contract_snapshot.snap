@@ -1,10 +1,11 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
+assertion_line: 87
 expression: value
 ---
 {
-  "describedRouteCount": 280,
-  "registeredRouteCount": 280,
+  "describedRouteCount": 282,
+  "registeredRouteCount": 282,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -989,6 +990,25 @@ expression: value
       "scope": "project"
     },
     {
+      "api": "Acacia.Project.Rename",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [
+        "project"
+      ],
+      "requirements": [
+        "open-project"
+      ],
+      "result": "object { oldName: string, newName: string, manifestPath: string, saveName: string, saveNameWritten: bool }",
+      "scope": "project"
+    },
+    {
       "api": "Acacia.Editor.Session.WorldDocument.Current",
       "arguments": [],
       "kind": "query",
@@ -1332,6 +1352,26 @@ expression: value
       "scope": "launcher"
     },
     {
+      "api": "Acacia.Launcher.Projects.Rename",
+      "arguments": [
+        {
+          "name": "path",
+          "required": true,
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [],
+      "result": "object { oldName: string, newName: string, manifestPath: string, saveName: string, saveNameWritten: bool }",
+      "scope": "launcher"
+    },
+    {
       "api": "Acacia.Launcher.Projects.ClearRecent",
       "arguments": [
         {
@@ -1348,7 +1388,13 @@ expression: value
     },
     {
       "api": "Acacia.Launcher.Focus",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "openFiles",
+          "required": false,
+          "type": "list<string>"
+        }
+      ],
       "kind": "command",
       "refresh": [],
       "requirements": [],

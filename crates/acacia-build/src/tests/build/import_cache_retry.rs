@@ -21,8 +21,8 @@ fn never_imported() -> FailedLoad {
 fn project_without_packages(assets: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        format!("[project]\nname = \"import-cache-retry\"\n[engine.packages]\nenabled = []\n{assets}"),
+        project.path().join("import-cache-retry.acaprj"),
+        format!("[project]\n[engine.packages]\nenabled = []\n{assets}"),
     )
     .unwrap();
     project

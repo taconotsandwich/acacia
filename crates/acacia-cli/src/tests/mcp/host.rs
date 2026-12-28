@@ -83,8 +83,8 @@ fn without_an_editor_a_project_run_is_a_job_to_observe() {
 fn a_launcher_run_acts_on_the_launcher_of_the_host() {
     let home = tempfile::tempdir().unwrap();
     let project = project();
-    let manifest = "[project]\nname = 'listed'\n[engine.packages]\nenabled = []\n";
-    std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+    let manifest = "[project]\n[engine.packages]\nenabled = []\n";
+    std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
     let path = project.path().canonicalize().unwrap();
     let host = RouteHost {
         launcher: launcher_in(home.path()),

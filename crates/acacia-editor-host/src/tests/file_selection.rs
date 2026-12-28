@@ -59,8 +59,8 @@ fn moving_a_selected_asset_relocates_it_and_updates_its_path() {
     let root = temp.path().canonicalize().unwrap().join("project");
     std::fs::create_dir_all(root.join("assets")).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"file-selection\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        root.join("file-selection.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let (mut session, _) = EditorSession::open_project(&root, None).unwrap();

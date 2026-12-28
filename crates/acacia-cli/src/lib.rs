@@ -16,6 +16,7 @@ pub mod new_project;
 pub mod pkg;
 #[cfg(feature = "test")]
 pub mod project_test;
+pub mod rename;
 pub mod route_commands;
 mod router;
 pub mod routes;

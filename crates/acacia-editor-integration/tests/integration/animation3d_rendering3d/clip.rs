@@ -25,7 +25,7 @@ impl SkeletalClipFixture {
         let root = temp.path().join("clips");
         let thread = SessionThread::spawn_services(move || {
             EditorSession::create_project(&root, None).unwrap();
-            let path = root.join("acacia.toml");
+            let path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
             let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
             let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
             for package in ["acacia-animation3d", "acacia-import-gltf"] {

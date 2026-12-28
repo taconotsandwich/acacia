@@ -27,7 +27,7 @@ pub(crate) fn project_fixture_packages(
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");
     acacia_editor::session::EditorSession::create_project(&root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
     let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in packages {

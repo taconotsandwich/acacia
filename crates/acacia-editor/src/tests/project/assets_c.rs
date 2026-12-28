@@ -234,7 +234,7 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     std::fs::create_dir_all(script_crate.join("tests/editor")).unwrap();
     std::fs::create_dir_all(script_crate.join("target/debug")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("script-crate-project.acaprj"),
         "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
          game = { path = \"assets/scripts/rust\", importers = false }\n",
     )
@@ -312,7 +312,7 @@ fn register_project_asset_refuses_a_file_inside_a_script_crate() {
     std::fs::create_dir_all(script_crate.join("src")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/scripts/rustic")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("script-crate-project.acaprj"),
         "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
          game = { path = \"assets/scripts/rust\", importers = false }\n",
     )

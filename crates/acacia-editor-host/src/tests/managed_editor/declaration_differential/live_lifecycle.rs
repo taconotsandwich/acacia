@@ -31,8 +31,8 @@ public static class LiveLifecycleHooks {{
         ),
     );
     write(
-        &project.path().join("acacia.toml"),
-        "[project]\nname = \"live-lifecycle\"\n[engine.packages]\nenabled = []\n",
+        &project.path().join("live-lifecycle.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     );
     let sources = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&sources).unwrap();

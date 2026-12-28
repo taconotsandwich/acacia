@@ -76,7 +76,7 @@ internal static class BenchmarkSamples
         if (!string.Equals(Path.GetFileName(root), id, StringComparison.Ordinal))
             throw new InvalidOperationException($"Benchmark sample '{id}' does not match directory {root}.");
 
-        string manifestPath = Path.Combine(root, "acacia.toml");
+        string manifestPath = Path.Combine(root, $"{id}.acaprj");
         string manifest = ReadNonempty(manifestPath, "project manifest");
         string registry = ReadActiveRegistry(root);
         string startup = ReadStartupWorld(manifest, manifestPath);

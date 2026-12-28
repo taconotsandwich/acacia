@@ -11,7 +11,7 @@ pub enum ProjectCheck {
     EngineVersion { project: String, engine: String },
     /// The project's folder is gone from disk.
     FolderMissing,
-    /// `acacia.toml` is missing or does not load.
+    /// `<name>.acaprj` is missing or does not load.
     ManifestError(String),
     /// Engine packages the project enables that this engine, or the editor
     /// build that would open it, does not have.

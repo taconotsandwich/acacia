@@ -23,9 +23,9 @@ fn write_project(project: &Path, editor: bool, crate_type: &str) -> ProjectManif
 
 fn write_manifest(project: &Path, editor: bool) -> ProjectManifest {
     fs::write(
-        project.join("acacia.toml"),
+        project.join("editor-native.acaprj"),
         format!(
-            "[project]\nname = \"editor-native\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nsample = {{ path = \"plugins/sample\", importers = false, editor = {editor} }}\nruntime = {{ path = \"plugins/runtime\", importers = false }}\n"
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nsample = {{ path = \"plugins/sample\", importers = false, editor = {editor} }}\nruntime = {{ path = \"plugins/runtime\", importers = false }}\n"
         ),
     )
     .unwrap();
@@ -94,8 +94,8 @@ fn an_image_of_other_plugins_asks_for_a_rebuild() {
     build(project.path(), &manifest, &|| false).unwrap();
 
     fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"editor-native\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\nruntime = { path = \"plugins/runtime\", importers = false, editor = true }\n",
+        project.path().join("editor-native.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\nruntime = { path = \"plugins/runtime\", importers = false, editor = true }\n",
     )
     .unwrap();
 

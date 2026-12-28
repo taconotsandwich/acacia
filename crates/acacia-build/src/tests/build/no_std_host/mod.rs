@@ -311,8 +311,8 @@ fn the_host_build_stops_on_the_builds_flag_and_names_its_own_failures() {
 
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = 'host-build'\n[engine.packages]\nenabled = []\n",
+        dir.path().join("host-build.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(
@@ -376,8 +376,8 @@ fn the_host_build_stops_on_the_builds_flag_and_names_its_own_failures() {
 fn host_command_configures_runtime_build_env_only_for_desktop_shell() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = 'env-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        dir.path().join("env-test.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let engine = dir.path().join("engine");

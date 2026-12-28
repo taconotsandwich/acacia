@@ -305,7 +305,7 @@ pub(super) fn prepare_sdk_dotnet(ctx: &BuildContext) -> Result<(DotnetSdk, PathB
 }
 
 /// Resolve the single ENTRY game csproj. Multiple csprojs (entry + library
-/// ProjectReferences) require `[scripting].entry_assembly` in acacia.toml; a
+/// ProjectReferences) require `[scripting].entry_assembly` in <name>.acaprj; a
 /// loud error is raised rather than a silent first-match.
 ///
 /// With an entry csproj, the project's .NET SDK and `Acacia.Sdk` pin is checked

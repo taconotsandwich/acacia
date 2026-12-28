@@ -79,7 +79,7 @@ fn run_probe(host: ProbeHost, out: &Path) -> Result<(), String> {
     )?;
 
     if host == ProbeHost::Bare {
-        edit_bare_manifest(&project.join("acacia.toml"))?;
+        edit_bare_manifest(&project.join(format!("{PROJECT_DIR}.acaprj")))?;
     }
 
     run_checked(
@@ -217,10 +217,10 @@ fn edit_bare_manifest(path: &Path) -> Result<(), String> {
 fn bare_manifest_packages_after_probe_edit(manifest: &str) -> Result<String, String> {
     let mut document = manifest
         .parse::<DocumentMut>()
-        .map_err(|error| format!("parse generated acacia.toml: {error}"))?;
+        .map_err(|error| format!("parse generated project manifest: {error}"))?;
     let enabled = document["engine"]["packages"]["enabled"]
         .as_array_mut()
-        .ok_or_else(|| "generated acacia.toml has no [engine.packages].enabled array".to_string())?;
+        .ok_or_else(|| "generated project manifest has no [engine.packages].enabled array".to_string())?;
     for package in ["acacia-platform-build", "acacia-platform-bare"] {
         if !enabled.iter().any(|value| value.as_str() == Some(package)) {
             enabled.push(package);

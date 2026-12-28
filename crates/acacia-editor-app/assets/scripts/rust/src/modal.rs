@@ -34,6 +34,24 @@ impl EditorShell {
                 }
                 return Some(Ok(()));
             }
+            if platform.rename_project.open {
+                self.projects.handle(event, &mut platform);
+                let action = match event.event_type() {
+                    "command" => event.as_command().map(|command| command.command),
+                    "submit" if event.authored_id() == "rename-project-name" => {
+                        Some(acacia_ui_api::UIActionId::from_name("--rename-project-confirm"))
+                    }
+                    _ => None,
+                };
+                if let Some(action) = action.filter(|action| {
+                    ["--rename-project-cancel", "--rename-project-confirm"]
+                        .iter()
+                        .any(|name| acacia_ui_api::UIActionId::from_name(name) == *action)
+                }) {
+                    projects::Projects::command(action, event.window(), &mut platform, session);
+                }
+                return Some(Ok(()));
+            }
         }
         let doc = cx.ui_document(cx.entity());
         let palette = self.palette.handle_event(event, &doc);

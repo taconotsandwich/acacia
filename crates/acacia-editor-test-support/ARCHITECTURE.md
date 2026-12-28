@@ -22,7 +22,7 @@ Package: none. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `WorldAuthoringDriver`, `run_world_authoring`, `ObservedNode`, `WorldAuthoringObservation`, `CREATED_NODE_NAME`, `RENAMED_NODE_NAME` |
-| `projects` | `write_render_project`: an `acacia.toml` with a chosen package list |
+| `projects` | `write_render_project`: a `<name>.acaprj` with a chosen package list |
 | `world_view` | Node-file builders (`test_world`, `node_2d`, `node_3d`, `at`) and `TEST_CAPTURE_TIMEOUT` |
 | `import_registry` | `register_outputs`: registers import outputs in an `AssetRegistry` |
 | `ui_documents` | `compiled_bytes` and `document`: markup compiled as an import would and projected as a mount would |

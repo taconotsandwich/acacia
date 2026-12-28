@@ -99,7 +99,7 @@ fn project() -> (tempfile::TempDir, EditorFixture) {
     let project_dir = temp.path().join("planned");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
-    let manifest = project_dir.join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let text = std::fs::read(&manifest).unwrap();
     let mut text = engine_packages_manifest_bytes(&project_dir, &text, &[MATCH.package.to_owned()]).unwrap();
     text.extend(b"\n[[plans.solo.instance]]\nname = \"one\"\n");
@@ -190,7 +190,7 @@ fn the_choose_route_refuses_what_it_cannot_read() {
 #[test]
 fn a_manifest_that_cannot_be_read_fails_the_plans_route() {
     let (temp, mut host) = project();
-    std::fs::write(temp.path().join("planned/acacia.toml"), "[").unwrap();
+    std::fs::write(temp.path().join("planned/planned.acaprj"), "[").unwrap();
 
     let refusal = host.dispatch(EditorHostRequest::new(PLANS));
 

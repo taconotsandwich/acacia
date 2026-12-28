@@ -257,7 +257,7 @@ pub enum BuildProfile {
     Dev,
     /// The single shipping profile: size-tuned by default, with its cargo
     /// knobs configurable through `[build.release]` in the project's
-    /// acacia.toml.
+    /// <name>.acaprj.
     Release,
 }
 

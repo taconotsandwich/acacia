@@ -230,7 +230,10 @@ fn an_applied_template_is_created_as_it_ships() {
     state.apply_template("sample-nostd-minimal").unwrap();
     assert!(!state.wizard.packages.contains(host_platform()));
     let project = state.create("handheld").unwrap();
-    let manifest = std::fs::read_to_string(project.path.join("acacia.toml")).unwrap();
+    let manifest = std::fs::read_to_string(
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path)).unwrap(),
+    )
+    .unwrap();
     assert!(manifest.contains("[build.host.handheld]"), "{manifest}");
     assert!(project.path.join(".git").exists());
 }

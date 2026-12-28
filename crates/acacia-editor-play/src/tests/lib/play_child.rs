@@ -79,13 +79,13 @@ fn nothing_can_be_inspected_before_a_child_is_selected() {
 fn scratch_project(switches: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("scratch project tempdir");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("play-child-test.acaprj"),
         format!(
-            "[project]\nname = \"play-child-test\"\n[engine.packages]\nenabled = []\n\
+            "[project]\n[engine.packages]\nenabled = []\n\
              [build.features]\n{switches}"
         ),
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin empty import store");
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");

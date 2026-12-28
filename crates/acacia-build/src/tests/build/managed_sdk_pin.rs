@@ -7,10 +7,9 @@ use acacia_asset::RuntimeRole;
 #[cfg(feature = "scripting")]
 fn csharp_project(project_dir: &std::path::Path, csproj: bool) -> BuildContext {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("sdk-pin.acaprj"),
         r#"
 [project]
-name = "sdk-pin"
 [engine]
 version = "0.1.0"
 

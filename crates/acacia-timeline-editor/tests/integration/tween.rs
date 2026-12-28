@@ -14,7 +14,7 @@ fn tween_fixture() -> (
     let root = temp.path().to_path_buf();
     std::fs::create_dir(root.join("assets")).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();

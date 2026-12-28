@@ -32,7 +32,7 @@ pub(crate) fn moving_to(to: Vec3, duration: f64, settings: TweenSettings) -> Fix
     let project = tempfile::tempdir().unwrap();
     std::fs::create_dir(project.path().join("assets")).unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();

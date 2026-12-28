@@ -57,14 +57,13 @@ pub(super) fn require_manifest_owned(
 }
 
 pub(super) fn restore_manifest_and_retire(
-    project_root: &Path,
+    manifest_path: &Path,
     original_manifest: &[u8],
     candidate_manifest: &[u8],
     journal_root: &Path,
 ) -> Result<(), String> {
-    let manifest_path = project_root.join("acacia.toml");
-    require_manifest_owned(&manifest_path, original_manifest, candidate_manifest)?;
-    write_project_file_atomically(&manifest_path, original_manifest)
+    require_manifest_owned(manifest_path, original_manifest, candidate_manifest)?;
+    write_project_file_atomically(manifest_path, original_manifest)
         .map_err(|error| format!("failed to restore project manifest: {error}"))?;
     retire_directory(journal_root)
 }

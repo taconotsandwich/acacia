@@ -9,7 +9,7 @@ fn two_source_project(root: &Path) -> PathBuf {
     let project = root.join("two-sources");
     std::fs::create_dir_all(project.join("assets/ui")).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();

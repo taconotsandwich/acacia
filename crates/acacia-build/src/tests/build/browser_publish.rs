@@ -16,8 +16,8 @@ impl Project {
         let root = directory.path();
         for (path, content) in [
             (
-                "acacia.toml",
-                "[project]\nname = \"web-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+                "web-game.acaprj",
+                "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
             ),
             ("engine/Acacia.Engine.dll", "engine"),
             ("bridge/acacia_web_bridge.o", "bridge-obj"),

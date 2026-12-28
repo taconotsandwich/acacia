@@ -152,7 +152,7 @@ fn asset_edits_import_and_undo_exact_bytes_without_saving_invalid_or_noop_change
     let mut state = EditorState::default();
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();

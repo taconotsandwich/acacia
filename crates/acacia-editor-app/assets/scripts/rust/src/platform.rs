@@ -22,11 +22,43 @@ pub enum PlatformRequest {
     OpenUrl(String),
 }
 
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RenameProjectDraft {
+    pub open: bool,
+    pub name: String,
+    pub save_name: String,
+    pub error: String,
+}
+
+impl RenameProjectDraft {
+    pub fn begin(&mut self, name: String, save_name: String) {
+        *self = Self {
+            open: true,
+            name,
+            save_name,
+            error: String::new(),
+        };
+    }
+
+    pub fn edit(&mut self, value: &str) {
+        if !self.open {
+            return;
+        }
+        self.name = value.into();
+        self.error.clear();
+    }
+
+    pub fn cancel(&mut self) {
+        *self = Self::default();
+    }
+}
+
 #[derive(Default)]
 pub struct EditorPlatform {
     pub requests: Vec<PlatformRequest>,
     pub dialog_open: bool,
     pub new_project: acacia_editor_host::new_project::NewProjectDraft,
+    pub rename_project: RenameProjectDraft,
     pub project_window: Option<u64>,
     pub templates: Vec<acacia_editor_host::new_project::NewProjectTemplate>,
     pub notifications: Vec<acacia_editor_host::notifications::EditorNotification>,
@@ -38,6 +70,9 @@ pub struct EditorPlatform {
 impl Resource for EditorPlatform {}
 
 impl EditorPlatform {
+    pub fn modal_open(&self) -> bool {
+        self.dialog_open || self.new_project.open || self.rename_project.open
+    }
     pub fn command(&mut self, action: acacia_ui_api::UIActionId) -> bool {
         if action == acacia_ui_api::UIActionId::from_name("--import-asset") {
             if !self.dialog_open {

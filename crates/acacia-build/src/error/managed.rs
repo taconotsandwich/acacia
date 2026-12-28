@@ -101,7 +101,7 @@ pub enum ManagedBuildError {
         "the '{package}' engine package is disabled, but C# script sources were found under {dir}.\n\
          A package-off build compiles a scripting-stripped runtime with no managed host, so the C# project \
          would be ignored and never loaded.\nFix one of:\n  \
-         - re-enable scripting: add '{package}' to [engine.packages] enabled in acacia.toml, or\n  \
+         - re-enable scripting: add '{package}' to [engine.packages] enabled in the project manifest, or\n  \
          - go pure-Rust: remove the C# project sources under {dir}",
         dir = dir.display()
     )]

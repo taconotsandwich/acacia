@@ -24,8 +24,8 @@ fn copy_service(asset_dir: impl Into<std::path::PathBuf>) -> ProjectImportServic
     let asset_dir = asset_dir.into();
     let project_root = asset_dir.parent().expect("asset directory has project root");
     std::fs::write(
-        project_root.join("acacia.toml"),
-        "[project]\nname = \"watcher-test\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+        project_root.join("watcher-test.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
     )
     .expect("write project manifest");
     let executable = crate::test_support::fixture_worker_path();

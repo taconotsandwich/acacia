@@ -18,7 +18,7 @@ pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acaci
 pub(super) fn project_session(root: &std::path::Path) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
@@ -304,7 +304,8 @@ fn sprite_preview_drag_edits_border_and_pivot_undoably() {
     let thread = SessionThread::spawn(move || {
         crate::initialize_editor_registry();
         EditorSession::create_project(&root_for_thread, None).unwrap();
-        let manifest_path = root_for_thread.join("acacia.toml");
+        let manifest_path =
+            acacia_project::manifest::find_project_manifest(std::path::Path::new(&root_for_thread)).unwrap();
         let mut manifest = std::fs::read_to_string(&manifest_path)
             .unwrap()
             .parse::<toml_edit::DocumentMut>()

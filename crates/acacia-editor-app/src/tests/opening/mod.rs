@@ -8,7 +8,7 @@ fn open(project: &Path) -> Result<Opening, OpeningError> {
 fn write_project(root: &Path) -> PathBuf {
     let project = root.join("game");
     std::fs::create_dir(&project).unwrap();
-    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"game\"\n").unwrap();
+    std::fs::write(project.join("game.acaprj"), "[project]\n").unwrap();
     project
 }
 
@@ -43,12 +43,12 @@ fn an_opening_editor_holds_the_lock_of_its_project_whether_or_not_a_launcher_sta
     let temp = tempfile::tempdir().unwrap();
     let project = write_project(temp.path());
 
-    let opening = open(&project.join("acacia.toml")).unwrap();
+    let opening = open(&project.join("game.acaprj")).unwrap();
 
     let record = find_editor(&project).unwrap().unwrap().record.unwrap();
     assert_eq!((record.pid, record.mode), (std::process::id(), HostMode::Live));
     assert_eq!(record.endpoint, None);
-    assert_eq!(opening.project, project.join("acacia.toml"));
+    assert_eq!(opening.project, project.join("game.acaprj"));
     drop(opening);
     assert_eq!(find_editor(&project).unwrap(), None);
 }

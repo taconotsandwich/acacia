@@ -19,21 +19,24 @@ use menu::PopupRequest;
 use state::LauncherState;
 
 #[derive(Clone, Default)]
-struct CreateDialog {
+struct ModalDialog {
+    id: &'static str,
     element: Option<Entity>,
     open: bool,
 }
 
-impl CreateDialog {
-    fn mount(&mut self, document: &Document<'_>) {
+impl ModalDialog {
+    fn mount(&mut self, id: &'static str, document: &Document<'_>) {
         *self = Self {
-            element: document.get_element_by_id("new-project-sheet").map(|el| el.entity()),
+            id,
+            element: document.get_element_by_id(id).map(|el| el.entity()),
             open: false,
         };
     }
 
     fn follow(&mut self, event: &UIEvent) {
-        if event.authored_id() == "new-project-sheet"
+        if !self.id.is_empty()
+            && event.authored_id() == self.id
             && event.event_type() == "toggle"
             && event.as_toggle().is_some_and(|toggle| !toggle.is_open)
         {
@@ -67,6 +70,7 @@ const LAUNCHER_EVENTS: &[&str] = &[
     "contextmenu",
     "input",
     "change",
+    "submit",
     "focus",
     "blur",
     "toggle",
@@ -81,7 +85,8 @@ pub struct LauncherShell {
     collections: UICollectionRows,
     keys: keys::Keys,
     menu: menu::Menu,
-    create_dialog: CreateDialog,
+    create_dialog: ModalDialog,
+    rename_dialog: ModalDialog,
     /// Whether the window had focus at the last update, once it has said.
     window_focused: Option<bool>,
     /// Whether a text field had focus when the native menu was last set.
@@ -196,19 +201,21 @@ impl Update for LauncherShell {
             state.rescan();
         }
         self.window_focused = window_focused;
-        let wizard_was_open = state.controller.wizard().open;
+        let modal_was_open = state.controller.wizard().open || state.rename.open;
         for event in events {
             self.keys.follow(&mut state, &event);
             self.menu.follow(&event, &mut state);
             self.create_dialog.follow(&event);
+            self.rename_dialog.follow(&event);
             commands::dispatch(&mut state, &event);
         }
         let popup_request = self.menu.finish_batch(&mut state, native_results);
-        if !wizard_was_open {
+        if !modal_was_open {
             self.keys.press(&mut state, &presses, focused);
         }
         let clipboard = state.clipboard.take();
         let create_open = state.controller.wizard().open;
+        let rename_open = state.rename.open;
         let view = (self.document != Some(document) || self.revision != state.revision)
             .then(|| view::View::from_state(&state));
         self.revision = state.revision;
@@ -231,6 +238,7 @@ impl Update for LauncherShell {
             && !self.keys.focusing()
             && !self.menu.changing()
             && !self.create_dialog.changing(create_open)
+            && !self.rename_dialog.changing(rename_open)
             && !text_edited
         {
             return;
@@ -239,7 +247,8 @@ impl Update for LauncherShell {
             self.collections.clear();
             self.keys.mount(&doc);
             self.menu.mount(&doc);
-            self.create_dialog.mount(&doc);
+            self.create_dialog.mount("new-project-sheet", &doc);
+            self.rename_dialog.mount("rename-project-sheet", &doc);
         }
         if let Some(view) = view {
             view.publish(&doc, &mut self.collections);
@@ -250,6 +259,7 @@ impl Update for LauncherShell {
         self.keys.focus(&doc);
         self.menu.apply(&doc);
         self.create_dialog.apply(&doc, create_open);
+        self.rename_dialog.apply(&doc, rename_open);
         self.document = Some(document);
     }
 }

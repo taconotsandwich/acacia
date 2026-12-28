@@ -2,7 +2,7 @@ use super::*;
 
 fn parse_plugins(plugins: &str) -> Result<ProjectManifest, ManifestError> {
     ProjectManifest::from_toml(&with_engine_packages(&format!(
-        "[project]\nname = \"test\"\n\n[native_plugins]\n{plugins}\n"
+        "[project]\n\n[native_plugins]\n{plugins}\n"
     )))
 }
 

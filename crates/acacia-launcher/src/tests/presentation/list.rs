@@ -12,6 +12,7 @@ use crate::test_support::{controller, exited_pid};
 fn project(name: &str, path: &str, last_opened_unix: Option<u64>) -> ProjectInfo {
     ProjectInfo {
         name: name.into(),
+        save_name: Some(name.into()),
         path: PathBuf::from(path),
         valid: true,
         external: false,

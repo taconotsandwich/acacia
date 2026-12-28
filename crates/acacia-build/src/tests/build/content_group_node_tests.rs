@@ -73,11 +73,10 @@ fn imported_name_form_node_fails_staging() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -136,11 +135,10 @@ fn imported_node_with_disabled_package_fails() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -199,10 +197,9 @@ fn importer_output_stages_verbatim() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -259,11 +256,10 @@ fn imported_node_with_invalid_directional_light_fails_staging() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

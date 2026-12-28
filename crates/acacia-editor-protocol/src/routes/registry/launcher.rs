@@ -168,6 +168,25 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    LAUNCHER_PROJECTS_RENAME => LauncherLauncherRenameProject {
+        api: "Acacia.Launcher.Projects.Rename",
+        kind: CommandValue,
+        scope: Launcher,
+        agent: true,
+        description: "Rename a closed project by renaming its <name>.acaprj manifest without renaming its folder.",
+        arguments: [
+            ("path", "string", true, "Project directory or .acaprj manifest path."),
+            ("name", "string", true, "New project name (lowercase ASCII kebab-case)."),
+        ],
+        result: "object { oldName: string, newName: string, manifestPath: string, \
+                 saveName: string, saveNameWritten: bool }",
+        requirements: [],
+        refresh: [],
+        notes: [
+            "Refuses if an editor currently has the project open.",
+            "Writes [project].save_name with the old name if absent so saves stay linked.",
+        ],
+    }
     LAUNCHER_PROJECTS_CLEAR_RECENT => LauncherLauncherClearRecentProjects {
         api: "Acacia.Launcher.Projects.ClearRecent",
         kind: Command,
@@ -192,8 +211,15 @@ route_group! {
         kind: Command,
         scope: Launcher,
         agent: false,
-        description: "Bring the open launcher's window forward and rescan its projects.",
+        description: "Bring the open launcher's window forward, rescan its projects, and open any requested project \
+                      manifests.",
         arguments: [
+            (
+                "openFiles",
+                "list<string>",
+                false,
+                "Optional .acaprj manifest paths to register and open in the running launcher."
+            ),
         ],
         result: "command result",
         requirements: [],

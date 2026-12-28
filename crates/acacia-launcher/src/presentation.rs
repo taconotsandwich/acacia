@@ -16,8 +16,8 @@ use crate::launch::progress::{OpeningOutcome, OpeningProgress, read_history};
 use crate::launch::watch::{EditorProcess, Followed, follow_start, wait_exit};
 use crate::launch::{Launch, launch_project, log_path};
 use crate::project::{
-    ProjectInfo, expand_user_path, register_project, reveal_project, scan_projects_with_editor_manifest,
-    set_package_root, set_project_root,
+    ProjectInfo, expand_user_path, register_project, rename_project, reveal_project,
+    scan_projects_with_editor_manifest, set_package_root, set_project_root,
 };
 use crate::sessions::{delete_project, editor_running, ensure_closed, unregister_project};
 use crate::store::{LauncherStore, Trash};
@@ -256,6 +256,18 @@ impl LauncherController {
         self.refresh();
         Ok(())
     }
+    /// Rename a closed project at `path` by renaming its `<name>.acaprj`
+    /// manifest without touching its folder, then refresh the list.
+    pub fn rename_project(
+        &mut self,
+        path: &Path,
+        new_name: &str,
+    ) -> Result<acacia_project::manifest::ProjectRenameResult, LauncherError> {
+        let result = rename_project(&self.store, &mut self.config, path, new_name)?;
+        self.refresh();
+        Ok(result)
+    }
+
     pub fn reveal(&self, index: i32) -> Result<(), LauncherError> {
         let project = self
             .projects

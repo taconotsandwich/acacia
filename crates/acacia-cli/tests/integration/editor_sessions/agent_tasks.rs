@@ -20,8 +20,8 @@ const WORLD_PATH: &str = "assets/worlds/main.acacia";
 fn project_fixture() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = ['acacia-navigation3d']\n",
+        project.path().join("agentic-fixture.acaprj"),
+        "[project]\n[engine.packages]\nenabled = ['acacia-navigation3d']\n",
     )
     .unwrap();
     fs::create_dir_all(project.path().join("assets/worlds")).unwrap();

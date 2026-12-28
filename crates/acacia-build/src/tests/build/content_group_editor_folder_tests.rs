@@ -7,10 +7,9 @@ fn player_build_compiles_editor_folder_documents_but_leaves_them_out() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("editor-folder-pack-boundary.acaprj"),
         r#"
 [project]
-name = "editor-folder-pack-boundary"
 [engine]
 version = "0.1.0"
 

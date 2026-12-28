@@ -5,7 +5,7 @@ use acacia_editor_runtime::test_support::TestProjectDir;
 pub(super) fn resizes(render: &RenderCoordinator) {
     let temp = TestProjectDir::new();
     let root = temp.path();
-    std::fs::write(root.join("acacia.toml"), "[project]\nname = \"view-sizes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n").unwrap();
+    std::fs::write(root.join("view-sizes.acaprj"), "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-window\"]\n").unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(root);
     let child = std::env::var_os("ACACIA_PLAY_CHILD_PATH")
         .map(std::path::PathBuf::from)

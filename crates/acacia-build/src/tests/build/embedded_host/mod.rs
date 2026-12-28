@@ -521,8 +521,8 @@ fn an_expired_build_deadline_stops_both_host_stages_before_cargo_builds() {
     let dir = tempfile::tempdir().unwrap();
     acacia_project::cargo_workspace::write_default(dir.path(), &[]).unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = 'deadline'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        dir.path().join("deadline.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(
@@ -575,8 +575,8 @@ fn an_installed_build_hosts_the_runtime_and_lockfile_of_its_engine_snapshot() {
     std::fs::create_dir_all(&project).unwrap();
     acacia_project::cargo_workspace::write_default(&project, &[]).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'installed'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        project.join("installed.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(

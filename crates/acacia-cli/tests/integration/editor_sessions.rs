@@ -175,8 +175,8 @@ fn a_persistent_headless_session_keeps_its_edits_and_the_project_to_itself() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = []\n",
+        project.join("agentic-fixture.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     fs::create_dir(project.join("assets")).unwrap();
@@ -447,8 +447,8 @@ fn killing_a_session_frees_its_project_whatever_its_record_says() {
 
 fn project_fixture(project: &Path) {
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = []\n",
+        project.join("agentic-fixture.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     fs::create_dir(project.join("assets")).unwrap();
@@ -622,8 +622,8 @@ fn a_run_waits_until_a_job_has_really_finished() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'agentic-fixture'\n[engine.packages]\nenabled = ['acacia-navigation3d']\n",
+        project.join("agentic-fixture.acaprj"),
+        "[project]\n[engine.packages]\nenabled = ['acacia-navigation3d']\n",
     )
     .unwrap();
     fs::create_dir(project.join("assets")).unwrap();

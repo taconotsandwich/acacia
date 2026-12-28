@@ -41,9 +41,9 @@ fn role_build(project: &Path, role: RuntimeRole) -> ProjectImageBuild {
 
 fn write_project(project: &Path, switches: &str) {
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("publication.acaprj"),
         format!(
-            "[project]\nname = \"publication\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = []\n[build.features]\n{switches}"
         ),
     )

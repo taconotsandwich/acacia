@@ -230,7 +230,7 @@ route_group! {
             chosen: bool, counts: object { servers, clients, bots } of object { value, default, limit } | null }>",
         requirements: [],
         refresh: [],
-        notes: ["The session reads the project's plans from acacia.toml, so a published snapshot cannot answer."],
+        notes: ["The session reads the project's plans from its manifest, so a published snapshot cannot answer."],
     }
     EDITOR_SESSION_PLAY_CHOOSE_PLAN => EditorApplicationChoosePlayPlan {
         api: "Acacia.Editor.Session.Play.ChoosePlan",
@@ -247,7 +247,7 @@ route_group! {
         result: "command result",
         requirements: [],
         refresh: [crate::routes::RefreshTarget::PlayState],
-        notes: ["The editor keeps the choice for the user and the project, outside acacia.toml."],
+        notes: ["The editor keeps the choice for the user and the project, outside the project manifest."],
     }
     EDITOR_SESSION_PLAY_FOCUS => EditorApplicationFocusPlayGame {
         api: "Acacia.Editor.Session.Play.Focus",

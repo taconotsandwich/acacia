@@ -7,8 +7,8 @@ use acacia_asset::RuntimeRole;
 
 fn context(project: &Path, testing: bool) -> BuildContext {
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"browser-cache\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.join("browser-cache.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut context = BuildContext::new(

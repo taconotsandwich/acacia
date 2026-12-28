@@ -117,7 +117,7 @@ fn importing_a_folder_that_is_not_a_project_says_so_until_dismissed() {
 
     assert_eq!(
         fixture.label(notice(&fixture, "notice:1", "notice-text")),
-        format!("Not an Acacia project: {} has no acacia.toml", plain.display())
+        format!("Not an Acacia project: {} has no .acaprj manifest", plain.display())
     );
     fixture.click(notice(&fixture, "notice:1", "dismiss-notice"));
     assert!(!fixture.shows(fixture.element("notices")));

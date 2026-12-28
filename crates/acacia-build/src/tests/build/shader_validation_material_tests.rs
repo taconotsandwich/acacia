@@ -107,9 +107,9 @@ fn write_material_source_project(project_dir: &Path, packages: &[&str]) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("material-shader-test.acaprj"),
         format!(
-            "[project]\nname = \"material-shader-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = [{packages_toml}]\n"
         ),
     )
@@ -382,9 +382,9 @@ fn build_reuses_stage2_client_outputs_without_recompiling() {
         ids.shader_id, ids.include_id
     );
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(project_dir).unwrap(),
         format!(
-            "[project]\nname = \"stage2-reuse-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = [\"acacia-rendering\"]\n{extra}"
         ),
     )
@@ -512,8 +512,8 @@ fn editor_import_warms_disk_cache_for_client_and_tool_builds() {
     // Switching the project to `kind = "tool"` requires [Ash, Wgpu]. Without
     // re-importing, the build fails naming the target rather than repairing it.
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"material-shader-test\"\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n\n\
+        project_dir.join("material-shader-test.acaprj"),
+        "[project]\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();
@@ -566,10 +566,9 @@ fn pack_bakes_ui_material_shader_and_instance_metadata() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("ui-material-shader-test.acaprj"),
         r#"
 [project]
-name = "ui-material-shader-test"
 [engine]
 version = "0.1.0"
 

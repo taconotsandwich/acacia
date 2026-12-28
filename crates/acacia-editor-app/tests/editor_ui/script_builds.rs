@@ -16,7 +16,7 @@ const PLANS: &str = "[[plans.served.instance]]\nname = \"server\"\nrole = \"serv
 /// The halves the command builds while Play runs `plan`, or outside Play.
 fn built(plan: Option<&'static str>) -> Vec<RuntimeRole> {
     let (temp, mut app, thread, _) = project_with(Backend::default(), PLANS);
-    let manifest = temp.path().join("acacia.toml");
+    let manifest = temp.path().join("test-project.acaprj");
     let project = std::fs::read_to_string(&manifest).unwrap();
     let scripted = project.replace("enabled = []", "enabled = [\"acacia-script-cs\"]");
     std::fs::write(manifest, scripted).unwrap();

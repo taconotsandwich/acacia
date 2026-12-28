@@ -204,7 +204,7 @@ pub(super) struct WorkspaceDomain {
     /// once it changed.
     player_settings_stamp: Option<FileStamp>,
     player_window_size: (u32, u32),
-    /// The same of the project's `acacia.toml` and the names of its plans.
+    /// The same of the project's `<name>.acaprj` and the names of its plans.
     play_plans_stamp: Option<FileStamp>,
     project_plans: ProjectPlanNames,
 }
@@ -284,12 +284,20 @@ impl WorkspaceDomain {
         &self.project_plans
     }
 
-    /// Read the names of the project's plans again if its `acacia.toml` changed
+    /// Read the names of the project's plans again if its `<name>.acaprj` changed
     /// since the workspace last read it. The editor and the user both write it.
     pub(super) fn reread_play_plans(&mut self) {
-        let project_root = Path::new(self.state.project_path());
-        if let Some(plans) = read_if_changed(&project_root.join("acacia.toml"), &mut self.play_plans_stamp, |_| {
-            project_plan_names(project_root)
+        let project_root = PathBuf::from(self.state.project_path());
+        let Ok(manifest_path) = acacia_project::manifest::find_project_manifest(&project_root) else {
+            return;
+        };
+        if let Ok(name) = acacia_project::manifest::manifest_name_from_path(&manifest_path)
+            && name != self.state.project_name()
+        {
+            self.state.set_project_name(name);
+        }
+        if let Some(plans) = read_if_changed(&manifest_path, &mut self.play_plans_stamp, |_| {
+            project_plan_names(&project_root)
         }) {
             self.project_plans = plans;
         }

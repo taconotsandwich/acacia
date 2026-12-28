@@ -16,7 +16,7 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
     let before = handle.dispatch(request.clone());
     assert!(before.error.is_none(), "initial packages: {before:?}");
 
-    let manifest = project.join("acacia.toml");
+    let manifest = project.join("project.acaprj");
     let original = fs::read(&manifest).unwrap();
     let mut candidate = original.clone();
     candidate.extend_from_slice(b"\n\n");
@@ -29,10 +29,11 @@ fn package_requests_recover_interrupted_refreshes_on_the_session_thread() {
         .map_or_else(|| "none\n".to_string(), |head| format!("{head}\n"));
     fence.mark_pending().unwrap();
     fs::create_dir_all(&journal).unwrap();
-    fs::write(journal.join("original-acacia.toml"), &original).unwrap();
-    fs::write(journal.join("candidate-acacia.toml"), &candidate).unwrap();
+    fs::write(journal.join("manifest-name"), b"project.acaprj\n").unwrap();
+    fs::write(journal.join("original-manifest.acaprj"), &original).unwrap();
+    fs::write(journal.join("candidate-manifest.acaprj"), &candidate).unwrap();
     fs::write(journal.join("original-head"), head).unwrap();
-    fs::write(&manifest, b"[project]\nname = \"external-edit\"\n").unwrap();
+    fs::write(&manifest, b"[project]\n").unwrap();
     drop(fence);
 
     let failed = handle.dispatch(request.clone());

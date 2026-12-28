@@ -16,8 +16,8 @@ fn selected_import_role_sets_the_target_texture_format() {
 fn imports_assets_through_the_project_service() {
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"import-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-rendering\"]\n",
+        project.path().join("import-test.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .expect("write project manifest");
     let assets = project.path().join("assets");
@@ -52,7 +52,7 @@ fn a_path_names_the_file_it_imports_under_the_assets_folder() {
         "red.png",
         "assets",
         "assets/",
-        "assets/../acacia.toml",
+        "assets/../import-test.acaprj",
         "assets/a/../../b",
         "/assets/red.png",
         "#assets/red.png",
@@ -69,9 +69,9 @@ fn a_path_names_the_file_it_imports_under_the_assets_folder() {
 fn project_with_red_image() -> (tempfile::TempDir, ProjectImportService) {
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("paths-test.acaprj"),
         concat!(
-            "[project]\nname = \"paths-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n",
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n",
             "[engine.packages]\nenabled = [\"acacia-rendering\"]\n"
         ),
     )

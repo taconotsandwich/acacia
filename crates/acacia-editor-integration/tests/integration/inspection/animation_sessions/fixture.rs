@@ -175,8 +175,8 @@ fn component(key: &str, fields: &[(&str, Value)]) -> (String, Value) {
 pub(super) fn project() -> Project {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"animated\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-animation2d\"]\n",
+        dir.path().join("animated.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-animation3d\", \"acacia-animation2d\"]\n",
     )
     .unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(dir.path());

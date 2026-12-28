@@ -446,8 +446,8 @@ fn non_rendering_build_relies_on_stage2_build_only_materials_and_packs_none() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"no-rendering-material-test\"\n[engine]\nversion = \"0.1.0\"\n\n\
+        project_dir.join("no-rendering-material-test.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
          [engine.packages]\nenabled = []\n",
     )
     .unwrap();

@@ -203,7 +203,7 @@ impl Drop for JobRecord {
 
 /// Whether `folder` holds a project, and so a place for the records of its jobs.
 pub(super) fn is_project(folder: &Path) -> bool {
-    folder.join("acacia.toml").is_file()
+    acacia_project::manifest::find_project_manifest(folder).is_ok()
 }
 
 impl Keeper {

@@ -272,8 +272,8 @@ async fn a_read_only_token_only_ever_asks_the_session_for_queries() {
 #[tokio::test]
 async fn a_read_only_token_queries_the_project_and_changes_nothing() {
     let project = tempfile::tempdir().unwrap();
-    let manifest = project.path().join("acacia.toml");
-    let written = "[project]\nname = 'read'\n[engine.packages]\nenabled = []\n";
+    let manifest = project.path().join("read.acaprj");
+    let written = "[project]\n[engine.packages]\nenabled = []\n";
     std::fs::write(&manifest, written).unwrap();
     std::fs::create_dir(project.path().join("assets")).unwrap();
     let child = McpProcess::command()

@@ -42,6 +42,17 @@ pub struct DeleteRequest {
     pub trash: bool,
 }
 
+/// Draft state for the Rename Project modal dialog.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct RenameDialogState {
+    pub open: bool,
+    pub path: PathBuf,
+    pub current_name: String,
+    pub save_name: String,
+    pub draft_name: String,
+    pub error: String,
+}
+
 pub struct LauncherState {
     pub controller: LauncherController,
     pub templates: Vec<(String, String)>,
@@ -57,6 +68,7 @@ pub struct LauncherState {
     pub package_root_input: String,
     pub project_name: String,
     pub create_error: String,
+    pub rename: RenameDialogState,
     pub revision: u64,
     pub folder_request: Option<FolderTarget>,
     pub folder_open: bool,
@@ -110,6 +122,7 @@ impl LauncherState {
             status: "Ready".into(),
             project_name: String::new(),
             create_error: String::new(),
+            rename: RenameDialogState::default(),
             revision: 1,
             folder_request: None,
             folder_open: false,

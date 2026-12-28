@@ -26,7 +26,7 @@ pub(super) struct PluginCrate<'a> {
     pub key: &'a str,
     pub crate_dir: &'a Path,
     pub cargo_manifest: &'a toml::Value,
-    /// The plugin features the project's `acacia.toml` turns on in every
+    /// The plugin features the project's `<name>.acaprj` turns on in every
     /// build.
     pub features: &'a [String],
 }

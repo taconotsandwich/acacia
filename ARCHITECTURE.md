@@ -80,7 +80,7 @@ root gets (`runtime_features`, `server_runtime_features`, the
 importers such as `acacia-import-gltf` and the agent tooling package
 `acacia-agent` are `tooling`; the
 `acacia-platform-*` packages are `platform`, over `acacia-platform-build`.
-A project enables packages in `acacia.toml` (`[engine.packages] enabled`),
+A project enables packages in `<project-name>.acaprj` (`[engine.packages] enabled`),
 and resolution adds their `requires`. `managed-sources.toml`, beside it,
 assigns every C# source of `Acacia.Engine`, `Acacia.Editor` and the C#
 test projects built against them to the packages it needs; code within a

@@ -10,8 +10,8 @@ use std::{
 fn release_toolchain_probes_observe_build_cancellation_and_deadline() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[project]\nname = \"release-tool-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        directory.path().join("release-tool-control.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut context = crate::build::BuildContext::new(

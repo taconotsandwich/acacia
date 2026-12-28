@@ -9,7 +9,7 @@ fn copy_clean_project_tree_strips_caches_and_vcs_state() {
     fs::create_dir_all(src.join("caches/imports")).unwrap();
     fs::create_dir_all(src.join(".acacia/editor")).unwrap();
     fs::create_dir_all(src.join(".git/objects")).unwrap();
-    fs::write(src.join("acacia.toml"), "[project]\nname = 'test'\n").unwrap();
+    fs::write(src.join("test.acaprj"), "[engine.packages]\nenabled = []\n").unwrap();
     fs::write(src.join("assets/worlds/main.acacia"), "world\n").unwrap();
     fs::write(src.join("caches/imports/stale.bin"), "stale").unwrap();
     fs::write(src.join(".acacia/editor/session.json"), "{}").unwrap();

@@ -1,4 +1,4 @@
-//! The Play plans of `acacia.toml`, run as `acacia run --plan` runs them.
+//! The Play plans of `<name>.acaprj`, run as `acacia run --plan` runs them.
 
 use std::{
     path::{Path, PathBuf},

@@ -332,7 +332,7 @@ fn disabled_reason(owners: &[&str]) -> String {
             .join(", ");
         format!("one of the disabled engine packages {names}")
     };
-    format!("requires {requirement}; add it to [engine.packages] enabled in acacia.toml")
+    format!("requires {requirement}; add it to [engine.packages] enabled in the project manifest")
 }
 
 impl AuthoringComponents {

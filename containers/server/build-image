@@ -35,29 +35,27 @@ finish() {
     exit "$failures"
 }
 
-read_project_name() {
-    awk '
-        /^[[:space:]]*\[project\][[:space:]]*(#.*)?$/ {
-            in_project = 1
-            next
-        }
-        /^[[:space:]]*\[[^]]+\]/ {
-            in_project = 0
-        }
-        in_project && /^[[:space:]]*name[[:space:]]*=/ {
-            value = $0
-            sub(/^[[:space:]]*name[[:space:]]*=[[:space:]]*"/, "", value)
-            if (value == $0) {
-                exit 2
-            }
-            if (value !~ /"[[:space:]]*(#.*)?$/) {
-                exit 2
-            }
-            sub(/"[[:space:]]*(#.*)?$/, "", value)
-            print value
-            exit
-        }
-    ' "$1"
+find_project_manifest() {
+    local dir="$1"
+    local found=()
+    local entry base
+    shopt -s nullglob
+    for entry in "$dir"/*.acaprj; do
+        [[ -f "$entry" ]] || continue
+        base="$(basename -- "$entry")"
+        [[ "$base" == .* ]] && continue
+        found+=("$entry")
+    done
+    shopt -u nullglob
+    if (( ${#found[@]} == 1 )); then
+        printf '%s\n' "${found[0]}"
+        return 0
+    elif (( ${#found[@]} > 1 )); then
+        return 3
+    elif [[ -f "$dir/acacia.toml" ]]; then
+        return 2
+    fi
+    return 1
 }
 
 if (( $# < 1 || $# > 2 )); then
@@ -75,16 +73,22 @@ if ! project_dir="$(cd -- "$project_input" 2>/dev/null && pwd -P)"; then
     fail project-dir "cannot resolve directory: $project_input"
     finish
 fi
-manifest="$project_dir/acacia.toml"
-if [[ ! -f "$manifest" ]]; then
-    fail manifest "file does not exist: $manifest"
+manifest="$(find_project_manifest "$project_dir")"
+manifest_status=$?
+if [[ "$manifest_status" -eq 2 ]]; then
+    fail manifest "legacy acacia.toml found in $project_dir; rename it to <project-name>.acaprj"
+    finish
+elif [[ "$manifest_status" -eq 3 ]]; then
+    fail manifest "multiple *.acaprj manifests found in $project_dir"
+    finish
+elif [[ "$manifest_status" -ne 0 || -z "$manifest" ]]; then
+    fail manifest "no *.acaprj manifest found in $project_dir"
     finish
 fi
 
-project_name="$(read_project_name "$manifest")"
-project_name_status=$?
-if [[ "$project_name_status" -ne 0 || -z "$project_name" || "$project_name" == */* ]]; then
-    fail project-name "cannot read a valid [project] name from $manifest"
+project_name="$(basename -- "$manifest" .acaprj)"
+if [[ -z "$project_name" || "$project_name" == */* ]]; then
+    fail project-name "invalid project manifest stem from $manifest"
     finish
 fi
 pass project-name "$project_name"
@@ -170,7 +174,7 @@ fi
 pass bundle "$bundle_dir"
 
 # scripts/libcoreclr.so is the fixed Linux runtime itself, so it proves the
-# completed bundle carries self-contained CoreCLR; acacia.toml only declares
+# completed bundle carries self-contained CoreCLR; the project manifest only declares
 # intent. A non-CoreCLR scripts/*.so is NativeAOT, not pure Rust, so keep that
 # unsupported input out of the otherwise payload-free pure-Rust branch.
 if [[ -f "$bundle_dir/scripts/libcoreclr.so" ]]; then

@@ -5,8 +5,8 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\nother = { path = \"plugins/other\", importers = false }\n",
+        root.join("watch.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\nother = { path = \"plugins/other\", importers = false }\n",
     )
     .unwrap();
     for file in [
@@ -48,11 +48,11 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
     );
 }
 
-const EDITOR_MANIFEST: &str = "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\n";
+const EDITOR_MANIFEST: &str = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\n";
 
 fn editor_project(manifest: &str) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
-    std::fs::write(temp.path().join("acacia.toml"), manifest).unwrap();
+    std::fs::write(temp.path().join("watch.acaprj"), manifest).unwrap();
     let source = temp.path().join("plugins/opted/src/lib.rs");
     std::fs::create_dir_all(source.parent().unwrap()).unwrap();
     std::fs::write(&source, "").unwrap();
@@ -149,9 +149,9 @@ fn a_built_library_in_the_editor_is_watched() {
     let root = temp.path();
     let library = |key: &str| format!("plugins/{key}/{}", acacia_dylib::dylib_filename(key));
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("watch.acaprj"),
         format!(
-            "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\nother = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\n",
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\nother = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\n",
             library("opted"),
             library("other"),
         ),
@@ -182,8 +182,8 @@ fn the_sources_are_due_only_while_dirty_or_debouncing_a_change() {
     let root = temp.path();
     std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"watch\"\n[engine]\nversion = \"0.1.0\"\n\
+        root.join("watch.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

@@ -147,7 +147,7 @@ impl PlanMenu {
                             "source",
                             match plan.source {
                                 PlayPlanSource::Editor => "Editor",
-                                PlayPlanSource::Project => "acacia.toml",
+                                PlayPlanSource::Project => "project manifest",
                                 PlayPlanSource::Package(package) => package,
                             },
                         )

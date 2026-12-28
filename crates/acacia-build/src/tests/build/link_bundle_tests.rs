@@ -4,10 +4,9 @@ fn step5_link_android_stages_native_library() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -54,10 +53,9 @@ fn step5_link_server_stages_distinct_executable() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -89,10 +87,9 @@ fn step13_link_no_std_desktop_writes_only_the_content_image() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -152,10 +149,9 @@ fn step13_link_bare_stages_staticlib_header_linkcheck_and_image() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("bare-game.acaprj"),
         r#"
 [project]
-name = "bare-game"
 
 [engine.packages]
 enabled = []
@@ -238,10 +234,9 @@ fn step5_link_failure_preserves_the_last_runnable_server() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -275,10 +270,9 @@ fn step5_link_ios_stages_static_library() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -447,10 +441,9 @@ fn step6_bundle_macos_creates_app_bundle() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("my-game.acaprj"),
         r#"
 [project]
-name = "my-game"
 [engine]
 version = "0.1.0"
 
@@ -485,8 +478,8 @@ fn step6_bundle_goes_where_the_build_asks() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path().join("game");
     std::fs::create_dir(&project_dir).unwrap();
-    let manifest = "[project]\nname = \"my-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n";
-    std::fs::write(project_dir.join("acacia.toml"), manifest).unwrap();
+    let manifest = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n";
+    std::fs::write(project_dir.join("my-game.acaprj"), manifest).unwrap();
     let mut ctx = BuildContext::new(
         &project_dir,
         BuildProfile::Release,
@@ -512,10 +505,9 @@ fn step6_bundle_linux_creates_launch_script() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("my-game.acaprj"),
         r#"
 [project]
-name = "my-game"
 [engine]
 version = "0.1.0"
 
@@ -549,10 +541,9 @@ fn step6_bundle_linux_server_uses_distinct_product_name() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("my-game.acaprj"),
         r#"
 [project]
-name = "my-game"
 [engine]
 version = "0.1.0"
 
@@ -582,10 +573,9 @@ fn step6_bundle_android_creates_gradle_project() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("my-game.acaprj"),
         r#"
 [project]
-name = "my-game"
 [engine]
 version = "0.1.0"
 
@@ -623,10 +613,9 @@ fn step6_bundle_ios_creates_xcode_ready_project() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("my-game.acaprj"),
         r#"
 [project]
-name = "my-game"
 [engine]
 version = "0.1.0"
 

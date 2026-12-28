@@ -154,7 +154,7 @@ fn engine_packages_are_read_and_replaced_in_the_manifest() {
     );
     assert_eq!(recorded(root, &reply).result.unwrap()["value"], read_back(&set));
     assert!(
-        std::fs::read_to_string(root.join("acacia.toml"))
+        std::fs::read_to_string(acacia_project::manifest::find_project_manifest(root).unwrap())
             .unwrap()
             .contains("enabled = [\"acacia-import-obj\"]")
     );
@@ -170,7 +170,8 @@ fn engine_packages_are_read_and_replaced_in_the_manifest() {
 fn engine_packages_the_catalog_refuses_leave_the_manifest_as_it_was() {
     let project = project();
     let root = project.path();
-    let before = std::fs::read_to_string(root.join("acacia.toml")).unwrap();
+    let manifest_path = acacia_project::manifest::find_project_manifest(root).unwrap();
+    let before = std::fs::read_to_string(&manifest_path).unwrap();
     let reply = call(
         api::PROJECT_ENGINE_PACKAGES_SET_ENABLED,
         Some(root),
@@ -180,7 +181,7 @@ fn engine_packages_the_catalog_refuses_leave_the_manifest_as_it_was() {
     assert!(reply.error.is_some());
     assert!(reply.value.is_none());
     assert_eq!(recorded(root, &reply).status, JobStatus::Failed);
-    assert_eq!(std::fs::read_to_string(root.join("acacia.toml")).unwrap(), before);
+    assert_eq!(std::fs::read_to_string(&manifest_path).unwrap(), before);
 }
 
 #[cfg(feature = "test")]

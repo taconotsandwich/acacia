@@ -8,8 +8,8 @@ fn both_image_modes_refresh_stale_generated_dependency_locks() {
     let project = tempfile::tempdir().unwrap();
     crate::cargo_workspace::write_default(project.path(), &[]).unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'lock-refresh'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        project.path().join("lock-refresh.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     for mode in [ScriptImageMode::Play, ScriptImageMode::Inspection] {

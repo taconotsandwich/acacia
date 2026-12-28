@@ -80,7 +80,7 @@ fn extensions_report_their_step_and_then_the_layout_step() {
 #[test]
 fn malformed_project_recovers_without_loading_its_extensions() {
     let project = tempfile::tempdir().unwrap();
-    std::fs::write(project.path().join("acacia.toml"), "invalid [").unwrap();
+    std::fs::write(project.path().join("broken.acaprj"), "invalid [").unwrap();
     let prepared = prepare_editor(project.path(), false, None, &|_| {}).unwrap();
     assert!(prepared.failure.is_some());
     assert!(prepared.session.project_path().is_empty());
@@ -123,8 +123,8 @@ fn unavailable_extensions_leave_the_project_open_for_rebuilding() {
         .unwrap_or_else(|error| error.into_inner());
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"rebuildable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("rebuildable.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     // Two script projects and no `entry_assembly` leave the project's editor
@@ -326,8 +326,8 @@ fn configure_viewport_project_assets_sets_project_root_when_import_store_mount_f
 fn initialize_renderers_sets_project_root_when_project_omits_rendering() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"no-render\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("no-render.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let expected = project.path().canonicalize().unwrap();

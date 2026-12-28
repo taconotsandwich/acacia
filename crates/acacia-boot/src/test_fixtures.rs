@@ -12,6 +12,7 @@ pub fn runtime_manifest(settings: Vec<String>, startup_node: Option<&str>) -> Ru
     RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: "Boot Test".to_string(),
+        save_name: "boot-test".to_string(),
         startup_world: None,
         startup_node_bin: startup_node.map(str::to_string),
         engine_packages: Vec::new(),

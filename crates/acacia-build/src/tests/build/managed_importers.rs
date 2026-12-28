@@ -23,8 +23,8 @@ fn project_with_a_managed_importer() -> (tempfile::TempDir, PathBuf, AssetId) {
     let directory = tempfile::tempdir().unwrap();
     let root = dunce::canonicalize(directory.path()).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"managed-importers\"\n[engine]\nversion = \"0.1.0\"\n\
+        root.join("managed-importers.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();
@@ -80,8 +80,8 @@ fn a_strict_build_whose_assets_bind_no_managed_importer_needs_no_editor_assembly
     let directory = tempfile::tempdir().unwrap();
     let root = dunce::canonicalize(directory.path()).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"plain-scripts\"\n[engine]\nversion = \"0.1.0\"\n\
+        root.join("plain-scripts.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

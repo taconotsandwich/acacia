@@ -123,14 +123,17 @@ impl Drop for EditorTestHost {
 pub(super) fn validate_fixture(root: &Path, fixture: &str) -> Result<PathBuf, TestFailure> {
     if fixture.is_empty() {
         return Err(setup(
-            "Editor tests require a project folder fixture containing acacia.toml",
+            "Editor tests require a project folder fixture containing <name>.acaprj",
         ));
     }
     let root = root.canonicalize().map_err(setup)?;
     let source = root.join(fixture).canonicalize().map_err(setup)?;
-    if !source.starts_with(&root) || !source.is_dir() || !source.join("acacia.toml").is_file() {
+    if !source.starts_with(&root)
+        || !source.is_dir()
+        || acacia_project::manifest::find_project_manifest(&source).is_err()
+    {
         return Err(setup(
-            "Editor fixture must be a project folder inside the test project, containing acacia.toml",
+            "Editor fixture must be a project folder inside the test project, containing <name>.acaprj",
         ));
     }
     acacia_project::manifest::ProjectManifest::load(&source).map_err(setup)?;

@@ -1,4 +1,4 @@
-//! `[launch]` in `acacia.toml`: the launch values a project gives every start
+//! `[launch]` in `<project-name>.acaprj`: the launch values a project gives every start
 //! of its game, packed into each build.
 //!
 //! ```toml
@@ -57,7 +57,7 @@ pub enum LaunchTableError {
     #[error("the value of launch key `{key}` is not text: write {key:?} = \"<value>\"")]
     ValueNotText { key: String },
 
-    #[error("launch key `{key}` cannot be set in acacia.toml: {reason}")]
+    #[error("launch key `{key}` cannot be set in the project manifest: {reason}")]
     ReservedKey { key: String, reason: &'static str },
 }
 

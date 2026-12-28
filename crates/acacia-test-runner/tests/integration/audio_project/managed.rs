@@ -269,7 +269,7 @@ fn qualify(host: TestHost, runtime: TestRuntime, environment: &str) {
 // Kept out of add_to_project: this C# only compiles with acacia-timeline enabled, and the
 // shared acceptance project must keep proving audio without it.
 fn add_timeline_to_project(project: &Path) {
-    let manifest = project.join("acacia.toml");
+    let manifest = project.join("test-project.acaprj");
     let source = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,
@@ -348,7 +348,7 @@ pub(super) fn add_to_project(project: &Path) {
         include_str!("managed_processor.acaciadata"),
     )
     .unwrap();
-    let manifest = project.join("acacia.toml");
+    let manifest = project.join("test-project.acaprj");
     let source = fs::read_to_string(&manifest).unwrap();
     // Spatializer and attenuation probes exercise both placement APIs. Packaged
     // players derive their dimension features from this project's packages.

@@ -190,10 +190,10 @@ fn importable_external_input_reimports_itself_and_owners() {
 fn package_manifest_change_refreshes_gltf_extensions() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     std::fs::create_dir_all(project_dir.path().join("assets")).expect("create assets dir");
-    let manifest = project_dir.path().join("acacia.toml");
+    let manifest = project_dir.path().join("watcher-packages.acaprj");
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .expect("write initial project manifest");
     let service = fixture_project_import_service(project_dir.path());
@@ -206,7 +206,7 @@ fn package_manifest_change_refreshes_gltf_extensions() {
 
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
     )
     .expect("enable glTF package");
     let change = package_manifest_change(project_dir.path(), &mut observed)
@@ -219,7 +219,7 @@ fn package_manifest_change_refreshes_gltf_extensions() {
 
     std::fs::write(
         &manifest,
-        "[project]\nname = \"watcher-packages\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .expect("disable glTF package");
     let change = package_manifest_change(project_dir.path(), &mut observed)
@@ -480,8 +480,8 @@ fn build_handoff_is_ready_when_idle_and_after_in_flight_import_settles() {
     let project_dir = tempfile::tempdir().expect("create project temp dir");
     std::fs::create_dir_all(project_dir.path().join("assets")).expect("create assets dir");
     std::fs::write(
-        project_dir.path().join("acacia.toml"),
-        "[project]\nname = \"handoff-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project_dir.path().join("handoff-test.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .expect("write project manifest");
     let (mut session, _) = EditorSession::open_project(project_dir.path(), None).expect("open project");

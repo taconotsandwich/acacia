@@ -77,8 +77,8 @@ fn session(games: Games) -> (tempfile::TempDir, EditorSession) {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        format!("[project]\nname = \"roles\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n{PLANS}"),
+        project.path().join("roles.acaprj"),
+        format!("[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n{PLANS}"),
     )
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();

@@ -17,7 +17,7 @@ Package: none. Zone: runtime.
   builds.
 - Gives importer plugins their API in `editor::assets`, so no plugin kind but audio processors names an engine crate
   other than `acacia`. The editor is extended in C# alone, so the facade carries no editor API.
-- Uses the engine package ids as feature names, the same ids a C# game lists in `acacia.toml`.
+- Uses the engine package ids as feature names, the same ids a C# game lists in `<name>.acaprj`.
 - Builds as `no_std` with `alloc` when `std` is off.
 - Carries the hidden `__private` module the engine's macros expand through in a game: `script` (`script`), `input`
   (`acacia-input`), `net` (`acacia-networking`), `plugin` (`editor-assets`, the native importer ABI), `testing`

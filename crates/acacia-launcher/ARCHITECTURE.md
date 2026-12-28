@@ -40,7 +40,7 @@ Package: none. Zone: tooling.
 | `config` | `LauncherConfig`, `ProjectRecord`, `EditorSession`, `graphics_backend_label` |
 | `store` | `LauncherStore`, `LoadedConfig`, `SetAside`, the `Trash` trait and `SystemTrash`; the settings file names the package root only when it is not the default, so a launcher that does not know the key still reads it |
 | `instance`, `serve` | `LauncherInstancePaths`, `LauncherInstance` (`take_requests`), `StartLauncherOutcome`, `LauncherRequests`; the socket's answers: `run` runs one route as a finished job, `observe` finds the last 64 |
-| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project and package roots, scanning, creation, registration, forgetting the recent projects, reveal, package and template options; `create_package` makes the package `Packages.Create` asks for through `acacia_pkg::scaffold`, by name in the package root or in a folder it names, and never lists it; `project::checks` holds `ProjectCheck` |
+| `project` | `ProjectInfo`, `ProjectPackageInfo`, `NewProject`, `ProjectStart`, project and package roots, scanning, creation, registration, `rename_project` (closed projects only), forgetting the recent projects, reveal, package and template options; `create_package` makes the package `Packages.Create` asks for through `acacia_pkg::scaffold`, by name in the package root or in a folder it names, and never lists it; `project::checks` holds `ProjectCheck` |
 | `routes` | `dispatch`: the handler of each Launcher route, its arguments, the values it answers (`project_value`, `started_editor_value`) and the error kind of each `LauncherError`; `start_editor` for a host that follows the start itself |
 | `sessions` | `delete_project`, `unregister_project`, `editor_running` |
 | `launch` | `launch_plan`, `launch_project`, `Launch`, `EditorLaunch`, the editor package manifest check, `resolve_editor_executable`, `current_program`; `launch::progress` holds `OpeningProgress` and `OpeningOutcome`, `launch::watch` follows a start (`follow_start`) and the editor after it (`wait_exit`), `launch::headless` spawns the headless host (`HeadlessOptions`), `launch::start` holds `StartingEditor`, either kind until it is ready, and `StartedEditor` |
@@ -56,7 +56,7 @@ Package: none. Zone: tooling.
 - `NewProject`: a project to create: folder, name, what it starts from
   (`ProjectStart`), whether it may replace a folder and gets a git repository.
 - `LauncherController`: the selected project, the project list, the
-  wizard, the starts it follows and the open, remove, reveal and stop
+  wizard, the starts it follows and the open, rename, remove, reveal and stop
   actions a UI calls. `take_news` hands over each start that ended and
   each editor that closed (`EditorNews`).
 - `EditorLaunch`: a spawned editor, its `StartupFiles`, and the point in
@@ -116,7 +116,7 @@ weighs each step by how long it took in the project's `last.json`.
 8. Launchers, editors, `acacia new` and route hosts all write these files, so
    each change reads them again (`reload`) right before it is made and saved.
 9. The list holds a folder once, however a path to it is spelled. A path to a
-   project's `acacia.toml` names its folder, except when creating.
+   project's `<name>.acaprj` file names its folder, except when creating.
 10. Creating never replaces a folder unless asked (`NewProject::force`, which
     only `acacia new --force` sets), and never one an editor has open.
 11. `Acacia.Launcher.Editor.Start` ends when the editor is ready: `dispatch`

@@ -195,7 +195,7 @@ fn a_headless_session_refuses_by_name_a_package_its_host_does_not_link() {
 fn a_headless_game_sees_the_window_its_project_asks_for() {
     let project_enabling = |packages: &[&str]| {
         let project = tempfile::tempdir().unwrap();
-        write_test_manifest(project.path(), packages, "[project]\nname = \"harbour\"\n");
+        write_test_manifest(project.path(), packages, "[project]\n");
         write_test_setting(
             project.path(),
             "settings/player/player.acaciadata",

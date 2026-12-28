@@ -46,7 +46,7 @@ fn text_key() -> String {
 
 fn write_manifest(project: &Path, packages: &str) {
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         format!("[engine.packages]\nenabled = [{packages}]\n"),
     )
     .unwrap();
@@ -204,7 +204,7 @@ fn a_manifest_that_enables_the_same_packages_keeps_the_answer() {
     assert!(answer.component(&id(2), &text_key()).is_some());
 
     for manifest in ["[engine.packages]\nenabled = [ ]\n", "not a manifest"] {
-        std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+        std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
         view.reread_packages(project.path());
         assert!(
             Arc::ptr_eq(&answer, &view.project(&state, RuntimeRole::Client).unwrap()),

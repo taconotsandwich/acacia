@@ -218,8 +218,12 @@ pub(super) fn sample_path(root: &Path, sample: &str) -> Result<PathBuf, String> 
         return Err(format!("invalid benchmark sample ID {sample:?}"));
     }
     let source = root.join("samples").join(sample);
-    if !source.join("acacia.toml").is_file() {
-        return Err(format!("sample {sample} has no acacia.toml in {}", source.display()));
+    let manifest_name = format!("{sample}.acaprj");
+    if !source.join(&manifest_name).is_file() {
+        return Err(format!(
+            "sample {sample} has no {manifest_name} in {}",
+            source.display()
+        ));
     }
     Ok(source)
 }

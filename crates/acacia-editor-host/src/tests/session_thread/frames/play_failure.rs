@@ -8,8 +8,8 @@ fn startup_failure_keeps_the_editor_session_alive_in_edit_with_one_error() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"startup-failure\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        temp.path().join("startup-failure.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let child = temp.path().join("failing-play-child");
@@ -72,8 +72,8 @@ fn a_plan_play_refuses_shows_its_reason_in_the_console_once() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"refused-plan\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+        temp.path().join("refused-plan.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
          [[plans.page.instance]]\nname = \"page\"\ntarget = \"web\"\n",
     )
     .unwrap();

@@ -64,9 +64,9 @@ pub(super) fn project_with(
 /// Write the project's manifest with `plans`.
 pub(super) fn write_manifest(project: &std::path::Path, plans: &str) {
     let manifest = format!(
-        "[project]\nname = \"transport\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n{plans}"
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n{plans}"
     );
-    std::fs::write(project.join("acacia.toml"), manifest).unwrap();
+    std::fs::write(project.join("test-project.acaprj"), manifest).unwrap();
 }
 
 /// Press play and wait out the build check until play mode runs.

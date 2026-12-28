@@ -44,10 +44,9 @@ fixed = [1, 2, 3, 4]
 fn pack_world_for_capabilities(project_dir: &Path, world: &str, profile: BuildProfile) -> PackedNodeCapabilities {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("capabilities.acaprj"),
         r#"
 [project]
-name = "capabilities"
 [engine]
 version = "0.1.0"
 

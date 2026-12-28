@@ -129,7 +129,7 @@ mod rust_inert {
         for dir in [project.join("assets"), project.join("imports")] {
             fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("remove {}: {e}", dir.display()));
         }
-        let manifest_path = project.join("acacia.toml");
+        let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
         let text =
             fs::read_to_string(&manifest_path).unwrap_or_else(|e| panic!("read {}: {e}", manifest_path.display()));
         let mut table: toml::Table = text
@@ -140,7 +140,7 @@ mod rust_inert {
             "expected [build] table in {}",
             manifest_path.display()
         );
-        let serialized = toml::to_string_pretty(&table).expect("serialize acacia.toml");
+        let serialized = toml::to_string_pretty(&table).expect("serialize <name>.acaprj");
         fs::write(&manifest_path, serialized).unwrap_or_else(|e| panic!("write {}: {e}", manifest_path.display()));
     }
 

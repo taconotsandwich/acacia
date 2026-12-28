@@ -1,5 +1,5 @@
 //! OS filesystem watch for project files outside the asset import catalog:
-//! `acacia.toml`, player settings, the lighting bake profile, script and native
+//! `<name>.acaprj`, player settings, the lighting bake profile, script and native
 //! plugin sources, and the launcher's recent-projects file.
 
 use std::collections::{BTreeMap, BTreeSet};
@@ -288,7 +288,10 @@ impl ProjectFilesWatcher {
         }
         let has_project = !raw_project.as_os_str().is_empty();
         self.project = has_project.then(|| normalize_watch_path(&raw_project));
-        self.manifest_file = has_project.then(|| normalize_watch_path(&raw_project.join("acacia.toml")));
+        self.manifest_file = has_project
+            .then(|| acacia_project::manifest::find_project_manifest(&raw_project).ok())
+            .flatten()
+            .map(|path| normalize_watch_path(&path));
         self.ignore_file = has_project.then(|| normalize_watch_path(&raw_project.join(ACACIA_IGNORE_FILE)));
         self.settings_dir = has_project.then(|| normalize_watch_path(&raw_project.join("settings")));
         self.assets_dir = has_project.then(|| normalize_watch_path(&raw_project.join("assets")));
@@ -506,7 +509,7 @@ impl ProjectFilesWatcher {
         }
         self.classify_script_roots(project, norm, script_refresh, dirty);
         if let Ok(rel) = norm.strip_prefix(project) {
-            if rel == Path::new("acacia.toml") {
+            if rel.components().count() == 1 && acacia_project::manifest::is_project_manifest_path(norm) {
                 dirty.manifest = true;
                 dirty.scripts = true;
                 dirty.resync = true;

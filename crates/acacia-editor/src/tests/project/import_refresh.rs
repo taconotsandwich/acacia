@@ -6,7 +6,7 @@ fn opening_refreshes_an_old_ui_importer_without_changing_authored_source() {
     let project = temp.path().join("old-ui-import");
     std::fs::create_dir_all(project.join("assets/ui")).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("old-ui-import.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();
@@ -65,8 +65,8 @@ fn asset_registry_scan_skips_files_matched_by_acaciaignore() {
     std::fs::create_dir_all(project.join("assets/scripts/csharp")).unwrap();
     std::fs::create_dir_all(project.join("assets/scratch")).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"ignore-scan\"\n[engine.packages]\nenabled = []\n",
+        project.join("ignore-scan.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     std::fs::write(project.join(".acaciaignore"), "assets/scratch/\n").unwrap();
@@ -114,8 +114,8 @@ fn ignore_and_wildcard_preserve_ids_subassets_and_labels_across_reopen() {
     let project = temp.path().join("ignore-preserve-ids");
     std::fs::create_dir_all(project.join("assets")).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"ignore-preserve\"\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
+        project.join("ignore-preserve.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .unwrap();
     image::RgbaImage::from_pixel(2, 2, image::Rgba([255, 0, 0, 255]))

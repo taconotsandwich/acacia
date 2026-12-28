@@ -26,6 +26,10 @@ use checks::ProjectCheck;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectInfo {
     pub name: String,
+    /// Save-data key (`[project].save_name`, or `name` when absent) when the
+    /// manifest loads; `None` when the folder is missing or the manifest fails
+    /// to parse.
+    pub save_name: Option<String>,
     pub path: PathBuf,
     pub valid: bool,
     pub external: bool,
@@ -36,7 +40,7 @@ pub struct ProjectInfo {
     /// to Trash.
     pub missing: bool,
     pub status: String,
-    /// The engine version `acacia.toml` names, when it loads.
+    /// The engine version `<name>.acaprj` names, when it loads.
     pub engine_version: Option<String>,
     /// What the inspector reports about the project; a check that blocks
     /// opening it also leaves `valid` false.
@@ -125,7 +129,7 @@ pub fn scan_projects_with_editor_manifest(
     if let Ok(entries) = fs::read_dir(&config.project_root) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if !excluded.contains(path.as_path()) && path.is_dir() && path.join("acacia.toml").exists() {
+            if !excluded.contains(path.as_path()) && path.is_dir() && has_project_manifest_or_legacy(&path) {
                 paths.entry(path).or_insert(None);
             }
         }
@@ -157,6 +161,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 .and_then(|name| name.to_str())
                 .unwrap_or("Missing Project")
                 .to_string(),
+            save_name: None,
             path,
             valid: false,
             external,
@@ -173,11 +178,13 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
 
     match ProjectManifest::load(&path) {
         Ok(manifest) => {
+            let save_name = Some(manifest.project.effective_save_name().to_owned());
             let resolved = match manifest.resolve_engine_packages() {
                 Ok(resolved) => resolved,
                 Err(err) => {
                     return ProjectInfo {
                         name: manifest.project.name,
+                        save_name,
                         path,
                         valid: false,
                         external,
@@ -203,6 +210,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             );
             ProjectInfo {
                 name: manifest.project.name,
+                save_name,
                 path,
                 valid: true,
                 external,
@@ -222,6 +230,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 .and_then(|name| name.to_str())
                 .unwrap_or("Invalid Project")
                 .to_string(),
+            save_name: None,
             path,
             valid: false,
             external,
@@ -338,6 +347,24 @@ pub fn register_project(
     })
 }
 
+/// Rename a closed project by renaming its `<name>.acaprj` manifest without
+/// renaming its directory. Refuses if an editor currently has the project open.
+pub fn rename_project(
+    store: &LauncherStore,
+    config: &mut LauncherConfig,
+    path: impl AsRef<Path>,
+    new_name: &str,
+) -> Result<acacia_project::manifest::ProjectRenameResult, LauncherError> {
+    validate_project_name(new_name)?;
+    store.reload(config)?;
+    let listed = listed_path(config, project_folder(path.as_ref())?);
+    if !listed.exists() {
+        return Err(LauncherError::ProjectNotFound(listed.display().to_string()));
+    }
+    ensure_closed(config, &listed)?;
+    Ok(acacia_project::manifest::rename_project(&listed, new_name)?)
+}
+
 fn list_project(
     store: &LauncherStore,
     config: &mut LauncherConfig,
@@ -374,7 +401,16 @@ pub fn clear_recent_projects(store: &LauncherStore, config: &mut LauncherConfig)
     store.save_config(config)
 }
 
-/// The folder of the project at `path`, which may name its `acacia.toml`.
+fn has_project_manifest_or_legacy(path: &Path) -> bool {
+    matches!(
+        acacia_project::manifest::find_project_manifest(path),
+        Ok(_)
+            | Err(acacia_project::manifest::ManifestError::MultipleManifests { .. }
+                | acacia_project::manifest::ManifestError::LegacyManifestFound { .. })
+    )
+}
+
+/// The folder of the project at `path`, which may name its `<name>.acaprj` manifest.
 pub(crate) fn project_folder(path: &Path) -> Result<PathBuf, LauncherError> {
     let folder =
         normalize_project_dir_input(path).map_err(|_| LauncherError::InvalidProjectPath(path.display().to_string()))?;

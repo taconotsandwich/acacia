@@ -4,9 +4,8 @@ fn run_build_scripts_rejects_rust_only_project_before_scaffolding() {
     let project_dir = temp.path().join("rust-only-project");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("rust-only-project.acaprj"),
         r#"[project]
-name = "rust-only-project"
 version = "0.1.0"
 
 [engine]

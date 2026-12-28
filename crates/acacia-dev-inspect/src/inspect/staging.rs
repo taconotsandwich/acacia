@@ -39,7 +39,8 @@ fn write_software_adapter_policy(
     if manifest.graphics.software_adapter == software_adapter_policy {
         return Ok(());
     }
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(project)
+        .map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     let text = fs::read_to_string(&manifest_path).map_err(|err| format!("stage canonical sample {id}: {err}"))?;
     let mut document = text
         .parse::<toml_edit::DocumentMut>()

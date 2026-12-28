@@ -430,7 +430,7 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
     // `/var/...` temp paths that are symlinks into `/private/var/...`.
     let project = std::fs::canonicalize(project_dir.path()).expect("canonicalize project root");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         project_manifest("imported-fbx-render-test", packages),
     )
     .expect("write project manifest");

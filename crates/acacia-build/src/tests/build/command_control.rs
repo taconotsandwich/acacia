@@ -12,8 +12,8 @@ use std::{
 fn context() -> (tempfile::TempDir, BuildContext) {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[project]\nname = \"command-control\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        directory.path().join("command-control.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let context = BuildContext::new(

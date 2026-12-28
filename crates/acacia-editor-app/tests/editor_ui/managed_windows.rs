@@ -55,8 +55,8 @@ fn palette_editor(backend: Backend) -> ([tempfile::TempDir; 2], App, SessionThre
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"palette\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        project.path().join("palette.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();
     std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();
@@ -538,8 +538,8 @@ fn managed_window_remounted_document_and_element_throw_on_same_canvas_swap() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"remount\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+        project.path().join("remount.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();

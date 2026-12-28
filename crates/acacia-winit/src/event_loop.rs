@@ -20,6 +20,8 @@ mod lifecycle;
 mod menu;
 mod monitor;
 mod monitors;
+#[cfg(target_os = "macos")]
+mod open_files;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
@@ -92,6 +94,8 @@ enum AcaciaEvent {
     Menu(muda::MenuEvent),
     #[cfg(target_os = "macos")]
     ContextMenuClosed(AcaciaWindowId, acacia_window::WindowContextMenuId),
+    #[cfg(target_os = "macos")]
+    OpenFiles(Vec<std::path::PathBuf>),
     #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     Clipboard(AcaciaWindowId, WindowClipboardResult),
     #[cfg(not(target_arch = "wasm32"))]

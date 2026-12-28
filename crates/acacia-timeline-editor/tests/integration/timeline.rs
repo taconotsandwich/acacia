@@ -10,7 +10,7 @@ pub(super) fn project_fixture() -> (tempfile::TempDir, App, SessionThread, acaci
     let source_root = root.clone();
     let thread = SessionThread::spawn(move || {
         EditorSession::create_project(&root, None).unwrap();
-        let manifest_path = root.join("acacia.toml");
+        let manifest_path = root.join("timeline.acaprj");
         let mut manifest = std::fs::read_to_string(&manifest_path)
             .unwrap()
             .parse::<toml_edit::DocumentMut>()

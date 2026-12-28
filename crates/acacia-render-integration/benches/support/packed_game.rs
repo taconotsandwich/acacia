@@ -112,6 +112,7 @@ fn manifest(packages: &[&str], startup_world: Option<&str>) -> Vec<u8> {
     binary_manifest::encode(&RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: "Packed game".to_owned(),
+        save_name: "packed-game".to_owned(),
         startup_world: None,
         startup_node_bin: startup_world.map(str::to_owned),
         engine_packages: packages.iter().map(|package| (*package).to_owned()).collect(),

@@ -69,7 +69,7 @@ time = 0.4
 
     std::fs::remove_file(&asset_path).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join(format!("{}.acaprj", project_dir.file_name().unwrap().to_str().unwrap())),
         "[engine.packages]\nenabled = [\"acacia-animation2d\"]\n",
     )
     .unwrap();

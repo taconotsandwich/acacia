@@ -8,7 +8,10 @@ use std::path::PathBuf;
 use acacia_engine_packages::resolve_engine_packages;
 use acacia_project::manifest::{ProjectManifest, engine_packages_manifest_bytes, engine_packages_value};
 
-use crate::host::{route_args::list_string_arg, values::object};
+use crate::host::{
+    route_args::{list_string_arg, string_arg},
+    values::object,
+};
 
 pub(in crate::host) fn dispatch(
     host: &mut EditorSession,
@@ -18,6 +21,7 @@ pub(in crate::host) fn dispatch(
     match route {
         PackagesRoute::PackagesEnginePackagesGetPackages => host.get_engine_packages_route(),
         PackagesRoute::PackagesEnginePackagesSetEnabled => host.set_engine_packages_route(request),
+        PackagesRoute::ProjectRename => host.rename_project_route(request),
     }
 }
 
@@ -36,7 +40,7 @@ impl EditorSession {
         }
     }
 
-    fn recover_package_refresh_route_state(&mut self, project_root: &std::path::Path) -> Result<(), String> {
+    pub(crate) fn recover_package_refresh_route_state(&mut self, project_root: &std::path::Path) -> Result<(), String> {
         self.retry_pending_package_refresh_recovery()?;
         let reload_pending = self.package_refresh_recovery_pending();
         self.clear_package_refresh_recovery_error();
@@ -281,5 +285,31 @@ impl EditorSession {
             response.push(("cleanupWarning", warning.into()));
         }
         EditorHostResponse::success(Some(object(response)))
+    }
+
+    fn rename_project_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let new_name = match string_arg(request, "name") {
+            Ok(name) => name,
+            Err(response) => return response,
+        };
+        let result = match self.rename_open_project(&new_name) {
+            Ok(result) => result,
+            Err(crate::session::RenameOpenProjectError::InvalidName(message)) => {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
+            }
+            Err(crate::session::RenameOpenProjectError::State(message)) => {
+                return EditorHostResponse::error(EditorHostErrorKind::State, message);
+            }
+        };
+        EditorHostResponse::success(Some(object([
+            ("oldName", EditorHostValue::String(result.old_name)),
+            ("newName", EditorHostValue::String(result.new_name)),
+            (
+                "manifestPath",
+                EditorHostValue::String(result.new_manifest.display().to_string()),
+            ),
+            ("saveName", EditorHostValue::String(result.save_name)),
+            ("saveNameWritten", EditorHostValue::Bool(result.save_name_written)),
+        ])))
     }
 }

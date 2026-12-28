@@ -226,7 +226,7 @@ fn open_project(
 /// Say once, on the console, which of this project's assets cannot be imported.
 ///
 /// A registry entry may bind an importer that no package enabled in
-/// `acacia.toml` provides. The open tolerates that rather than refusing the
+/// the project manifest provides. The open tolerates that rather than refusing the
 /// project -- `acacia new` copies a sample tree verbatim, so a template can
 /// hand the user such an asset before they have chosen a single package -- and
 /// this line is then the only place the omission is visible: the asset is in
@@ -256,12 +256,12 @@ fn report_unimportable_assets(state: &mut EditorState, import_service: &ProjectI
     let message = if skipped.len() == 1 {
         format!(
             "1 asset cannot be imported because its importer package is not enabled in \
-             acacia.toml: {named}"
+             the project manifest: {named}"
         )
     } else {
         format!(
             "{} assets cannot be imported because their importer packages are not enabled in \
-             acacia.toml: {named}{}",
+             the project manifest: {named}{}",
             skipped.len(),
             if skipped.len() > NAMED { ", ..." } else { "" }
         )
@@ -317,7 +317,7 @@ pub(super) fn normalize_project_dir(path: &Path) -> Result<PathBuf, EditorProjec
         return Err(EditorProjectError::EmptyPath);
     }
 
-    let project_dir = if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+    let project_dir = if acacia_project::manifest::is_project_manifest_path(path) {
         path.parent()
             .ok_or_else(|| EditorProjectError::InvalidPath(path.display().to_string()))?
             .to_path_buf()
@@ -349,7 +349,7 @@ fn project_dir_from_create_path(path: &Path) -> Result<PathBuf, EditorProjectErr
         return Err(EditorProjectError::EmptyPath);
     }
 
-    if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+    if acacia_project::manifest::is_project_manifest_path(path) {
         return Err(EditorProjectError::InvalidPath(path.display().to_string()));
     }
 

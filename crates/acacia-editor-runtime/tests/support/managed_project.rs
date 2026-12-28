@@ -1,7 +1,7 @@
 use std::path::Path;
 
 pub fn enable_csharp_scripting(project_dir: &Path) {
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = project_dir.join("test-project.acaprj");
     let contents = std::fs::read_to_string(&manifest_path).expect("read managed test manifest");
     let mut manifest =
         toml::from_str::<toml::Value>(&contents).expect("parse managed test manifest");

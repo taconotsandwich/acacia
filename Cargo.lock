@@ -3080,6 +3080,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-core",
  "acacia-gpu",
+ "acacia-project",
  "acacia-rhi",
  "toml",
 ]
@@ -3557,6 +3558,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-launcher",
  "acacia-launcher-ui",
+ "acacia-project",
  "acacia-runtime",
  "acacia-ui-mount",
  "acacia-window",

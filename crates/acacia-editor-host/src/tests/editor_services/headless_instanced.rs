@@ -126,9 +126,9 @@ fn write_instanced_project(root: &Path, packages: &str, source_id: AssetId, frag
     std::fs::create_dir_all(root.join("assets/worlds")).unwrap();
     std::fs::create_dir_all(root.join("assets/models")).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("headless-instanced.acaprj"),
         format!(
-            "[project]\nname = \"headless-instanced\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{packages}]\n\
              [build]\nstartup_world = \"assets/worlds/main.acacia\"\n"
         ),

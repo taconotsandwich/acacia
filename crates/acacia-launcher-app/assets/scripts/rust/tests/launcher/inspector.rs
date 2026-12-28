@@ -55,9 +55,9 @@ fn write_project(fixture: &mut Fixture, name: &str, version: &str, packages: &[&
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        path.join("acacia.toml"),
+        path.join(format!("{name}.acaprj")),
         format!(
-            "[project]\nname = \"{name}\"\nversion = \"0.1.0\"\n\n[engine]\nversion = \
+            "[project]\nversion = \"0.1.0\"\n\n[engine]\nversion = \
              \"{version}\"\n\n[engine.packages]\nenabled = [{enabled}]\n"
         ),
     )
@@ -130,7 +130,7 @@ fn the_inspector_lists_the_selected_projects_checks() {
 fn a_blocking_check_turns_open_off_and_says_why() {
     let mut fixture = Fixture::new();
     let path = write_project(&mut fixture, "broken", acacia_engine_identity::ENGINE_VERSION, &[]);
-    std::fs::write(path.join("acacia.toml"), "[project\n").unwrap();
+    std::fs::write(path.join("broken.acaprj"), "[project\n").unwrap();
     fixture.refocus();
     select(&mut fixture, &path);
     let project = fixture.state().controller.selection().unwrap().clone();

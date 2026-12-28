@@ -16,7 +16,7 @@ fn config(root: &Path) -> LauncherConfig {
     }
 }
 
-/// Write a project named `name` under `root` whose `acacia.toml` names
+/// Write a project named `name` under `root` whose `<name>.acaprj` names
 /// engine `version` and enables `packages`.
 fn write_project(root: &Path, name: &str, version: &str, packages: &[&str]) -> PathBuf {
     let path = root.join(name);
@@ -27,9 +27,9 @@ fn write_project(root: &Path, name: &str, version: &str, packages: &[&str]) -> P
         .collect::<Vec<_>>()
         .join(", ");
     fs::write(
-        path.join("acacia.toml"),
+        path.join("test-project.acaprj"),
         format!(
-            "[project]\nname = \"{name}\"\nversion = \"0.1.0\"\n\n[engine]\nversion = \
+            "[project]\nversion = \"0.1.0\"\n\n[engine]\nversion = \
              \"{version}\"\n\n[engine.packages]\nenabled = [{enabled}]\n"
         ),
     )
@@ -86,7 +86,7 @@ fn a_manifest_that_does_not_load_fails_the_manifest_check() {
     let root = tempfile::tempdir().unwrap();
     let broken = root.path().join("broken");
     fs::create_dir_all(&broken).unwrap();
-    fs::write(broken.join("acacia.toml"), "[invalid").unwrap();
+    fs::write(broken.join("test-project.acaprj"), "[invalid").unwrap();
     let empty = root.path().join("empty");
     fs::create_dir_all(&empty).unwrap();
     for path in [broken, empty] {

@@ -15,8 +15,8 @@ use crate::{routes::RouteReply, tests::read_back};
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'built'\n[engine.packages]\nenabled = []\n",
+        project.path().join("built.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     project
@@ -114,7 +114,7 @@ fn a_failed_build_reports_what_it_was_and_why_it_failed() {
 fn a_build_of_a_profile_builds_what_its_id_or_its_parts_name() {
     let project = project();
     // A manifest without engine packages ends the build before it runs a tool.
-    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = 'built'\n").unwrap();
+    std::fs::write(project.path().join("built.acaprj"), "[project]\n").unwrap();
     let profile = BuildProfile::platform(
         BuildTarget::Web,
         BuildConfiguration::Release,

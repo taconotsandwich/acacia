@@ -7,7 +7,7 @@ use std::fs::File;
 mod recovery_boundaries;
 
 fn write_manifest(project: &Path, contents: &[u8]) {
-    std::fs::write(project.join("acacia.toml"), contents).expect("write manifest");
+    std::fs::write(project.join("test-project.acaprj"), contents).expect("write manifest");
 }
 
 fn commit_generation(project: &Path, source: &str) -> Sha256Digest {
@@ -120,8 +120,8 @@ fn assert_writer_lease_is_released(probe: File) {
 #[test]
 fn pending_refresh_recovery_restores_manifest_and_original_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -138,7 +138,7 @@ fn pending_refresh_recovery_restores_manifest_and_original_head() {
     recover_interrupted_package_refresh(project.path()).expect("recover pending refresh");
 
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
     assert_eq!(
@@ -153,8 +153,8 @@ fn pending_refresh_recovery_restores_manifest_and_original_head() {
 #[test]
 fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -175,7 +175,7 @@ fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
     recover_interrupted_package_refresh(project.path()).expect("recover committed refresh");
 
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
     assert_eq!(
@@ -190,8 +190,8 @@ fn committed_refresh_recovery_keeps_candidate_manifest_and_head() {
 #[test]
 fn commit_marker_failure_rolls_back_both_persistent_heads() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -205,7 +205,7 @@ fn commit_marker_failure_rolls_back_both_persistent_heads() {
 
     assert_eq!(message, "commit marker failed");
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
     assert_eq!(
@@ -219,8 +219,8 @@ fn commit_marker_failure_rolls_back_both_persistent_heads() {
 #[test]
 fn failed_rollback_retains_both_leases_until_retry_completes() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -242,7 +242,7 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
         Some(&original_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
 
@@ -259,7 +259,7 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
         Some(&original_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
     assert!(!journal_directory(project.path()).exists());
@@ -268,8 +268,8 @@ fn failed_rollback_retains_both_leases_until_retry_completes() {
 #[test]
 fn failed_committed_retirement_blocks_writers_until_retry() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -300,7 +300,7 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
         Some(&candidate_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
     assert!(!journal_directory(project.path()).exists());
@@ -309,8 +309,8 @@ fn failed_committed_retirement_blocks_writers_until_retry() {
 #[test]
 fn recovery_fault_retains_journal_and_a_later_retry_completes() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -323,13 +323,13 @@ fn recovery_fault_retains_journal_and_a_later_retry_completes() {
     assert!(recover_interrupted_with_fault(project.path(), RecoveryFault::RestoreHead).is_err());
     assert!(journal_directory(project.path()).is_dir());
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
 
     recover_interrupted_package_refresh(project.path()).expect("retry recovery");
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
     assert_eq!(
@@ -343,9 +343,9 @@ fn recovery_fault_retains_journal_and_a_later_retry_completes() {
 #[test]
 fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
-    let external_manifest = b"[project]\nname = \"external\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
+    let external_manifest = b"[project]\nversion = \"0.3.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -357,7 +357,7 @@ fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
 
     assert!(error.contains("edited outside"));
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("external manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("external manifest"),
         external_manifest
     );
     assert!(journal_directory(project.path()).is_dir());
@@ -366,8 +366,8 @@ fn pending_recovery_refuses_to_overwrite_an_external_manifest_edit() {
 #[test]
 fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -393,7 +393,7 @@ fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
 
     recover_interrupted_package_refresh(project.path()).expect("retry recovery");
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
 }
@@ -401,8 +401,8 @@ fn manifest_restore_fault_leaves_recovery_retriable_after_head_restore() {
 #[test]
 fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
@@ -420,7 +420,7 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
         recover_interrupted_package_refresh(project.path()).expect_err("live refresh must not be recovered");
     assert!(recovery_error.contains("active project fence"));
     let second_error =
-        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"second\"\n".to_vec()))
+        PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nversion = \"0.4.0\"\n".to_vec()))
             .err()
             .expect("second refresh must not start");
     assert!(second_error.contains("active project fence"));
@@ -429,7 +429,7 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
     drop(writer_lease);
     recover_interrupted_package_refresh(project.path()).expect("recover after lease release");
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("restored manifest"),
         original_manifest
     );
 }
@@ -437,8 +437,8 @@ fn live_project_fence_blocks_recovery_and_a_second_refresh() {
 #[test]
 fn transform_and_journal_use_the_same_manifest_snapshot() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"snapshot\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
 
     let refresh = PackageManifestRefresh::begin(project.path(), |snapshot| {
@@ -461,8 +461,8 @@ fn transform_and_journal_use_the_same_manifest_snapshot() {
 #[test]
 fn pending_recovery_refuses_to_rewind_a_later_import_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -478,7 +478,7 @@ fn pending_recovery_refuses_to_rewind_a_later_import_head() {
     assert!(error.contains("changed outside the pending package refresh"));
     assert_pending_store_head(project.path(), &later_head);
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
     assert!(journal_directory(project.path()).is_dir());
@@ -487,8 +487,8 @@ fn pending_recovery_refuses_to_rewind_a_later_import_head() {
 #[test]
 fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -508,7 +508,7 @@ fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
     assert!(error.contains("changed after a committed package refresh"));
     assert_pending_store_head(project.path(), &later_head);
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
     assert!(journal_directory(project.path()).is_dir());
@@ -517,8 +517,8 @@ fn committed_recovery_fails_closed_on_an_unproven_later_import_head() {
 #[test]
 fn malformed_commit_marker_fails_closed() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     let refresh = begin_refresh(project.path(), candidate_manifest);
     refresh.publish_candidate().expect("publish candidate");
@@ -529,7 +529,7 @@ fn malformed_commit_marker_fails_closed() {
 
     assert!(error.contains("commit marker is malformed"));
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
     assert!(journal_directory(project.path()).is_dir());
@@ -538,8 +538,8 @@ fn malformed_commit_marker_fails_closed() {
 #[test]
 fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -564,7 +564,64 @@ fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
         Some(&candidate_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
+}
+
+#[test]
+fn pending_journal_refuses_project_rename_and_survives_manual_manifest_rename() {
+    let project = tempfile::tempdir().expect("project");
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n\n[engine.packages]\nenabled = []\n";
+    write_manifest(project.path(), original_manifest);
+    let original_head = commit_generation(project.path(), "assets/original.bin");
+    let refresh = begin_refresh(project.path(), candidate_manifest);
+    refresh.publish_candidate().expect("publish candidate");
+    let (_candidate_head, import_lease) =
+        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    drop(import_lease);
+    drop(refresh);
+
+    // 1. CLI / launcher rename refuses while the real pending journal exists.
+    let err = acacia_project::manifest::rename_project(project.path(), "renamed-game")
+        .expect_err("rename must refuse while package refresh journal is pending");
+    assert!(
+        matches!(
+            err,
+            acacia_project::manifest::ManifestError::PendingPackageRefresh { .. }
+        ),
+        "expected PendingPackageRefresh, got {err:?}"
+    );
+    assert!(err.to_string().contains("open the project in the editor once"), "{err}");
+
+    // 2. Renaming the manifest file by hand while the journal is pending does
+    // not break recovery because recovery discovers the manifest via find_project_manifest.
+    std::fs::rename(
+        project.path().join("test-project.acaprj"),
+        project.path().join("hand-renamed.acaprj"),
+    )
+    .expect("manual manifest rename");
+
+    let outcome = recover_interrupted_package_refresh(project.path()).expect("recover after manual rename");
+    assert_eq!(outcome, PackageRefreshRecoveryOutcome::RolledBack);
+    assert_eq!(
+        std::fs::read(project.path().join("hand-renamed.acaprj")).expect("restored manifest"),
+        original_manifest
+    );
+    assert_eq!(
+        ProjectImportStore::open(project.path())
+            .expect("recovered store")
+            .generation_sha256(),
+        Some(&original_head)
+    );
+    assert!(!journal_directory(project.path()).exists());
+
+    // 3. Once recovered, renaming the project succeeds cleanly.
+    let renamed =
+        acacia_project::manifest::rename_project(project.path(), "final-name").expect("rename after recovery");
+    assert_eq!(renamed.old_name, "hand-renamed");
+    assert_eq!(renamed.new_name, "final-name");
+    assert_eq!(renamed.save_name, "hand-renamed");
+    assert!(project.path().join("final-name.acaprj").is_file());
 }

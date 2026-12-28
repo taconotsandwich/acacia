@@ -1,8 +1,8 @@
 fn write_action_cache_manifest(project_root: &Path, action_cache: &str) {
     std::fs::write(
-        project_root.join("acacia.toml"),
+        project_root.join("action-cache-test.acaprj"),
         format!(
-            "[project]\nname = \"action-cache-test\"\n\n\
+            "[project]\n\n\
              [engine]\nversion = \"acacia-test-engine\"\n\n\
              [engine.packages]\nenabled = []\n\n\
              {action_cache}"

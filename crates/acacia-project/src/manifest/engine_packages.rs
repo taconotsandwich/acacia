@@ -13,7 +13,8 @@ pub fn engine_packages_manifest_bytes(
     manifest_bytes: &[u8],
     requested: &[String],
 ) -> Result<Vec<u8>, String> {
-    let manifest_path = project_root.join("acacia.toml");
+    let manifest_path =
+        super::find_project_manifest(project_root).unwrap_or_else(|_| project_root.join("project.acaprj"));
     let text = std::str::from_utf8(manifest_bytes)
         .map_err(|err| format!("failed to decode {}: {err}", manifest_path.display()))?;
     let mut document = text

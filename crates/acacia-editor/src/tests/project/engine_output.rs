@@ -56,7 +56,7 @@ fn a_non_cancel_process_lock_failure_maps_to_dotnet_unavailable() {
 #[test]
 fn the_editor_engine_build_writes_where_every_build_of_those_settings_does() {
     let manifest = ProjectManifest::from_toml(
-        "[project]\nname = \"editor-engine\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();

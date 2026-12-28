@@ -21,8 +21,8 @@ pub(crate) use recovery::{PackageRefreshRecoveryOutcome, recover_interrupted_pac
 const JOURNAL_DIRECTORY_NAME: &str = "package-refresh";
 const STAGING_DIRECTORY_NAME: &str = "package-refresh.staging";
 const RETIRED_PREFIX: &str = "package-refresh.retired.";
-const ORIGINAL_MANIFEST_FILE: &str = "original-acacia.toml";
-const CANDIDATE_MANIFEST_FILE: &str = "candidate-acacia.toml";
+const ORIGINAL_MANIFEST_FILE: &str = "original-manifest.acaprj";
+const CANDIDATE_MANIFEST_FILE: &str = "candidate-manifest.acaprj";
 const ORIGINAL_HEAD_FILE: &str = "original-head";
 const CANDIDATE_HEAD_FILE: &str = "candidate-head";
 const COMMITTED_FILE: &str = "COMMITTED";
@@ -43,7 +43,7 @@ fn staging_directory(project_root: &Path) -> PathBuf {
 }
 
 pub(crate) struct PackageManifestRefresh {
-    project_root: PathBuf,
+    manifest_path: PathBuf,
     journal_root: PathBuf,
     original_manifest: Vec<u8>,
     candidate_manifest: Vec<u8>,
@@ -75,7 +75,8 @@ impl PackageManifestRefresh {
         let journal_root = journal_directory(&project_root);
         let staging_root = staging_directory(&project_root);
         let prepared = (|| {
-            let manifest_path = project_root.join("acacia.toml");
+            let manifest_path = acacia_project::manifest::find_project_manifest(&project_root)
+                .map_err(|error| format!("locate current project manifest: {error}"))?;
             let original_manifest = read_file(&manifest_path, "read current project manifest")?;
             let candidate_manifest = transform(&original_manifest)?;
             let original_head = write_fence
@@ -87,9 +88,9 @@ impl PackageManifestRefresh {
                 remove_incomplete_directory(&staging_root, "remove incomplete package refresh journal")?;
             }
             ensure_package_cache_root(&project_root)?;
-            Ok::<_, String>((original_manifest, candidate_manifest, original_head))
+            Ok::<_, String>((manifest_path, original_manifest, candidate_manifest, original_head))
         })();
-        let (original_manifest, candidate_manifest, original_head) = match prepared {
+        let (manifest_path, original_manifest, candidate_manifest, original_head) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
                 return Err(clear_pre_wal_failure(
@@ -144,7 +145,7 @@ impl PackageManifestRefresh {
             ));
         }
         Ok(Self {
-            project_root,
+            manifest_path,
             journal_root,
             original_manifest,
             candidate_manifest,
@@ -169,13 +170,12 @@ impl PackageManifestRefresh {
     }
 
     pub(crate) fn publish_candidate(&self) -> Result<(), String> {
-        let manifest_path = self.project_root.join("acacia.toml");
         require_file_bytes(
-            &manifest_path,
+            &self.manifest_path,
             &self.original_manifest,
             "project manifest changed before package refresh publication",
         )?;
-        write_project_file_atomically(&manifest_path, &self.candidate_manifest)
+        write_project_file_atomically(&self.manifest_path, &self.candidate_manifest)
             .map_err(|error| format!("failed to publish candidate project manifest: {error}"))
     }
 
@@ -193,9 +193,8 @@ impl PackageManifestRefresh {
     }
 
     pub(crate) fn record_candidate_head(&self, candidate_head: Option<&Sha256Digest>) -> Result<(), String> {
-        let manifest_path = self.project_root.join("acacia.toml");
         require_file_bytes(
-            &manifest_path,
+            &self.manifest_path,
             &self.candidate_manifest,
             "project manifest changed before package refresh persistence",
         )?;
@@ -210,7 +209,7 @@ impl PackageManifestRefresh {
     pub(crate) fn rollback_manifest_only(mut self, cause: impl Into<String>) -> Result<String, String> {
         let cause = cause.into();
         match restore_manifest_and_retire(
-            &self.project_root,
+            &self.manifest_path,
             &self.original_manifest,
             &self.candidate_manifest,
             &self.journal_root,
@@ -324,11 +323,9 @@ impl PackageManifestRefresh {
                 Err(error) => Err((error, Box::new(import_lease))),
             };
         }
-        if let Err(error) = require_manifest_owned(
-            &self.project_root.join("acacia.toml"),
-            &self.original_manifest,
-            &self.candidate_manifest,
-        ) {
+        if let Err(error) =
+            require_manifest_owned(&self.manifest_path, &self.original_manifest, &self.candidate_manifest)
+        {
             return Err((error, Box::new(import_lease)));
         }
         let current_head = match self.write_fence.open() {
@@ -363,9 +360,7 @@ impl PackageManifestRefresh {
                 Box::new(import_lease),
             ));
         }
-        if let Err(error) =
-            write_project_file_atomically(&self.project_root.join("acacia.toml"), &self.original_manifest)
-        {
+        if let Err(error) = write_project_file_atomically(&self.manifest_path, &self.original_manifest) {
             return Err((
                 format!("failed to restore project manifest: {error}"),
                 Box::new(import_lease),
@@ -404,9 +399,8 @@ impl PackageManifestRefresh {
     ) -> Result<Option<String>, String> {
         #[cfg(not(test))]
         let _ = fault;
-        let manifest_path = self.project_root.join("acacia.toml");
         require_file_bytes(
-            &manifest_path,
+            &self.manifest_path,
             &self.candidate_manifest,
             "project manifest changed before package refresh commit",
         )?;

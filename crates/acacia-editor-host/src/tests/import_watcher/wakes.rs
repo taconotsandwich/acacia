@@ -12,8 +12,8 @@ fn watched_project() -> (tempfile::TempDir, EditorSession, ImportWatcher) {
     let project = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(project.path().join("assets")).unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"wakes\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("wakes.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let (session, _) = EditorSession::open_project(project.path(), None).unwrap();

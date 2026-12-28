@@ -42,7 +42,7 @@ fn project_2d_engine_packages_register_sprite_runtime() {
     crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("test-project.acaprj"),
         r#"[engine.packages]
 enabled = ["acacia-rendering2d", "acacia-physics2d"]
 "#,
@@ -81,7 +81,7 @@ fn project_tilemap_package_registers_tilemap_runtime() {
     crate::initialize_editor_registry();
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("test-project.acaprj"),
         r#"[engine.packages]
 enabled = ["acacia-tilemap"]
 "#,

@@ -47,7 +47,8 @@ fn open_accepts_manifest_path() {
     .unwrap();
     let mut state = EditorState::default();
 
-    let (info, _) = open_project_into_state(&mut state, project_dir.join("acacia.toml"), None).unwrap();
+    let manifest_path = acacia_project::manifest::find_project_manifest(&project_dir).unwrap();
+    let (info, _) = open_project_into_state(&mut state, manifest_path, None).unwrap();
 
     assert_eq!(state.snapshot().project_name, "sample-project");
     assert_eq!(info.project_dir, project_dir);

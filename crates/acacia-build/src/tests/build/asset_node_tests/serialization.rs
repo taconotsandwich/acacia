@@ -5,10 +5,9 @@ fn pack_2d_tree_round_trip_as_acnd() {
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -66,9 +65,8 @@ fn pack_scripted_node_requires_selected_host_metadata() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("scripted-pack.acaprj"),
         r#"[project]
-name = "scripted-pack"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -128,9 +126,8 @@ fn pack_native_only_scripted_node_without_field_map() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("native-pack.acaprj"),
         r#"[project]
-name = "native-pack"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -186,9 +183,8 @@ fn pack_nested_native_instance_remaps_node_refs_and_preserves_asset_refs() {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/node-assets")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("nested-native-reference-pack.acaprj"),
         r#"[project]
-name = "nested-native-reference-pack"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -302,9 +298,8 @@ fn pack_mixed_managed_and_native_scripted_node_requires_field_map() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("mixed-pack.acaprj"),
         r#"[project]
-name = "mixed-pack"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -373,9 +368,8 @@ fn pack_rejects_unsupported_field_map_version() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("stale-map.acaprj"),
         r#"[project]
-name = "stale-map"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -434,9 +428,8 @@ fn pack_preserves_zero_field_behavior_metadata() {
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("fieldless-script.acaprj"),
         r#"[project]
-name = "fieldless-script"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -528,10 +521,9 @@ fn pack_tree_rejects_conflicting_transform_tables() {
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

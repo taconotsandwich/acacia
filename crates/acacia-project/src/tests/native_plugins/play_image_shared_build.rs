@@ -7,8 +7,8 @@ mod reuse;
 fn generate(project: &Path, mode: ScriptImageMode) -> ProjectImageBuild {
     crate::cargo_workspace::write_default(project, &[]).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'shared-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        project.join("shared-test.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     ProjectImageBuild::generate(

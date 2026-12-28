@@ -111,6 +111,13 @@ pub fn build(
         Entry::Separator,
         item("new-project", "New Project…", true, None, true),
         item("open-project", "Open Project…", true, Some(("KeyO", true)), true),
+        item(
+            "rename-project",
+            "Rename Project…",
+            !snapshot.project_path.is_empty() && editing,
+            None,
+            true,
+        ),
         recent(snapshot),
         Entry::Separator,
         item("return-to-launcher", "Return to Launcher", true, None, true),
@@ -433,6 +440,13 @@ pub fn switcher(snapshot: &EditorPanelSnapshot) -> WindowMenu {
     }
     entries.push(item("new-project", "New Project…", true, None, true));
     entries.push(item("open-project", "Open Project…", true, Some(("KeyO", true)), true));
+    entries.push(item(
+        "rename-project",
+        "Rename Project…",
+        !snapshot.project_path.is_empty() && !snapshot.play_session_state.is_active(),
+        None,
+        true,
+    ));
     entries.push(Entry::Separator);
     entries.push(item("return-to-launcher", "Return to Launcher", true, None, true));
     WindowMenu::new("project-switcher-menu", "Project", entries)

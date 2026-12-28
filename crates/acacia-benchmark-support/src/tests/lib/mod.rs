@@ -93,7 +93,7 @@ fn world_source(version: i64) -> String {
 fn write_sample(parent: &Path, id: &str, world: &str) -> PathBuf {
     let root = parent.join(id);
     fs::create_dir_all(root.join("worlds")).unwrap();
-    fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
+    fs::write(root.join(format!("{id}.acaprj")), MANIFEST).unwrap();
     fs::write(root.join("worlds/main.world"), world).unwrap();
     ProjectImportStore::begin_write(&root).unwrap().commit().unwrap();
     root

@@ -9,7 +9,7 @@ use std::{
 pub enum BenchProjectError {
     #[error("resolve workspace root from CARGO_MANIFEST_DIR")]
     WorkspaceRootNotFound,
-    #[error("sample project is missing {}", path.display())]
+    #[error("sample project is missing a unique <name>.acaprj manifest in {}", path.display())]
     MissingManifest { path: PathBuf },
     #[error("sample project is missing {}", path.display())]
     MissingAssetsDir { path: PathBuf },
@@ -70,11 +70,29 @@ pub fn workspace_root() -> Result<PathBuf, BenchProjectError> {
         .ok_or(BenchProjectError::WorkspaceRootNotFound)
 }
 
-/// Validates that `project_dir` contains `acacia.toml` and `assets/`.
+/// Validates that `project_dir` contains a unique `<name>.acaprj` manifest and `assets/`.
 pub fn validate_project_layout(project_dir: &Path) -> Result<(), BenchProjectError> {
-    let manifest = project_dir.join("acacia.toml");
-    if !manifest.is_file() {
-        return Err(BenchProjectError::MissingManifest { path: manifest });
+    let mut manifests = 0usize;
+    let entries = fs::read_dir(project_dir).map_err(|source| BenchProjectError::ReadDir {
+        path: project_dir.to_path_buf(),
+        source,
+    })?;
+    for entry in entries {
+        let entry = entry.map_err(|source| BenchProjectError::ReadDirEntry {
+            path: project_dir.to_path_buf(),
+            source,
+        })?;
+        let path = entry.path();
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if !name.starts_with('.') && name.ends_with(".acaprj") && path.is_file() {
+            manifests += 1;
+        }
+    }
+    if manifests != 1 {
+        return Err(BenchProjectError::MissingManifest {
+            path: project_dir.to_path_buf(),
+        });
     }
     let assets_dir = project_dir.join("assets");
     if !assets_dir.is_dir() {

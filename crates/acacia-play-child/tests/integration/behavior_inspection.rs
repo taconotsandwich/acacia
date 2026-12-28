@@ -15,9 +15,9 @@ fn the_compiled_child_answers_for_the_behavior_domain() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().expect("a project directory");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("behavior-inspection.acaprj"),
         concat!(
-            "[project]\nname = \"behavior-inspection\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = [\"acacia-behavior\"]\n",
         ),

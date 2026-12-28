@@ -10,8 +10,8 @@ use crate::routes::{self, RouteReply};
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'imported'\n[engine.packages]\nenabled = []\n",
+        project.path().join("imported.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     project
@@ -52,7 +52,7 @@ fn paths_outside_the_assets_folder_are_refused() {
         "notes.txt",
         "assets",
         "assets/",
-        "assets/../acacia.toml",
+        "assets/../imported.acaprj",
         "/assets/a.png",
         "assets//a.png/..",
     ] {
@@ -117,9 +117,9 @@ public sealed class WiringImporter : AssetImporter
 fn csharp_project(name: &str, file: &str, script: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("imported.acaprj"),
         format!(
-            "[project]\nname = \"{name}\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [\"acacia-script-cs\"]\n"
         ),
     )

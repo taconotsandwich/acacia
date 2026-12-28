@@ -54,7 +54,7 @@ fn dressed(node: Node) -> Node {
 fn level_session() -> (tempfile::TempDir, EditorSession) {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("roles.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();
@@ -333,7 +333,11 @@ fn enabling_a_package_changes_what_the_viewed_role_loads() {
     view_as(&mut session, RoleScope::Client);
     assert_eq!(outside_headers(&session), []);
 
-    std::fs::write(project.path().join("acacia.toml"), "[engine.packages]\nenabled = []\n").unwrap();
+    std::fs::write(
+        acacia_project::manifest::find_project_manifest(project.path()).unwrap(),
+        "[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
 
     let outside = outside_headers(&session);
     assert_eq!(outside.len(), 1, "{outside:?}");

@@ -64,7 +64,7 @@ fn write_hero(root: &Path, index: usize) {
 fn sprite_project(root: &Path) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
-    let path = root.join("acacia.toml");
+    let path = root.join(format!("{}.acaprj", root.file_name().unwrap().to_str().unwrap()));
     let mut manifest = std::fs::read_to_string(&path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

@@ -39,17 +39,17 @@ fn write_headed_bundle_fixture(
             .join(", ")
     };
     write(
-        "crates/acacia-editor-app/acacia.toml",
+        "crates/acacia-editor-app/acacia-editor.acaprj",
         &format!(
-            "[project]\nname = \"acacia-editor\"\nversion = \"0.1.0\"\nkind = \"tool\"\n\n\
+            "[project]\nversion = \"0.1.0\"\nkind = \"tool\"\n\n\
              [engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [{}]\n",
             format_list(editor_app_enabled)
         ),
     );
     write(
-        "crates/acacia-launcher-app/acacia.toml",
+        "crates/acacia-launcher-app/acacia-launcher.acaprj",
         &format!(
-            "[project]\nname = \"acacia-launcher\"\nversion = \"0.1.0\"\nkind = \"tool\"\n\n\
+            "[project]\nversion = \"0.1.0\"\nkind = \"tool\"\n\n\
              [engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [{}]\n",
             format_list(launcher_app_enabled)
         ),
@@ -96,7 +96,7 @@ fn headed_bundle_contract_rejects_tool_app_package_outside_editor_closure() {
         report
             .mismatches
             .iter()
-            .any(|msg| msg.contains("crates/acacia-editor-app/acacia.toml")
+            .any(|msg| msg.contains("crates/acacia-editor-app/acacia-editor.acaprj")
                 && msg.contains("acacia-audio")
                 && msg.contains("acacia-editor")),
         "expected missing closure package mismatch, got {:?}",

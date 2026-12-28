@@ -138,8 +138,8 @@ fn the_plan_menu_lists_every_plan_and_marks_the_chosen_one() {
         listed(&app, entity),
         [
             row("Client", "Editor", true),
-            row("duel", "acacia.toml", false),
-            row("solo", "acacia.toml", false),
+            row("duel", "project manifest", false),
+            row("solo", "project manifest", false),
         ]
     );
     assert_under(&app, entity, PLAN);
@@ -157,8 +157,8 @@ fn the_plan_menu_lists_every_plan_and_marks_the_chosen_one() {
         listed(&app, entity),
         [
             row("Client", "Editor", false),
-            row("duel", "acacia.toml", true),
-            row("solo", "acacia.toml", false),
+            row("duel", "project manifest", true),
+            row("solo", "project manifest", false),
         ]
     );
     stop(app, thread);

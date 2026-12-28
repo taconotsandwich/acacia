@@ -92,9 +92,9 @@ pub fn write_manifest(project: &std::path::Path, packages: &[&str]) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("scene-view-2d.acaprj"),
         format!(
-            "[project]\nname = \"scene-view-2d\"\n[engine]\nversion = \"0.1.0\"\n\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = [{enabled}]\n"
         ),
     )

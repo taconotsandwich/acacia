@@ -15,9 +15,9 @@ fn build(
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("rust.acaprj"),
         format!(
-            "[project]\nname = \"rust\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [\"acacia-script-rs\"]\n{tables}"
         ),
     )

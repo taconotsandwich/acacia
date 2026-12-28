@@ -307,10 +307,10 @@ fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
     use std::collections::BTreeMap;
 
     let project = tempfile::tempdir().unwrap();
-    let manifest = project.path().join("acacia.toml");
+    let manifest = project.path().join("build.acaprj");
     std::fs::write(
         &manifest,
-        "[project]\nname = \"build\"\nversion = \"0.1.0\"\n\
+        "[project]\nversion = \"0.1.0\"\n\
          [engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = []\n",
     )
@@ -350,7 +350,7 @@ fn build_player_pipeline_async_enforces_package_and_starts_a_job() {
 
     std::fs::write(
         &manifest,
-        "[project]\nname = \"build\"\nversion = \"0.1.0\"\n\
+        "[project]\nversion = \"0.1.0\"\n\
          [engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-linux\"]\n",
     )

@@ -124,7 +124,7 @@ impl EditorSession {
         self.workspace.player_window_size() != self.snapshots.read().snapshot.player_window_size
     }
 
-    /// Read the project's plans again if its `acacia.toml` changed since this
+    /// Read the project's plans again if its `<name>.acaprj` changed since this
     /// last read it, and report whether their names differ from the published
     /// ones, so a caller polling the disk can publish.
     pub fn reread_play_plans(&mut self) -> bool {

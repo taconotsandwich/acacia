@@ -88,8 +88,8 @@ impl Fixture {
         let temp = tempfile::tempdir().unwrap();
         std::fs::create_dir(temp.path().join("assets")).unwrap();
         std::fs::write(
-            temp.path().join("acacia.toml"),
-            "[project]\nname = \"build-imports\"\n[engine]\nversion = \"0.1.0\"\n\
+            temp.path().join("build-imports.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-web\"]\n",
         )
         .unwrap();

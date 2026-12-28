@@ -24,8 +24,8 @@ fn runtime_commands_select_the_target_profile_and_scope_overrides() {
     ] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
-            dir.path().join("acacia.toml"),
-            "[project]\nname = 'profile-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+            dir.path().join("profile-test.acaprj"),
+            "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
         )
         .unwrap();
         let ctx = BuildContext::new(dir.path(), profile, target, RuntimeRole::Client, None).unwrap();

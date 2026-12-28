@@ -39,7 +39,8 @@ struct Diagnostic {
 
 pub fn cmd_doctor(project: Option<&Path>, json: bool) -> Result<(), CliError> {
     let current = std::env::current_dir()?;
-    let project = project.or_else(|| current.join("acacia.toml").is_file().then_some(current.as_path()));
+    let project =
+        project.or_else(|| crate::validate_node::has_project_manifest_or_legacy(&current).then_some(current.as_path()));
     routes::run_in_foreground(api::PROJECT_DOCTOR, project, json!({}))?.finish(|value| {
         if json {
             println!("{value}");

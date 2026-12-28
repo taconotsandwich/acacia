@@ -158,9 +158,9 @@ fn add(
         manifest.package.name
     };
 
-    // Write to acacia.toml using toml_edit for format preservation
-    let acacia_toml_path = project_dir.join("acacia.toml");
-    let content = std::fs::read_to_string(&acacia_toml_path)?;
+    // Write to the project manifest using toml_edit for format preservation
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_dir)?;
+    let content = std::fs::read_to_string(&manifest_path)?;
     let mut doc: toml_edit::DocumentMut = content.parse()?;
 
     if doc.get("packages").is_none() {
@@ -193,8 +193,12 @@ fn add(
     }
 
     packages_table.insert(&pkg_name, toml_edit::Item::Value(inline.into()));
-    std::fs::write(&acacia_toml_path, doc.to_string())?;
-    eprintln!("added {pkg_name} to acacia.toml");
+    std::fs::write(&manifest_path, doc.to_string())?;
+    let manifest_name = manifest_path
+        .file_name()
+        .map(|name| name.to_string_lossy())
+        .unwrap_or_else(|| std::borrow::Cow::Borrowed("project manifest"));
+    eprintln!("added {pkg_name} to {manifest_name}");
 
     // Resolve and install
     let packages = install(call, project_dir)?;
@@ -226,16 +230,16 @@ fn remove(project_dir: &Path, name: &str) -> Result<(), CliError> {
         }
     }
 
-    // Remove from acacia.toml
-    let acacia_toml_path = project_dir.join("acacia.toml");
-    let content = std::fs::read_to_string(&acacia_toml_path)?;
+    // Remove from the project manifest
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_dir)?;
+    let content = std::fs::read_to_string(&manifest_path)?;
     let mut doc: toml_edit::DocumentMut = content.parse()?;
 
     if let Some(packages) = doc.get_mut("packages").and_then(|p| p.as_table_mut()) {
         packages.remove(name);
     }
 
-    std::fs::write(&acacia_toml_path, doc.to_string())?;
+    std::fs::write(&manifest_path, doc.to_string())?;
 
     // Remove from lockfile
     if lockfile_path.exists() {

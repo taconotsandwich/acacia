@@ -33,8 +33,8 @@ fn assert_not_embedded(error: &EditorUIDocumentError, uri: &str) {
 fn linked_services(project: &Path) -> Rc<EditorServices> {
     crate::initialize_editor_registry();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",
+        project.join("linked-editor.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
@@ -108,8 +108,10 @@ fn imported_project(sources: &[(&str, &str)], ui_package: bool) -> tempfile::Tem
     let project = tempfile::tempdir().unwrap();
     let packages = if ui_package { "\"acacia-ui\"" } else { "" };
     std::fs::write(
-        project.path().join("acacia.toml"),
-        format!("[project]\nname = \"editor-ui-documents\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"),
+        project.path().join("editor-ui-documents.acaprj"),
+        format!(
+            "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"
+        ),
     )
     .unwrap();
     for (path, contents) in sources {

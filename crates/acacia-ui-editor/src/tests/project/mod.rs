@@ -7,7 +7,7 @@ use acacia_import::ProjectImportService;
 use std::path::{Path, PathBuf};
 fn write_ui_test_project_manifest(project_dir: &Path) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();

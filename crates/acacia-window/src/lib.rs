@@ -20,6 +20,7 @@ mod menu;
 mod monitor_writes;
 mod monitors;
 mod native;
+mod open_files;
 mod player;
 mod preparation;
 mod system_preferences;

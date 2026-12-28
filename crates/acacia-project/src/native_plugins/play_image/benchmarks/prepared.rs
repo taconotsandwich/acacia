@@ -9,7 +9,16 @@ use std::{
 };
 
 const VERSION: u8 = 0;
-const FILES: [&str; 4] = ["Cargo.toml", "acacia.toml", "scripts/Cargo.toml", "scripts/src/lib.rs"];
+const STATIC_FILES: [&str; 3] = ["Cargo.toml", "scripts/Cargo.toml", "scripts/src/lib.rs"];
+
+fn project_files(name: &str) -> [String; 4] {
+    [
+        STATIC_FILES[0].to_owned(),
+        crate::manifest::project_manifest_filename(name),
+        STATIC_FILES[1].to_owned(),
+        STATIC_FILES[2].to_owned(),
+    ]
+}
 
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -30,7 +39,7 @@ impl Prepared {
         assert_reuse(&first_build, &second_build);
         let mut fixtures = BTreeMap::new();
         for (name, project) in [("first", first), ("second", second)] {
-            for relative in FILES {
+            for relative in project_files(name) {
                 let relative = PathBuf::from(name).join(relative);
                 let output = destination.join("projects").join(&relative);
                 fs::create_dir_all(output.parent().unwrap()).unwrap();
@@ -66,13 +75,13 @@ impl Prepared {
         let mut prepared: Self = serde_json::from_slice(&fs::read(destination.join("manifest.json"))?)?;
         if prepared.version != VERSION
             || prepared.engine.root != Path::new("engine")
-            || prepared.fixtures.len() != FILES.len() * 2
+            || prepared.fixtures.len() != (STATIC_FILES.len() + 1) * 2
             || prepared.sources.is_empty()
         {
             return Err(PlayImageBenchmarkError::InvalidManifest);
         }
         for name in ["first", "second"] {
-            for relative in FILES {
+            for relative in project_files(name) {
                 let relative = PathBuf::from(name).join(relative);
                 let expected = prepared
                     .fixtures

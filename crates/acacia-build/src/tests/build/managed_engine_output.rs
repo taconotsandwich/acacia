@@ -82,9 +82,9 @@ fn project(packages: &[&str]) -> tempfile::TempDir {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        directory.path().join("acacia.toml"),
+        directory.path().join("engine-output.acaprj"),
         format!(
-            "[project]\nname = \"engine-output\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{list}]\n"
         ),
     )

@@ -52,7 +52,7 @@ impl IsolatedPackageEnv {
             .unwrap();
 
         let mut manifest = String::from(
-            "[project]\nname = \"pkg-install-test\"\nversion = \"0.1.0\"\n\n\
+            "[project]\nversion = \"0.1.0\"\n\n\
              [engine]\nversion = \"0.1.0\"\n\n\
              [engine.packages]\nenabled = []\n\n\
              [packages]\n",
@@ -60,7 +60,7 @@ impl IsolatedPackageEnv {
         for (name, req) in project_deps {
             manifest.push_str(&format!("{name} = {{ registry = true, version = \"{req}\" }}\n"));
         }
-        fs::write(project_dir.join("acacia.toml"), manifest).unwrap();
+        fs::write(project_dir.join("test-project.acaprj"), manifest).unwrap();
 
         let mut grouped: BTreeMap<&str, Vec<&ReleaseSpec<'_>>> = BTreeMap::new();
         for spec in specs {
@@ -420,7 +420,7 @@ fn pkg_install_rejects_dependency_cycle_without_publication() {
             },
         ],
     );
-    let manifest_before = fs::read(env.project_dir.join("acacia.toml")).unwrap();
+    let manifest_before = fs::read(env.project_dir.join("test-project.acaprj")).unwrap();
     let registry_before = snapshot_tree(&env.registry_root);
 
     let output = env.run_pkg_install();
@@ -438,7 +438,10 @@ fn pkg_install_rejects_dependency_cycle_without_publication() {
     assert!(!env.project_dir.join("caches").exists());
     assert!(!env.project_dir.join("builds").exists());
     assert!(!env.git_cache_root.exists());
-    assert_eq!(fs::read(env.project_dir.join("acacia.toml")).unwrap(), manifest_before);
+    assert_eq!(
+        fs::read(env.project_dir.join("test-project.acaprj")).unwrap(),
+        manifest_before
+    );
     assert_eq!(snapshot_tree(&env.registry_root), registry_before);
     env.verify_upstream_repos_clean();
 }

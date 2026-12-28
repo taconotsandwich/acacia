@@ -277,6 +277,21 @@ fn bundle_info_plist() -> String {
 <dict>
 	<key>CFBundleDisplayName</key>
 	<string>Acacia</string>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Acacia Project</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>dev.acacia.project</string>
+			</array>
+		</dict>
+	</array>
 	<key>CFBundleExecutable</key>
 	<string>{executable}</string>
 	<key>CFBundleIdentifier</key>
@@ -299,6 +314,27 @@ fn bundle_info_plist() -> String {
 	<string>Acacia opens and manages local project folders.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
 	<string>Acacia opens and manages local project folders.</string>
+	<key>UTExportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+				<string>public.utf8-plain-text</string>
+			</array>
+			<key>UTTypeDescription</key>
+			<string>Acacia Project</string>
+			<key>UTTypeIdentifier</key>
+			<string>dev.acacia.project</string>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>acaprj</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>
 "#

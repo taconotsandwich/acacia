@@ -55,7 +55,7 @@ fn idle_ticks_read_the_package_manifest_only_once_it_changed() {
     let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
     // A manifest written within the file clock's resolution is read on every
     // tick until it settles. This one was written a minute ago.
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     written_ago(&manifest_path, Duration::from_secs(60));
     let mut watcher = build_import_watcher(&session).expect("watch the project");
 
@@ -85,7 +85,7 @@ fn a_manifest_that_fails_to_reload_tells_the_session_once() {
     let root = project.path().join("broken");
     EditorSession::create_project(&root, None).expect("create project");
     let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     written_ago(&manifest_path, Duration::from_secs(60));
     let mut watcher = build_import_watcher(&session).expect("watch the project");
     settle(&mut watcher, &mut session);
@@ -122,8 +122,8 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
     let project = tempfile::tempdir().expect("create project temp dir");
     let project_dir = project.path();
     std::fs::create_dir(project_dir.join("assets")).expect("create assets directory");
-    let manifest_path = project_dir.join("acacia.toml");
-    let initial = b"[project]\nname = \"watcher-reload\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
+    let manifest_path = project_dir.join("watcher-reload.acaprj");
+    let initial = b"[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
     std::fs::write(&manifest_path, initial).expect("write initial manifest");
     let service = fixture_project_import_service(project_dir);
     let mut observed = PackageManifest::read(project_dir).expect("read initial manifest");
@@ -144,7 +144,7 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
         "already-observed invalid bytes must not retry reload"
     );
 
-    let corrected = b"[project]\nname = \"watcher-recovered\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
+    let corrected = b"[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n";
     std::fs::write(&manifest_path, corrected).expect("write corrected manifest");
     let change = package_manifest_change(project_dir, &mut observed)
         .expect("read corrected manifest")
@@ -162,13 +162,14 @@ fn failed_package_manifest_reload_is_observed_once_and_recovers() {
 fn package_manifest_change_reports_a_changed_package_set_only() {
     let project = tempfile::tempdir().expect("create project temp dir");
     let project_dir = project.path();
-    let manifest_path = project_dir.join("acacia.toml");
-    let manifest = |name: &str, enabled: &str| {
+    let manifest_path = project_dir.join("packages.acaprj");
+    let manifest = |version: &str, enabled: &str| {
         format!(
-            "[project]\nname = \"{name}\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{enabled}]\n"
+            "[project]\nversion = \"{version}\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+             [engine.packages]\nenabled = [{enabled}]\n"
         )
     };
-    std::fs::write(&manifest_path, manifest("packages", "")).expect("write initial manifest");
+    std::fs::write(&manifest_path, manifest("0.1.0", "")).expect("write initial manifest");
     let mut observed = PackageManifest::read(project_dir).expect("read initial manifest");
     let mut packages_changed = |text: &str| {
         std::fs::write(&manifest_path, text).expect("write manifest");
@@ -178,17 +179,17 @@ fn package_manifest_change_reports_a_changed_package_set_only() {
             .packages_changed
     };
 
-    assert!(packages_changed(&manifest("packages", "\"acacia-ui\"")));
+    assert!(packages_changed(&manifest("0.1.0", "\"acacia-ui\"")));
     assert!(
-        !packages_changed(&manifest("renamed", "\"acacia-ui\"")),
-        "a rename leaves the packages"
+        !packages_changed(&manifest("0.2.0", "\"acacia-ui\"")),
+        "a metadata edit leaves the packages"
     );
     assert!(
-        !packages_changed("[project\nname = \"broken\"\n"),
+        !packages_changed("[project\nversion = \"broken\"\n"),
         "an invalid manifest keeps the packages it last resolved to"
     );
     assert!(
-        !packages_changed(&manifest("fixed", "\"acacia-ui\"")),
+        !packages_changed(&manifest("0.3.0", "\"acacia-ui\"")),
         "the fixed manifest enables what the last good one did"
     );
     assert!(packages_changed(&manifest("fixed", "")));
@@ -201,7 +202,7 @@ fn a_manifest_change_during_an_import_reloads_after_the_import_with_no_timer_due
     let root = project.path().join("during-import");
     EditorSession::create_project(&root, None).expect("create project");
     let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     written_ago(&manifest_path, Duration::from_secs(60));
     let mut watcher = build_import_watcher(&session).expect("watch the project");
     settle(&mut watcher, &mut session);
@@ -246,7 +247,7 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
     let root = project.path().join("unreadable");
     EditorSession::create_project(&root, None).expect("create project");
     let (mut session, _) = EditorSession::open_project(&root, None).expect("open project");
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     written_ago(&manifest_path, Duration::from_secs(60));
     let original = std::fs::read_to_string(&manifest_path).expect("read manifest");
     let mut watcher = build_import_watcher(&session).expect("watch the project");
@@ -260,7 +261,7 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
 
     let retry = watcher
         .due(start)
-        .expect("unreadable acacia.toml must keep a retry timer due");
+        .expect("unreadable <name>.acaprj must keep a retry timer due");
     assert!(retry > start);
 
     std::fs::write(

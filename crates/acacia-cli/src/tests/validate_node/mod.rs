@@ -152,8 +152,8 @@ fn check_rejects_directional_light_with_text_casts_shadows_across_modes() {
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"light-check\"\n[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+        project.join("light-check.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
     )
     .unwrap();
     let worlds_dir = project.join("assets/worlds");
@@ -201,8 +201,8 @@ fn check_accepts_valid_current_shape_directional_light_across_modes() {
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"light-check\"\n[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
+        project.join("light-check.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
     )
     .unwrap();
     let worlds_dir = project.join("assets/worlds");
@@ -253,8 +253,8 @@ fn check_rejects_component_from_unlinked_package_with_build_enabled() {
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"unlinked-physics\"\n[engine.packages]\nenabled = [\"acacia-physics3d\"]\n",
+        project.join("unlinked-physics.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-physics3d\"]\n",
     )
     .unwrap();
     let worlds_dir = project.join("assets/worlds");
@@ -318,8 +318,8 @@ fn check_skips_node_files_matched_by_acaciaignore_and_reports_invalid_rules() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"check-ignore\"\n[engine.packages]\nenabled = []\n",
+        project.join("check-ignore.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let worlds_dir = project.join("assets/worlds");
@@ -349,9 +349,9 @@ fn check_rejects_world_referencing_ignored_instance_or_ignored_startup_world() {
     let dir = tempfile::tempdir().unwrap();
     let project = dir.path();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("check-ignored-ref.acaprj"),
         concat!(
-            "[project]\nname = \"check-ignored-ref\"\n",
+            "[project]\n",
             "[engine.packages]\nenabled = []\n",
             "[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
         ),

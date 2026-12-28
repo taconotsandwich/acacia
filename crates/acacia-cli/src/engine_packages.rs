@@ -35,7 +35,7 @@ pub(crate) fn run_set_enabled(call: &RouteCall) -> Result<RouteReport, CliError>
     let mut manifest = ProjectManifest::load(project)?;
     manifest.engine.packages.enabled = arguments.enabled;
     let resolved = manifest.resolve_engine_packages()?;
-    let path = project.join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(project)?;
     let bytes = engine_packages_manifest_bytes(project, &std::fs::read(&path)?, resolved.requested())
         .map_err(CliError::EnginePackagesManifest)?;
     std::fs::write(&path, bytes)?;

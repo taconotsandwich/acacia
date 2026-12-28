@@ -2,7 +2,7 @@ use super::tests::assert_writer_lease_is_held;
 use super::*;
 
 fn seed_project(project: &Path) -> Sha256Digest {
-    std::fs::write(project.join("acacia.toml"), b"[project]\nname = \"original\"\n").expect("write original manifest");
+    std::fs::write(project.join("original.acaprj"), b"[project]\n").expect("write original manifest");
     let mut write = ProjectImportStore::begin_write(project).expect("begin original write");
     write
         .registry_mut()
@@ -38,11 +38,10 @@ fn pre_wal_io_failure_removes_staging_and_clears_the_write_fence() {
     let project = tempfile::tempdir().expect("project");
     seed_project(project.path());
 
-    let error = PackageManifestRefresh::begin_with_partial_staging_fault(project.path(), |_| {
-        Ok(b"[project]\nname = \"candidate\"\n".to_vec())
-    })
-    .err()
-    .expect("pre-WAL fault must fail");
+    let error =
+        PackageManifestRefresh::begin_with_partial_staging_fault(project.path(), |_| Ok(b"[project]\n".to_vec()))
+            .err()
+            .expect("pre-WAL fault must fail");
 
     assert!(error.contains("injected failure after staging the original package manifest"));
     assert!(!project.path().join("caches/imports/.write-fence").exists());
@@ -56,8 +55,9 @@ fn pre_wal_io_failure_removes_staging_and_clears_the_write_fence() {
 fn live_refresh_fence_rejects_external_import_writers() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest = std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+    let manifest_path = acacia_project::manifest::find_project_manifest(project.path()).unwrap();
+    let original_manifest = std::fs::read(&manifest_path).expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nversion = \"0.2.0\"\n".to_vec()))
         .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
@@ -73,7 +73,8 @@ fn live_refresh_fence_rejects_external_import_writers() {
         Some(&original_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path())).unwrap())
+            .expect("restored manifest"),
         original_manifest
     );
 }
@@ -82,14 +83,15 @@ fn live_refresh_fence_rejects_external_import_writers() {
 fn live_refresh_fence_rejects_external_store_reads_during_the_candidate_manifest_window() {
     let project = tempfile::tempdir().expect("project");
     let original_head = seed_project(project.path());
-    let original_manifest = std::fs::read(project.path().join("acacia.toml")).expect("original manifest");
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+    let manifest_path = acacia_project::manifest::find_project_manifest(project.path()).unwrap();
+    let original_manifest = std::fs::read(&manifest_path).expect("original manifest");
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nversion = \"0.2.0\"\n".to_vec()))
         .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
 
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
-        b"[project]\nname = \"candidate\"\n"
+        std::fs::read(&manifest_path).expect("candidate manifest"),
+        b"[project]\nversion = \"0.2.0\"\n"
     );
     assert_eq!(
         refresh
@@ -111,7 +113,8 @@ fn live_refresh_fence_rejects_external_store_reads_during_the_candidate_manifest
         Some(&original_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("restored manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project.path())).unwrap())
+            .expect("restored manifest"),
         original_manifest
     );
     assert!(!journal_directory(project.path()).exists());

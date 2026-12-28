@@ -40,9 +40,8 @@ fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
 fn asset_reference_project(project_dir: &Path, catalog: &acacia_asset::ImporterCatalog) -> (AssetId, AssetId) {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("asset-references.acaprj"),
         r#"[project]
-name = "asset-references"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -89,9 +88,8 @@ fn build_registry_validation_only_tolerates_disabled_importers_for_no_std_hosts(
     std::fs::create_dir_all(&no_std_project).unwrap();
     std::fs::create_dir_all(&std_project).unwrap();
     std::fs::write(
-        no_std_project.join("acacia.toml"),
+        no_std_project.join("no-std.acaprj"),
         r#"[project]
-name = "no-std"
 [engine.packages]
 enabled = []
 [build.host]
@@ -103,9 +101,8 @@ target = "aarch64-unknown-none"
     )
     .unwrap();
     std::fs::write(
-        std_project.join("acacia.toml"),
+        std_project.join("std.acaprj"),
         r#"[project]
-name = "std"
 [engine.packages]
 enabled = []
 "#,
@@ -355,9 +352,9 @@ fn step_pack_nodes_rejects_ignored_startup_world_and_ignored_instance() {
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::create_dir_all(project_dir.join("assets/raw")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("ignored-world.acaprj"),
         concat!(
-            "[project]\nname = \"ignored-world\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = []\n",
             "[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",

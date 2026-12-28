@@ -371,12 +371,12 @@ fn an_import_prints_the_report_its_job_record_keeps() {
 fn write_import_project(project: &Path) {
     fs::create_dir_all(project.join("assets")).expect("create project assets directory");
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"reviewed-import\"\nversion = \"0.1.0\"\n\n\
+        project.join("reviewed-import.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n\n\
          [engine]\nversion = \"0.1.0\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-import-gltf\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
 }
 
 fn run_acacia_import_source(project: &Path, source: &Path, role: &str, json: bool) -> Output {

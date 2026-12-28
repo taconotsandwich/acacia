@@ -245,7 +245,7 @@ fn validate_sample(id: &str, path: &Path) -> Result<u64, BenchmarkSampleError> {
             path: root,
         });
     }
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = root.join(format!("{id}.acaprj"));
     let manifest_text = read_text(&manifest_path, "project manifest")?;
     let manifest: toml::Value = toml::from_str(&manifest_text).map_err(|source| BenchmarkSampleError::ParseToml {
         path: manifest_path.clone(),

@@ -13,6 +13,7 @@ mod graphics_config;
 mod launch;
 mod native_build;
 mod native_plugin_dep;
+mod rename;
 pub use build_config::{
     BuildFeaturesSection, BuildHostKind, BuildHostProfile, BuildHostSection, BuildReleaseSection,
     DEFAULT_BARE_HEAP_BYTES, HostProfileSelectError, HostSelection, TracingLevel,
@@ -22,13 +23,115 @@ pub use graphics_config::GraphicsSection;
 pub use launch::LaunchTableError;
 pub use native_build::{NativeBuildStep, VALID_NATIVE_BUILD_TARGETS};
 pub use native_plugin_dep::{NativePluginDep, NativePluginSource};
+pub use rename::{ProjectRenameResult, rename_project, write_manifest_save_name};
+
+/// File extension (without leading dot) of an Acacia project manifest.
+pub const PROJECT_MANIFEST_EXTENSION: &str = "acaprj";
+
+/// Legacy manifest filename no longer supported by Acacia.
+const LEGACY_MANIFEST_FILE: &str = "acacia.toml";
+
+/// Canonical manifest filename for a project named `name`.
+#[must_use]
+pub fn project_manifest_filename(name: &str) -> String {
+    format!("{name}.{PROJECT_MANIFEST_EXTENSION}")
+}
+
+/// Whether `path`'s file name has the `<stem>.acaprj` form (not a dotfile and
+/// non-empty stem). Does not touch the filesystem.
+#[must_use]
+pub fn is_project_manifest_path(path: &Path) -> bool {
+    let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+        return false;
+    };
+    !name.starts_with('.')
+        && name
+            .strip_suffix(&format!(".{PROJECT_MANIFEST_EXTENSION}"))
+            .is_some_and(|stem| !stem.is_empty())
+}
+
+/// Extract and validate the project name (file stem) from a `<name>.acaprj`
+/// manifest path.
+pub fn manifest_name_from_path(path: &Path) -> Result<String, ManifestError> {
+    let Some(name) = path.file_name().and_then(|value| value.to_str()) else {
+        return Err(InvalidProjectName.into());
+    };
+    let Some(stem) = name.strip_suffix(&format!(".{PROJECT_MANIFEST_EXTENSION}")) else {
+        return Err(InvalidProjectName.into());
+    };
+    if name.starts_with('.') {
+        return Err(InvalidProjectName.into());
+    }
+    validate_project_name(stem)?;
+    Ok(stem.to_owned())
+}
+
+/// Locate the single `<project-name>.acaprj` manifest file at `project_dir`.
+///
+/// Ignores dot-prefixed entries (such as `.hidden.acaprj`) and directories
+/// named `*.acaprj`. Fails if zero or multiple manifests exist, with a
+/// dedicated error when a legacy `acacia.toml` is present without `.acaprj`.
+pub fn find_project_manifest(project_dir: &Path) -> Result<PathBuf, ManifestError> {
+    let entries = match std::fs::read_dir(project_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+            return Err(ManifestError::NotFound(project_dir.display().to_string()));
+        }
+        Err(error) => return Err(ManifestError::IO(error)),
+    };
+    let mut matches = Vec::new();
+    for entry in entries {
+        let entry = entry?;
+        let path = entry.path();
+        if is_project_manifest_path(&path) && path.is_file() {
+            matches.push(path);
+        }
+    }
+    matches.sort();
+    match matches.len() {
+        0 => {
+            if project_dir.join(LEGACY_MANIFEST_FILE).is_file() {
+                Err(ManifestError::LegacyManifestFound {
+                    dir: project_dir.display().to_string(),
+                })
+            } else {
+                Err(ManifestError::NotFound(project_dir.display().to_string()))
+            }
+        }
+        1 => Ok(matches.pop().expect("single match")),
+        _ => {
+            let manifests = matches
+                .iter()
+                .filter_map(|path| path.file_name().and_then(|name| name.to_str()))
+                .map(str::to_owned)
+                .collect();
+            Err(ManifestError::MultipleManifests {
+                dir: project_dir.display().to_string(),
+                manifests,
+            })
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum ManifestError {
     #[error(transparent)]
     InvalidProjectName(#[from] InvalidProjectName),
 
-    #[error("failed to parse acacia.toml: {0}")]
+    #[error("invalid [project].save_name '{name}': {source}")]
+    InvalidSaveName {
+        name: String,
+        #[source]
+        source: InvalidProjectName,
+    },
+
+    #[error("failed to edit project manifest TOML: {0}")]
+    EditToml(#[source] Box<toml_edit::TomlError>),
+
+    #[error("[project] in the project manifest must be a table")]
+    ProjectSectionNotTable,
+
+    #[error("failed to parse project manifest: {0}")]
     Parse(#[from] toml::de::Error),
 
     #[error("I/O error reading manifest: {0}")]
@@ -37,10 +140,25 @@ pub enum ManifestError {
     #[error("failed to parse settings file {path}: {source}")]
     SettingsParse { path: String, source: toml::de::Error },
 
-    #[error("acacia.toml not found in {0}")]
+    #[error("no *.acaprj manifest found in {0}")]
     NotFound(String),
 
-    #[error("acacia.toml must declare [engine.packages]")]
+    #[error(
+        "found legacy acacia.toml in {dir} and no *.acaprj manifest; \
+         rename acacia.toml to <project-name>.acaprj and remove [project].name"
+    )]
+    LegacyManifestFound { dir: String },
+
+    #[error("multiple *.acaprj manifests found in {dir}: {} (keep only one)", manifests.join(", "))]
+    MultipleManifests { dir: String, manifests: Vec<String> },
+
+    #[error(
+        "project in {dir} has an unfinished package refresh; \
+         open the project in the editor once to finish recovery before renaming"
+    )]
+    PendingPackageRefresh { dir: String },
+
+    #[error("project manifest must declare [engine.packages]")]
     MissingEnginePackages,
 
     #[error("invalid {field} path '{path}': {reason}")]
@@ -111,7 +229,7 @@ pub fn normalize_project_dir_input(path: &Path) -> Result<PathBuf, ProjectPathEr
     if path.as_os_str().is_empty() {
         return Err(ProjectPathError::Empty);
     }
-    if path.file_name().and_then(|value| value.to_str()) == Some("acacia.toml") {
+    if is_project_manifest_path(path) && !path.is_dir() {
         let parent = path.parent().ok_or(ProjectPathError::Invalid)?;
         if parent.as_os_str().is_empty() {
             return Err(ProjectPathError::Invalid);
@@ -125,11 +243,12 @@ pub fn validate_project_directory(project_dir: &Path) -> ProjectDirectoryStatus 
     if !project_dir.is_dir() {
         return ProjectDirectoryStatus::DirectoryMissing;
     }
-    if !project_dir.join("acacia.toml").is_file() {
-        return ProjectDirectoryStatus::ManifestMissing;
-    }
-    match ProjectManifest::load(project_dir) {
-        Ok(_) => ProjectDirectoryStatus::Valid,
+    match find_project_manifest(project_dir) {
+        Ok(manifest_path) => match ProjectManifest::load_from_path(&manifest_path) {
+            Ok(_) => ProjectDirectoryStatus::Valid,
+            Err(_) => ProjectDirectoryStatus::ManifestInvalid,
+        },
+        Err(ManifestError::NotFound(_)) => ProjectDirectoryStatus::ManifestMissing,
         Err(_) => ProjectDirectoryStatus::ManifestInvalid,
     }
 }
@@ -317,8 +436,14 @@ pub struct RegistryConfig {
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectSection {
-    #[serde(default = "default_project_name")]
+    #[serde(skip, default = "default_project_name")]
     pub name: String,
+
+    /// Stable save-data folder / browser storage key, decoupled from the
+    /// `.acaprj` filename and project directory. Defaults to [`Self::name`]
+    /// when omitted.
+    #[serde(default)]
+    pub save_name: Option<String>,
 
     #[serde(default = "default_version")]
     pub version: String,
@@ -326,6 +451,13 @@ pub struct ProjectSection {
     /// Runtime projects exclude authoring dependencies; tools explicitly host them.
     #[serde(default)]
     pub kind: ProjectKind,
+}
+
+impl ProjectSection {
+    /// Save-data key for desktop saves, Play saves, and browser storage.
+    pub fn effective_save_name(&self) -> &str {
+        self.save_name.as_deref().unwrap_or(&self.name)
+    }
 }
 
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -340,6 +472,7 @@ impl Default for ProjectSection {
     fn default() -> Self {
         Self {
             name: default_project_name(),
+            save_name: None,
             version: default_version(),
             kind: ProjectKind::Runtime,
         }
@@ -375,7 +508,7 @@ pub struct EnginePackagesSection {
 #[serde(deny_unknown_fields)]
 pub struct BuildSection {
     /// Project-relative path to the node file the runtime loads at boot
-    /// (`acacia.toml`'s `[build].startup_world`): the CLI build packs it to
+    /// (`<name>.acaprj`'s `[build].startup_world`): the CLI build packs it to
     /// `data/worlds/<name>.bin` and the runtime/editor resolve it as the
     /// startup node. The build target and AOT mode are per-invocation choices
     /// passed to `acacia build` as CLI flags, so they are intentionally not
@@ -585,6 +718,11 @@ pub fn load_persistence_settings(project_dir: &Path) -> Result<PersistenceSectio
 
 impl ProjectManifest {
     pub fn from_toml(s: &str) -> Result<Self, ManifestError> {
+        Self::from_toml_named(s, &default_project_name())
+    }
+
+    pub fn from_toml_named(s: &str, name: &str) -> Result<Self, ManifestError> {
+        validate_project_name(name)?;
         let raw: toml::Value = toml::from_str(s)?;
         let has_packages = raw.get("engine").and_then(|engine| engine.get("packages")).is_some();
         if !has_packages {
@@ -594,7 +732,13 @@ impl ProjectManifest {
             launch::check_launch_table(table)?;
         }
         let mut manifest: Self = raw.try_into()?;
-        validate_project_name(&manifest.project.name)?;
+        manifest.project.name = name.to_owned();
+        if let Some(save_name) = manifest.project.save_name.as_deref() {
+            validate_project_name(save_name).map_err(|source| ManifestError::InvalidSaveName {
+                name: save_name.to_owned(),
+                source,
+            })?;
+        }
         manifest.validate_bundle_paths()?;
         native_plugin_dep::validate_native_plugin_libraries(&manifest.native_plugins)?;
         manifest.validate_play_plans()?;
@@ -602,13 +746,15 @@ impl ProjectManifest {
         Ok(manifest)
     }
 
+    pub fn load_from_path(manifest_path: &Path) -> Result<Self, ManifestError> {
+        let name = manifest_name_from_path(manifest_path)?;
+        let content = std::fs::read_to_string(manifest_path)?;
+        Self::from_toml_named(&content, &name)
+    }
+
     pub fn load(project_dir: &Path) -> Result<Self, ManifestError> {
-        let path = project_dir.join("acacia.toml");
-        if !path.exists() {
-            return Err(ManifestError::NotFound(project_dir.display().to_string()));
-        }
-        let content = std::fs::read_to_string(&path)?;
-        Self::from_toml(&content)
+        let path = find_project_manifest(project_dir)?;
+        Self::load_from_path(&path)
     }
 
     pub fn resolve_engine_packages(&self) -> Result<ResolvedEnginePackages, ManifestError> {
@@ -676,7 +822,7 @@ fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError>
     })
 }
 
-/// The rule for a project-relative path in `acacia.toml`: relative on every
+/// The rule for a project-relative path in `<name>.acaprj`: relative on every
 /// platform and never above the project root. The error is the reason.
 pub(crate) fn check_project_relative_path(value: &str) -> Result<(), &'static str> {
     if value.is_empty() {

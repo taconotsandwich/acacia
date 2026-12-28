@@ -27,10 +27,10 @@ pub struct PlayerPersistence {
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PlayerPersistence {
-    /// The save data of the project named `project_name`, with the
-    /// persistence settings its build bakes into the player.
+    /// The save data keyed by `save_name`, with the persistence settings its
+    /// build bakes into the player.
     pub fn new(
-        project_name: String,
+        save_name: String,
         max_save_slots: u32,
         encryption: String,
         integrity: String,
@@ -38,7 +38,7 @@ impl PlayerPersistence {
     ) -> Self {
         Self {
             config: RuntimeConfig {
-                project_name,
+                save_name,
                 max_save_slots,
                 persistence_encryption: encryption,
                 persistence_integrity: integrity,
@@ -49,7 +49,7 @@ impl PlayerPersistence {
     }
 
     /// Where the save data is kept: in `user_root` when the host names one,
-    /// otherwise in the platform's data directory under the project's name.
+    /// otherwise in the platform's data directory under the save name.
     pub fn root(&self, user_root: Option<&Path>) -> Result<PathBuf, PersistenceError> {
         save_root(&self.config, user_root)
     }
@@ -61,11 +61,13 @@ impl PlayerPersistence {
     }
 }
 
-fn app_name(config: &RuntimeConfig) -> &str {
-    if config.project_name.is_empty() {
-        "acacia"
-    } else {
+pub(crate) fn app_name(config: &RuntimeConfig) -> &str {
+    if !config.save_name.is_empty() {
+        config.save_name.as_str()
+    } else if !config.project_name.is_empty() {
         config.project_name.as_str()
+    } else {
+        "acacia"
     }
 }
 

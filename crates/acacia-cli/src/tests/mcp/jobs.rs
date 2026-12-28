@@ -11,7 +11,7 @@ use super::*;
 
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
-    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = 'jobs'\n").unwrap();
+    std::fs::write(project.path().join("jobs.acaprj"), "[project]\n").unwrap();
     project
 }
 

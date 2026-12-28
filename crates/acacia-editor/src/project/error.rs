@@ -3,7 +3,7 @@ pub enum EditorProjectError {
     #[error("project path is empty")]
     EmptyPath,
 
-    #[error("project path '{0}' must be a folder or acacia.toml")]
+    #[error("project path '{0}' must be a folder or <project-name>.acaprj")]
     InvalidPath(String),
 
     #[error(transparent)]

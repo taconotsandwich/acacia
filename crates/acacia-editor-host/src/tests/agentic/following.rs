@@ -66,8 +66,8 @@ impl Gate {
     pub(super) fn start() -> Self {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"follow\"\n[engine]\nversion = \"0.1.0\"\n\
+            project.path().join("follow.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-linux\"]\n",
         )
         .unwrap();
@@ -293,8 +293,8 @@ impl ScriptBuilder for GatedScripts {
 fn a_run_of_the_script_build_waits_and_ends_with_its_report() {
     let gate = Gate::start();
     std::fs::write(
-        gate.project.path().join("acacia.toml"),
-        "[project]\nname = \"follow\"\n[engine]\nversion = \"0.1.0\"\n\
+        gate.project.path().join("follow.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

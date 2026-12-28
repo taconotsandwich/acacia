@@ -39,9 +39,8 @@ fn pack_rejects_component_from_disabled_engine_package() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("camera-gate.acaprj"),
         r#"[project]
-name = "camera-gate"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -85,9 +84,8 @@ fn pack_accepts_component_when_owning_package_enabled() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("camera-gate.acaprj"),
         r#"[project]
-name = "camera-gate"
 [engine]
 version = "0.1.0"
 [engine.packages]

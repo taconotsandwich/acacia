@@ -66,7 +66,15 @@ pub(super) fn prepare_sdk_from(
     engine_output_root: impl FnOnce() -> Result<PathBuf, BuildError>,
 ) -> Result<SdkPrepareOutput, BuildError> {
     let project_dir = dunce::canonicalize(&options.project_dir).unwrap_or_else(|_| options.project_dir.clone());
-    let has_manifest = !options.standalone && project_dir.join("acacia.toml").is_file();
+    let has_manifest = if options.standalone {
+        false
+    } else {
+        match acacia_project::manifest::find_project_manifest(&project_dir) {
+            Ok(_) => true,
+            Err(acacia_project::manifest::ManifestError::NotFound(_)) => false,
+            Err(error) => return Err(error.into()),
+        }
+    };
     let role = options.role;
 
     let (package_defines, entry_project, provider_layouts) = if has_manifest {

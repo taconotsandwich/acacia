@@ -38,7 +38,7 @@ Package: `acacia-core`. Zone: runtime.
 | `eviction`, `memory` | Priority tiers, the unreferenced pool and the budget; footprints and the allocation ledger in `src/memory/ledger.rs` |
 | `group_handle`, `plugin`, `error` | `GroupHandle`; `AssetLoaderPlugin` and its systems; `AssetError` |
 | `hot_reload` (`hot-reload`), `development` (`development`) | `HotReloadRequest`, `hot_reload_system`; `DevelopmentCatalog`, `DevelopmentProvider`, exact-target import snapshot mounts over `published_outputs` (`mount_project_imports`, rejecting absent manifests while accepting published empty ones) and the published objects of loads that did not decode (`decode_failures`) in `src/development/project_import.rs` |
-| `binary_manifest`, `startup_world`, `content_image` | `RuntimeManifest`, `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `StartupWorldPaths`, `StartupWorldError`; `ContentImage`, `ContentImageBuilder` |
+| `binary_manifest`, `startup_world`, `content_image` | `RuntimeManifest` (carrying `project_name` and decoupled `save_name`), `GraphicsManifest`, `RendererManifest` (baked renderers, defaults, `BakedQualityLevel`s); `StartupWorldPaths`, `StartupWorldError`; `ContentImage`, `ContentImageBuilder` |
 | `inspection`, `registry` | The `acacia.loader` inspection provider, which `AssetLoaderPlugin` registers under `std`; private maps and queues |
 | `engine`, `src/script.rs` | Cross-crate `register_stand_in_loader`, `require_loader`, `asset_error_from_binary` and `handle_*` loader-internal helpers; explicit opt-in script API re-exports |
 

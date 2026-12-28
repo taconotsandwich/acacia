@@ -2,7 +2,115 @@
   <PropertyGroup>
     <AcaciaSdkVersion>0.1.0</AcaciaSdkVersion>
     <AcaciaSdkRoot>$([MSBuild]::NormalizeDirectory('$(MSBuildThisFileDirectory)', '..'))</AcaciaSdkRoot>
-    <AcaciaProjectRoot Condition="'$(AcaciaProjectRoot)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'acacia.toml'))</AcaciaProjectRoot>
+  </PropertyGroup>
+
+  <!-- Discover the unique non-dotfile *.acaprj manifest in the nearest ancestor
+       directory (ignoring directories named *.acaprj and dot-files). Mirrors
+       acacia_project::manifest::find_project_manifest. -->
+  <PropertyGroup Condition="'$(AcaciaProjectRoot)' == ''">
+    <_AcaciaDotFilePattern>;[^;]*[/\\]\.[^;/\\]+(?=;)</_AcaciaDotFilePattern>
+    <_AcaciaScanDir>$([MSBuild]::NormalizePath('$(MSBuildProjectDirectory)'))</_AcaciaScanDir>
+
+    <!-- Level 0 -->
+    <_AcaciaScanRaw Condition="'$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 1 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 2 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 3 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 4 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 5 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 6 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 7 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 8 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Level 9 -->
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaScanRaw Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != '' And Exists('$(_AcaciaScanDir)')">$([System.IO.Directory]::GetFiles('$(_AcaciaScanDir)', '*.acaprj'))</_AcaciaScanRaw>
+    <_AcaciaScanMatches Condition="'$(_AcaciaScanRaw)' != ''">$([System.Text.RegularExpressions.Regex]::Replace(';$(_AcaciaScanRaw);', '$(_AcaciaDotFilePattern)', '').Trim(';'))</_AcaciaScanMatches>
+    <_AcaciaManifestError Condition="'$(_AcaciaScanMatches)' != '' And $(_AcaciaScanMatches.Contains(';'))">Multiple *.acaprj manifests found in '$(_AcaciaScanDir)': $(_AcaciaScanMatches). Keep only one &lt;project-name&gt;.acaprj file at the project root.</_AcaciaManifestError>
+    <AcaciaProjectRoot Condition="'$(_AcaciaScanMatches)' != '' And '$(_AcaciaManifestError)' == ''">$(_AcaciaScanDir)</AcaciaProjectRoot>
+    <_AcaciaScanDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == '' And '$(_AcaciaScanDir)' != ''">$([System.IO.Path]::GetDirectoryName('$(_AcaciaScanDir)'))</_AcaciaScanDir>
+
+    <!-- Legacy acacia.toml check when no *.acaprj manifest was found above -->
+    <_AcaciaLegacyManifestDir Condition="'$(AcaciaProjectRoot)' == '' And '$(_AcaciaManifestError)' == ''">$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'acacia.toml'))</_AcaciaLegacyManifestDir>
+    <_AcaciaManifestError Condition="'$(_AcaciaManifestError)' == '' And '$(_AcaciaLegacyManifestDir)' != ''">Found legacy acacia.toml in '$(_AcaciaLegacyManifestDir)' and no *.acaprj manifest. Rename acacia.toml to &lt;project-name&gt;.acaprj and remove [project].name.</_AcaciaManifestError>
+
+    <_AcaciaScanDir />
+    <_AcaciaScanRaw />
+    <_AcaciaScanMatches />
+    <_AcaciaDotFilePattern />
+    <_AcaciaLegacyManifestDir />
+  </PropertyGroup>
+
+  <PropertyGroup>
     <AcaciaCacheDir Condition="'$(AcaciaCacheDir)' == '' And '$(AcaciaProjectRoot)' != ''">$([MSBuild]::NormalizeDirectory('$(AcaciaProjectRoot)', 'caches', 'builds'))</AcaciaCacheDir>
   </PropertyGroup>
 

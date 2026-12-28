@@ -99,10 +99,9 @@ fn project(root: &Path, first: u32, second: u32) -> PathBuf {
         write_script_crate(root, name, &script_source(threshold));
     }
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("project-play-test.acaprj"),
         r#"
 [project]
-name = "project-play-test"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -263,7 +262,7 @@ acacia::plugin::export_plugin! {
         ),
     )
     .unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let manifest = std::fs::read_to_string(&manifest_path).unwrap().replace(
         "enabled = [\"acacia-script-rs\"]",
         "enabled = [\"acacia-script-rs\", \"acacia-script-cs\"]",
@@ -393,8 +392,8 @@ fn play_child_warning_reaches_parent_stderr_while_ipc_stays_intact() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"play-logging-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        root.join("play-logging-test.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let settings_dir = root.join("settings/project");

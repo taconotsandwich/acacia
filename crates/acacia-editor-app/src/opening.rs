@@ -46,7 +46,7 @@ impl Opening {
 /// take, and opening it says why.
 fn take_project(project: &Path) -> Result<EditorPresence, EditorLockError> {
     match normalize_project_dir_input(project) {
-        Ok(project_dir) if project_dir.join("acacia.toml").is_file() => {
+        Ok(project_dir) if acacia_project::manifest::find_project_manifest(&project_dir).is_ok() => {
             EditorPresence::open(&project_dir, HostMode::Live)
         }
         _ => Ok(EditorPresence::new(HostMode::Live)),

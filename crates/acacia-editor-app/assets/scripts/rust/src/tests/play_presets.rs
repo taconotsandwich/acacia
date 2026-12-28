@@ -57,9 +57,9 @@ impl Editor {
         initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
+            project.path().join("presets.acaprj"),
             format!(
-                "[project]\nname = \"presets\"\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{:?}]\n",
+                "[project]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{:?}]\n",
                 MATCH.package
             ),
         )

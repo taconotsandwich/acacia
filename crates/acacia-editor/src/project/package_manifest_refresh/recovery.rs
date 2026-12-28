@@ -72,7 +72,8 @@ pub(super) fn recover_pending_locked(
         "read candidate package refresh manifest",
     )?;
     let original_head = read_head(&journal_root.join(ORIGINAL_HEAD_FILE))?;
-    let manifest_path = project_root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_root)
+        .map_err(|error| format!("locate project manifest for package refresh recovery: {error}"))?;
     let committed_path = journal_root.join(COMMITTED_FILE);
     if entry_exists(&committed_path)? {
         require_file_bytes(
@@ -124,7 +125,7 @@ pub(super) fn recover_pending_locked(
         return Ok(PackageRefreshRecoveryOutcome::CommittedRestored);
     }
     recover_uncommitted(
-        project_root,
+        &manifest_path,
         write_fence,
         fault,
         &journal_root,
@@ -135,7 +136,7 @@ pub(super) fn recover_pending_locked(
 }
 
 fn recover_uncommitted(
-    project_root: &Path,
+    manifest_path: &Path,
     write_fence: &mut ProjectImportWriteFence,
     fault: RecoveryFault,
     journal_root: &Path,
@@ -143,8 +144,7 @@ fn recover_uncommitted(
     candidate_manifest: &[u8],
     original_head: Option<Sha256Digest>,
 ) -> Result<PackageRefreshRecoveryOutcome, String> {
-    let manifest_path = project_root.join("acacia.toml");
-    let current_manifest = read_file(&manifest_path, "read package refresh manifest")?;
+    let current_manifest = read_file(manifest_path, "read package refresh manifest")?;
     if current_manifest != original_manifest && current_manifest != candidate_manifest {
         return Err(format!(
             "project manifest {} was edited outside the pending package refresh",
@@ -195,7 +195,7 @@ fn recover_uncommitted(
     if fault == RecoveryFault::RestoreManifest {
         return Err("injected failure while restoring project manifest".to_string());
     }
-    write_project_file_atomically(&manifest_path, original_manifest)
+    write_project_file_atomically(manifest_path, original_manifest)
         .map_err(|error| format!("failed to restore project manifest: {error}"))?;
     let retired = retire_directory(journal_root);
     drop(import_lease);

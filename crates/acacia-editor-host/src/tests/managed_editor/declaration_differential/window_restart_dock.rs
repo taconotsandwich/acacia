@@ -38,8 +38,8 @@ public sealed class Palette : EditorWindow {
     .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
     let assembly = build_fixture_assembly(&dotnet, project.path(), &source);
     write(
-        &project.path().join("acacia.toml"),
-        "[project]\nname = \"window-restart\"\n[engine.packages]\nenabled = []\n",
+        &project.path().join("window-restart.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     );
     let scripts = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();

@@ -202,8 +202,8 @@ fn rebuild_refusal_joins_complete_sentences_naturally() {
 /// fails where `fails`.
 fn building_a_player(fails: bool) -> Fixture {
     let f = Fixture::new();
-    std::fs::write(f.temp.path().join("acacia.toml"),
-        "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-platform-build\", \"acacia-platform-web\"]\n").unwrap();
+    std::fs::write(f.temp.path().join("refresh.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-platform-build\", \"acacia-platform-web\"]\n").unwrap();
     let builder = f.builder.clone();
     f.background
         .set_route_runner(route_runner::fixture_runner(move |_, _, _, _| {

@@ -187,7 +187,7 @@ fn write_manifest(project_dir: &Path, enabled_packages: &[&str]) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-project.acaprj"),
         format!("[engine.packages]\nenabled = [{packages}]\n"),
     )
     .expect("write project manifest");

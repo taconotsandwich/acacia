@@ -132,14 +132,14 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     std::fs::write(&testing_dll, b"testing").unwrap();
     std::fs::write(&test_runtime, b"test runtime").unwrap();
 
-    // Project mode with acacia.toml
+    // Project mode with <name>.acaprj
     let project_dir = dir.path().join("game");
     let scripts_dir = project_dir.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("sdk-prep.acaprj"),
         concat!(
-            "[project]\nname = \"sdk-prep\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
         ),
@@ -195,7 +195,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     );
     assert!(output.package_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS"));
 
-    // Standalone mode (package library without acacia.toml)
+    // Standalone mode (package library without <name>.acaprj)
     let standalone_dir = dir.path().join("standalone");
     std::fs::create_dir_all(&standalone_dir).unwrap();
     let standalone_state = dir.path().join("state-standalone");
@@ -239,9 +239,9 @@ fn prepare_sdk_writes_the_player_build_defines_of_each_role() {
     // acacia-http-server ships only in a dedicated server; the packages need
     // no build-tool feature, so every build of this crate runs the test.
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("roles.acaprj"),
         concat!(
-            "[project]\nname = \"roles\"\n",
+            "[project]\n",
             "[engine.packages]\nenabled = [\"acacia-http-server\", \"acacia-platform-linux\"]\n",
         ),
     )
@@ -361,9 +361,9 @@ fn prepare_sdk_fails_before_any_build_when_a_prebuilt_source_lacks_its_engine() 
 fn browser_publish_cache_cleanup_removes_project_scoped_browser_wasm_slices() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("browser-cache.acaprj"),
         concat!(
-            "[project]\nname = \"browser-cache\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = []\n",
         ),
@@ -595,9 +595,9 @@ fn an_install_prepares_the_engine_of_the_role_and_package_set_beside_the_assembl
     let project_dir = dir.path().join("game");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("installed-server.acaprj"),
         concat!(
-            "[project]\nname = \"installed-server\"\n",
+            "[project]\n",
             "[engine.packages]\nenabled = [\"acacia-http-server\", \"acacia-platform-linux\"]\n",
         ),
     )

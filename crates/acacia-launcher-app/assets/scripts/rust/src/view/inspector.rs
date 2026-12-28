@@ -33,6 +33,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         "can-open",
         !busy && blocked.is_none() && present.is_some_and(|project| project.valid),
     );
+    view.flag("can-rename", !busy && present.is_some_and(|project| project.valid));
     view.flag("can-reveal", present.is_some());
     view.flag(
         "can-remove",
@@ -227,7 +228,7 @@ fn check_rows(project: &ProjectInfo) -> Vec<CheckRow> {
         detail: if project.missing {
             "Not checked while the folder is missing.".into()
         } else if manifest.is_some() {
-            "Not checked until acacia.toml loads.".into()
+            "Not checked until the project manifest loads.".into()
         } else {
             "Not checked until its packages resolve.".into()
         },
@@ -241,7 +242,7 @@ fn check_rows(project: &ProjectInfo) -> Vec<CheckRow> {
     let manifest_row = match manifest {
         _ if project.missing => skipped("Manifest"),
         Some(check) => failed(check),
-        None => passed("Manifest", "acacia.toml parses.".into()),
+        None => passed("Manifest", "Project manifest parses.".into()),
     };
     let packages = match found(|check| matches!(check, ProjectCheck::UnsupportedPackages(_))) {
         Some(check) => failed(check),

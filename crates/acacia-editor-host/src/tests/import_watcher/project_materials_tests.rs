@@ -14,11 +14,11 @@ fn write_material_project(project_dir: &Path, common_wgsl: &str) {
     fs::create_dir_all(project_dir.join("assets/shaders")).expect("create shaders dir");
     fs::create_dir_all(project_dir.join("assets/materials")).expect("create materials dir");
     fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"watcher-materials\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+        project_dir.join("watcher-materials.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     fs::write(project_dir.join("assets/shaders/common.wgsl"), common_wgsl).expect("write common.wgsl");
     fs::write(
         project_dir.join("assets/shaders/surface.wgsl"),

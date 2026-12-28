@@ -29,9 +29,9 @@ fn plugin_dir(project: &Path) -> PathBuf {
 /// package and a library.
 fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
     write_at(
-        &project.join("acacia.toml"),
+        &project.join("native-plugin-freshness.acaprj"),
         &format!(
-            "[project]\nname = \"native-plugin-freshness\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{PLUGIN_KEY} = {{ path = \"plugins/{PLUGIN_KEY}\", importers = false }}\n"
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{PLUGIN_KEY} = {{ path = \"plugins/{PLUGIN_KEY}\", importers = false }}\n"
         ),
         manifest_modified,
     );
@@ -231,7 +231,7 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     write_plugin_project(&project, epoch(10));
-    let declaration = project.join("acacia.toml");
+    let declaration = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let contents = std::fs::read_to_string(&declaration)
         .unwrap()
         .replace("importers = false", "importers = false, editor = true");
@@ -300,8 +300,8 @@ fn a_project_without_native_plugins_never_needs_a_rebuild() {
     // A manifest with an empty `[native_plugins]` table is the ordinary case
     // for a project that never adopted Rust scripting.
     write_at(
-        &project.join("acacia.toml"),
-        "[project]\nname = \"no-plugins\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+        &project.join("no-plugins.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
         epoch(10),
     );
     let state = native_plugin_build_state(project, RuntimeRole::Client);
@@ -314,8 +314,8 @@ fn a_declared_plugin_whose_path_does_not_resolve_reports_no_plugins() {
     let temp = tempfile::tempdir().expect("create project root");
     let project = temp.path();
     write_at(
-        &project.join("acacia.toml"),
-        "[project]\nname = \"missing-plugin\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        &project.join("missing-plugin.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
         epoch(10),
     );
 
@@ -465,9 +465,9 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
     let library = build_c_library(&project, "c_plugin", &[]);
     let declare = |entry: &str| {
         std::fs::write(
-            project.join("acacia.toml"),
+            project.join("native-plugin-freshness.acaprj"),
             format!(
-                "[project]\nname = \"native-plugin-freshness\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entry}\n"
+                "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entry}\n"
             ),
         )
         .unwrap();
@@ -533,8 +533,8 @@ fn a_server_needs_its_own_image_in_every_project() {
     let project = temp.path().canonicalize().unwrap();
     let states = || [RuntimeRole::Client, RuntimeRole::Server].map(|role| native_plugin_build_state(&project, role));
     write_at(
-        &project.join("acacia.toml"),
-        "[project]\nname = \"no-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+        &project.join("no-plugins.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
          [build.features]\nparallel = false\n",
         epoch(10),
     );
@@ -549,8 +549,8 @@ fn a_server_needs_its_own_image_in_every_project() {
     assert_eq!(states(), [NativePluginBuildState::Fresh, NativePluginBuildState::Fresh]);
 
     write_at(
-        &project.join("acacia.toml"),
-        "[project]\nname = \"no-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        &project.join("no-plugins.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
         epoch(10),
     );
     let [client, server] = states();
@@ -568,7 +568,7 @@ fn a_plugin_library_is_measured_for_the_role_that_loads_it() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     write_plugin_project(&project, epoch(10));
-    let declaration = project.join("acacia.toml");
+    let declaration = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let contents = std::fs::read_to_string(&declaration)
         .unwrap()
         .replace("importers = false", "importers = false, editor = true");
@@ -603,8 +603,8 @@ fn a_built_library_for_the_editor_asks_nothing_of_a_server() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path().canonicalize().unwrap();
     write_at(
-        &project.join("acacia.toml"),
-        "[project]\nname = \"built-library\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+        &project.join("built-library.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
          [native_plugins]\n\
          c_plugin = { importers = false, editor = true, \
          library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }\n",
@@ -632,10 +632,10 @@ fn projects_without_rust_use_the_prebuilt_child_only_for_the_default_selection()
             ("audio_hrtf = true", true),
         ] {
             let manifest = format!(
-                "[project]\nname = \"managed-play\"\n[engine]\nversion = \"0.1.0\"\n\
+                "[project]\n[engine]\nversion = \"0.1.0\"\n\
                  [engine.packages]\nenabled = {packages}\n[build.features]\n{switch}"
             );
-            std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+            std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
             assert_eq!(
                 native_plugin_build_state(project.path(), RuntimeRole::Client),
                 if needs_image {

@@ -7,9 +7,9 @@ const SPAWNER_NODE: &str = "f1000000-0000-0000-0000-000000000002";
 /// under `assets/` with the nodes it declares.
 fn write_role_project(project_dir: &Path, packages: &str, files: &[(&str, &str)]) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("node-roles.acaprj"),
         format!(
-            "[project]\nname = \"node-roles\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = {packages}\n"
         ),
     )

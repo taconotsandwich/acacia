@@ -97,8 +97,11 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     assert!(
         fs::read_to_string(layout.desktop.as_ref().unwrap())
             .unwrap()
-            .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\"")
+            .contains("normal prefix/share/acacia/application/bin/acacia-launcher-app\" %f")
     );
+    let mime_xml = fs::read_to_string(layout.mime.as_ref().unwrap()).unwrap();
+    assert!(mime_xml.contains("application/x-acacia-project"));
+    assert!(mime_xml.contains("*.acaprj"));
     let cache = layout.cache.as_ref().unwrap();
     assert_eq!(*cache, layout.prefix.join("share/acacia/engine-cache"));
     assert_eq!(fs::read_dir(cache).unwrap().count(), 0);
@@ -117,6 +120,7 @@ fn install_replace_and_uninstall_preserve_dev_slots_and_command_links() {
     assert!(!layout.receipt.exists());
     assert!(!cache.exists());
     assert!(!layout.desktop.as_ref().unwrap().exists());
+    assert!(!layout.mime.as_ref().unwrap().exists());
     assert_eq!(snapshot(&dev), before_dev);
     assert_eq!(snapshot(&bin), before_bin);
     assert_eq!(fs::read_to_string(preferences).unwrap(), "user preferences");
@@ -303,7 +307,11 @@ fn desktop_entries_escape_reserved_characters_in_the_install_path() {
     let layout = Layout::resolve(Some(&prefix), None, TargetPlatform::Ubuntu).unwrap();
     let entry = layout.desktop_contents().unwrap();
     assert!(entry.contains(r#"quote\\"cash\\$back\\\\tick\\`percent%%"#), "{entry}");
-    assert!(entry.contains("/bin/acacia-launcher-app\"\n"));
+    assert!(entry.contains("/bin/acacia-launcher-app\" %f\n"), "{entry}");
+    assert!(entry.contains("MimeType=application/x-acacia-project;\n"), "{entry}");
+    let mime = layout.mime_contents().unwrap();
+    assert!(mime.contains("application/x-acacia-project"));
+    assert!(mime.contains("<glob pattern=\"*.acaprj\"/>"));
 }
 
 fn home_layout(root: &Path, platform: TargetPlatform) -> Layout {

@@ -207,7 +207,11 @@ fn a_press_away_closes_the_menu_without_acting() {
         .unwrap();
     run_until_idle(&mut app);
     menus::open(&mut app, entity, "menu-file");
-    let blank = menus::point(&app, entity, "hierarchy-blank", None);
+    let blank_rect = asset_browser::rect(&app, entity, "hierarchy-blank", None);
+    let blank = [
+        blank_rect.x + blank_rect.width.get() * 0.5,
+        blank_rect.y + blank_rect.height.get() - 8.0,
+    ];
     click_at(&mut app, blank);
     assert!(!is_open(&app, entity, "menu-file"));
     assert_eq!(thread.handle().read().snapshot.selected_node_id, selected);

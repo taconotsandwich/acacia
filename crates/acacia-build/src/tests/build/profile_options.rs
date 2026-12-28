@@ -4,8 +4,8 @@ use acacia_asset::RuntimeRole;
 #[test]
 fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
     let root = tempfile::tempdir().unwrap();
-    let manifest = "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/old.acacia\"\n";
-    std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
+    let manifest = "[project]\n[engine.packages]\nenabled = []\n[build]\nstartup_world = \"assets/old.acacia\"\n";
+    std::fs::write(root.path().join("profile.acaprj"), manifest).unwrap();
     let mut ctx = BuildContext::new(
         root.path(),
         BuildProfile::Release,
@@ -25,7 +25,7 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
     assert_eq!(ctx.paths.bundle_dir(), expected_bundle);
     assert_eq!(ctx.manifest.build.startup_world.as_deref(), Some("assets/start.acacia"));
     assert_eq!(
-        std::fs::read_to_string(root.path().join("acacia.toml")).unwrap(),
+        std::fs::read_to_string(root.path().join("profile.acaprj")).unwrap(),
         manifest
     );
 }
@@ -34,8 +34,8 @@ fn profile_paths_and_aot_reach_the_build_without_rewriting_the_project() {
 fn a_profile_with_a_bad_startup_world_keeps_the_projects_world() {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(
-        root.path().join("acacia.toml"),
-        "[project]\nname = \"profile\"\n[engine.packages]\nenabled = []\n\
+        root.path().join("profile.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n\
          [build]\nstartup_world = \"assets/old.acacia\"\n",
     )
     .unwrap();
@@ -119,8 +119,8 @@ fn import_cache_retry_reaches_the_build_import() {
     use acacia_project::manifest::ImportCacheRetry;
 
     let root = tempfile::tempdir().unwrap();
-    let manifest = "[project]\nname = \"retry\"\n[engine.packages]\nenabled = []\n";
-    std::fs::write(root.path().join("acacia.toml"), manifest).unwrap();
+    let manifest = "[project]\n[engine.packages]\nenabled = []\n";
+    std::fs::write(root.path().join("profile.acaprj"), manifest).unwrap();
     let mut ctx = BuildContext::new(
         root.path(),
         BuildProfile::Dev,

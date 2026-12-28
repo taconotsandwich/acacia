@@ -51,7 +51,7 @@ pub(super) fn planned(tables: &str) -> Fixture {
 
 /// `f` with [`PLANS`] and `tables` in the manifest of its project.
 pub(super) fn with_plans(f: Fixture, tables: &str) -> Fixture {
-    let manifest = f.temp.path().join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(f.temp.path()).unwrap();
     let project = std::fs::read_to_string(&manifest).unwrap();
     std::fs::write(manifest, format!("{project}{tables}{PLANS}")).unwrap();
     f
@@ -259,7 +259,7 @@ fn a_start_with_both_builds_missing_builds_them_in_one_job() {
 #[test]
 fn a_build_that_is_there_by_the_time_of_the_refusal_is_not_made_again() {
     let job = recovered(|f| {
-        let manifest = f.temp.path().join("acacia.toml");
+        let manifest = acacia_project::manifest::find_project_manifest(f.temp.path()).unwrap();
         let project = std::fs::read_to_string(&manifest).unwrap();
         std::fs::write(manifest, project.replace(&lost_library(), LOST_PLUGIN)).unwrap();
     });

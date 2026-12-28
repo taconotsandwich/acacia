@@ -10,8 +10,8 @@ const RUN_LIMIT: Duration = Duration::from_secs(60);
 fn project() -> (tempfile::TempDir, ProjectPlans) {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[project]\nname = 'plans'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n\
+        directory.path().join("plans.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n\
          [[plans.duel.instance]]\nname = 'server'\nrole = 'server'\n\
          [[plans.duel.instance]]\nname = 'client'\n\
          [[plans.solo.instance]]\nname = 'solo'\n",
@@ -47,7 +47,7 @@ fn a_plan_is_refused_with_the_words_of_a_plan_run() {
             );
         }
     }
-    std::fs::remove_file(directory.path().join("acacia.toml")).unwrap();
+    std::fs::remove_file(directory.path().join("plans.acaprj")).unwrap();
     assert_eq!(plans.is_server("duel", "client").unwrap_err().kind, FailureKind::Setup);
 }
 

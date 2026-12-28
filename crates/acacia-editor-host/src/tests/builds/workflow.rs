@@ -95,9 +95,8 @@ fn a_successful_empty_script_build_completes_the_requested_play_chain() {
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("workflow.acaprj"),
         r#"[project]
-name = "workflow"
 [engine]
 version = "0.1.0"
 [engine.packages]

@@ -114,7 +114,7 @@ Package: `acacia-editor`. Zone: tooling.
     which also stands for its own file, unsaved changes included. A game that refers to a published
     value starts in the step that finds it, and 30 seconds of unpaused Play without it end Play. The
     chosen plan and the presets' numbers are the editor's own state for the project. A snapshot's
-    plans follow its `acacia.toml` as that changes, and one that cannot be read leaves "Client".
+    plans follow its `<name>.acaprj` manifest as that changes, and one that cannot be read leaves "Client".
 
 ## Dependencies
 

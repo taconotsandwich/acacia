@@ -63,7 +63,7 @@ Package: `acacia-audio`. Zone: tooling.
 5. The Game Syncs window reads `ProjectDocuments`; a rename or scope
    change goes through `write_everywhere`, which stages and checks every
    event, state group and mixer edit, then writes them in one `UndoGroup`.
-6. The Audio Banks window reads content groups from `acacia.toml` and
+6. The Audio Banks window reads content groups from `<name>.acaprj` and
    the asset catalog, loads a group's closure into `Residency`, and
    shows what the playing game holds through `LiveLink`.
 

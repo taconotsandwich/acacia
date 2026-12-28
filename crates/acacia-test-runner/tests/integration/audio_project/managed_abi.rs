@@ -58,7 +58,7 @@ fn managed_audio_abi_reads_back_through_the_production_runtime() {
 // is built with input and dispatches its controls, which a managed build without the package
 // refuses.
 fn add_abi_to_project(project: &Path) {
-    let manifest = project.join("acacia.toml");
+    let manifest = project.join("test-project.acaprj");
     let source = fs::read_to_string(&manifest).unwrap();
     fs::write(
         &manifest,

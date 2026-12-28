@@ -43,7 +43,7 @@ fn copy_dir_all(src: &Path, dst: &Path) {
 fn copy_scaffold_project(dst: &Path) {
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../samples/sample-3d-minimal");
     copy_dir_all(&fixture, dst);
-    let path = dst.join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&dst)).unwrap();
     let mut manifest: toml::Value = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     manifest["engine"]["packages"]["enabled"] =
         toml::Value::Array(vec![toml::Value::String("acacia-script-cs".into())]);

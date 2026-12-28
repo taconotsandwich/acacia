@@ -104,7 +104,7 @@ fn assert_reserved(key: &str, reason: &str) {
     );
     assert_eq!(
         error.to_string(),
-        format!("launch key `{key}` cannot be set in acacia.toml: {reason}")
+        format!("launch key `{key}` cannot be set in the project manifest: {reason}")
     );
 }
 

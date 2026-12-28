@@ -182,7 +182,7 @@ fn a_delete_answer_for_a_project_no_longer_listed_says_so() {
     let mut fixture = Fixture::new();
     let loose = fixture.directory.path().join("projects").join("loose");
     fs::create_dir_all(&loose).unwrap();
-    fs::write(loose.join("acacia.toml"), "").unwrap();
+    fs::write(loose.join("test-project.acaprj"), "").unwrap();
     fixture.refocus();
     let request = ask(&mut fixture, &loose, "trash-project");
     let gone = fixture.directory.path().join("gone");

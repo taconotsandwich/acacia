@@ -41,7 +41,7 @@ pub(super) fn stage_sample_2d(staging_name: &str, extra_packages: &[&str]) -> (t
     let project = staged.path().join(SAMPLE_PROJECT);
     support::copy_dir_recursive(&source, &project);
 
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let manifest_source =
         fs::read_to_string(&manifest_path).unwrap_or_else(|error| panic!("read {}: {error}", manifest_path.display()));
     let mut manifest: Value =

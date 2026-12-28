@@ -232,7 +232,7 @@ fn a_component_the_game_does_not_know_refuses_the_start() {
     });
     assert_eq!(error, format!("world load failed: {}", unknown.join("; ")));
 
-    let disabled = "requires the disabled engine package 'acacia-probe'; enable it in acacia.toml";
+    let disabled = "requires the disabled engine package 'acacia-probe'; enable it in <name>.acaprj";
     let refused = [UnloadedComponent::refused(&package_component(), disabled.to_owned())];
     let error = refusal(project.path(), &world, &refused);
     let messages = ["Arena", "SquadRules"].map(|node| format!("component '{PROBE}' on node '{node}' {disabled}"));

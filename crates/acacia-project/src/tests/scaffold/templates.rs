@@ -420,7 +420,7 @@ fn default_template_writes_3d_engine_packages_without_plugins_section() {
     )
     .unwrap();
 
-    let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+    let manifest = std::fs::read_to_string(project_path.join("default-tmpl.acaprj")).unwrap();
     assert!(
         !manifest.contains("[plugins]"),
         "default manifest must not write removed [plugins] section"

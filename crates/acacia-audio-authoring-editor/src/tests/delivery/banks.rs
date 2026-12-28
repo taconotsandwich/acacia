@@ -5,7 +5,6 @@ use super::residency::{BankResidencyError, Residency, memory_line, residency_lin
 
 const MANIFEST: &str = r#"
 [project]
-name = "forest"
 
 [assets.content_groups.forest]
 labels = ["birds", "ambience"]

@@ -7,7 +7,11 @@ fn direct_events_respect_editor_folder_claims_and_preserve_dependency_events() {
     for dependency_only in [false, true] {
         let project = tempfile::tempdir().unwrap();
         let root = project.path();
-        std::fs::write(root.join("acacia.toml"), "[project]\nname = \"scoped-events\"\n[engine]\nversion = \"acacia-test-engine\"\n[engine.packages]\nenabled = []\n").unwrap();
+        std::fs::write(
+            root.join("scoped-events.acaprj"),
+            "[project]\n[engine]\nversion = \"acacia-test-engine\"\n[engine.packages]\nenabled = []\n",
+        )
+        .unwrap();
         let sources = [
             "assets/ui/game.html",
             "assets/ui/game.css",

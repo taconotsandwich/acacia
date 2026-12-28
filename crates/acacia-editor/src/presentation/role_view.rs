@@ -130,7 +130,7 @@ pub(crate) struct RoleView {
 #[derive(Debug, Default)]
 struct RoleViewState {
     manifest_stamp: Option<FileStamp>,
-    /// The engine packages the project's `acacia.toml` enables, or `None`
+    /// The engine packages the project's `<name>.acaprj` enables, or `None`
     /// before one was read, when no component is outside for its package.
     packages: Option<ResolvedEnginePackages>,
     answer: Option<Answer>,
@@ -150,11 +150,14 @@ impl RoleView {
     }
 
     /// Read the engine packages of the project at `project_dir` again if its
-    /// `acacia.toml` changed since the last read. A manifest that does not
+    /// `<name>.acaprj` changed since the last read. A manifest that does not
     /// read leaves the packages as they were.
     pub(crate) fn reread_packages(&self, project_dir: &Path) {
+        let Ok(manifest_path) = acacia_project::manifest::find_project_manifest(project_dir) else {
+            return;
+        };
         let state = &mut *self.state.borrow_mut();
-        let read = read_if_changed(&project_dir.join("acacia.toml"), &mut state.manifest_stamp, |_| {
+        let read = read_if_changed(&manifest_path, &mut state.manifest_stamp, |_| {
             resolved_engine_packages_for_project(project_dir)
         });
         if let Some(Ok(packages)) = read

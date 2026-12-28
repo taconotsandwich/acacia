@@ -30,7 +30,7 @@ impl fmt::Display for InstanceExit {
 /// The plans a project has, for the error about one it has not.
 fn plan_list(plans: &[String]) -> String {
     if plans.is_empty() {
-        "acacia.toml has no [plans]".to_owned()
+        "the project manifest has no [plans]".to_owned()
     } else {
         format!("its plans are: {}", plans.join(", "))
     }

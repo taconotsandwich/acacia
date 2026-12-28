@@ -64,7 +64,7 @@ impl NavigationBakeDefaults {
     }
 }
 
-/// 3D navigation configuration parsed from `[navigation3d]` in `acacia.toml`.
+/// 3D navigation configuration parsed from `[navigation3d]` in `<name>.acaprj`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 #[serde(default)]

@@ -116,8 +116,8 @@ impl Fixture {
         let project = self.directory.path().join("project");
         std::fs::create_dir_all(project.join("plugins/sample")).unwrap();
         std::fs::write(
-            project.join("acacia.toml"),
-            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\n",
+            project.join("native-plugins.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\n",
         )
         .unwrap();
         let project = project.canonicalize().unwrap();
@@ -279,8 +279,8 @@ fn an_image_of_other_plugins_is_reported_and_its_plugins_stop() {
     assert_eq!(fixture.events(), ["load"]);
 
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true, default-features = false }\n",
+        project.join("native-plugins.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true, default-features = false }\n",
     )
     .unwrap();
     services.replace_native_plugins();
@@ -473,9 +473,9 @@ fn a_built_library_runs_in_the_editor_until_it_is_replaced() {
     let (project, services) = fixture.project();
     let file = acacia_dylib::dylib_filename("native-editor-plugin");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("native-plugins.acaprj"),
         format!(
-            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nnative-editor-plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file}\" }} }}\n"
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nnative-editor-plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file}\" }} }}\n"
         ),
     )
     .unwrap();

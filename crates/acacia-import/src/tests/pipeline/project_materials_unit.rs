@@ -339,11 +339,11 @@ fn build_only_match_check_detects_missing_stale_and_shader_library_state() {
 fn has_rendering_package_detects_enabled_rendering_in_manifest_or_fallback() {
     let rendering_dir = tempfile::tempdir().expect("create rendering manifest dir");
     std::fs::write(
-        rendering_dir.path().join("acacia.toml"),
-        "[project]\nname = \"rendering-check\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+        rendering_dir.path().join("rendering-check.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     assert_eq!(super::has_rendering_package(rendering_dir.path(), &[]), Ok(true));
 
     let fallback_dir = tempfile::tempdir().expect("create fallback dir");

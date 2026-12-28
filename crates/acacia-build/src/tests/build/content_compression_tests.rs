@@ -8,11 +8,10 @@ fn compression_project(
     let assigned = AssetId::new();
     let remaining = AssetId::new();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("compression.acaprj"),
         format!(
             r#"
 [project]
-name = "compression"
 [engine]
 version = "0.1.0"
 [engine.packages]

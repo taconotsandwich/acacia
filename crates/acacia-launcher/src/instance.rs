@@ -10,7 +10,7 @@ use std::time::Duration;
 #[cfg(unix)]
 use acacia_editor_protocol::control::ControlGuard;
 use acacia_editor_protocol::launcher::{
-    LAUNCHER_LOCK_FILE, LAUNCHER_SOCKET_FILE, LauncherLock, focus, try_acquire_lock,
+    LAUNCHER_LOCK_FILE, LAUNCHER_SOCKET_FILE, LauncherLock, focus_with_open_files, try_acquire_lock,
 };
 use acacia_paths::AcaciaPaths;
 
@@ -78,8 +78,21 @@ impl LauncherInstance {
         store: &LauncherStore,
         waker: Option<Waker>,
     ) -> io::Result<StartLauncherOutcome> {
+        Self::start_with_open_files(paths, store, waker, &[])
+    }
+
+    /// Acquire the single-instance launcher lock and serve the route socket
+    /// over `store`, or run the Focus route on the running launcher (handing
+    /// over any `.acaprj` paths in `open_files`) and report
+    /// [`StartLauncherOutcome::FocusedExisting`].
+    pub fn start_with_open_files(
+        paths: &LauncherInstancePaths,
+        store: &LauncherStore,
+        waker: Option<Waker>,
+        open_files: &[PathBuf],
+    ) -> io::Result<StartLauncherOutcome> {
         let Some(lock) = try_acquire_lock(&paths.lock)? else {
-            focus_locked_launcher(&paths.socket)?;
+            focus_locked_launcher(&paths.socket, open_files)?;
             return Ok(StartLauncherOutcome::FocusedExisting);
         };
 
@@ -109,14 +122,14 @@ impl LauncherInstance {
     }
 }
 
-fn focus_locked_launcher(socket: &Path) -> io::Result<()> {
-    if focus(socket)? {
+fn focus_locked_launcher(socket: &Path, open_files: &[PathBuf]) -> io::Result<()> {
+    if focus_with_open_files(socket, open_files)? {
         return Ok(());
     }
     #[cfg(unix)]
     for _ in 0..SOCKET_BIND_WAIT_ATTEMPTS {
         thread::sleep(SOCKET_BIND_WAIT_STEP);
-        if focus(socket)? {
+        if focus_with_open_files(socket, open_files)? {
             return Ok(());
         }
     }

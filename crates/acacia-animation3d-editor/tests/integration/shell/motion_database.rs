@@ -32,7 +32,7 @@ impl Panel {
         let root = temp.path().join("project");
         let thread = SessionThread::spawn(move || {
             EditorSession::create_project(&root, None).unwrap();
-            let path = root.join("acacia.toml");
+            let path = root.join("project.acaprj");
             let mut manifest = std::fs::read_to_string(&path)
                 .unwrap()
                 .parse::<toml_edit::DocumentMut>()

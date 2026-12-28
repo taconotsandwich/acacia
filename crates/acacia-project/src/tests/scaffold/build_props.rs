@@ -87,8 +87,8 @@ fn redirected_outputs_exclude_conventional_bin_and_obj_compile_items() {
     let library = scripts.join("Core/Moment.Core.csproj");
     std::fs::create_dir_all(&project_path).unwrap();
     std::fs::write(
-        project_path.join("acacia.toml"),
-        "[project]\nname = \"managed-output-exclusions\"\n[engine]\nversion = \"0.1.0\"\n\
+        project_path.join("managed-output-exclusions.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

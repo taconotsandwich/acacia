@@ -13,7 +13,7 @@ Package: `acacia-navigation`. Zone: runtime.
   graph), `funnel_walk` (string pulling over planar portals), the
   fixed-point polygon booleans in `geometry`, and `RvoSimulation`.
 - Owns the shared resources: `NavigationSettings` (the `[navigation]` table
-  of `acacia.toml`), `NavAreaCosts`, `NavDebugConfig` and
+  of `<name>.acaprj`), `NavAreaCosts`, `NavDebugConfig` and
   `NavDebugDrawBuffer`, installed once by `install_navigation_runtime`.
 - Holds no navmesh, component, plugin or C ABI. `acacia-navigation2d` and
   `acacia-navigation3d` own their navmeshes, components and systems;

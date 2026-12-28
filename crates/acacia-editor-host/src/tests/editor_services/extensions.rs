@@ -245,8 +245,8 @@ fn code_reload_waits_until_the_build_finished_event_reaches_its_session() {
     managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"reload-during-build\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("reload-during-build.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();

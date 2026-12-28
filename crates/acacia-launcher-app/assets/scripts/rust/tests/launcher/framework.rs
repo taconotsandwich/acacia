@@ -70,7 +70,7 @@ impl ScriptTest for CreateProject {
                 Expect::is_false(state.controller.wizard().open)?;
                 let project = state.controller.selection().unwrap();
                 Expect::equal("workflow-project", project.name.as_str())?;
-                let manifest = std::fs::read_to_string(project.path.join("acacia.toml"))
+                let manifest = std::fs::read_to_string(project.path.join("workflow-project.acaprj"))
                     .map_err(|error| TestFailure::assertion(error.to_string()))?;
                 Expect::is_true(manifest.contains(&self.package))?;
                 window
@@ -102,7 +102,12 @@ impl ScriptTest for CreateProject {
             16 => {
                 Expect::equal("Delete canceled", state.status.as_str())?;
                 Expect::equal(1, state.controller.projects().len())?;
-                Expect::is_true(state.controller.projects()[0].path.join("acacia.toml").is_file())?;
+                Expect::is_true(
+                    state.controller.projects()[0]
+                        .path
+                        .join("workflow-project.acaprj")
+                        .is_file(),
+                )?;
                 test.observe("created-package", &self.package)?;
                 return Ok(TestStep::Complete);
             }
@@ -137,6 +142,6 @@ fn framework_creates_a_project_from_typed_input_and_filtered_packages() {
     .unwrap();
     assert_eq!(result.status, TestStatus::Passed, "{:#?}", result.failures);
     let projects = fixture.directory.path().join("projects");
-    assert!(projects.join("workflow-project/acacia.toml").is_file());
+    assert!(projects.join("workflow-project/workflow-project.acaprj").is_file());
     assert!(!projects.join("Invalid Name").exists());
 }

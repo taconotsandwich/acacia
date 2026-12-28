@@ -55,7 +55,7 @@ pub enum HostBuildError {
     UndeclaredNativePluginFeature { key: String },
 
     #[error(
-        "plugin '{key}' provides importers; select its features in acacia.toml so asset imports and runtime \
+        "plugin '{key}' provides importers; select its features in the project manifest so asset imports and runtime \
          builds use the same graph"
     )]
     ImporterPluginFeatureOverride { key: String },

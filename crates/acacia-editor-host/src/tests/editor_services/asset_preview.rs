@@ -135,8 +135,8 @@ impl Fixture {
         crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n",
+            project.path().join("previews.acaprj"),
+            "[project]\n[engine.packages]\nenabled = []\n",
         )
         .unwrap();
         let mut state = EditorState::default();

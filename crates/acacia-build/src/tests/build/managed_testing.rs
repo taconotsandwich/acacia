@@ -9,8 +9,8 @@ use std::{
 fn project() -> tempfile::TempDir {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
-        "[project]\nname = \"managed-tests\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        directory.path().join("managed-tests.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     directory
@@ -22,8 +22,8 @@ fn managed_test_build_publishes_editor_script_metadata() {
     let directory = tempfile::tempdir().unwrap();
     let project_dir = dunce::canonicalize(directory.path()).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"managed-tests\"\n[engine]\nversion = \"0.1.0\"\n\
+        project_dir.join("managed-tests.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();
@@ -112,8 +112,8 @@ fn the_engine_and_test_api_builds_restore_under_the_engine_output_root_and_never
     let project = dir.path().join("game");
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"installed\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.join("installed.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut context = BuildContext::new(

@@ -75,8 +75,8 @@ pub(crate) fn plugin(root: &std::path::Path) -> acacia_project::native_plugins::
 pub(crate) fn context(root: &Path) -> crate::BuildContext {
     let project = root.parent().unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'toolchain-test'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        project.join("toolchain-test.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let ctx = crate::BuildContext::new(

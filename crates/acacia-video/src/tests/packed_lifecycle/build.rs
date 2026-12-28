@@ -155,7 +155,6 @@ fn stage_project(project: &Path, platform: PackedPlatform) {
     acacia_project::cargo_workspace::write_default(project, &[]).expect("write packed video's project workspace");
     let manifest = format!(
         r#"[project]
-name = "packed-video-lifecycle"
 version = "0.1.0"
 
 [engine]
@@ -166,7 +165,7 @@ enabled = ["acacia-video", "acacia-platform-build", "{}"]
 "#,
         platform.engine_package()
     );
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = project.join("test-project.acaprj");
     fs::write(&manifest_path, manifest).unwrap_or_else(|error| panic!("write {}: {error}", manifest_path.display()));
 
     let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("src/decode/fixtures/stereo_audio.webm");

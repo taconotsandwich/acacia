@@ -7,7 +7,7 @@ public sealed class AcaciaTestAttribute : Attribute
     public TestHost Host { get; set; } = TestHost.App;
 
     /// <summary>
-    /// The play plan of <c>acacia.toml</c> whose other games run beside the test. Set together with
+    /// The play plan of <c>*.acaprj</c> whose other games run beside the test. Set together with
     /// <see cref="Instance"/>.
     /// </summary>
     public string Plan { get; set; } = "";

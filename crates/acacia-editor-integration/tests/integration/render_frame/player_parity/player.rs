@@ -43,6 +43,7 @@ pub(crate) fn start_player(
         acacia_loader::binary_manifest::encode(&RuntimeManifest {
             engine_identity: acacia_engine_identity::compiled(),
             project_name: "PlayerParity".to_string(),
+            save_name: "player-parity".to_string(),
             startup_world: None,
             startup_node_bin: None,
             engine_packages: packages,

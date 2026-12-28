@@ -5,7 +5,7 @@ use acacia_api_manifest::{NATIVE_BEHAVIOR_MANIFEST_FILE, NATIVE_DATA_MANIFEST_FI
 fn an_unbuilt_project_preserves_metadata_without_resolving_plugin_sources() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         "[engine.packages]\n[native_plugins]\ngame = { path = \"not-present-yet\", importers = false }\n",
     )
     .unwrap();
@@ -24,7 +24,7 @@ fn an_unbuilt_project_preserves_metadata_without_resolving_plugin_sources() {
             "previous metadata"
         );
     }
-    std::fs::write(project.path().join("acacia.toml"), "[engine.packages]\n").unwrap();
+    std::fs::write(project.path().join("test-project.acaprj"), "[engine.packages]\n").unwrap();
     assert_eq!(
         refresh_native_script_manifest(project.path()).unwrap(),
         NativeScriptManifestRefresh::NoPlugins
@@ -38,7 +38,7 @@ fn an_unbuilt_project_preserves_metadata_without_resolving_plugin_sources() {
 fn an_unbuilt_project_whose_plugins_name_no_script_api_reports_nothing_to_wait_for() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         "[engine.packages]\n[native_plugins]\nprobe = { path = \"probe\", importers = false, editor = true }\n",
     )
     .unwrap();

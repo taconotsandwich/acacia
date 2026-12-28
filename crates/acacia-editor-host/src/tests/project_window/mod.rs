@@ -88,7 +88,7 @@ fn a_project_that_is_open_is_refused_before_an_editor_starts_on_it() {
     let named = format!("windowed editor with process id {}", std::process::id());
 
     let refused = coordinator
-        .open(&project.join("acacia.toml"))
+        .open(&acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap())
         .expect_err("the project is open");
     assert!(matches!(refused, ProjectWindowError::EditorLock(_)), "{refused}");
     assert!(refused.to_string().contains(&named), "{refused}");

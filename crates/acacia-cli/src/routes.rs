@@ -68,6 +68,10 @@ static ROUTES: &[HostedRoute] = &[
         api: api::PROJECT_ENGINE_PACKAGES_SET_ENABLED,
         run: engine_packages::run_set_enabled,
     },
+    HostedRoute {
+        api: api::PROJECT_RENAME,
+        run: crate::rename::run_rename,
+    },
     #[cfg(feature = "build")]
     HostedRoute {
         api: api::PROJECT_BUILD,

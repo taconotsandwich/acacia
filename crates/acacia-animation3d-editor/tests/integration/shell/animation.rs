@@ -15,7 +15,7 @@ fn project_fixture() -> (
     let source = root.join("assets/animations/idle.acaciadata");
     let thread = SessionThread::spawn(move || {
         EditorSession::create_project(&root, None).unwrap();
-        let path = root.join("acacia.toml");
+        let path = root.join("animation.acaprj");
         let mut manifest = std::fs::read_to_string(&path)
             .unwrap()
             .parse::<toml_edit::DocumentMut>()

@@ -73,10 +73,9 @@ fn invalid_node_reports_the_requested_label_without_rewriting_the_source() {
 fn project_check_collects_node_errors_and_returns_a_json_report() {
     let directory = tempfile::tempdir().unwrap();
     fs::write(
-        directory.path().join("acacia.toml"),
+        directory.path().join("check-fixture.acaprj"),
         r#"
 [project]
-name = "check-fixture"
 [engine.packages]
 enabled = []
 "#,
@@ -99,8 +98,8 @@ enabled = []
 
 pub(super) fn write_project(directory: &Path) {
     fs::write(
-        directory.join("acacia.toml"),
-        "[project]\nname = 'recorded'\n[engine.packages]\nenabled = []\n",
+        directory.join("recorded.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
 }
@@ -236,7 +235,7 @@ fn a_run_that_cannot_start_fails_its_job_with_the_printed_error() {
 fn a_run_of_an_unknown_plan_names_the_plans_there_are() {
     let directory = tempfile::tempdir().unwrap();
     write_project(directory.path());
-    let manifest = directory.path().join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&directory.path())).unwrap();
     let mut text = fs::read_to_string(&manifest).unwrap();
     text.push_str("\n[[plans.versus.instance]]\nname = \"client\"\n");
     fs::write(&manifest, text).unwrap();
@@ -349,7 +348,7 @@ fn check_without_a_path_checks_the_project_instead_of_reading_stdin() {
     let (stdout, _) = finished(run_cli(directory.path(), &arguments), 1, &arguments);
     let report: serde_json::Value = serde_json::from_str(&stdout).unwrap();
     assert_eq!(report["checked"], 1);
-    assert!(report["errors"][0].as_str().unwrap().contains("acacia.toml"));
+    assert!(report["errors"][0].as_str().unwrap().contains("project manifest"));
     assert!(fs::read_dir(directory.path()).unwrap().next().is_none());
 }
 
@@ -662,8 +661,8 @@ fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
     let directory = tempfile::tempdir().unwrap();
     let project = directory.path();
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'watched'\n[engine.packages]\nenabled = []\n",
+        project.join("watched.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     fs::create_dir(project.join("assets")).unwrap();
@@ -691,8 +690,8 @@ fn check_watch_checks_again_on_a_change_and_stops_cleanly_on_ctrl_c() {
     };
     eventually("the first check never ran", &|| checks() == 1);
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'renamed'\n[engine.packages]\nenabled = []\n",
+        project.join("renamed.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     eventually("a saved manifest did not check again", &|| checks() == 2);

@@ -82,6 +82,10 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     let outer_plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
     assert_plist_string(&outer_plist, "LSMinimumSystemVersion", MACOS_MIN_OS_VERSION);
+    assert!(outer_plist.contains("<key>CFBundleDocumentTypes</key>"));
+    assert!(outer_plist.contains("<key>UTExportedTypeDeclarations</key>"));
+    assert!(outer_plist.contains("<string>dev.acacia.project</string>"));
+    assert!(outer_plist.contains("<string>acaprj</string>"));
     assert_eq!(MACOS_MIN_OS_VERSION, "13.0");
 }
 
@@ -389,7 +393,7 @@ fn the_engine_source_snapshot_is_stamped_with_the_captured_identity() {
     let engine = Bundle::prefix(bundle_dir).engine_source_dir();
     assert_eq!(capture::read(&engine.join(ENGINE_IDENTITY_FILE)).unwrap(), identity);
     assert_eq!(
-        std::fs::read_to_string(engine.join("samples/sample-minimal/acacia.toml")).unwrap(),
+        std::fs::read_to_string(engine.join("samples/sample-minimal/sample-minimal.acaprj")).unwrap(),
         "sample\n"
     );
     assert!(!engine.join("vendor").exists());

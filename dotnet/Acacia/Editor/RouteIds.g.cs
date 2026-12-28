@@ -61,6 +61,7 @@ internal static class RouteIds
     internal const string PROJECT_SCRIPTS_CREATE = "Acacia.Project.Scripts.Create";
     internal const string PROJECT_ENGINE_PACKAGES_LIST = "Acacia.Project.EnginePackages.List";
     internal const string PROJECT_ENGINE_PACKAGES_SET_ENABLED = "Acacia.Project.EnginePackages.SetEnabled";
+    internal const string PROJECT_RENAME = "Acacia.Project.Rename";
     internal const string EDITOR_SESSION_WORLD_DOCUMENT_CURRENT = "Acacia.Editor.Session.WorldDocument.Current";
     internal const string EDITOR_SESSION_WORLD_DOCUMENT_NEW = "Acacia.Editor.Session.WorldDocument.New";
     internal const string EDITOR_SESSION_WORLD_DOCUMENT_OPEN = "Acacia.Editor.Session.WorldDocument.Open";
@@ -80,6 +81,7 @@ internal static class RouteIds
     internal const string LAUNCHER_PACKAGES_CREATE = "Acacia.Launcher.Packages.Create";
     internal const string LAUNCHER_PROJECTS_REGISTER = "Acacia.Launcher.Projects.Register";
     internal const string LAUNCHER_PROJECTS_REMOVE = "Acacia.Launcher.Projects.Remove";
+    internal const string LAUNCHER_PROJECTS_RENAME = "Acacia.Launcher.Projects.Rename";
     internal const string LAUNCHER_PROJECTS_CLEAR_RECENT = "Acacia.Launcher.Projects.ClearRecent";
     internal const string LAUNCHER_FOCUS = "Acacia.Launcher.Focus";
     internal const string PROJECT_IMPORT = "Acacia.Project.Import";

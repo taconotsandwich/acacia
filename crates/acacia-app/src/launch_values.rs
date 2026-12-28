@@ -88,7 +88,7 @@ impl fmt::Display for LaunchKey {
 ///
 /// A later [`set`](Self::set) of a key replaces the earlier one, so a host
 /// applies the environment, `--set`, then the supervising process. `[launch]`
-/// in acacia.toml is weaker than all three, and comes in after them through
+/// in <name>.acaprj is weaker than all three, and comes in after them through
 /// [`set_all_if_unset`](Self::set_all_if_unset): a build packs it into the
 /// data directory, which one of them can name. The code default is the
 /// reader's own `unwrap_or` on [`LaunchValues::get`].

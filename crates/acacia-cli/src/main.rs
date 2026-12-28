@@ -86,7 +86,7 @@ struct GameArgs {
     #[arg(long, value_name = "ADDR:PORT", num_args = 0..=1, default_missing_value = "127.0.0.1:0")]
     inspect: Option<String>,
 
-    /// Run the instances of this Play plan in acacia.toml together on this
+    /// Run the instances of this Play plan in the project manifest together on this
     /// machine, a native one as a process of its own and a web one as a page
     /// in the default browser, or in a headless one if its view is headless.
     #[arg(
@@ -168,7 +168,7 @@ enum Commands {
         size_reference: Option<u64>,
 
         /// Override the managed scripting runtime: `coreclr` or `nativeaot`.
-        /// Takes precedence over `[scripting].runtime` in acacia.toml. Valid
+        /// Takes precedence over `[scripting].runtime` in the project manifest. Valid
         /// only for desktop release builds; rejected for web and device
         /// (iOS/Android) targets and the dev profile, whose runtime is fixed.
         #[arg(long)]
@@ -188,7 +188,7 @@ enum Commands {
 
         /// Whether an import step that fails after reading an import cache
         /// entry clears it and imports its source again: once or off.
-        /// Defaults to `[assets] import_cache_retry` in acacia.toml.
+        /// Defaults to `[assets] import_cache_retry` in the project manifest.
         #[arg(long, value_parser = ["once", "off"])]
         import_cache_retry: Option<String>,
 
@@ -265,6 +265,20 @@ enum Commands {
         no_git: bool,
     },
 
+    /// Rename an Acacia project without renaming its directory.
+    Rename {
+        /// New project name (lowercase ASCII kebab-case).
+        name: String,
+
+        /// Path to the project directory.
+        #[arg(long, default_value = ".")]
+        project: PathBuf,
+
+        /// Emit structured rename JSON on stdout.
+        #[arg(long)]
+        json: bool,
+    },
+
     /// Internal integrations.
     #[command(hide = true)]
     Internal {
@@ -306,7 +320,7 @@ enum Commands {
 
         /// Whether an import step that fails after reading an import cache
         /// entry clears it and imports its source again: once or off.
-        /// Defaults to `[assets] import_cache_retry` in acacia.toml.
+        /// Defaults to `[assets] import_cache_retry` in the project manifest.
         #[arg(long, value_parser = parse_import_cache_retry, conflicts_with = "source")]
         import_cache_retry: Option<ImportCacheRetry>,
     },
@@ -668,6 +682,8 @@ fn run_cli(command: Commands) -> Result<(), CliError> {
             template,
             no_git,
         } => cmd_new(&LauncherStore::discover()?, &name, force, &template, no_git),
+
+        Commands::Rename { name, project, json } => acacia_cli::rename::cmd_rename(&project, &name, json),
 
         Commands::Internal { action } => match action {
             InternalAction::Route { api, project } => routes::run_for_parent(&api, &project),

@@ -208,7 +208,6 @@ fn project_manifest(name: &str, packages: &[&str]) -> String {
         .join(", ");
     format!(
         r#"[project]
-name = "{name}"
 
 [engine]
 version = "test-engine"
@@ -226,7 +225,7 @@ software_adapter = "{software_adapter}"
 fn scratch_project(packages: &[&str]) -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("create temp project");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         project_manifest("render-test", packages),
     )
     .expect("write project manifest");

@@ -303,8 +303,8 @@ fn import_all_report_ends_canceled_on_the_control_flag_with_nothing_left_to_impo
     fs::write(asset_dir.join("a.txt"), b"current content").expect("write a.txt");
     let project_root = asset_dir.parent().expect("asset directory has project root");
     fs::write(
-        project_root.join("acacia.toml"),
-        "[project]\nname = 'cancel-current'\n[engine.packages]\nenabled = []\n",
+        project_root.join("cancel-current.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .expect("write project manifest");
     let canceled = Arc::new(AtomicBool::new(false));

@@ -61,10 +61,10 @@ fn a_start_whose_project_did_not_open_tells_the_reason_in_the_window() {
 
     assert_eq!(notices(None), []);
     assert_eq!(
-        notices(Some("no acacia.toml")),
+        notices(Some("no <name>.acaprj")),
         [(
             NotificationKind::Error,
-            "The project could not be opened: no acacia.toml".to_owned()
+            "The project could not be opened: no <name>.acaprj".to_owned()
         )]
     );
 }

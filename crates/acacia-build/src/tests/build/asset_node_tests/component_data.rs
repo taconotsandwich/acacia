@@ -72,9 +72,8 @@ fn pack_rejects_directional_light_with_text_casts_shadows() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("light-check.acaprj"),
         r#"[project]
-name = "light-check"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -128,9 +127,8 @@ fn pack_accepts_valid_current_shape_directional_light() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("light-check.acaprj"),
         r#"[project]
-name = "light-check"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -163,9 +161,8 @@ fn pack_rejects_already_canonical_directional_light_with_text_casts_shadows() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("light-check-canonical.acaprj"),
         r#"[project]
-name = "light-check-canonical"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -216,9 +213,8 @@ fn pack_rejects_directional_light_when_package_not_compiled() {
     let project_dir = dir.path();
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("unlinked-light.acaprj"),
         r#"[project]
-name = "unlinked-light"
 [engine]
 version = "0.1.0"
 [engine.packages]

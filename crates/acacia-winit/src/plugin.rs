@@ -33,6 +33,13 @@ impl Plugin for WinitPlugin {
         app.add_resource(WindowCommands::default());
         app.add_resource(WindowEvents::default());
         app.add_resource(WindowInputFrames::default());
+        if app
+            .world
+            .get_resource::<acacia_window::engine::PendingOpenFiles>()
+            .is_none()
+        {
+            app.add_resource(acacia_window::engine::PendingOpenFiles::default());
+        }
         app.add_resource(acacia_window::NativeWindowHandles::default());
         if app.world.get_resource::<acacia_window::WindowMenus>().is_none() {
             app.add_resource(acacia_window::WindowMenus::default());

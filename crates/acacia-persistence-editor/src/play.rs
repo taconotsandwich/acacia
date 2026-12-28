@@ -51,7 +51,7 @@ fn player_persistence(project_root: &Path) -> Result<Option<acacia_runtime::Play
         .map_err(|err| PlayError::backend(format!("failed to load persistence settings for play mode: {err}")))?;
     let secret_key_env = persistence.secret_key_env_name().map(str::to_owned);
     Ok(Some(acacia_runtime::PlayerPersistence::new(
-        manifest.project.name,
+        manifest.project.effective_save_name().to_owned(),
         persistence.max_save_slots,
         persistence.encryption,
         persistence.integrity,

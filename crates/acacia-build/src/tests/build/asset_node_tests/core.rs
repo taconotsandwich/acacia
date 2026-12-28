@@ -27,10 +27,9 @@ importer_id = "copy"
         ),
     );
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -92,10 +91,9 @@ fn build_step_validates_the_project_audio_bus_graph() {
 
     std::fs::create_dir_all(project_dir.join("settings/project")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-game.acaprj"),
         r#"
 [project]
-name = "test-game"
 [engine]
 version = "0.1.0"
 
@@ -321,10 +319,9 @@ fn pack_complex_tree_round_trip() {
 
     std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -499,10 +496,9 @@ fn step_import_reports_ellipsis_only_when_more_than_three_unbound_assets_are_ski
         let borrowed: Vec<(AssetId, &str)> = entries.iter().map(|(id, path)| (*id, path.as_str())).collect();
         write_project_registry(project_dir, &write_registry_toml(&borrowed));
         std::fs::write(
-            project_dir.join("acacia.toml"),
+            project_dir.join("test.acaprj"),
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

@@ -8,7 +8,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Declares the launcher as a project (`acacia.toml`, kind `tool`) with its
+- Declares the launcher as a project (`acacia-launcher.acaprj`, kind `tool`) with its
   startup world, UI documents and icons, and two native plugins: this
   crate and the `acacia-launcher-ui` script crate.
 - Registers the `acacia-launcher` `ApplicationPlugin`, which builds the
@@ -17,9 +17,13 @@ Package: `acacia-editor`. Zone: tooling.
   hands each answer back to `LauncherState`.
 - Claims the single-instance launcher lock and control socket through
   `acacia-launcher`'s `LauncherInstance`, which serves the Launcher routes
-  on the socket; a duplicate start runs `Acacia.Launcher.Focus` on it and
+  on the socket; a duplicate start runs `Acacia.Launcher.Focus` on it
+  (handing any `.acaprj` paths from argv over the control socket) and
   exits via `AppExit` before opening a window, while the running launcher
-  rescans projects and focuses its window when a route asks.
+  rescans projects, focuses its window, and opens `.acaprj` manifests
+  received from `PendingOpenFiles` (argv and macOS `NSApplicationDelegate`
+  `application:openURLs:`) or the control socket through
+  `open_project_in_state`.
 
 ## Layout
 
@@ -27,7 +31,7 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | `src/lib.rs` | The `APPLICATION_PLUGINS` entry and its `install` |
 | `src/native_dialogs.rs` | The dialog system, `delete_buttons` and `removal`; serves the UI's file inputs their file dialog (`serve_file_dialogs`) |
-| `acacia.toml` | Project manifest: engine packages, startup world, native plugins |
+| `acacia-launcher.acaprj` | Project manifest: engine packages, startup world, native plugins |
 | `assets/ui/` | `launcher.html` and the components it links (`project_list.html`, `inspector.html`, `startup_progress.html`, `new_project.html`, `settings.html`, `notice.html`, `tooltip.html`), `theme.css` and `fonts/` (generated from `acacia-editor-theme`), `launcher.css` and icons |
 | `assets/worlds/main.acacia` | Startup world holding the `LauncherShell` canvas |
 | `assets/scripts/rust/` | The `acacia-launcher-ui` crate |
@@ -64,7 +68,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-launcher`, `acacia-launcher-ui`, `acacia-ui-mount`, `acacia-runtime`
+- `acacia-launcher`, `acacia-launcher-ui`, `acacia-project`,
+  `acacia-ui-mount`, `acacia-runtime`
   (features `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
   `acacia-app`, `acacia-ecs`, `acacia-window` with
   `editor-native-dialogs`, `rfd`, `tracing`.

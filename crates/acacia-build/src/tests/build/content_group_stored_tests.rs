@@ -9,11 +9,10 @@ fn project_with_a_video(project_dir: &Path, setting: &str) -> (AssetId, AssetId)
     let video = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -198,11 +197,10 @@ fn a_group_named_for_a_sibling_is_refused() {
     let texture = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

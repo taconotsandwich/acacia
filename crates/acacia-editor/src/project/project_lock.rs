@@ -40,7 +40,9 @@ impl ProjectLock {
     /// that names no project claims nothing, and opening it says why.
     pub(crate) fn claim(&self, path: &Path) -> Result<ProjectClaim, EditorProjectError> {
         let lock = match (&self.presence, normalize_project_dir(path)) {
-            (Some(presence), Ok(project_dir)) if project_dir.join("acacia.toml").is_file() => {
+            (Some(presence), Ok(project_dir))
+                if acacia_project::manifest::find_project_manifest(&project_dir).is_ok() =>
+            {
                 presence.claim(&project_dir)?
             }
             _ => None,

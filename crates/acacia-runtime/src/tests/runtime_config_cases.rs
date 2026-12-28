@@ -53,6 +53,7 @@ fn minimal_binary_manifest() -> acacia_loader::RuntimeManifest {
     acacia_loader::RuntimeManifest {
         engine_identity: acacia_engine_identity::compiled(),
         project_name: String::new(),
+        save_name: String::new(),
         startup_world: None,
         startup_node_bin: None,
         engine_packages: Vec::new(),
@@ -156,4 +157,74 @@ fn has_rendering_detects_single_render_package() {
 fn runtime_config_default_sets_ten_save_slots() {
     let config = RuntimeConfig::default();
     assert_eq!(config.max_save_slots, 10);
+}
+
+#[cfg(all(not(target_arch = "wasm32"), feature = "acacia-persistence"))]
+#[test]
+fn runtime_config_save_name_controls_packed_player_saves_and_browser_prefix() {
+    let data_dir = tempfile::tempdir().expect("temporary data directory");
+    let mut first = minimal_binary_manifest();
+    first.project_name = "alpha-game".to_string();
+    first.save_name = "alpha-game".to_string();
+    std::fs::write(
+        data_dir.path().join("runtime.bin"),
+        acacia_loader::binary_manifest::encode(&first).unwrap(),
+    )
+    .expect("write initial runtime.bin");
+
+    let config_before = RuntimeConfig::load(data_dir.path()).expect("load initial runtime.bin");
+    assert_eq!(config_before.project_name, "alpha-game");
+    assert_eq!(config_before.save_name, "alpha-game");
+    assert_eq!(crate::persistence::app_name(&config_before), "alpha-game");
+    assert_eq!(
+        acacia_storage::browser_storage_prefix(crate::persistence::app_name(&config_before)),
+        "acacia:alpha-game:"
+    );
+
+    let save_root = tempfile::tempdir().expect("save root");
+    let save_dir = |cfg: &RuntimeConfig| save_root.path().join(crate::persistence::app_name(cfg));
+
+    let saves_before =
+        acacia_storage::SaveSystem::new(acacia_storage::FilesystemBackend::new(save_dir(&config_before)), 10);
+    let payload = acacia_core::SavePayload::new(b"packed-checkpoint".to_vec(), 1, None).unwrap();
+    saves_before.write_raw("slot0", payload).unwrap();
+
+    // Repack after renaming project_name -> "beta-game" while keeping save_name = "alpha-game".
+    let mut renamed = first.clone();
+    renamed.project_name = "beta-game".to_string();
+    std::fs::write(
+        data_dir.path().join("runtime.bin"),
+        acacia_loader::binary_manifest::encode(&renamed).unwrap(),
+    )
+    .expect("write renamed runtime.bin");
+
+    let config_after = RuntimeConfig::load(data_dir.path()).expect("load renamed runtime.bin");
+    assert_eq!(config_after.project_name, "beta-game");
+    assert_eq!(config_after.save_name, "alpha-game");
+    assert_eq!(crate::persistence::app_name(&config_after), "alpha-game");
+    assert_eq!(
+        acacia_storage::browser_storage_prefix(crate::persistence::app_name(&config_after)),
+        "acacia:alpha-game:"
+    );
+
+    let saves_after =
+        acacia_storage::SaveSystem::new(acacia_storage::FilesystemBackend::new(save_dir(&config_after)), 10);
+    let loaded = saves_after
+        .read_raw("slot0")
+        .unwrap()
+        .expect("save must survive packed project rename");
+    assert_eq!(loaded.data, b"packed-checkpoint");
+
+    // A different save_name must not see alpha-game's saves.
+    let mut other = renamed;
+    other.save_name = "gamma-game".to_string();
+    let config_other = RuntimeConfig::from_manifest(other).unwrap();
+    assert_eq!(crate::persistence::app_name(&config_other), "gamma-game");
+    assert_eq!(
+        acacia_storage::browser_storage_prefix(crate::persistence::app_name(&config_other)),
+        "acacia:gamma-game:"
+    );
+    let saves_other =
+        acacia_storage::SaveSystem::new(acacia_storage::FilesystemBackend::new(save_dir(&config_other)), 10);
+    assert!(saves_other.read_raw("slot0").unwrap().is_none());
 }

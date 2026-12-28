@@ -143,9 +143,8 @@ fn write_project(project: &Path) {
         }
     }
     fs::write(
-        project.join("acacia.toml"),
+        project.join("native-conformance.acaprj"),
         r#"[project]
-name = "native-conformance"
 [engine]
 version = "0.1.0"
 [engine.packages]

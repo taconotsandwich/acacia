@@ -173,15 +173,16 @@ destination = ""
 
 #[test]
 fn manifest_without_bundle_declarations_keeps_existing_defaults() {
-    let manifest = parse_test_manifest(
-        r#"
-[project]
-name = "existing-project"
-
+    let manifest = ProjectManifest::from_toml_named(
+        &with_engine_packages(
+            r#"
 [native_plugins]
 probe = { path = "plugins/probe", importers = false }
 "#,
-    );
+        ),
+        "existing-project",
+    )
+    .unwrap();
 
     assert_eq!(manifest.project.name, "existing-project");
     assert_eq!(manifest.native_plugins.len(), 1);

@@ -30,7 +30,7 @@ Package: `acacia-persistence`. Zone: runtime.
 | `options` | `Options`, `OptionsDocument`, `OptionsEntry`: typed and raw options over `options.bin`, read once into a cache and written behind it on the store's worker, synchronous listeners, and managed change queue |
 | `registry` | `PersistenceRegistry`: registered options and save `PersistenceTypeSchema` catalog |
 | `backend_fs` | `FilesystemBackend`: one file per key under a root; `for_app` picks the platform data directory |
-| `backend_local_storage` | `LocalStorageBackend` (wasm32): base64 values under an `acacia:<app>:` key namespace |
+| `backend_local_storage` | `LocalStorageBackend` (wasm32) and `browser_storage_prefix`: base64 values under an `acacia:<app>:` key namespace |
 | `backend_console` | `ConsolePersistenceProvider` and `ConsoleSdkBackend`, the seam a console SDK implements |
 | `backend_protected` | `ProtectedBackend`, `PersistenceProtection`, `PersistenceEncryption`, `PersistenceIntegrity` |
 | `clock` | Save and options timestamps, from `js_sys` on wasm32 |

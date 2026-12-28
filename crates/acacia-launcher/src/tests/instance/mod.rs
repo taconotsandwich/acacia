@@ -42,17 +42,32 @@ fn a_second_launcher_start_focuses_the_first() {
         primary.take_requests(),
         LauncherRequests {
             focus: true,
-            rescan: true
+            rescan: true,
+            open_files: Vec::new(),
         }
     );
     assert!(woken.0.load(Ordering::Acquire));
     assert_eq!(primary.take_requests(), LauncherRequests::default());
 
-    assert!(focus(&paths.socket).unwrap());
+    let handoff = vec![PathBuf::from("/tmp/handoff/handoff.acaprj")];
+    assert!(matches!(
+        LauncherInstance::start_with_open_files(&paths, &store, None, &handoff).unwrap(),
+        StartLauncherOutcome::FocusedExisting
+    ));
+    assert_eq!(
+        primary.take_requests(),
+        LauncherRequests {
+            focus: true,
+            rescan: true,
+            open_files: handoff,
+        }
+    );
+
+    assert!(acacia_editor_protocol::launcher::focus(&paths.socket).unwrap());
     assert!(primary.take_requests().focus);
 
     drop(primary);
-    assert!(!focus(&paths.socket).unwrap());
+    assert!(!acacia_editor_protocol::launcher::focus(&paths.socket).unwrap());
 
     assert!(matches!(
         LauncherInstance::start(&paths, &store, None).unwrap(),

@@ -37,13 +37,15 @@ impl RuntimeGraphicsConfig {
 pub(crate) struct RuntimeConfig {
     pub(crate) engine_identity: acacia_engine_identity::EngineBuildIdentity,
     pub(crate) project_name: String,
+    #[cfg_attr(not(feature = "acacia-persistence"), allow(dead_code))]
+    pub(crate) save_name: String,
     #[cfg_attr(any(not(feature = "acacia-rendering"), feature = "server"), allow(dead_code))]
     pub(crate) graphics: RuntimeGraphicsConfig,
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) startup_world: Option<String>,
     pub(crate) startup_node_bin: Option<String>,
     /// Engine package IDs enabled for this build. Populated by the CLI from
-    /// `acacia.toml`'s `[engine.packages].enabled` after dependency closure.
+    /// `<name>.acaprj`'s `[engine.packages].enabled` after dependency closure.
     pub(crate) engine_packages: Vec<String>,
     /// Data-dir-relative ProjectSettings files to fetch on browser builds,
     /// populated by the CLI. Native builds continue scanning settings/project/.
@@ -64,11 +66,11 @@ pub(crate) struct RuntimeConfig {
     pub(crate) embedded_native_plugins: Vec<String>,
     /// Native C-ABI plugin dylibs to load at boot, keyed by manifest name.
     /// Each value is a data-dir-relative path to the compiled dylib. Populated
-    /// by the CLI from `acacia.toml`'s `[native_plugins]`. Loaded (and watched
+    /// by the CLI from `<name>.acaprj`'s `[native_plugins]`. Loaded (and watched
     /// for hot-reload) by `load_native_plugins`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     pub(crate) native_plugins: std::collections::HashMap<String, String>,
-    /// The launch values of `acacia.toml`'s `[launch]`. Every player puts them
+    /// The launch values of `<name>.acaprj`'s `[launch]`. Every player puts them
     /// under the ones its process was started with as soon as it has its
     /// config, before anything but `data.dir` is read, so a key that is set
     /// keeps its value, also a blank one, which is how a start turns a packed
@@ -102,6 +104,7 @@ impl Default for RuntimeConfig {
         Self {
             engine_identity: acacia_engine_identity::compiled(),
             project_name: String::new(),
+            save_name: String::new(),
             graphics: RuntimeGraphicsConfig::default(),
             startup_world: None,
             startup_node_bin: None,
@@ -176,6 +179,7 @@ impl RuntimeConfig {
         Ok(Self {
             engine_identity: manifest.engine_identity,
             project_name: manifest.project_name,
+            save_name: manifest.save_name,
             startup_world: manifest.startup_world,
             startup_node_bin: manifest.startup_node_bin,
             engine_packages: manifest.engine_packages,

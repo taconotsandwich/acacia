@@ -7,6 +7,7 @@ use super::*;
 fn project(checks: Vec<ProjectCheck>) -> ProjectInfo {
     ProjectInfo {
         name: "game".into(),
+        save_name: Some("game".into()),
         path: PathBuf::from("/projects/game"),
         valid: !checks.iter().any(ProjectCheck::blocks_open),
         external: false,
@@ -118,7 +119,7 @@ fn a_manifest_that_does_not_load_skips_the_checks_that_read_it() {
         ]
     );
     assert_eq!(rows[1].detail, "expected `]` at line 1");
-    assert_eq!(rows[3].detail, "Not checked until acacia.toml loads.");
+    assert_eq!(rows[3].detail, "Not checked until the project manifest loads.");
 }
 
 #[test]

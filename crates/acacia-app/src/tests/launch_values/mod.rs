@@ -131,9 +131,9 @@ fn set_if_unset_sets_a_key_that_has_no_value() {
     let mut values = LaunchValues::default();
     set(&mut values, "data.dir", "/data");
 
-    LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from acacia.toml");
+    LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from <name>.acaprj");
 
-    assert_eq!(values.get("net.listen"), Some("from acacia.toml"));
+    assert_eq!(values.get("net.listen"), Some("from <name>.acaprj"));
     assert_eq!(values.get("data.dir"), Some("/data"));
     assert!(drained(&mut values).is_empty());
 }
@@ -144,7 +144,7 @@ fn set_if_unset_keeps_the_value_a_key_has() {
         let mut values = LaunchValues::default();
         set(&mut values, "net.listen", kept);
 
-        LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from acacia.toml");
+        LaunchValuesState::of_mut(&mut values).set_if_unset(key("net.listen"), "from <name>.acaprj");
 
         assert_eq!(values.get("net.listen"), Some(kept));
     }
@@ -158,12 +158,12 @@ fn set_all_if_unset_puts_every_value_under_the_ones_that_are_set() {
 
     LaunchValuesState::of_mut(&mut values).set_all_if_unset(
         ["data.dir", "inspect.listen", "net.connect", "net.listen"]
-            .map(|name| (key(name), format!("{name} from acacia.toml"))),
+            .map(|name| (key(name), format!("{name} from <name>.acaprj"))),
     );
 
-    assert_eq!(values.get("data.dir"), Some("data.dir from acacia.toml"));
+    assert_eq!(values.get("data.dir"), Some("data.dir from <name>.acaprj"));
     assert_eq!(values.get("inspect.listen"), Some(""));
-    assert_eq!(values.get("net.connect"), Some("net.connect from acacia.toml"));
+    assert_eq!(values.get("net.connect"), Some("net.connect from <name>.acaprj"));
     assert_eq!(values.get("net.listen"), Some("from --set"));
     assert!(drained(&mut values).is_empty());
 }

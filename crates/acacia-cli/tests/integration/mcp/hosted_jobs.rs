@@ -14,8 +14,8 @@ use crate::cli_support::tools_that_never_end;
 
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
-    let manifest = "[project]\nname = 'hosted'\n[engine.packages]\nenabled = []\n";
-    fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+    let manifest = "[project]\n[engine.packages]\nenabled = []\n";
+    fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
     fs::create_dir(project.path().join("assets")).unwrap();
     project
 }

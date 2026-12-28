@@ -108,6 +108,9 @@ pub struct GraphicsManifest {
 pub struct RuntimeManifest {
     pub engine_identity: EngineBuildIdentity,
     pub project_name: String,
+    /// Stable save-data folder / browser storage key, decoupled from
+    /// [`Self::project_name`].
+    pub save_name: String,
     /// The startup world's source file, relative to the project.
     pub startup_world: Option<String>,
     /// The file it is packed to, relative to the data directory, by the rule
@@ -124,7 +127,7 @@ pub struct RuntimeManifest {
     /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
     /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
-    /// Sorted `(key, value)` launch values, `[launch]` in acacia.toml. The
+    /// Sorted `(key, value)` launch values, `[launch]` in <name>.acaprj. The
     /// authoring encoder writes them in the given order, so its caller owns
     /// deterministic sorting. A key is any text here: the runtime holds the
     /// rule of a launch key and checks each one.
@@ -194,6 +197,7 @@ pub fn encode(manifest: &RuntimeManifest) -> Result<Vec<u8>, BinaryError> {
     write_u32(&mut buf, RUNTIME_MANIFEST_VERSION);
 
     write_str(&mut buf, &manifest.project_name)?;
+    write_str(&mut buf, &manifest.save_name)?;
     write_opt_str(&mut buf, manifest.startup_world.as_deref())?;
     write_opt_str(&mut buf, manifest.startup_node_bin.as_deref())?;
     write_str_vec(&mut buf, &manifest.engine_packages)?;
@@ -388,6 +392,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     }
 
     let project_name = read_str(bytes, &mut pos)?.to_owned();
+    let save_name = read_str(bytes, &mut pos)?.to_owned();
     let startup_world = read_opt_str(bytes, &mut pos)?;
     let startup_node_bin = read_opt_str(bytes, &mut pos)?;
     let engine_packages = read_str_vec(bytes, &mut pos)?;
@@ -427,6 +432,7 @@ pub fn from_bytes(bytes: &[u8]) -> Result<RuntimeManifest, AssetError> {
     Ok(RuntimeManifest {
         engine_identity,
         project_name,
+        save_name,
         startup_world,
         startup_node_bin,
         engine_packages,

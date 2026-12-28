@@ -25,7 +25,7 @@ fn enter_rejects_invalid_persistence_fields_and_scope() {
     ] {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
+            project.path().join("test-project.acaprj"),
             "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
         )
         .unwrap();
