@@ -544,6 +544,21 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
             AcaciaEvent::Menu(event) => self.activate_native_menu(event),
             #[cfg(target_os = "macos")]
             AcaciaEvent::ContextMenuClosed(window, request) => self.close_native_context(window, request),
+            #[cfg(target_os = "macos")]
+            AcaciaEvent::OpenFiles(paths) => {
+                if let Some(mut pending) = self
+                    .app
+                    .world
+                    .get_resource_mut::<acacia_window::engine::PendingOpenFiles>()
+                {
+                    pending.extend(paths);
+                } else {
+                    let mut pending = acacia_window::engine::PendingOpenFiles::default();
+                    pending.extend(paths);
+                    self.app.world.add_resource(pending);
+                }
+                self.request_event_update();
+            }
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             AcaciaEvent::Clipboard(id, result) => {
                 if self.windows.contains_key(&id) {

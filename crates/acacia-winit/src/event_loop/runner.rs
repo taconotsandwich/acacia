@@ -21,6 +21,8 @@ use super::ios_scene;
     all(target_os = "linux", any(feature = "x11", feature = "wayland"))
 ))]
 use super::key_labels;
+#[cfg(target_os = "macos")]
+use super::open_files;
 #[cfg(target_os = "linux")]
 use super::pointer_conventions;
 #[cfg(all(not(target_arch = "wasm32"), any(not(target_os = "ios"), test)))]
@@ -110,6 +112,8 @@ fn run_with_event_loop(mut app: AppOwner, event_loop: EventLoop<AcaciaEvent>) ->
     let event_proxy = event_loop.create_proxy();
     #[cfg(target_os = "ios")]
     ios_scene::register(event_proxy.clone());
+    #[cfg(target_os = "macos")]
+    let _open_documents_guard = open_files::OpenDocumentsGuard::install(event_proxy.clone());
     let demand = app.world.resource::<FrameDemand>().clone();
     let wake_proxy = event_proxy.clone();
     demand.set_waker(move || {
