@@ -2,20 +2,23 @@
 
 extern crate acacia_launcher_ui;
 
+use std::ffi::OsString;
+use std::path::{Path, PathBuf};
+
 use acacia_app::{App, AppExit, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_launcher::LauncherError;
 use acacia_launcher::instance::{LauncherInstance, LauncherInstancePaths, StartLauncherOutcome};
-use acacia_launcher::launch::current_editor_package_manifest;
-use acacia_launcher::presentation::{LauncherController, notices};
-use acacia_launcher::project::template_presets;
+use acacia_launcher::launch::{current_editor_package_manifest, launch_project};
+use acacia_launcher::presentation::{LauncherController, ProjectOpen, notices};
+use acacia_launcher::project::{register_project, template_presets};
 use acacia_launcher::store::LauncherStore;
 use acacia_launcher_ui::state::LauncherState;
 use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
 };
-use acacia_window::engine::{LogicalSizes, keep_logical_sizes, track_logical_sizes};
+use acacia_window::engine::{LogicalSizes, PendingOpenFiles, keep_logical_sizes, track_logical_sizes};
 use acacia_window::{
     PRIMARY_WINDOW_ID, TextInputClaims, WindowCommands, WindowInputFrames, WindowMenus, WindowState, WindowTheme,
     Windows,
@@ -33,7 +36,42 @@ static LAUNCHER: ApplicationPlugin = ApplicationPlugin {
 struct ActiveLauncherInstance(LauncherInstance);
 impl Resource for ActiveLauncherInstance {}
 
-fn claim_instance(app: &mut App, paths: &LauncherInstancePaths, store: &LauncherStore) -> std::io::Result<bool> {
+fn parse_open_project_args(args: impl IntoIterator<Item = OsString>) -> Vec<PathBuf> {
+    let mut paths = Vec::new();
+    let mut positional_only = false;
+    for arg in args {
+        if !positional_only && arg == "--" {
+            positional_only = true;
+            continue;
+        }
+        if !positional_only && arg.to_string_lossy().starts_with('-') {
+            continue;
+        }
+        if !arg.is_empty() {
+            paths.push(PathBuf::from(arg));
+        }
+    }
+    paths
+}
+
+fn open_project_for_existing_launcher(store: &LauncherStore, path: &Path) {
+    let Ok(mut config) = store.load_config().map(|loaded| loaded.config) else {
+        return;
+    };
+    let Ok(project) = register_project(store, &mut config, path) else {
+        return;
+    };
+    if let Err(error) = launch_project(store, &mut config, &project.path) {
+        tracing::warn!(%error, path = %project.path.display(), "could not open project from file association");
+    }
+}
+
+fn claim_instance(
+    app: &mut App,
+    paths: &LauncherInstancePaths,
+    store: &LauncherStore,
+    initial_open_paths: &[PathBuf],
+) -> std::io::Result<bool> {
     let waker = app.world.resource::<FrameDemand>().waker();
     match LauncherInstance::start(paths, store, Some(waker))? {
         StartLauncherOutcome::Primary(instance) => {
@@ -46,6 +84,9 @@ fn claim_instance(app: &mut App, paths: &LauncherInstancePaths, store: &Launcher
             Ok(true)
         }
         StartLauncherOutcome::FocusedExisting => {
+            for path in initial_open_paths {
+                open_project_for_existing_launcher(store, path);
+            }
             app.world.resource::<AppExit>().request();
             Ok(false)
         }
@@ -71,16 +112,66 @@ fn handle_route_requests(world: &mut World) {
     }
 }
 
+fn open_project_in_state(state: &mut LauncherState, path: PathBuf) {
+    match state.controller.register(path.clone()) {
+        Ok(project) => {
+            let key = project.path.to_string_lossy().into_owned();
+            state.select(&key);
+            let index = state.controller.selected_index();
+            if index >= 0 && !state.controller.editor_open(&project.path).is_some() {
+                state.status = match state.controller.open(index) {
+                    Ok(ProjectOpen::Opening) => format!("Opening {}…", project.name),
+                    Ok(ProjectOpen::AlreadyOpen) => format!("{} is already open", project.name),
+                    Ok(ProjectOpen::NotStarted(reason)) => reason,
+                    Err(error) => format!("Open failed: {error}"),
+                };
+            }
+            state.revision += 1;
+        }
+        Err(error) => {
+            state.tell(notices::import_failed(&path, &error));
+            state.status = format!("Open failed: {error}");
+            state.revision += 1;
+        }
+    }
+}
+
+fn handle_open_files(world: &mut World) {
+    let paths = world
+        .get_resource_mut::<PendingOpenFiles>()
+        .map(|mut pending| pending.drain())
+        .unwrap_or_default();
+    if paths.is_empty() {
+        return;
+    }
+    if let Some(mut state) = world.get_resource_mut::<LauncherState>() {
+        for path in paths {
+            open_project_in_state(&mut state, path);
+        }
+    }
+}
+
 fn install(app: &mut App, boot: &AppBootInfo) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let initial_open_paths = parse_open_project_args(std::env::args_os().skip(1));
     let store = LauncherStore::discover()?;
     match LauncherInstancePaths::discover(store.paths()) {
-        Ok(paths) => match claim_instance(app, &paths, &store) {
+        Ok(paths) => match claim_instance(app, &paths, &store, &initial_open_paths) {
             Ok(true) => {}
             Ok(false) => return Ok(()),
             Err(error) => tracing::warn!(%error, "could not start launcher control instance"),
         },
         Err(error) => tracing::warn!(%error, "could not resolve launcher control paths"),
     }
+    if !initial_open_paths.is_empty() {
+        if let Some(mut pending) = app.world.get_resource_mut::<PendingOpenFiles>() {
+            pending.extend(initial_open_paths);
+        } else {
+            let mut pending = PendingOpenFiles::default();
+            pending.extend(initial_open_paths);
+            app.add_resource(pending);
+        }
+    }
+    app.add_exclusive_system(Phase::EarlyUpdate, handle_open_files);
     let loaded = store.load_config()?;
     // Without the editor, or its package list, the launcher still lists and
     // manages projects; the notice says what cannot be done.

@@ -22,6 +22,7 @@ pub(super) struct Layout {
     pub(super) payload: PathBuf,
     pub(super) receipt: PathBuf,
     pub(super) desktop: Option<PathBuf>,
+    pub(super) mime: Option<PathBuf>,
     /// Where the CLI is linked for the user's shell, when HOME is known and
     /// can be recorded.
     pub(super) command: Option<PathBuf>,
@@ -74,6 +75,9 @@ impl Layout {
             desktop: platform
                 .is_linux()
                 .then(|| prefix.join("share/applications/acacia.desktop")),
+            mime: platform
+                .is_linux()
+                .then(|| prefix.join("share/mime/packages/acacia.xml")),
             lock: state.join(".acacia-application.lock"),
             command: home
                 .filter(|home| home.to_str().is_some())
@@ -90,6 +94,7 @@ impl Layout {
         for path in [&self.payload, &self.receipt]
             .into_iter()
             .chain(&self.desktop)
+            .chain(&self.mime)
             .chain(&self.cache)
         {
             crate::dev_install::validate_outside_dev_slots(path)?;
@@ -166,6 +171,12 @@ impl Layout {
                     .map(|path| entry_exists(path))
                     .transpose()?
                     .unwrap_or(false)
+                || self
+                    .mime
+                    .as_ref()
+                    .map(|path| entry_exists(path))
+                    .transpose()?
+                    .unwrap_or(false)
             {
                 return Err(InstallError::UnownedApplication);
             }
@@ -218,7 +229,25 @@ impl Layout {
                 .replace('%', "%%");
             // Desktop string escapes are decoded before Exec argument quoting.
             let encoded = format!("\"{quoted}\"").replace('\\', "\\\\");
-            format!("[Desktop Entry]\nType=Application\nName=Acacia\nExec={encoded}\nTerminal=false\nCategories=Development;\n")
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Acacia\nExec={encoded} %f\nTerminal=false\nCategories=Development;\nMimeType=application/x-acacia-project;\n"
+            )
+        })
+    }
+
+    pub(super) fn mime_contents(&self) -> Option<String> {
+        self.mime.as_ref().map(|_| {
+            concat!(
+                "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n",
+                "<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n",
+                "  <mime-type type=\"application/x-acacia-project\">\n",
+                "    <comment>Acacia Project</comment>\n",
+                "    <sub-class-of type=\"text/plain\"/>\n",
+                "    <glob pattern=\"*.acaprj\"/>\n",
+                "  </mime-type>\n",
+                "</mime-info>\n",
+            )
+            .to_string()
         })
     }
 }
@@ -234,6 +263,7 @@ fn bundle_at(platform: TargetPlatform, root: &Path) -> Bundle {
 pub(super) struct Receipt {
     identity: u64,
     pub(super) desktop: Option<String>,
+    pub(super) mime: Option<String>,
     /// The command link this install made.
     pub(super) command: Option<PathBuf>,
 }
@@ -242,17 +272,26 @@ impl Receipt {
     pub(super) fn for_directory(
         path: &Path,
         desktop: Option<String>,
+        mime: Option<String>,
         command: Option<PathBuf>,
     ) -> Result<Self, InstallError> {
         Ok(Self {
             identity: directory_identity(path)?,
             desktop,
+            mime,
             command,
         })
     }
 
     pub(super) fn text(&self) -> String {
-        json!({"kind": "acacia-application", "inode": self.identity, "desktop": self.desktop, "command": self.command.as_deref().and_then(Path::to_str)}).to_string()
+        json!({
+            "kind": "acacia-application",
+            "inode": self.identity,
+            "desktop": self.desktop,
+            "mime": self.mime,
+            "command": self.command.as_deref().and_then(Path::to_str),
+        })
+        .to_string()
     }
 
     fn parse(text: &str) -> Result<Self, InstallError> {
@@ -278,6 +317,15 @@ impl Receipt {
                 });
             }
         };
+        let mime = match value.get("mime") {
+            None | Some(serde_json::Value::Null) => None,
+            Some(serde_json::Value::String(value)) => Some(value.clone()),
+            Some(_) => {
+                return Err(InstallError::InvalidApplicationReceipt {
+                    reason: "application receipt has an invalid MIME package entry",
+                });
+            }
+        };
         let command = match &value["command"] {
             serde_json::Value::Null => None,
             serde_json::Value::String(value) => Some(PathBuf::from(value)),
@@ -290,6 +338,7 @@ impl Receipt {
         Ok(Self {
             identity,
             desktop,
+            mime,
             command,
         })
     }

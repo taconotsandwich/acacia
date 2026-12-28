@@ -144,7 +144,8 @@ pub enum ManifestError {
     NotFound(String),
 
     #[error(
-        "found legacy acacia.toml in {dir} and no *.acaprj manifest; rename acacia.toml to <project-name>.acaprj and remove [project].name"
+        "found legacy acacia.toml in {dir} and no *.acaprj manifest; \
+         rename acacia.toml to <project-name>.acaprj and remove [project].name"
     )]
     LegacyManifestFound { dir: String },
 

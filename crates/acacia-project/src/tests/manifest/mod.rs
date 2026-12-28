@@ -175,7 +175,11 @@ fn find_project_manifest_handles_none_one_two_dotfiles_dirs_and_legacy_acacia_to
     std::fs::write(two.join("beta.acaprj"), "").unwrap();
     let err = find_project_manifest(&two).unwrap_err();
     assert!(
-        matches!(err, ManifestError::MultipleManifests { ref manifests, .. } if manifests == &["alpha.acaprj", "beta.acaprj"]),
+        matches!(
+            err,
+            ManifestError::MultipleManifests { ref manifests, .. }
+                if manifests == &["alpha.acaprj", "beta.acaprj"]
+        ),
         "expected MultipleManifests: {err}"
     );
 }

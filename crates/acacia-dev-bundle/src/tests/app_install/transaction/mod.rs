@@ -30,7 +30,7 @@ fn commit_failure_leaves_the_previous_application_owned() {
     let layout = Layout::resolve(Some(root.path()), None, TargetPlatform::MacOS).unwrap();
     let _lock = layout.lock().unwrap();
     fs::create_dir(&layout.payload).unwrap();
-    let receipt = Receipt::for_directory(&layout.payload, None, None).unwrap();
+    let receipt = Receipt::for_directory(&layout.payload, None, None, None).unwrap();
     fs::write(&layout.receipt, receipt.text()).unwrap();
     let mut transaction = Transaction::new(&layout).unwrap();
     let staged = transaction.directory.join("new.app");

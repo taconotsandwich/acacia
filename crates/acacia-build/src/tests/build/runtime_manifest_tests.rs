@@ -16,7 +16,14 @@ fn packed_runtime_manifest_uses_acaprj_file_stem_as_project_name() {
     std::fs::create_dir(&project_dir).unwrap();
     std::fs::write(
         project_dir.join("browser-quest-remake.acaprj"),
-        "[project]\nsave_name = \"acacia-browser-quest\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        concat!(
+            "[project]\n",
+            "save_name = \"acacia-browser-quest\"\n",
+            "[engine]\n",
+            "version = \"0.1.0\"\n",
+            "[engine.packages]\n",
+            "enabled = []\n",
+        ),
     )
     .unwrap();
     for role in [RuntimeRole::Client, RuntimeRole::Server] {

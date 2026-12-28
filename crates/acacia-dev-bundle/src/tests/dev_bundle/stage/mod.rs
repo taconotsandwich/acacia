@@ -82,6 +82,10 @@ fn macos_bundle_stages_nested_editor_helper_app_with_distinct_identity() {
 
     let outer_plist = std::fs::read_to_string(app_dir.join("Contents/Info.plist")).unwrap();
     assert_plist_string(&outer_plist, "LSMinimumSystemVersion", MACOS_MIN_OS_VERSION);
+    assert!(outer_plist.contains("<key>CFBundleDocumentTypes</key>"));
+    assert!(outer_plist.contains("<key>UTExportedTypeDeclarations</key>"));
+    assert!(outer_plist.contains("<string>dev.acacia.project</string>"));
+    assert!(outer_plist.contains("<string>acaprj</string>"));
     assert_eq!(MACOS_MIN_OS_VERSION, "13.0");
 }
 

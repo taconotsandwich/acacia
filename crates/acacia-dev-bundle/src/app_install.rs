@@ -89,6 +89,7 @@ pub(crate) fn install(
         }
         Ok(())
     })?;
+    refresh_linux_desktop_databases(&layout);
     println!("installed Acacia at {}", layout.payload.display());
     if let Some(command) = command {
         println!("linked {} to its CLI", command.display());
@@ -124,6 +125,7 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {
     let uninstalled = transaction::uninstall(&layout)?;
     layout.remove_lock(lock)?;
     if uninstalled {
+        refresh_linux_desktop_databases(&layout);
         println!("uninstalled Acacia from {}", layout.payload.display());
     } else {
         println!("Acacia is not installed at {}", layout.payload.display());
@@ -134,6 +136,30 @@ pub(crate) fn uninstall(args: Vec<String>) -> Result<(), BundleError> {
 fn current_layout(prefix: Option<&Path>, platform: TargetPlatform) -> Result<Layout, InstallError> {
     let home = env::var_os("HOME").map(PathBuf::from);
     Layout::resolve(prefix, home.as_deref(), platform)
+}
+
+/// Best-effort refresh of XDG MIME and desktop entry caches after installing
+/// or uninstalling on Linux so file managers pick up `.acaprj` associations.
+fn refresh_linux_desktop_databases(layout: &Layout) {
+    if !layout.platform.is_linux() {
+        return;
+    }
+    if let Some(mime_file) = &layout.mime
+        && let Some(mime_dir) = mime_file.parent().and_then(Path::parent)
+        && mime_dir.is_dir()
+    {
+        let _ = std::process::Command::new("update-mime-database")
+            .arg(mime_dir)
+            .status();
+    }
+    if let Some(desktop_file) = &layout.desktop
+        && let Some(applications_dir) = desktop_file.parent()
+        && applications_dir.is_dir()
+    {
+        let _ = std::process::Command::new("update-desktop-database")
+            .arg(applications_dir)
+            .status();
+    }
 }
 
 fn print_install_help(command: &str) {

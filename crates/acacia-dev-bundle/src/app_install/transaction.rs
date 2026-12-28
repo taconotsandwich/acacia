@@ -35,12 +35,16 @@ pub(super) fn install(
     copy_path_following_file_links(source, &staged)?;
     sign(&staged)?;
     let desktop = layout.desktop_contents();
+    let mime = layout.mime_contents();
     transaction.replace(&layout.payload, Some(staged.clone()));
     if let (Some(path), Some(contents)) = (&layout.desktop, &desktop) {
         transaction.write(path, contents)?;
     }
+    if let (Some(path), Some(contents)) = (&layout.mime, &mime) {
+        transaction.write(path, contents)?;
+    }
     let command = link_command(layout, &mut transaction)?;
-    let receipt = Receipt::for_directory(&staged, desktop, command.clone())?;
+    let receipt = Receipt::for_directory(&staged, desktop, mime, command.clone())?;
     transaction.write(&layout.receipt, &receipt.text())?;
     if let Some(cache) = &layout.cache
         && !path_entry_exists(cache)?
@@ -105,7 +109,7 @@ pub(super) fn uninstall(layout: &Layout) -> Result<bool, InstallError> {
     };
     let mut transaction = Transaction::new(layout)?;
     transaction.replace(&layout.payload, None);
-    for path in [&layout.desktop, &layout.cache].into_iter().flatten() {
+    for path in [&layout.desktop, &layout.mime, &layout.cache].into_iter().flatten() {
         if path_entry_exists(path)? {
             transaction.replace(path, None);
         }
