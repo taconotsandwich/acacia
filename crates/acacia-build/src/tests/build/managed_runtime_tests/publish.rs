@@ -132,7 +132,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     std::fs::write(&testing_dll, b"testing").unwrap();
     std::fs::write(&test_runtime, b"test runtime").unwrap();
 
-    // Project mode with acacia.toml
+    // Project mode with <name>.acaprj
     let project_dir = dir.path().join("game");
     let scripts_dir = project_dir.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts_dir).unwrap();
@@ -195,7 +195,7 @@ fn prepare_sdk_writes_state_files_for_project_and_standalone_modes() {
     );
     assert!(output.package_defines.contains("ACACIA_ENGINE_PACKAGE_ACACIA_SCRIPT_CS"));
 
-    // Standalone mode (package library without acacia.toml)
+    // Standalone mode (package library without <name>.acaprj)
     let standalone_dir = dir.path().join("standalone");
     std::fs::create_dir_all(&standalone_dir).unwrap();
     let standalone_state = dir.path().join("state-standalone");

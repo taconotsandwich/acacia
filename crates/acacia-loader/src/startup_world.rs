@@ -38,7 +38,7 @@ pub struct StartupWorldPaths {
 
 impl StartupWorldPaths {
     /// The paths of the world at `path`, which is relative to the project, as
-    /// `startup_world` in `acacia.toml` is.
+    /// `startup_world` in `<name>.acaprj` is.
     pub fn new(path: &str) -> Result<Self, StartupWorldError> {
         if path.is_empty() {
             return Err(StartupWorldError::EmptyPath);

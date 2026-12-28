@@ -291,7 +291,7 @@ fn whole_reload(mut reloads: Vec<(String, ScriptReloadResult)>) -> Option<Script
 /// Run `[build.native.<id>]` steps matching the host before Play sends its
 /// start message so outputs exist before staging and never count against the
 /// play child's IPC request timeout. Returns the engine packages the project
-/// enables, and `None` for a project without an `acacia.toml`.
+/// enables, and `None` for a project without a `<name>.acaprj`.
 fn prepare_project(project_root: &Path) -> Result<Option<ResolvedEnginePackages>, PlayError> {
     if project_root.as_os_str().is_empty() {
         return Ok(None);

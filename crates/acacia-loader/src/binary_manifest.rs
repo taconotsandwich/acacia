@@ -127,7 +127,7 @@ pub struct RuntimeManifest {
     /// Sorted `(key, value)` native plugin pairs. The authoring encoder writes
     /// them in the given order, so its caller owns deterministic sorting.
     pub native_plugins: Vec<(String, String)>,
-    /// Sorted `(key, value)` launch values, `[launch]` in acacia.toml. The
+    /// Sorted `(key, value)` launch values, `[launch]` in <name>.acaprj. The
     /// authoring encoder writes them in the given order, so its caller owns
     /// deterministic sorting. A key is any text here: the runtime holds the
     /// rule of a launch key and checks each one.

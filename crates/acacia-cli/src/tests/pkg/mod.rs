@@ -182,7 +182,7 @@ dependencies = []
         acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
     )
     .unwrap();
-    assert!(!content.contains("leaf"), "leaf should be removed from acacia.toml");
+    assert!(!content.contains("leaf"), "leaf should be removed from <name>.acaprj");
 
     let lockfile_content = std::fs::read_to_string(project_dir.join("packages.lock")).unwrap();
     assert!(

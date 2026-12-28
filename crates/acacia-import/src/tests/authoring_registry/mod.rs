@@ -349,7 +349,7 @@ Priority = 0
     assert!(message.contains("acacia-rendering2d"), "names the package: {message}");
     assert!(
         message.contains("[engine.packages]"),
-        "hints at the acacia.toml fix: {message}"
+        "hints at the <name>.acaprj fix: {message}"
     );
 }
 

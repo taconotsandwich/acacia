@@ -1,5 +1,5 @@
 //! OS filesystem watch for project files outside the asset import catalog:
-//! `acacia.toml`, player settings, the lighting bake profile, script and native
+//! `<name>.acaprj`, player settings, the lighting bake profile, script and native
 //! plugin sources, and the launcher's recent-projects file.
 
 use std::collections::{BTreeMap, BTreeSet};

@@ -5,7 +5,7 @@ public sealed record TestOptions
     public string Fixture { get; init; } = "";
     public TestHost Host { get; init; } = TestHost.App;
 
-    /// <summary>The play plan of <c>acacia.toml</c> whose other games run beside the test, or empty.</summary>
+    /// <summary>The play plan of <c>*.acaprj</c> whose other games run beside the test, or empty.</summary>
     public string Plan { get; init; } = "";
 
     /// <summary>The instance of <see cref="Plan"/> the test takes the place of, or empty.</summary>

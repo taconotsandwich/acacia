@@ -1,5 +1,5 @@
 //! Play plans: the game processes a project starts together, one table under
-//! `[plans]` in `acacia.toml` for each plan:
+//! `[plans]` in `<name>.acaprj` for each plan:
 //!
 //! ```toml
 //! [[plans.versus.instance]]

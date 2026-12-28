@@ -77,7 +77,7 @@ fn write_renderer_registry(
     write.commit().unwrap();
 }
 
-/// Author a Camera2D renderer project: an `acacia.toml` enabling `packages`, an
+/// Author a Camera2D renderer project: a `<name>.acaprj` enabling `packages`, an
 /// asset registry mapping every feature id, the feature `.acaciadata` files
 /// (sprites, ui_overlay, composite, tonemap, bloom, anti_aliasing), and a
 /// renderer that references the given `feature_ids`, selected as the project's

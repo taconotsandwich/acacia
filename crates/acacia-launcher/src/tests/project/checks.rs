@@ -16,7 +16,7 @@ fn config(root: &Path) -> LauncherConfig {
     }
 }
 
-/// Write a project named `name` under `root` whose `acacia.toml` names
+/// Write a project named `name` under `root` whose `<name>.acaprj` names
 /// engine `version` and enables `packages`.
 fn write_project(root: &Path, name: &str, version: &str, packages: &[&str]) -> PathBuf {
     let path = root.join(name);

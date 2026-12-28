@@ -31,7 +31,7 @@ Package: `acacia-editor`. Zone: dev.
   drop; the handler kills the active child's process group.
 - `SoftwareAdapterPolicy` (from `acacia-core`): `Forbid` for a plain run,
   `Require` for `_inspect-software-adapter`; written into the staged
-  `acacia.toml` under `graphics.software_adapter`.
+  `<name>.acaprj` under `graphics.software_adapter`.
 
 ## Flow
 

@@ -50,7 +50,7 @@ const DEFAULT_INSPECT_LISTEN: &str = "127.0.0.1:0";
 /// [<address>]` and `--inspect=<address>` set `inspect.listen`, by default to
 /// any free loopback port. An argument is stronger than the environment and a
 /// later argument than an earlier one. Any other argument is left alone.
-/// `[launch]` in acacia.toml is weaker than both and is not among these:
+/// `[launch]` in <name>.acaprj is weaker than both and is not among these:
 /// [`build_app`](crate::build_app) adds it once `data.dir` has led it to the
 /// packed project.
 ///

@@ -1,7 +1,7 @@
 //! The launch values of a session, strongest first as in a built player: what
 //! Play gives this game, the environment of its process, `[launch]` of its
 //! project. A build packs the last for its player; Play has no packed game,
-//! so each start reads them from acacia.toml.
+//! so each start reads them from <name>.acaprj.
 //!
 //! A value can be a secret, so an error names its key only.
 

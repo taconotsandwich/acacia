@@ -211,7 +211,7 @@ impl ImportWatcher {
         }
     }
 
-    /// Follow an edited `acacia.toml`: reload the importers it names, and
+    /// Follow an edited `<name>.acaprj`: reload the importers it names, and
     /// say whether the engine packages it enables changed. A check skipped
     /// during an import stays owed, and a manifest that cannot be read yet
     /// schedules a bounded retry.
@@ -659,7 +659,7 @@ mod tests;
 pub struct ImportWatchUpdate {
     pub changes: ImportedAssetChanges,
     pub refresh_hints: Vec<EditorRefreshHint>,
-    /// The engine packages `acacia.toml` enables changed this tick.
+    /// The engine packages `<name>.acaprj` enables changed this tick.
     pub packages_changed: bool,
     pub(crate) observed_paths: Vec<String>,
     pub(crate) rescan: bool,

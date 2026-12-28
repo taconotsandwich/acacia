@@ -475,7 +475,7 @@ impl Plugin<'_> {
 }
 
 /// Generate a plugin's bindings from the text of its API file. `import_key` is the
-/// plugin's key in the project's `acacia.toml`, which C# imports it by; it defaults
+/// plugin's key in the project's `<name>.acaprj`, which C# imports it by; it defaults
 /// to the plugin's name.
 pub fn emit(source: &str, import_key: Option<&str>) -> Result<PluginBindings, PluginBindingsError> {
     let parse_error = |error: toml::de::Error| PluginBindingsError::Parse(error.to_string());

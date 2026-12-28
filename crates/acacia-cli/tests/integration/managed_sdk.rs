@@ -140,7 +140,7 @@ mod rust_inert {
             "expected [build] table in {}",
             manifest_path.display()
         );
-        let serialized = toml::to_string_pretty(&table).expect("serialize acacia.toml");
+        let serialized = toml::to_string_pretty(&table).expect("serialize <name>.acaprj");
         fs::write(&manifest_path, serialized).unwrap_or_else(|e| panic!("write {}: {e}", manifest_path.display()));
     }
 

@@ -33,7 +33,7 @@ impl EditorSession {
     }
 
     /// Read the engine packages the viewed role is asked with again if the
-    /// project's `acacia.toml` changed.
+    /// project's `<name>.acaprj` changed.
     pub(super) fn reread_role_packages(&self) {
         let project = self.project_path();
         if self.viewed_role().is_some() && !project.is_empty() {

@@ -66,7 +66,7 @@ pub struct PlayPlanCount {
 }
 
 /// What the editor shows of the plans while it runs, with the project's as its
-/// `acacia.toml` was last read.
+/// `<name>.acaprj` was last read.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct PlayPlans {
     /// The name of the plan Play starts.
@@ -470,7 +470,7 @@ pub(in crate::session) fn project_plan_names(project_root: &Path) -> ProjectPlan
 }
 
 /// The manifest of the project at `project_root`. There is none without an
-/// `acacia.toml`.
+/// `<name>.acaprj`.
 fn project_manifest(project_root: &Path) -> Result<Option<ProjectManifest>, SessionPlanError> {
     if project_root.as_os_str().is_empty() {
         return Ok(None);

@@ -343,7 +343,7 @@ fn has_rendering_package_detects_enabled_rendering_in_manifest_or_fallback() {
         "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     assert_eq!(super::has_rendering_package(rendering_dir.path(), &[]), Ok(true));
 
     let fallback_dir = tempfile::tempdir().expect("create fallback dir");

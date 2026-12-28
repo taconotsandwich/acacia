@@ -90,13 +90,13 @@ fn enter_headless_ui(
 ) -> Result<PlayStepResult, PlayError> {
     let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_root)).unwrap();
     let orig_manifest = std::fs::read_to_string(&manifest_path)
-        .map_err(|err| PlayError::backend(format!("read acacia.toml: {err}")))?;
+        .map_err(|err| PlayError::backend(format!("read <name>.acaprj: {err}")))?;
     let mut doc: toml_edit::DocumentMut = orig_manifest
         .parse()
-        .map_err(|err| PlayError::backend(format!("parse acacia.toml: {err}")))?;
+        .map_err(|err| PlayError::backend(format!("parse <name>.acaprj: {err}")))?;
     doc["engine"]["packages"] = toml_edit::value(toml_edit::Array::new());
     std::fs::write(&manifest_path, doc.to_string())
-        .map_err(|err| PlayError::backend(format!("write temp acacia.toml: {err}")))?;
+        .map_err(|err| PlayError::backend(format!("write temp <name>.acaprj: {err}")))?;
     let settings_dir = project_root.join("settings");
     if settings_dir.exists() {
         let _ = std::fs::remove_dir_all(&settings_dir);

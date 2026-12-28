@@ -376,7 +376,7 @@ fn write_import_project(project: &Path) {
          [engine]\nversion = \"0.1.0\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\", \"acacia-import-gltf\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
 }
 
 fn run_acacia_import_source(project: &Path, source: &Path, role: &str, json: bool) -> Output {

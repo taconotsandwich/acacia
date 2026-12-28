@@ -18,7 +18,7 @@ fn write_material_project(project_dir: &Path, common_wgsl: &str) {
         "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     fs::write(project_dir.join("assets/shaders/common.wgsl"), common_wgsl).expect("write common.wgsl");
     fs::write(
         project_dir.join("assets/shaders/surface.wgsl"),

@@ -125,7 +125,7 @@ pub struct LibMeta {
 }
 
 /// A project config entry for a native plugin.
-/// Maps to `[native_plugins.<name>]` in `acacia.toml`.
+/// Maps to `[native_plugins.<name>]` in `<name>.acaprj`.
 #[derive(Debug, Clone)]
 pub struct NativePluginEntry {
     /// Path to the plugin crate directory, relative to the project root.

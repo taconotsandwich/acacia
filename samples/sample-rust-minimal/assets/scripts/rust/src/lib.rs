@@ -10,7 +10,7 @@
 //! nodes can run the same script with different values. Everything else is
 //! private runtime state that never leaves this crate.
 //!
-//! `acacia.toml`'s `[native_plugins]` section is what points the engine at this
+//! `<name>.acaprj`'s `[native_plugins]` section is what points the engine at this
 //! crate. Every `#[script]` registers itself into the executable's record slice.
 
 use acacia::script::{script, ScriptCtx, Update};

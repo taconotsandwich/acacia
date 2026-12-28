@@ -70,7 +70,7 @@ pub enum TestLanguage {
 pub struct TestOptions {
     pub fixture: String,
     pub host: TestHost,
-    /// The play plan of `acacia.toml` whose other games run beside the test, or empty.
+    /// The play plan of `<name>.acaprj` whose other games run beside the test, or empty.
     pub plan: String,
     /// The instance of `plan` the test takes the place of, or empty.
     pub instance: String,

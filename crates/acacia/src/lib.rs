@@ -22,7 +22,7 @@
 //! written against. A crate that leaves the feature off links no script API
 //! and loads as a library. The feature lattice is generated from the
 //! engine-package catalog; every package feature name is an engine package id,
-//! the same vocabulary a C# game names in `acacia.toml`.
+//! the same vocabulary a C# game names in `<name>.acaprj`.
 
 extern crate alloc;
 

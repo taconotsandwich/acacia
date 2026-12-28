@@ -1,4 +1,4 @@
-//! Project-level navigation configuration loaded from `acacia.toml`
+//! Project-level navigation configuration loaded from `<name>.acaprj`
 //! (`[navigation]` table).
 
 #[cfg(any(feature = "authoring", test))]
@@ -16,7 +16,7 @@ use crate::agent_type::AgentType;
 use crate::area::NavMeshArea;
 
 /// RVO defaults shared by all agents. Mirrors `[navigation.avoidance]` in
-/// `acacia.toml`.
+/// `<name>.acaprj`.
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 #[cfg_attr(any(feature = "authoring", test), derive(Serialize))]
 pub struct NavigationAvoidanceDefaults {
@@ -35,7 +35,7 @@ impl Default for NavigationAvoidanceDefaults {
     }
 }
 
-/// Navigation configuration parsed from `acacia.toml` `[navigation]` table.
+/// Navigation configuration parsed from `<name>.acaprj` `[navigation]` table.
 /// Registered as a [`SettingsProvider`] so the engine settings pipeline can
 /// load and save it.
 #[derive(Clone, Debug, PartialEq, Default, Deserialize)]

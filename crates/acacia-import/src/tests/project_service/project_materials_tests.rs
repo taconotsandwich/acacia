@@ -88,7 +88,7 @@ fn write_manifest(project_root: &Path, packages: &[&str]) {
              [engine.packages]\nenabled = [{packages}]\n"
         ),
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
 }
 
 struct MaterialProjectFixture {
@@ -403,7 +403,7 @@ fn stage2_has_pending_changes_tracks_compilation_stamp_changes() {
         EditorTargetHeal::AlreadyImported
     );
 
-    // Changing acacia.toml (enabling acacia-compute) changes the Stage 2 stamp -> pending changes become true.
+    // Changing <name>.acaprj (enabling acacia-compute) changes the Stage 2 stamp -> pending changes become true.
     write_manifest(&project.root, &["acacia-rendering", "acacia-compute"]);
     let before_stamp = ProjectImportStore::open(&project.root)
         .unwrap()
@@ -416,7 +416,7 @@ fn stage2_has_pending_changes_tracks_compilation_stamp_changes() {
     assert!(matches!(
         service
             .prepare_editor_target()
-            .expect("prepare after acacia.toml change"),
+            .expect("prepare after <name>.acaprj change"),
         EditorTargetHeal::RefreshedStale { .. }
     ));
     let after_stamp = ProjectImportStore::open(&project.root)

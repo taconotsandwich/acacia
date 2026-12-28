@@ -261,7 +261,7 @@ fn an_unreadable_manifest_schedules_a_retry_and_settles_to_no_timer_due() {
 
     let retry = watcher
         .due(start)
-        .expect("unreadable acacia.toml must keep a retry timer due");
+        .expect("unreadable <name>.acaprj must keep a retry timer due");
     assert!(retry > start);
 
     std::fs::write(

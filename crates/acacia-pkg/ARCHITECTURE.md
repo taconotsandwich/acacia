@@ -17,7 +17,7 @@ Package: none. Zone: tooling.
 - Makes a new package's files (`scaffold`) for `acacia pkg new` and the
   launcher's `Acacia.Launcher.Packages.Create`.
 - Holds no command-line surface and writes no project manifest: the
-  `acacia pkg` commands in `acacia-cli` edit `acacia.toml` and
+  `acacia pkg` commands in `acacia-cli` edit `<name>.acaprj` and
   `packages.lock` and call this crate.
 - Runs every external program (`git`, `tar`) through
   `acacia-process-supervisor` under one `PackageControl`.

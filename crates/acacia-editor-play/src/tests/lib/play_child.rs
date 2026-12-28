@@ -85,7 +85,7 @@ fn scratch_project(switches: &str) -> tempfile::TempDir {
              [build.features]\n{switches}"
         ),
     )
-    .expect("write acacia.toml");
+    .expect("write <name>.acaprj");
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).expect("begin empty import store");
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().expect("commit empty editor manifest");

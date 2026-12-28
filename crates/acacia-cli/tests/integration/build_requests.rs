@@ -67,7 +67,7 @@ fn write_base_project(project_dir: &Path, include_host_profiles: bool) {
     } else {
         BASE_ACACIA_TOML.to_owned()
     };
-    fs::write(project_dir.join("test-project.acaprj"), manifest).expect("write acacia.toml");
+    fs::write(project_dir.join("test-project.acaprj"), manifest).expect("write <name>.acaprj");
     fs::write(project_dir.join("Cargo.toml"), BASE_CARGO_TOML).expect("write Cargo.toml");
     fs::write(
         project_dir.join("assets/worlds/main.acacia"),
@@ -87,18 +87,18 @@ fn apply_host_tweak(project_dir: &Path, tweak: HostTweak) {
     match tweak {
         HostTweak::None => {}
         HostTweak::AppendReservedStd => {
-            let mut text = fs::read_to_string(&manifest_path).expect("read acacia.toml");
+            let mut text = fs::read_to_string(&manifest_path).expect("read <name>.acaprj");
             text.push_str("\n[build.host.std]\nkind = \"no-std\"\n");
-            fs::write(&manifest_path, text).expect("write acacia.toml");
+            fs::write(&manifest_path, text).expect("write <name>.acaprj");
         }
         HostTweak::NonBareTripleOnA => {
-            let text = fs::read_to_string(&manifest_path).expect("read acacia.toml");
+            let text = fs::read_to_string(&manifest_path).expect("read <name>.acaprj");
             let updated = text.replace(
                 "[build.host.a]\nkind = \"no-std\"",
                 "[build.host.a]\nkind = \"no-std\"\ntarget = \"aarch64-unknown-linux-gnu\"",
             );
             assert_ne!(updated, text, "failed to rewrite [build.host.a]");
-            fs::write(&manifest_path, updated).expect("write acacia.toml");
+            fs::write(&manifest_path, updated).expect("write <name>.acaprj");
         }
         HostTweak::UnwindRelease => {
             let text = fs::read_to_string(&cargo_path).expect("read Cargo.toml");
@@ -110,13 +110,13 @@ fn apply_host_tweak(project_dir: &Path, tweak: HostTweak) {
             fs::write(&cargo_path, updated).expect("write Cargo.toml");
         }
         HostTweak::StdWithHeapBytesOnA => {
-            let text = fs::read_to_string(&manifest_path).expect("read acacia.toml");
+            let text = fs::read_to_string(&manifest_path).expect("read <name>.acaprj");
             let updated = text.replace(
                 "[build.host.a]\nkind = \"no-std\"",
                 "[build.host.a]\nkind = \"std\"\nheap_bytes = 4096",
             );
             assert_ne!(updated, text, "failed to rewrite [build.host.a]");
-            fs::write(&manifest_path, updated).expect("write acacia.toml");
+            fs::write(&manifest_path, updated).expect("write <name>.acaprj");
         }
     }
 }

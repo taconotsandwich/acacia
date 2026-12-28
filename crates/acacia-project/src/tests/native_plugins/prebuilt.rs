@@ -43,7 +43,7 @@ fn library_entry(key: &str, editor: bool, libraries: &[(&str, &str)]) -> String 
     format!("{key} = {{ importers = true, editor = {editor}, library = {{ {libraries} }} }}")
 }
 
-/// The project's `acacia.toml`, on disk for what reads it there.
+/// The project's `<name>.acaprj`, on disk for what reads it there.
 fn write_library_project(project: &Path, entries: &str) -> ProjectManifest {
     std::fs::write(
         project.join("prebuilt.acaprj"),

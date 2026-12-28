@@ -310,7 +310,7 @@ fn build_enforces_acacia_compute_when_reusing_stage2_outputs() {
         .unwrap()
         .id();
 
-    // Disable `acacia-compute` in acacia.toml without re-importing: stamp
+    // Disable `acacia-compute` in <name>.acaprj without re-importing: stamp
     // mismatch must fail the build naming the target.
     std::fs::write(
         acacia_project::manifest::find_project_manifest(project_dir).unwrap(),

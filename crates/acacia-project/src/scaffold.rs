@@ -386,7 +386,7 @@ fn finalize_sample_project(project_dir: &Path, name: &str, template_dir: &Path) 
     Ok(())
 }
 
-/// Apply the packages `acacia.toml` currently enables to a new project: the
+/// Apply the packages `<name>.acaprj` currently enables to a new project: the
 /// dimension features of its native-plugin crates and its render pipeline
 /// settings.
 ///
