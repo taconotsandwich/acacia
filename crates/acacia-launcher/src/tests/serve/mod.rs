@@ -112,10 +112,28 @@ fn focus_asks_the_app_to_focus_and_rescan() {
         fixture.requests.take(),
         LauncherRequests {
             focus: true,
-            rescan: true
+            rescan: true,
+            open_files: Vec::new(),
         }
     );
     assert_eq!(fixture.requests.take(), LauncherRequests::default());
+
+    let with_files = value(&fixture.run(
+        api::LAUNCHER_FOCUS,
+        json!({"openFiles": ["/tmp/alpha/alpha.acaprj", "/tmp/beta/beta.acaprj"]}),
+    ));
+    assert_eq!(with_files["status"], "succeeded");
+    assert_eq!(
+        fixture.requests.take(),
+        LauncherRequests {
+            focus: true,
+            rescan: true,
+            open_files: vec![
+                PathBuf::from("/tmp/alpha/alpha.acaprj"),
+                PathBuf::from("/tmp/beta/beta.acaprj"),
+            ],
+        }
+    );
 }
 
 #[test]
@@ -127,7 +145,8 @@ fn a_route_that_changes_the_launcher_asks_for_a_rescan_without_focus() {
         fixture.requests.take(),
         LauncherRequests {
             focus: false,
-            rescan: true
+            rescan: true,
+            open_files: Vec::new(),
         }
     );
 }

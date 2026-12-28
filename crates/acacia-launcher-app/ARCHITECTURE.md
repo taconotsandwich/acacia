@@ -18,10 +18,12 @@ Package: `acacia-editor`. Zone: tooling.
 - Claims the single-instance launcher lock and control socket through
   `acacia-launcher`'s `LauncherInstance`, which serves the Launcher routes
   on the socket; a duplicate start runs `Acacia.Launcher.Focus` on it
-  (launching any `.acaprj` path passed on argv first) and exits via
-  `AppExit` before opening a window, while the running launcher rescans
-  projects, focuses its window, and drains `PendingOpenFiles` (argv and
-  macOS `kAEOpenDocuments`) to register and open `.acaprj` projects.
+  (handing any `.acaprj` paths from argv over the control socket) and
+  exits via `AppExit` before opening a window, while the running launcher
+  rescans projects, focuses its window, and opens `.acaprj` manifests
+  received from `PendingOpenFiles` (argv and macOS `NSApplicationDelegate`
+  `application:openURLs:`) or the control socket through
+  `open_project_in_state`.
 
 ## Layout
 
@@ -66,7 +68,8 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-launcher`, `acacia-launcher-ui`, `acacia-ui-mount`, `acacia-runtime`
+- `acacia-launcher`, `acacia-launcher-ui`, `acacia-project`,
+  `acacia-ui-mount`, `acacia-runtime`
   (features `application`, `scripting-rs`, `acacia-ui`, `wgpu-alternative`),
   `acacia-app`, `acacia-ecs`, `acacia-window` with
   `editor-native-dialogs`, `rfd`, `tracing`.

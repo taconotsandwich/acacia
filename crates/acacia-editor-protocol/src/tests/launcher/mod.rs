@@ -70,3 +70,31 @@ fn focus_is_false_when_the_launcher_did_not_run_the_route() {
     let _guard = crate::control::spawn(socket_path.clone(), |_, _| job_reply("failed")).unwrap();
     assert!(!focus(&socket_path).unwrap());
 }
+
+#[cfg(unix)]
+#[test]
+fn focus_with_open_files_sends_paths_in_focus_arguments() {
+    let temp = tempfile::tempdir().unwrap();
+    let socket_path = temp.path().join(LAUNCHER_SOCKET_FILE);
+    let lines = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let _guard = crate::control::spawn(socket_path.clone(), {
+        let lines = Arc::clone(&lines);
+        move |line, _| {
+            lines.lock().unwrap().push(line.to_owned());
+            job_reply("succeeded")
+        }
+    })
+    .unwrap();
+
+    let paths = vec![PathBuf::from("/tmp/alpha/alpha.acaprj")];
+    assert!(focus_with_open_files(&socket_path, &paths).unwrap());
+    let lines = lines.lock().unwrap();
+    let request = crate::decode_request(&lines[0]).unwrap();
+    assert_eq!(
+        serde_json::to_value(&request.arguments).unwrap(),
+        serde_json::json!({
+            "operation": "Acacia.Launcher.Focus",
+            "args": {"openFiles": ["/tmp/alpha/alpha.acaprj"]}
+        })
+    );
+}

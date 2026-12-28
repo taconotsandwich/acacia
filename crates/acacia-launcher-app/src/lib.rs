@@ -3,17 +3,18 @@
 extern crate acacia_launcher_ui;
 
 use std::ffi::OsString;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use acacia_app::{App, AppExit, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 use acacia_launcher::LauncherError;
 use acacia_launcher::instance::{LauncherInstance, LauncherInstancePaths, StartLauncherOutcome};
-use acacia_launcher::launch::{current_editor_package_manifest, launch_project};
+use acacia_launcher::launch::current_editor_package_manifest;
 use acacia_launcher::presentation::{LauncherController, ProjectOpen, notices};
-use acacia_launcher::project::{register_project, template_presets};
+use acacia_launcher::project::template_presets;
 use acacia_launcher::store::LauncherStore;
 use acacia_launcher_ui::state::LauncherState;
+use acacia_project::manifest::is_project_manifest_path;
 use acacia_runtime::{
     AppBootInfo, NativeScriptHost,
     application::{APPLICATION_PLUGINS, ApplicationPlugin},
@@ -47,23 +48,12 @@ fn parse_open_project_args(args: impl IntoIterator<Item = OsString>) -> Vec<Path
         if !positional_only && arg.to_string_lossy().starts_with('-') {
             continue;
         }
-        if !arg.is_empty() {
-            paths.push(PathBuf::from(arg));
+        let path = PathBuf::from(&arg);
+        if is_project_manifest_path(&path) {
+            paths.push(path);
         }
     }
     paths
-}
-
-fn open_project_for_existing_launcher(store: &LauncherStore, path: &Path) {
-    let Ok(mut config) = store.load_config().map(|loaded| loaded.config) else {
-        return;
-    };
-    let Ok(project) = register_project(store, &mut config, path) else {
-        return;
-    };
-    if let Err(error) = launch_project(store, &mut config, &project.path) {
-        tracing::warn!(%error, path = %project.path.display(), "could not open project from file association");
-    }
 }
 
 fn claim_instance(
@@ -73,7 +63,7 @@ fn claim_instance(
     initial_open_paths: &[PathBuf],
 ) -> std::io::Result<bool> {
     let waker = app.world.resource::<FrameDemand>().waker();
-    match LauncherInstance::start(paths, store, Some(waker))? {
+    match LauncherInstance::start_with_open_files(paths, store, Some(waker), initial_open_paths)? {
         StartLauncherOutcome::Primary(instance) => {
             app.add_resource(ActiveLauncherInstance(instance));
             app.add_shutdown_hook("release launcher instance", |world| {
@@ -84,9 +74,6 @@ fn claim_instance(
             Ok(true)
         }
         StartLauncherOutcome::FocusedExisting => {
-            for path in initial_open_paths {
-                open_project_for_existing_launcher(store, path);
-            }
             app.world.resource::<AppExit>().request();
             Ok(false)
         }
@@ -104,6 +91,13 @@ fn handle_route_requests(world: &mut World) {
         && let Some(mut state) = world.get_resource_mut::<LauncherState>()
     {
         state.rescan();
+    }
+    if !requests.open_files.is_empty()
+        && let Some(mut state) = world.get_resource_mut::<LauncherState>()
+    {
+        for path in requests.open_files {
+            open_project_in_state(&mut state, path);
+        }
     }
     if requests.focus
         && let Some(mut window) = world.get_resource_mut::<WindowCommands>()

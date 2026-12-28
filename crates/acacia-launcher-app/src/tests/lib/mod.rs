@@ -109,19 +109,42 @@ fn the_launcher_maximized_late_opens_at_its_default_size_when_first_restored() {
 
 #[cfg(unix)]
 #[test]
-fn second_launcher_requests_exit_and_focuses_the_first() {
+fn second_launcher_requests_exit_focuses_the_first_and_hands_off_open_files() {
     use acacia_app::{AppExit, FrameDemand};
     use acacia_launcher::instance::LauncherInstancePaths;
+    use acacia_launcher::presentation::LauncherController;
     use acacia_launcher::store::LauncherStore;
+    use acacia_launcher_ui::state::LauncherState;
 
     let temp = tempfile::tempdir().unwrap();
     let store = LauncherStore::at(temp.path().join("home"));
     let paths = LauncherInstancePaths::in_dirs(store.paths(), &temp.path().join("runtime"));
 
+    let valid_dir = temp.path().join("handed-off");
+    std::fs::create_dir_all(&valid_dir).unwrap();
+    let valid_manifest = valid_dir.join("handed-off.acaprj");
+    std::fs::write(
+        &valid_manifest,
+        "[project]\nsave_name = \"handed-off\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let legacy_dir = temp.path().join("legacy-game");
+    std::fs::create_dir_all(&legacy_dir).unwrap();
+    std::fs::write(legacy_dir.join("acacia.toml"), "[engine.packages]\nenabled = []\n").unwrap();
+    let bad_manifest = legacy_dir.join("missing.acaprj");
+
+    let loaded = store.load_config().unwrap();
+    let state = LauncherState::new(
+        LauncherController::new(store.clone(), loaded.config, None),
+        Vec::new(),
+        acacia_runtime::engine_identity(),
+    );
+
     let mut first = App::new();
     first.add_resource(FrameDemand::default());
     first.add_resource(AppExit::default());
     first.add_resource(WindowCommands::default());
+    first.add_resource(state);
     assert!(super::claim_instance(&mut first, &paths, &store, &[]).unwrap());
     assert!(!first.world.resource::<AppExit>().is_requested());
 
@@ -129,7 +152,8 @@ fn second_launcher_requests_exit_and_focuses_the_first() {
     second.add_resource(FrameDemand::default());
     second.add_resource(AppExit::default());
     second.add_resource(WindowCommands::default());
-    assert!(!super::claim_instance(&mut second, &paths, &store, &[]).unwrap());
+    let handoff = vec![valid_manifest, bad_manifest];
+    assert!(!super::claim_instance(&mut second, &paths, &store, &handoff).unwrap());
     assert!(second.world.resource::<AppExit>().is_requested());
 
     first.update();
@@ -140,19 +164,39 @@ fn second_launcher_requests_exit_and_focuses_the_first() {
             .queue
             .contains(&WindowCommand::Focus { id: PRIMARY_WINDOW_ID })
     );
+    let state = first.world.resource::<LauncherState>();
+    assert!(
+        state
+            .controller
+            .projects()
+            .iter()
+            .any(|project| project.name == "handed-off" && project.path == valid_dir),
+        "running launcher must register .acaprj handed over the control socket"
+    );
+    assert!(
+        state.status.contains("Open failed:") && state.status.contains("acacia.toml"),
+        "running launcher must surface errors for handed-off invalid paths instead of dropping them: {}",
+        state.status
+    );
 }
 
 #[test]
-fn parse_open_project_args_skips_flags_and_keeps_acaprj_paths() {
+fn parse_open_project_args_takes_only_acaprj_manifest_paths() {
     use std::ffi::OsString;
     use std::path::PathBuf;
 
     let parsed = super::parse_open_project_args([
         OsString::from("-psn_0_12345"),
-        OsString::from("--unknown-flag"),
+        OsString::from("--set"),
+        OsString::from("data.dir=/x"),
+        OsString::from("--inspect"),
+        OsString::from("127.0.0.1:0"),
+        OsString::from("/tmp/not-a-manifest"),
+        OsString::from("/tmp/.hidden.acaprj"),
         OsString::from("/tmp/my-game/my-game.acaprj"),
         OsString::from("--"),
         OsString::from("-weird-dir/game.acaprj"),
+        OsString::from("plain-arg"),
     ]);
     assert_eq!(
         parsed,

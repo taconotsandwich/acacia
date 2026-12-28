@@ -8,6 +8,7 @@
 //! few are kept for `observe`.
 
 use std::collections::VecDeque;
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, PoisonError};
 use std::task::Waker;
@@ -35,12 +36,14 @@ use crate::store::LauncherStore;
 const KEPT_JOBS: usize = 64;
 
 /// What the routes asked of the app's window since it last looked.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LauncherRequests {
     /// Bring the window forward.
     pub focus: bool,
     /// Read the projects again: a route changed what the launcher keeps.
     pub rescan: bool,
+    /// `.acaprj` paths forwarded by another launcher invocation.
+    pub open_files: Vec<PathBuf>,
 }
 
 /// The requests the routes left for the app, and the waker that tells the app
@@ -48,6 +51,7 @@ pub struct LauncherRequests {
 pub(crate) struct Requests {
     focus: AtomicBool,
     rescan: AtomicBool,
+    open_files: Mutex<Vec<PathBuf>>,
     waker: Option<Waker>,
 }
 
@@ -56,11 +60,18 @@ impl Requests {
         Self {
             focus: AtomicBool::new(false),
             rescan: AtomicBool::new(false),
+            open_files: Mutex::new(Vec::new()),
             waker,
         }
     }
 
-    fn raise(&self, focus: bool) {
+    fn raise(&self, focus: bool, open_files: Vec<PathBuf>) {
+        if !open_files.is_empty() {
+            self.open_files
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .extend(open_files);
+        }
         self.rescan.store(true, Ordering::Release);
         if focus {
             self.focus.store(true, Ordering::Release);
@@ -71,9 +82,11 @@ impl Requests {
     }
 
     pub(crate) fn take(&self) -> LauncherRequests {
+        let open_files = std::mem::take(&mut *self.open_files.lock().unwrap_or_else(PoisonError::into_inner));
         LauncherRequests {
             focus: self.focus.swap(false, Ordering::AcqRel),
             rescan: self.rescan.swap(false, Ordering::AcqRel),
+            open_files,
         }
     }
 }
@@ -201,13 +214,31 @@ impl SocketRoutes {
     ) -> EditorHostResponse {
         match route {
             LauncherRoute::LauncherFocus => {
-                self.requests.raise(true);
+                let open_files = request
+                    .arguments
+                    .get("openFiles")
+                    .and_then(|value| match value {
+                        acacia_editor_protocol::EditorHostValue::List(items) => Some(
+                            items
+                                .iter()
+                                .filter_map(|item| match item {
+                                    acacia_editor_protocol::EditorHostValue::String(text) if !text.is_empty() => {
+                                        Some(PathBuf::from(text))
+                                    }
+                                    _ => None,
+                                })
+                                .collect::<Vec<_>>(),
+                        ),
+                        _ => None,
+                    })
+                    .unwrap_or_default();
+                self.requests.raise(true, open_files);
                 EditorHostResponse::success(None)
             }
             route => {
                 let response = routes::dispatch(&self.store, route, request, stop);
                 if spec.kind != RouteKind::Query && response.is_success() {
-                    self.requests.raise(false);
+                    self.requests.raise(false, Vec::new());
                 }
                 response
             }

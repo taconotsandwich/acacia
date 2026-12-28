@@ -211,8 +211,15 @@ route_group! {
         kind: Command,
         scope: Launcher,
         agent: false,
-        description: "Bring the open launcher's window forward and rescan its projects.",
+        description: "Bring the open launcher's window forward, rescan its projects, and open any requested project \
+                      manifests.",
         arguments: [
+            (
+                "openFiles",
+                "list<string>",
+                false,
+                "Optional .acaprj manifest paths to register and open in the running launcher."
+            ),
         ],
         result: "command result",
         requirements: [],

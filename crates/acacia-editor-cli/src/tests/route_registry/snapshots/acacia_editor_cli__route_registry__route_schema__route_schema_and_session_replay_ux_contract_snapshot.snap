@@ -1,5 +1,6 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
+assertion_line: 87
 expression: value
 ---
 {
@@ -1387,7 +1388,13 @@ expression: value
     },
     {
       "api": "Acacia.Launcher.Focus",
-      "arguments": [],
+      "arguments": [
+        {
+          "name": "openFiles",
+          "required": false,
+          "type": "list<string>"
+        }
+      ],
       "kind": "command",
       "refresh": [],
       "requirements": [],

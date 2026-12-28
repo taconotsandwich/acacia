@@ -3558,6 +3558,7 @@ dependencies = [
  "acacia-ecs",
  "acacia-launcher",
  "acacia-launcher-ui",
+ "acacia-project",
  "acacia-runtime",
  "acacia-ui-mount",
  "acacia-window",
