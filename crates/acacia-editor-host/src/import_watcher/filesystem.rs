@@ -12,16 +12,22 @@ impl ImportWatcher {
         let Ok(catalog) = self.import_service.catalog_snapshot() else {
             return;
         };
-        let claimed = |path: &str| catalog.entry_for_source(std::path::Path::new(path)).is_some();
+        let ignore = &self.project_ignore;
+        let claimed = |path: &str| {
+            !ignore.is_ignored_relative(path, false) && catalog.entry_for_source(std::path::Path::new(path)).is_some()
+        };
         self.pending_imports.retain(claimed);
         self.held_retries.retain(claimed);
     }
 
     pub(super) fn drain_fs_events(&mut self, session: &mut EditorSession) -> (Vec<String>, bool) {
-        let changes = settled_changes(&self.watch_root, self.watcher.drain());
+        let changes = settled_changes(&self.watch_root, &self.project_ignore, self.watcher.drain());
         let rescan = changes.rescan;
         if rescan {
             self.reconciliation.request();
+        }
+        if changes.ignore_changed {
+            self.note_ignore_changed();
         }
         for error in changes.errors {
             self.report_watch_error(session, &error);
@@ -60,7 +66,7 @@ impl ImportWatcher {
         }
         for path in observed_paths {
             for owner in dependency_owners(&self.dependency_index, &path) {
-                if self.project_dir.join(owner).is_file() {
+                if !self.project_ignore.is_ignored_relative(owner, false) && self.project_dir.join(owner).is_file() {
                     note_importable_target(&mut self.pending_imports, owner, &self.importable_exts);
                 }
             }
@@ -81,7 +87,13 @@ impl ImportWatcher {
                 candidates.extend(self.dependency_index.values().flatten().cloned());
                 candidates.extend(self.pending_imports.pending_paths());
                 candidates.extend(self.held_retries.paths().cloned());
-                let paths = scan_project(session, &self.project_dir, &self.watch_root, &candidates)?;
+                let paths = scan_project(
+                    session,
+                    &self.project_dir,
+                    &self.watch_root,
+                    &self.project_ignore,
+                    &candidates,
+                )?;
                 Ok((watcher, paths))
             },
         );

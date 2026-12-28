@@ -71,7 +71,7 @@ fn zstd_level_for(profile: BuildProfile) -> i32 {
 #[cfg(feature = "acacia-input")]
 pub(super) fn step_validate_input_maps(ctx: &BuildContext) -> Result<(), BuildError> {
     let import_target = ctx.import_target()?;
-    let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
+    let output_index = ImportOutputIndex::load_with_ignore(&ctx.project_dir, &import_target, &ctx.project_ignore)?;
     let registry = output_index.registry().clone();
     let editor_only = editor_only_asset_ids(&registry, &output_index)?;
     let role_types = RoleAssetTypes::new(&ctx.engine_packages, ctx.role.is_server());
@@ -94,7 +94,7 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     let label_map = &ctx.manifest.assets.labels;
 
     let import_target = ctx.import_target()?;
-    let output_index = ImportOutputIndex::load(&ctx.project_dir, &import_target)?;
+    let output_index = ImportOutputIndex::load_with_ignore(&ctx.project_dir, &import_target, &ctx.project_ignore)?;
     let registry = output_index.registry().clone();
 
     // Editor-folder assets and Graph authoring node-views (with the

@@ -22,6 +22,7 @@ use acacia_import::{
     AssetWatcher, ImportBatchCancellation, ImportBatchCompletion, ImportBatchProgress, ImportOptions,
     ProjectImportService,
 };
+use acacia_project::ignore::ProjectIgnore;
 
 mod build;
 pub use build::build_import_watcher;
@@ -93,6 +94,8 @@ pub struct ImportWatcher {
     manifest_dirty: bool,
     manifest_retry_at: Option<Instant>,
     manifest_retries: u8,
+    project_ignore: ProjectIgnore,
+    ignore_dirty: bool,
 }
 
 impl ImportWatcher {
@@ -108,6 +111,10 @@ impl ImportWatcher {
         // macOS FSEvents) share the prefix we strip against.
         let watch_root = std::fs::canonicalize(&assets_dir).unwrap_or(assets_dir);
         let watcher = AssetWatcher::new(&watch_root).map_err(|err| err.to_string())?;
+        let project_ignore = ProjectIgnore::load(&project_dir).unwrap_or_else(|error| {
+            eprintln!("acacia-editor-host: invalid .acaciaignore: {error}");
+            ProjectIgnore::empty(&project_dir)
+        });
         let (tx, rx) = std::sync::mpsc::channel();
         Ok(Self {
             refresh_hints: Vec::new(),
@@ -136,6 +143,8 @@ impl ImportWatcher {
             manifest_dirty: false,
             manifest_retry_at: None,
             manifest_retries: 0,
+            project_ignore,
+            ignore_dirty: false,
         })
     }
 
@@ -143,6 +152,10 @@ impl ImportWatcher {
         self.manifest_dirty = true;
         self.manifest_retry_at = None;
         self.manifest_retries = 0;
+    }
+
+    pub(crate) fn note_ignore_changed(&mut self) {
+        self.ignore_dirty = true;
     }
 
     pub(crate) fn due(&self, now: Instant) -> Option<Instant> {
@@ -173,7 +186,9 @@ impl ImportWatcher {
             };
         }
         let packages_changed = self.refresh_package_importers(session, now);
+        self.refresh_project_ignore(session);
         let (observed_paths, rescan) = self.drain_fs_events(session);
+        self.refresh_project_ignore(session);
         self.reconcile_filesystem(session);
         self.retain_claimed_paths();
         let busy =
@@ -248,6 +263,34 @@ impl ImportWatcher {
         change.packages_changed
     }
 
+    /// Follow an edited `.acaciaignore`: reload the project rules, drop newly
+    /// ignored queued paths, and request a filesystem reconciliation so newly
+    /// ignored assets leave the list and newly allowed ones import.
+    fn refresh_project_ignore(&mut self, session: &mut EditorSession) {
+        if !self.ignore_dirty || self.in_flight.is_some() || self.dependency_index_retry_in_flight {
+            return;
+        }
+        self.ignore_dirty = false;
+        match ProjectIgnore::load(&self.project_dir) {
+            Ok(ignore) => {
+                self.project_ignore = ignore;
+                let ignore = &self.project_ignore;
+                self.pending_imports
+                    .retain(|path| !ignore.is_ignored_relative(path, false));
+                self.held_retries
+                    .retain(|path| !ignore.is_ignored_relative(path, false));
+                self.reconciliation.request();
+            }
+            Err(error) => {
+                record_console(
+                    session,
+                    &mut self.refresh_hints,
+                    ConsoleEntry::error(format!("Could not reload .acaciaignore: {error}"), "assets"),
+                );
+            }
+        }
+    }
+
     fn apply_importable_extensions(&mut self, importable_exts: HashSet<String>) {
         // The session lists the importers of this same service.
         record_refresh(&mut self.refresh_hints, &[EditorRefreshHint::Assets]);
@@ -301,6 +344,7 @@ impl ImportWatcher {
         self.in_flight.is_some()
             || self.dependency_index_retry_in_flight
             || self.reconciliation.is_pending()
+            || self.ignore_dirty
             || self.pending_imports.has_pending()
             || !self.requested_imports.is_empty()
             || !self.handoff_changes.is_empty()
@@ -420,7 +464,9 @@ impl ImportWatcher {
                             ) {
                                 Ok(targets) => {
                                     for target in targets {
-                                        if self.project_dir.join(&target).is_file() {
+                                        if !self.project_ignore.is_ignored_relative(&target, false)
+                                            && self.project_dir.join(&target).is_file()
+                                        {
                                             note_importable_target(
                                                 &mut self.pending_imports,
                                                 &target,
@@ -534,7 +580,9 @@ impl ImportWatcher {
                     ) {
                         Ok(targets) => {
                             for target in targets {
-                                if self.project_dir.join(&target).is_file() {
+                                if !self.project_ignore.is_ignored_relative(&target, false)
+                                    && self.project_dir.join(&target).is_file()
+                                {
                                     note_importable_target(&mut self.pending_imports, &target, &self.importable_exts);
                                 }
                             }
@@ -577,6 +625,7 @@ impl ImportWatcher {
         self.manifest_dirty = false;
         self.manifest_retry_at = None;
         self.manifest_retries = 0;
+        self.ignore_dirty = false;
     }
 }
 

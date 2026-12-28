@@ -24,7 +24,7 @@ fn delivered_rename_precedes_modification_with_an_older_timestamp() {
         vec![Ok(vec![rename.clone(), modified.clone()])],
         vec![Ok(vec![rename.clone()]), Ok(vec![modified.clone()])],
     ] {
-        let changes = settled_changes(Path::new("/project/assets"), batches);
+        let changes = settled_changes(Path::new("/project/assets"), &ProjectIgnore::empty("/project"), batches);
         assert_eq!(
             changes.paths,
             vec![
@@ -42,6 +42,7 @@ fn sequential_delivered_renames_leave_the_intermediate_path_removed() {
     let now = Instant::now();
     let changes = settled_changes(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         vec![Ok(vec![
             DebouncedEvent::new(rename("a.gltf", "b.gltf"), now),
             DebouncedEvent::new(rename("b.gltf", "c.gltf"), now),
@@ -64,6 +65,7 @@ fn rename_cycle_preserves_delivered_order() {
     let now = Instant::now();
     let changes = settled_changes(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         vec![Ok(vec![
             DebouncedEvent::new(rename("a.gltf", "b.gltf"), now),
             DebouncedEvent::new(rename("b.gltf", "a.gltf"), now),
@@ -85,6 +87,7 @@ fn root_removal_is_observed_and_requests_reconciliation() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Remove(RemoveKind::Folder)).add_path("/project/assets".into()),
     );
     assert!(changes.rescan);
@@ -95,6 +98,7 @@ fn root_removal_is_observed_and_requests_reconciliation() {
 fn errors_and_rescan_flags_survive_without_event_paths() {
     let changes = settled_changes(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         vec![
             Err(vec![acacia_import::watch_notify::Error::generic("watch lost")]),
             Ok(Vec::new()),
@@ -106,6 +110,7 @@ fn errors_and_rescan_flags_survive_without_event_paths() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Access(acacia_import::watch_notify::event::AccessKind::Any)).set_flag(Flag::Rescan),
     );
     assert!(changes.rescan);
@@ -114,7 +119,11 @@ fn errors_and_rescan_flags_survive_without_event_paths() {
 #[test]
 fn atomic_save_ignores_scratch_source_and_queues_destination() {
     let mut changes = SettledChanges::default();
-    changes.absorb(Path::new("/project/assets"), rename(".save.tmp", "hero.gltf"));
+    changes.absorb(
+        Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
+        rename(".save.tmp", "hero.gltf"),
+    );
     assert_eq!(
         changes.paths,
         vec![("assets/hero.gltf".to_string(), EventState::Present)]
@@ -127,6 +136,7 @@ fn generated_and_outside_paths_do_not_trigger_reconciliation() {
     for kind in [EventKind::Any, EventKind::Create(CreateKind::File)] {
         changes.absorb(
             Path::new("/project/assets"),
+            &ProjectIgnore::empty("/project"),
             Event::new(kind)
                 .add_path("/project/assets/.editor/generated.registry".into())
                 .add_path("/outside/hero.gltf".into()),
@@ -144,6 +154,7 @@ fn newly_arrived_directory_requires_discovery_of_its_contents() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         root.path(),
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Create(CreateKind::Folder)).add_path(directory),
     );
     assert!(changes.paths.is_empty());
@@ -155,6 +166,7 @@ fn malformed_rename_requests_reconciliation() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         Path::new("/project/assets"),
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Modify(ModifyKind::Name(RenameMode::Both)))
             .add_path("/project/assets/only-one-end.gltf".into()),
     );
@@ -172,12 +184,14 @@ fn unsupported_utf8_paths_are_reported_without_colliding_with_valid_keys() {
     for name in [b"bad-\xff.gltf", b"bad-\xfe.gltf"] {
         changes.absorb(
             root,
+            &ProjectIgnore::empty("/project"),
             Event::new(EventKind::Create(CreateKind::File))
                 .add_path(root.join(std::ffi::OsString::from_vec(name.to_vec()))),
         );
     }
     changes.absorb(
         root,
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Create(CreateKind::File)).add_path(root.join("bad-\u{fffd}.gltf")),
     );
     assert_eq!(
@@ -203,6 +217,7 @@ fn unspecified_events_also_report_unsupported_utf8_paths() {
     let mut changes = SettledChanges::default();
     changes.absorb(
         root,
+        &ProjectIgnore::empty("/project"),
         Event::new(EventKind::Any).add_path(root.join(std::ffi::OsString::from_vec(b"bad-\xff.gltf".to_vec()))),
     );
     assert!(changes.paths.is_empty());
@@ -221,7 +236,11 @@ fn unix_backslashes_are_rejected_without_reporting_a_different_resource_path() {
         EventKind::Any,
     ] {
         let mut changes = SettledChanges::default();
-        changes.absorb(root, Event::new(kind).add_path(root.join(r"models\hero.gltf")));
+        changes.absorb(
+            root,
+            &ProjectIgnore::empty("/project"),
+            Event::new(kind).add_path(root.join(r"models\hero.gltf")),
+        );
         assert!(changes.paths.is_empty());
         assert!(changes.rescan);
         assert_eq!(changes.errors.len(), 1);
@@ -229,6 +248,7 @@ fn unix_backslashes_are_rejected_without_reporting_a_different_resource_path() {
 
         changes.absorb(
             root,
+            &ProjectIgnore::empty("/project"),
             Event::new(EventKind::Create(CreateKind::File)).add_path(root.join("models/hero.gltf")),
         );
         assert_eq!(
@@ -236,4 +256,30 @@ fn unix_backslashes_are_rejected_without_reporting_a_different_resource_path() {
             vec![("assets/models/hero.gltf".to_string(), EventState::Present)]
         );
     }
+}
+
+#[test]
+fn nested_acaciaignore_sets_ignore_changed_and_filters_matched_paths() {
+    let project = tempfile::tempdir().expect("project");
+    let assets = project.path().join("assets");
+    std::fs::create_dir_all(assets.join("drafts")).expect("create drafts");
+    std::fs::write(assets.join(".acaciaignore"), "scratch.gltf\ndrafts/\n").expect("write ignore");
+    let ignore = ProjectIgnore::load(project.path()).expect("load ignore");
+
+    let mut changes = SettledChanges::default();
+    changes.absorb(
+        &assets,
+        &ignore,
+        Event::new(EventKind::Create(CreateKind::File))
+            .add_path(assets.join("scratch.gltf"))
+            .add_path(assets.join("drafts/wip.gltf"))
+            .add_path(assets.join("keep.gltf"))
+            .add_path(assets.join(".acaciaignore")),
+    );
+    assert!(changes.ignore_changed);
+    assert!(!changes.rescan);
+    assert_eq!(
+        changes.paths,
+        vec![("assets/keep.gltf".to_string(), EventState::Present)]
+    );
 }

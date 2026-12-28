@@ -16,6 +16,7 @@ use acacia_fs::watch::{
     notify::{self, EventKind, RecursiveMode, event::ModifyKind},
 };
 use acacia_process_supervisor::{ProcessContainment, child_has_exited};
+use acacia_project::ignore::{ACACIA_IGNORE_FILE, ProjectIgnore};
 
 use crate::{error::CliError, routes};
 
@@ -78,7 +79,7 @@ impl Input {
 /// writes itself and which would otherwise run it again forever.
 fn is_generated(name: &std::ffi::OsStr) -> bool {
     name.to_str().is_some_and(|name| {
-        name.starts_with('.')
+        (name.starts_with('.') && name != ACACIA_IGNORE_FILE)
             || matches!(name, "bin" | "obj" | "target")
             || name == acacia_paths::PROJECT_MACHINE_LOCAL_DIR
             || name == acacia_paths::PROJECT_BUILDS_DIR
@@ -88,7 +89,10 @@ fn is_generated(name: &std::ffi::OsStr) -> bool {
 /// What a command working on the project at `project` reads.
 pub fn project_inputs(project: &Path) -> Vec<Input> {
     let project = std::path::absolute(project).unwrap_or_else(|_| project.to_owned());
-    let mut inputs = vec![Input::File(project.join("acacia.toml"))];
+    let mut inputs = vec![
+        Input::File(project.join("acacia.toml")),
+        Input::File(project.join(ACACIA_IGNORE_FILE)),
+    ];
     inputs.extend(
         ["assets", "ProjectSettings"]
             .map(|tree| project.join(tree))
@@ -97,6 +101,15 @@ pub fn project_inputs(project: &Path) -> Vec<Input> {
             .map(Input::Tree),
     );
     inputs
+}
+
+fn ignore_root(inputs: &[Input]) -> Option<&Path> {
+    inputs.iter().find_map(|input| match input {
+        Input::File(path) if path.file_name().and_then(|name| name.to_str()) == Some(ACACIA_IGNORE_FILE) => {
+            path.parent()
+        }
+        _ => None,
+    })
 }
 
 /// Run this process's own command line, less `--watch`, until Ctrl-C, again each
@@ -137,7 +150,15 @@ fn run_until_stopped(
     for (path, mode) in inputs.iter().filter_map(Input::watched) {
         watcher.watch(path, mode).map_err(watch_error)?;
     }
+    let ignore_dir = ignore_root(&inputs).map(Path::to_path_buf);
     loop {
+        let ignore = ignore_dir.as_deref().map(|root| match ProjectIgnore::load(root) {
+            Ok(rules) => rules,
+            Err(error) => {
+                eprintln!("warning: could not load .acaciaignore: {error}");
+                ProjectIgnore::empty(root)
+            }
+        });
         // In a group of its own, so stopping it stops whatever it launched. The
         // pipe also ends when this process dies.
         let mut command = command();
@@ -148,7 +169,7 @@ fn run_until_stopped(
             if stop.load(Ordering::SeqCst) {
                 break None;
             }
-            if let Some(path) = changed_input(&watcher, &inputs) {
+            if let Some(path) = changed_input(&watcher, &inputs, ignore.as_ref()) {
                 break Some(path);
             }
             if running && child_has_exited(&mut child)? {
@@ -185,7 +206,7 @@ fn wait_for_exit(child: &mut Child, grace: Duration) -> std::io::Result<()> {
 
 /// The first input to have changed since the last look. Reading a file is an
 /// event too, and the command reads them all, so only writes count.
-fn changed_input(watcher: &EventWatcher, inputs: &[Input]) -> Option<PathBuf> {
+fn changed_input(watcher: &EventWatcher, inputs: &[Input], ignore: Option<&ProjectIgnore>) -> Option<PathBuf> {
     watcher
         .drain()
         .into_iter()
@@ -198,7 +219,10 @@ fn changed_input(watcher: &EventWatcher, inputs: &[Input]) -> Option<PathBuf> {
             ) && !matches!(event.kind, EventKind::Modify(ModifyKind::Metadata(_)))
         })
         .flat_map(|event| event.event.paths)
-        .find(|path| inputs.iter().any(|input| input.covers(path)))
+        .find(|path| {
+            inputs.iter().any(|input| input.covers(path))
+                && !ignore.is_some_and(|rules| rules.is_ignored(path, path.is_dir()))
+        })
 }
 
 #[cfg(test)]

@@ -5,8 +5,9 @@ use acacia_asset::{
     ImportManifest, ImporterCatalog, ProjectImportStore, ProjectImportWrite,
     registry::{AssetRegistry, RegistryEntry},
 };
-use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_pruned};
+use acacia_fs::{SymlinkPolicy, WalkOptions, walk_files_ignoring};
 use acacia_import::{ImportFailure, ImportOptions, ImportOutcome, ProjectImportService, ProjectImportTransaction};
+use acacia_project::ignore::ProjectIgnore;
 
 use crate::data_fields::DataAssetManifest;
 use crate::state::{AssetEntry, AssetLifecycleState, EditorState};
@@ -153,8 +154,9 @@ pub(crate) fn prepare_asset_registry_refresh_with_write(
     project_dir: &Path,
     mut write: ProjectImportWrite,
 ) -> Result<PreparedAssetRegistryRefresh, EditorProjectError> {
-    let changed = reconcile_source_assets(project_dir, write.registry_mut(), service)?;
-    let assets = asset_entries_from_write(service, project_dir, &write)?;
+    let ignore = ProjectIgnore::load(project_dir)?;
+    let changed = reconcile_source_assets(project_dir, write.registry_mut(), service, &ignore)?;
+    let assets = asset_entries_from_write(service, project_dir, &write, &ignore)?;
     Ok(PreparedAssetRegistryRefresh { assets, write, changed })
 }
 
@@ -166,8 +168,9 @@ pub(crate) fn load_asset_registry_with_scan(
     if scan == AssetLifecycleScan::Fast {
         return prepare_asset_registry_refresh(service, project_dir)?.commit(service);
     }
-    let store = reconcile_project_store(service, project_dir)?;
-    asset_entries_from_store(service, project_dir, &store, scan)
+    let ignore = ProjectIgnore::load(project_dir)?;
+    let store = reconcile_project_store_with_ignore(service, project_dir, &ignore)?;
+    asset_entries_from_store_with_ignore(service, project_dir, &store, scan, &ignore, refuse_unreadable)
 }
 
 /// Register the project's new sources, as [`reconcile_source_assets`] finds
@@ -176,8 +179,17 @@ pub(super) fn reconcile_project_store(
     service: &ProjectImportService,
     project_dir: &Path,
 ) -> Result<ProjectImportStore, EditorProjectError> {
+    let ignore = ProjectIgnore::load(project_dir)?;
+    reconcile_project_store_with_ignore(service, project_dir, &ignore)
+}
+
+fn reconcile_project_store_with_ignore(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    ignore: &ProjectIgnore,
+) -> Result<ProjectImportStore, EditorProjectError> {
     let mut write = ProjectImportStore::begin_write(project_dir)?;
-    if reconcile_source_assets(project_dir, write.registry_mut(), service)? {
+    if reconcile_source_assets(project_dir, write.registry_mut(), service, ignore)? {
         return commit_project_asset_write(service, write);
     }
     match write.base_generation_sha256() {
@@ -221,6 +233,7 @@ fn reconcile_source_assets(
     project_dir: &Path,
     registry: &mut AssetRegistry,
     service: &ProjectImportService,
+    ignore: &ProjectIgnore,
 ) -> Result<bool, EditorProjectError> {
     service.validate_registry(registry)?;
     let project_dir = project_dir.canonicalize()?;
@@ -229,13 +242,13 @@ fn reconcile_source_assets(
     if !assets_dir.is_dir() {
         return Ok(false);
     }
+    let mut changed = false;
     // The files come back sorted by path, so newly-discovered source assets
     // are registered in a deterministic order instead of whatever order the
     // filesystem hands back - the registration order here is what every
     // downstream asset listing (editor UI, `GetAssets`, `Search`,
     // `Session.Snapshot`) ultimately reflects.
-    let discovered = collect_source_asset_files(&assets_dir, service)?;
-    let mut changed = false;
+    let discovered = collect_source_asset_files(ignore, &assets_dir, service)?;
     for absolute in discovered {
         let Ok(relative) = absolute.strip_prefix(project_dir) else {
             continue;
@@ -293,13 +306,15 @@ pub(super) fn canonical_source_asset_type(
 /// fixtures it embeds and its build's `target/` belong to the crate, whatever
 /// their file type. Symbolic links are skipped.
 fn collect_source_asset_files(
+    ignore: &ProjectIgnore,
     assets_dir: &Path,
     service: &ProjectImportService,
 ) -> Result<Vec<PathBuf>, EditorProjectError> {
     let script_crates = script_crate_dirs(service)?;
-    let files = walk_files_pruned(
+    let files = walk_files_ignoring(
         assets_dir,
         WalkOptions::default().skip_hidden().symlinks(SymlinkPolicy::Skip),
+        ignore.rules().clone(),
         move |below| is_script_crate_dir(&script_crates, below) || is_build_output_dir(below),
     )?;
     let mut sources = Vec::new();
@@ -445,6 +460,18 @@ fn asset_entries_from_store_with(
     scan: AssetLifecycleScan,
     unreadable: impl FnMut(&RegistryEntry, EditorProjectError) -> Unreadable,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let ignore = ProjectIgnore::load(project_dir)?;
+    asset_entries_from_store_with_ignore(service, project_dir, store, scan, &ignore, unreadable)
+}
+
+fn asset_entries_from_store_with_ignore(
+    service: &ProjectImportService,
+    project_dir: &Path,
+    store: &ProjectImportStore,
+    scan: AssetLifecycleScan,
+    ignore: &ProjectIgnore,
+    unreadable: impl FnMut(&RegistryEntry, EditorProjectError) -> Unreadable,
+) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
     service.validate_registry(store.registry())?;
     let empty_manifest = ImportManifest::new(service.target().clone());
@@ -459,6 +486,7 @@ fn asset_entries_from_store_with(
             store.registry(),
             import_manifest,
             &catalog,
+            ignore,
             AssetLifecycleScanContext::Fast,
             unreadable,
         ),
@@ -467,6 +495,7 @@ fn asset_entries_from_store_with(
             store.registry(),
             import_manifest,
             &catalog,
+            ignore,
             AssetLifecycleScanContext::Full(
                 stale_assets
                     .as_ref()
@@ -481,6 +510,7 @@ fn asset_entries_from_write(
     service: &ProjectImportService,
     project_dir: &Path,
     write: &ProjectImportWrite,
+    ignore: &ProjectIgnore,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
     let catalog = service.catalog_snapshot()?;
     service.validate_registry(write.registry())?;
@@ -491,6 +521,7 @@ fn asset_entries_from_write(
         write.registry(),
         import_manifest,
         &catalog,
+        ignore,
         AssetLifecycleScanContext::Fast,
         refuse_unreadable,
     )
@@ -501,6 +532,7 @@ pub(crate) fn asset_entries_from_import_transaction(
     project_dir: &Path,
     transaction: &ProjectImportTransaction<'_>,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
+    let ignore = ProjectIgnore::load(project_dir)?;
     let catalog = service.catalog_snapshot()?;
     service.validate_registry(transaction.registry())?;
     asset_entries_from_registry_with_context(
@@ -508,6 +540,7 @@ pub(crate) fn asset_entries_from_import_transaction(
         transaction.registry(),
         transaction.manifest(),
         &catalog,
+        &ignore,
         AssetLifecycleScanContext::Fast,
         refuse_unreadable,
     )
@@ -518,6 +551,7 @@ fn asset_entries_from_registry_with_context(
     registry: &AssetRegistry,
     import_manifest: &ImportManifest,
     catalog: &ImporterCatalog,
+    ignore: &ProjectIgnore,
     scan: AssetLifecycleScanContext<'_>,
     mut unreadable: impl FnMut(&RegistryEntry, EditorProjectError) -> Unreadable,
 ) -> Result<Vec<AssetEntry>, EditorProjectError> {
@@ -527,6 +561,7 @@ fn asset_entries_from_registry_with_context(
     registry
         .all_entries()
         .iter()
+        .filter(|entry| ignore.ignored_registry_entry_path(entry).is_none())
         .filter_map(|entry| {
             entries::from_registry_entry(
                 project_dir,

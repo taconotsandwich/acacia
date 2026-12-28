@@ -210,11 +210,13 @@ pub fn get_project_asset_by_path(
 ) -> Result<Option<AssetEntry>, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let relative_path = normalize_asset_path(path)?;
+    let ignore = acacia_project::ignore::ProjectIgnore::load(&project_dir)?;
     let store = ProjectImportStore::open(&project_dir)?;
     let data_manifest = load_data_asset_manifest(&project_dir);
     store
         .registry()
         .lookup_by_path(&relative_path)
+        .filter(|entry| ignore.ignored_registry_entry_path(entry).is_none())
         .cloned()
         .map(|entry| {
             asset_entry_from_registry_entry(

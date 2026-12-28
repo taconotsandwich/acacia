@@ -85,8 +85,9 @@ pub(super) fn step_build_shader_library(ctx: &BuildContext) -> Result<ShaderBuil
     )
     .entered();
     let target = ctx.import_target()?;
-    let output_index = ImportOutputIndex::load(&ctx.project_dir, &target)?;
-    let excluded = editor_only_asset_ids(output_index.registry(), &output_index)?;
+    let output_index = ImportOutputIndex::load_with_ignore(&ctx.project_dir, &target, &ctx.project_ignore)?;
+    let mut excluded = editor_only_asset_ids(output_index.registry(), &output_index)?;
+    excluded.extend(output_index.ignored_asset_ids().iter().copied());
     let particle_effects = collect_particle_effects(&output_index, &excluded)?;
 
     // acacia-build links the shader compiler only with the acacia-rendering

@@ -10,6 +10,9 @@ pub enum EditorProjectError {
     Manifest(#[from] acacia_project::manifest::ManifestError),
 
     #[error(transparent)]
+    Ignore(#[from] acacia_project::ignore::IgnoreError),
+
+    #[error(transparent)]
     Project(#[from] acacia_project::scaffold::ProjectError),
 
     #[error(transparent)]

@@ -94,6 +94,8 @@ pub struct BuildContext {
     /// The runtime settings files this build lists, stages and validates,
     /// selected on first use.
     pub(super) project_settings: std::sync::OnceLock<super::runtime_manifest::ProjectSettingsSelection>,
+    /// Project `.acaciaignore` rules loaded once for this build.
+    pub(super) project_ignore: acacia_project::ignore::ProjectIgnore,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -187,6 +189,8 @@ impl BuildContext {
             product_name,
         );
         let asset_dir = project_dir.join("assets");
+        let project_ignore =
+            acacia_project::ignore::ProjectIgnore::load(&project_dir).map_err(crate::error::AssetBuildError::from)?;
         let engine_source_root = acacia_paths::engine_source_root();
         let engine_identity = acacia_engine_identity::capture::from_source(&engine_source_root)?;
         let engine_output_root = acacia_paths::engine_output_root(&engine_source_root)?;
@@ -223,6 +227,7 @@ impl BuildContext {
             managed_zone_schema_manifest: None,
             managed_mode_override: None,
             project_settings: std::sync::OnceLock::new(),
+            project_ignore,
         })
     }
 

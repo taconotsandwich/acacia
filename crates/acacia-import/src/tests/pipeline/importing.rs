@@ -645,3 +645,152 @@ fn import_file_drops_manifest_record_of_newly_claimed_sidecar() {
     );
 
 }
+
+#[test]
+fn import_all_respects_acaciaignore_prunes_newly_ignored_and_rejects_explicit_import() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let keep = asset_dir.join("keep.txt");
+    let drop_file = asset_dir.join("raw/drop.txt");
+    let reinclude = asset_dir.join("nested/keep.txt");
+    let nested_drop = asset_dir.join("nested/skip.txt");
+    fs::create_dir_all(drop_file.parent().unwrap()).unwrap();
+    fs::create_dir_all(reinclude.parent().unwrap()).unwrap();
+    fs::write(&keep, b"keep").unwrap();
+    fs::write(&drop_file, b"drop").unwrap();
+    fs::write(&reinclude, b"reinclude").unwrap();
+    fs::write(&nested_drop, b"skip").unwrap();
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n!assets/keep.txt\n").unwrap();
+    fs::write(asset_dir.join("nested/.acaciaignore"), b"!keep.txt\n").unwrap();
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, CopyImporter::default());
+    let outcomes = pipeline.import_all().expect("import respecting .acaciaignore");
+    let imported_paths: Vec<&str> = outcomes.iter().map(|o| o.source_path.as_str()).collect();
+    assert_eq!(imported_paths, vec!["keep.txt", "nested/keep.txt"]);
+
+    let err = pipeline
+        .import_file(&drop_file)
+        .expect_err("explicit import of ignored source must fail");
+    assert_eq!(err.kind(), acacia_import_protocol::ImportFailureKind::InvalidInput);
+    assert!(err.to_string().contains(".acaciaignore"), "{err}");
+
+    // Adding an already-imported file to .acaciaignore marks pending changes,
+    // drops its import record on full import, preserves its registry entry
+    // (id and labels), and settles has_pending_changes to false.
+    let keep_id = pipeline
+        .registry()
+        .lookup_by_path("assets/keep.txt")
+        .expect("keep registry entry")
+        .id();
+    let keep_key = acacia_asset::AssetKey::project("assets/keep.txt").unwrap();
+    pipeline
+        .registry
+        .replace_labels(keep_id, vec!["hero".to_string()])
+        .expect("set label");
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n").unwrap();
+    assert!(pipeline.has_pending_changes().expect("pending changes after ignore edit"));
+    let outcomes = pipeline.import_all().expect("clear newly ignored import record");
+    assert_eq!(outcomes.len(), 1);
+    assert_eq!(outcomes[0].source_path, "nested/keep.txt");
+    let kept_entry = pipeline
+        .registry()
+        .lookup(keep_id)
+        .expect("ignored source still on disk must keep its registry entry");
+    assert_eq!(kept_entry.labels(), &["hero"]);
+    assert!(
+        pipeline.manifest().get(&keep_key).is_none(),
+        "ignored source import record must be removed"
+    );
+    assert!(
+        !pipeline
+            .has_pending_changes()
+            .expect("has_pending_changes after ignoring"),
+        "ignored source must not leave pending changes forever"
+    );
+
+    // Un-ignoring re-imports with the exact same id and labels.
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n!assets/keep.txt\n").unwrap();
+    assert!(pipeline.has_pending_changes().expect("pending after unignore"));
+    pipeline.import_all().expect("reimport after unignore");
+    let restored = pipeline
+        .registry()
+        .lookup_by_path("assets/keep.txt")
+        .expect("restored entry");
+    assert_eq!(restored.id(), keep_id);
+    assert_eq!(restored.labels(), &["hero"]);
+    assert!(pipeline.manifest().get(&keep_key).is_some());
+
+    // An ignored source that is actually deleted from disk IS pruned.
+    fs::write(project_root.join(".acaciaignore"), b"assets/raw/\n*.txt\n").unwrap();
+    fs::remove_file(&keep).unwrap();
+    pipeline.import_all().expect("prune deleted ignored source");
+    assert!(pipeline.registry().lookup(keep_id).is_none());
+
+    // Malformed .acaciaignore fails preparation with InvalidInput.
+    fs::write(project_root.join(".acaciaignore"), b"[z-a]\n").unwrap();
+    let err = pipeline
+        .import_all()
+        .expect_err("malformed .acaciaignore must fail import");
+    assert_eq!(err.kind(), acacia_import_protocol::ImportFailureKind::InvalidInput);
+}
+
+#[test]
+fn ignoring_and_wildcard_preserve_primary_subasset_ids_and_labels() {
+    let asset_dir = make_temp_dir();
+    let project_root = asset_dir.parent().unwrap().to_path_buf();
+    let source = asset_dir.join("hero.shrink");
+    fs::write(&source, "with-child").unwrap();
+
+    let mut pipeline = pipeline_with_importer(&asset_dir, &project_root, ShrinkingOutputImporter);
+    pipeline.import_all().expect("initial import");
+    let primary_id = pipeline
+        .registry()
+        .lookup_by_path("assets/hero.shrink")
+        .expect("primary entry")
+        .id();
+    let child_path = "assets/hero.shrink#child/0.acaciadata";
+    let subasset_id = pipeline
+        .registry()
+        .lookup_by_path(child_path)
+        .expect("subasset entry")
+        .id();
+    pipeline
+        .registry
+        .replace_labels(primary_id, vec!["characters".to_string()])
+        .expect("label primary");
+
+    for pattern in ["hero.shrink\n", "*\n"] {
+        fs::write(project_root.join(".acaciaignore"), pattern).unwrap();
+        assert!(pipeline.has_pending_changes().unwrap());
+        pipeline.import_all().expect("import while ignored");
+        assert!(!pipeline.has_pending_changes().unwrap());
+        assert_eq!(
+            pipeline
+                .registry()
+                .lookup(primary_id)
+                .expect("primary kept while ignored")
+                .labels(),
+            &["characters"]
+        );
+        assert!(
+            pipeline.registry().lookup(subasset_id).is_some(),
+            "subasset kept while ignored"
+        );
+
+        fs::write(project_root.join(".acaciaignore"), "").unwrap();
+        assert!(pipeline.has_pending_changes().unwrap());
+        pipeline.import_all().expect("reimport after unignore");
+        assert!(!pipeline.has_pending_changes().unwrap());
+        let primary = pipeline
+            .registry()
+            .lookup_by_path("assets/hero.shrink")
+            .expect("primary after unignore");
+        let subasset = pipeline
+            .registry()
+            .lookup_by_path(child_path)
+            .expect("subasset after unignore");
+        assert_eq!(primary.id(), primary_id);
+        assert_eq!(primary.labels(), &["characters"]);
+        assert_eq!(subasset.id(), subasset_id);
+    }
+}

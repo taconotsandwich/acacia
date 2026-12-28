@@ -9,7 +9,7 @@ use crate::{
     error::CliError,
     manifest::ProjectManifest,
     routes::{self, RouteCall, RouteReport, path_for_worker},
-    validate_node::{NodeValidator, find_enclosing_project_root, project_enabled_packages},
+    validate_node::{NodeCheckContext, NodeValidator, find_enclosing_project_root, project_enabled_packages},
     watch::{Input, project_inputs, rerun_on_change},
 };
 
@@ -151,30 +151,49 @@ pub(crate) fn run(call: &RouteCall) -> Result<RouteReport, CliError> {
             check_project(project, &validator, call, &mut report);
         }
         (Some(path), None, None, None) if path.is_dir() => {
-            if let Err(error) = check_nodes(
-                &path,
-                &validator,
-                call.project,
-                packages().as_deref(),
-                call,
-                &mut report,
-            ) {
+            let ignore = load_check_ignore(call.project, &mut report);
+            let store = open_check_store(call.project);
+            let enabled = packages();
+            let context = NodeCheckContext {
+                project_root: call.project,
+                enabled_packages: enabled.as_deref(),
+                ignore: ignore.as_ref(),
+                asset_registry: store.as_ref().map(acacia_asset::ProjectImportStore::registry),
+            };
+            if let Err(error) = check_nodes(&path, &validator, context, call, &mut report) {
                 report.errors.push(format!("{}: {error}", path.display()));
             }
         }
-        (Some(path), None, None, None) => record_file(
-            &mut report,
-            validator.validate_file_issues(&path, path_label.as_deref(), call.project, packages().as_deref()),
-        ),
-        (None, Some(source), None, None) => record_file(
-            &mut report,
-            validator.validate_source_issues(
-                &source,
-                path_label.as_deref().unwrap_or("-"),
-                call.project,
-                packages().as_deref(),
-            ),
-        ),
+        (Some(path), None, None, None) => {
+            let ignore = load_check_ignore(call.project, &mut report);
+            let store = open_check_store(call.project);
+            let enabled = packages();
+            let context = NodeCheckContext {
+                project_root: call.project,
+                enabled_packages: enabled.as_deref(),
+                ignore: ignore.as_ref(),
+                asset_registry: store.as_ref().map(acacia_asset::ProjectImportStore::registry),
+            };
+            record_file(
+                &mut report,
+                validator.validate_file_issues(&path, path_label.as_deref(), context),
+            );
+        }
+        (None, Some(source), None, None) => {
+            let ignore = load_check_ignore(call.project, &mut report);
+            let store = open_check_store(call.project);
+            let enabled = packages();
+            let context = NodeCheckContext {
+                project_root: call.project,
+                enabled_packages: enabled.as_deref(),
+                ignore: ignore.as_ref(),
+                asset_registry: store.as_ref().map(acacia_asset::ProjectImportStore::registry),
+            };
+            record_file(
+                &mut report,
+                validator.validate_source_issues(&source, path_label.as_deref().unwrap_or("-"), context),
+            );
+        }
         (None, None, Some(dlc), Some(base)) => check_dlc(&dlc, &base, &mut report)?,
         _ => return Err(CliError::CheckInput),
     }
@@ -225,44 +244,81 @@ fn watched_inputs(args: &CheckArgs) -> Result<Vec<Input>, CliError> {
 }
 
 fn check_project(root: &Path, validator: &NodeValidator, call: &RouteCall, report: &mut CheckReport) {
+    let ignore = load_check_ignore(Some(root), report);
     let enabled_packages = match ProjectManifest::load(root) {
-        Ok(manifest) => match manifest.resolve_engine_packages() {
-            Ok(packages) => {
-                let enabled = packages.enabled().to_vec();
-                record(report, validator.validate_compiled_packages(&enabled));
-                Some(enabled)
+        Ok(manifest) => {
+            if let Some(rules) = ignore.as_ref() {
+                for (kind, world) in [
+                    ("startup world", manifest.build.startup_world.as_deref()),
+                    ("server startup world", manifest.build.server_startup_world.as_deref()),
+                ] {
+                    if let Some(world) = world
+                        && rules.is_ignored(&root.join(world), false)
+                    {
+                        report.checked += 1;
+                        report
+                            .errors
+                            .push(format!("{kind} '{world}' is ignored by .acaciaignore"));
+                    }
+                }
             }
-            Err(error) => {
-                record(report, Err(error.into()));
-                None
+            match manifest.resolve_engine_packages() {
+                Ok(packages) => {
+                    let enabled = packages.enabled().to_vec();
+                    record(report, validator.validate_compiled_packages(&enabled));
+                    Some(enabled)
+                }
+                Err(error) => {
+                    record(report, Err(error.into()));
+                    None
+                }
             }
-        },
+        }
         Err(error) => {
             record(report, Err(error.into()));
             None
         }
     };
+    let store = open_check_store(Some(root));
     let assets = root.join("assets");
+    let context = NodeCheckContext {
+        project_root: Some(root),
+        enabled_packages: enabled_packages.as_deref(),
+        ignore: ignore.as_ref(),
+        asset_registry: store.as_ref().map(acacia_asset::ProjectImportStore::registry),
+    };
     if assets.exists()
-        && let Err(error) = check_nodes(
-            &assets,
-            validator,
-            Some(root),
-            enabled_packages.as_deref(),
-            call,
-            report,
-        )
+        && !ignore.as_ref().is_some_and(|ignore| ignore.is_ignored(&assets, true))
+        && let Err(error) = check_nodes(&assets, validator, context, call, report)
     {
         report.errors.push(format!("{}: {error}", assets.display()));
     }
 }
 
-/// Check every node file under `directory`, until the call is cancelled.
+fn open_check_store(project_root: Option<&Path>) -> Option<acacia_asset::ProjectImportStore> {
+    project_root.and_then(|root| acacia_asset::ProjectImportStore::open(root).ok())
+}
+
+fn load_check_ignore(
+    project_root: Option<&Path>,
+    report: &mut CheckReport,
+) -> Option<acacia_project::ignore::ProjectIgnore> {
+    let root = project_root?;
+    match acacia_project::ignore::ProjectIgnore::load(root) {
+        Ok(ignore) => Some(ignore),
+        Err(error) => {
+            report.checked += 1;
+            report.errors.push(error.to_string());
+            None
+        }
+    }
+}
+
+/// Check every non-ignored node file under `directory`, until the call is cancelled.
 fn check_nodes(
     directory: &Path,
     validator: &NodeValidator,
-    project_root: Option<&Path>,
-    enabled_packages: Option<&[String]>,
+    context: NodeCheckContext<'_>,
     call: &RouteCall,
     report: &mut CheckReport,
 ) -> Result<(), std::io::Error> {
@@ -274,13 +330,16 @@ fn check_nodes(
         }
         let file_type = entry.file_type()?;
         let path = entry.path();
+        if context
+            .ignore
+            .is_some_and(|rules| rules.is_ignored(&path, file_type.is_dir()))
+        {
+            continue;
+        }
         if file_type.is_dir() {
-            check_nodes(&path, validator, project_root, enabled_packages, call, report)?;
+            check_nodes(&path, validator, context, call, report)?;
         } else if file_type.is_file() && path.extension().is_some_and(|ext| ext == "acacia") {
-            record_file(
-                report,
-                validator.validate_file_issues(&path, None, project_root, enabled_packages),
-            );
+            record_file(report, validator.validate_file_issues(&path, None, context));
         }
     }
     Ok(())

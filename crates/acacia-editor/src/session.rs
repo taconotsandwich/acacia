@@ -550,6 +550,7 @@ pub fn project_error_kind(err: &EditorProjectError) -> EditorCommandErrorKind {
         EditorProjectError::IO(_) => EditorCommandErrorKind::IO,
         EditorProjectError::Manifest(_)
         | EditorProjectError::Project(_)
+        | EditorProjectError::Ignore(_)
         | EditorProjectError::Node(_)
         | EditorProjectError::PackageRefreshRecovery(_)
         | EditorProjectError::NoOpenProject

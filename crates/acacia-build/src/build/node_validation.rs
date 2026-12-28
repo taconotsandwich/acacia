@@ -55,7 +55,39 @@ impl NodeComponentValidator {
         project_root: Option<&Path>,
         enabled_packages: Option<&[String]>,
     ) -> Vec<String> {
-        validate_authored_node_file(&self.authoring, node_file, project_root, enabled_packages)
+        let ignore = match project_root.map(acacia_project::ignore::ProjectIgnore::load) {
+            Some(Ok(ignore)) => Some(ignore),
+            Some(Err(error)) => return vec![error.to_string()],
+            None => None,
+        };
+        let store = project_root.and_then(|root| acacia_asset::ProjectImportStore::open(root).ok());
+        self.validate_node_file_with_ignore(
+            node_file,
+            project_root,
+            enabled_packages,
+            ignore.as_ref(),
+            store.as_ref().map(acacia_asset::ProjectImportStore::registry),
+        )
+    }
+
+    /// Like [`Self::validate_node_file`], reusing `.acaciaignore` rules and an
+    /// asset registry already loaded once for the project.
+    pub fn validate_node_file_with_ignore(
+        &self,
+        node_file: &NodeFile,
+        project_root: Option<&Path>,
+        enabled_packages: Option<&[String]>,
+        ignore: Option<&acacia_project::ignore::ProjectIgnore>,
+        asset_registry: Option<&acacia_asset::AssetRegistry>,
+    ) -> Vec<String> {
+        validate_authored_node_file_with_ignore(
+            &self.authoring,
+            node_file,
+            project_root,
+            enabled_packages,
+            ignore,
+            asset_registry,
+        )
     }
 }
 
@@ -84,11 +116,23 @@ pub(super) fn validate_compiled_build_packages<'a>(
     Ok(())
 }
 
+#[cfg(test)]
 pub(super) fn validate_authored_node_file(
     authoring: &AuthoringComponents,
     node_file: &NodeFile,
     project_root: Option<&Path>,
     enabled_packages: Option<&[String]>,
+) -> Vec<String> {
+    validate_authored_node_file_with_ignore(authoring, node_file, project_root, enabled_packages, None, None)
+}
+
+pub(super) fn validate_authored_node_file_with_ignore(
+    authoring: &AuthoringComponents,
+    node_file: &NodeFile,
+    project_root: Option<&Path>,
+    enabled_packages: Option<&[String]>,
+    ignore: Option<&acacia_project::ignore::ProjectIgnore>,
+    asset_registry: Option<&acacia_asset::AssetRegistry>,
 ) -> Vec<String> {
     let (canonical, mut issues) = acacia_node::canonicalize_node_components(node_file, authoring.registry());
     if let Some(enabled) = enabled_packages {
@@ -97,6 +141,17 @@ pub(super) fn validate_authored_node_file(
         );
     }
     issues.extend(validate_canonical_components(authoring, &canonical, project_root));
+    if let Some(ignore) = ignore {
+        let instances = canonical
+            .nodes
+            .iter()
+            .filter_map(|node| node.instance.as_deref().map(|instance| (&*node.name, instance)));
+        let asset_refs = acacia_node::collect_resolvable_node_asset_references(authoring.registry(), &canonical)
+            .unwrap_or_default()
+            .into_iter()
+            .map(|reference| (reference.id, reference.location()));
+        issues.extend(ignore.validate_node_references(instances, asset_refs, asset_registry));
+    }
     issues
 }
 

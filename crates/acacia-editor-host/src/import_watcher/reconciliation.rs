@@ -2,6 +2,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use acacia_editor::session::EditorSession;
+use acacia_project::ignore::ProjectIgnore;
 
 use super::events::{EventState, is_ignored_path};
 use super::pending::import_path_matches;
@@ -10,6 +11,7 @@ pub(super) fn scan_project(
     session: &mut EditorSession,
     project_dir: &Path,
     watch_root: &Path,
+    ignore: &ProjectIgnore,
     known: &BTreeSet<String>,
 ) -> Result<Vec<(String, EventState)>, String> {
     // The project refresh treats an absent assets root as an empty registry
@@ -30,7 +32,7 @@ pub(super) fn scan_project(
         return Err(result.message);
     }
     remember_sources(session);
-    reconcile_paths(project_dir, paths)
+    reconcile_paths(project_dir, ignore, paths)
 }
 
 pub(super) fn record_known_path(known: &mut BTreeSet<String>, path: &str, state: EventState) {
@@ -42,10 +44,18 @@ pub(super) fn record_known_path(known: &mut BTreeSet<String>, path: &str, state:
     }
 }
 
-fn reconcile_paths(project_dir: &Path, paths: BTreeSet<String>) -> Result<Vec<(String, EventState)>, String> {
+fn reconcile_paths(
+    project_dir: &Path,
+    ignore: &ProjectIgnore,
+    paths: BTreeSet<String>,
+) -> Result<Vec<(String, EventState)>, String> {
     let mut changes = Vec::new();
     for path in paths {
         if !path.starts_with("assets/") || is_ignored_path(&path) {
+            continue;
+        }
+        if ignore.is_ignored_relative(&path, false) {
+            changes.push((path, EventState::Removed));
             continue;
         }
         let state = match std::fs::metadata(project_dir.join(&path)) {

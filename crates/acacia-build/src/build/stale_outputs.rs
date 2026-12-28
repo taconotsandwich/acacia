@@ -50,7 +50,7 @@ pub(super) fn step_reimport_undecodable_outputs(
         path,
         type_name,
         failed,
-    } in undecodable_outputs(&ctx.project_dir, &target)?
+    } in undecodable_outputs(&ctx.project_dir, &target, &ctx.project_ignore)?
     {
         let FailedLoadRetry::Reimported { .. } = import_service.retry_failed_load(&failed)? else {
             continue;
@@ -88,12 +88,17 @@ struct Decoded<'a> {
 
 /// Every output in the project's import for `target` that a player build
 /// decodes and that does not decode.
-fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec<Undecodable>, BuildError> {
+fn undecodable_outputs(
+    project_root: &Path,
+    target: &ImportTarget,
+    ignore: &acacia_project::ignore::ProjectIgnore,
+) -> Result<Vec<Undecodable>, BuildError> {
     let store = ProjectImportStore::open(project_root).map_err(import_store_error)?;
     let Some(manifest) = store.manifest(target) else {
         return Ok(Vec::new());
     };
-    let registry = store.registry();
+    let filtered_registry = ignore.filter_registry(store.registry());
+    let registry = &filtered_registry;
     let sources = registry.all_entries().iter().filter_map(|entry| {
         let type_name = entry.type_name();
         if !is_ui_document_output(entry.path(), type_name) && !is_particle_effect_type_name(type_name) {
@@ -106,11 +111,11 @@ fn undecodable_outputs(project_root: &Path, target: &ImportTarget) -> Result<Vec
             output,
         })
     });
-    let skins = manifest.all_records().flat_map(|record| {
+    let skins = manifest.all_records().flat_map(move |record| {
         record
             .outputs
             .iter()
-            .filter(|output| output.type_name == SKIN_TYPE_NAME)
+            .filter(move |output| output.type_name == SKIN_TYPE_NAME && registry.lookup(output.asset_id).is_some())
             .map(move |output| Decoded {
                 path: subasset_path(registry, record, output),
                 type_name: SKIN_TYPE_NAME,

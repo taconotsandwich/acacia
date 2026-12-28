@@ -106,6 +106,12 @@ pub enum AssetBuildError {
     #[error("invalid startup_world: {0}")]
     InvalidStartupWorld(#[source] StartupWorldError),
 
+    #[error("{kind} '{path}' is ignored by .acaciaignore")]
+    IgnoredByAcaciaIgnore { kind: &'static str, path: String },
+
+    #[error(transparent)]
+    ProjectIgnore(#[from] acacia_project::ignore::IgnoreError),
+
     #[error("node file {} is outside assets/", path.display())]
     NodeFileOutsideAssets { path: PathBuf },
 

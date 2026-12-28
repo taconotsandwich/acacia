@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use acacia_core::AssetId;
 use acacia_ecs::Res;
 use acacia_loader::AssetServer;
+use acacia_project::ignore::{ACACIA_IGNORE_FILE, ProjectIgnore};
 
 use crate::pipeline::{
     ArtifactChangeKind, ImportBatchCancellation, ImportBatchCompletion, ImportOptions, ImportOutcome,
@@ -33,12 +34,16 @@ pub fn poll_watcher_system(watcher: Res<AssetWatcher>, service: Res<ProjectImpor
                     match event.kind {
                         EventKind::Modify(ModifyKind::Name(RenameMode::Both)) => {
                             if let [before, after] = event.paths.as_slice() {
-                                removed.push(before.clone());
-                                changed.remove(before);
-                                if after.is_dir() {
+                                if is_acacia_ignore_file(before) || is_acacia_ignore_file(after) {
                                     watcher.request_rescan();
                                 } else {
-                                    changed.insert(after.clone());
+                                    removed.push(before.clone());
+                                    changed.remove(before);
+                                    if after.is_dir() {
+                                        watcher.request_rescan();
+                                    } else {
+                                        changed.insert(after.clone());
+                                    }
                                 }
                             } else {
                                 watcher.request_rescan();
@@ -46,13 +51,17 @@ pub fn poll_watcher_system(watcher: Res<AssetWatcher>, service: Res<ProjectImpor
                         }
                         EventKind::Remove(_) | EventKind::Modify(ModifyKind::Name(RenameMode::From)) => {
                             for path in &event.paths {
+                                if is_acacia_ignore_file(path) {
+                                    watcher.request_rescan();
+                                    continue;
+                                }
                                 changed.remove(path);
                                 removed.push(path.clone());
                             }
                         }
                         EventKind::Create(_) | EventKind::Modify(_) => {
                             for path in &event.paths {
-                                if path.is_dir() {
+                                if is_acacia_ignore_file(path) || path.is_dir() {
                                     watcher.request_rescan();
                                 } else {
                                     changed.insert(path.clone());
@@ -97,6 +106,18 @@ pub fn poll_watcher_system(watcher: Res<AssetWatcher>, service: Res<ProjectImpor
     } else if changed.is_empty() {
         return;
     } else {
+        let ignore = match ProjectIgnore::load(service.project_root()) {
+            Ok(ignore) => ignore,
+            Err(error) => {
+                tracing::error!(%error, "asset watcher could not load .acaciaignore; rescan retained");
+                watcher.retry_rescan();
+                return;
+            }
+        };
+        changed.retain(|path| !ignore.is_ignored(path, false));
+        if changed.is_empty() {
+            return;
+        }
         import_changed_paths(&service, changed.into_iter().collect())
     };
     let outcomes = match result {
@@ -137,6 +158,10 @@ fn missing_outputs(
     )
 }
 
+fn is_acacia_ignore_file(path: &Path) -> bool {
+    path.file_name().and_then(|name| name.to_str()) == Some(ACACIA_IGNORE_FILE)
+}
+
 fn collect_missing_outputs(
     project_root: &Path,
     registry: &acacia_asset::AssetRegistry,
@@ -144,6 +169,7 @@ fn collect_missing_outputs(
     removed: &[String],
     rescan: bool,
 ) -> Result<HashSet<AssetId>, String> {
+    let ignore = ProjectIgnore::load(project_root).map_err(|error| error.to_string())?;
     let mut ids = HashSet::new();
     for entry in registry.all_entries() {
         if entry.key().scheme() != "project" {
@@ -158,11 +184,12 @@ fn collect_missing_outputs(
         }
         // A remove followed by replacement may already have settled into an
         // existing file. Do not mark its unchanged imported output missing.
-        let missing = match std::fs::metadata(project_root.join(path)) {
-            Ok(metadata) => !metadata.is_file(),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
-            Err(error) => return Err(format!("{path}: {error}")),
-        };
+        let missing = ignore.is_ignored_relative(path, false)
+            || match std::fs::metadata(project_root.join(path)) {
+                Ok(metadata) => !metadata.is_file(),
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => true,
+                Err(error) => return Err(format!("{path}: {error}")),
+            };
         if missing {
             ids.insert(entry.id());
             if let Some(record) = manifest.get(entry.key()) {

@@ -347,3 +347,210 @@ FlipX = true
     build_and_pack_content_groups(&ctx).unwrap();
     step_generate_catalog(&ctx).unwrap();
 }
+
+#[test]
+fn step_pack_nodes_rejects_ignored_startup_world_and_ignored_instance() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    std::fs::create_dir_all(project_dir.join("assets/worlds")).unwrap();
+    std::fs::create_dir_all(project_dir.join("assets/raw")).unwrap();
+    std::fs::write(
+        project_dir.join("acacia.toml"),
+        concat!(
+            "[project]\nname = \"ignored-world\"\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = []\n",
+            "[build]\nstartup_world = \"assets/worlds/main.acacia\"\n",
+        ),
+    )
+    .unwrap();
+    let world_body = format!(
+        r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "main"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Prop"
+order = 0
+dimension = "3d"
+instance = "assets/raw/prop.acacia"
+"#
+    );
+    std::fs::write(project_dir.join("assets/worlds/main.acacia"), &world_body).unwrap();
+    std::fs::write(project_dir.join("assets/raw/prop.acacia"), &world_body).unwrap();
+    std::fs::write(project_dir.join(".acaciaignore"), "assets/raw/\n").unwrap();
+
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let catalog = acacia_asset::ImporterCatalog::new(Vec::new()).unwrap();
+    let err = assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap_err();
+    assert!(
+        err.to_string().contains("assets/raw/prop.acacia") && err.to_string().contains(".acaciaignore"),
+        "expected ignored instance error: {err}"
+    );
+
+    std::fs::write(project_dir.join(".acaciaignore"), "assets/worlds/main.acacia\n").unwrap();
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let err = assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap_err();
+    assert!(
+        err.to_string().contains("startup world") && err.to_string().contains(".acaciaignore"),
+        "expected ignored startup world error: {err}"
+    );
+}
+
+#[cfg(feature = "acacia-tilemap")]
+#[test]
+fn step_pack_nodes_reports_acaciaignore_when_world_references_ignored_asset_id() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let catalog = image_importer_catalog();
+    let (root_id, subasset_id) = asset_reference_project(project_dir, &catalog);
+    std::fs::write(project_dir.join(".acaciaignore"), "assets/hero.png\n").unwrap();
+    std::fs::write(
+        project_dir.join("assets/worlds/main.acacia"),
+        format!(
+            r#"[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "main"
+format_version = {NODE_FORMAT}
+
+[[node]]
+id = "00000000-0000-0000-0000-000000000010"
+name = "Hero"
+order = 0
+dimension = "2d"
+
+[node.components.SpriteRenderer]
+Sprite = "{subasset_id}"
+"#
+        ),
+    )
+    .unwrap();
+
+    let world = acacia_node::parse_node_file(
+        &std::fs::read_to_string(project_dir.join("assets/worlds/main.acacia")).unwrap(),
+    )
+    .unwrap();
+    let check_issues = crate::NodeComponentValidator::new().validate_node_file(
+        &world,
+        Some(project_dir),
+        Some(&["acacia-rendering2d".to_string(), "acacia-tilemap".to_string()]),
+    );
+    assert!(
+        check_issues
+            .iter()
+            .any(|issue| issue.contains(&subasset_id.to_string())
+                && issue.contains("assets/hero.png")
+                && issue.contains(".acaciaignore")),
+        "expected check diagnostic for ignored subasset: {check_issues:?}"
+    );
+
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    let err = assets::step_pack_nodes_with_catalog(&ctx, &catalog).unwrap_err();
+    let text = err.to_string();
+    assert!(
+        text.contains(&subasset_id.to_string())
+            && text.contains("assets/hero.png")
+            && text.contains(".acaciaignore"),
+        "expected .acaciaignore diagnostic for ignored subasset of {root_id}: {text}"
+    );
+
+    // Un-ignoring makes the world pass check with the preserved subasset id.
+    std::fs::write(project_dir.join(".acaciaignore"), "").unwrap();
+    let restored_issues = crate::NodeComponentValidator::new().validate_node_file(
+        &world,
+        Some(project_dir),
+        Some(&["acacia-rendering2d".to_string(), "acacia-tilemap".to_string()]),
+    );
+    assert!(
+        restored_issues.is_empty(),
+        "world referencing un-ignored asset must pass check: {restored_issues:?}"
+    );
+}
+
+#[cfg(feature = "acacia-tilemap")]
+#[test]
+fn step_pack_content_groups_excludes_ignored_still_registered_asset() {
+    let dir = tempfile::tempdir().unwrap();
+    let project_dir = dir.path();
+    let catalog = image_importer_catalog();
+    let (ignored_root_id, ignored_sub_id) = asset_reference_project(project_dir, &catalog);
+
+    // Add a second non-ignored asset to the same registry and target manifest.
+    let mut write = acacia_asset::ProjectImportStore::begin_write(project_dir).unwrap();
+    let keep_id = catalog
+        .register_imported_source(write.registry_mut(), "assets/keep.png", "acacia.image.texture")
+        .unwrap();
+    write.commit().unwrap();
+    let target = acacia_asset::ImportTarget::standard("linux", acacia_asset::ImportRole::Client).unwrap();
+    publish_import_output(
+        project_dir,
+        &target,
+        PublishedOutput {
+            primary_asset_id: keep_id,
+            asset_id: keep_id,
+            subasset: None,
+            type_name: "acacia.image.texture",
+            dependencies: &[],
+        },
+        "keep.tex",
+        b"keep-texture",
+    );
+    std::fs::write(project_dir.join("assets/keep.png"), b"keep-src").unwrap();
+    std::fs::write(project_dir.join(".acaciaignore"), "assets/hero.png\n").unwrap();
+
+    let ctx = BuildContext::new(
+        project_dir,
+        BuildProfile::Dev,
+        TargetPlatform::Linux,
+        RuntimeRole::Client,
+        None,
+    )
+    .unwrap();
+    crate::build::content_groups::step_pack_content_groups(&ctx).unwrap();
+    crate::build::content_groups::step_generate_catalog(&ctx).unwrap();
+
+    use acacia_loader::Catalog;
+    let catalog_bytes = std::fs::read(ctx.paths.data_dir().join("catalog.bin")).expect("read built catalog");
+    let built_catalog = acacia_loader::BinaryCatalog::from_bytes(&catalog_bytes).expect("decode built catalog");
+    let packed_ids: std::collections::HashSet<AssetId> = built_catalog
+        .all_entries()
+        .iter()
+        .map(|entry| entry.asset_id)
+        .collect();
+    assert!(
+        packed_ids.contains(&keep_id),
+        "non-ignored asset must be packed into catalog"
+    );
+    assert!(
+        !packed_ids.contains(&ignored_root_id) && !packed_ids.contains(&ignored_sub_id),
+        "ignored still-registered asset and its subasset must not appear in built catalog"
+    );
+    let store = acacia_asset::ProjectImportStore::open(project_dir).unwrap();
+    assert!(
+        store.registry().lookup(ignored_root_id).is_some() && store.registry().lookup(ignored_sub_id).is_some(),
+        "building must never delete ignored entries from the committed registry"
+    );
+}
