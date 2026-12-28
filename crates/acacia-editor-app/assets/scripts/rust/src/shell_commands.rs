@@ -14,7 +14,7 @@ impl EditorShell {
         for action in actions {
             if cx
                 .resource::<EditorPlatform>()
-                .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+                .is_some_and(|platform| platform.modal_open())
                 || self.palette.is_open()
                 || self.inspector.picker_open()
             {
@@ -39,8 +39,7 @@ impl EditorShell {
         }
         if let Some(path) = action.strip_prefix("recent:") {
             if let Some(mut platform) = cx.resource_mut::<EditorPlatform>()
-                && !platform.dialog_open
-                && !platform.new_project.open
+                && !platform.modal_open()
             {
                 platform
                     .requests
@@ -115,7 +114,7 @@ impl EditorShell {
     fn open_command_palette(&mut self, cx: &mut ScriptCtx, session: &SessionHandle, window: u64) {
         if cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            .is_some_and(|platform| platform.modal_open())
             || self.inspector.picker_open()
         {
             return;
@@ -161,7 +160,7 @@ impl EditorShell {
         }
         if cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            .is_some_and(|platform| platform.modal_open())
         {
             return Some(Ok(()));
         }

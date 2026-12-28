@@ -12,6 +12,7 @@ mod new_project;
 pub(crate) mod notices;
 mod progress;
 mod projects;
+mod rename_project;
 mod settings;
 mod top_bar;
 
@@ -35,6 +36,7 @@ impl View {
         inspector::show(&mut view, state);
         progress::show(&mut view, state, now_ms);
         new_project::show(&mut view, state);
+        rename_project::show(&mut view, state);
         settings::show(&mut view, state);
         view
     }

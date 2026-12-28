@@ -33,6 +33,9 @@ const COMMANDS: &[&str] = &[
     "show-log",
     "reveal",
     "copy-path",
+    "rename-project",
+    "cancel-rename",
+    "confirm-rename",
     "locate-project",
     "remove-project",
     "trash-project",
@@ -56,6 +59,18 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UIEvent) {
         && state.controller.wizard().open
     {
         run(state, "cancel-create", None);
+        return;
+    }
+    if event.authored_id() == "rename-project-sheet"
+        && event.event_type() == "toggle"
+        && event.as_toggle().is_some_and(|toggle| !toggle.is_open)
+        && state.rename.open
+    {
+        run(state, "cancel-rename", None);
+        return;
+    }
+    if event.event_type() == "submit" && event.authored_id() == "rename-project-name" && state.rename.open {
+        run(state, "confirm-rename", None);
         return;
     }
     if event.authored_id() != "section-header"
@@ -101,6 +116,10 @@ pub(crate) fn dispatch(state: &mut LauncherState, event: &UIEvent) {
                 "project-name" => {
                     state.project_name = text.clone();
                     state.create_error.clear();
+                }
+                "rename-project-name" => {
+                    state.rename.draft_name = text.clone();
+                    state.rename.error.clear();
                 }
                 "root-input" | "create-root-input" => state.project_root_input = text.clone(),
                 "package-root-input" => state.package_root_input = text.clone(),
@@ -253,6 +272,29 @@ pub(crate) fn run(state: &mut LauncherState, command: &str, key: Option<&str>) {
                 state.status = "Copied project path".into();
             }
         }
+        "rename-project" => {
+            if let Some(project) = state
+                .controller
+                .selection()
+                .filter(|project| !project.missing && project.valid && !state.editor_busy(&project.path))
+                .cloned()
+            {
+                let save_name = project.save_name.unwrap_or_else(|| project.name.clone());
+                state.rename = crate::state::RenameDialogState {
+                    open: true,
+                    path: project.path,
+                    current_name: project.name.clone(),
+                    save_name,
+                    draft_name: project.name,
+                    error: String::new(),
+                };
+            }
+        }
+        "cancel-rename" => {
+            state.rename = crate::state::RenameDialogState::default();
+            state.status = "Rename canceled".into();
+        }
+        "confirm-rename" => rename_selected_project(state),
         "locate-project" => {
             if let Some(project) = state.controller.selection().filter(|project| project.missing) {
                 let old = project.path.clone();
@@ -345,6 +387,33 @@ fn create(state: &mut LauncherState, open: bool) {
         Err(error) => {
             state.create_error = format!("Create failed: {error}");
             state.status = state.create_error.clone();
+        }
+    }
+}
+
+/// Rename the project currently open in the Rename Project modal sheet.
+fn rename_selected_project(state: &mut LauncherState) {
+    if !state.rename.open {
+        return;
+    }
+    let path = state.rename.path.clone();
+    let trimmed = state.rename.draft_name.trim().to_owned();
+    if trimmed.is_empty() {
+        state.rename.error = "Enter a project name.".into();
+        return;
+    }
+    match state.controller.rename_project(&path, &trimmed) {
+        Ok(result) => {
+            let key = path.to_string_lossy().into_owned();
+            state.rename = crate::state::RenameDialogState::default();
+            state.select(&key);
+            state.status = format!(
+                "Renamed {} to {} (save data uses '{}')",
+                result.old_name, result.new_name, result.save_name
+            );
+        }
+        Err(error) => {
+            state.rename.error = error.to_string();
         }
     }
 }

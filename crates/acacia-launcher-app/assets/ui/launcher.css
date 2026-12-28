@@ -123,6 +123,9 @@ option:checked { background-color: var(--bg-selected); font-weight: 700; }
 #new-project-sheet { flex-direction: column; width: 640px; height: min(90vh, 680px); padding: 0; border: 0; border-radius: var(--r-xl); background-color: var(--bg-panel); box-shadow: var(--shadow-3); overflow: hidden; }
 #new-project-sheet:open { display: flex; }
 #new-project-sheet::backdrop { background-color: rgba(0, 0, 0, 0.50); }
+#rename-project-sheet { flex-direction: column; width: 460px; padding: 0; border: 0; border-radius: var(--r-xl); background-color: var(--bg-panel); box-shadow: var(--shadow-3); overflow: hidden; }
+#rename-project-sheet:open { display: flex; }
+#rename-project-sheet::backdrop { background-color: rgba(0, 0, 0, 0.50); }
 .sheet-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background-color: var(--bg-header); flex-shrink: 0; }
 .sheet-title { font-size: var(--fs-title); font-weight: 600; color: var(--text); }
 .sheet-body { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: 10px 14px; gap: 10px; }

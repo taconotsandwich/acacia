@@ -33,6 +33,7 @@ pub(super) fn show(view: &mut View, state: &LauncherState) {
         "can-open",
         !busy && blocked.is_none() && present.is_some_and(|project| project.valid),
     );
+    view.flag("can-rename", !busy && present.is_some_and(|project| project.valid));
     view.flag("can-reveal", present.is_some());
     view.flag(
         "can-remove",

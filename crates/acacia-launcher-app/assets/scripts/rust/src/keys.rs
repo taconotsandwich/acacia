@@ -86,7 +86,7 @@ impl Keys {
             ..WindowKeyModifiers::default()
         };
         for press in presses {
-            if state.controller.wizard().open {
+            if state.controller.wizard().open || state.rename.open {
                 return;
             }
             let plain = press.modifiers == WindowKeyModifiers::default();

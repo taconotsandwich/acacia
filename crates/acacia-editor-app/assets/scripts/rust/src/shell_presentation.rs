@@ -132,7 +132,7 @@ impl EditorShell {
         }
         if cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            .is_some_and(|platform| platform.modal_open())
             || self.palette.is_open()
             || self.inspector.picker_open()
         {

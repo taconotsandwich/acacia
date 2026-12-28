@@ -18,6 +18,8 @@ mod parity;
 mod progress;
 #[path = "launcher/projects.rs"]
 mod projects;
+#[path = "launcher/rename_project.rs"]
+mod rename_project;
 #[path = "launcher/settings.rs"]
 mod settings;
 

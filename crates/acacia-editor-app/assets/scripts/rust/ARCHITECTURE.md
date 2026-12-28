@@ -25,10 +25,11 @@ Package: `acacia-editor`. Zone: tooling.
 - Offers the plans Play can start, and the numbers of a chosen preset, in
   the menu beside Play, hidden while "Client" is all a project offers.
 - Presents the top bar: the project switcher (recent projects, create,
-  open, Return to Launcher; opened through `WindowMenus::open_context` on
-  native-menu hosts and as the authored popup elsewhere), the project name
-  and the EDIT, PLAY or PAUSED mode badge. Return to Launcher raises
-  `PlatformRequest::ReturnToLauncher` for the app.
+  open, rename, Return to Launcher; opened through
+  `WindowMenus::open_context` on native-menu hosts and as the authored
+  popup elsewhere), the project name and the EDIT, PLAY or PAUSED mode
+  badge. Return to Launcher raises `PlatformRequest::ReturnToLauncher` for
+  the app.
 - Runs the command palette, opened with Cmd+K or Ctrl+K: a modal search
   over commands, dock panels, world nodes and assets.
 - Scrubs inspector scalar labels and vector or color axis badges with the
@@ -96,11 +97,11 @@ Package: `acacia-editor`. Zone: tooling.
    a frame, which ends what a person composes.
 6. A command that changed nothing is not reported as a failure.
 7. No unsafe code: the crate forbids it.
-8. Menu commands wait while the command palette, a dialog, the project creation form or the
-   component picker is open. New Project and the command palette open as unanchored modal
-   `<dialog closedby="any">` popups with styled `::backdrop` so Escape and outside clicks dismiss
-   them through the engine, and a frame whose modal dialog or picker was open at the start of the
-   frame does not forward keys to the editor's shortcut scope.
+8. Menu commands wait while the command palette, a dialog, the project creation or rename form or
+   the component picker is open. New Project, Rename Project and the command palette open as
+   unanchored modal `<dialog closedby="any">` popups with styled `::backdrop` so Escape and outside
+   clicks dismiss them through the engine, and a frame whose modal dialog or picker was open at the
+   start of the frame does not forward keys to the editor's shortcut scope.
 9. A click that closes a menu by clicking away does nothing else, unless
    it lands on a menu bar trigger.
 10. Continuous presentation values — dock and panel geometry, popup sizes, color swatch channels,

@@ -325,3 +325,92 @@ fn the_create_button_is_semibold() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn rename_project_dialog_shows_save_name_reports_errors_and_renames_open_project() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("kept-folder");
+    std::fs::create_dir_all(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("lantern.acaprj"),
+        "[project]\nsave_name = \"lantern-saves\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+
+    let open_dir = project_dir.clone();
+    let thread = acacia_editor_host::session_thread::SessionThread::spawn(move || {
+        acacia_editor::session::EditorSession::open_project(&open_dir, None)
+            .unwrap()
+            .0
+    })
+    .unwrap();
+    let (mut app, thread, entity) = fixture_from(thread);
+    run_until_idle(&mut app);
+
+    menus::open(&mut app, entity, "menu-file");
+    let item = menus::point(&app, entity, "menu-file", Some("rename-project"));
+    click_at(&mut app, item);
+    assert!(app.world.resource::<EditorPlatform>().rename_project.open);
+
+    let text_of = |app: &App, id: &str| {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let el = document.element_handle(&app.world, id).unwrap();
+        acacia_ui_mount::presentation_text(&app.world, document, el).unwrap()
+    };
+    let error_visible = |app: &App| {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        !acacia_ui_mount::presentation_hidden(
+            &app.world,
+            document,
+            document.element_handle(&app.world, "rename-project-error").unwrap(),
+        )
+        .unwrap()
+    };
+
+    // Save name is shown before confirming.
+    assert!(
+        text_of(&app, "rename-project-save-note").contains("lantern-saves"),
+        "rename dialog must show the save name before confirming: {}",
+        text_of(&app, "rename-project-save-note")
+    );
+    assert!(!error_visible(&app));
+
+    let rename_source = |app: &App| {
+        let store = app.world.resource::<UIDocumentStore>();
+        let document = store.get(entity).unwrap();
+        let field = document.element_handle(&app.world, "rename-project-name").unwrap();
+        acacia_ui_mount::UIActionSource::new(&app.world, document, document.resolve(&app.world, field).unwrap())
+    };
+
+    // Invalid name shows error inside the dialog without closing.
+    let source = rename_source(&app);
+    type_field(&mut app, entity, &source, "Invalid Name");
+    let confirm = menus::point(&app, entity, "rename-project-confirm", None);
+    click_at(&mut app, confirm);
+    assert!(app.world.resource::<EditorPlatform>().rename_project.open);
+    assert!(error_visible(&app));
+    assert!(text_of(&app, "rename-project-error").contains("lowercase"));
+    assert!(project_dir.join("lantern.acaprj").is_file());
+
+    // Valid name via Enter renames the open project and updates editor chrome.
+    let source = rename_source(&app);
+    type_field(&mut app, entity, &source, "beacon");
+    assert!(!error_visible(&app));
+    let source = rename_source(&app);
+    submit_field(&mut app, entity, source);
+    run_until_idle(&mut app);
+
+    assert!(!app.world.resource::<EditorPlatform>().rename_project.open);
+    assert!(!project_dir.join("lantern.acaprj").exists());
+    assert!(project_dir.join("beacon.acaprj").is_file());
+    assert!(project_dir.is_dir(), "project folder must never be renamed");
+    assert_eq!(text_of(&app, "top-project-name"), "beacon");
+    let manifest = acacia_project::manifest::ProjectManifest::load(&project_dir).unwrap();
+    assert_eq!(manifest.project.name, "beacon");
+    assert_eq!(manifest.project.effective_save_name(), "lantern-saves");
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

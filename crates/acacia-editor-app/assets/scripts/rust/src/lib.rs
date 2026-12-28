@@ -254,7 +254,7 @@ impl Update for EditorShell {
         self.menus.begin_events(&doc, &events);
         let modal_before = cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            .is_some_and(|platform| platform.modal_open())
             || self.palette.is_open()
             || self.inspector.picker_open();
         for event in &events {
@@ -463,7 +463,7 @@ impl Update for EditorShell {
         }
         let modal_open = cx
             .resource::<EditorPlatform>()
-            .is_some_and(|platform| platform.dialog_open || platform.new_project.open)
+            .is_some_and(|platform| platform.modal_open())
             || self.palette.is_open()
             || self.inspector.picker_open();
         if modal_open {

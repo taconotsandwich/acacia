@@ -7,6 +7,7 @@ use super::*;
 fn project(checks: Vec<ProjectCheck>) -> ProjectInfo {
     ProjectInfo {
         name: "game".into(),
+        save_name: Some("game".into()),
         path: PathBuf::from("/projects/game"),
         valid: !checks.iter().any(ProjectCheck::blocks_open),
         external: false,

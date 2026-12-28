@@ -30,11 +30,11 @@ Package: `acacia-editor`. Zone: tooling.
 |---|---|
 | crate root (`src/lib.rs`) | `LauncherShell`, the `#[script]` that binds DOM capture listeners on `document.root` for `UIEvent` delivery, reads and writes its mounted UI through `Document`, reads the window and its `TextInputClaims`, and writes `UITextEditQueue`, `WindowCommands` and `WindowMenus` |
 | `app_menu` | Builds the native application, Edit, and Window menus, Edit enabled while the UI claims the window's text input, and maps Edit commands to `UITextEditQueue` text edits |
-| `state` | `LauncherState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
+| `state` | `LauncherState`, `RenameDialogState`, `Tab`, `FolderTarget`, `DeleteRequest`, and the state changes the commands make |
 | `commands` | `COMMANDS` and `dispatch`: each authored action and field edit applied to the state |
 | `keys` | `Keys`: project creation on the platform accelerator, delete or accelerator-Backspace on the selection, Escape in the filter, the list arrows and Enter, and focus that selects the row it lands on |
 | `menu` | `Menu`: the More and context menus, native or authored |
-| `view` | `View::from_state`, built one region at a time (`top_bar`, `notices`, `projects`, `inspector`, `progress`, `new_project`, `settings`), and `publish` |
+| `view` | `View::from_state`, built one region at a time (`top_bar`, `notices`, `projects`, `inspector`, `progress`, `new_project`, `rename_project`, `settings`), and `publish` |
 
 ## Key types
 
@@ -43,10 +43,11 @@ Package: `acacia-editor`. Zone: tooling.
   the top of the project list or on one project.
 - `LauncherShell`: finds its document on its canvas, applies the action
   events it has not seen, opens and closes the unanchored modal New
-  Project `<dialog closedby="any">` through `open_modal` and `close_popup`
-  (with `::backdrop` light-dismissal), and publishes a `View` when the
-  document or the revision differs from the last one published. Inspector
-  and Settings subpanels use native `<details>`/`<summary>` foldouts.
+  Project and Rename Project `<dialog closedby="any">` sheets through
+  `show_modal` and `close` (with `::backdrop` light-dismissal), and
+  publishes a `View` when the document or the revision differs from the
+  last one published. Inspector and Settings subpanels use native
+  `<details>`/`<summary>` foldouts.
 - `DeleteRequest`: the project a delete dialog asks about, its message,
   and whether it offers Remove from List, Move to Trash or both.
 - `FolderTarget`: what the folder picker chooses for: the projects

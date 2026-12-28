@@ -552,7 +552,7 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 #editor.playing #dock-shell { box-shadow: inset 0 1px 0 rgba(224, 192, 144, 0.22); }
 .dialog { width: 580px; flex-direction: column; padding: 20px; gap: 14px; background-color: var(--bg-overlay); border: 0; border-radius: var(--r-xl); box-shadow: var(--shadow-3); }
 .dialog:open { display: flex; }
-#new-project-dialog::backdrop { background-color: rgba(6, 7, 10, 0.70); }
+#new-project-dialog::backdrop, #rename-project-dialog::backdrop { background-color: rgba(6, 7, 10, 0.70); }
 .dialog .panel-title { height: auto; padding: 0; background-color: transparent; font-size: var(--fs-page); font-weight: 600; line-height: 1.32; color: var(--text); }
 .new-project-dialog > .dialog-icon { position: absolute; left: 20px; top: 21px; width: 16px; height: 16px; pointer-events: none; }
 .new-project-dialog > .panel-title { padding: 0 0 0 24px; }
@@ -562,11 +562,11 @@ input[type="checkbox"].inspector-icon-toggle:checked { background-color: var(--b
 .dialog-actions { display: flex; flex-direction: row; justify-content: flex-end; gap: 6px; }
 .dialog-actions .flat-button { height: 24px; padding: 0 12px; }
 .dialog-actions .flat-button.prominent { padding: 0 14px; font-weight: 600; }
-#new-project-dialog input { height: 24px; padding: 0 8px; overflow: hidden; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); font-size: 12px; }
-#new-project-dialog input:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
-#new-project-cancel { background-color: transparent; color: var(--text-2); }
-#new-project-cancel:hover { background-color: var(--bg-hover); color: var(--text); }
-#new-project-error { line-height: 1.32; color: var(--danger); font-size: 11px; }
+#new-project-dialog input, #rename-project-dialog input { height: 24px; padding: 0 8px; overflow: hidden; background-color: var(--bg-inset); border-width: 0; border-radius: var(--r-sm); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); color: var(--text); font-size: 12px; }
+#new-project-dialog input:focus, #rename-project-dialog input:focus { box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 0 0 2px var(--focus-ring); }
+#new-project-cancel, #rename-project-cancel { background-color: transparent; color: var(--text-2); }
+#new-project-cancel:hover, #rename-project-cancel:hover { background-color: var(--bg-hover); color: var(--text); }
+#new-project-error, #rename-project-error { line-height: 1.32; color: var(--danger); font-size: 11px; }
 .command-palette { top: 156px; bottom: auto; margin: 0 auto; flex-direction: column; width: 560px; max-height: 420px; padding: 0; gap: 0; border: 0; border-radius: var(--r-xl); background-color: var(--bg-overlay); box-shadow: var(--shadow-3); overflow: hidden; }
 .command-palette:open { display: flex; }
 #command-palette-dialog::backdrop { background-color: rgba(0, 0, 0, 0.45); }

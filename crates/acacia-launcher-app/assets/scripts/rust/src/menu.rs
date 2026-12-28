@@ -95,6 +95,7 @@ impl Menu {
         } else if named("open-editor")
             || named("reveal")
             || named("copy-path")
+            || named("rename-project")
             || named("locate-project")
             || named("remove-project")
             || named("trash-project")
@@ -180,12 +181,14 @@ fn build_project_menu(state: &LauncherState, project: &acacia_launcher::project:
     let busy = state.editor_busy(&project.path);
     let blocked = state.open_blocked.is_some();
     let can_open = !busy && !blocked && present && project.valid;
+    let can_rename = !busy && present && project.valid;
     let can_remove = !busy && removable_from_list(project.external, project.missing);
     let can_trash = !busy && movable_to_trash(project.missing);
     let mut entries = vec![
         WindowMenuEntry::Item(WindowMenuItem::new("open-editor", "Open in Editor", can_open)),
         WindowMenuEntry::Item(WindowMenuItem::new("reveal", "Reveal in Finder", present)),
         WindowMenuEntry::Item(WindowMenuItem::new("copy-path", "Copy Path", true)),
+        WindowMenuEntry::Item(WindowMenuItem::new("rename-project", "Rename…", can_rename)),
         WindowMenuEntry::Separator,
     ];
     if project.missing {

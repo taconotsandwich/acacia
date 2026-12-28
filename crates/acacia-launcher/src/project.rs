@@ -26,6 +26,10 @@ use checks::ProjectCheck;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProjectInfo {
     pub name: String,
+    /// Save-data key (`[project].save_name`, or `name` when absent) when the
+    /// manifest loads; `None` when the folder is missing or the manifest fails
+    /// to parse.
+    pub save_name: Option<String>,
     pub path: PathBuf,
     pub valid: bool,
     pub external: bool,
@@ -36,7 +40,7 @@ pub struct ProjectInfo {
     /// to Trash.
     pub missing: bool,
     pub status: String,
-    /// The engine version `acacia.toml` names, when it loads.
+    /// The engine version `<name>.acaprj` names, when it loads.
     pub engine_version: Option<String>,
     /// What the inspector reports about the project; a check that blocks
     /// opening it also leaves `valid` false.
@@ -157,6 +161,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 .and_then(|name| name.to_str())
                 .unwrap_or("Missing Project")
                 .to_string(),
+            save_name: None,
             path,
             valid: false,
             external,
@@ -173,11 +178,13 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
 
     match ProjectManifest::load(&path) {
         Ok(manifest) => {
+            let save_name = Some(manifest.project.effective_save_name().to_owned());
             let resolved = match manifest.resolve_engine_packages() {
                 Ok(resolved) => resolved,
                 Err(err) => {
                     return ProjectInfo {
                         name: manifest.project.name,
+                        save_name,
                         path,
                         valid: false,
                         external,
@@ -203,6 +210,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
             );
             ProjectInfo {
                 name: manifest.project.name,
+                save_name,
                 path,
                 valid: true,
                 external,
@@ -222,6 +230,7 @@ pub(crate) fn project_info(config: &LauncherConfig, path: PathBuf, last_opened_u
                 .and_then(|name| name.to_str())
                 .unwrap_or("Invalid Project")
                 .to_string(),
+            save_name: None,
             path,
             valid: false,
             external,
