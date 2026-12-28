@@ -141,9 +141,9 @@ fn a_row_that_fails_a_check_names_it() {
     let path = fixture.directory.path().join("projects").join("older");
     fs::create_dir_all(&path).unwrap();
     fs::write(
-        path.join("acacia.toml"),
+        path.join("older.acaprj"),
         format!(
-            "[project]\nname = \"older\"\nversion = \"0.1.0\"\n\n[engine]\nversion = \
+            "[project]\nversion = \"0.1.0\"\n\n[engine]\nversion = \
              \"0.0.1-other\"\n\n[engine.packages]\nenabled = [\"{}\"]\n",
             acacia_engine_packages::host_platform_package_id()
         ),

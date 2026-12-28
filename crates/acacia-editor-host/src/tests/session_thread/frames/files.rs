@@ -174,7 +174,7 @@ fn an_idle_live_session_offers_the_plans_another_editor_wrote() {
     let root = temp.path().join("plans");
     let launcher = launcher_in(&temp.path().join("user"));
     EditorSession::create_project(&root, None).unwrap();
-    let manifest = root.join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let (thread, _logs) = live_session_of(move || {
         let (session, _) = EditorSession::open_project(&root, None).unwrap();
         session.with_launcher(launcher)

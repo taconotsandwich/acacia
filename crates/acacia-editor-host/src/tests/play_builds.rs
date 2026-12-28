@@ -16,7 +16,7 @@ fn prompt_preserves_the_reason_for_an_image_built_by_another_engine() {
     ] {
         std::fs::create_dir_all(directory).unwrap();
     }
-    std::fs::write(project.join("acacia.toml"), "[project]\nname = \"prompt-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugin\", importers = false }\n").unwrap();
+    std::fs::write(project.join("prompt-test.acaprj"), "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugin\", importers = false }\n").unwrap();
     std::fs::write(plugin.join("Cargo.toml"), "[package]\nname = \"sample-plugin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[lib]\ncrate-type = [\"rlib\"]\n[dependencies]\nacacia = { path = \"../script-api\", features = [\"script\"] }\n").unwrap();
     std::fs::write(plugin.join("src/lib.rs"), "").unwrap();
     std::fs::write(
@@ -271,8 +271,8 @@ fn a_prompt_for_both_roles_names_the_server_only_where_only_it_waits() {
 fn a_check_measures_each_role_play_starts() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"roles\"\n[engine]\nversion = \"0.1.0\"\n\
+        temp.path().join("roles.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

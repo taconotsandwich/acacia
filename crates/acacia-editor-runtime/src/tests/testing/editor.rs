@@ -87,7 +87,7 @@ fn cached_managed_transport_response_does_not_repeat_the_mutation() {
 fn folder_validation_and_shell_capabilities_fail_explicitly() {
     let root = project();
     assert!(validate_fixture(root.path(), "").is_err());
-    assert!(validate_fixture(root.path(), "acacia.toml").is_err());
+    assert!(validate_fixture(root.path(), "test-project.acaprj").is_err());
     let outside = tempfile::tempdir().unwrap();
     assert!(validate_fixture(root.path(), outside.path().to_str().unwrap()).is_err());
     let host = EditorTestHost::open(root.path(), "fixture", None).unwrap();

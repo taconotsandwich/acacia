@@ -39,7 +39,7 @@ const HOST: (&str, &str) = ("linux", "acacia-platform-linux");
 /// over an earlier run's copy keeps the files the source no longer has.
 pub(super) fn stage(source: &Path, project: &Path, software: bool) {
     copy_tree(source, project, true);
-    let path = project.join("acacia.toml");
+    let path = project.join("test-project.acaprj");
     let text = std::fs::read_to_string(&path).expect("read the project manifest");
     let mut manifest: toml::Table = toml::from_str(&text).expect("parse the project manifest");
     let enabled = table(table(&mut manifest, "engine"), "packages")

@@ -10,7 +10,7 @@ use crate::manifest::ProjectManifest;
 fn play_child_links_the_editor_graphics_backends() {
     let root = EngineSource::editor_root().unwrap();
     let project = ProjectManifest::from_toml(
-        "[project]\nname = \"rendering-host\"\n[engine]\nversion = \"0.1.0\"\n\
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-rendering\"]\n",
     )
     .unwrap();

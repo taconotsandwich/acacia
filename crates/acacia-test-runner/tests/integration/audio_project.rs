@@ -98,7 +98,7 @@ fn write_project(project: &Path) {
         fs::create_dir_all(project.join(directory)).unwrap();
     }
     for (name, contents) in [
-        ("acacia.toml", include_str!("audio_project/acacia.toml")),
+        ("test-project.acaprj", include_str!("audio_project/test-project.acaprj")),
         ("assets/worlds/audio.acacia", include_str!("audio_project/audio.acacia")),
         (
             "settings/project/audio_mixer.acaciadata",

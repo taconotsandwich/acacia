@@ -67,7 +67,7 @@ fn write_base_project(project_dir: &Path, include_host_profiles: bool) {
     } else {
         BASE_ACACIA_TOML.to_owned()
     };
-    fs::write(project_dir.join("acacia.toml"), manifest).expect("write acacia.toml");
+    fs::write(project_dir.join("test-project.acaprj"), manifest).expect("write acacia.toml");
     fs::write(project_dir.join("Cargo.toml"), BASE_CARGO_TOML).expect("write Cargo.toml");
     fs::write(
         project_dir.join("assets/worlds/main.acacia"),
@@ -82,7 +82,7 @@ fn write_base_project(project_dir: &Path, include_host_profiles: bool) {
 }
 
 fn apply_host_tweak(project_dir: &Path, tweak: HostTweak) {
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = project_dir.join("test-project.acaprj");
     let cargo_path = project_dir.join("Cargo.toml");
     match tweak {
         HostTweak::None => {}
@@ -252,7 +252,7 @@ fn host_profile_selection_rejects_invalid_requests_before_any_output() {
             &["--target", "macos", "--host", "std", "--profile", "release"],
             HostTweak::AppendReservedStd,
             concat!(
-                "error: failed to parse acacia.toml: ",
+                "error: failed to parse project manifest: ",
                 "host profile name 'std' is reserved\nin `build.host`\n\n",
             ),
         ),
@@ -308,7 +308,7 @@ fn host_profile_selection_rejects_invalid_requests_before_any_output() {
             &["--target", "macos", "--host", "a", "--profile", "release"],
             HostTweak::StdWithHeapBytesOnA,
             concat!(
-                "error: failed to parse acacia.toml: ",
+                "error: failed to parse project manifest: ",
                 "host profile 'a' is std and does not take heap_bytes; ",
                 "the field sizes the bare no_std arena\nin `build.host`\n\n",
             ),

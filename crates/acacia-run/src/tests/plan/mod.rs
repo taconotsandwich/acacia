@@ -6,7 +6,7 @@ use crate::run::tests::page_launch_values;
 
 fn manifest(plans: &str) -> ProjectManifest {
     ProjectManifest::from_toml(&format!(
-        "[project]\nname = 'plans'\n[engine.packages]\nenabled = []\n{plans}"
+        "[project]\n[engine.packages]\nenabled = []\n{plans}"
     ))
     .unwrap()
 }
@@ -54,7 +54,7 @@ fn an_unknown_plan_is_refused_with_the_plans_there_are() {
     let error = resolve_plan(&manifest(""), "duel").unwrap_err();
     assert_eq!(
         error.to_string(),
-        "the project has no plan 'duel'; acacia.toml has no [plans]"
+        "the project has no plan 'duel'; the project manifest has no [plans]"
     );
 }
 

@@ -8,8 +8,8 @@ fn executable_graph_schemas_follow_extension_install_reload_and_shutdown() {
 
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"graph-extensions\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("graph-extensions.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let services = services_for_session(EditorSession::new());

@@ -98,9 +98,9 @@ path = "Keyboard/Space"
             .collect::<Vec<_>>()
             .join(", ");
         std::fs::write(
-            root.join("acacia.toml"),
+            root.join("role-content.acaprj"),
             format!(
-                "[project]\nname = \"role-content\"\n[engine]\nversion = \"0.1.0\"\n\
+                "[project]\n[engine]\nversion = \"0.1.0\"\n\
                  [engine.packages]\nenabled = {packages}\n[assets.labels]\nall = [{labelled}]\n\
                  [assets.content_groups.core]\nlabels = [\"all\"]\ncompression = \"none\"\n"
             ),

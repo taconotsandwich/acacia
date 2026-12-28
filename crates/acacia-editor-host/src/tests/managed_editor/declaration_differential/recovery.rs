@@ -6,8 +6,8 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
     managed_editor_dir();
     let project = tempfile::tempdir().unwrap();
     write(
-        &project.path().join("acacia.toml"),
-        "[project]\nname = \"recoverable\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        &project.path().join("recoverable.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     );
 
     let prepared = crate::startup::prepare_editor(project.path(), false, None, &|_| {}).unwrap();

@@ -1,7 +1,7 @@
 use crate::session::CssEditing;
 use acacia_editor::session::{EditorCommandStatus, EditorSession};
 fn enable_test_engine_package(project: &std::path::Path, package: &str) {
-    let file = project.join("acacia.toml");
+    let file = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let mut manifest = std::fs::read_to_string(&file)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

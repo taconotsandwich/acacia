@@ -18,7 +18,7 @@ const PACKAGES: [&str; 5] = [
 ];
 
 pub(super) fn configure(engine_root: &Path, project_dir: &Path) -> Result<(), String> {
-    pin_manifest(&project_dir.join("acacia.toml"))?;
+    pin_manifest(&acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap())?;
     install_rust_script_plugin(engine_root, project_dir)?;
     attach_rust_script(&project_dir.join("assets/worlds/main.acacia"))
 }

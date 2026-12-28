@@ -11,7 +11,7 @@ fn write_test_manifest(project: &Path, packages: &[&str], extra: &str) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
     )
     .unwrap();
@@ -82,7 +82,7 @@ fn play_saves_where_the_player_of_the_same_project_saves() {
     write_test_manifest(
         project.path(),
         &["acacia-persistence"],
-        "[project]\nname = \"lantern\"\n",
+        "[project]\n",
     );
 
     let persistence = player_persistence(project.path())

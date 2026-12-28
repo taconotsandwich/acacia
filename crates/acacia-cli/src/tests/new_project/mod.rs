@@ -18,7 +18,7 @@ fn creates_project_structure() {
 
     new_project(&project_name, false, "sample-3d-minimal").unwrap();
 
-    assert!(project_name.join("acacia.toml").exists());
+    assert!(project_name.join("test-project.acaprj").exists());
     assert!(project_name.join("assets/worlds/main.acacia").exists());
 }
 
@@ -54,7 +54,7 @@ fn force_flag_allows_overwrite() {
 
     let result = new_project(&project_name, true, "sample-3d-minimal");
     assert!(result.is_ok());
-    assert!(project_name.join("acacia.toml").exists());
+    assert!(project_name.join("force-test.acaprj").exists());
 }
 
 #[test]

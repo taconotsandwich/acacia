@@ -262,9 +262,9 @@ fn play_offers_the_plans_only_where_networking_is_enabled() {
     let project = tempfile::tempdir().unwrap();
     let offered = |package: &str| -> Vec<String> {
         let manifest = format!(
-            "[project]\nname = \"arena\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"{package}\"]\n"
+            "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"{package}\"]\n"
         );
-        std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+        std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
         let mut state = EditorState::default();
         state.set_project("arena", project.path().to_string_lossy(), "Loaded");
         let plans = EditorSession::from_state(state).play_plans().unwrap();

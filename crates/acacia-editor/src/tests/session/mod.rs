@@ -11,7 +11,7 @@ fn editor_session_is_send() {
 }
 
 fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

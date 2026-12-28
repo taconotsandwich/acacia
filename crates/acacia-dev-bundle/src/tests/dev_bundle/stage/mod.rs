@@ -389,7 +389,7 @@ fn the_engine_source_snapshot_is_stamped_with_the_captured_identity() {
     let engine = Bundle::prefix(bundle_dir).engine_source_dir();
     assert_eq!(capture::read(&engine.join(ENGINE_IDENTITY_FILE)).unwrap(), identity);
     assert_eq!(
-        std::fs::read_to_string(engine.join("samples/sample-minimal/acacia.toml")).unwrap(),
+        std::fs::read_to_string(engine.join("samples/sample-minimal/sample-minimal.acaprj")).unwrap(),
         "sample\n"
     );
     assert!(!engine.join("vendor").exists());

@@ -18,7 +18,7 @@ use crate::rig;
 fn project_session(project_dir: &Path) -> EditorSession {
     crate::initialize_editor_registry();
     drop(EditorSession::create_project(project_dir, None).unwrap());
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
     let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in ["acacia-animation3d", "acacia-import-gltf"] {

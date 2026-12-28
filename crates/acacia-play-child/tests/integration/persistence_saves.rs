@@ -21,7 +21,7 @@ fn the_play_child_protects_saves_with_the_key_the_editor_sees() {
     // it, so the editor and the child see the same key unchanged.
     let key_env = "CARGO_PKG_NAME";
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-persistence\"]\n",
     )
     .expect("write project manifest enabling acacia-persistence");

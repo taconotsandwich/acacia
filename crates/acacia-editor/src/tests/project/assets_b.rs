@@ -422,9 +422,8 @@ fn open_rejects_startup_world_outside_project() {
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("sample-project.acaprj"),
         r#"[project]
-name = "sample-project"
 
 [engine]
 version = "0.1.0"
@@ -466,9 +465,8 @@ fn open_rejects_startup_world_symlink_outside_project() {
     )
     .unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("sample-project.acaprj"),
         r#"[project]
-name = "sample-project"
 
 [engine]
 version = "0.1.0"
@@ -496,7 +494,7 @@ fn create_rejects_manifest_path() {
     let temp = tempfile::tempdir().unwrap();
     let mut state = EditorState::default();
 
-    let result = create_project_into_state(&mut state, temp.path().join("acacia.toml"), None);
+    let result = create_project_into_state(&mut state, temp.path().join("project.acaprj"), None);
 
     assert!(matches!(result, Err(EditorProjectError::InvalidPath(_))));
 }

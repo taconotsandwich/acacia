@@ -108,9 +108,9 @@ pub(super) fn write_documents(root: &std::path::Path) {
         "[\"acacia-ui\", \"acacia-audio\"]"
     };
     write(
-        "acacia.toml",
+        "audio-documents.acaprj",
         format!(
-            "[project]\nname = \"audio-documents\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = {packages}\n"
+            "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = {packages}\n"
         )
         .as_bytes(),
     );

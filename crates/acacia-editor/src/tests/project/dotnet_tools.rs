@@ -237,7 +237,7 @@ fn file_inventory(dir: &Path) -> Vec<PathBuf> {
 /// The managed package defines of a project that enables `enabled`.
 fn package_defines_of(enabled: &str) -> String {
     let manifest = ProjectManifest::from_toml(&format!(
-        "[project]\nname = \"installed\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"{enabled}\"]\n"
     ))
     .unwrap();
@@ -426,8 +426,8 @@ fn the_script_build_reports_its_engine_build_as_a_stage_before_the_build_starts(
     let project_dir = temp.path().join("staged");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"staged\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+        project_dir.join("staged.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

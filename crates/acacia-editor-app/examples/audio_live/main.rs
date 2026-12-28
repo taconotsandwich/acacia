@@ -48,9 +48,8 @@ pub fn prepare(destination: &Path) {
     std::fs::create_dir_all(&project).expect("create the audio UI fixture project");
     support::prepare_document(destination).expect("compile the audio UI fixture document");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("audio-live-benchmark.acaprj"),
         r#"[project]
-name = "audio-live-benchmark"
 version = "0.1.0"
 [engine]
 version = "0.1.0"
@@ -83,7 +82,7 @@ struct Editor {
 impl Editor {
     fn open(project: &Path) -> Self {
         assert!(
-            project.join("acacia.toml").is_file(),
+            project.join("audio-live-benchmark.acaprj").is_file(),
             "audio UI fixture is not prepared"
         );
         let (_, mut session) = acacia_editor_host::project_init::open_project(project).unwrap();

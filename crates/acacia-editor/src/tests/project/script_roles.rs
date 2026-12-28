@@ -26,9 +26,9 @@ public class EditorMarker : AcaciaScript;
 
 fn write_project(project_dir: &Path, packages: &str) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("script-roles.acaprj"),
         format!(
-            "[project]\nname = \"script-roles\"\nkind = \"tool\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\nkind = \"tool\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{packages}]\n"
         ),
     )
@@ -195,6 +195,6 @@ fn only_managed_scripts_give_a_project_a_script_build() {
         write_project(project, packages);
         assert_eq!(project_builds_scripts(project).unwrap(), builds, "{packages}");
     }
-    std::fs::remove_file(project.join("acacia.toml")).unwrap();
+    std::fs::remove_file(project.join("script-roles.acaprj")).unwrap();
     assert!(project_builds_scripts(project).is_err());
 }

@@ -308,7 +308,7 @@ fn prepare(destination: &std::path::Path) -> Result<(), String> {
         return Err(format!("save the spikes fixture world: {saved:?}"));
     }
     drop(session);
-    let manifest = project.join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let mut document = std::fs::read_to_string(&manifest)
         .map_err(|error| error.to_string())?
         .parse::<toml_edit::DocumentMut>()

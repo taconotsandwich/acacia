@@ -13,8 +13,8 @@ fn coordinator_imports_managed_assets_and_reimports_after_build_scripts() {
     let scripts = root.join("assets/scripts/csharp");
     std::fs::create_dir_all(&scripts).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"importer-test\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
+        root.join("importer-test.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();
     std::fs::write(
@@ -114,7 +114,7 @@ fn a_project_opens_without_its_importers_when_their_assemblies_are_not_listed() 
     let root = temp.path().canonicalize().unwrap();
     let list = acacia_paths::editor_script_metadata_assembly_list(&root);
     for (folder, file, text) in [
-        (root.clone(), "acacia.toml", "[engine.packages]\nenabled = []\n"),
+        (root.clone(), "importer-test.acaprj", "[engine.packages]\nenabled = []\n"),
         (
             root.join("assets/scripts/csharp"),
             "game.csproj",

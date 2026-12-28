@@ -12,11 +12,10 @@ fn generate_catalog_carries_declared_dependencies() {
     let texture_id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -102,11 +101,10 @@ fn pack_content_groups_rejects_a_dependency_that_is_not_packed() {
     let missing_id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

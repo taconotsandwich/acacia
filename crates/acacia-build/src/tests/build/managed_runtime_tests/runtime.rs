@@ -52,8 +52,8 @@ fn step4_compile_runtime_uses_rustc_only_for_ios() {
 fn runtime_build_receipt_records_exact_locked_cargo_input() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        dir.path().join("receipt.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     ).unwrap();
     let ctx = BuildContext::new(
         dir.path(),
@@ -94,8 +94,8 @@ fn runtime_build_receipt_records_exact_locked_cargo_input() {
 fn runtime_build_receipt_refuses_an_unsupported_version() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"receipt\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        dir.path().join("receipt.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let ctx = BuildContext::new(
@@ -390,8 +390,8 @@ fn dev_csharp_build_uses_coreclr_and_builds_source_generator() {
 fn ensure_weaver_dll_honors_cancellation() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"weaver-cancel\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        dir.path().join("weaver-cancel.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(
@@ -415,8 +415,8 @@ fn ensure_weaver_dll_honors_cancellation() {
 /// its own engine output root and every `dotnet` run canceled.
 fn weaver_context(project: &Path, source: acacia_paths::ManagedToolSource) -> (BuildContext, PathBuf) {
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"weaver-source\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.join("weaver-source.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(

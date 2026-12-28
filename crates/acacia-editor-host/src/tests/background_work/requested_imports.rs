@@ -223,8 +223,8 @@ fn an_asset_editing_batch_imports_in_one_background_job_that_is_one_undo_step() 
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("assets")).unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
-        "[project]\nname = \"asset-editing\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        temp.path().join("asset-editing.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let (session, _) = acacia_editor::session::EditorSession::open_project(temp.path(), None).unwrap();

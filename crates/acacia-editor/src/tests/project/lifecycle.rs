@@ -169,7 +169,6 @@ fn run_build_scripts_aborts_before_work_when_already_cancelled() {
 fn editor_script_build_uses_manifest_package_defines() {
     let manifest = ProjectManifest::from_toml(
         r#"[project]
-name = "package-defines"
 version = "0.1.0"
 
 [engine]
@@ -306,7 +305,7 @@ fn opening_a_project_imported_only_for_the_client_imports_the_editor_target() {
     let project_dir = temp.path().join("sample-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -366,7 +365,7 @@ fn opening_a_never_imported_project_heals_it_without_reporting_a_missing_target(
     let project_dir = temp.path().join("fresh-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -482,7 +481,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     let project_dir = temp.path().join("template-project");
     std::fs::create_dir_all(project_dir.join("assets")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -506,7 +505,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     assert!(
         console.iter().any(|entry| entry.level == ConsoleLevel::Warn
             && entry.message.contains("assets/hero.png")
-            && entry.message.contains("not enabled in acacia.toml")),
+            && entry.message.contains("not enabled in the project manifest")),
         "the open must name the asset it cannot import and why: {console:?}"
     );
     // The project opened; an asset its package set cannot import is a

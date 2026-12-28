@@ -275,7 +275,7 @@ fn mac_ui_native_plugin_editor() {
 }
 
 fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &Path) {
-    let manifest = project.join("acacia.toml");
+    let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let text = std::fs::read_to_string(&manifest).expect("read sample manifest");
     let text = text.replace(
         "\"acacia-rendering3d\",",

@@ -78,9 +78,9 @@ fn build_c_plugin(project: &std::path::Path) -> PathBuf {
 #[cfg(not(windows))]
 fn write_project(project: &std::path::Path, entry: &str) {
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("prebuilt.acaprj"),
         format!(
-            "[project]\nname = \"prebuilt\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entry}\n"
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entry}\n"
         ),
     )
     .unwrap();

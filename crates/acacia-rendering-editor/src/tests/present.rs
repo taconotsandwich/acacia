@@ -28,7 +28,7 @@ fn gpu_presenter_present_propagates_missing_frame_target_error() {
 #[test]
 fn gpu_presenter_device_propagates_manifest_graphics_error() {
     let temp = tempfile::tempdir().unwrap();
-    std::fs::write(temp.path().join("acacia.toml"), "not = [valid").unwrap();
+    std::fs::write(temp.path().join("authored-gpu-test.acaprj"), "not = [valid").unwrap();
     let result = GPU_PRESENTER.device(temp.path(), PlayAdapter::Project);
     let Err(error) = result else {
         panic!("malformed project manifest must fail presenter device creation");
@@ -390,8 +390,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
             std::fs::create_dir_all(root.join("assets/shaders")).unwrap();
             std::fs::create_dir_all(root.join("assets/materials")).unwrap();
             std::fs::write(
-                root.join("acacia.toml"),
-                "[project]\nname = \"authored-gpu-test\"\nversion = \"0.1.0\"\n\
+                root.join("authored-gpu-test.acaprj"),
+                "[project]\nversion = \"0.1.0\"\n\
                  [engine]\nversion = \"0.1.0\"\n\
                  [engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
             )

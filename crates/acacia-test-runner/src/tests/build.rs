@@ -116,9 +116,9 @@ fn native_discovery_image_prepares_editor_imports_before_plugin_resolution_or_pu
     let project = directory.path().join("project");
     std::fs::create_dir_all(project.join("caches")).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("prep-order.acaprj"),
         concat!(
-            "[project]\nname = \"prep-order\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = []\n",
             "[native_plugins]\nmissing = { path = \"missing-plugin\", importers = false }\n",

@@ -3,9 +3,9 @@ use super::*;
 fn stale_project() -> tempfile::TempDir {
     let root = tempfile::tempdir().unwrap();
     std::fs::write(
-        root.path().join("acacia.toml"),
+        root.path().join("gate-test.acaprj"),
         concat!(
-            "[project]\nname = \"gate-test\"\n",
+            "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
         ),

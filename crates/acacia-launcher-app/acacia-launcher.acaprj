@@ -1,5 +1,4 @@
 [project]
-name = "acacia-editor"
 version = "0.1.0"
 kind = "tool"
 
@@ -13,5 +12,5 @@ enabled = ["acacia-ui", "acacia-script-rs", "acacia-platform-linux", "acacia-pla
 startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
-editor-app = { path = ".", importers = false }
-editor-ui = { path = "assets/scripts/rust", importers = false }
+launcher-app = { path = ".", importers = false }
+launcher-ui = { path = "assets/scripts/rust", importers = false }

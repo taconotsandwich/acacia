@@ -369,7 +369,7 @@ impl Panel {
 fn open_session(root: &std::path::Path, bytes: &[u8], schema: acacia_graph::GraphSchema) -> EditorSession {
     crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
-    let path = root.join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
     let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in ["acacia-graph", "acacia-animation3d", "acacia-import-gltf"] {

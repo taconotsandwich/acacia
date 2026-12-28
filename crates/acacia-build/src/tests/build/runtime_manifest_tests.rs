@@ -36,8 +36,8 @@ fn packed_runtime_manifest_uses_acaprj_file_stem_as_project_name() {
 fn game_outputs_preserve_engine_identity() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"identity\"\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
+        dir.path().join("identity.acaprj"),
+        "[project]\n[engine]\nversion = \"99.0.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let ctx = BuildContext::new(
@@ -69,10 +69,9 @@ fn runtime_manifest_points_to_packed_startup_node() {
 
     std::fs::create_dir_all(project_dir.join("assets/worlds/levels")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -126,10 +125,9 @@ format_version = {NODE_FORMAT}
 fn runtime_manifest_carries_the_launch_values_sorted_by_key_for_every_role_and_target() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("launch-values.acaprj"),
         r#"
 [project]
-name = "launch-values"
 [engine.packages]
 enabled = []
 
@@ -165,10 +163,9 @@ fn runtime_manifest_carries_exact_adapter_selection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("graphics-config.acaprj"),
         r#"
 [project]
-name = "graphics-config"
 [engine.packages]
 enabled = []
 
@@ -201,10 +198,9 @@ fn runtime_manifest_uses_assets_relative_startup_node_path() {
 
     std::fs::create_dir_all(project_dir.join("assets/scenes")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("scene-startup-test.acaprj"),
         r#"
 [project]
-name = "scene-startup-test"
 [engine]
 version = "0.1.0"
 
@@ -254,8 +250,8 @@ fn a_startup_world_outside_assets_is_neither_packed_nor_named_in_the_manifest() 
     let dir = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(dir.path().join("scenes")).unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = \"outside\"\n[engine.packages]\nenabled = []\n\
+        dir.path().join("outside.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n\
          [build]\nstartup_world = \"scenes/main.acacia\"\n",
     )
     .unwrap();
@@ -289,10 +285,9 @@ fn runtime_manifest_omits_platform_build_and_tooling_packages() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("web-runtime-platform-filter-test.acaprj"),
         r#"
 [project]
-name = "web-runtime-platform-filter-test"
 [engine]
 version = "0.1.0"
 
@@ -326,9 +321,9 @@ enabled = ["acacia-rendering2d", "acacia-import-gltf", "acacia-platform-macos"]
 fn runtime_manifest_lists_the_runtime_packages_of_the_role() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("roles.acaprj"),
         concat!(
-            "[project]\nname = \"roles\"\n",
+            "[project]\n",
             "[engine.packages]\nenabled = [\"acacia-http-server\", \"acacia-platform-linux\"]\n",
         ),
     )
@@ -367,9 +362,9 @@ fn runtime_manifest_lists_the_runtime_packages_of_the_role() {
 fn server_runtime_manifest_leaves_out_client_only_packages() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("roles.acaprj"),
         concat!(
-            "[project]\nname = \"roles\"\n",
+            "[project]\n",
             "[engine.packages]\nenabled = [\"acacia-rendering2d\", \"acacia-physics2d\"]\n",
         ),
     )
@@ -417,10 +412,9 @@ fn runtime_manifest_serialises_persistence_protection() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("protected-game.acaprj"),
         r#"
 [project]
-name = "protected-game"
 [engine]
 version = "0.1.0"
 
@@ -459,10 +453,9 @@ fn runtime_manifest_rejects_unknown_persistence_protection() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("bad-protection-game.acaprj"),
         r#"
 [project]
-name = "bad-protection-game"
 [engine]
 version = "0.1.0"
 
@@ -503,10 +496,9 @@ fn runtime_manifest_rejects_protection_without_secret_env() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("missing-secret-game.acaprj"),
         r#"
 [project]
-name = "missing-secret-game"
 [engine]
 version = "0.1.0"
 
@@ -549,10 +541,9 @@ fn missing_csharp_project_still_creates_scripts_dir() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -592,10 +583,9 @@ fn missing_manifest_fails() {
 fn build_context_resolves_project_dir_to_absolute_path() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -721,8 +711,8 @@ fn runtime_manifest_navigation_settings_follow_dimension_packages_for_both_roles
     for package in ["acacia-navigation2d", "acacia-navigation3d", "acacia-navigation"] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
-            dir.path().join("acacia.toml"),
-            format!("[project]\nname = \"navigation-settings\"\n[engine.packages]\nenabled = [\"{package}\"]\n"),
+            dir.path().join("navigation-settings.acaprj"),
+            format!("[project]\n[engine.packages]\nenabled = [\"{package}\"]\n"),
         )
         .unwrap();
         let settings_path = "settings/project/navigation.acaciadata";

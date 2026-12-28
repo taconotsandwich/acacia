@@ -70,8 +70,8 @@ fn linked_menu() {
 fn services(project: &std::path::Path) -> Rc<EditorServices> {
     crate::initialize_editor_registry();
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"linked-editor\"\n[engine.packages]\nenabled = []\n",
+        project.join("linked-editor.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut state = acacia_editor::state::EditorState::default();
@@ -228,9 +228,9 @@ fn registered_package_editors_suppress_missing_warnings_without_entering_active_
     let project = tempfile::tempdir().unwrap();
     crate::initialize_editor_registry();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("linked-registry.acaprj"),
         concat!(
-            "[project]\nname = \"linked-registry\"\n",
+            "[project]\n",
             "[engine.packages]\n",
             "enabled = [\"acacia-persistence\", \"acacia-behavior\", \"acacia-input\"]\n",
         ),

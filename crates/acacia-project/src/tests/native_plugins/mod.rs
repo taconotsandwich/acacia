@@ -91,7 +91,7 @@ fn write_importer_plugin_with_options(
 
 fn importer_manifest(entries: &str) -> ProjectManifest {
     ProjectManifest::from_toml(&format!(
-        "[project]\nname = \"native-importer-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entries}\n"
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{entries}\n"
     ))
     .unwrap()
 }

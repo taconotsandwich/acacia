@@ -3,8 +3,8 @@ use super::*;
 #[test]
 fn recorded_candidate_before_head_publication_recovers_original_state() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\n";
+    let candidate_manifest = b"[project]\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -32,7 +32,7 @@ fn recorded_candidate_before_head_publication_recovers_original_state() {
         Some(&original_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("original manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("original manifest"),
         original_manifest
     );
     assert!(!journal_directory(project.path()).exists());
@@ -41,8 +41,8 @@ fn recorded_candidate_before_head_publication_recovers_original_state() {
 #[test]
 fn pending_recovery_removes_candidate_head_when_original_was_absent() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\n";
+    let candidate_manifest = b"[project]\n";
     write_manifest(project.path(), original_manifest);
     assert!(
         ProjectImportStore::open(project.path())
@@ -66,7 +66,7 @@ fn pending_recovery_removes_candidate_head_when_original_was_absent() {
             .is_none()
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("original manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("original manifest"),
         original_manifest
     );
 }
@@ -74,8 +74,8 @@ fn pending_recovery_removes_candidate_head_when_original_was_absent() {
 #[test]
 fn committed_recovery_republishes_candidate_when_current_head_is_original() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\n";
+    let candidate_manifest = b"[project]\n";
     write_manifest(project.path(), original_manifest);
     let original_head = commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -103,7 +103,7 @@ fn committed_recovery_republishes_candidate_when_current_head_is_original() {
         Some(&candidate_head)
     );
     assert_eq!(
-        std::fs::read(project.path().join("acacia.toml")).expect("candidate manifest"),
+        std::fs::read(project.path().join("test-project.acaprj")).expect("candidate manifest"),
         candidate_manifest
     );
 }
@@ -111,8 +111,8 @@ fn committed_recovery_republishes_candidate_when_current_head_is_original() {
 #[test]
 fn committed_recovery_rejects_a_missing_candidate_generation() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\n";
+    let candidate_manifest = b"[project]\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);
@@ -143,8 +143,8 @@ fn committed_recovery_rejects_a_missing_candidate_generation() {
 #[test]
 fn malformed_candidate_head_record_fails_closed() {
     let project = tempfile::tempdir().expect("project");
-    let original_manifest = b"[project]\nname = \"original\"\n";
-    let candidate_manifest = b"[project]\nname = \"candidate\"\n";
+    let original_manifest = b"[project]\n";
+    let candidate_manifest = b"[project]\n";
     write_manifest(project.path(), original_manifest);
     commit_generation(project.path(), "assets/original.bin");
     let refresh = begin_refresh(project.path(), candidate_manifest);

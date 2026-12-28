@@ -98,7 +98,7 @@ fn host_engine_packages_routes_list_and_write_requested_packages() {
         ),
     );
     assert!(set.is_success(), "SetEnabled failed: {set:?}");
-    let manifest = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
+    let manifest = std::fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).unwrap();
     assert!(manifest.contains(r#""acacia-ui""#));
     assert!(manifest.contains(r#""acacia-rendering2d""#));
     assert!(manifest.contains(r#""acacia-import-obj""#));
@@ -163,7 +163,7 @@ fn host_engine_packages_set_rolls_back_disk_and_session_when_refresh_fails() {
         EditorCommandStatus::Succeeded
     );
     let mut host = EditorFixture::with_session(session);
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).unwrap();
     let original_snapshot = host.session.snapshot();
     let original_store = import_store_tree(&project_dir);
@@ -219,7 +219,7 @@ fn host_engine_packages_set_rolls_back_when_candidate_service_rejects_the_regist
             .with_argument("enabled", EditorHostValue::List(vec!["acacia-import-obj".into()])),
     );
     assert!(enabled.is_success(), "initial package enable failed: {enabled:?}");
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).unwrap();
     let original_store = import_store_tree(&project_dir);
     let original_snapshot = host.session.snapshot();
@@ -268,7 +268,7 @@ fn host_engine_packages_set_rejects_dirty_asset_state_without_side_effects() {
         EditorCommandStatus::Succeeded
     );
     let mut host = EditorFixture::with_session(session);
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).unwrap();
     let original_store = import_store_tree(&project_dir);
     let original_snapshot = host.session.snapshot();
@@ -299,7 +299,7 @@ fn host_engine_packages_set_rejects_active_play_without_side_effects() {
     session.install_play_backend(LogPlayBackend::new(Vec::new())).unwrap();
     session.enter_play_mode().unwrap();
     let mut host = EditorFixture::with_session(session);
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).unwrap();
     let original_store = import_store_tree(&project_dir);
 

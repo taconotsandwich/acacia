@@ -38,8 +38,8 @@ fn stats_editor(linked: bool) -> ([tempfile::TempDir; 2], App, SessionThread, ac
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"stats\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        project.path().join("stats.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();
     std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();

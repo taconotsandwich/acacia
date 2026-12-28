@@ -208,7 +208,7 @@ fn failed_catalog_reload_blocks_execution_until_explicit_recovery() {
     assert_eq!(std::fs::read(&first.artifacts[0].output_path).unwrap(), b"before");
 
     std::fs::write(&source, b"after").expect("modify source");
-    std::fs::write(project_root.join("acacia.toml"), "[project").expect("corrupt project manifest");
+    std::fs::write(project_root.join("service-reload.acaprj"), "[project").expect("corrupt project manifest");
     let reload_failure = service.reload_importers().unwrap_err();
     assert_eq!(
         reload_failure.kind(),
@@ -497,9 +497,9 @@ fn write_project_manifest(project_root: &Path, packages: &[&str]) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project_root.join("acacia.toml"),
+        project_root.join("service-reload.acaprj"),
         format!(
-            "[project]\nname = \"service-reload\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"
+            "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = [{packages}]\n"
         ),
     )
     .expect("write project manifest");

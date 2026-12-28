@@ -26,7 +26,6 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(120);
 /// image of its own with the packages named here.
 const MANIFEST: &str = r#"
 [project]
-name = "net-preset-test"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -139,7 +138,7 @@ dimension = "general"
 
 fn write_project(root: &Path) {
     acacia_project::cargo_workspace::write_default(root, &[]).unwrap();
-    std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
+    std::fs::write(root.join("test-project.acaprj"), MANIFEST).unwrap();
     write_managed_scripts(root, &[("Match.cs", MATCH), ("Score.cs", SCORE)]);
     write_import_manifest(root);
     for role in ROLES {

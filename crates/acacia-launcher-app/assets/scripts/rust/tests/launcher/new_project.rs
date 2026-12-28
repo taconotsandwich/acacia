@@ -77,7 +77,7 @@ fn pointer_creation_keeps_failed_drafts_and_selects_created_project() {
     assert!(!fixture.shows(fixture.element("new-project-sheet")));
     assert!(fixture.state().create_error.is_empty());
     let created = fixture.directory.path().join("projects/new-project");
-    assert!(created.join("acacia.toml").is_file());
+    assert!(created.join("test-project.acaprj").is_file());
     assert!(created.join(".git").exists());
     assert_eq!(fixture.state().controller.selection().unwrap().path, created);
     // Create and open goes on to open the project it made. The fixture has
@@ -96,7 +96,7 @@ fn create_alone_does_not_open_the_new_project() {
     fixture.click(fixture.element("create-only"));
     let created = fixture.directory.path().join("projects/closed");
     assert!(!fixture.state().controller.wizard().open);
-    assert!(created.join("acacia.toml").is_file());
+    assert!(created.join("test-project.acaprj").is_file());
     assert_eq!(fixture.state().controller.selection().unwrap().path, created);
     assert!(fixture.state().controller.opening(&created).is_none());
     assert_eq!(fixture.state().status, "Created closed");
@@ -112,7 +112,7 @@ fn the_git_toggle_leaves_the_new_project_without_a_repository() {
     fixture.text("project-name", "no-repository");
     fixture.click(fixture.element("create-project"));
     let created = fixture.directory.path().join("projects/no-repository");
-    assert!(created.join("acacia.toml").is_file());
+    assert!(created.join("test-project.acaprj").is_file());
     assert!(!created.join(".git").exists());
 }
 

@@ -419,7 +419,7 @@ fn a_session_holds_the_editor_lock_of_the_project_it_has_open() {
     assert!(is_open(&second_root));
 
     // Another path to the open project opens it again under the same lock.
-    session.replace_project(second_root.join("acacia.toml")).unwrap();
+    session.replace_project(acacia_project::manifest::find_project_manifest(std::path::Path::new(&second_root)).unwrap()).unwrap();
     assert!(is_open(&second_root));
 
     drop(session);

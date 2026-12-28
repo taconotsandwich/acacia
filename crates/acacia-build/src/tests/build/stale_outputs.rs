@@ -41,9 +41,9 @@ fn imported_project_with_packages(
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("stale-outputs.acaprj"),
         format!(
-            "[project]\nname = \"stale-outputs\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{enabled}]\n"
         ),
     )

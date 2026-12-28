@@ -120,8 +120,8 @@ f 4 1 5 8
     /// a texture.
     fn write_project(root: &Path) {
         std::fs::write(
-            root.join("acacia.toml"),
-            "[project]\nname = \"tileset3d-roles\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
+            root.join("tileset3d-roles.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
              enabled = [\"acacia-import-obj\", \"acacia-navigation3d\", \"acacia-physics3d\", \"acacia-tilemap3d\"]\n",
         )
         .unwrap();

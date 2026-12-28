@@ -174,7 +174,7 @@ fn shutdown_error_log_fails_an_otherwise_passing_case() {
 fn unsupported_capability_rejects_before_case_or_runtime_startup() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
+        directory.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();
@@ -206,7 +206,7 @@ fn unsupported_capability_rejects_before_case_or_runtime_startup() {
 fn failed_setup_clears_the_pending_native_case_before_a_later_start() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(
-        directory.path().join("acacia.toml"),
+        directory.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
     )
     .unwrap();

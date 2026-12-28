@@ -54,7 +54,7 @@ fn assert_has_no_picture(backend: &mut PlayChild, start: PlaySessionStart<'_>) {
 
 fn project(manifest: &str) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
-    std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+    std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
     let mut write = acacia_asset::ProjectImportStore::begin_write(project.path()).unwrap();
     let _ = write.manifest_mut(&acacia_asset::ImportTarget::editor());
     write.commit().unwrap();
@@ -64,7 +64,7 @@ fn project(manifest: &str) -> tempfile::TempDir {
 #[test]
 fn the_shipped_child_plays_a_headless_game_and_refuses_an_unknown_view() {
     crate::initialize_editor_registry();
-    let project = project("[project]\nname = \"headless-test\"\n[engine.packages]\nenabled = []\n");
+    let project = project("[project]\n[engine.packages]\nenabled = []\n");
     let root = project.path().canonicalize().unwrap();
     let world = minimal_world();
     let headless = launch_values();
@@ -149,7 +149,6 @@ fn a_headless_child_opens_no_device_and_its_physics_runs() {
     let project = project(
         r#"
 [project]
-name = "headless-devices-test"
 [engine.packages]
 enabled = ["acacia-audio", "acacia-input", "acacia-physics2d", "acacia-rendering2d", "acacia-window"]
 "#,

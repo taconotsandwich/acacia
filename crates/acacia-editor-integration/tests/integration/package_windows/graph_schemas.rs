@@ -31,7 +31,7 @@ pub(super) fn services(project: &Path, packages: &[&str]) -> Rc<EditorServices> 
 pub(super) fn project_session(project: &Path, packages: &[&str]) -> EditorSession {
     crate::initialize_editor_registry();
     drop(EditorSession::create_project(project, None).unwrap());
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let mut manifest: toml::Table = toml::from_str(&std::fs::read_to_string(&manifest_path).unwrap()).unwrap();
     let enabled = manifest["engine"]["packages"]["enabled"].as_array_mut().unwrap();
     for package in packages {

@@ -47,7 +47,7 @@ fn package_driven_scaffold_with_render3d_packages_writes_camera3d_world() {
     assert!(world.contains("[node.components.Camera3D]"));
     assert!(world.contains("[node.components.DirectionalLight3D]"));
     assert!(!project_path.join("assets/scripts/csharp").exists());
-    let manifest = std::fs::read_to_string(project_path.join("acacia.toml")).unwrap();
+    let manifest = std::fs::read_to_string(crate::manifest::find_project_manifest(&project_path).unwrap()).unwrap();
     assert!(!manifest.contains("[scripting]"));
 }
 

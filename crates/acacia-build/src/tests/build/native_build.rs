@@ -4,10 +4,9 @@ use acacia_project::platform::{ANDROID_MIN_OS_VERSION, IOS_MIN_OS_VERSION, MACOS
 
 fn write_project_manifest(project_dir: &Path, extra: &str) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("native-step-game.acaprj"),
         format!(
             r#"[project]
-name = "native-step-game"
 version = "0.1.0"
 
 [engine.packages]

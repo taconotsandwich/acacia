@@ -8,8 +8,8 @@ use std::path::Path;
 
 fn context(project: &Path, testing: bool) -> BuildContext {
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"web-bridge\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.join("web-bridge.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(

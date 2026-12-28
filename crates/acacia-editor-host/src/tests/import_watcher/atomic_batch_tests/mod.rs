@@ -15,8 +15,8 @@ fn fixture_project(sources: &[(&str, &str)]) -> (tempfile::TempDir, ProjectImpor
     let project = tempfile::tempdir().expect("create project temp dir");
     let project_dir = project.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"watcher-batch\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+        project_dir.join("watcher-batch.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
     )
     .expect("write project manifest");
     let assets = project_dir.join("assets");

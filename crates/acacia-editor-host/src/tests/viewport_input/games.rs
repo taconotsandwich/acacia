@@ -101,7 +101,7 @@ impl Duel {
         let project = tempfile::tempdir().unwrap();
         let root = project.path().join("duel");
         EditorSession::create_project(&root, None).unwrap();
-        plan(&root.join("acacia.toml"), view);
+        plan(&acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap(), view);
         let (mut session, _) = EditorSession::open_project(&root, None).unwrap();
         let red = Game::default();
         let (stage, others) = (red.stage.clone(), Arc::clone(&red.others));

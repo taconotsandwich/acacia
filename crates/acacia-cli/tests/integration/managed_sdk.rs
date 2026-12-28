@@ -129,7 +129,7 @@ mod rust_inert {
         for dir in [project.join("assets"), project.join("imports")] {
             fs::remove_dir_all(&dir).unwrap_or_else(|e| panic!("remove {}: {e}", dir.display()));
         }
-        let manifest_path = project.join("acacia.toml");
+        let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
         let text =
             fs::read_to_string(&manifest_path).unwrap_or_else(|e| panic!("read {}: {e}", manifest_path.display()));
         let mut table: toml::Table = text

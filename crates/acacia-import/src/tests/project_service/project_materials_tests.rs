@@ -82,9 +82,9 @@ fn write_manifest(project_root: &Path, packages: &[&str]) {
         .collect::<Vec<_>>()
         .join(", ");
     fs::write(
-        project_root.join("acacia.toml"),
+        project_root.join("stage2-materials.acaprj"),
         format!(
-            "[project]\nname = \"stage2-materials\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
+            "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n\
              [engine.packages]\nenabled = [{packages}]\n"
         ),
     )

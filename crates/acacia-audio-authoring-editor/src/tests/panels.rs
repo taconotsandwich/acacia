@@ -179,7 +179,7 @@ mod window_tests {
 
     #[test]
     fn banks_window_presents_groups_and_live_line() {
-        let editor = host(&Rc::new(Cell::new(0))).with_file("acacia.toml", "");
+        let editor = host(&Rc::new(Cell::new(0))).with_file("test-project.acaprj", "");
         open_and_update(&editor, "acacia-audio.banks");
         assert!(
             editor.shown("banks-groups").is_some(),

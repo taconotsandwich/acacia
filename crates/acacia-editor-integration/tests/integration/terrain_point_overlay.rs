@@ -130,8 +130,8 @@ impl PointEditor {
         crate::initialize_editor_registry();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"point-editor\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-terrain2d\"]\n",
+            project.path().join("point-editor.acaprj"),
+            "[project]\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-terrain2d\"]\n",
         )
         .unwrap();
         let build = tempfile::tempdir().unwrap();

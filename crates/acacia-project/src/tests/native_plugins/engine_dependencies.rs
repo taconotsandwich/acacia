@@ -30,7 +30,7 @@ fn project(kind: &str, plugin: &str, workspace: &str, crates: &[(&str, &str)]) -
         .unwrap();
     }
     let manifest = ProjectManifest::from_toml(&format!(
-        "[project]\nname = \"guarded\"\nkind = \"{kind}\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\n\
+        "[project]\nkind = \"{kind}\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\n\
          enabled = []\n\n[native_plugins]\ngame = {{ path = \"game\"{plugin} }}\n"
     ))
     .unwrap();

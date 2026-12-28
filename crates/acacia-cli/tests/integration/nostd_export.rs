@@ -55,7 +55,7 @@ fn scaffold_nostd_minimal(staging_name: &str) -> (tempfile::TempDir, PathBuf, Pa
 }
 
 fn enable_packages(project: &Path, packages: &[&str]) {
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let source =
         fs::read_to_string(&manifest_path).unwrap_or_else(|error| panic!("read {}: {error}", manifest_path.display()));
     let mut manifest: TomlValue =

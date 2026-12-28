@@ -105,9 +105,9 @@ fn write_test_project_toml(project_root: &Path, packages: &[&str], labels_and_gr
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project_root.join("acacia.toml"),
+        project_root.join("zone-pack.acaprj"),
         format!(
-            "[project]\nname = \"zone-pack\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{pkgs}]\n{labels_and_groups}\n"
         ),
     )

@@ -78,7 +78,7 @@ impl TimelineTrackDescriptor for CueTrack {
 fn create_project(root: &Path) -> String {
     crate::initialize_editor_registry();
     EditorSession::create_project(root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = root.join(format!("{}.acaprj", root.file_name().unwrap().to_str().unwrap()));
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

@@ -59,7 +59,7 @@ fn create_project_scaffolds_real_manifest_and_tracks_recent() {
     let info = create_with(&store, &mut config, "card-grid", &profile_packages("2d")).unwrap();
 
     assert_eq!(info.name, "card-grid");
-    assert!(info.path.join("acacia.toml").exists());
+    assert!(info.path.join("card-grid.acaprj").exists());
     assert!(info.valid);
     assert!(
         info.engine_packages
@@ -247,7 +247,7 @@ fn scan_reports_invalid_manifest_without_dropping_project() {
     set_project_root(&store, &mut config, &root).unwrap();
     let invalid = root.join("bad");
     fs::create_dir_all(&invalid).unwrap();
-    fs::write(invalid.join("acacia.toml"), "[invalid").unwrap();
+    fs::write(invalid.join("invalid.acaprj"), "[invalid").unwrap();
 
     let projects = scan_projects(&config);
 
@@ -551,8 +551,8 @@ fn a_folder_has_one_spelling_in_the_list() {
 fn a_project_is_named_by_its_folder_or_its_manifest() {
     let folder = std::path::absolute("some/game").unwrap();
     assert_eq!(project_folder(Path::new("some/game")).unwrap(), folder);
-    assert_eq!(project_folder(Path::new("some/game/acacia.toml")).unwrap(), folder);
-    for invalid in ["", "acacia.toml"] {
+    assert_eq!(project_folder(Path::new("some/game/game.acaprj")).unwrap(), folder);
+    for invalid in ["", "game.acaprj"] {
         assert!(
             matches!(
                 project_folder(Path::new(invalid)),
@@ -571,7 +571,7 @@ fn registering_a_listed_project_keeps_when_it_was_opened() {
     set_project_root(&store, &mut config, temp.path().join("projects")).unwrap();
     let made = create_with(&store, &mut config, "game", &[]).unwrap();
 
-    let registered = register_project(&store, &mut config, made.path.join("acacia.toml")).unwrap();
+    let registered = register_project(&store, &mut config, acacia_project::manifest::find_project_manifest(&made.path).unwrap()).unwrap();
 
     assert_eq!(registered, made);
     assert_eq!(config.known_projects.len(), 1);
@@ -605,7 +605,7 @@ fn forgotten_recent_projects_stay_on_the_list() {
     let (store, mut config) = launcher_with(temp.path(), &["gone", "broken", "kept"]);
     let listed = config.known_projects.clone();
     fs::remove_dir_all(config.project_root.join("gone")).unwrap();
-    fs::write(config.project_root.join("broken/acacia.toml"), "[project").unwrap();
+    fs::write(config.project_root.join("broken/broken.acaprj"), "[project").unwrap();
 
     prune_recent_projects(&store, &mut config).unwrap();
     assert_eq!(recent_names(&store), ["kept"]);

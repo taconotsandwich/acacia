@@ -38,7 +38,7 @@ pub(crate) fn sample_project_copy(sample: &str) -> (tempfile::TempDir, PathBuf) 
 ))]
 fn sample_3d_subsystem_project_copy() -> (tempfile::TempDir, PathBuf) {
     let (temp, project) = sample_project_copy("sample-3d-minimal");
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let manifest = fs::read_to_string(&manifest_path).unwrap();
     let render3d_entry = "  \"acacia-rendering3d\",\n";
     assert!(

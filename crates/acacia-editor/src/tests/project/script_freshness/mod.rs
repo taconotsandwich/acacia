@@ -31,9 +31,9 @@ fn write_manifest(project: &Path, packages: &[&str], entry_assembly: Option<&str
         .map(|entry| format!("\n[scripting]\nentry_assembly = \"{entry}\"\n"))
         .unwrap_or_default();
     write_at(
-        &project.join("acacia.toml"),
+        &project.join("freshness-test.acaprj"),
         &format!(
-            "[project]\nname = \"freshness-test\"\n\
+            "[project]\n\
              [engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = [{package_list}]\n{scripting}"
         ),
@@ -376,8 +376,8 @@ fn ambiguous_or_unmatched_multi_project_layouts_do_not_trigger_freshness_rebuild
 fn built_assembly_respects_the_selected_entry_project_and_assembly_name() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path();
-    let manifest = "[project]\nname = \"assembly-selection\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[scripting]\nentry_assembly = \"Chosen.Game\"\n";
-    write_at(&root.join("acacia.toml"), manifest, epoch(1));
+    let manifest = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[scripting]\nentry_assembly = \"Chosen.Game\"\n";
+    write_at(&root.join("freshness-test.acaprj"), manifest, epoch(1));
     assert_eq!(built_script_assembly(root).unwrap(), None);
     for (project, assembly) in [("A", "Other.Game"), ("B", "Chosen.Game")] {
         write_at(

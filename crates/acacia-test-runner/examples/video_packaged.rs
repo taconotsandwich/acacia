@@ -259,7 +259,7 @@ fn staged_import_worker() -> Result<PathBuf, String> {
 }
 
 fn validate_images(prepared: &Prepared) -> Result<(), String> {
-    if !prepared.project.join("acacia.toml").is_file() {
+    if !prepared.project.join("video-player-acceptance.acaprj").is_file() {
         return Err("prepared packaged video fixture is missing".into());
     }
     for (name, image) in [("native", &prepared.native), ("Player", &prepared.player)] {
@@ -317,9 +317,8 @@ pub fn write_project(root: &Path, project: &Path) {
     }
     acacia_project::cargo_workspace::write_default(project, &["scripts"]).unwrap();
     fs::write(
-        project.join("acacia.toml"),
+        project.join("video-player-acceptance.acaprj"),
         r#"[project]
-name = "video-player-acceptance"
 [engine]
 version = "0.1.0"
 [engine.packages]

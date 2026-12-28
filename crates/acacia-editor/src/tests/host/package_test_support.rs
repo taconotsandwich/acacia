@@ -3,7 +3,7 @@ use super::*;
 pub(super) fn package_aware_manifest(
     project_root: &Path,
 ) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
-    let manifest = std::fs::read_to_string(project_root.join("acacia.toml"))?;
+    let manifest = std::fs::read_to_string(project_root.join("test-project.acaprj"))?;
     if manifest.contains(r#""acacia-import-obj""#) {
         Ok(audio_listener_manifest())
     } else {

@@ -16,7 +16,7 @@ use acacia_editor_host::session_thread::{SessionHandle, SessionThread};
 use acacia_editor_host::test_support::world_view::TestWorldView;
 
 const MANIFEST: &str =
-    "[project]\nname = \"play-imports\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
+    "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n";
 const HUD: &str = "assets/ui/hud.html";
 const ELEMENTS: [&str; 2] = ["first", "second"];
 /// A child can take this long to start and load a project on a loaded machine.
@@ -167,7 +167,7 @@ fn a_file_written_while_play_runs_reaches_the_running_game() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("play-imports");
     std::fs::create_dir_all(root.join("assets/ui")).unwrap();
-    std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
+    std::fs::write(root.join("test-project.acaprj"), MANIFEST).unwrap();
     acacia_gpu_test_support::play_project_on_linked_gpu(&root);
     std::fs::write(root.join(HUD), hud("first")).unwrap();
     let opened = root.clone();

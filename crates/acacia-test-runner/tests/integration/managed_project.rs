@@ -35,7 +35,7 @@ fn a_managed_client_joins_the_real_server_of_its_plan() {
         project,
         &[
             ("Cargo.toml", include_str!("managed_project/Cargo.toml")),
-            ("acacia.toml", include_str!("managed_project/duel/acacia.toml")),
+            ("duel-test-project.acaprj", include_str!("managed_project/duel/duel-test-project.acaprj")),
             (
                 "assets/worlds/duel.acacia",
                 include_str!("managed_project/duel/duel.acacia"),

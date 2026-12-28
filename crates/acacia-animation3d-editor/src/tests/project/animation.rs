@@ -33,7 +33,7 @@ fn write_test_registry(project_dir: &std::path::Path, registry: &AssetRegistry) 
 }
 
 fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = project_dir.join(format!("{}.acaprj", project_dir.file_name().unwrap().to_str().unwrap()));
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

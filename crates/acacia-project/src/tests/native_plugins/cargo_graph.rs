@@ -78,7 +78,7 @@ fn workspace_on(script_api: &str, dependencies: &str) -> tempfile::TempDir {
 
 fn classify(directory: &tempfile::TempDir, target: &str, role: RuntimeRole) -> Result<bool, NativePluginError> {
     let manifest = ProjectManifest::from_toml(
-        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
     let plugins = resolve_native_plugins_for_target(directory.path(), &manifest, target, role, None, &|| false)?;
     assert_eq!(
@@ -125,7 +125,7 @@ fn resolve_gameplay(
     configure: impl FnOnce(&mut std::process::Command),
 ) -> crate::native_plugins::ResolvedNativePlugin {
     let manifest = ProjectManifest::from_toml(&format!(
-        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
          [native_plugins]\ngame = {{ path = \"{path}\", importers = false }}\n"
     ))
     .unwrap();
@@ -325,7 +325,7 @@ fn declared_plugin_features_control_inspection_and_play_dependencies() {
         "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\ndefault = [\"scripts\"]\nscripts = [\"dep:script-api\"]\n",
     );
     for (defaults, features, expected_scripts) in [(true, "", true), (false, "", false), (false, "\"scripts\"", true)] {
-        let manifest = ProjectManifest::from_toml(&format!("[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = {{ path = \"plugin\", importers = false, default-features = {defaults}, features = [{features}] }}\n")).unwrap();
+        let manifest = ProjectManifest::from_toml(&format!("[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = {{ path = \"plugin\", importers = false, default-features = {defaults}, features = [{features}] }}\n")).unwrap();
         let plugins = resolve_native_plugins_for_target(
             directory.path(),
             &manifest,
@@ -394,7 +394,7 @@ fn host_resolution_reads_the_script_dependency_of_the_role_it_is_asked_for() {
          [features]\nserver = [\"dep:script-api\"]\n",
     );
     let manifest = ProjectManifest::from_toml(
-        "[project]\nname = \"graph-test\"\n[engine]\nversion = \"0.1.0\"\n\
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = []\n\
          [native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     )
@@ -441,7 +441,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
         "[dependencies]\nscript-api = { workspace = true, optional = true }\n[features]\nacacia-tests = [\"dep:script-api\"]\n",
     );
     let manifest = ProjectManifest::from_toml(
-        "[project]\nname = \"test-only\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     ).unwrap();
     let plugins = resolve_native_plugins_for_target(
         directory.path(),
@@ -478,7 +478,7 @@ fn optional_test_api_is_selected_without_changing_shipping_classification() {
 fn a_tool_plugin_on_the_script_crate_links_the_script_api() {
     let directory = workspace_on("acacia-script-rs", "[dependencies]\nscript-api.workspace = true\n");
     let manifest = ProjectManifest::from_toml(
-        "[project]\nname = \"graph-tool\"\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
+        "[project]\nkind = \"tool\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
          enabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n",
     )
     .unwrap();

@@ -314,7 +314,7 @@ impl Match {
         let project = tempfile::tempdir().unwrap();
         let root = project.path().join("match");
         EditorSession::create_project(&root, None).unwrap();
-        let manifest = root.join("acacia.toml");
+        let manifest = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
         let mut plans = std::fs::read_to_string(&manifest).unwrap();
         plans.push_str(
             "\n[[plans.match.instance]]\nname = \"server\"\nessential = true\n\

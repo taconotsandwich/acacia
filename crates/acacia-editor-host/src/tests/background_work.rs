@@ -173,8 +173,8 @@ fn web_project_session(temp: &tempfile::TempDir) -> EditorSession {
     let root = temp.path().join("project");
     std::fs::create_dir_all(&root).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"build\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
+        root.join("build.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-platform-build\", \"acacia-platform-web\"]\n",
     )
     .unwrap();

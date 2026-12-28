@@ -44,7 +44,7 @@ pub(crate) fn engine_checkout(root: &Path) -> EngineBuildIdentity {
     fs::create_dir_all(root.join("shaders")).unwrap();
     fs::write(root.join("shaders/demo.wgsl"), "// shader\n").unwrap();
     fs::create_dir_all(root.join("samples/sample-minimal")).unwrap();
-    fs::write(root.join("samples/sample-minimal/acacia.toml"), "sample\n").unwrap();
+    fs::write(root.join("samples/sample-minimal/sample-minimal.acaprj"), "sample\n").unwrap();
     fs::create_dir_all(root.join("vendor/untracked")).unwrap();
     fs::write(root.join("vendor/untracked/header.h"), "vendor\n").unwrap();
     git(

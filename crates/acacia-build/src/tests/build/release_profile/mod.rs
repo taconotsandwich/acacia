@@ -378,8 +378,8 @@ mod control;
 fn no_std_panic_strategy_is_owned_by_the_project_profile() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'panic-profile'\n[engine.packages]\nenabled = []\n",
+        project.path().join("panic-profile.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     acacia_project::cargo_workspace::write_default(project.path(), &[]).unwrap();

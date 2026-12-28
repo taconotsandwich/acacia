@@ -1,7 +1,6 @@
 use super::*;
 
 const SCAFFOLD_MANIFEST: &str = r#"[project]
-name = "fixture"
 version = "0.1.0"
 
 [engine]
@@ -144,7 +143,7 @@ fn generated_plugin_declares_its_exact_runtime_surface() {
 
 #[test]
 fn malformed_scaffolds_are_rejected() {
-    assert!(pinned_manifest("[project]\nname = \"x\"\n").is_err());
+    assert!(pinned_manifest("[project]\n").is_err());
     assert!(world_with_script("[node_file]\nname = \"empty\"\n").is_err());
     let wrong_dimension = scaffold_world().replacen("dimension = \"2d\"", "dimension = \"3d\"", 2);
     assert!(world_with_script(&wrong_dimension).is_err());

@@ -12,9 +12,9 @@ fn project(script: &str) -> (tempfile::TempDir, PathBuf) {
     let project = tempfile::tempdir().unwrap();
     let marker = project.path().join("started");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("cancel-game.acaprj"),
         format!(
-            "[project]\nname = 'cancel-game'\n\n\
+            "[project]\n\n\
              [engine.packages]\nenabled = ['acacia-platform-build', '{platform}']\n\n\
              [build.native.step]\nrun = ['/bin/sh', '-c', '{script}', '{marker}']\ntargets = ['{token}']\n\n\
              [build.native.step.outputs]\n{token} = ['libstep.a']\n",
@@ -87,7 +87,7 @@ fn a_build_canceled_before_it_starts_leaves_the_project_untouched() {
         .unwrap()
         .map(|entry| entry.unwrap().file_name())
         .collect();
-    assert_eq!(entries, ["acacia.toml"]);
+    assert_eq!(entries, ["cancel-game.acaprj"]);
 }
 
 #[cfg(unix)]

@@ -47,9 +47,9 @@ impl Editor {
     fn with_packages(packages: &[&str]) -> Self {
         let project = tempfile::tempdir().expect("a project folder");
         let manifest = format!(
-            "[project]\nname = \"behavior\"\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = {packages:?}\n"
+            "[project]\n[engine]\nversion = \"test\"\n[engine.packages]\nenabled = {packages:?}\n"
         );
-        std::fs::write(project.path().join("acacia.toml"), manifest).expect("the manifest is written");
+        std::fs::write(project.path().join("test-project.acaprj"), manifest).expect("the manifest is written");
         let session = LinkedEditorSession::default();
         let failures = session
             .initialize(
@@ -139,7 +139,7 @@ fn a_project_with_no_animation_package_has_no_engine_task() {
 #[test]
 fn a_manifest_that_cannot_be_read_is_named_and_blames_no_task() {
     let editor = Editor::with_packages(&["acacia-behavior"]);
-    std::fs::write(editor.project.path().join("acacia.toml"), "[project").expect("the manifest breaks");
+    std::fs::write(editor.project.path().join("test-project.acaprj"), "[project").expect("the manifest breaks");
 
     let (graph, _) = sprite_graph();
     let problems = editor.problems(&graph);
@@ -149,7 +149,7 @@ fn a_manifest_that_cannot_be_read_is_named_and_blames_no_task() {
     assert!(
         broken
             .message
-            .starts_with("cannot tell which engine tasks this project has: failed to parse acacia.toml"),
+            .starts_with("cannot tell which engine tasks this project has: failed to parse project manifest"),
         "{}",
         broken.message
     );

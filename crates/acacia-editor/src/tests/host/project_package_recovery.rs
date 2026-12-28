@@ -6,7 +6,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-recovery-open");
     let (session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
-    let original_manifest = std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
+    let original_manifest = std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("original manifest");
     let original_head = acacia_asset::ProjectImportStore::open(&project_dir)
         .expect("original import store")
         .generation_sha256()
@@ -40,7 +40,7 @@ fn opening_a_project_recovers_pending_manifest_and_import_head_together() {
     let (reopened, _) = EditorSession::open_project(&project_dir, None).expect("recover and reopen");
 
     assert_eq!(
-        std::fs::read(project_dir.join("acacia.toml")).expect("recovered manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("recovered manifest"),
         original_manifest
     );
     assert_eq!(
@@ -68,14 +68,18 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     let temp = tempfile::tempdir().expect("project parent");
     let project_dir = temp.path().join("package-recovery-conflict");
     let (session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
-    let original_manifest = std::fs::read(project_dir.join("acacia.toml")).expect("original manifest");
+    let original_manifest = std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("original manifest");
     let refresh = crate::project::PackageManifestRefresh::begin(&project_dir, |original| {
         engine_packages_manifest_bytes(&project_dir, original, &["acacia-import-obj".to_string()])
     })
     .expect("begin WAL");
     refresh.publish_candidate().expect("publish candidate");
-    let external_manifest = b"[project]\nname = \"external-edit\"\n";
-    std::fs::write(project_dir.join("acacia.toml"), external_manifest).expect("write external manifest");
+    let external_manifest = b"[project]\n";
+    std::fs::write(
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+        external_manifest,
+    )
+    .expect("write external manifest");
     drop(refresh);
     let mut host = EditorFixture::with_session(session);
 
@@ -85,7 +89,7 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert!(error.message.contains("edited outside"));
     assert_eq!(
-        std::fs::read(project_dir.join("acacia.toml")).expect("external manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("external manifest"),
         external_manifest
     );
     assert!(
@@ -102,7 +106,11 @@ fn package_routes_fail_closed_when_pending_recovery_conflicts_with_external_edit
             .contains("edited outside")
     );
 
-    std::fs::write(project_dir.join("acacia.toml"), original_manifest).expect("repair manifest");
+    std::fs::write(
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
+        original_manifest,
+    )
+    .expect("repair manifest");
     let retry = host.dispatch(EditorHostRequest::new("Acacia.Project.EnginePackages.List"));
 
     assert!(retry.is_success(), "recovery retry failed: {retry:?}");
@@ -119,8 +127,8 @@ fn edit_manifest_and_reject(
     project_root: &Path,
 ) -> Result<DescriptorManifest, Box<dyn std::error::Error + Send + Sync>> {
     std::fs::write(
-        project_root.join("acacia.toml"),
-        b"[project]\nname = \"external-edit\"\n",
+        project_root.join("external-edit.acaprj"),
+        b"[project]\n",
     )?;
     Err("injected component manifest rejection after external edit".into())
 }
@@ -156,8 +164,8 @@ fn failed_early_manifest_rollback_sets_the_session_recovery_gate() {
             .is_dir()
     );
     assert_eq!(
-        std::fs::read(project_dir.join("acacia.toml")).expect("external manifest edit"),
-        b"[project]\nname = \"external-edit\"\n"
+        std::fs::read(project_dir.join("external-edit.acaprj")).expect("external manifest edit"),
+        b"[project]\n"
     );
 
     let blocked =

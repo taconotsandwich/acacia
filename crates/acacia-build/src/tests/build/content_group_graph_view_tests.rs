@@ -11,11 +11,10 @@ fn pack_content_groups_excludes_graph_view_html_and_linked_css() {
     let default_css = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("graph-view-pack-boundary.acaprj"),
         format!(
             r#"
 [project]
-name = "graph-view-pack-boundary"
 [engine]
 version = "0.1.0"
 

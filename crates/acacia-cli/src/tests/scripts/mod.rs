@@ -11,8 +11,8 @@ use crate::routes;
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'scripted'\n[engine.packages]\nenabled = []\n",
+        project.path().join("scripted.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     project
@@ -62,8 +62,8 @@ fn a_script_is_created_without_an_editor_and_an_existing_one_is_refused() {
     let project = project();
     let root = project.path();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = 'scripted'\n[engine.packages]\nenabled = ['acacia-script-cs']\n",
+        root.join("scripted.acaprj"),
+        "[project]\n[engine.packages]\nenabled = ['acacia-script-cs']\n",
     )
     .unwrap();
     let create = || {

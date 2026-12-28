@@ -46,11 +46,10 @@ fn bundle_web_project(audio_web_worklet: bool) -> (tempfile::TempDir, PathBuf) {
     let project_dir = dir.path().join("project");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("web-worklet.acaprj"),
         format!(
             r#"
 [project]
-name = "web-worklet"
 
 [engine]
 version = "0.1.0"
@@ -86,10 +85,9 @@ fn default_audio_web_builds_configure_worklets_in_both_profiles() {
     for profile in [BuildProfile::Dev, BuildProfile::Release] {
         let dir = tempfile::tempdir().unwrap();
         std::fs::write(
-            dir.path().join("acacia.toml"),
+            dir.path().join("web-audio.acaprj"),
             r#"
 [project]
-name = "web-audio"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -139,10 +137,9 @@ enabled = ["acacia-audio"]
 fn web_without_audio_keeps_the_standard_toolchain_and_boot() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("silent-web.acaprj"),
         r#"
 [project]
-name = "silent-web"
 [engine]
 version = "0.1.0"
 [engine.packages]

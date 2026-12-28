@@ -91,7 +91,7 @@ fn the_backend_plays_the_role_and_packages_of_its_image() {
 
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-http-server\"]\n",
     )
     .unwrap();

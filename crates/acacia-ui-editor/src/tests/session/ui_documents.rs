@@ -7,7 +7,7 @@ fn ui_creation_selection_and_drag_identity_are_session_owned() {
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("ui-authoring");
     let (mut session, _) = EditorSession::create_project(&root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

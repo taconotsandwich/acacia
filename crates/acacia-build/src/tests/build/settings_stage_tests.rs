@@ -3,8 +3,8 @@ fn runtime_settings_stage_project_and_player_but_not_user_scope() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"scoped\"\n[engine.packages]\nenabled = []\n",
+        project_dir.join("scoped.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     write_settings_file(
@@ -92,8 +92,8 @@ fn runtime_settings_skip_authoring_only_files() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"authored\"\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
+        project_dir.join("authored.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -148,8 +148,8 @@ fn runtime_settings_skip_provider_settings_for_disabled_packages() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"partial\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n",
+        project_dir.join("partial.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-audio\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -251,8 +251,8 @@ fn runtime_settings_stage_the_video_filesystem_policy_for_a_video_build() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"player\"\n[engine.packages]\nenabled = [\"acacia-video\"]\n",
+        project_dir.join("player.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-video\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -294,8 +294,8 @@ fn runtime_settings_skip_client_only_provider_settings_for_server_builds() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"server\"\n[engine.packages]\nenabled = [\"acacia-input\", \"acacia-physics3d\"]\n",
+        project_dir.join("server.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-input\", \"acacia-physics3d\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -344,8 +344,8 @@ fn skipped_settings_notices_name_the_packages_that_register_the_provider_in_the_
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"skipped\"\n[engine.packages]\nenabled = []\n",
+        project_dir.join("skipped.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     write_settings_file(
@@ -402,8 +402,8 @@ fn runtime_settings_stage_preserves_input_scheme_declaration_order() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname=\"ordered-input\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
+        root.join("ordered-input.acaprj"),
+        "[project]\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -441,8 +441,8 @@ fn runtime_settings_stage_sort_layers_for_rendering_client_only() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"render\"\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
+        project_dir.join("render.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-rendering2d\"]\n",
     )
     .unwrap();
     write_settings_file(
@@ -514,8 +514,8 @@ fn manifest_staging_and_input_validation_share_one_settings_selection() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"selection\"\n[engine.packages]\nenabled = []\n",
+        project_dir.join("selection.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     for (path, text) in [
@@ -567,8 +567,8 @@ fn input_settings_are_selected_for_every_reader_when_the_input_package_is_enable
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
-        "[project]\nname = \"selection\"\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
+        project_dir.join("selection.acaprj"),
+        "[project]\n[engine.packages]\nenabled = [\"acacia-input\"]\n",
     )
     .unwrap();
     write_settings_file(

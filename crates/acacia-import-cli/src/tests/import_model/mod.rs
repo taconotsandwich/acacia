@@ -212,8 +212,8 @@ fn import_model_rejects_a_service_for_another_project() {
     let service_project = tempfile::tempdir().expect("service project tempdir");
     let requested_project = tempfile::tempdir().expect("requested project tempdir");
     std::fs::write(
-            service_project.path().join("acacia.toml"),
-            "[project]\nname = \"service-project\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
+            service_project.path().join("service-project.acaprj"),
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
         )
         .expect("write project manifest");
     let source = external.path().join("tri.glb");
@@ -232,8 +232,8 @@ fn import_model_publishes_fragments_to_the_project_import_store() {
     let external = tempfile::tempdir().expect("external tempdir");
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
+            project.path().join("test.acaprj"),
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-gltf\"]\n",
         )
         .expect("write project manifest");
     let source = external.path().join("tri.glb");
@@ -275,8 +275,8 @@ fn import_external_fbx_from_env_path() {
     let source = std::env::var("ACACIA_TEST_FBX").expect("ACACIA_TEST_FBX must be set");
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"external-fbx\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-fbx\", \"acacia-animation3d\"]\n",
+            project.path().join("external-fbx.acaprj"),
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = [\"acacia-import-fbx\", \"acacia-animation3d\"]\n",
         )
         .expect("write project manifest");
 

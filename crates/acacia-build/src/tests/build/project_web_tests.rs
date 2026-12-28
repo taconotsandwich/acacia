@@ -103,8 +103,8 @@ fn managed_engine_package_defines_are_msbuild_safe() {
 
 fn context_with_script_package(project: &Path, target: TargetPlatform) -> (BuildContext, PathBuf) {
     std::fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = \"package-scripts\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.join("package-scripts.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let package = project.join("packages/pixel-fx");
@@ -292,10 +292,9 @@ fn web_bundle_copies_project_public_web_assets() {
     let output_dir = dir.path().join("bundle");
     std::fs::create_dir_all(project_dir.join("web/config")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("web-public.acaprj"),
         r#"
 [project]
-name = "web-public"
 
 [engine]
 version = "0.1.0"
@@ -328,10 +327,9 @@ fn reset_build_data_dir_removes_stale_payloads() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("clean-build.acaprj"),
         r#"
 [project]
-name = "clean-build"
 
 [engine]
 version = "0.1.0"
@@ -366,10 +364,9 @@ fn missing_assets_directory_writes_the_target_manifest() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

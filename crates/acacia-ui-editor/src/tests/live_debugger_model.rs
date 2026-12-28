@@ -88,7 +88,7 @@ fn enter_headless_ui(
     hud_asset_id: &str,
     project_root: &Path,
 ) -> Result<PlayStepResult, PlayError> {
-    let manifest_path = project_root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_root)).unwrap();
     let orig_manifest = std::fs::read_to_string(&manifest_path)
         .map_err(|err| PlayError::backend(format!("read acacia.toml: {err}")))?;
     let mut doc: toml_edit::DocumentMut = orig_manifest

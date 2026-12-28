@@ -84,9 +84,9 @@ fn outcome(role: RuntimeRole) -> BuildOutcome {
 
 fn write_manifest(project: &Path, packages: &[&str], tables: &str) {
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("roles.acaprj"),
         format!(
-            "[project]\nname = \"roles\"\n[engine]\nversion = \"0.1.0\"\n\
+            "[project]\n[engine]\nversion = \"0.1.0\"\n\
              [engine.packages]\nenabled = {packages:?}\n{tables}"
         ),
     )

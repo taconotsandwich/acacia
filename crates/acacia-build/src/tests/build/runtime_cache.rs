@@ -89,8 +89,8 @@ fn runtime_build_scripts_use_shared_intermediates_with_deep_project_artifacts() 
     let project = dir.path().join("project");
     fs::create_dir_all(&project).unwrap();
     fs::write(
-        project.join("acacia.toml"),
-        "[project]\nname = 'runtime-cache-fixture'\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
+        project.join("runtime-cache-fixture.acaprj"),
+        "[project]\n[engine]\nversion = '0.1.0'\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let ctx = crate::build::BuildContext::new(

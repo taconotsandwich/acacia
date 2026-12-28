@@ -120,7 +120,7 @@ fn enter_plays_a_project_that_has_testing_settings() {
 #[test]
 fn enter_describes_the_games_window_from_the_projects_settings() {
     let project = tempfile::tempdir().unwrap();
-    write_test_manifest(project.path(), &[], "[project]\nname = \"harbour\"\n");
+    write_test_manifest(project.path(), &[], "[project]\n");
     write_test_setting(
         project.path(),
         "settings/player/player.acaciadata",

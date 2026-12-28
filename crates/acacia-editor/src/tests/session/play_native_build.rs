@@ -61,10 +61,9 @@ impl PlayModeBackend for OrderingPlayBackend {
 
 fn session_for_project(project_dir: &Path, extra: &str) -> EditorSession {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("play-native-step.acaprj"),
         format!(
             r#"[project]
-name = "play-native-step"
 version = "0.1.0"
 
 [engine.packages]

@@ -6,10 +6,9 @@ use acacia_import_protocol::ImportFailureContext;
 fn project_registry_reports_preparation_failure_for_invalid_engine_identity() {
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("invalid-engine.acaprj"),
         r#"
 [project]
-name = "invalid-engine"
 
 [engine]
 version = " invalid "
@@ -48,8 +47,8 @@ enabled = []
 fn project_registry_starts_the_named_worker() {
     let project = tempfile::tempdir().expect("project tempdir");
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"named-worker\"\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
+        project.path().join("named-worker.acaprj"),
+        "[project]\n\n[engine]\nversion = \"acacia-test-engine\"\n\n[engine.packages]\nenabled = []\n",
     )
     .expect("write project manifest");
     let worker = project.path().join("missing-import-worker");
@@ -144,10 +143,9 @@ fn worker_initialization_names_the_script_crates_below_the_assets() {
         std::fs::create_dir_all(project.path().join(directory)).unwrap();
     }
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("script-crates.acaprj"),
         r#"
 [project]
-name = "script-crates"
 
 [engine]
 version = "acacia-test-engine"

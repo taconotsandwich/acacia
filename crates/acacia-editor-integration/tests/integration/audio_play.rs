@@ -47,7 +47,7 @@ fn write_manifest(project: &Path, packages: &[&str], extra: &str) {
         .collect::<Vec<_>>()
         .join(", ");
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         format!("[engine.packages]\nenabled = [{packages}]\n{extra}"),
     )
     .unwrap();

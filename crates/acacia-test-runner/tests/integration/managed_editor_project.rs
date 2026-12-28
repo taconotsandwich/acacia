@@ -24,9 +24,9 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
             fs::remove_file(marker).unwrap();
         }
     }
-    let manifest = fs::read_to_string(project.join("acacia.toml")).unwrap();
+    let manifest = fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap()).unwrap();
     fs::write(
-        project.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap(),
         manifest.replace("\"acacia-input\"", "\"acacia-input\", \"acacia-ui\""),
     )
     .unwrap();
@@ -40,8 +40,8 @@ fn authored_managed_editor_case_uses_a_copied_authoring_session_across_frames() 
     fs::create_dir_all(fixture.join("assets/worlds")).unwrap();
     acacia_project::cargo_workspace::write_default(&fixture, &[]).unwrap();
     fs::write(
-        fixture.join("acacia.toml"),
-        "[project]\nname = \"editor-fixture\"\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[build]\nstartup_world = \"assets/worlds/editor.acacia\"\n",
+        fixture.join("editor-fixture.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[build]\nstartup_world = \"assets/worlds/editor.acacia\"\n",
     )
     .unwrap();
     let world = fixture.join("assets/worlds/editor.acacia");

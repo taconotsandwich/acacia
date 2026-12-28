@@ -9,7 +9,7 @@ use acacia_test_runner::stage_import_worker;
 
 /// Enable C# scripting, `packages` and the browser platform in the managed test project.
 fn enable_packages(project: &Path, packages: &[&str]) {
-    let manifest_path = project.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project)).unwrap();
     let manifest = std::fs::read_to_string(&manifest_path).unwrap();
     let base = "enabled = [\"acacia-script-cs\", \"acacia-input\"]";
     assert!(manifest.contains(base), "{manifest}");

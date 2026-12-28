@@ -10,8 +10,8 @@ fn managed_graph_extensions_round_trip_through_coreclr_startup_host() {
     let assembly = build_fixture_assembly(&dotnet, project.path(), FIXTURE_PLUGIN_SOURCE);
 
     write(
-        &project.path().join("acacia.toml"),
-        "[project]\nname = \"managed-graph-extensions\"\n[engine.packages]\nenabled = []\n",
+        &project.path().join("managed-graph-extensions.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     );
     let sources = project.path().join("assets/scripts/csharp");
     std::fs::create_dir_all(&sources).unwrap();

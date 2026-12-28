@@ -60,11 +60,10 @@ impl WebCompressionProject {
 
     fn build(&self, compression: &str, groups: &str, decoders: &[&str]) -> BinaryCatalog {
         std::fs::write(
-            self.dir.path().join("acacia.toml"),
+            self.dir.path().join("web-compression.acaprj"),
             format!(
                 r#"
 [project]
-name = "web-compression"
 [engine]
 version = "0.1.0"
 [engine.packages]

@@ -41,7 +41,7 @@ fn test_import_action(
 }
 
 fn enable_test_engine_package(project_dir: &Path, package: &str) {
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
@@ -57,7 +57,7 @@ fn enable_test_engine_package(project_dir: &Path, package: &str) {
 
 fn write_minimal_test_project_manifest(project_dir: &Path) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap(),
         "[engine.packages]\nenabled = []\n",
     )
     .unwrap();
@@ -71,11 +71,10 @@ fn editor_resolves_existing_package_script_projects_for_the_entry_graph() {
     std::fs::create_dir_all(project_dir.join("assets/scripts/csharp")).unwrap();
     std::fs::create_dir_all(package_dir.join("dotnet/PixelFx")).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("package-script-project.acaprj"),
         format!(
             r#"
 [project]
-name = "package-script-project"
 
 [engine]
 version = "0.1.0"
@@ -143,10 +142,9 @@ scripts = ["dotnet/PixelFx/**/*.cs"]
 fn editor_rejects_unresolved_package_state_before_building_scripts() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("editor-unresolved-package-test.acaprj"),
         r#"
 [project]
-name = "editor-unresolved-package-test"
 
 [engine]
 version = "0.1.0"

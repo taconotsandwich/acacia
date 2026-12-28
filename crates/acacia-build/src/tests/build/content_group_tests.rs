@@ -12,11 +12,10 @@ fn pack_content_groups_default_group_for_unassigned() {
     let id_unassigned = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -86,11 +85,10 @@ fn generate_catalog_no_toml_in_release() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -147,11 +145,10 @@ fn generate_catalog_release_bin_lists_group_files() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -213,10 +210,9 @@ fn pack_content_groups_empty_project() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -371,10 +367,9 @@ fn pack_content_groups_rejects_invalid_compression() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -418,11 +413,10 @@ fn pack_content_groups_rejects_labeled_asset_missing_registry_entry() {
     let id = AssetId::new();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         format!(
             r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 
@@ -473,10 +467,9 @@ fn merge_package_assets_rejects_exported_assets_without_registry() {
     std::fs::create_dir_all(&package_dir).unwrap();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test.acaprj"),
         r#"
 [project]
-name = "test"
 [engine]
 version = "0.1.0"
 

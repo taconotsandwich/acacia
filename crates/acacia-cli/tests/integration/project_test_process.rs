@@ -164,9 +164,8 @@ impl Fixture {
         let scripts = project.join("scripts");
         fs::create_dir_all(scripts.join("src")).unwrap();
         fs::write(
-            project.join("acacia.toml"),
+            project.join("cli-cancellation-qualification.acaprj"),
             r#"[project]
-name = "cli-cancellation-qualification"
 [engine]
 version = "0.1.0"
 [engine.packages]

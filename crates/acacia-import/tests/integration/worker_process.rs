@@ -15,10 +15,9 @@ use crate::support;
 fn project_service_imports_copy_source_through_worker() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("worker-copy.acaprj"),
         r#"
 [project]
-name = "worker-copy"
 
 [engine]
 version = "test-engine"

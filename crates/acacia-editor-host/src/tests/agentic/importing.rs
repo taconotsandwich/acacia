@@ -9,8 +9,8 @@ use std::{
 fn create_project(root: &std::path::Path) {
     std::fs::create_dir(root.join("assets")).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
-        "[project]\nname = \"importing\"\n[engine]\nversion = \"0.1.0\"\n\
+        root.join("importing.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = []\n",
     )
     .unwrap();

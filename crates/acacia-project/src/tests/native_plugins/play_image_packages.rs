@@ -12,7 +12,7 @@ use crate::manifest::ProjectManifest;
 fn play_images_name_the_project_packages_and_their_requirements() {
     for (source, packages) in [
         (
-            "[project]\nname = \"timeline-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-timeline\"]\n",
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-timeline\"]\n",
             &[
                 "editor-package-acacia-animation3d",
                 "editor-package-acacia-audio",
@@ -21,7 +21,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
             ][..],
         ),
         (
-            "[project]\nname = \"script-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n",
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n",
             &[][..],
         ),
     ] {
@@ -67,7 +67,7 @@ fn play_images_name_the_project_packages_and_their_requirements() {
 /// A project of both roles: networking and a Rust script host run in each, the
 /// HTTP server only in a server, and the tilemap pulls rendering in for a
 /// client.
-const BOTH_ROLES: &str = "[project]\nname = \"both-roles\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
+const BOTH_ROLES: &str = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\n\
     enabled = [\"acacia-http-server\", \"acacia-networking\", \"acacia-script-rs\", \"acacia-tilemap\"]\n";
 
 /// The generated manifest's dependencies and the `main.rs` of a role's image.
@@ -209,7 +209,7 @@ fn an_inspection_image_names_its_role_and_links_no_package() {
 
 #[test]
 fn child_capability_switch_changes_update_play_and_test_image_fingerprints() {
-    let base = "[project]\nname = \"switch-fingerprint\"\n[engine]\nversion = \"0.1.0\"\n\
+    let base = "[project]\n[engine]\nversion = \"0.1.0\"\n\
                 [engine.packages]\nenabled = [\"acacia-input\"]\n";
     let manifest = |switches: &str| {
         let body = if switches.is_empty() {

@@ -50,7 +50,7 @@ fn journal_and_staging_symlinks_cannot_redirect_recovery_cleanup() {
 #[test]
 fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
     let project = tempfile::tempdir().expect("project");
-    std::fs::write(project.path().join("acacia.toml"), b"[project]\nname = \"original\"\n")
+    std::fs::write(project.path().join("original.acaprj"), b"[project]\n")
         .expect("write original manifest");
     let mut original = ProjectImportStore::begin_write(project.path()).expect("original write");
     original
@@ -59,7 +59,7 @@ fn retired_journal_with_failed_fence_clear_retries_without_replaying_commit() {
         .expect("register original asset");
     original.commit().expect("commit original generation");
 
-    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\nname = \"candidate\"\n".to_vec()))
+    let refresh = PackageManifestRefresh::begin(project.path(), |_| Ok(b"[project]\n".to_vec()))
         .expect("begin refresh");
     refresh.publish_candidate().expect("publish candidate");
     let mut write = refresh.begin_import_write().expect("candidate write");

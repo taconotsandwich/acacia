@@ -5,8 +5,8 @@ const PLUGIN: &str = include_str!("managed_plugin.cs");
 fn project(marker: &Path) -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"managed-shell-reload\"\n[engine]\nversion = \"0.1.0\"\n\
+        project.path().join("managed-shell-reload.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n\
          [engine.packages]\nenabled = [\"acacia-script-cs\"]\n",
     )
     .unwrap();

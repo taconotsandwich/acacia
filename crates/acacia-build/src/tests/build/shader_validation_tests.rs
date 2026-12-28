@@ -10,11 +10,10 @@ fn write_shader_test_manifest(project_dir: &std::path::Path) {
 #[cfg(feature = "acacia-compute")]
 fn write_shader_test_manifest_with(project_dir: &std::path::Path, packages: &[&str]) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-test.acaprj"),
         format!(
             r#"
 [project]
-name = "shader-test"
 [engine]
 version = "0.1.0"
 
@@ -107,10 +106,9 @@ fn player_shader_library_follows_resolved_engine_packages() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-selection-test.acaprj"),
         r#"
 [project]
-name = "shader-selection-test"
 [engine]
 version = "0.1.0"
 
@@ -167,11 +165,10 @@ fn baked_linux_backend_ids(kind: &str) -> Vec<Vec<u64>> {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-backend-test.acaprj"),
         format!(
             r#"
 [project]
-name = "shader-backend-test"
 kind = "{kind}"
 [engine]
 version = "0.1.0"
@@ -285,10 +282,9 @@ fn pack_resolves_public_surface_shader_abi() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("surface-shader-test.acaprj"),
         r#"
 [project]
-name = "surface-shader-test"
 [engine]
 version = "0.1.0"
 
@@ -359,10 +355,9 @@ fn pack_rejects_compute_wgsl_without_compute_package() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-test.acaprj"),
         r#"
 [project]
-name = "shader-test"
 [engine]
 version = "0.1.0"
 
@@ -434,10 +429,9 @@ fn pack_resolves_imports_across_packed_shaders() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-test.acaprj"),
         r#"
 [project]
-name = "shader-test"
 [engine]
 version = "0.1.0"
 
@@ -481,11 +475,10 @@ enabled = ["acacia-rendering"]
     drop(store);
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("shader-test.acaprj"),
         format!(
             r#"
 [project]
-name = "shader-test"
 [engine]
 version = "0.1.0"
 

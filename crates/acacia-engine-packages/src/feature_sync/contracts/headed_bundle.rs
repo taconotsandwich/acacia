@@ -15,8 +15,8 @@ use crate::feature_sync::{
 
 const DEV_BUNDLE_MANIFEST: &str = "crates/acacia-dev-bundle/Cargo.toml";
 const HEADED_APP_MANIFESTS: [&str; 2] = [
-    "crates/acacia-editor-app/acacia.toml",
-    "crates/acacia-launcher-app/acacia.toml",
+    "crates/acacia-editor-app/acacia-editor.acaprj",
+    "crates/acacia-launcher-app/acacia-launcher.acaprj",
 ];
 const HEADED_FEATURE: &str = "headed";
 

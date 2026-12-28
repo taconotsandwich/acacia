@@ -38,10 +38,9 @@ fn write_project(project: &Path, library_file: &str) {
     std::fs::write(project.join("native").join(library_file), b"payload-library").unwrap();
     std::fs::write(project.join("native").join(RESOURCE_FILE), b"payload-model").unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("native-payload.acaprj"),
         format!(
             r#"[project]
-name = "native-payload"
 version = "0.1.0"
 
 [engine]

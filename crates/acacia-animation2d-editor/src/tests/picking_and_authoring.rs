@@ -169,7 +169,7 @@ fn tiny_test_png() -> Vec<u8> {
 fn open_test_animation2d_session(root: &std::path::Path) -> EditorSession {
     std::fs::create_dir_all(root).unwrap();
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-animation2d\"]\n",
     )
     .unwrap();

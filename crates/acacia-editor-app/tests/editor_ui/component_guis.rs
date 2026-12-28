@@ -33,8 +33,8 @@ fn turret_editor(linked: bool, drawer: bool) -> ([tempfile::TempDir; 2], App, Se
     crate::initialize_editor_registry();
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"turret\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
+        project.path().join("turret.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n",
     )
     .unwrap();
     std::fs::create_dir_all(project.path().join("assets/editor")).unwrap();

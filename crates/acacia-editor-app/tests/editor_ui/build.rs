@@ -12,7 +12,7 @@ fn manifest(root: &std::path::Path, packages: &[&str]) {
         .map(|package| format!("\"{package}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"build\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n")).unwrap();
+    std::fs::write(root.join("build.acaprj"), format!("[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{packages}]\n")).unwrap();
 }
 
 fn build_fixture(packages: &[&str]) -> (tempfile::TempDir, App, SessionThread, acacia_core::Entity) {
@@ -120,7 +120,7 @@ fn run_hint(app: &mut App, entity: acacia_core::Entity) -> Option<String> {
 #[test]
 fn platform_choices_and_profiles_update_the_shared_build_settings() {
     let (temp, mut app, thread, entity) = build_fixture(&["acacia-platform-linux", "acacia-platform-web"]);
-    let original = std::fs::read(temp.path().join("acacia.toml")).unwrap();
+    let original = std::fs::read(temp.path().join("build.acaprj")).unwrap();
     assert!(
         enabled(&app, entity, "build-player"),
         "{}",
@@ -167,7 +167,7 @@ fn platform_choices_and_profiles_update_the_shared_build_settings() {
     run_until_idle(&mut app);
     click(&mut app, entity, "build-dev");
     assert!(!thread.handle().read().snapshot.presentation.build.release);
-    assert_eq!(std::fs::read(temp.path().join("acacia.toml")).unwrap(), original);
+    assert_eq!(std::fs::read(temp.path().join("build.acaprj")).unwrap(), original);
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }

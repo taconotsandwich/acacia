@@ -80,7 +80,7 @@ fn apply_node_rejects_short_disabled_component_key() {
 fn enter_errors_after_app_construction_shutdown_once() {
     let world = node_world_at(4.0);
     let malformed_project = tempfile::tempdir().unwrap();
-    std::fs::write(malformed_project.path().join("acacia.toml"), "not = [valid").unwrap();
+    std::fs::write(malformed_project.path().join("test-project.acaprj"), "not = [valid").unwrap();
 
     OwnedApp::reset_shutdown_count_for_tests();
     let mut backend = RuntimePlayBackend::new(&[]);

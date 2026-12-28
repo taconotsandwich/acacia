@@ -65,7 +65,7 @@ fn project_fixture_packages(
     let temp = tempfile::tempdir().unwrap();
     let root = temp.path().join("graph");
     acacia_editor::session::EditorSession::create_project(&root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = root.join("graph.acaprj");
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

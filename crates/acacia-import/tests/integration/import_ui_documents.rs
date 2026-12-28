@@ -15,10 +15,10 @@ fn project(ui_package: bool) -> tempfile::TempDir {
 fn write_manifest(root: &std::path::Path, ui_package: bool) {
     let packages = if ui_package { "\"acacia-ui\"" } else { "" };
     std::fs::write(
-        root.join("acacia.toml"),
+        root.join("editor-documents.acaprj"),
         format!(
             concat!(
-                "[project]\nname = \"editor-documents\"\n",
+                "[project]\n",
                 "[engine]\nversion = \"acacia-test-engine\"\n",
                 "[engine.packages]\nenabled = [{packages}]\n",
             ),

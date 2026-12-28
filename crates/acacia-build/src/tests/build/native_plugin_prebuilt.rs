@@ -14,8 +14,8 @@ fn write_project(project: &Path, entries: &str) {
     };
     acacia_project::cargo_workspace::write_default(project, &members).unwrap();
     std::fs::write(
-        project.join("acacia.toml"),
-        format!("[project]\nname = 'prebuilt'\n[engine.packages]\nenabled = []\n[native_plugins]\n{entries}\n"),
+        project.join("prebuilt.acaprj"),
+        format!("[project]\n[engine.packages]\nenabled = []\n[native_plugins]\n{entries}\n"),
     )
     .unwrap();
 }
@@ -271,8 +271,8 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     std::fs::write(plugin.join("src/lib.rs"), "pub fn play() {}\n").unwrap();
     acacia_project::cargo_workspace::write_default(dir.path(), &["gameplay"]).unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
-        "[project]\nname = 'rust-scripts-embedded'\n[engine.packages]\nenabled = ['acacia-script-rs']\n\
+        dir.path().join("rust-scripts-embedded.acaprj"),
+        "[project]\n[engine.packages]\nenabled = ['acacia-script-rs']\n\
          [native_plugins]\ngameplay = { path = 'gameplay', importers = false }\n",
     )
     .unwrap();

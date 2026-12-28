@@ -50,7 +50,7 @@ fn default_template_copies_only_the_3d_minimal_project() {
 
     create_project(&project_path, "test-project", ScaffoldOptions::default()).unwrap();
 
-    assert!(project_path.join("acacia.toml").exists());
+    assert!(project_path.join("test-project.acaprj").exists());
     let store = open_project_import_store(&project_path);
     let generation = store
         .generation_sha256()
@@ -319,7 +319,7 @@ fn force_flag_allows_overwrite() {
         },
     );
     assert!(result.is_ok());
-    assert!(project_path.join("acacia.toml").exists());
+    assert!(project_path.join("force-test.acaprj").exists());
 }
 
 #[test]
@@ -364,20 +364,20 @@ fn a_read_only_sample_copies_into_files_its_user_can_edit() {
     let dir = tempfile::tempdir().unwrap();
     let sample = dir.path().join("sample");
     std::fs::create_dir_all(sample.join("hooks")).unwrap();
-    std::fs::write(sample.join("acacia.toml"), "name = \"sample\"\n").unwrap();
+    std::fs::write(sample.join("sample.acaprj"), "version = \"0.1.0\"\n").unwrap();
     std::fs::write(sample.join("hooks/pre-commit"), "#!/bin/sh\n").unwrap();
-    std::fs::set_permissions(sample.join("acacia.toml"), std::fs::Permissions::from_mode(0o444)).unwrap();
+    std::fs::set_permissions(sample.join("sample.acaprj"), std::fs::Permissions::from_mode(0o444)).unwrap();
     std::fs::set_permissions(sample.join("hooks/pre-commit"), std::fs::Permissions::from_mode(0o555)).unwrap();
     let project = dir.path().join("project");
 
     copy_sample_tree(&sample, &project).unwrap();
 
     let mode = |file: &str| std::fs::metadata(project.join(file)).unwrap().permissions().mode();
-    assert_eq!(mode("acacia.toml") & 0o300, 0o200, "a plain file is writable and not executable");
+    assert_eq!(mode("sample.acaprj") & 0o300, 0o200, "a plain file is writable and not executable");
     assert_eq!(mode("hooks/pre-commit") & 0o300, 0o300, "a hook is writable and executable");
     assert_eq!(
-        std::fs::read_to_string(project.join("acacia.toml")).unwrap(),
-        "name = \"sample\"\n"
+        std::fs::read_to_string(project.join("sample.acaprj")).unwrap(),
+        "version = \"0.1.0\"\n"
     );
 }
 

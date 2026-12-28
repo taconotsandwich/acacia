@@ -37,7 +37,7 @@ impl SkeletalClipFixture {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path().join("clips");
         EditorSession::create_project(&root, None).unwrap();
-        let path = root.join("acacia.toml");
+        let path = root.join("clips.acaprj");
         let mut manifest = std::fs::read_to_string(&path)
             .unwrap()
             .parse::<toml_edit::DocumentMut>()

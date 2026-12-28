@@ -71,7 +71,7 @@ fn the_world_view_compiles_the_3d_default_renderer_when_2d_package_is_absent() {
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
     )
     .unwrap();
@@ -98,7 +98,7 @@ fn the_world_view_distinguishes_missing_editor_import_manifest_from_broken_rende
     let temp = tempfile::tempdir().unwrap();
     let project = temp.path();
     std::fs::write(
-        project.join("acacia.toml"),
+        project.join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-rendering3d\"]\n",
     )
     .unwrap();

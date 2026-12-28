@@ -33,8 +33,8 @@ impl Fixture {
     fn new(parts: &[&str]) -> Self {
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"rust-editor\"\n[engine.packages]\nenabled = []\n",
+            project.path().join("rust-editor.acaprj"),
+            "[project]\n[engine.packages]\nenabled = []\n",
         )
         .unwrap();
         std::fs::write(project.path().join("fixture-parts"), parts.join("\n")).unwrap();

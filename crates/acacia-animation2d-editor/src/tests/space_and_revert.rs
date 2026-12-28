@@ -83,7 +83,7 @@ impl RigFixture {
         let root = temp.path().join("project");
         std::fs::create_dir_all(&root).unwrap();
         std::fs::write(
-            root.join("acacia.toml"),
+            root.join("test-project.acaprj"),
             "[engine.packages]\nenabled = [\"acacia-animation2d\"]\n",
         )
         .unwrap();

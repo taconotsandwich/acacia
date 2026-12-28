@@ -166,7 +166,7 @@ impl WindowHarness {
         let project_root = temp.path().join("project");
         std::fs::create_dir_all(&project_root).unwrap();
         std::fs::write(
-            project_root.join("acacia.toml"),
+            project_root.join("test-project.acaprj"),
             "[engine.packages]\nenabled = [\"acacia-animation2d\"]\n",
         )
         .unwrap();

@@ -287,7 +287,7 @@ fn a_removed_project_keeps_its_folder_and_comes_back_when_registered() {
     let fixture = Fixture::new();
     let created = fixture.create("game");
     let path = json!({"path": created["path"]});
-    let manifest = fixture.temp.path().join("projects/game/acacia.toml");
+    let manifest = fixture.temp.path().join("projects/game/game.acaprj");
 
     let removed = fixture.send(api::LAUNCHER_PROJECTS_REMOVE, path.clone());
     assert_eq!(removed, EditorHostResponse::success(None));
@@ -337,7 +337,7 @@ fn a_check_says_what_stops_a_folder_from_opening() {
     fixture.create("good");
     fs::create_dir(root.join("empty")).unwrap();
     fs::create_dir(root.join("broken")).unwrap();
-    fs::write(root.join("broken/acacia.toml"), "[invalid").unwrap();
+    fs::write(root.join("broken/broken.acaprj"), "[invalid").unwrap();
 
     let good = fixture.ask(
         api::LAUNCHER_PROJECTS_CHECK,

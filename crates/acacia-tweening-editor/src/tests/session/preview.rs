@@ -11,7 +11,7 @@ fn inspector_bindings_are_session_owned_typed_and_revision_checked() {
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("assets")).unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
+        temp.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();
@@ -105,7 +105,7 @@ fn subsystem_preview_fields_require_complete_bindings_without_editing_the_asset(
     let temp = tempfile::tempdir().unwrap();
     std::fs::create_dir(temp.path().join("assets")).unwrap();
     std::fs::write(
-        temp.path().join("acacia.toml"),
+        temp.path().join("test-project.acaprj"),
         "[engine.packages]\nenabled = [\"acacia-tweening\"]\n",
     )
     .unwrap();

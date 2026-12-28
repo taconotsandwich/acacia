@@ -18,7 +18,6 @@ const SERVER_WORLD: &str = "assets/worlds/server.acacia";
 /// world the project builds servers with, the client in the open document.
 const MANIFEST: &str = r#"
 [project]
-name = "server-plan-test"
 [engine]
 version = "0.1.0"
 [engine.packages]
@@ -119,7 +118,7 @@ role = "server"
 fn write_project(root: &Path) {
     acacia_project::cargo_workspace::write_default(root, &["program_probe"]).unwrap();
     super::write_script_crate(root, "program_probe", &program_probe("first"));
-    std::fs::write(root.join("acacia.toml"), MANIFEST).unwrap();
+    std::fs::write(root.join("test-project.acaprj"), MANIFEST).unwrap();
     let scripts = [("DoorProbe.cs", MANAGED_PROBE), ("InputFrameTool.cs", INPUT_TOOL)];
     write_managed_scripts(root, &scripts);
     std::fs::create_dir_all(root.join("assets/worlds")).unwrap();

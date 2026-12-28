@@ -10,7 +10,7 @@ fn cached_input_assets_are_revalidated_after_only_project_schemes_change() {
         } else {
             String::new()
         };
-        std::fs::write(root.join("acacia.toml"), format!("[project]\nname=\"input-validation\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n{grouping}")).unwrap();
+        std::fs::write(root.join("input-validation.acaprj"), format!("[project]\n[engine.packages]\nenabled=[\"acacia-input\"]\n{grouping}")).unwrap();
         let table: acacia_binary::Table = toml::from_str(
             r#"
 type = "InputActionMapAsset"
@@ -92,8 +92,8 @@ fn stale_staged_input_schemes_are_ignored_when_the_current_build_excludes_input_
     let id = AssetId::new();
     let write_manifest = |enabled: &str| {
         std::fs::write(
-            root.join("acacia.toml"),
-            format!("[project]\nname=\"input-selection\"\n[engine.packages]\nenabled={enabled}\n"),
+            root.join("input-selection.acaprj"),
+            format!("[project]\n[engine.packages]\nenabled={enabled}\n"),
         )
         .unwrap();
     };
@@ -205,8 +205,8 @@ fn a_bad_input_map_fails_the_project_data_stage_before_scripts_compile() {
         let root = dir.path();
         let id = AssetId::new();
         std::fs::write(
-            root.join("acacia.toml"),
-            "[project]\nname=\"early-input\"\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
+            root.join("early-input.acaprj"),
+            "[project]\n[engine.packages]\nenabled=[\"acacia-input\"]\n",
         )
         .unwrap();
         let table: acacia_binary::Table = toml::from_str(

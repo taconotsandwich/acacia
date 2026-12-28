@@ -96,7 +96,7 @@ fn command_directories_receive_copied_samples_and_built_fixtures() {
         r#"set -eu
 sample=${ACACIA_BENCH_SAMPLES#*:'"'}
 sample=${sample%'"}'}
-IFS= read -r manifest_line < "$sample/acacia.toml"
+IFS= read -r manifest_line < "$sample/test-project.acaprj"
 test -n "$manifest_line"
 IFS= read -r fixture < "$ACACIA_COMMAND_FIXTURE"
 test "$fixture" = fixture-data
@@ -143,8 +143,8 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     .unwrap();
     assert!(samples[&sample_id].starts_with(&artifact.directory));
     assert_eq!(
-        fs::read(samples[&sample_id].join("acacia.toml")).unwrap(),
-        fs::read(sample_source.join("acacia.toml")).unwrap()
+        fs::read(samples[&sample_id].join("test-project.acaprj")).unwrap(),
+        fs::read(sample_source.join("test-project.acaprj")).unwrap()
     );
     let batch = collect(&target, program, &home.join("raw/directory-workload")).unwrap();
     assert_eq!(batch.samples[0].id, target.cases[0]);

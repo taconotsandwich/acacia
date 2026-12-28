@@ -18,9 +18,8 @@ use acacia_import_cli::import_model::stage_external_model;
 fn test_project() -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("project tempdir");
     fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("import-model-test.acaprj"),
         r#"[project]
-name = "import-model-test"
 version = "0.1.0"
 
 [engine]

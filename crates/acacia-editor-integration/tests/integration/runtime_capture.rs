@@ -51,7 +51,7 @@ fn capture_running_world() {
         acacia_core::SoftwareAdapterPolicy::Allow => (None, "forbid"),
     };
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("test-project.acaprj"),
         format!("[engine.packages]\nenabled = [\"acacia-rendering3d\", \"acacia-script-rs\"]\n[graphics]\nsoftware_adapter = \"{authored_policy}\"\n"),
     )
     .unwrap();

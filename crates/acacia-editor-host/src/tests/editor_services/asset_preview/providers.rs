@@ -47,8 +47,8 @@ impl ProviderFixture {
             }
             Backend::Linked => (None, project.path().join("previews.txt"), None),
         };
-        let manifest = "[project]\nname = \"previews\"\n[engine.packages]\nenabled = []\n";
-        std::fs::write(project.path().join("acacia.toml"), manifest).unwrap();
+        let manifest = "[project]\n[engine.packages]\nenabled = []\n";
+        std::fs::write(project.path().join("test-project.acaprj"), manifest).unwrap();
 
         let mut state = EditorState::default();
         state.set_project("previews", project.path().display().to_string(), "ready");

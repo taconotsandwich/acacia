@@ -250,8 +250,8 @@ impl Spatial {
         let _managed_editor = managed_editor_dir();
         let project = tempfile::tempdir().unwrap();
         std::fs::write(
-            project.path().join("acacia.toml"),
-            "[project]\nname = \"spatial\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-audio\"]\n",
+            project.path().join("spatial.acaprj"),
+            "[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\", \"acacia-audio\"]\n",
         )
         .unwrap();
         let mut editor = EditorState::default();

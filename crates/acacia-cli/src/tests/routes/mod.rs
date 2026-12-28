@@ -13,8 +13,8 @@ mod families;
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'routes'\n[engine.packages]\nenabled = []\n",
+        project.path().join("routes.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     std::fs::create_dir(project.path().join("assets")).unwrap();
@@ -164,7 +164,7 @@ fn the_run_route_takes_a_plan_without_what_the_plan_decides() {
     let error = run(json!({"plan": "versus", "smokeSeconds": 3, "profile": "release"}));
     assert_eq!(
         error.to_string(),
-        "the project has no plan 'versus'; acacia.toml has no [plans]"
+        "the project has no plan 'versus'; the project manifest has no [plans]"
     );
     let error = run(json!({"plan": "versus", "smokeSeconds": 0}));
     assert_eq!(error.to_string(), "--smoke-seconds must be at least 1");

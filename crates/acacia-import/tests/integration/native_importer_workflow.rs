@@ -124,8 +124,8 @@ fn write_project_manifest(project_root: &std::path::Path) {
     std::fs::copy(fixture_dir.join("src/lib.rs"), plugin_dir.join("src/lib.rs")).unwrap();
     acacia_project::cargo_workspace::write_default(project_root, &["plugins/workflow"]).unwrap();
     std::fs::write(
-        project_root.join("acacia.toml"),
-        "[project]\nname = \"native-workflow-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = \"plugins/workflow\"\nimporters = true\n",
+        project_root.join("native-workflow-test.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins.workflow]\npath = \"plugins/workflow\"\nimporters = true\n",
     )
     .unwrap();
 }

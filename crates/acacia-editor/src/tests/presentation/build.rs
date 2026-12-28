@@ -7,7 +7,7 @@ fn manifest(root: &Path, packages: &[&str]) {
         .map(|package| format!("\"{package}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"build\"\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{enabled}]\n")).unwrap();
+    std::fs::write(root.join("build.acaprj"), format!("[project]\nversion = \"0.1.0\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [{enabled}]\n")).unwrap();
 }
 
 fn session(root: &Path) -> EditorSession {

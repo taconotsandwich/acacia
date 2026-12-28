@@ -4,10 +4,9 @@ fn build_context_construction() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-game.acaprj"),
         r#"
 [project]
-name = "test-game"
 
 [engine]
 version = "0.1.0"
@@ -60,10 +59,9 @@ enabled = []
 fn build_context_for_bare_reads_the_selected_profile_triple() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("bare-game.acaprj"),
         r#"
 [project]
-name = "bare-game"
 
 [engine.packages]
 enabled = []
@@ -119,10 +117,9 @@ fn build_context_rejects_bare_without_a_selected_profile() {
 fn build_context_host_flag_overrides_the_manifest_default() {
     let dir = tempfile::tempdir().unwrap();
     std::fs::write(
-        dir.path().join("acacia.toml"),
+        dir.path().join("bare-game.acaprj"),
         r#"
 [project]
-name = "bare-game"
 
 [engine.packages]
 enabled = []
@@ -160,10 +157,9 @@ fn server_build_context_isolated_from_client_output() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-game.acaprj"),
         r#"
 [project]
-name = "test-game"
 
 [engine]
 version = "0.1.0"
@@ -218,10 +214,9 @@ fn server_build_preserves_semantic_packages_and_selects_headless_features() {
     let project_dir = dir.path();
 
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("network-game.acaprj"),
         r#"
 [project]
-name = "network-game"
 
 [engine]
 version = "0.1.0"
@@ -355,9 +350,9 @@ fn server_build_rejects_non_desktop_targets_before_building() {
 
 fn write_context_manifest(project_dir: &Path, enabled: &str) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("platform-test.acaprj"),
         format!(
-            "[project]\nname = \"platform-test\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = {enabled}\n"
+            "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = {enabled}\n"
         ),
     )
     .unwrap();
@@ -502,7 +497,7 @@ fn platform_build_validation_requires_concrete_platform_package() {
 fn server_build_selects_its_startup_world_without_changing_the_client() {
     let dir = tempfile::tempdir().unwrap();
     write_context_manifest(dir.path(), "[]");
-    let path = dir.path().join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&dir.path())).unwrap();
     let original = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
@@ -544,7 +539,7 @@ fn server_build_selects_its_startup_world_without_changing_the_client() {
 fn server_build_rejects_a_startup_world_outside_the_project() {
     let dir = tempfile::tempdir().unwrap();
     write_context_manifest(dir.path(), "[]");
-    let path = dir.path().join("acacia.toml");
+    let path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&dir.path())).unwrap();
     let original = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         &path,
@@ -577,8 +572,8 @@ fn server_build_rejects_a_startup_world_outside_the_project() {
 fn products_of_different_roles_targets_and_profiles_share_no_writable_directory() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"test-game\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+        project.path().join("test-game.acaprj"),
+        "[project]\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let root = dunce::canonicalize(project.path()).unwrap();

@@ -42,7 +42,7 @@ fn package_route_commit_marker_failure_rolls_back_disk_and_session() {
     );
     session.inject_package_refresh_commit_marker_fault();
     let mut host = EditorFixture::with_session(session);
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).expect("original manifest");
     let original_store = import_store_tree(&project_dir);
     let original_snapshot = host.session.snapshot();
@@ -91,7 +91,7 @@ fn package_route_rejects_queued_and_running_asset_imports_without_disk_changes()
     let project_dir = temp.path().join("package-import-preflight");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).expect("create project");
     let import_job = session.enqueue_job(EditorJobKind::ImportAssets, "Import sentinel");
-    let manifest_path = project_dir.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap();
     let original_manifest = std::fs::read(&manifest_path).expect("original manifest");
     let original_store = import_store_tree(&project_dir);
     let request = || {
@@ -200,7 +200,7 @@ fn pending_recovery_blocks_an_import() {
     assert!(refresh.is_success(), "committed refresh failed: {refresh:?}");
     assert!(host.session.package_refresh_recovery_pending());
 
-    let manifest_before = std::fs::read(project_dir.join("acacia.toml")).expect("committed manifest");
+    let manifest_before = std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("committed manifest");
     drop(assert_writer_lease_is_held(&project_dir));
     let head_path = project_dir.join("caches/imports/assets.registry");
     let head_before = std::fs::read(&head_path).expect("committed raw HEAD");
@@ -220,7 +220,7 @@ fn pending_recovery_blocks_an_import() {
 
     assert!(host.session.jobs().is_empty(), "a blocked import must not add a job");
     assert_eq!(
-        std::fs::read(project_dir.join("acacia.toml")).expect("unchanged manifest"),
+        std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).expect("unchanged manifest"),
         manifest_before
     );
     assert_eq!(std::fs::read(&head_path).expect("unchanged raw HEAD"), head_before);

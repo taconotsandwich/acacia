@@ -9,8 +9,8 @@ fn project_backend_flags_reach_the_generated_app_runtime() {
     let project = tempfile::tempdir().unwrap();
     crate::cargo_workspace::write_default(project.path(), &[]).unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"audio-host\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
+        project.path().join("audio-host.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-audio\"]\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n",
     ).unwrap();
     for tests in [ProjectTestImage::None, ProjectTestImage::App, ProjectTestImage::Editor] {
         let image = ProjectImageBuild::generate(

@@ -255,8 +255,8 @@ fn a_plan_run_refuses_what_it_cannot_run_before_it_builds() {
     ));
 
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'plans'\n[engine.packages]\nenabled = []\n\
+        project.path().join("plans.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n\
          [[plans.clients.instance]]\nname = 'client'\n\
          [[plans.servers.instance]]\nname = 'server'\nrole = 'server'\n",
     )
@@ -317,8 +317,8 @@ fn a_plan_with_a_headless_page_is_refused_without_its_browser_before_it_builds()
         return;
     };
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'plans'\n[engine.packages]\nenabled = []\n\
+        project.path().join("plans.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n\
          [[plans.headless.instance]]\nname = 'client'\n\
          [[plans.headless.instance]]\nname = 'bot'\ntarget = 'web'\nview = 'headless'\n\
          [[plans.window.instance]]\nname = 'browser'\ntarget = 'web'\n",

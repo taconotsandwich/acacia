@@ -6,10 +6,9 @@ fn create_test_project(dir: &Path, packages_toml: &str) -> PathBuf {
     let project_dir = dir.join("test-project");
     std::fs::create_dir_all(&project_dir).unwrap();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("test-game.acaprj"),
         format!(
             r#"[project]
-name = "test-game"
 
 [engine]
 version = "0.1.0"
@@ -179,7 +178,7 @@ dependencies = []
 
     cmd_pkg_remove(&project_dir, "leaf").unwrap();
 
-    let content = std::fs::read_to_string(project_dir.join("acacia.toml")).unwrap();
+    let content = std::fs::read_to_string(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).unwrap();
     assert!(!content.contains("leaf"), "leaf should be removed from acacia.toml");
 
     let lockfile_content = std::fs::read_to_string(project_dir.join("packages.lock")).unwrap();
@@ -213,7 +212,7 @@ dependencies = []
         LOCKFILE_VERSION = acacia_pkg::lockfile::LOCKFILE_VERSION
     );
     std::fs::write(project_dir.join("packages.lock"), &lockfile).unwrap();
-    let manifest = std::fs::read(project_dir.join("acacia.toml")).unwrap();
+    let manifest = std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).unwrap();
     let victim = project_dir.join("caches/victim");
     std::fs::create_dir_all(&victim).unwrap();
     std::fs::write(victim.join("kept.txt"), "kept").unwrap();
@@ -228,7 +227,7 @@ dependencies = []
             "{name}: {result:?}"
         );
         assert_eq!(
-            std::fs::read(project_dir.join("acacia.toml")).unwrap(),
+            std::fs::read(acacia_project::manifest::find_project_manifest(std::path::Path::new(&project_dir)).unwrap()).unwrap(),
             manifest,
             "{name}"
         );

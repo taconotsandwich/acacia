@@ -37,9 +37,8 @@ fn inspection_retains_project_script_and_data_records() {
     let engine = EngineSource::editor_root().unwrap();
     crate::cargo_workspace::write_default(project.path(), &["scripts"]).unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
+        project.path().join("inspection-retention.acaprj"),
         r#"[project]
-name = "inspection-retention"
 [engine]
 version = "0.1.0"
 [engine.packages]

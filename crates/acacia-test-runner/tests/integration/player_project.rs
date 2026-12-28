@@ -138,10 +138,9 @@ fn write_project(project: &Path, target: TestTarget) {
         TestTarget::Web => unreachable!("native Player cases do not target Web"),
     }
     fs::write(
-        project.join("acacia.toml"),
+        project.join("player-conformance.acaprj"),
         format!(
             r#"[project]
-name = "player-conformance"
 [engine]
 version = "0.1.0"
 [engine.packages]

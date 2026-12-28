@@ -92,7 +92,7 @@ impl Fixture {
         let temp = tempfile::tempdir().unwrap();
         let root = temp.path();
         std::fs::create_dir_all(root.join("assets/scripts/csharp")).unwrap();
-        std::fs::write(root.join("acacia.toml"), "[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n").unwrap();
+        std::fs::write(root.join("refresh.acaprj"), "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\"]\n").unwrap();
         std::fs::write(
             root.join("assets/scripts/csharp/Game.csproj"),
             "<Project Sdk=\"Acacia.Sdk\" />",
@@ -101,7 +101,7 @@ impl Fixture {
         std::fs::write(root.join("assets/scripts/csharp/Game.cs"), "class Game {}\n").unwrap();
         if native {
             let editor = if editor { ", editor = true" } else { "" };
-            std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
+            std::fs::write(root.join("refresh.acaprj"), format!("[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
             if let Some(target) = linked_target {
                 #[cfg(unix)]
                 std::os::unix::fs::symlink(target, root.join("gameplay")).unwrap();

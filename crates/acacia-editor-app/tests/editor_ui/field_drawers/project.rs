@@ -7,7 +7,7 @@ pub(super) fn build(linked: bool) -> [tempfile::TempDir; 2] {
     let project = tempfile::tempdir().unwrap();
     let build = tempfile::tempdir().unwrap();
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).ancestors().nth(1).unwrap();
-    std::fs::write(project.path().join("acacia.toml"), "[project]\nname = \"drawers\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n[native_plugins]\ngame = {path = \"game\", importers = false}\n").unwrap();
+    std::fs::write(project.path().join("drawers.acaprj"), "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-ui\"]\n[native_plugins]\ngame = {path = \"game\", importers = false}\n").unwrap();
     let attributes = project.path().join("attributes");
     std::fs::create_dir_all(attributes.join("src")).unwrap();
     std::fs::write(attributes.join("Cargo.toml"), format!("[package]\nname = \"drawer-attributes\"\nversion = \"0.1.0\"\nedition = \"2021\"\n[dependencies]\nacacia = {{path = {:?}, default-features = false, features = [\"script\"]}}\n", crates.join("acacia"))).unwrap();

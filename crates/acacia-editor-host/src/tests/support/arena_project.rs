@@ -22,8 +22,8 @@ impl ArenaProject {
         let root = folder.path().canonicalize().unwrap().join("arena-game");
         std::fs::create_dir_all(root.join("assets/worlds")).unwrap();
         std::fs::write(
-            root.join("acacia.toml"),
-            "[project]\nname = \"arena-game\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+            root.join("arena-game.acaprj"),
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
              [[plans.arena.instance]]\nname = \"red\"\nworld = \"assets/worlds/arena.acacia\"\n\
              [[plans.dedicated.instance]]\nname = \"server\"\nrole = \"server\"\n\
              world = \"assets/worlds/arena.acacia\"\n",

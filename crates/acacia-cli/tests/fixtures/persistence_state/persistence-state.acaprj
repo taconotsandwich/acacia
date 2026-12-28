@@ -1,5 +1,4 @@
 [project]
-name = "persistence-state"
 version = "0.1.0"
 
 [engine]

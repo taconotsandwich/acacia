@@ -77,8 +77,8 @@ pub(crate) fn assert_stderr_has_each_line_once(logs: &[PlayLog]) {
 fn project() -> tempfile::TempDir {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = \"launch-values-test\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+        project.path().join("launch-values-test.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let settings = project.path().join("settings/project");

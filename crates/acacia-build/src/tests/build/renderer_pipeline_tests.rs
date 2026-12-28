@@ -89,11 +89,10 @@ fn write_2d_renderer_project(
     target: &acacia_asset::ImportTarget,
 ) {
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("renderer-test.acaprj"),
         format!(
             r#"
 [project]
-name = "renderer-test"
 [engine]
 version = "0.1.0"
 
@@ -345,10 +344,9 @@ fn renderer_pipeline_absent_bakes_nothing() {
     let dir = tempfile::tempdir().unwrap();
     let project_dir = dir.path();
     std::fs::write(
-        project_dir.join("acacia.toml"),
+        project_dir.join("renderer-less.acaprj"),
         r#"
 [project]
-name = "renderer-less"
 [engine]
 version = "0.1.0"
 

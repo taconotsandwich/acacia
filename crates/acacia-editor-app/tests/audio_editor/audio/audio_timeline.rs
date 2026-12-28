@@ -44,7 +44,7 @@ fn cue() -> Vec<u8> {
 fn create_project(root: &Path) -> String {
     crate::initialize_editor_registry();
     acacia_editor::session::EditorSession::create_project(root, None).unwrap();
-    let manifest_path = root.join("acacia.toml");
+    let manifest_path = acacia_project::manifest::find_project_manifest(std::path::Path::new(&root)).unwrap();
     let mut manifest = std::fs::read_to_string(&manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()

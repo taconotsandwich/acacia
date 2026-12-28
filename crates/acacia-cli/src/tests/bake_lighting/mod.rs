@@ -89,8 +89,8 @@ fn bake_lighting_reports_bad_profiles_and_missing_scenes() {
 fn a_bake_route_without_a_scene_fails_and_a_cancelled_one_ends_cancelled() {
     let project = tempfile::tempdir().unwrap();
     fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'baked'\n[engine.packages]\nenabled = []\n",
+        project.path().join("baked.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     let reply = routes::run(
@@ -124,8 +124,8 @@ fn a_bake_route_without_a_scene_fails_and_a_cancelled_one_ends_cancelled() {
 fn a_bake_route_records_the_files_it_wrote_and_the_warnings_it_raised() {
     let project = tempfile::tempdir().unwrap();
     fs::write(
-        project.path().join("acacia.toml"),
-        "[project]\nname = 'baked'\n[engine.packages]\nenabled = []\n",
+        project.path().join("baked.acaprj"),
+        "[project]\n[engine.packages]\nenabled = []\n",
     )
     .unwrap();
     fs::create_dir(project.path().join("scenes")).unwrap();
