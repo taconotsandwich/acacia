@@ -125,7 +125,7 @@ pub fn scan_projects_with_editor_manifest(
     if let Ok(entries) = fs::read_dir(&config.project_root) {
         for entry in entries.flatten() {
             let path = entry.path();
-            if !excluded.contains(path.as_path()) && path.is_dir() && path.join("acacia.toml").exists() {
+            if !excluded.contains(path.as_path()) && path.is_dir() && has_project_manifest_or_legacy(&path) {
                 paths.entry(path).or_insert(None);
             }
         }
@@ -374,7 +374,18 @@ pub fn clear_recent_projects(store: &LauncherStore, config: &mut LauncherConfig)
     store.save_config(config)
 }
 
-/// The folder of the project at `path`, which may name its `acacia.toml`.
+fn has_project_manifest_or_legacy(path: &Path) -> bool {
+    matches!(
+        acacia_project::manifest::find_project_manifest(path),
+        Ok(_)
+            | Err(
+                acacia_project::manifest::ManifestError::MultipleManifests { .. }
+                    | acacia_project::manifest::ManifestError::LegacyManifestFound { .. }
+            )
+    )
+}
+
+/// The folder of the project at `path`, which may name its `<name>.acaprj` manifest.
 pub(crate) fn project_folder(path: &Path) -> Result<PathBuf, LauncherError> {
     let folder =
         normalize_project_dir_input(path).map_err(|_| LauncherError::InvalidProjectPath(path.display().to_string()))?;

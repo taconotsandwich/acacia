@@ -116,7 +116,7 @@ weighs each step by how long it took in the project's `last.json`.
 8. Launchers, editors, `acacia new` and route hosts all write these files, so
    each change reads them again (`reload`) right before it is made and saved.
 9. The list holds a folder once, however a path to it is spelled. A path to a
-   project's `acacia.toml` names its folder, except when creating.
+   project's `<name>.acaprj` file names its folder, except when creating.
 10. Creating never replaces a folder unless asked (`NewProject::force`, which
     only `acacia new --force` sets), and never one an editor has open.
 11. `Acacia.Launcher.Editor.Start` ends when the editor is ready: `dispatch`

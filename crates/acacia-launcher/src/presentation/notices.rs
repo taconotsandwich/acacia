@@ -103,8 +103,12 @@ pub fn root_missing(root: &str) -> Notice {
 /// A folder the launcher could not add to the list: most often one that is
 /// not a project at all.
 pub fn import_failed(path: &Path, error: &LauncherError) -> Notice {
-    let text = if path.is_dir() && !path.join("acacia.toml").is_file() {
-        format!("Not an Acacia project: {} has no acacia.toml", path.display())
+    let text = if path.is_dir()
+        && matches!(
+            acacia_project::manifest::find_project_manifest(path),
+            Err(acacia_project::manifest::ManifestError::NotFound(_))
+        ) {
+        format!("Not an Acacia project: {} has no .acaprj manifest", path.display())
     } else {
         format!("Couldn't import {}: {error}", path.display())
     };

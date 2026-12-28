@@ -288,7 +288,10 @@ impl WorkspaceDomain {
     /// since the workspace last read it. The editor and the user both write it.
     pub(super) fn reread_play_plans(&mut self) {
         let project_root = Path::new(self.state.project_path());
-        if let Some(plans) = read_if_changed(&project_root.join("acacia.toml"), &mut self.play_plans_stamp, |_| {
+        let Ok(manifest_path) = acacia_project::manifest::find_project_manifest(project_root) else {
+            return;
+        };
+        if let Some(plans) = read_if_changed(&manifest_path, &mut self.play_plans_stamp, |_| {
             project_plan_names(project_root)
         }) {
             self.project_plans = plans;

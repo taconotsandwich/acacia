@@ -9,7 +9,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Responsibilities
 
-- Declares the editor as a project (`acacia.toml`, kind `tool`) with its
+- Declares the editor as a project (`acacia-editor.acaprj`, kind `tool`) with its
   startup world, UI documents and two native plugins: this crate and the
   `acacia-editor-ui` script crate.
 - Registers the `acacia-editor` `ApplicationPlugin`, whose `install`

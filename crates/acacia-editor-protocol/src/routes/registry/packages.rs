@@ -26,6 +26,9 @@ route_group! {
         result: "object { requested: list<string>, enabled: list<string> }",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [crate::routes::RefreshTarget::Packages, crate::routes::RefreshTarget::Project],
-        notes: ["Validates IDs and dependency closure through the shared engine package catalog before writing acacia.toml."],
+        notes: [
+            "Validates IDs and dependency closure through the shared engine package catalog before writing the \
+             project manifest."
+        ],
     }
 }

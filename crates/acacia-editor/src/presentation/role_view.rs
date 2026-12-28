@@ -153,8 +153,11 @@ impl RoleView {
     /// `acacia.toml` changed since the last read. A manifest that does not
     /// read leaves the packages as they were.
     pub(crate) fn reread_packages(&self, project_dir: &Path) {
+        let Ok(manifest_path) = acacia_project::manifest::find_project_manifest(project_dir) else {
+            return;
+        };
         let state = &mut *self.state.borrow_mut();
-        let read = read_if_changed(&project_dir.join("acacia.toml"), &mut state.manifest_stamp, |_| {
+        let read = read_if_changed(&manifest_path, &mut state.manifest_stamp, |_| {
             resolved_engine_packages_for_project(project_dir)
         });
         if let Some(Ok(packages)) = read

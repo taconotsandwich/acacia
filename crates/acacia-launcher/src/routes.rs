@@ -364,10 +364,13 @@ fn status_kind(project: &ProjectInfo) -> &'static str {
         "Valid"
     } else if project.missing {
         "DirectoryMissing"
-    } else if project.path.join("acacia.toml").is_file() {
-        "ManifestInvalid"
-    } else {
+    } else if matches!(
+        acacia_project::manifest::find_project_manifest(&project.path),
+        Err(acacia_project::manifest::ManifestError::NotFound(_))
+    ) {
         "ManifestMissing"
+    } else {
+        "ManifestInvalid"
     }
 }
 

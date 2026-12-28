@@ -205,7 +205,7 @@ pub static ROUTES: &[RouteSpec] = &[
                 name: "plan",
                 ty: "string",
                 required: false,
-                description: "Play plan of acacia.toml whose instances to run together on the host.",
+                description: "Play plan of the project manifest whose instances to run together on the host.",
             },
         ],
         result: "null",
@@ -405,7 +405,7 @@ pub static ROUTES: &[RouteSpec] = &[
         requirements: &[RouteRequirement::OpenProject],
         agent: true,
         off_thread: false,
-        description: "Add a package dependency to a project's acacia.toml, then install.",
+        description: "Add a package dependency to a project's .acaprj manifest, then install.",
         arguments: &[
             RouteArgument {
                 name: "nameOrUrl",

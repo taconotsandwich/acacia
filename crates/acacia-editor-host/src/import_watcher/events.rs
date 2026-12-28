@@ -10,21 +10,33 @@ use super::pending::ImportDependencyIndex;
 #[cfg(test)]
 use super::pending::dependency_owners;
 
-/// `acacia.toml` as the watcher last read it, with the stamp it was read
+/// The project manifest as the watcher last read it, with the stamp it was read
 /// under, so a tick tells an unchanged manifest from its metadata alone.
 pub(super) struct PackageManifest {
+    path: std::path::PathBuf,
     stamp: FileStamp,
     pub(super) bytes: Vec<u8>,
     /// The engine packages the manifest enabled when it last resolved.
     packages: Vec<String>,
 }
 
+fn find_manifest_path(project_dir: &Path) -> std::io::Result<std::path::PathBuf> {
+    acacia_project::manifest::find_project_manifest(project_dir).map_err(|error| match error {
+        acacia_project::manifest::ManifestError::IO(io) => io,
+        acacia_project::manifest::ManifestError::NotFound(_) => {
+            std::io::Error::new(std::io::ErrorKind::NotFound, error.to_string())
+        }
+        other => std::io::Error::other(other.to_string()),
+    })
+}
+
 impl PackageManifest {
     pub(super) fn read(project_dir: &Path) -> std::io::Result<Self> {
-        let path = project_dir.join("acacia.toml");
+        let path = find_manifest_path(project_dir)?;
         let stamp = FileStamp::of(&path);
         let bytes = read_manifest(&path)?;
         Ok(Self {
+            path,
             stamp,
             packages: enabled_packages(&bytes).unwrap_or_default(),
             bytes,
@@ -32,28 +44,30 @@ impl PackageManifest {
     }
 }
 
-/// How `acacia.toml` changed since the watcher last read it.
+/// How the project manifest changed since the watcher last read it.
 pub(super) struct PackageManifestChange {
     /// The engine packages it enables changed, and with them the package
     /// editors the project runs.
     pub(super) packages_changed: bool,
 }
 
-/// Read `acacia.toml` again when its stamp moved. `None` while its bytes are
-/// what the watcher last read. A manifest that does not resolve keeps the
-/// packages it last resolved to.
+/// Read the project manifest again when its path or stamp moved. `None` while
+/// its path and bytes are what the watcher last read. A manifest that does not
+/// resolve keeps the packages it last resolved to.
 pub(super) fn package_manifest_change(
     project_dir: &Path,
     observed: &mut PackageManifest,
 ) -> std::io::Result<Option<PackageManifestChange>> {
-    let path = project_dir.join("acacia.toml");
+    let path = find_manifest_path(project_dir)?;
     let stamp = FileStamp::of(&path);
-    if observed.stamp.vouches_for(&stamp) {
+    let path_changed = path != observed.path;
+    if !path_changed && observed.stamp.vouches_for(&stamp) {
         return Ok(None);
     }
     let manifest_bytes = read_manifest(&path)?;
+    observed.path = path;
     observed.stamp = stamp;
-    if manifest_bytes == observed.bytes {
+    if !path_changed && manifest_bytes == observed.bytes {
         return Ok(None);
     }
     let packages_changed = match enabled_packages(&manifest_bytes) {
