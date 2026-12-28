@@ -40,7 +40,7 @@ impl EditorSession {
         }
     }
 
-    fn recover_package_refresh_route_state(&mut self, project_root: &std::path::Path) -> Result<(), String> {
+    pub(crate) fn recover_package_refresh_route_state(&mut self, project_root: &std::path::Path) -> Result<(), String> {
         self.retry_pending_package_refresh_recovery()?;
         let reload_pending = self.package_refresh_recovery_pending();
         self.clear_package_refresh_recovery_error();
@@ -292,30 +292,15 @@ impl EditorSession {
             Ok(name) => name,
             Err(response) => return response,
         };
-        let project_root = PathBuf::from(self.project_path());
-        if project_root.as_os_str().is_empty() {
-            return EditorHostResponse::error(EditorHostErrorKind::State, "No project is open.");
-        }
-        if let Err(error) = self.recover_package_refresh_route_state(&project_root) {
-            self.record_package_refresh_recovery_error(error.clone());
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!("Failed to recover interrupted package refresh: {error}"),
-            );
-        }
-        let result = match acacia_project::manifest::rename_project(&project_root, &new_name) {
+        let result = match self.rename_open_project(&new_name) {
             Ok(result) => result,
-            Err(acacia_project::manifest::ManifestError::InvalidProjectName(err)) => {
-                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, err.to_string());
+            Err(crate::session::RenameOpenProjectError::InvalidName(message)) => {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message);
             }
-            Err(err) => {
-                return EditorHostResponse::error(
-                    EditorHostErrorKind::State,
-                    format!("Failed to rename project: {err}"),
-                );
+            Err(crate::session::RenameOpenProjectError::State(message)) => {
+                return EditorHostResponse::error(EditorHostErrorKind::State, message);
             }
         };
-        self.apply_project_rename(&result);
         EditorHostResponse::success(Some(object([
             ("oldName", EditorHostValue::String(result.old_name)),
             ("newName", EditorHostValue::String(result.new_name)),

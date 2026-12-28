@@ -1,6 +1,5 @@
 use std::{
     ffi::OsStr,
-    io::Write,
     path::{Path, PathBuf},
 };
 
@@ -8,6 +7,8 @@ use super::{
     InvalidProjectName, ManifestError, ProjectManifest, find_project_manifest, project_manifest_filename,
     validate_project_name,
 };
+
+const PACKAGE_REFRESH_JOURNALS: [&str; 2] = ["package-refresh", "package-refresh.staging"];
 
 /// Outcome of renaming a project's `<name>.acaprj` manifest.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,24 +48,47 @@ pub(crate) fn set_save_name_in_toml(manifest_text: &str, save_name: &str) -> Res
 }
 
 /// Write `[project].save_name = save_name` into an existing manifest file on
-/// disk, preserving formatting.
+/// disk atomically, preserving formatting.
 pub fn write_manifest_save_name(manifest_path: &Path, save_name: &str) -> Result<(), ManifestError> {
     let text = std::fs::read_to_string(manifest_path)?;
     let updated = set_save_name_in_toml(&text, save_name)?;
-    std::fs::write(manifest_path, updated)?;
+    acacia_paths::durable_fs::atomic_write(manifest_path, updated.as_bytes())?;
+    Ok(())
+}
+
+/// Refuse to rename while an interrupted editor package refresh journal is
+/// still present so the manifest text stays owned by recovery until the editor
+/// finishes it.
+fn ensure_no_pending_package_refresh(project_dir: &Path) -> Result<(), ManifestError> {
+    let cache_dir = acacia_paths::project_cache_dir(project_dir);
+    for journal in PACKAGE_REFRESH_JOURNALS {
+        let path = cache_dir.join(journal);
+        match std::fs::symlink_metadata(&path) {
+            Ok(_) => {
+                return Err(ManifestError::PendingPackageRefresh {
+                    dir: project_dir.display().to_string(),
+                });
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(ManifestError::IO(error)),
+        }
+    }
     Ok(())
 }
 
 /// Rename the project at `project_dir` to `new_name` by renaming its unique
 /// `<old>.acaprj` file to `<new_name>.acaprj` without renaming `project_dir`.
 ///
-/// If `[project].save_name` is absent, writes `save_name = "<old_name>"` in
-/// the same transaction so desktop saves, Play saves, and browser storage stay
-/// linked to the existing save data. If `[project].save_name` is already set,
-/// leaves it untouched. Uses a two-step temporary rename so case-only renames
-/// succeed on case-insensitive filesystems (macOS and Windows).
+/// Refuses if an interrupted package-refresh journal is pending so the editor
+/// can recover it first. When `[project].save_name` is absent, replaces the
+/// existing manifest atomically with the text containing `save_name = "<old>"`
+/// first and then renames the manifest in one step, so every intermediate
+/// state on disk is a valid project keeping its save data. Uses an
+/// intermediate temporary filename only for case-only renames (such as a
+/// hand-made `Game.acaprj` -> `game.acaprj`) on case-insensitive filesystems.
 pub fn rename_project(project_dir: &Path, new_name: &str) -> Result<ProjectRenameResult, ManifestError> {
     validate_project_name(new_name)?;
+    ensure_no_pending_package_refresh(project_dir)?;
     let old_manifest = find_project_manifest(project_dir)?;
     let old_stem = old_manifest
         .file_stem()
@@ -96,7 +120,14 @@ pub fn rename_project(project_dir: &Path, new_name: &str) -> Result<ProjectRenam
         }
     };
 
-    rename_manifest_transaction(project_dir, &old_manifest, &new_manifest, updated_text.as_deref())?;
+    let case_only = old_stem.eq_ignore_ascii_case(new_name);
+    rename_manifest_transaction(
+        project_dir,
+        &old_manifest,
+        &new_manifest,
+        updated_text.as_deref(),
+        case_only,
+    )?;
 
     Ok(ProjectRenameResult {
         old_name: old_stem,
@@ -125,42 +156,20 @@ fn rename_manifest_transaction(
     old_manifest: &Path,
     new_manifest: &Path,
     updated_text: Option<&str>,
+    case_only: bool,
 ) -> Result<(), ManifestError> {
-    let token = uuid::Uuid::new_v4();
-    let temp_path = project_dir.join(format!(".acaprj-rename.{token}.tmp"));
-    match updated_text {
-        Some(text) => {
-            let backup_path = project_dir.join(format!(".acaprj-rename.{token}.bak"));
-            write_synced_new_file(&temp_path, text.as_bytes())?;
-            if let Err(error) = std::fs::rename(old_manifest, &backup_path) {
-                let _ = std::fs::remove_file(&temp_path);
-                return Err(error.into());
-            }
-            if let Err(error) = std::fs::rename(&temp_path, new_manifest) {
-                let _ = std::fs::rename(&backup_path, old_manifest);
-                let _ = std::fs::remove_file(&temp_path);
-                return Err(error.into());
-            }
-            let _ = std::fs::remove_file(&backup_path);
+    if let Some(text) = updated_text {
+        acacia_paths::durable_fs::atomic_write(old_manifest, text.as_bytes())?;
+    }
+    if case_only {
+        let temp_path = project_dir.join(format!(".acaprj-rename.{}.tmp", uuid::Uuid::new_v4()));
+        acacia_paths::durable_fs::rename(old_manifest, &temp_path)?;
+        if let Err(error) = acacia_paths::durable_fs::rename(&temp_path, new_manifest) {
+            let _ = acacia_paths::durable_fs::rename(&temp_path, old_manifest);
+            return Err(error.into());
         }
-        None => {
-            // Two-step rename through a temporary filename so case-only
-            // renames succeed on case-insensitive filesystems.
-            std::fs::rename(old_manifest, &temp_path)?;
-            if let Err(error) = std::fs::rename(&temp_path, new_manifest) {
-                let _ = std::fs::rename(&temp_path, old_manifest);
-                return Err(error.into());
-            }
-        }
+    } else {
+        acacia_paths::durable_fs::rename(old_manifest, new_manifest)?;
     }
     Ok(())
-}
-
-fn write_synced_new_file(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let mut file = std::fs::OpenOptions::new().write(true).create_new(true).open(path)?;
-    let result = file.write_all(bytes).and_then(|()| file.sync_all());
-    if result.is_err() {
-        let _ = std::fs::remove_file(path);
-    }
-    result
 }

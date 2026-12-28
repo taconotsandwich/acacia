@@ -56,25 +56,6 @@ pub(super) fn require_manifest_owned(
     }
 }
 
-pub(super) fn read_manifest_path(project_root: &Path, journal_root: &Path) -> Result<PathBuf, String> {
-    let path = journal_root.join(MANIFEST_NAME_FILE);
-    let bytes = read_file(&path, "read package refresh manifest name")?;
-    let value = std::str::from_utf8(&bytes)
-        .map_err(|error| format!("package refresh manifest name {} is not UTF-8: {error}", path.display()))?;
-    let name = value
-        .strip_suffix('\n')
-        .ok_or_else(|| format!("package refresh manifest name {} lacks a newline", path.display()))?;
-    let candidate = Path::new(name);
-    let mut components = candidate.components();
-    if !matches!(components.next(), Some(std::path::Component::Normal(_)))
-        || components.next().is_some()
-        || !acacia_project::manifest::is_project_manifest_path(candidate)
-    {
-        return Err(format!("package refresh manifest name {name:?} is invalid"));
-    }
-    Ok(project_root.join(name))
-}
-
 pub(super) fn restore_manifest_and_retire(
     manifest_path: &Path,
     original_manifest: &[u8],

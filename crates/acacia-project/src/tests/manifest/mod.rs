@@ -661,3 +661,65 @@ fn scaffolded_project_gets_its_own_save_name() {
     assert_eq!(manifest.project.save_name.as_deref(), Some("my-cool-game"));
     assert_eq!(manifest.project.effective_save_name(), "my-cool-game");
 }
+
+#[test]
+fn rename_project_failure_between_steps_keeps_valid_project_with_old_save_name() {
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("project");
+    std::fs::create_dir(&project_dir).unwrap();
+    std::fs::write(
+        project_dir.join("alpha.acaprj"),
+        "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    // A directory at the target manifest path makes the final rename step fail
+    // after step 1 has atomically written save_name = "alpha" into alpha.acaprj.
+    std::fs::create_dir(project_dir.join("beta.acaprj")).unwrap();
+
+    let err = rename_project(&project_dir, "beta").unwrap_err();
+    assert!(matches!(err, ManifestError::IO(_)), "expected I/O error, got {err:?}");
+
+    // Every intermediate state remains a valid project with the old save name
+    // and leaves no hidden backup or temporary rename files behind.
+    let loaded = ProjectManifest::load(&project_dir).unwrap();
+    assert_eq!(loaded.project.name, "alpha");
+    assert_eq!(loaded.project.save_name.as_deref(), Some("alpha"));
+    assert_eq!(loaded.project.effective_save_name(), "alpha");
+    let hidden_rename_files: Vec<_> = std::fs::read_dir(&project_dir)
+        .unwrap()
+        .flatten()
+        .filter(|entry| entry.file_name().to_string_lossy().starts_with(".acaprj-rename"))
+        .collect();
+    assert!(
+        hidden_rename_files.is_empty(),
+        "no hidden rename files should remain: {hidden_rename_files:?}"
+    );
+}
+
+#[test]
+fn rename_project_refuses_when_package_refresh_journal_is_pending() {
+    for journal_name in ["package-refresh", "package-refresh.staging"] {
+        let temp = tempfile::tempdir().unwrap();
+        let project_dir = temp.path().join("project");
+        std::fs::create_dir(&project_dir).unwrap();
+        std::fs::write(
+            project_dir.join("alpha.acaprj"),
+            "[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n",
+        )
+        .unwrap();
+        let journal = acacia_paths::project_cache_dir(&project_dir).join(journal_name);
+        std::fs::create_dir_all(&journal).unwrap();
+
+        let err = rename_project(&project_dir, "beta").unwrap_err();
+        assert!(
+            matches!(err, ManifestError::PendingPackageRefresh { .. }),
+            "expected PendingPackageRefresh for {journal_name}, got {err:?}"
+        );
+        assert!(
+            err.to_string().contains("open the project in the editor once"),
+            "error should instruct opening the editor: {err}"
+        );
+        assert!(project_dir.join("alpha.acaprj").is_file());
+        assert!(!project_dir.join("beta.acaprj").exists());
+    }
+}

@@ -23,7 +23,6 @@ const STAGING_DIRECTORY_NAME: &str = "package-refresh.staging";
 const RETIRED_PREFIX: &str = "package-refresh.retired.";
 const ORIGINAL_MANIFEST_FILE: &str = "original-manifest.acaprj";
 const CANDIDATE_MANIFEST_FILE: &str = "candidate-manifest.acaprj";
-const MANIFEST_NAME_FILE: &str = "manifest-name";
 const ORIGINAL_HEAD_FILE: &str = "original-head";
 const CANDIDATE_HEAD_FILE: &str = "candidate-head";
 const COMMITTED_FILE: &str = "COMMITTED";
@@ -78,11 +77,6 @@ impl PackageManifestRefresh {
         let prepared = (|| {
             let manifest_path = acacia_project::manifest::find_project_manifest(&project_root)
                 .map_err(|error| format!("locate current project manifest: {error}"))?;
-            let manifest_name = manifest_path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .ok_or_else(|| format!("project manifest {} has no UTF-8 file name", manifest_path.display()))?
-                .to_owned();
             let original_manifest = read_file(&manifest_path, "read current project manifest")?;
             let candidate_manifest = transform(&original_manifest)?;
             let original_head = write_fence
@@ -94,15 +88,9 @@ impl PackageManifestRefresh {
                 remove_incomplete_directory(&staging_root, "remove incomplete package refresh journal")?;
             }
             ensure_package_cache_root(&project_root)?;
-            Ok::<_, String>((
-                manifest_path,
-                manifest_name,
-                original_manifest,
-                candidate_manifest,
-                original_head,
-            ))
+            Ok::<_, String>((manifest_path, original_manifest, candidate_manifest, original_head))
         })();
-        let (manifest_path, manifest_name, original_manifest, candidate_manifest, original_head) = match prepared {
+        let (manifest_path, original_manifest, candidate_manifest, original_head) = match prepared {
             Ok(prepared) => prepared,
             Err(error) => {
                 return Err(clear_pre_wal_failure(
@@ -128,10 +116,6 @@ impl PackageManifestRefresh {
                     staging_root.display()
                 )
             })?;
-            write_new_synced(
-                &staging_root.join(MANIFEST_NAME_FILE),
-                format!("{manifest_name}\n").as_bytes(),
-            )?;
             write_new_synced(&staging_root.join(ORIGINAL_MANIFEST_FILE), &original_manifest)?;
             sync_directory(&staging_root)?;
             #[cfg(test)]

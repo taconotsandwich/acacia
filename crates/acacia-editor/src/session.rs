@@ -293,7 +293,65 @@ impl Default for EditorSession {
     }
 }
 
+/// Failure returned by [`EditorSession::rename_open_project`].
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum RenameOpenProjectError {
+    #[error("{0}")]
+    InvalidName(String),
+    #[error("{0}")]
+    State(String),
+}
+
 impl EditorSession {
+    /// Display name (manifest stem) of the currently open project.
+    pub fn project_name(&self) -> &str {
+        self.workspace.state.project_name()
+    }
+
+    /// Save-data key (`[project].save_name`, or the manifest stem when absent)
+    /// currently in effect for the open project.
+    pub fn project_save_name(&self) -> String {
+        let project_root = std::path::Path::new(self.project_path());
+        if !project_root.as_os_str().is_empty()
+            && let Ok(manifest) = acacia_project::manifest::ProjectManifest::load(project_root)
+        {
+            return manifest.project.effective_save_name().to_owned();
+        }
+        self.workspace.state.project_name().to_owned()
+    }
+
+    /// Rename the open project's `<name>.acaprj` manifest without renaming its
+    /// folder, recovering any interrupted package refresh first and publishing
+    /// the updated snapshot.
+    pub fn rename_open_project(
+        &mut self,
+        new_name: &str,
+    ) -> Result<acacia_project::manifest::ProjectRenameResult, RenameOpenProjectError> {
+        let project_root = std::path::PathBuf::from(self.project_path());
+        if project_root.as_os_str().is_empty() {
+            return Err(RenameOpenProjectError::State("No project is open.".into()));
+        }
+        if let Err(error) = self.recover_package_refresh_route_state(&project_root) {
+            self.record_package_refresh_recovery_error(error.clone());
+            return Err(RenameOpenProjectError::State(format!(
+                "Failed to recover interrupted package refresh: {error}"
+            )));
+        }
+        let result = match acacia_project::manifest::rename_project(&project_root, new_name) {
+            Ok(result) => result,
+            Err(acacia_project::manifest::ManifestError::InvalidProjectName(err)) => {
+                return Err(RenameOpenProjectError::InvalidName(err.to_string()));
+            }
+            Err(err) => {
+                return Err(RenameOpenProjectError::State(format!(
+                    "Failed to rename project: {err}"
+                )));
+            }
+        };
+        self.apply_project_rename(&result);
+        Ok(result)
+    }
+
     pub(crate) fn apply_project_rename(&mut self, result: &acacia_project::manifest::ProjectRenameResult) {
         self.workspace.state.set_project_name(result.new_name.clone());
         self.workspace.state.report_info(

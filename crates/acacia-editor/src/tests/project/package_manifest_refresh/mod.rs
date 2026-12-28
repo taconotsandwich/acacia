@@ -568,3 +568,60 @@ fn retired_tombstone_is_ignored_and_cleaned_after_a_crash() {
         candidate_manifest
     );
 }
+
+#[test]
+fn pending_journal_refuses_project_rename_and_survives_manual_manifest_rename() {
+    let project = tempfile::tempdir().expect("project");
+    let original_manifest = b"[project]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n";
+    let candidate_manifest = b"[project]\nversion = \"0.2.0\"\n\n[engine.packages]\nenabled = []\n";
+    write_manifest(project.path(), original_manifest);
+    let original_head = commit_generation(project.path(), "assets/original.bin");
+    let refresh = begin_refresh(project.path(), candidate_manifest);
+    refresh.publish_candidate().expect("publish candidate");
+    let (_candidate_head, import_lease) =
+        record_and_commit_generation(&refresh, project.path(), "assets/candidate.bin");
+    drop(import_lease);
+    drop(refresh);
+
+    // 1. CLI / launcher rename refuses while the real pending journal exists.
+    let err = acacia_project::manifest::rename_project(project.path(), "renamed-game")
+        .expect_err("rename must refuse while package refresh journal is pending");
+    assert!(
+        matches!(
+            err,
+            acacia_project::manifest::ManifestError::PendingPackageRefresh { .. }
+        ),
+        "expected PendingPackageRefresh, got {err:?}"
+    );
+    assert!(err.to_string().contains("open the project in the editor once"), "{err}");
+
+    // 2. Renaming the manifest file by hand while the journal is pending does
+    // not break recovery because recovery discovers the manifest via find_project_manifest.
+    std::fs::rename(
+        project.path().join("test-project.acaprj"),
+        project.path().join("hand-renamed.acaprj"),
+    )
+    .expect("manual manifest rename");
+
+    let outcome = recover_interrupted_package_refresh(project.path()).expect("recover after manual rename");
+    assert_eq!(outcome, PackageRefreshRecoveryOutcome::RolledBack);
+    assert_eq!(
+        std::fs::read(project.path().join("hand-renamed.acaprj")).expect("restored manifest"),
+        original_manifest
+    );
+    assert_eq!(
+        ProjectImportStore::open(project.path())
+            .expect("recovered store")
+            .generation_sha256(),
+        Some(&original_head)
+    );
+    assert!(!journal_directory(project.path()).exists());
+
+    // 3. Once recovered, renaming the project succeeds cleanly.
+    let renamed =
+        acacia_project::manifest::rename_project(project.path(), "final-name").expect("rename after recovery");
+    assert_eq!(renamed.old_name, "hand-renamed");
+    assert_eq!(renamed.new_name, "final-name");
+    assert_eq!(renamed.save_name, "hand-renamed");
+    assert!(project.path().join("final-name.acaprj").is_file());
+}

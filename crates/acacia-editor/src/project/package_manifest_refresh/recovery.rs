@@ -72,7 +72,8 @@ pub(super) fn recover_pending_locked(
         "read candidate package refresh manifest",
     )?;
     let original_head = read_head(&journal_root.join(ORIGINAL_HEAD_FILE))?;
-    let manifest_path = read_manifest_path(project_root, &journal_root)?;
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_root)
+        .map_err(|error| format!("locate project manifest for package refresh recovery: {error}"))?;
     let committed_path = journal_root.join(COMMITTED_FILE);
     if entry_exists(&committed_path)? {
         require_file_bytes(

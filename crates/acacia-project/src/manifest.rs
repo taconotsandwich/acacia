@@ -152,6 +152,12 @@ pub enum ManifestError {
     #[error("multiple *.acaprj manifests found in {dir}: {} (keep only one)", manifests.join(", "))]
     MultipleManifests { dir: String, manifests: Vec<String> },
 
+    #[error(
+        "project in {dir} has an unfinished package refresh; \
+         open the project in the editor once to finish recovery before renaming"
+    )]
+    PendingPackageRefresh { dir: String },
+
     #[error("project manifest must declare [engine.packages]")]
     MissingEnginePackages,
 
@@ -502,7 +508,7 @@ pub struct EnginePackagesSection {
 #[serde(deny_unknown_fields)]
 pub struct BuildSection {
     /// Project-relative path to the node file the runtime loads at boot
-    /// (`acacia.toml`'s `[build].startup_world`): the CLI build packs it to
+    /// (`<name>.acaprj`'s `[build].startup_world`): the CLI build packs it to
     /// `data/worlds/<name>.bin` and the runtime/editor resolve it as the
     /// startup node. The build target and AOT mode are per-invocation choices
     /// passed to `acacia build` as CLI flags, so they are intentionally not
@@ -816,7 +822,7 @@ fn validate_bundle_path(field: String, value: &str) -> Result<(), ManifestError>
     })
 }
 
-/// The rule for a project-relative path in `acacia.toml`: relative on every
+/// The rule for a project-relative path in `<name>.acaprj`: relative on every
 /// platform and never above the project root. The error is the reason.
 pub(crate) fn check_project_relative_path(value: &str) -> Result<(), &'static str> {
     if value.is_empty() {
