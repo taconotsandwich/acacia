@@ -255,6 +255,10 @@ struct AcaciaApp {
     /// live canvas).
     #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
     capture: Option<crate::capture::FrameCapture>,
+    /// Opt-in frame-time summary reporter armed from `LaunchValues` when
+    /// `feature = "frame-timing"` is compiled in.
+    #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+    frame_timing_report: Option<crate::frame_timing_report::FrameTimingReport>,
     /// Maps each active platform touch contact id to a stable finger slot for
     /// the contact's lifetime. Native (iOS/Android) only; the web path keeps its
     /// own slot table inside the pointer-event listeners.

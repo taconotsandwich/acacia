@@ -69,6 +69,12 @@ impl AcaciaApp {
         };
         #[cfg(not(target_arch = "wasm32"))]
         let frame_started = tracing::enabled!(target: "acacia_winit::frame", tracing::Level::TRACE).then(Instant::now);
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+        let timing_started = self
+            .frame_timing_report
+            .as_ref()
+            .is_some_and(|report| !report.is_done())
+            .then(Instant::now);
 
         #[cfg(not(target_arch = "wasm32"))]
         {
@@ -123,6 +129,8 @@ impl AcaciaApp {
             queued_between_frames,
             #[cfg(not(target_arch = "wasm32"))]
             started: frame_started,
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+            timing_started,
         };
         if crate::window_input::run_frame_steps(&mut steps, execution.updates()) {
             #[cfg(not(target_os = "ios"))]
@@ -448,6 +456,18 @@ impl AcaciaApp {
         };
         capture.on_frame(&gpu, &frame.texture)
     }
+    #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+    fn record_frame_timing(&mut self, started: Instant, finished: Instant) {
+        let Some(report) = &mut self.frame_timing_report else {
+            return;
+        };
+        if let Some(summary) = report.record_frame(started, finished) {
+            tracing::info!(target: "acacia_winit::frame_timing", "{summary}");
+        }
+        if !report.is_done() {
+            self.request_frame();
+        }
+    }
 }
 
 /// One redraw of the app's windows, step by step, in the order
@@ -460,6 +480,8 @@ struct RedrawSteps<'a> {
     queued_between_frames: usize,
     #[cfg(not(target_arch = "wasm32"))]
     started: Option<Instant>,
+    #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+    timing_started: Option<Instant>,
 }
 
 impl crate::window_input::FrameSteps for RedrawSteps<'_> {
@@ -551,8 +573,14 @@ impl crate::window_input::FrameSteps for RedrawSteps<'_> {
     }
 
     fn present(&mut self, (frames, failed): Self::Drawn) -> bool {
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+        let rendered = !frames.is_empty();
         for frame in frames {
             self.host.present_window_frame(frame, self.event_loop);
+        }
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+        if rendered && let Some(started) = self.timing_started {
+            self.host.record_frame_timing(started, Instant::now());
         }
         if failed {
             self.event_loop.exit();
