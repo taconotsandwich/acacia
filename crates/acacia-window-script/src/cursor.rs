@@ -1,7 +1,7 @@
 #[cfg(feature = "input")]
-use acacia_input::Input;
+use acacia_input::engine::{apply_set_cursor_icon_input, apply_set_cursor_icon_state, check_set_cursor_icon};
 #[cfg(feature = "input")]
-use acacia_input::engine::{apply_set_cursor_icon, check_set_cursor_icon};
+use acacia_input::{CursorState, Input};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::{CursorIcon, WindowCommand, WindowError, WindowId};
 
@@ -53,13 +53,24 @@ impl Cursor {
     /// pointer, or return `None` in a world without the input system.
     #[cfg(feature = "input")]
     fn ask_input(ctx: &mut ScriptCtx<'_>, icon: CursorIcon) -> Option<Result<(), WindowError>> {
+        let _ = ctx.resource::<Input>()?;
         let capabilities = crate::window::pointer_capabilities(ctx);
-        let mut input = ctx.resource_mut::<Input>()?;
-        Some(
-            check_set_cursor_icon(capabilities, icon)
-                .map(|icon| apply_set_cursor_icon(&mut input, WindowId::PRIMARY.0, icon))
-                .map_err(|error| WindowError::UnsupportedPointer(error.to_string())),
-        )
+        let checked = match check_set_cursor_icon(capabilities, icon) {
+            Ok(checked) => checked,
+            Err(error) => return Some(Err(WindowError::UnsupportedPointer(error.to_string()))),
+        };
+        {
+            let mut input = ctx.resource_mut::<Input>()?;
+            apply_set_cursor_icon_input(&mut input, WindowId::PRIMARY.0, checked);
+        }
+        if ctx
+            .resource::<CursorState>()
+            .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
+            && let Some(mut cursor) = ctx.resource_mut::<CursorState>()
+        {
+            apply_set_cursor_icon_state(&mut cursor, WindowId::PRIMARY.0);
+        }
+        Some(Ok(()))
     }
 }
 

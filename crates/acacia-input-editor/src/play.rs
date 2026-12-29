@@ -66,6 +66,16 @@ impl PlaySessionExtension for Input {
         {
             InputState::of_mut(&mut input).set_script_cursor_request(GAME_WINDOW, None);
         }
+        if session
+            .world()
+            .get_resource::<acacia_input::CursorState>()
+            .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
+        {
+            session
+                .world_mut()
+                .resource_mut::<acacia_input::CursorState>()
+                .withdraw_picture(GAME_WINDOW);
+        }
     }
 
     fn input_state(&self, session: &PlaySession) -> Option<Result<PlayInputState, PlayError>> {

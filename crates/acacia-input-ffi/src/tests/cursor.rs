@@ -245,7 +245,10 @@ mod window {
             "the pixels as they are, with the hotspot kept on the picture"
         );
         let cursor = world.resource::<acacia_input::CursorState>();
-        assert_eq!(cursor.texture_handle, handle.value());
+        assert_eq!(
+            cursor.texture,
+            texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))
+        );
     }
 
     #[test]

@@ -1,6 +1,8 @@
+use acacia_core::TextureRef;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ffi_abi::{copy_truncating, query_out_slice};
-use acacia_input::cursor::{CursorIcon, CursorRequest};
-use acacia_input::engine::{apply_set_cursor_icon, check_set_cursor_icon};
+use acacia_input::cursor::{CursorIcon, CursorMode, CursorRequest};
+use acacia_input::engine::{apply_set_cursor_icon_input, apply_set_cursor_icon_state, check_set_cursor_icon};
 use acacia_input::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
@@ -115,8 +117,19 @@ pub extern "C" fn acacia_cursor_set_custom(
                 world.insert_resource(input.into_input());
             }
 
+            let texture_ref = if texture_handle == 0 {
+                TextureRef::nil()
+            } else {
+                texture_ref_from_parts(TextureRefParts::Runtime(texture_handle))
+            };
+            let cursor_mode = if mode == FORCE_SOFTWARE {
+                CursorMode::ForceSoftware
+            } else {
+                CursorMode::Auto
+            };
             let mut cursor = ensure_cursor_state(world);
-            cursor.set_custom(texture_handle, hotspot_x, hotspot_y, mode);
+            cursor.set_custom_for_window(primary_window, texture_ref, hotspot_x, hotspot_y, cursor_mode);
+            cursor.finish_pending_picture();
             if texture_handle == 0 {
                 cursor.reset_window_appearance(primary_window);
             } else {
@@ -157,7 +170,13 @@ pub extern "C" fn acacia_cursor_set_icon(icon: u8) -> StatusCode {
             if world.get_resource::<acacia_input::Input>().is_none() {
                 world.insert_resource(acacia_input::Input::new());
             }
-            apply_set_cursor_icon(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
+            apply_set_cursor_icon_input(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
+            if world
+                .get_resource::<acacia_input::CursorState>()
+                .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
+            {
+                apply_set_cursor_icon_state(&mut world.resource_mut::<acacia_input::CursorState>(), primary_window());
+            }
             StatusCode::Ok
         }) {
             Some(status) => status,

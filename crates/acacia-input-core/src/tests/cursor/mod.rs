@@ -1,43 +1,78 @@
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
 use super::*;
 
 #[test]
 fn new_returns_defaults() {
     let state = CursorState::new();
-    assert_eq!(state.texture_handle, 0);
+    assert_eq!(state.texture, TextureRef::nil());
     assert_eq!(state.hotspot, (0.0, 0.0));
     assert_eq!(state.mode, CursorMode::Auto);
     assert_eq!(state.lock_mode, CursorLockMode::None);
     assert!(!state.dirty);
+    assert!(!state.is_picture_pending());
+    assert_eq!(state.pending_picture(), None);
     assert!(state.visible);
 }
 
 #[test]
 fn set_custom_updates_fields_and_marks_dirty() {
     let mut state = CursorState::new();
-    state.set_custom(42, 10.0, 20.0, 1);
-    assert_eq!(state.texture_handle, 42);
+    let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    state.set_custom(texture, 10.0, 20.0, CursorMode::ForceSoftware);
+    assert_eq!(state.texture, texture);
     assert_eq!(state.hotspot, (10.0, 20.0));
     assert_eq!(state.mode, CursorMode::ForceSoftware);
     assert!(state.dirty);
+    assert!(state.is_picture_pending());
+    assert_eq!(
+        state.pending_picture(),
+        Some(PendingCursorPicture {
+            window: 0,
+            texture,
+            hotspot: [10.0, 20.0],
+        })
+    );
 }
 
 #[test]
 fn reset_restores_defaults_and_marks_dirty() {
     let mut state = CursorState::new();
-    state.set_custom(42, 10.0, 20.0, 1);
+    let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
+    state.set_custom(texture, 10.0, 20.0, CursorMode::ForceSoftware);
     state.dirty = false;
     state.reset();
-    assert_eq!(state.texture_handle, 0);
+    assert_eq!(state.texture, TextureRef::nil());
     assert_eq!(state.hotspot, (0.0, 0.0));
     assert_eq!(state.mode, CursorMode::Auto);
+    assert!(!state.is_picture_pending());
     assert!(state.dirty);
 }
 
 #[test]
-fn cursor_mode_from_u8() {
-    assert_eq!(CursorMode::from_u8(0), CursorMode::Auto);
-    assert_eq!(CursorMode::from_u8(1), CursorMode::ForceSoftware);
-    assert_eq!(CursorMode::from_u8(255), CursorMode::Auto);
+fn finish_and_withdraw_picture_track_pending_resolution() {
+    let mut state = CursorState::new();
+    let texture = texture_ref_from_parts(TextureRefParts::Runtime(7));
+    state.set_custom_for_window(3, texture, 2.0, 4.0, CursorMode::Auto);
+    assert_eq!(
+        state.pending_picture(),
+        Some(PendingCursorPicture {
+            window: 3,
+            texture,
+            hotspot: [2.0, 4.0],
+        })
+    );
+
+    state.finish_pending_picture();
+    assert!(!state.is_picture_pending());
+    assert_eq!(state.pending_picture(), None);
+    assert_eq!(state.texture, texture, "the slot keeps the reference after resolving");
+
+    assert!(!state.withdraw_picture(1), "another window leaves this slot untouched");
+    assert_eq!(state.texture, texture);
+    assert!(state.withdraw_picture(3));
+    assert_eq!(state.texture, TextureRef::nil());
+    assert!(!state.withdraw_picture(3), "withdrawing an empty slot is a no-op");
 }
 
 #[test]
@@ -61,12 +96,18 @@ fn cursor_lock_mode_from_u8() {
 }
 
 #[test]
-fn set_custom_with_zero_handle_acts_as_reset_texture() {
+fn set_custom_with_nil_texture_acts_as_reset_texture() {
     let mut state = CursorState::new();
-    state.set_custom(42, 10.0, 20.0, 0);
+    state.set_custom(
+        texture_ref_from_parts(TextureRefParts::Runtime(42)),
+        10.0,
+        20.0,
+        CursorMode::Auto,
+    );
     state.dirty = false;
-    state.set_custom(0, 0.0, 0.0, 0);
-    assert_eq!(state.texture_handle, 0);
+    state.set_custom(TextureRef::nil(), 0.0, 0.0, CursorMode::Auto);
+    assert_eq!(state.texture, TextureRef::nil());
+    assert!(!state.is_picture_pending());
     assert!(state.dirty);
 }
 

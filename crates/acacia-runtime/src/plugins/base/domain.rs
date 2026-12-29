@@ -34,6 +34,10 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
         #[cfg(feature = "acacia-window")]
         if config.has_package("acacia-window") {
             app.add_exclusive_system(acacia_ecs::Phase::LateUpdate, acacia_input_ffi::claim_game_text_input);
+            #[cfg(feature = "acacia-rendering")]
+            if config.has_package("acacia-rendering") {
+                crate::cursor_picture::install_script_cursor_resolver(app);
+            }
         }
     }
     #[cfg(feature = "acacia-behavior")]
