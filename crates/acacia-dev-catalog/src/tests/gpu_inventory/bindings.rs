@@ -204,6 +204,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.render-integration"],
     ),
     (
+        "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/material_colors.rs",
+        &["gpu.render-integration"],
+    ),
+    (
         "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/multisampling.rs",
         &["gpu.render-integration"],
     ),

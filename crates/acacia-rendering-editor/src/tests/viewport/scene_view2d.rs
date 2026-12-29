@@ -52,19 +52,16 @@ pub fn pixels_where(
         )
 }
 
-/// An unlit red cube of side `size` centred at the origin.
+/// An unlit cube of side `size` and `color` centred at the origin.
 #[cfg(feature = "rendering3d-test-support")]
-pub fn spawn_red_cube(renderer: &mut ViewportRenderer, size: f32) {
+pub fn spawn_unlit_cube(renderer: &mut ViewportRenderer, size: f32, color: acacia_core::Color) {
     let material = MaterialId(AssetId::new());
     renderer
         .app
         .world
         .get_resource_mut::<MaterialStore>()
         .expect("editor viewport registers a MaterialStore")
-        .insert(
-            material,
-            UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
-        );
+        .insert(material, UnlitMaterial::default().with_base_color(color));
     let mesh = Handle::<Mesh>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&mesh);
     acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());

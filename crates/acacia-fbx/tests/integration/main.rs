@@ -223,7 +223,11 @@ fn cube_material_values() {
         material.get("type").and_then(|v| v.as_str()),
         Some("acacia.material.pbrmaterial")
     );
-    assert_close(&floats(material, "base_color"), &[0.8, 0.1, 0.1, 1.0]);
+    // The file's linear 0.8 and 0.1, encoded in sRGB.
+    assert_close(
+        &floats(material, "base_color"),
+        &[0.906_331_8, 0.349_190_2, 0.349_190_2, 1.0],
+    );
     assert!((scalar(material, "metallic") - 0.0).abs() < EPS);
     assert!((scalar(material, "roughness") - 0.5).abs() < EPS);
     assert_close(&floats(material, "emissive_color"), &[0.0, 0.0, 0.0]);
@@ -268,7 +272,8 @@ fn cube_node_hierarchy_and_transforms() {
 fn multi_material_materials_and_node_split() {
     let Imported { result, _cache, .. } = import_fixture("multi_material.fbx");
 
-    // Both Phong materials round-trip their diffuse color.
+    // Both Phong materials keep the light of their diffuse color, linear 0.8
+    // and 0.1, encoded in sRGB.
     let tables = material_tables(&result);
     assert_eq!(tables.len(), 2);
     let red = tables
@@ -279,8 +284,14 @@ fn multi_material_materials_and_node_split() {
         .iter()
         .find(|t| floats(t, "base_color")[2] > 0.5)
         .expect("blue material");
-    assert_close(&floats(red, "base_color"), &[0.8, 0.1, 0.1, 1.0]);
-    assert_close(&floats(blue, "base_color"), &[0.1, 0.1, 0.8, 1.0]);
+    assert_close(
+        &floats(red, "base_color"),
+        &[0.906_331_8, 0.349_190_2, 0.349_190_2, 1.0],
+    );
+    assert_close(
+        &floats(blue, "base_color"),
+        &[0.349_190_2, 0.349_190_2, 0.906_331_8, 1.0],
+    );
 
     // The node file splits the mesh into a parent node with one child per slot.
     let file = node_file(by_subasset(&result, "node.acacia"));

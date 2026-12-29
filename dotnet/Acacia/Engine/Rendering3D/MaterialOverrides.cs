@@ -27,30 +27,35 @@ public sealed class MaterialOverrides
     /// <summary>The renderer's entity.</summary>
     internal Entity Entity { get; }
 
+    /// <summary>Override a number, which reaches the shader as it is.</summary>
     public void SetFloat(MaterialPropertyKey key, float value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value) };
         SetUniform(key, PropertyKind.Float, words);
     }
 
+    /// <summary>Override a vector, which reaches the shader as it is.</summary>
     public void SetVector2(MaterialPropertyKey key, Vector2 value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y) };
         SetUniform(key, PropertyKind.Vec2, words);
     }
 
+    /// <summary>Override a vector, which reaches the shader as it is.</summary>
     public void SetVector3(MaterialPropertyKey key, Vector3 value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y), Bits(value.Z) };
         SetUniform(key, PropertyKind.Vec3, words);
     }
 
+    /// <summary>Override a vector, which reaches the shader as it is.</summary>
     public void SetVector4(MaterialPropertyKey key, Vector4 value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.X), Bits(value.Y), Bits(value.Z), Bits(value.W) };
         SetUniform(key, PropertyKind.Vec4, words);
     }
 
+    /// <summary>Override a color, in sRGB. The shader reads it as linear light.</summary>
     public void SetColor(MaterialPropertyKey key, Color value)
     {
         ReadOnlySpan<uint> words = stackalloc uint[] { Bits(value.R), Bits(value.G), Bits(value.B), Bits(value.A) };
@@ -119,6 +124,7 @@ public sealed class MaterialOverrides
         return present;
     }
 
+    /// <summary>The overriding color, in sRGB as it was set, if there is one.</summary>
     public bool TryGetColor(MaterialPropertyKey key, out Color value)
     {
         Span<uint> words = stackalloc uint[4];

@@ -30,10 +30,11 @@ benchmarks.
   `particle_dimensions`, `post2d_chain`, `post3d_chain`, `shader_library`
   (macOS `metal-toolchain`), `shader_scenes` (frame streaming, mixed camera
   jobs, UI interleaving, 2D camera jobs and output stage, 2D skeletal draws
-  `skeleton2d`, 3D sky/subsurface, `compute_bridge`, idle dirty checks, and
-  render-pass scene checks), `shader_selection`, and external
-  `acacia-shader-test-support` fixtures (`capture_outputs`, `compute_kernel`,
-  `hdr_readback`, `lighting`, `uniform_sky`).
+  `skeleton2d`, 3D sky/subsurface, `compute_bridge`, idle dirty checks,
+  material color parity `mixed_camera_jobs/material_colors.rs` under
+  `acacia-tweening`, and render-pass scene checks), `shader_selection`, and
+  external `acacia-shader-test-support` fixtures (`capture_outputs`,
+  `compute_kernel`, `hdr_readback`, `lighting`, `uniform_sky`).
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`,
   `benches/render_pass_scenes/deform.rs`, `benches/render_pass_scenes/lights2d.rs`,
   `benches/light2d_pass_costs.rs`, `benches/gpu_particle_costs.rs`, and
@@ -88,6 +89,9 @@ benchmarks.
   the benchmarks and examples, `acacia-node` for `lighting_costs` probe bakes,
   and `acacia-asset`, `acacia-engine-identity`, `acacia-loader` for packing the
   `benches/support/` game.
+- The `acacia-tweening` feature alone turns on `acacia-tween` and the script
+  crates: `acacia-rendering3d-ffi`, `acacia-script-host` and
+  `acacia-scripting-core`.
 - `game-player` (shared by `game-frame` and `game-memory`) and `acacia-compute`
   enable `acacia-runtime` without defaults; `game-frame` adds `acacia-profiler`,
   `game-memory` adds the larger-game runtime packages.

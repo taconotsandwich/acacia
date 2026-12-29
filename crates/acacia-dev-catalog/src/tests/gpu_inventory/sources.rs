@@ -102,6 +102,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/emissive.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/jitter.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/lighting.rs",
+    "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/material_colors.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/multisampling.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/output_preparation.rs",
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path.rs",

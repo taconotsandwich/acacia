@@ -1,4 +1,4 @@
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Color};
 use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
@@ -8,7 +8,7 @@ use acacia_render::material::TextureSampler;
 
 use crate::material::AlphaMode;
 use crate::pbr::PbrMaterial;
-use crate::stylized::StylizedMaterial;
+use crate::stylized::{DEFAULT_OUTLINE_COLOR, DEFAULT_RIM_COLOR, DEFAULT_SHADE_COLOR, StylizedMaterial};
 use crate::unlit::UnlitMaterial;
 
 mod pbr;
@@ -120,15 +120,19 @@ fn default_white() -> [f32; 3] {
 }
 
 fn default_shade_color() -> [f32; 4] {
-    [0.72, 0.68, 0.82, 1.0]
+    channels(DEFAULT_SHADE_COLOR)
 }
 
 fn default_rim_color() -> [f32; 4] {
-    [0.85, 0.78, 1.0, 1.0]
+    channels(DEFAULT_RIM_COLOR)
 }
 
 fn default_outline_color() -> [f32; 4] {
-    [0.025, 0.023, 0.032, 1.0]
+    channels(DEFAULT_OUTLINE_COLOR)
+}
+
+const fn channels(color: Color) -> [f32; 4] {
+    [color.r, color.g, color.b, color.a]
 }
 
 fn default_shadow_strength() -> f32 {

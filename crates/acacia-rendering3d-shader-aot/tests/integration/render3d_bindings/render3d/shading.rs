@@ -191,7 +191,7 @@ fn upload(fixture: &mut Fixture, lights: &[GpuLight3D]) {
 /// The model and material groups of the surface [`GBUFFER`] holds.
 fn surface_groups(fixture: &mut Fixture) -> [GpuBindGroupId; 2] {
     let surface = PbrMaterial::default()
-        .with_base_color(acacia_core::Color::new(0.8, 0.6, 0.4, 1.0))
+        .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.8, 0.6, 0.4, 1.0)))
         .with_metallic(64.0 / 255.0)
         .with_roughness(128.0 / 255.0);
     pbr_groups(fixture, &surface)

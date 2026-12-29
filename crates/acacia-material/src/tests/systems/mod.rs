@@ -241,19 +241,17 @@ fn active_camera_output_uses_solid_clear_color() {
         camera,
         make_camera()
             .with_clear_mode(CameraClearMode::SolidColor)
-            .with_clear_color([0.2, 0.3, 0.4, 1.0]),
+            .with_clear_color([1.0, 0.5, 0.25, 0.5]),
     );
     world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
-    assert_eq!(
-        output.color_clear,
-        Some(acacia_rhi::Color {
-            r: 0.2f32 as f64,
-            g: 0.3f32 as f64,
-            b: 0.4f32 as f64,
-            a: 1.0f32 as f64,
-        })
+    // The linear light of sRGB 1, 0.5 and 0.25; the alpha as it stands.
+    let clear = output.color_clear.unwrap();
+    let clear = glam::DVec4::new(clear.r, clear.g, clear.b, clear.a);
+    assert!(
+        clear.abs_diff_eq(glam::DVec4::new(1.0, 0.214_041_14, 0.050_876_09, 0.5), 1e-6),
+        "{clear}"
     );
     assert!(output.clear_depth);
     assert!(!output.draws_sky);

@@ -145,10 +145,12 @@ impl ModelImportSettings {
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct MaterialSettingsFile {
+    /// In sRGB, like every other `Color` here.
     pub base_color: acacia_core::Color,
     pub alpha_mode: String,
     pub metallic: f32,
     pub roughness: f32,
+    /// Linear RGB.
     pub emissive_color: [f32; 3],
     pub emissive_strength: f32,
     pub tiling: [f32; 2],

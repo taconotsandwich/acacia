@@ -90,6 +90,7 @@ impl PassKeywords {
 pub struct RenderGraphBlitInvocation<'a> {
     pub source: VirtualResourceId,
     pub destination: VirtualResourceId,
+    /// A linear factor.
     pub tint: Color,
     pub material: AssetId,
     pub pass_index: u32,

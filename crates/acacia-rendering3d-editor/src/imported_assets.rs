@@ -2,7 +2,7 @@
 //! project's import store into a world drawn outside the World View, and
 //! the placeholders that stand in for what the store cannot serve.
 
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{Asset, AssetId, Color, Entity};
 use acacia_ecs::{IncludeInactive, World};
 use acacia_editor_runtime::imported_assets::ImportedAssetHydrator;
 use acacia_loader::{ArtifactReader, AssetServer, Handle};
@@ -18,6 +18,9 @@ const RENDER3D: ImportedAssetHydrator = ImportedAssetHydrator {
     hydrate,
     stand_in: Some(inject_placeholder_geometry),
 };
+
+/// What stands in for a material that is not there, in sRGB.
+const PLACEHOLDER_COLOR: Color = Color::new(0.930_924_53, 0.701_410_7, 0.537_098_7, 1.0);
 
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(RENDER3D);
@@ -69,10 +72,7 @@ fn inject_placeholder_geometry(world: &mut World) {
                 server.type_name_for_id(material.0).as_deref() == Some(MaterialInstance::TYPE_NAME)
             });
         if !has_material && let Some(mut store) = world.get_resource_mut::<MaterialStore>() {
-            store.insert(
-                material,
-                UnlitMaterial::default().with_base_color(acacia_core::Color::new(0.85, 0.45, 0.25, 1.0)),
-            );
+            store.insert(material, UnlitMaterial::default().with_base_color(PLACEHOLDER_COLOR));
         }
     }
 }

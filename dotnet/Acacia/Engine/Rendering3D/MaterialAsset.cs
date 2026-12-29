@@ -16,7 +16,7 @@ public sealed class MaterialAsset : Asset
 
     internal ulong Handle => _state.Handle;
 
-    /// <summary>Base color for unlit, lit, or PBR material assets.</summary>
+    /// <summary>Base color for unlit, lit, or PBR material assets, in sRGB.</summary>
     public unsafe Color BaseColor
     {
         get

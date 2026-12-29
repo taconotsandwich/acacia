@@ -32,6 +32,6 @@ public readonly ref struct MeshData
     /// <summary>Per-vertex texture coordinates. Optional: empty or <see cref="Positions"/>.Length.</summary>
     public ReadOnlySpan<Vector2> UVs { get; init; }
 
-    /// <summary>Per-vertex colors. Optional: empty or <see cref="Positions"/>.Length.</summary>
+    /// <summary>Per-vertex colors, linear and not sRGB. Optional: empty or <see cref="Positions"/>.Length.</summary>
     public ReadOnlySpan<Color> Colors { get; init; }
 }

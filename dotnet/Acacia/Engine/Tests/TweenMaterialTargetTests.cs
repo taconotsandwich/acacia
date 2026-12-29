@@ -170,6 +170,28 @@ public sealed class TweenMaterialTargetTests
         );
     }
 
+    [Fact]
+    public void AScriptAndATweenStoreAColorAsItIs()
+    {
+        WithRenderers(
+            (builtin, project) =>
+            {
+                var color = new Color(0.9f, 0.5f, 0.25f, 0.75f);
+                foreach (var (overrides, key) in new[] { (builtin, PbrMaterialKeys.BaseColor), (project, Tint) })
+                {
+                    overrides.SetColor(key, color);
+                    Assert.True(overrides.TryGetColor(key, out Color set));
+                    Assert.Equal(color, set);
+                    overrides.Clear(key);
+                    TweenClip.To(TweenTargets.MaterialColor(overrides, key), color, 1, Manual).Play();
+                    TweenPlugin.Advance(1);
+                    Assert.True(overrides.TryGetColor(key, out Color tweened));
+                    Assert.Equal(color, tweened);
+                }
+            }
+        );
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(false, true)]

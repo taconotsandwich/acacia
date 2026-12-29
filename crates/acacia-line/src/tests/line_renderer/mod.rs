@@ -23,6 +23,29 @@ fn rebuild_ribbon_builds_points_and_clears_dirty() {
 }
 
 #[test]
+fn a_line_blends_the_linear_light_of_its_srgb_colors() {
+    let mut line = LineRenderer::default()
+        .with_start_color(acacia_core::Color::new(1.0, 0.5, 0.25, 1.0))
+        .with_end_color(acacia_core::Color::new(0.0, 0.0, 0.0, 0.5));
+    line.set_positions(&[Vec3::ZERO, Vec3::X, Vec3::X * 2.0]);
+
+    assert!(line.rebuild_ribbon(None));
+
+    let colors: Vec<_> = line
+        .state
+        .ribbon
+        .points()
+        .iter()
+        .map(|point| glam::Vec4::from_array(point.color))
+        .collect();
+    let start = glam::Vec4::new(1.0, 0.214_041_14, 0.050_876_09, 1.0);
+    let end = glam::Vec4::new(0.0, 0.0, 0.0, 0.5);
+    for (color, light) in colors.iter().zip([start, (start + end) / 2.0, end]) {
+        assert!(color.abs_diff_eq(light, 1e-6), "{colors:?}");
+    }
+}
+
+#[test]
 fn rebuild_ribbon_skips_when_clean() {
     let mut line = LineRenderer::default();
     line.set_positions(&[Vec3::ZERO, Vec3::X]);

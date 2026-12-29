@@ -62,6 +62,9 @@ error recorded fails the whole build.
    `acacia-dev-check` exempts this crate by name, which holds only while
    it depends on no GPU crate, and fails if the crate stops using the
    name.
+7. A file's base color is linear light: it is encoded to the sRGB color
+   of the material, a channel above 1 to one above 1. The colors a user
+   sets for a material in the import settings are sRGB already.
 
 ## Dependencies
 

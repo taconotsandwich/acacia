@@ -92,9 +92,9 @@ fn iris_material(model: acacia_material::ShadingModel, tilted: bool, black: bool
     use acacia_image::ImageFormat;
     use acacia_shader_test_support::loaded;
 
-    let color = if black { 0.0 } else { 0.5 };
+    let albedo = if black { 0.0 } else { 0.5 };
     acacia_material::PbrMaterial::default()
-        .with_base_color(acacia_core::Color::new(color, color, color, 1.0))
+        .with_base_color(acacia_core::Color::from_linear(glam::Vec3::splat(albedo).extend(1.0)))
         .with_roughness(1.0)
         .with_shading_model(model)
         .with_clearcoat(acacia_material::Clearcoat {

@@ -26,6 +26,7 @@ pub use pipeline::UnlitPipelineRes;
 /// Flat-color or textured material with no lighting response.
 #[derive(Debug, Clone)]
 pub struct UnlitMaterial {
+    /// The surface color, in sRGB.
     pub(crate) base_color: Color,
     pub(crate) albedo_texture: Option<Handle<Texture>>,
     pub(crate) alpha_mode: AlphaMode,
@@ -128,6 +129,7 @@ impl Default for UnlitMaterial {
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct UnlitMaterialUniforms {
+    /// Linear light.
     pub base_color: [f32; 4],
     pub tiling: [f32; 2],
     pub offset: [f32; 2],
@@ -141,6 +143,7 @@ pub struct UnlitMaterialUniforms {
 }
 
 impl UnlitMaterial {
+    /// The surface color, in sRGB.
     pub fn base_color(&self) -> Color {
         self.base_color
     }
@@ -260,12 +263,7 @@ impl UnlitMaterial {
             _ => 0.0,
         };
         UnlitMaterialUniforms {
-            base_color: [
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
-            ],
+            base_color: self.base_color.to_linear().to_array(),
             tiling: self.tiling,
             offset: self.offset,
             alpha_cutoff,

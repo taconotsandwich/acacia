@@ -77,8 +77,9 @@ The shader is `shaders/line/line.wgsl`, which imports the expansion in
 3. `LineAlignment::View` ribbons face the camera of the output being
    drawn, not the main camera; an output without a 3D camera draws no
    ribbons rather than a stale view.
-4. Line colours are display-referred: uploaded as authored, unaffected
-   by camera exposure.
+4. Line and trail colours are sRGB: `RibbonShape` holds their linear
+   light, in which the ribbon blends them. They are display-referred,
+   unaffected by camera exposure.
 5. `LinePoint` and `LineParams` are laid out as `ribbon.wgsl` reads them:
    nine floats a point after 32 bytes of params, whose flags hold
    TransformZ alignment in bit 0, the texture mode in bits 1 and 2 and a

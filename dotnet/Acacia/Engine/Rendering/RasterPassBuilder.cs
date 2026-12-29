@@ -53,6 +53,10 @@ public sealed class RasterPassBuilder
         );
     }
 
+    /// <summary>
+    /// Declare that this pass renders into <paramref name="handle"/>, clearing it to <paramref name="color"/>,
+    /// which is linear and not sRGB.
+    /// </summary>
     public void WriteColorCleared(RenderTextureHandle handle, Color color)
     {
         if (_mock is not null)

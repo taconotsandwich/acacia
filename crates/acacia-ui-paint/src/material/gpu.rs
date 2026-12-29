@@ -715,7 +715,7 @@ fn pack_material_uniforms(
             write_uniform_word_property(&mut words, prop, value)?;
         }
     }
-    let mut bytes = bytemuck::cast_slice(&words).to_vec();
+    let mut bytes = bytemuck::cast_slice(&shader.linear_uniform_words(&words)).to_vec();
     bytes.truncate(size);
     Ok(bytes)
 }

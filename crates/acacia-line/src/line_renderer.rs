@@ -19,9 +19,9 @@ pub struct LineRenderer {
     pub(crate) start_width: f32,
     /// Width at the end of the line.
     pub(crate) end_width: f32,
-    /// RGBA color at the start of the line.
+    /// Color at the start of the line, in sRGB.
     pub(crate) start_color: Color,
-    /// RGBA color at the end of the line.
+    /// Color at the end of the line, in sRGB.
     pub(crate) end_color: Color,
     /// Number of smoothing subdivisions at corners (0 = sharp).
     pub(crate) corner_vertices: u32,
@@ -281,13 +281,8 @@ impl LineRenderer {
         RibbonShape {
             start_width: self.start_width,
             end_width: self.end_width,
-            start_color: [
-                self.start_color.r,
-                self.start_color.g,
-                self.start_color.b,
-                self.start_color.a,
-            ],
-            end_color: [self.end_color.r, self.end_color.g, self.end_color.b, self.end_color.a],
+            start_color: self.start_color.to_linear().to_array(),
+            end_color: self.end_color.to_linear().to_array(),
             transform_z: if self.alignment == LineAlignment::TransformZ {
                 transform_z_axis(transform)
             } else {

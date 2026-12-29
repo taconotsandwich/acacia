@@ -4,6 +4,7 @@ use acacia_core::AssetRef;
 use acacia_loader::{AssetLoader, LoadContext};
 use acacia_material::{AuthoredMaterialAsset, PbrMaterial};
 use acacia_render::material::{MaterialShader, MaterialShaderLoader};
+use glam::Vec4;
 
 use super::*;
 
@@ -179,7 +180,12 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
     let store = world
         .get_resource::<MaterialStore>()
         .expect("the world has a material store");
-    assert!(store.contains(material));
+    let light = store
+        .get::<UnlitMaterial>(material)
+        .expect("an unlit placeholder")
+        .base_color()
+        .to_linear();
+    assert!(light.abs_diff_eq(Vec4::new(0.85, 0.45, 0.25, 1.0), 1e-6), "{light}");
 }
 
 #[test]

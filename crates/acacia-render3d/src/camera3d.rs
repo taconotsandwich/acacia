@@ -323,10 +323,12 @@ impl Camera3D {
         self
     }
 
+    /// The color a solid clear fills the view with, in sRGB.
     pub const fn clear_color(&self) -> [f32; 4] {
         self.clear_color
     }
 
+    /// Set the color a solid clear fills the view with, in sRGB.
     pub fn set_clear_color(&mut self, clear_color: [f32; 4]) {
         self.clear_color = clear_color;
     }

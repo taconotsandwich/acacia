@@ -449,7 +449,7 @@ impl ObjectMaterial {
                         binding.ready = true;
                     }
                 }
-                let uniforms = bytemuck::cast_slice(&self.words).to_vec();
+                let uniforms = bytemuck::cast_slice(&asset.shader.linear_uniform_words(&self.words)).to_vec();
                 let textures = BoundTextures::Authored(bindings);
                 if self.write_in_place(layout, &textures, &uniforms, resources) {
                     return;

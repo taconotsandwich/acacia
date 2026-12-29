@@ -167,7 +167,7 @@ pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> Ba
     };
     let any = material.as_any();
     let base = |color: acacia_core::Color| BakeMaterial {
-        albedo: rgb(color),
+        albedo: albedo(color),
         emission: Vec3::ZERO,
         two_sided: material.double_sided(),
     };
@@ -190,7 +190,7 @@ pub(crate) fn bake_material(store: Option<&MaterialStore>, id: MaterialId) -> Ba
 fn pbr(material: &PbrMaterial) -> BakeMaterial {
     let emission = Vec3::from(material.emissive_color()) * material.emissive_strength();
     BakeMaterial {
-        albedo: rgb(material.base_color()) * (1.0 - material.metallic().clamp(0.0, 1.0)),
+        albedo: albedo(material.base_color()) * (1.0 - material.metallic().clamp(0.0, 1.0)),
         emission: if emission.is_finite() {
             emission.max(Vec3::ZERO)
         } else {
@@ -205,10 +205,11 @@ fn light_color(color: acacia_core::Color) -> Vec3 {
     color.to_linear().truncate()
 }
 
-fn rgb(color: acacia_core::Color) -> Vec3 {
-    let color = Vec3::new(color.r, color.g, color.b);
-    if color.is_finite() {
-        color.clamp(Vec3::ZERO, Vec3::ONE)
+/// A material's sRGB color as the share of light it reflects.
+fn albedo(color: acacia_core::Color) -> Vec3 {
+    let light = color.to_linear().truncate();
+    if light.is_finite() {
+        light.clamp(Vec3::ZERO, Vec3::ONE)
     } else {
         Vec3::ZERO
     }

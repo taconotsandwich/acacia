@@ -169,8 +169,10 @@ impl AuthoredMaterialGpuStore {
         }
 
         self.destroy_material(material_id, buffers, bind_groups);
-        let uniform_bytes =
-            bytemuck::cast_slice(acacia_render::engine::material_instance_uniform_words(&asset.instance));
+        let uniform_words = asset
+            .shader
+            .linear_uniform_words(acacia_render::engine::material_instance_uniform_words(&asset.instance));
+        let uniform_bytes = bytemuck::cast_slice(uniform_words.as_slice());
         if uniform_bytes.len() != asset.shader.uniform_size as usize {
             return Err(format!(
                 "material uniform payload is {} bytes, shader requires {}",

@@ -5,6 +5,7 @@ use super::*;
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct PbrMaterialUniforms {
+    /// Linear light.
     pub base_color: [f32; 4],
     pub metallic: f32,
     pub roughness: f32,
@@ -89,12 +90,7 @@ impl PbrMaterial {
         };
         let material_flags = double_sided_flag | lobe_flags;
         PbrMaterialUniforms {
-            base_color: [
-                self.base_color.r,
-                self.base_color.g,
-                self.base_color.b,
-                self.base_color.a,
-            ],
+            base_color: self.base_color.to_linear().to_array(),
             metallic: self.metallic,
             roughness: self.roughness,
             alpha_cutoff,

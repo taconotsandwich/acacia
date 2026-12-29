@@ -461,13 +461,17 @@ fn materials_bake_as_their_base_colour_and_emission() {
     store.insert(
         metal,
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::new(0.8, 0.4, 2.0, 1.0))
+            .with_base_color(Color::new(1.0, 0.5, 2.0, 1.0))
             .with_metallic(0.75)
             .with_emissive_color([1.0, 0.5, 0.0])
             .with_emissive_strength(4.0),
     );
     let baked = gather::bake_material(Some(&store), metal);
-    assert_eq!(baked.albedo, Vec3::new(0.2, 0.1, 0.25));
+    // A quarter of the linear light of sRGB 1, 0.5 and more than 1.
+    assert!(
+        baked.albedo.abs_diff_eq(Vec3::new(0.25, 0.053_510_286, 0.25), 1e-6),
+        "{baked:?}"
+    );
     assert_eq!(baked.emission, Vec3::new(4.0, 2.0, 0.0));
     assert!(!baked.two_sided);
     let missing = gather::bake_material(Some(&store), MaterialId(AssetId::new()));

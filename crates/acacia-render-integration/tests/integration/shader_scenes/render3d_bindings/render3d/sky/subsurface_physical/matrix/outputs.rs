@@ -45,7 +45,7 @@ fn ordinary_without_subsurface(gpu: &GpuDevice, samples: u32) {
         SIZE,
         SIZE,
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::new(0.2, 0.4, 0.7, 1.0))
+            .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.2, 0.4, 0.7, 1.0)))
             .with_metallic(0.0)
             .with_roughness(1.0),
     );
@@ -108,7 +108,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 });
             scene.spawn(
                 PbrMaterial::default()
-                    .with_base_color(acacia_core::Color::new(0.2, 0.4, 0.7, 1.0))
+                    .with_base_color(acacia_core::Color::from_linear(glam::Vec4::new(0.2, 0.4, 0.7, 1.0)))
                     .with_metallic(0.0)
                     .with_roughness(1.0),
                 3,

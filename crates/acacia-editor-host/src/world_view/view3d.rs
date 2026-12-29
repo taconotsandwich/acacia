@@ -33,6 +33,7 @@ pub enum ViewPose {
 /// What the view decided for the editor camera's frame.
 #[derive(Clone, Copy, Debug)]
 pub struct EditorFrame3d {
+    /// The color behind the world, in sRGB.
     pub clear_color: [f32; 4],
     /// Whether the editor's 2D view is active over the 3D world.
     pub view_2d_active: bool,
@@ -124,7 +125,7 @@ pub trait WorldView3d {
 }
 
 /// A package that renders 3D worlds. `create` takes the editor camera's
-/// entity, its first pose and the editor's clear color.
+/// entity, its first pose and the editor's clear color, in sRGB.
 pub struct WorldView3dProvider {
     pub package: &'static str,
     pub create: fn(&mut acacia_app::App, Entity, ViewPose, [f32; 4]) -> Box<dyn WorldView3d>,

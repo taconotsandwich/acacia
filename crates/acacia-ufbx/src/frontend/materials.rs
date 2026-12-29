@@ -1,4 +1,5 @@
-use acacia_core::{MaterialPipelineKind, TextureColorSpace};
+use acacia_core::color::linear_to_srgb;
+use acacia_core::{Color, MaterialPipelineKind, TextureColorSpace};
 use acacia_model_import::{MaterialCore, MaterialExt, MaterialSamplers, MaterialTextures, ModelMaterial};
 use ufbx::Material;
 
@@ -6,6 +7,12 @@ use super::Builder;
 use super::texture_helpers::{
     MaterialUVTransform, clean_str, material_map_texture_id, should_import_anisotropy, texture_sampler,
 };
+
+/// The colors of a stylized material without settings, in sRGB: those of a
+/// new `StylizedMaterial`.
+const SHADE_COLOR: Color = Color::new(0.865_042_03, 0.843_389_15, 0.916_273_53, 1.0);
+const RIM_COLOR: Color = Color::new(0.930_924_53, 0.896_243_9, 1.0, 1.0);
+const OUTLINE_COLOR: Color = Color::new(0.171_844_08, 0.164_098_32, 0.196_419_1, 1.0);
 
 pub(super) fn shader_type_has_transmission_semantics(shader_type: ufbx::ShaderType) -> bool {
     match shader_type {
@@ -47,17 +54,20 @@ impl<'a> Builder<'a> {
         let over = settings.material_settings(&name).cloned();
         let pbr = &material.pbr;
 
-        let mut base_color = if pbr.base_color.has_value {
+        let light = if pbr.base_color.has_value {
             let c = pbr.base_color.value_vec4;
-            acacia_core::Color::new(c.x as f32, c.y as f32, c.z as f32, 1.0)
+            [c.x as f32, c.y as f32, c.z as f32]
         } else {
-            acacia_core::Color::new(0.8, 0.8, 0.8, 1.0)
+            [0.8; 3]
         };
-        base_color.a = if pbr.opacity.has_value {
+        let opacity = if pbr.opacity.has_value {
             (pbr.opacity.value_vec4.x as f32).clamp(0.0, 1.0)
         } else {
             1.0
         };
+        // The file's color is linear light and the material's is sRGB.
+        let [r, g, b] = light.map(linear_to_srgb);
+        let mut base_color = Color::new(r, g, b, opacity);
         if let Some(color) = over.as_ref().map(|o| o.base_color) {
             base_color = color;
         }
@@ -130,15 +140,9 @@ impl<'a> Builder<'a> {
             MaterialPipelineKind::Stylized => {
                 let o = over.as_ref();
                 MaterialCore::Stylized {
-                    shade_color: o
-                        .map(|o| o.shade_color)
-                        .unwrap_or(acacia_core::Color::new(0.72, 0.68, 0.82, 1.0)),
-                    rim_color: o
-                        .map(|o| o.rim_color)
-                        .unwrap_or(acacia_core::Color::new(0.85, 0.78, 1.0, 1.0)),
-                    outline_color: o
-                        .map(|o| o.outline_color)
-                        .unwrap_or(acacia_core::Color::new(0.025, 0.023, 0.032, 1.0)),
+                    shade_color: o.map_or(SHADE_COLOR, |o| o.shade_color),
+                    rim_color: o.map_or(RIM_COLOR, |o| o.rim_color),
+                    outline_color: o.map_or(OUTLINE_COLOR, |o| o.outline_color),
                     shadow_strength: o.map(|o| o.shadow_strength).unwrap_or(0.45),
                     shadow_threshold: o.map(|o| o.shadow_threshold).unwrap_or(0.55),
                     shadow_softness: o.map(|o| o.shadow_softness).unwrap_or(0.08),

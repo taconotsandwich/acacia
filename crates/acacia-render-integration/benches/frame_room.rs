@@ -42,11 +42,11 @@ pub(crate) fn room(gpu: &GpuDevice) -> (App, Entity) {
             row as f32 * 2.2 - 3.9,
             1.0 + ((column + row * 3) % 5) as f32,
         );
-        let color = [0.2 + 0.1 * column as f32, 0.8 - 0.15 * row as f32, 0.5];
+        let reflectance = Vec3::new(0.2 + 0.1 * column as f32, 0.8 - 0.15 * row as f32, 0.5);
         scenes::spawn_box(
             &mut app,
             PbrMaterial::default()
-                .with_base_color(acacia_core::Color::new(color[0], color[1], color[2], 1.0))
+                .with_base_color(acacia_core::Color::from_linear(reflectance.extend(1.0)))
                 .with_roughness(0.6),
             placed(FACE + position, Vec3::splat(1.2)),
         );

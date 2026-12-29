@@ -76,6 +76,7 @@ impl GraphTextureDesc {
     }
 
     /// Set an optional default clear color applied when a pass writes this texture without loading.
+    /// It is linear, not sRGB: the numbers the texture holds after the clear.
     #[must_use]
     pub fn with_clear_color(mut self, clear_color: Option<Color>) -> Self {
         self.clear_color = clear_color;
@@ -107,7 +108,7 @@ impl GraphTextureDesc {
         self.sample_count
     }
 
-    /// Optional default clear color.
+    /// Optional default clear color, linear.
     pub fn clear_color(&self) -> Option<Color> {
         self.clear_color
     }
@@ -394,7 +395,7 @@ impl ClearDesc {
         }
     }
 
-    /// Set the color clear value for the pass's color outputs.
+    /// Set the color clear value for the pass's color outputs, linear and not sRGB.
     #[must_use]
     pub const fn with_color(mut self, color: Color) -> Self {
         self.color = Some(color);
@@ -439,7 +440,9 @@ impl BlitDesc {
         }
     }
 
-    /// Multiply sampled pixels by `tint`.
+    /// Multiply sampled pixels by `tint`, a linear factor and not an sRGB
+    /// color. A material with a `tint`, `color` or `base_color` property
+    /// reads the same numbers there.
     #[must_use]
     pub const fn with_tint(mut self, tint: Color) -> Self {
         self.tint = tint;
@@ -468,6 +471,7 @@ impl BlitDesc {
         self.destination
     }
 
+    /// The linear factor sampled pixels are multiplied by.
     pub const fn tint(&self) -> Color {
         self.tint
     }

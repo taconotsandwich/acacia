@@ -187,6 +187,19 @@ double_sided = false
 }
 
 #[test]
+fn a_stylized_file_without_colors_holds_those_of_a_new_material() {
+    let mut ctx = LoadContext::new(AssetId::new());
+    let mat = StylizedMaterialLoader
+        .load(&bake(b"rim_width = 2.5"), &mut ctx)
+        .unwrap();
+    let new = StylizedMaterial::default();
+    assert_eq!(
+        [mat.base_color, mat.shade_color, mat.rim_color, mat.outline_color],
+        [new.base_color, new.shade_color, new.rim_color, new.outline_color]
+    );
+}
+
+#[test]
 fn load_invalid_binary_fails() {
     let bytes = b"this is not a binary material";
     let mut ctx = LoadContext::new(AssetId::new());

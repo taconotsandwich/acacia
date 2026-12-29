@@ -116,7 +116,7 @@ fn render(
         });
     scene.paint(
         PbrMaterial::default()
-            .with_base_color(acacia_core::Color::new(albedo.x, albedo.y, albedo.z, 1.0))
+            .with_base_color(acacia_core::Color::from_linear(albedo.extend(1.0)))
             .with_metallic(0.0)
             .with_roughness(1.0)
             .with_subsurface(acacia_material::Subsurface {

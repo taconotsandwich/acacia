@@ -1,5 +1,5 @@
-use acacia_core::{MaterialPipelineKind, TextureColorSpace};
-use acacia_model_import::TextureSource;
+use acacia_core::{Color, MaterialPipelineKind, TextureColorSpace};
+use acacia_model_import::{MaterialCore, TextureSource};
 
 use super::*;
 
@@ -74,6 +74,69 @@ Connections:  {{
     assert_eq!(doc.materials[1].alpha_mode, "opaque");
     assert_eq!(doc.materials[2].base_color.a, 0.5);
     assert_eq!(doc.materials[2].alpha_mode, "blend");
+}
+
+#[test]
+fn material_colors_keep_the_light_of_the_file() {
+    let source = format!(
+        r#"{FBX_PREAMBLE}
+Objects:  {{
+	Material: 400, "Material::Tinted", "" {{
+		Version: 102
+		ShadingModel: "phong"
+		Properties70:  {{
+			P: "DiffuseColor", "Color", "", "A",0.25,0.5,0
+			P: "DiffuseFactor", "Number", "", "A",1
+		}}
+	}}
+	Material: 401, "Material::Bright", "" {{
+		Version: 102
+		ShadingModel: "phong"
+		Properties70:  {{
+			P: "DiffuseColor", "Color", "", "A",2,1,0.5
+			P: "DiffuseFactor", "Number", "", "A",1
+		}}
+	}}
+	Material: 402, "Material::Plain", "" {{
+		Version: 102
+	}}
+}}
+Connections:  {{
+}}
+"#
+    );
+    let doc = build_fbx_document(
+        source.as_bytes(),
+        "colors.fbx",
+        ModelImportSettings {
+            material_pipeline: MaterialPipelineKind::Stylized,
+            ..Default::default()
+        },
+        &ExternalTextures::new(),
+    )
+    .unwrap();
+    let light = |color: Color, light: [f32; 4]| {
+        let decoded = color.to_linear();
+        assert!(decoded.abs_diff_eq(light.into(), 1e-6), "{decoded} is not {light:?}");
+    };
+    let [tinted, bright, plain] = &doc.materials[..] else {
+        panic!("{} materials", doc.materials.len());
+    };
+    light(tinted.base_color, [0.25, 0.5, 0.0, 1.0]);
+    light(bright.base_color, [2.0, 1.0, 0.5, 1.0]);
+    light(plain.base_color, [0.8, 0.8, 0.8, 1.0]);
+    let MaterialCore::Stylized {
+        shade_color,
+        rim_color,
+        outline_color,
+        ..
+    } = &tinted.core
+    else {
+        panic!("not stylized: {:?}", tinted.core);
+    };
+    light(*shade_color, [0.72, 0.68, 0.82, 1.0]);
+    light(*rim_color, [0.85, 0.78, 1.0, 1.0]);
+    light(*outline_color, [0.025, 0.023, 0.032, 1.0]);
 }
 
 #[test]

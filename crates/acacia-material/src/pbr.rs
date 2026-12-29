@@ -42,6 +42,7 @@ pub use uniforms::PbrMaterialUniforms;
 /// Physically based rendering material using metallic-roughness workflow.
 #[derive(Debug, Clone)]
 pub struct PbrMaterial {
+    /// The surface color, in sRGB.
     pub(crate) base_color: Color,
     pub(crate) metallic: f32,
     pub(crate) roughness: f32,
@@ -49,6 +50,7 @@ pub struct PbrMaterial {
     pub(crate) normal_texture: Option<Handle<Texture>>,
     /// Packed occlusion (R), roughness (G), metallic (B).
     pub(crate) metallic_roughness_texture: Option<Handle<Texture>>,
+    /// The emitted light, linear RGB.
     pub(crate) emissive_color: [f32; 3],
     pub(crate) emissive_texture: Option<Handle<Texture>>,
     pub(crate) normal_scale: f32,
@@ -77,7 +79,7 @@ pub struct PbrMaterial {
     pub(crate) clearcoat_normal_texture: Option<Handle<Texture>>,
     /// Sheen lobe (Charlie distribution + Ashikhmin visibility, following the
     /// Filament / glTF `KHR_materials_sheen` model): a retroreflective grazing
-    /// lobe for cloth and fabric. `sheen_color` is the RGB sheen tint (default
+    /// lobe for cloth and fabric. `sheen_color` is the linear sheen tint (default
     /// black = disabled, the glTF-neutral default) and `sheen_roughness` is the
     /// sheen lobe's perceptual roughness. Authoring a sheen (any color component
     /// `> 0` or a sheen color texture) sets `MATERIAL_FLAG_SHEEN` in `lobe_flags`;
@@ -93,7 +95,7 @@ pub struct PbrMaterial {
     pub(crate) ior: f32,
     /// Specular lobe (glTF `KHR_materials_specular`): `specular` scales the
     /// dielectric specular reflection strength (default 1.0) and
-    /// `specular_color` tints the dielectric F0 (default white). Authoring a
+    /// `specular_color`, linear, tints the dielectric F0 (default white). Authoring a
     /// non-default specular sets `MATERIAL_FLAG_SPECULAR` in `lobe_flags`,
     /// which routes the opaque draw to the forward path.
     pub(crate) specular: f32,
@@ -115,7 +117,7 @@ pub struct PbrMaterial {
     /// object-space thickness of the volume beneath the surface (0 = thin
     /// walled), `attenuation_color`/`attenuation_distance` define Beer-Lambert
     /// absorption: light traveling `attenuation_distance` through the medium
-    /// is tinted to `attenuation_color`. `attenuation_distance` of 0.0 means
+    /// is tinted to `attenuation_color`, linear. `attenuation_distance` of 0.0 means
     /// "no absorption" (the serialized form of glTF's +infinity default).
     pub(crate) thickness: f32,
     pub(crate) attenuation_color: [f32; 3],

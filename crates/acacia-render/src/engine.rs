@@ -394,7 +394,8 @@ pub fn material_property_default_asset(prop: &crate::material::MaterialProperty)
 }
 
 /// Pack `instance`'s uniform buffer bytes matching `shader.uniform_size`, falling
-/// back to `shader`'s declared property defaults if the word count differs.
+/// back to `shader`'s declared property defaults if the word count differs, with
+/// color properties converted from sRGB to linear light for the GPU buffer.
 pub fn pack_material_instance_uniforms(shader: &MaterialShader, instance: &MaterialInstance) -> Vec<u8> {
     let size = shader.uniform_size as usize;
     if size == 0 {
@@ -417,7 +418,7 @@ pub fn pack_material_instance_uniforms(shader: &MaterialShader, instance: &Mater
             }
         }
     }
-    let mut bytes = bytemuck::cast_slice(&words).to_vec();
+    let mut bytes = bytemuck::cast_slice(&shader.linear_uniform_words(&words)).to_vec();
     bytes.truncate(size);
     bytes
 }

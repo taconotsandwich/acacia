@@ -7,7 +7,9 @@ use acacia_gpu::GpuDevice;
 
 use crate::viewport_world::build_editor_viewport_app_with_gpu;
 
-use super::camera::{EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, perspective_pose};
+use super::camera::{
+    EDITOR_CAMERA_CLEAR_COLOR, EditorCamera, RenderSurface, editor_camera_3d_clear_color, perspective_pose,
+};
 use super::display::{create_frame_target, sync_display_resources};
 use super::readback::opaque_black;
 use super::{PublishedFrames, ViewportGpuState, ViewportRenderer};
@@ -74,7 +76,7 @@ impl ViewportRenderer {
                     &mut app,
                     camera,
                     perspective_pose(editor_camera.world_transform(), width as f32 / height as f32),
-                    EDITOR_CAMERA_CLEAR_COLOR,
+                    editor_camera_3d_clear_color(),
                 )
             });
 

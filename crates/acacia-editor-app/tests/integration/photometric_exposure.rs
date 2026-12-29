@@ -130,8 +130,9 @@ fn publish_scene_assets(project_root: &Path) {
         pbr_material_id,
         "Material",
         &compiled_material(
+            // An 18 percent grey card, in sRGB.
             r#"type = "acacia.material.pbrmaterial"
-base_color = [0.18, 0.18, 0.18, 1.0]
+base_color = [0.4613561, 0.4613561, 0.4613561, 1.0]
 metallic = 0.0
 roughness = 0.8
 emissive_color = [0.0, 0.0, 0.0]
