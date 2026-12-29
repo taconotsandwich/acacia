@@ -9,10 +9,18 @@ public static partial class ShippedMetadataCompiler
 {
     public const ushort FieldMapVersion = 0;
 
-    public static ShippedMetadataArtifacts Compile(IEnumerable<string> assemblyPaths)
+    public static ShippedMetadataArtifacts Compile(IEnumerable<string> assemblyPaths) =>
+        Compile(assemblyPaths, referencePaths: null);
+
+    public static ShippedMetadataArtifacts Compile(
+        IEnumerable<string> assemblyPaths,
+        IEnumerable<string>? referencePaths
+    )
     {
         ArgumentNullException.ThrowIfNull(assemblyPaths);
-        return Merge(assemblyPaths.Select(Extract));
+        string[] paths = assemblyPaths.ToArray();
+        string[] references = referencePaths is null ? paths : paths.Concat(referencePaths).ToArray();
+        return Merge(paths.Select(path => Extract(path, references)));
     }
 
     public static ShippedMetadataArtifacts Merge(IEnumerable<ShippedAssemblyMetadata> assemblies)

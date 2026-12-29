@@ -172,7 +172,7 @@ fn output(service: &acacia_import::ProjectImportService, id: acacia_core::AssetI
     std::fs::read_to_string(transaction.output_path(id).unwrap().unwrap()).unwrap()
 }
 
-fn build_editor() -> PathBuf {
+pub(super) fn build_editor() -> PathBuf {
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .unwrap()

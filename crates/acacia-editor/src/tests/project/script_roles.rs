@@ -198,3 +198,82 @@ fn only_managed_scripts_give_a_project_a_script_build() {
     std::fs::remove_file(project.join("script-roles.acaprj")).unwrap();
     assert!(project_builds_scripts(project).is_err());
 }
+
+const EDITOR_WINDOW_SCRIPT: &str = "\
+using Acacia.Engine;
+#if ACACIA_EDITOR
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+#endif
+
+namespace EditorWindowFixture;
+
+public class GameplayMarker : AcaciaScript;
+
+#if ACACIA_EDITOR
+[EditorWindow(
+    \"fixture.sample-window\",
+    Title = \"Sample Window\",
+    Category = \"Fixture\",
+    Dock = DockArea.Center)]
+public sealed class SampleEditorWindow : EditorWindow
+{
+    [MenuItem(\"Window/Fixture/Sample\")]
+    public static void ShowWindow() => EditorWindows.Open<SampleEditorWindow>();
+}
+#endif
+";
+
+#[test]
+fn editor_scripts_with_editor_window_and_attributes_build_without_copying_editor_dll() {
+    let _editor_dir = super::managed_importers::build_editor();
+    let temp = tempfile::tempdir().unwrap();
+    let project = temp.path().canonicalize().unwrap();
+    write_project(&project, "\"acacia-script-cs\"");
+    let scripts_dir = project.join("assets/scripts/csharp");
+    std::fs::create_dir_all(&scripts_dir).unwrap();
+    std::fs::write(scripts_dir.join("EditorToolWindow.cs"), EDITOR_WINDOW_SCRIPT).unwrap();
+
+    let client = run_build_scripts_blocking(
+        &params(&project, RuntimeRole::Client),
+        &BuildCancelHandle::new(),
+        |_| {},
+    )
+    .expect("editor script build with EditorWindow and Acacia.Editor attributes must succeed");
+
+    let client_dir = client.output_dir;
+    let client_assembly = std::fs::read(client_dir.join("GameAssembly.dll")).unwrap();
+    assert!(
+        client_assembly
+            .windows("SampleEditorWindow".len())
+            .any(|window| window == b"SampleEditorWindow"),
+        "editor build must compile SampleEditorWindow"
+    );
+    assert!(
+        !client_dir.join("Acacia.Editor.dll").exists(),
+        "Acacia.Editor.dll must not be copied into the built script output"
+    );
+    let behaviors = client.editor_metadata.unwrap().behaviors;
+    assert!(
+        behaviors.iter().any(|entry| entry.simple_name == "GameplayMarker"),
+        "editor build must extract GameplayMarker behavior metadata: {behaviors:?}"
+    );
+
+    let server = run_build_scripts_blocking(
+        &params(&project, RuntimeRole::Server),
+        &BuildCancelHandle::new(),
+        |_| {},
+    )
+    .expect("server build must succeed when editor window is behind ACACIA_EDITOR");
+    let server_assembly = std::fs::read(server.output_dir.join("GameAssembly.dll")).unwrap();
+    assert!(
+        !server_assembly
+            .windows("SampleEditorWindow".len())
+            .any(|window| window == b"SampleEditorWindow"),
+        "server build must exclude SampleEditorWindow"
+    );
+    assert!(
+        !server.output_dir.join("Acacia.Editor.dll").exists(),
+        "Acacia.Editor.dll must not be copied into the server script output"
+    );
+}

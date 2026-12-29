@@ -365,6 +365,9 @@ pub(super) fn run_script_metadata_extraction(
     for assembly in &assemblies {
         command.arg("--assembly").arg(assembly);
     }
+    if let Some(editor_dll) = tools.editor_dll.as_deref().filter(|path| path.is_file()) {
+        command.arg("--reference").arg(editor_dll);
+    }
     command
         .arg("--rust-output-dir")
         .arg(output_dir)
