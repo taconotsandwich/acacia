@@ -67,7 +67,7 @@ pub use build::{
     BuildReport, BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
-pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoMarkerShape, GizmoTarget};
+pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};
 #[cfg(feature = "plugin")]
 pub use handles::{EditorHandles, HandleChange, HandleInteraction};
 #[cfg(feature = "plugin")]
@@ -108,7 +108,7 @@ pub use tool::{
     EditorTool, ToolDrawContext, ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
     ToolPointerPhase, ToolResponse,
 };
-pub use viewport::SnapSettings;
+pub use viewport::{GizmoMarkerShape, SnapSettings};
 
 pub mod native;
 

@@ -1,13 +1,12 @@
 use std::cell::{Cell, RefCell};
 
-use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoMarkerShape, GizmoShape};
 use acacia_script_host::{
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
     export::{self, AuthoredFieldError, AuthoredScriptFields, Table, encode_table},
 };
 use serde_json::Value;
 
-pub use acacia_editor_protocol::viewport::GizmoMarkerShape;
 pub use acacia_script_host::editor::GizmoTarget;
 
 /// Why an [`EditorGizmos`] draw call was rejected.

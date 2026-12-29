@@ -1,4 +1,4 @@
-pub use acacia_editor_protocol::viewport::SnapSettings;
+pub use acacia_editor_protocol::viewport::{GizmoMarkerShape, SnapSettings};
 
 use crate::{EditorContext, EditorContextError};
 
