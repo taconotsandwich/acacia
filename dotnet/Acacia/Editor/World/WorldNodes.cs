@@ -97,4 +97,13 @@ public static class WorldNodes
 
     public static NodeRef? FindByName(string name) =>
         EditorApi.Invoke<NodeRef?>(RouteIds.EDITOR_SESSION_WORLD_NODES_FIND_BY_NAME, EditorApi.Arg("name", name));
+
+    /// <summary>
+    /// Returns every node in the open world whose name equals <paramref name="name"/>, in hierarchy order.
+    /// </summary>
+    public static IReadOnlyList<NodeRef> FindAllByName(string name) =>
+        EditorApi.Invoke<IReadOnlyList<NodeRef>>(
+            RouteIds.EDITOR_SESSION_WORLD_NODES_FIND_ALL_BY_NAME,
+            EditorApi.Arg("name", name)
+        );
 }

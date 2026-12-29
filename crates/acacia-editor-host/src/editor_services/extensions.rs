@@ -448,6 +448,44 @@ impl EditorServices {
         result.and(windows)
     }
 
+    /// Invoke a declared `Create/` node entry: runs its `command_id` when the
+    /// declaration carries one, otherwise spawns the preset node (applying
+    /// `transform2d` / `transform3d` viewport-center placement when declared)
+    /// and refreshes the editor.
+    pub fn create_node_from_declaration(
+        self: &Rc<Self>,
+        key: &str,
+    ) -> Result<acacia_editor::session::EditorCommandResult, super::ExtensionServiceError> {
+        let entry = self
+            .managed_editor
+            .borrow()
+            .node_creations
+            .iter()
+            .find(|entry| entry.id == key)
+            .map(|entry| (entry.command_id.clone(), entry.placement.clone()));
+        if let Some((Some(command), _)) = entry {
+            self.execute_extension_command(&command)?;
+            return Ok(acacia_editor::session::EditorCommandResult::succeeded(
+                format!("Executed node creation command '{command}'."),
+                "world nodes",
+                Vec::new(),
+            ));
+        }
+        let viewport_focus = entry
+            .as_ref()
+            .filter(|(_, placement)| matches!(placement.as_str(), "transform2d" | "transform3d"))
+            .map(|_| self.render.viewport_center_drop_position());
+        let mut session = self.session.borrow_mut();
+        let result = crate::managed_editor::create_node_from_declaration(
+            &mut session,
+            &self.managed_editor.borrow(),
+            key,
+            viewport_focus,
+        );
+        self.render.refresh_editor(&mut session, &result.refresh_hints);
+        Ok(result)
+    }
+
     /// Run a route in the C# editor code. The windows it opened, closed or
     /// changed show at the next [`Self::deliver_editor_events`].
     pub(crate) fn dispatch_managed_route(

@@ -1,11 +1,10 @@
 ---
 source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
-assertion_line: 87
 expression: value
 ---
 {
-  "describedRouteCount": 282,
-  "registeredRouteCount": 282,
+  "describedRouteCount": 285,
+  "registeredRouteCount": 285,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -2865,6 +2864,21 @@ expression: value
       "scope": "session"
     },
     {
+      "api": "Acacia.Editor.Session.WorldNodes.FindAllByName",
+      "arguments": [
+        {
+          "name": "name",
+          "required": true,
+          "type": "string"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [],
+      "result": "list<string NodeId>",
+      "scope": "session"
+    },
+    {
       "api": "Acacia.Editor.Session.NodeAssets.Instantiate",
       "arguments": [
         {
@@ -3263,6 +3277,75 @@ expression: value
       "scope": "session"
     },
     {
+      "api": "Acacia.Editor.Session.Inspector.GetValues",
+      "arguments": [
+        {
+          "name": "node",
+          "required": false,
+          "type": "string NodeId"
+        },
+        {
+          "name": "nodes",
+          "required": false,
+          "type": "list<string NodeId>"
+        },
+        {
+          "name": "queries",
+          "required": true,
+          "type": "list<object { componentType: string | object, path: string | object }>"
+        }
+      ],
+      "kind": "query",
+      "refresh": [],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "object PropertyBatch",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.Inspector.SetValues",
+      "arguments": [
+        {
+          "name": "node",
+          "required": false,
+          "type": "string NodeId"
+        },
+        {
+          "name": "nodes",
+          "required": false,
+          "type": "list<string NodeId>"
+        },
+        {
+          "name": "writes",
+          "required": true,
+          "type": "list<object { componentType: string | object, path: string | object, value: PropertyValue }>"
+        },
+        {
+          "name": "expectedRevision",
+          "required": false,
+          "type": "u64"
+        },
+        {
+          "name": "undoLabel",
+          "required": false,
+          "type": "string"
+        }
+      ],
+      "kind": "command",
+      "refresh": [
+        "inspector",
+        "world"
+      ],
+      "requirements": [
+        "active-world",
+        "component-manifest"
+      ],
+      "result": "command result",
+      "scope": "session"
+    },
+    {
       "api": "Acacia.Editor.Session.Inspector.ArrayEdit",
       "arguments": [
         {
@@ -3278,7 +3361,7 @@ expression: value
         {
           "name": "path",
           "required": true,
-          "type": "string"
+          "type": "string | object { value: string }"
         },
         {
           "name": "op",

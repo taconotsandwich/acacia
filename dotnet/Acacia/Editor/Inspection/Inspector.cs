@@ -1,4 +1,5 @@
 using Acacia.Editor.World;
+using Acacia.Engine;
 
 namespace Acacia.Editor.Inspection;
 
@@ -154,4 +155,79 @@ public static class Inspector
     /// <summary>Revert every override on the node-asset instance owning the node.</summary>
     public static void RevertAll(NodeRef node) =>
         EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_REVERT_ALL, EditorApi.Arg("node", node));
+
+    /// <summary>Script full names attachable to <paramref name="node"/>.</summary>
+    public static IReadOnlyList<string> GetAttachableScripts(NodeRef node) =>
+        EditorApi.Invoke<IReadOnlyList<string>>(
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_ATTACHABLE_SCRIPTS,
+            EditorApi.Arg("node", node)
+        );
+
+    /// <summary>
+    /// Attaches <paramref name="script"/> (managed full name or Rust path) to <paramref name="node"/>.
+    /// </summary>
+    public static void AttachScript(NodeRef node, string script) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_ATTACH_SCRIPT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("script", script)
+        );
+
+    /// <summary>Attaches <typeparamref name="T"/> to <paramref name="node"/>.</summary>
+    public static void AttachScript<T>(NodeRef node)
+        where T : AcaciaScript => AttachScript(node, ScriptTypeName<T>());
+
+    /// <summary>Detaches <paramref name="script"/> from <paramref name="node"/>.</summary>
+    public static void DetachScript(NodeRef node, string script) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_DETACH_SCRIPT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("script", script)
+        );
+
+    /// <summary>Detaches <typeparamref name="T"/> from <paramref name="node"/>.</summary>
+    public static void DetachScript<T>(NodeRef node)
+        where T : AcaciaScript => DetachScript(node, ScriptTypeName<T>());
+
+    /// <summary>Appends a default-initialized element to the array at <paramref name="path"/>.</summary>
+    public static void InsertArrayElement(NodeRef node, ComponentTypeRef componentType, PropertyPath path) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_ARRAY_EDIT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("op", "insert")
+        );
+
+    /// <summary>Removes the element at <paramref name="index"/> from the array at <paramref name="path"/>.</summary>
+    public static void RemoveArrayElement(NodeRef node, ComponentTypeRef componentType, PropertyPath path, int index) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_ARRAY_EDIT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("op", "remove"),
+            EditorApi.Arg("index", index)
+        );
+
+    /// <summary>Moves the array element at <paramref name="fromIndex"/> to <paramref name="toIndex"/>.</summary>
+    public static void MoveArrayElement(
+        NodeRef node,
+        ComponentTypeRef componentType,
+        PropertyPath path,
+        int fromIndex,
+        int toIndex
+    ) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_ARRAY_EDIT,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("op", "move"),
+            EditorApi.Arg("from", fromIndex),
+            EditorApi.Arg("to", toIndex)
+        );
+
+    private static string ScriptTypeName<T>()
+        where T : AcaciaScript => typeof(T).FullName ?? typeof(T).Name;
 }

@@ -92,6 +92,7 @@ pub(in crate::host) fn dispatch(
         WorldRoute::WorldWorldNodesGetTransform3D => host.node_transform_3d_route(request),
         WorldRoute::WorldWorldNodesSetTransform3D => host.set_node_transform_3d_route(request),
         WorldRoute::WorldWorldNodesFindByName => snapshot_queries::find_node_by_name(&host.snapshot(), request),
+        WorldRoute::WorldWorldNodesFindAllByName => snapshot_queries::find_all_nodes_by_name(&host.snapshot(), request),
         WorldRoute::WorldNodeAssetsInstantiate => host.node_asset_instantiate_route(request),
         WorldRoute::WorldNodeAssetsCreateNodeAsset => host.node_asset_create_route(request),
         WorldRoute::WorldWorldInspectorSetComponentField => host.set_component_field_route(request),

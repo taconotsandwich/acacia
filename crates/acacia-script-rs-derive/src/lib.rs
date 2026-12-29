@@ -255,7 +255,10 @@ editor_hook!(
 /// "Ctrl+Shift+B")]` on a function that takes nothing and returns nothing.
 /// It declares the command `menu:<path>` and the menu entry that invokes it;
 /// under `Assets/` the entry is an asset action, and under `Create/` a
-/// create-menu entry.
+/// create-menu entry. `Create/` entries also take optional `dimension`
+/// (`"general"`, `"2d"`, or `"3d"`) and `components = ["..."]`, which name
+/// what the command needs and hide the entry without it; the function itself
+/// creates the node.
 #[proc_macro_attribute]
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     editor::menu_item(attr.into(), item.into()).into()

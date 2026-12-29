@@ -232,7 +232,7 @@ route_group! {
         arguments: [
             ("node", "string NodeId", true, "Node id."),
             ("componentType", "string | object", true, "Component descriptor key/name/id/display name."),
-            ("path", "string", true, "Path to the array field."),
+            ("path", "string | object { value: string }", true, "Path to the array field."),
             ("op", "string", true, "One of 'insert', 'remove', 'move'."),
             ("index", "u64", false, "Element index for 'remove'."),
             ("from", "u64", false, "Source index for 'move'."),

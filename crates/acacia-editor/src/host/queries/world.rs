@@ -24,6 +24,7 @@ pub(in crate::host) fn answer(
         WorldRoute::WorldWorldNodesGetTransform2D => node_transform_2d(snapshot, request),
         WorldRoute::WorldWorldNodesGetTransform3D => node_transform_3d(snapshot, request),
         WorldRoute::WorldWorldNodesFindByName => find_node_by_name(snapshot, request),
+        WorldRoute::WorldWorldNodesFindAllByName => find_all_nodes_by_name(snapshot, request),
         _ => return None,
     })
 }
@@ -113,13 +114,37 @@ pub(in crate::host) fn find_node_by_name(
         Ok(name) => name,
         Err(response) => return response,
     };
-    let value = snapshot
-        .nodes
-        .iter()
-        .find(|node| node.name == name)
-        .map(|node| node.id.clone().into())
+    let value = matching_node_ids_in_hierarchy_order(snapshot, &name)
+        .into_iter()
+        .next()
+        .map(EditorHostValue::String)
         .unwrap_or(EditorHostValue::Null);
     EditorHostResponse::success(Some(value))
+}
+
+pub(in crate::host) fn find_all_nodes_by_name(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let name = match string_arg(request, "name") {
+        Ok(name) => name,
+        Err(response) => return response,
+    };
+    let matches = matching_node_ids_in_hierarchy_order(snapshot, &name)
+        .into_iter()
+        .map(EditorHostValue::String)
+        .collect();
+    EditorHostResponse::success(Some(EditorHostValue::List(matches)))
+}
+
+fn matching_node_ids_in_hierarchy_order(snapshot: &EditorPanelSnapshot, name: &str) -> Vec<String> {
+    crate::presentation::hierarchy::preorder_indices(&snapshot.nodes)
+        .into_iter()
+        .filter_map(|index| {
+            let node = &snapshot.nodes[index];
+            (node.name == name).then(|| node.id.clone())
+        })
+        .collect()
 }
 
 pub(in crate::host) fn node_transform_2d(

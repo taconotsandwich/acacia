@@ -73,6 +73,45 @@ fn menu_item_validate_shortcut_and_signature_checks_work() {
 }
 
 #[test]
+fn create_menu_item_emits_dimension_and_components_and_rejects_invalid_args() {
+    let valid = menu_item(
+        quote!(
+            "Create/Acme/Camera",
+            order = 4,
+            dimension = "3d",
+            components = ["acacia.render3d.Camera3D", "Light3D"]
+        ),
+        quote!(
+            fn create_camera() {}
+        ),
+    )
+    .to_string();
+    assert!(!valid.contains("compile_error"), "{valid}");
+    assert!(valid.contains("dimension : \"3d\""), "{valid}");
+    assert!(valid.contains("placement : \"none\""), "{valid}");
+    assert!(valid.contains("stable_id : \"acacia.render3d.Camera3D\""), "{valid}");
+    assert!(valid.contains("stable_id : \"Light3D\""), "{valid}");
+
+    for invalid_args in [
+        quote!("Tools/NotCreate", components = ["Camera3D"]),
+        quote!("Create/Acme/Cam", validate = true, dimension = "3d"),
+        quote!("Create/Acme/Cam", dimension = "4d"),
+        quote!("Create/Acme/Cam", dimension = "3d", placement = "transform3d"),
+        quote!("Create/Acme/Cam", components = [""]),
+        quote!("Create/Acme/Cam", components = "Camera3D"),
+    ] {
+        let out = menu_item(
+            invalid_args.clone(),
+            quote!(
+                fn create_invalid() {}
+            ),
+        )
+        .to_string();
+        assert!(out.contains("compile_error"), "{invalid_args}: {out}");
+    }
+}
+
+#[test]
 fn draw_gizmo_allows_single_selection_flag_without_both() {
     let valid = draw_gizmo(
         quote!(Player, selected),

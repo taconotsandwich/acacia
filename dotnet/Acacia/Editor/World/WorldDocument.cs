@@ -28,6 +28,14 @@ public sealed class WorldDocument
     public static WorldDocument Open(string path) =>
         EditorApi.Invoke<WorldDocument>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_OPEN, EditorApi.Arg("path", path));
 
+    /// <summary>
+    /// Creates and opens a fresh world document, optionally bound to project-relative <paramref name="path"/>.
+    /// </summary>
+    public static WorldDocument New(string? path = null) =>
+        path is null
+            ? EditorApi.Invoke<WorldDocument>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NEW)
+            : EditorApi.Invoke<WorldDocument>(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NEW, EditorApi.Arg("path", path));
+
     public void Save() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_SAVE, EditorApi.Arg("id", Id));
 
     public void SaveAs(string path) =>

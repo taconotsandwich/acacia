@@ -114,6 +114,10 @@ pub struct TestWorldView {
     pub(crate) framed_bounds: Rc<Cell<Option<(Vec3, Vec3)>>>,
     /// Pending custom render pipeline fallback diagnostics to drain on tick.
     pub(crate) render_pipeline_diagnostics: Rc<std::cell::RefCell<Vec<String>>>,
+    /// World-space drop position returned by `drop_position_at`.
+    pub(crate) drop_position: [f32; 3],
+    /// Last pixel `(x, y)` passed to `drop_position_at`, shared with tests.
+    pub(crate) last_drop_point: Rc<Cell<Option<[f32; 2]>>>,
 }
 
 impl TestWorldView {
@@ -152,6 +156,8 @@ impl TestWorldView {
             frame_bounds_result: false,
             framed_bounds: Rc::default(),
             render_pipeline_diagnostics: Rc::default(),
+            drop_position: [0.0; 3],
+            last_drop_point: Rc::default(),
         }
     }
 
@@ -267,8 +273,9 @@ impl WorldView for TestWorldView {
         true
     }
 
-    fn drop_position_at(&self, _x: f32, _y: f32) -> [f32; 3] {
-        [0.0; 3]
+    fn drop_position_at(&self, x: f32, y: f32) -> [f32; 3] {
+        self.last_drop_point.set(Some([x, y]));
+        self.drop_position
     }
 
     fn end_gizmo_drag(&mut self) {}

@@ -67,11 +67,14 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
 /// Expand `#[menu_item("Menu/Item", order = n, shortcut = "Ctrl+B")]`: a
 /// command named after the path and the entry that invokes it, as the C#
 /// `[MenuItem]` lowers. Under `Assets/` the entry is an asset action for any
-/// asset, under `Create/` a create-menu entry; elsewhere a menu item.
+/// asset, under `Create/` a create-menu entry taking optional `dimension` and
+/// `components` (which name what the command needs and hide the entry without
+/// it; the function itself creates the node); elsewhere a menu item.
 pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
     const LABEL: &str = "#[menu_item]";
-    const USAGE: &str = "#[menu_item] takes a menu path, then an optional `order = <integer>` \
-                         `shortcut = \"<chord>\"` and `validate = <bool>`, as in #[menu_item(\"Tools/Bake\", order = 10)]";
+    const USAGE: &str = "#[menu_item] takes a menu path, optional `order = <integer>`, \
+                         `shortcut = \"<chord>\"`, `validate = <bool>`, and on `Create/...` items \
+                         optional `dimension = \"general\"|\"2d\"|\"3d\"` and `components = [\"...\"]`";
     let call_site = attr.clone();
     expand(LABEL, attr, item, Signature::Menu, |args, function| {
         let mut args = args.into_iter();
@@ -85,6 +88,8 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
         let mut order = None;
         let mut shortcut = None;
         let mut validate = None;
+        let mut dimension = None;
+        let mut components = None;
         for arg in args {
             match named_argument(&arg) {
                 Some((name, value)) if name == "order" && order.is_none() => {
@@ -101,6 +106,29 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                 )) if name == "validate" && validate.is_none() => {
                     validate = Some(value.value);
                 }
+                Some((name, value)) if name == "dimension" && dimension.is_none() => {
+                    let text = string_value("dimension", value)?;
+                    if !acacia_script_manifest::editor::EDITOR_DIMENSIONS.contains(&text.as_str()) {
+                        return Err(syn::Error::new_spanned(
+                            value,
+                            "`dimension` must be \"general\", \"2d\", or \"3d\"",
+                        ));
+                    }
+                    dimension = Some((text, value.clone()));
+                }
+                Some((name, Expr::Array(array))) if name == "components" && components.is_none() => {
+                    let mut values = Vec::new();
+                    for elem in &array.elems {
+                        values.push(string_value("components", elem)?);
+                    }
+                    components = Some((values, arg.clone()));
+                }
+                Some((name, value)) if name == "components" && components.is_none() => {
+                    return Err(syn::Error::new_spanned(
+                        value,
+                        "`components` takes an array of non-empty string literals",
+                    ));
+                }
                 _ => return Err(syn::Error::new_spanned(arg, USAGE)),
             }
         }
@@ -111,9 +139,20 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
             return Err(syn::Error::new_spanned(path, format!("{LABEL} on `{name}`: {error}")));
         }
         let segments: Vec<&str> = value.split('/').collect();
+        let category = segments[0];
         let command_id = format!("menu:{value}");
         let ident = &function.sig.ident;
+        let create_only_arg = dimension
+            .as_ref()
+            .map(|(_, span)| span)
+            .or_else(|| components.as_ref().map(|(_, span)| span));
         if validate.unwrap_or(false) {
+            if let Some(span) = create_only_arg {
+                return Err(syn::Error::new_spanned(
+                    span,
+                    "`dimension` and `components` are not allowed on `validate = true` items",
+                ));
+            }
             let callback = callback(
                 "validator",
                 quote!(::core::concat!(
@@ -129,9 +168,17 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
             );
             return Ok((quote!(fn() -> bool), callback));
         }
+        if category != "Create"
+            && let Some(span) = create_only_arg
+        {
+            return Err(syn::Error::new_spanned(
+                span,
+                "`dimension` and `components` are only valid on `Create/...` menu items",
+            ));
+        }
+        let dimension_key = dimension.as_ref().map_or("general", |(key, _)| key.as_str());
         let callback = command_callback(&command_id, ident);
         let display_name = segments[segments.len() - 1];
-        let category = segments[0];
         let command = declaration(quote! {
             Command(#SCRIPT_API::EditorCommand {
                 id: #command_id,
@@ -152,19 +199,29 @@ pub fn menu_item(attr: TokenStream, item: TokenStream) -> TokenStream {
                     command_id: ::core::option::Option::Some(#command_id),
                 })
             },
-            "Create" => quote! {
-                NodeCreation(#SCRIPT_API::EditorNodeCreation {
-                    id: #command_id,
-                    menu_path: #value,
-                    display_name: #display_name,
-                    dimension: "general",
-                    components: &[],
-                    icon_id: "document",
-                    order: #order,
-                    placement: "none",
-                    command_id: ::core::option::Option::Some(#command_id),
-                })
-            },
+            "Create" => {
+                let component_entries = components.iter().flat_map(|(list, _)| list.iter()).map(|component| {
+                    quote! {
+                        #SCRIPT_API::EditorComponentType {
+                            stable_id: #component,
+                            display_name: #component,
+                        }
+                    }
+                });
+                quote! {
+                    NodeCreation(#SCRIPT_API::EditorNodeCreation {
+                        id: #command_id,
+                        menu_path: #value,
+                        display_name: #display_name,
+                        dimension: #dimension_key,
+                        components: &[#(#component_entries),*],
+                        icon_id: "document",
+                        order: #order,
+                        placement: "none",
+                        command_id: ::core::option::Option::Some(#command_id),
+                    })
+                }
+            }
             _ => quote! {
                 MenuItem(#SCRIPT_API::EditorMenuItem {
                     path: #value,

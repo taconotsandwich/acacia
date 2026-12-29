@@ -7,10 +7,81 @@
 use std::collections::HashSet;
 
 use acacia_node::{NodeDimension, TransformData2D, TransformData3D};
+use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
 
 use super::{EditorState, EditorStateError, Node};
 
 impl EditorState {
+    /// Convert a world-space 3D position into local space under `parent_id`,
+    /// reusing the linked 3D transform provider when registered and falling
+    /// back to affine inversion over the parent chain otherwise.
+    pub(super) fn localized_world_position_3d(&self, parent_id: Option<&str>, world_position: [f32; 3]) -> [f32; 3] {
+        let parent = chain(&self.nodes, parent_id, NodeDimension::D3, transform_3d);
+        if parent.is_empty() {
+            return world_position;
+        }
+        let local = if let Some(provider) = crate::package::world_transform_3d() {
+            let world = TransformData3D {
+                position: world_position,
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0, 1.0, 1.0],
+            };
+            (provider.localize)(&parent, &world).position
+        } else {
+            let parent_world = parent.iter().fold(Mat4::IDENTITY, |acc, item| {
+                acc * Mat4::from_scale_rotation_translation(
+                    Vec3::from_array(item.scale),
+                    Quat::from_array(item.rotation).normalize(),
+                    Vec3::from_array(item.position),
+                )
+            });
+            parent_world
+                .inverse()
+                .transform_point3(Vec3::from_array(world_position))
+                .to_array()
+        };
+        if local.iter().all(|value| value.is_finite()) {
+            local
+        } else {
+            [0.0, 0.0, 0.0]
+        }
+    }
+
+    /// Convert a world-space 2D position into local space under `parent_id`,
+    /// reusing the linked 2D transform provider when registered and falling
+    /// back to 2D affine inversion over the parent chain otherwise.
+    pub(super) fn localized_world_position_2d(&self, parent_id: Option<&str>, world_position: [f32; 2]) -> [f32; 2] {
+        let parent = chain(&self.nodes, parent_id, NodeDimension::D2, transform_2d);
+        if parent.is_empty() {
+            return world_position;
+        }
+        let local = if let Some(provider) = crate::package::world_transform_2d() {
+            let world = TransformData2D {
+                position: world_position,
+                rotation: 0.0,
+                scale: [1.0, 1.0],
+            };
+            (provider.localize)(&parent, &world).position
+        } else {
+            let parent_world = parent.iter().fold(Affine2::IDENTITY, |acc, item| {
+                acc * Affine2::from_scale_angle_translation(
+                    Vec2::from_array(item.scale),
+                    item.rotation,
+                    Vec2::from_array(item.position),
+                )
+            });
+            parent_world
+                .inverse()
+                .transform_point2(Vec2::from_array(world_position))
+                .to_array()
+        };
+        if local.iter().all(|value| value.is_finite()) {
+            local
+        } else {
+            [0.0, 0.0]
+        }
+    }
+
     /// Give `node_id`, as `self` holds it, the local transform in `nodes`
     /// that keeps its world transform under `new_parent`, a parent `nodes`
     /// holds. A general node has no transform and keeps none.

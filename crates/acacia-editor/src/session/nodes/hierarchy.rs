@@ -69,13 +69,41 @@ impl EditorSession {
         components: &[&str],
         dimension: NodeDimension,
     ) -> (EditorCommandResult, Option<String>) {
+        self.create_node_with_preset_inner(base_name, components, dimension, None)
+    }
+
+    /// [`Self::create_node_with_preset`] placed at a world-space focus
+    /// `world_position` (converted to parent-local space when parented).
+    pub fn create_node_with_preset_at(
+        &mut self,
+        base_name: &str,
+        components: &[&str],
+        dimension: NodeDimension,
+        world_position: [f32; 3],
+    ) -> (EditorCommandResult, Option<String>) {
+        self.create_node_with_preset_inner(base_name, components, dimension, Some(world_position))
+    }
+
+    fn create_node_with_preset_inner(
+        &mut self,
+        base_name: &str,
+        components: &[&str],
+        dimension: NodeDimension,
+        world_position: Option<[f32; 3]>,
+    ) -> (EditorCommandResult, Option<String>) {
         let mut created_id = None;
         let result = self.commit_through_component_editors(None, |session| {
-            match session
-                .workspace
-                .state
-                .create_node_with_preset(base_name, components, dimension)
-            {
+            let outcome = match world_position {
+                Some(position) => session
+                    .workspace
+                    .state
+                    .create_node_with_preset_at(base_name, components, dimension, position),
+                None => session
+                    .workspace
+                    .state
+                    .create_node_with_preset(base_name, components, dimension),
+            };
+            match outcome {
                 Ok(node_id) => {
                     created_id = Some(node_id);
                     EditorCommandResult::succeeded(

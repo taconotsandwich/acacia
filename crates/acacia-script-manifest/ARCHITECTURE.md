@@ -77,8 +77,9 @@ Package: `acacia-core`. Zone: runtime.
 - `json` (default): the documents, their constructors and the editor
   declarations. Without it the crate keeps `FieldKind`,
   `FieldContainer`, the `package://` path helpers (`package_asset_path`,
-  `tool_icon_error`) and the `EDITOR_DOCK_AREAS` and `EDITOR_DIMENSIONS`
-  lists, for builds without `serde_json`; `acacia-script-host` turns it on
+  `tool_icon_error`) and the `EDITOR_DOCK_AREAS`, `EDITOR_DIMENSIONS`
+  and `EDITOR_PLACEMENTS` lists (with `node_creation_placement_error`),
+  for builds without `serde_json`; `acacia-script-host` turns it on
   with its `std` feature.
 - `std`: the `std` feature of `serde`; implied by `json`.
 

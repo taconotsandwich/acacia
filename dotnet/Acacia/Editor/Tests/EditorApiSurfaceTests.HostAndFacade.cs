@@ -608,7 +608,8 @@ public sealed partial class EditorApiSurfaceTests
         using (EditorApi.InstallNativeHost(transport))
         {
             Assert.Equal(PlayModeState.Edit, EditorApplication.PlayModeState);
-            EditorApi.Invoke(RouteIds.EDITOR_SESSION_WORLD_DOCUMENT_NEW);
+            var createdDocument = WorldDocument.New();
+            Assert.NotNull(createdDocument);
 
             var created = WorldNodes.CreateNode(new NodeCreateOptions("Parity Node", NodeDimension.General));
             Selection.Set(created);
@@ -622,6 +623,118 @@ public sealed partial class EditorApiSurfaceTests
             Assert.False(observed.IsActive);
             Assert.Equal(created, Selection.Active);
             Assert.Equal(new[] { created }, Selection.Nodes);
+
+            var second = WorldNodes.CreateNode(new NodeCreateOptions("Parity Renamed", NodeDimension.General));
+            var nested = WorldNodes.CreateNode(new NodeCreateOptions("Parity Renamed", NodeDimension.General, created));
+            var matches = WorldNodes.FindAllByName("Parity Renamed");
+            Assert.Equal(new[] { created, nested, second }, matches);
+            Assert.Equal(created, WorldNodes.FindByName("Parity Renamed"));
+            Assert.Empty(WorldNodes.FindAllByName("Does Not Exist"));
+        }
+    }
+
+    [Fact]
+    public void InspectorScriptArrayAndWorldDocumentWrappersSendExactArguments()
+    {
+        var transport = new RecordingTransport();
+        var node = new NodeRef("node-1");
+        var component = ComponentTypes.Camera3D;
+        var path = new PropertyPath("waypoints");
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldDocument.New"] = """
+            {
+              "value": { "id": "assets/worlds/custom.acacia", "path": "assets/worlds/custom.acacia", "name": "custom" },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Session.WorldNodes.FindAllByName"] = """
+            {
+              "value": ["n1", "n2"],
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.GetAttachableScripts"] = """
+            {
+              "value": ["Game.Mover", "game::RustMover"],
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.AttachScript"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.DetachScript"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.ArrayEdit"] = HostSuccessNull();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var document = WorldDocument.New("assets/worlds/custom.acacia");
+            Assert.Equal(new WorldDocumentId("assets/worlds/custom.acacia"), document.Id);
+            Assert.Equal(new[] { new NodeRef("n1"), new NodeRef("n2") }, WorldNodes.FindAllByName("Beacon"));
+            Assert.Equal(new[] { "Game.Mover", "game::RustMover" }, Inspector.GetAttachableScripts(node));
+
+            Inspector.AttachScript(node, "game::RustMover");
+            Inspector.AttachScript<SampleAttachedScript>(node);
+            Inspector.DetachScript(node, "game::RustMover");
+            Inspector.DetachScript<SampleAttachedScript>(node);
+            Inspector.InsertArrayElement(node, component, path);
+            Inspector.RemoveArrayElement(node, component, path, 2);
+            Inspector.MoveArrayElement(node, component, path, 0, 3);
+        }
+
+        var attachRequests = transport
+            .RequestJsons.Where(json => RequestApi(json) == "Acacia.Editor.Session.Inspector.AttachScript")
+            .ToArray();
+        Assert.Equal(2, attachRequests.Length);
+        using (var first = JsonDocument.Parse(attachRequests[0]))
+            Assert.Equal(
+                "game::RustMover",
+                first.RootElement.GetProperty("arguments").GetProperty("script").GetString()
+            );
+        using (var second = JsonDocument.Parse(attachRequests[1]))
+            Assert.Equal(
+                typeof(SampleAttachedScript).FullName,
+                second.RootElement.GetProperty("arguments").GetProperty("script").GetString()
+            );
+
+        var detachRequests = transport
+            .RequestJsons.Where(json => RequestApi(json) == "Acacia.Editor.Session.Inspector.DetachScript")
+            .ToArray();
+        Assert.Equal(2, detachRequests.Length);
+        using (var second = JsonDocument.Parse(detachRequests[1]))
+            Assert.Equal(
+                typeof(SampleAttachedScript).FullName,
+                second.RootElement.GetProperty("arguments").GetProperty("script").GetString()
+            );
+
+        var arrayRequests = transport
+            .RequestJsons.Where(json => RequestApi(json) == "Acacia.Editor.Session.Inspector.ArrayEdit")
+            .ToArray();
+        Assert.Equal(3, arrayRequests.Length);
+        using (var insert = JsonDocument.Parse(arrayRequests[0]))
+        {
+            var args = insert.RootElement.GetProperty("arguments");
+            Assert.Equal("insert", args.GetProperty("op").GetString());
+            Assert.Equal(
+                ComponentTypes.Camera3DKey,
+                args.GetProperty("componentType").GetProperty("stableId").GetString()
+            );
+            Assert.Equal("waypoints", args.GetProperty("path").GetString());
+        }
+        using (var remove = JsonDocument.Parse(arrayRequests[1]))
+        {
+            var args = remove.RootElement.GetProperty("arguments");
+            Assert.Equal("remove", args.GetProperty("op").GetString());
+            Assert.Equal(2, args.GetProperty("index").GetInt32());
+        }
+        using (var move = JsonDocument.Parse(arrayRequests[2]))
+        {
+            var args = move.RootElement.GetProperty("arguments");
+            Assert.Equal("move", args.GetProperty("op").GetString());
+            Assert.Equal(0, args.GetProperty("from").GetInt32());
+            Assert.Equal(3, args.GetProperty("to").GetInt32());
         }
     }
 
@@ -798,3 +911,5 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Throws<EditorBridgeUnavailableException>(() => BuildPipeline.Clean(new BuildProfileId("desktop-dev")));
     }
 }
+
+internal sealed class SampleAttachedScript : AcaciaScript { }
