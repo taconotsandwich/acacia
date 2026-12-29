@@ -3,8 +3,8 @@ source: crates/acacia-editor-cli/src/tests/route_registry/route_schema.rs
 expression: value
 ---
 {
-  "describedRouteCount": 285,
-  "registeredRouteCount": 285,
+  "describedRouteCount": 286,
+  "registeredRouteCount": 286,
   "replay": {
     "entryCount": 5,
     "formatVersion": 0,
@@ -5508,6 +5508,33 @@ expression: value
         "selected-timeline"
       ],
       "result": "object timeline scrub state",
+      "scope": "window"
+    },
+    {
+      "api": "Acacia.Editor.Window.UI.SetElementImage",
+      "arguments": [
+        {
+          "name": "canvas",
+          "required": true,
+          "type": "u64"
+        },
+        {
+          "name": "element",
+          "required": true,
+          "type": "u64"
+        },
+        {
+          "name": "image",
+          "required": false,
+          "type": "object { width: u32, height: u32, pixelsBase64: string } | null"
+        }
+      ],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        "visible-editor"
+      ],
+      "result": "command result",
       "scope": "window"
     },
     {

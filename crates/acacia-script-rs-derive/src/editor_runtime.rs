@@ -255,10 +255,10 @@ fn preview_provider_registration(attr: TokenStream, item: &TokenStream) -> syn::
                 let mut values = Vec::new();
                 for value in &array.elems {
                     let text = string_value("extensions", value)?;
-                    if text.len() < 2 || !text.starts_with('.') {
+                    if let Some(error) = acacia_script_manifest::editor::asset_extension_error(&text) {
                         return Err(syn::Error::new_spanned(
                             value,
-                            "An asset preview extension must start with '.'",
+                            format!("Invalid asset preview extension '{text}': {error}"),
                         ));
                     }
                     values.push(text);

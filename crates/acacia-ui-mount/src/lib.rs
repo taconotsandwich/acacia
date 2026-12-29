@@ -61,7 +61,7 @@ pub use dom::{
 pub use ecs_dom::{UITreeView, UIWorldViews};
 pub use element_image::{
     UIElementImageRefusal, UIElementImages, UIImage, UIImageParts, element_image, set_element_image,
-    ui_element_image_pump, ui_element_image_system, ui_image_from_parts, ui_image_parts,
+    set_element_rgba8_image, ui_element_image_pump, ui_element_image_system, ui_image_from_parts, ui_image_parts,
 };
 pub use extension::{
     UIExtensionAttachments, UIExtensionElement, UIExtensionElements, UIExtensionFrame, UIExtensionRefusal,

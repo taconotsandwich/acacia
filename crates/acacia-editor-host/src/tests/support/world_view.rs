@@ -118,6 +118,10 @@ pub struct TestWorldView {
     pub(crate) drop_position: [f32; 3],
     /// Last pixel `(x, y)` passed to `drop_position_at`, shared with tests.
     pub(crate) last_drop_point: Rc<Cell<Option<[f32; 2]>>>,
+    /// Optional world bounds returned by `loaded_world_bounds` for thumbnail tests.
+    pub(crate) loaded_bounds: Option<([f32; 3], [f32; 3])>,
+    /// RGBA8 pixel fill returned by `capture_frame` for thumbnail tests.
+    pub(crate) capture_color: [u8; 4],
 }
 
 impl TestWorldView {
@@ -158,6 +162,8 @@ impl TestWorldView {
             render_pipeline_diagnostics: Rc::default(),
             drop_position: [0.0; 3],
             last_drop_point: Rc::default(),
+            loaded_bounds: None,
+            capture_color: [0, 0, 0, 255],
         }
     }
 
@@ -258,7 +264,7 @@ impl WorldView for TestWorldView {
         if !self.available {
             return Err(crate::world_view::WorldViewError::Unavailable);
         }
-        Ok([0, 0, 0, 255].repeat(self.width as usize * self.height as usize))
+        Ok(self.capture_color.repeat(self.width as usize * self.height as usize))
     }
 
     fn clear_frame_override(&mut self) -> bool {
@@ -332,7 +338,7 @@ impl WorldView for TestWorldView {
     }
 
     fn loaded_world_bounds(&self) -> Option<([f32; 3], [f32; 3])> {
-        None
+        self.loaded_bounds
     }
 
     fn look_view(&mut self, _dx: f32, _dy: f32) {}

@@ -22,17 +22,19 @@ pub struct EditorDrawItem {
 }
 
 /// A UI element image recorded across the editor session boundary: a sprite
-/// asset, or a texture by its kind and its asset id or handle bits.
+/// asset, a texture by its kind and its asset id or handle bits, or RGBA8
+/// sRGB straight-alpha pixels (top-to-bottom tightly packed rows).
 #[doc(hidden)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
-pub enum EditorImage {
+pub enum EditorElementImage {
     Nil,
     Asset { id: acacia_core::AssetId },
     RenderAsset { id: acacia_core::AssetId },
     Runtime { handle: u64 },
     Render { handle: u64 },
     Sprite { id: acacia_core::AssetId },
+    Rgba8 { width: u32, height: u32, pixels: Vec<u8> },
 }
 
 /// One typed DOM write recorded by Rust or C# editor code on the session thread
@@ -234,7 +236,7 @@ pub enum EditorDomOp {
     SetImage {
         canvas: u64,
         element: u64,
-        image: EditorImage,
+        image: EditorElementImage,
     },
 }
 

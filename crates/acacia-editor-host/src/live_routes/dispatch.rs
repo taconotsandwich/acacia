@@ -176,6 +176,7 @@ fn answer_host(
         Route::Assets(AssetsRoute::AssetsEditorAssetsImport) => {
             return services.import_assets_route(host, spec, request);
         }
+        Route::Assets(AssetsRoute::AssetsEditorAssetsGetPreview) => live_asset_preview(services, request),
         Route::Assets(AssetsRoute::AssetsEditorAssetsStopAssetEditing) => {
             command_response(services.stop_asset_editing(), None)
         }
@@ -268,8 +269,130 @@ fn dispatch_live(
         LiveArguments::TimelineScrub(action) => {
             scrub_timeline(&mut services.session().borrow_mut(), services.render(), action)
         }
+        LiveArguments::SetElementImage { canvas, element, image } => {
+            set_element_image_live(services, canvas, element, image)
+        }
     };
     response.into()
+}
+
+fn live_asset_preview(services: &EditorServices, request: &EditorHostRequest) -> EditorHostResponse {
+    let id = match acacia_editor::host::route_args::string_arg(request, "id") {
+        Ok(id) => id,
+        Err(response) => return response,
+    };
+    let (asset, needs_offscreen) = {
+        let session = services.session().borrow();
+        let Some(asset) = session.assets().iter().find(|entry| entry.id == id).cloned() else {
+            return EditorHostResponse::error(EditorHostErrorKind::Asset, format!("Asset '{id}' was not found."));
+        };
+        let project_path = session.project_path();
+        if project_path.is_empty()
+            && (acacia_editor::authoring_source::is_image_path(&asset.path)
+                || acacia_editor::package::thumbnail_decoder(&asset.kind, &asset.path).is_some())
+        {
+            return EditorHostResponse::error(EditorHostErrorKind::Project, "No project is open.");
+        }
+        match services.thumbnails().decoded_preview_for(&asset, project_path) {
+            Ok(Some(preview)) => {
+                return EditorHostResponse::success(Some(acacia_editor::thumbnails::asset_preview_value(
+                    &id,
+                    preview.source_size.0,
+                    preview.source_size.1,
+                    Some(preview.image.as_ref()),
+                )));
+            }
+            Err(message) => return EditorHostResponse::error(EditorHostErrorKind::Asset, message),
+            Ok(None) => {}
+        }
+        if let Some(render) = services.thumbnails().render_for(&asset.id, &asset.import_action_sha256) {
+            return EditorHostResponse::success(Some(acacia_editor::thumbnails::asset_preview_value(
+                &id,
+                0,
+                0,
+                Some(render.as_ref()),
+            )));
+        }
+        let is_model_target = crate::model_assets::imported_model_targets(session.assets())
+            .iter()
+            .any(|target| target.asset_id == asset.id);
+        if !is_model_target {
+            return EditorHostResponse::success(Some(acacia_editor::thumbnails::asset_preview_value(&id, 0, 0, None)));
+        }
+        let needs_offscreen =
+            services.agentic_board.headless() && crate::viewport_startup::session_supports_render(&session);
+        (asset, needs_offscreen)
+    };
+
+    if needs_offscreen && let Err(message) = services.ensure_offscreen_renderers() {
+        return EditorHostResponse::error(EditorHostErrorKind::State, message);
+    }
+    let rendered = services
+        .background()
+        .render_model_thumbnail_now(&services.session().borrow(), &asset.id);
+    match rendered {
+        Ok(Some(frame)) => {
+            let Some(image) = image::RgbaImage::from_raw(frame.width, frame.height, frame.pixels) else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    "Model thumbnail capture returned invalid RGBA8 dimensions.",
+                );
+            };
+            let value = acacia_editor::thumbnails::asset_preview_value(&id, 0, 0, Some(&image));
+            services
+                .thumbnails()
+                .insert_render(&frame.asset_id, &frame.import_action_sha256, image);
+            EditorHostResponse::success(Some(value))
+        }
+        Ok(None) => EditorHostResponse::success(Some(acacia_editor::thumbnails::asset_preview_value(&id, 0, 0, None))),
+        Err(error) => EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Failed to render 3D preview for '{}': {error}", asset.path),
+        ),
+    }
+}
+
+fn set_element_image_live(
+    services: &EditorServices,
+    canvas: u64,
+    element: u64,
+    image: Option<acacia_editor_protocol::assets::EditorImageWire>,
+) -> EditorHostResponse {
+    use base64::Engine as _;
+
+    let image = match image {
+        None => crate::presentation::EditorElementImage::Nil,
+        Some(wire) => {
+            let pixels = match base64::engine::general_purpose::STANDARD.decode(&wire.pixels_base64) {
+                Ok(pixels) => pixels,
+                Err(error) => {
+                    return EditorHostResponse::error(
+                        EditorHostErrorKind::InvalidArguments,
+                        format!("Invalid base64 image pixels: {error}"),
+                    );
+                }
+            };
+            if let Err(error) = acacia_editor_protocol::assets::validate_editor_image(wire.width, wire.height, &pixels)
+            {
+                return EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error.to_string());
+            }
+            crate::presentation::EditorElementImage::Rgba8 {
+                width: wire.width,
+                height: wire.height,
+                pixels,
+            }
+        }
+    };
+    let op = crate::presentation::EditorDomOp::SetImage { canvas, element, image };
+    match services.presentation().record_op(op) {
+        Some(Ok(())) => EditorHostResponse::success(None),
+        Some(Err(acacia_ui_api::UICommandError::WrongValueKind)) => EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            acacia_ui_api::UICommandError::WrongValueKind.to_string(),
+        ),
+        Some(Err(error)) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
+        None => EditorHostResponse::error(EditorHostErrorKind::State, "No UI presentation endpoint is available."),
+    }
 }
 
 fn capture(

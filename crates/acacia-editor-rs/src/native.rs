@@ -2,7 +2,7 @@ use serde_json::Value;
 
 mod dom_op;
 mod window_state;
-pub use dom_op::{EditorDomOp, EditorDrawItem, EditorImage};
+pub use dom_op::{EditorDomOp, EditorDrawItem, EditorElementImage};
 pub use window_state::{SavedWindow, SavedWindowError};
 
 /// What a linked editor session asks of the editor that runs it.

@@ -58,6 +58,12 @@ pub enum RouteArgumentError {
     ExpectedStringArgument { argument: &'static str },
     #[error("Live route argument '{argument}' must be a u32.")]
     ExpectedU32Argument { argument: &'static str },
+    #[error("Live route argument '{argument}' must be a u64.")]
+    ExpectedU64Argument { argument: &'static str },
+    #[error("Live route argument 'image' must be null or an object with width, height and pixelsBase64.")]
+    InvalidElementImageArgument,
+    #[error("{0}")]
+    InvalidElementImage(#[from] crate::assets::EditorImageValidationError),
     #[error("Live render frame dimensions must each be in 1..=4096.")]
     RenderFrameDimensionsOutOfRange,
     #[error("Live render frame requires 'width' and 'height' together.")]

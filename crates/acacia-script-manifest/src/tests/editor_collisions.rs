@@ -601,3 +601,49 @@ fn node_creation_placement_must_be_valid_and_match_dimension() {
         );
     }
 }
+
+#[test]
+fn asset_actions_and_preview_providers_validate_extensions_with_optional_leading_dot() {
+    for (extension, accepted) in [
+        (".png", true),
+        ("png", true),
+        (".CSV", true),
+        ("tsv-1_2", true),
+        ("", false),
+        (".", false),
+        ("..png", false),
+        (".tar.gz", false),
+        ("tar.gz", false),
+        (" .png", false),
+        ("png ", false),
+    ] {
+        let action_doc = json!({"assetActions":[{
+            "id":"game.act",
+            "menuPath":"Assets/Act",
+            "displayName":"Act",
+            "extensions":[extension],
+            "iconId":"document",
+            "order":0
+        }]})
+        .to_string();
+        assert_eq!(
+            parse_declarations(&action_doc).is_ok(),
+            accepted,
+            "action extension={extension:?}"
+        );
+
+        let preview_doc = json!({"assetPreviewProviders":[{
+            "id":"game.preview",
+            "displayName":"Preview",
+            "extensions":[extension],
+            "dataTypes":[],
+            "order":0
+        }]})
+        .to_string();
+        assert_eq!(
+            parse_declarations(&preview_doc).is_ok(),
+            accepted,
+            "preview extension={extension:?}"
+        );
+    }
+}

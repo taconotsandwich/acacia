@@ -110,6 +110,14 @@ internal static partial class NativeEditorHostWire
             ),
 #endif
             EditorOperation typed => OperationWireValue(typed, entities),
+            EditorImage typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["width"] = EditorHostWireValue.U64((ulong)typed.Width),
+                    ["height"] = EditorHostWireValue.U64((ulong)typed.Height),
+                    ["pixelsBase64"] = EditorHostWireValue.String(Convert.ToBase64String(typed.Pixels.Span)),
+                }
+            ),
             bool typed => EditorHostWireValue.Bool(typed),
             string typed => EditorHostWireValue.String(typed),
             AssetId typed => EditorHostWireValue.String(typed.ToString()),

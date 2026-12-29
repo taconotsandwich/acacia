@@ -259,7 +259,6 @@ public sealed partial class EditorApiSurfaceTests
                 "SetTreeExpanded",
                 "SetState",
                 "ReplaceDrawList",
-                "SetImage",
                 "Focus",
                 "Blur",
                 "ShowModal",
@@ -273,6 +272,15 @@ public sealed partial class EditorApiSurfaceTests
         {
             Assert.Equal(typeof(void), elementType.GetMethod(method)!.ReturnType);
         }
+
+        var setImageMethods = elementType
+            .GetMethods(BindingFlags.Instance | BindingFlags.Public)
+            .Where(method => method.Name == "SetImage")
+            .ToArray();
+        Assert.Equal(2, setImageMethods.Length);
+        Assert.All(setImageMethods, method => Assert.Equal(typeof(void), method.ReturnType));
+        Assert.NotNull(elementType.GetMethod("SetImage", [typeof(UIImage)]));
+        Assert.NotNull(elementType.GetMethod("SetImage", [typeof(EditorImage)]));
 
         foreach (var method in new[] { "Add", "Remove", "Set", "Replace" })
         {
@@ -458,6 +466,7 @@ public sealed partial class EditorApiSurfaceTests
         ThrowsRemounted(() => element.SetState("armed", true));
         ThrowsRemounted(() => element.ReplaceDrawList([]));
         ThrowsRemounted(() => element.SetImage(UIImage.Empty));
+        ThrowsRemounted(() => element.SetImage((EditorImage?)null));
         ThrowsRemounted(() => element.Focus());
         ThrowsRemounted(() => element.Blur());
         ThrowsRemounted(() => element.ShowModal());

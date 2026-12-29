@@ -190,38 +190,87 @@ fn host_routes_asset_rename_delete_and_undo() {
 }
 
 #[test]
-fn host_routes_asset_preview_reports_image_dimensions() {
+fn host_routes_asset_preview_reports_image_dimensions_and_thumbnail_pixels() {
+    use base64::Engine as _;
+
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
     let texture_dir = project_dir.join("assets/textures");
     std::fs::create_dir_all(&texture_dir).unwrap();
-    let mut image = image::RgbaImage::new(17, 9);
-    for pixel in image.pixels_mut() {
-        *pixel = image::Rgba([255, 255, 255, 255]);
+    let mut small = image::RgbaImage::new(17, 9);
+    for pixel in small.pixels_mut() {
+        *pixel = image::Rgba([255, 128, 64, 255]);
     }
-    image.save(texture_dir.join("hero.png")).unwrap();
+    small.save(texture_dir.join("hero.png")).unwrap();
+    let large = image::RgbaImage::from_pixel(128, 64, image::Rgba([10, 20, 30, 255]));
+    large.save(texture_dir.join("banner.png")).unwrap();
+    std::fs::write(texture_dir.join("notes.txt"), "hello").unwrap();
+
     session.register_asset("assets/textures/hero.png");
-    let asset_id = session
-        .snapshot()
-        .assets
-        .iter()
-        .find(|asset| asset.path == "assets/textures/hero.png")
-        .unwrap()
-        .id
-        .clone();
+    session.register_asset("assets/textures/banner.png");
+    session.register_asset("assets/textures/notes.txt");
+    let snapshot = session.snapshot();
+    let id_for = |path: &str| {
+        snapshot
+            .assets
+            .iter()
+            .find(|asset| asset.path == path)
+            .unwrap()
+            .id
+            .clone()
+    };
+    let hero_id = id_for("assets/textures/hero.png");
+    let banner_id = id_for("assets/textures/banner.png");
+    let notes_id = id_for("assets/textures/notes.txt");
     let mut host = EditorFixture::with_session(session);
 
     let response = host.dispatch(
-        EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview").with_argument("id", asset_id.clone().into()),
+        EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview").with_argument("id", hero_id.clone().into()),
     );
-
     assert!(response.is_success());
     let value = response.value.unwrap();
-    assert_eq!(string_field(&value, "asset"), asset_id);
+    assert_eq!(string_field(&value, "asset"), hero_id);
     assert_eq!(u64_field(&value, "width"), 17);
     assert_eq!(u64_field(&value, "height"), 9);
-    assert_eq!(object_field_value(&value, "texture"), &EditorHostValue::Null);
+    let image_value = object_field_value(&value, "image");
+    assert_eq!(u64_field(image_value, "width"), 17);
+    assert_eq!(u64_field(image_value, "height"), 9);
+    let pixels = base64::engine::general_purpose::STANDARD
+        .decode(string_field(image_value, "pixelsBase64"))
+        .unwrap();
+    assert_eq!(pixels.len(), 17 * 9 * 4);
+    assert_eq!(&pixels[..4], &[255, 128, 64, 255]);
+
+    // Source pixel size stays on the top-level preview; the thumbnail image is
+    // clamped to the 64px thumbnail box.
+    let banner = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview")
+                .with_argument("id", banner_id.clone().into()),
+        )
+        .value
+        .unwrap();
+    assert_eq!(u64_field(&banner, "width"), 128);
+    assert_eq!(u64_field(&banner, "height"), 64);
+    let banner_image = object_field_value(&banner, "image");
+    assert_eq!(u64_field(banner_image, "width"), 64);
+    assert_eq!(u64_field(banner_image, "height"), 32);
+    let banner_pixels = base64::engine::general_purpose::STANDARD
+        .decode(string_field(banner_image, "pixelsBase64"))
+        .unwrap();
+    assert_eq!(banner_pixels.len(), 64 * 32 * 4);
+
+    // An asset without pixels or a preview thumbnail returns 0x0 and null image.
+    let notes = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Assets.GetPreview").with_argument("id", notes_id.into()),
+        )
+        .value
+        .unwrap();
+    assert_eq!(u64_field(&notes, "width"), 0);
+    assert_eq!(u64_field(&notes, "height"), 0);
+    assert_eq!(object_field_value(&notes, "image"), &EditorHostValue::Null);
 }
 
 #[test]

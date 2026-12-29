@@ -5,7 +5,7 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_ecs::{Phase, World};
 use acacia_editor_host::{
     presentation::{
-        EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, EditorImage,
+        EditorDomForward, EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorDrawItem, EditorElementImage,
         PresentationEndpoint, PresentationPayload, PresentationProvider, PresentationUIEvent, apply_editor_dom_ops,
     },
     session_thread::{
@@ -22,15 +22,15 @@ use acacia_ui_ffi::{UIDomFallback, bind_dom_fallback, ui_error_status};
 use acacia_ui_mount::{UIDocumentStore, UIDrawItem, UIImage, UIImageParts, ui_image_parts};
 
 /// The wire form of `image`.
-fn editor_image(image: UIImage) -> EditorImage {
+fn editor_image(image: UIImage) -> EditorElementImage {
     match ui_image_parts(image) {
-        UIImageParts::Sprite(id) => EditorImage::Sprite { id },
+        UIImageParts::Sprite(id) => EditorElementImage::Sprite { id },
         UIImageParts::Texture(texture) => match texture_ref_parts(texture) {
-            TextureRefParts::Nil => EditorImage::Nil,
-            TextureRefParts::Asset(id) => EditorImage::Asset { id },
-            TextureRefParts::RenderAsset(id) => EditorImage::RenderAsset { id },
-            TextureRefParts::Runtime(handle) => EditorImage::Runtime { handle },
-            TextureRefParts::Render(handle) => EditorImage::Render { handle },
+            TextureRefParts::Nil => EditorElementImage::Nil,
+            TextureRefParts::Asset(id) => EditorElementImage::Asset { id },
+            TextureRefParts::RenderAsset(id) => EditorElementImage::RenderAsset { id },
+            TextureRefParts::Runtime(handle) => EditorElementImage::Runtime { handle },
+            TextureRefParts::Render(handle) => EditorElementImage::Render { handle },
         },
     }
 }

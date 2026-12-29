@@ -11,17 +11,20 @@
 //! an image conversion function; the cache retains that image type directly.
 
 use acacia_editor::authoring_source::is_image_path;
-use acacia_editor::package::{ThumbnailDecoder, thumbnail_decoder};
+use acacia_editor::package::thumbnail_decoder;
+pub(crate) use acacia_editor::thumbnails::project_asset_source_path;
+use acacia_editor::thumbnails::{
+    DecodedThumbnail, THUMBNAIL_MAX_EDGE, decode_image_thumbnail, decode_package_thumbnail, fit_thumbnail,
+};
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
 
 use acacia_editor::state::AssetEntry;
 use image::GenericImageView;
 use image::RgbaImage;
 
 /// Edge length of the square placeholder; decoded previews are fit within this.
-const THUMB_SIZE: u32 = 64;
+const THUMB_SIZE: u32 = THUMBNAIL_MAX_EDGE;
 const PREVIEW_MAX_EDGE: u32 = 4096;
 
 struct RawImagePreview {
@@ -41,6 +44,8 @@ pub struct ThumbnailCache<I: Clone> {
     image_from_rgba: fn(RgbaImage) -> I,
     /// Decoded image previews keyed by `(asset_id, import_action_sha256)`.
     images: RefCell<HashMap<(String, String), I>>,
+    /// Source asset pixel sizes for decoded previews keyed by `(asset_id, import_action_sha256)`.
+    source_dimensions: RefCell<HashMap<(String, String), (u32, u32)>>,
     /// Raw decoded preview pixels retained only for the asset shown last.
     last_raw_preview: RefCell<Option<RawImagePreview>>,
     /// Full-size image previews keyed by `asset_id`; a new action digest or
@@ -65,6 +70,7 @@ impl<I: Clone> ThumbnailCache<I> {
         Self {
             image_from_rgba,
             images: RefCell::new(HashMap::new()),
+            source_dimensions: RefCell::new(HashMap::new()),
             last_raw_preview: RefCell::new(None),
             previews: RefCell::new(HashMap::new()),
             placeholders: RefCell::new(HashMap::new()),
@@ -90,8 +96,11 @@ impl<I: Clone> ThumbnailCache<I> {
             if let Some(image) = self.images.borrow().get(&key) {
                 return image.clone();
             }
-            if let Some(pixels) = decode_thumbnail(project_path, &asset.path) {
-                let image = (self.image_from_rgba)(pixels);
+            if let Ok(decoded) = decode_image_thumbnail(project_path, &asset.path) {
+                let image = (self.image_from_rgba)(decoded.image);
+                self.source_dimensions
+                    .borrow_mut()
+                    .insert(key.clone(), decoded.source_size);
                 self.images.borrow_mut().insert(key, image.clone());
                 return image;
             }
@@ -102,13 +111,66 @@ impl<I: Clone> ThumbnailCache<I> {
             if let Some(image) = self.images.borrow().get(&key) {
                 return image.clone();
             }
-            if let Some(pixels) = decode_package_thumbnail(decoder, project_path, &asset.path) {
-                let image = (self.image_from_rgba)(pixels);
+            if let Some(decoded) = decode_package_thumbnail(decoder, project_path, &asset.path) {
+                let image = (self.image_from_rgba)(decoded.image);
+                self.source_dimensions
+                    .borrow_mut()
+                    .insert(key.clone(), decoded.source_size);
                 self.images.borrow_mut().insert(key, image.clone());
                 return image;
             }
         }
         self.placeholder_for_kind(&asset.kind)
+    }
+
+    /// Return the asset's own pixel size and cached decoded thumbnail for an
+    /// image asset or an asset claimed by a linked package decoder, decoding
+    /// and caching on demand. Returns `Ok(None)` when neither applies.
+    pub fn decoded_preview_for(
+        &self,
+        asset: &AssetEntry,
+        project_path: &str,
+    ) -> Result<Option<DecodedThumbnail<I>>, String> {
+        let key = (asset.id.clone(), asset.import_action_sha256.clone());
+        if is_image_path(&asset.path) {
+            if let (Some(source_size), Some(image)) = (
+                self.source_dimensions.borrow().get(&key).copied(),
+                self.images.borrow().get(&key).cloned(),
+            ) {
+                return Ok(Some(DecodedThumbnail { source_size, image }));
+            }
+            let decoded = decode_image_thumbnail(project_path, &asset.path)?;
+            let image = (self.image_from_rgba)(decoded.image);
+            self.source_dimensions
+                .borrow_mut()
+                .insert(key.clone(), decoded.source_size);
+            self.images.borrow_mut().insert(key, image.clone());
+            return Ok(Some(DecodedThumbnail {
+                source_size: decoded.source_size,
+                image,
+            }));
+        }
+        if let Some(decoder) = thumbnail_decoder(&asset.kind, &asset.path) {
+            if let (Some(source_size), Some(image)) = (
+                self.source_dimensions.borrow().get(&key).copied(),
+                self.images.borrow().get(&key).cloned(),
+            ) {
+                return Ok(Some(DecodedThumbnail { source_size, image }));
+            }
+            let Some(decoded) = decode_package_thumbnail(decoder, project_path, &asset.path) else {
+                return Ok(None);
+            };
+            let image = (self.image_from_rgba)(decoded.image);
+            self.source_dimensions
+                .borrow_mut()
+                .insert(key.clone(), decoded.source_size);
+            self.images.borrow_mut().insert(key, image.clone());
+            return Ok(Some(DecodedThumbnail {
+                source_size: decoded.source_size,
+                image,
+            }));
+        }
+        Ok(None)
     }
 
     /// A preview of the image a package editor embeds as `path`. It is part
@@ -183,6 +245,15 @@ impl<I: Clone> ThumbnailCache<I> {
             .contains_key(&(asset_id.to_string(), import_action_sha256.to_string()))
     }
 
+    /// Return the cached GPU-rendered 3D thumbnail for `(asset_id,
+    /// import_action_sha256)`, if one exists.
+    pub fn render_for(&self, asset_id: &str, import_action_sha256: &str) -> Option<I> {
+        self.renders
+            .borrow()
+            .get(&(asset_id.to_string(), import_action_sha256.to_string()))
+            .cloned()
+    }
+
     /// Store a freshly rendered 3D thumbnail for `(asset_id, import_action_sha256)`.
     pub fn insert_render(&self, asset_id: &str, import_action_sha256: &str, image: RgbaImage) {
         self.renders.borrow_mut().insert(
@@ -211,6 +282,7 @@ impl<I: Clone> ThumbnailCache<I> {
     /// Release every cached image before the frontend image context is torn down.
     pub fn clear_all(&self) {
         self.images.borrow_mut().clear();
+        self.source_dimensions.borrow_mut().clear();
         *self.last_raw_preview.borrow_mut() = None;
         self.previews.borrow_mut().clear();
         self.placeholders.borrow_mut().clear();
@@ -229,25 +301,6 @@ impl<I: Clone> ThumbnailCache<I> {
         self.placeholders.borrow_mut().insert(kind.to_string(), image.clone());
         image
     }
-}
-
-fn decode_thumbnail(project_path: &str, asset_path: &str) -> Option<RgbaImage> {
-    let full = project_asset_source_path(project_path, asset_path);
-    fit_thumbnail(image::open(&full).ok()?)
-}
-
-fn decode_package_thumbnail(decoder: &ThumbnailDecoder, project_path: &str, asset_path: &str) -> Option<RgbaImage> {
-    let full = project_asset_source_path(project_path, asset_path);
-    fit_thumbnail(image::DynamicImage::ImageRgba8((decoder.decode)(&full)?))
-}
-
-fn fit_thumbnail(decoded: image::DynamicImage) -> Option<RgbaImage> {
-    let thumb = decoded.thumbnail(THUMB_SIZE, THUMB_SIZE).to_rgba8();
-    let (width, height) = (thumb.width(), thumb.height());
-    if width == 0 || height == 0 {
-        return None;
-    }
-    Some(thumb)
 }
 
 fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<(RgbaImage, (u32, u32))> {
@@ -269,12 +322,6 @@ fn decode_image_preview(project_path: &str, asset_path: &str) -> Option<(RgbaIma
         decoded.to_rgba8()
     };
     Some((rgba, (width, height)))
-}
-
-pub(crate) fn project_asset_source_path(project_path: &str, asset_path: &str) -> std::path::PathBuf {
-    let source = asset_path.split('#').next().unwrap_or(asset_path);
-    let source = source.strip_prefix("assets/").unwrap_or(source);
-    Path::new(project_path).join("assets").join(source)
 }
 
 /// A stable color per asset kind so placeholders read as distinct categories.

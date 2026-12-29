@@ -28,10 +28,11 @@ impl AssetPreviewProvider {
             None => Path::new(&asset.path)
                 .extension()
                 .and_then(|extension| extension.to_str())
+                .and_then(acacia_asset::normalize_importer_extension)
                 .is_some_and(|extension| {
-                    self.extensions
-                        .iter()
-                        .any(|declared| declared.trim_start_matches('.').eq_ignore_ascii_case(extension))
+                    self.extensions.iter().any(|declared| {
+                        acacia_asset::normalize_importer_extension(declared).as_deref() == Some(extension.as_str())
+                    })
                 }),
         }
     }

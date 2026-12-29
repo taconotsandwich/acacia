@@ -545,16 +545,33 @@ internal sealed partial class ManagedEditorDeclarationHost
     {
         foreach (var extension in extensions)
         {
-            if (string.IsNullOrWhiteSpace(extension))
+            if (extension is null)
             {
                 throw new ArgumentException("Asset extension entries must not be empty.");
             }
 
-            if (!extension.StartsWith(".", StringComparison.Ordinal))
+            string bare = extension.StartsWith(".", StringComparison.Ordinal) ? extension[1..] : extension;
+            if (bare.Length == 0 || !IsAssetExtensionBody(bare))
             {
-                throw new ArgumentException($"Asset extension '{extension}' must start with '.'.");
+                throw new ArgumentException(
+                    $"Asset extension '{extension}' must be ASCII letters, digits, '-' or '_' after an optional "
+                        + "leading '.'."
+                );
             }
         }
+    }
+
+    private static bool IsAssetExtensionBody(string bare)
+    {
+        foreach (char c in bare)
+        {
+            if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_'))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void ValidateDimension(NodeDimension dimension) => ValidateEnum(dimension, "node dimension");

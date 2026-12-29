@@ -2664,6 +2664,7 @@ files = [
   "EditorDocument.cs",
   "EditorElement.cs",
   "EditorGui.cs",
+  "EditorImage.cs",
   "EditorStyleDeclaration.cs",
   "EditorSurfaceSession.cs",
   "EditorPluginBootstrap.ComponentEditors.cs",

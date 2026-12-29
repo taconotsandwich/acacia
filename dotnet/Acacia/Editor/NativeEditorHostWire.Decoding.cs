@@ -64,11 +64,34 @@ internal static partial class NativeEditorHostWire
     private static AssetPreview AssetPreviewValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
+        var rawImage = RequiredValue(fields, "image");
+        EditorImage? image = null;
+        if (rawImage.Kind != EditorHostWireValueKind.Null)
+        {
+            var imageFields = rawImage.AsObject();
+            ulong rawWidth = RequiredU64(imageFields, "width");
+            ulong rawHeight = RequiredU64(imageFields, "height");
+            if (rawWidth > int.MaxValue || rawHeight > int.MaxValue)
+            {
+                throw new InvalidOperationException("preview image dimensions exceed 32-bit integer range");
+            }
+
+            byte[] pixels = Convert.FromBase64String(RequiredString(imageFields, "pixelsBase64"));
+            image = new EditorImage((int)rawWidth, (int)rawHeight, pixels);
+        }
+
+        ulong assetWidth = RequiredU64(fields, "width");
+        ulong assetHeight = RequiredU64(fields, "height");
+        if (assetWidth > int.MaxValue || assetHeight > int.MaxValue)
+        {
+            throw new InvalidOperationException("asset preview dimensions exceed 32-bit integer range");
+        }
+
         return new AssetPreview(
             AssetId.Parse(RequiredString(fields, "asset")),
-            (int)RequiredI64(fields, "width"),
-            (int)RequiredI64(fields, "height"),
-            Texture: null
+            (int)assetWidth,
+            (int)assetHeight,
+            image
         );
     }
 

@@ -1,8 +1,8 @@
 use crate::authoring_source::{is_css_stylesheet_asset, is_ui_document_asset, read_css_asset_source};
-use acacia_editor::package::{AssetPreviewProvider, AssetSourcePreviewProvider};
+use acacia_editor::package::{AssetPreviewPanelProvider, AssetSourcePreviewProvider};
 use acacia_editor::presentation::preview::UIDocumentPreviewMode;
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
-const PREVIEW: AssetPreviewProvider = AssetPreviewProvider {
+const PREVIEW: AssetPreviewPanelProvider = AssetPreviewPanelProvider {
     package: "acacia-ui",
     renders: |asset, _| is_ui_document_asset(asset) || is_css_stylesheet_asset(asset),
     context: |snapshot| {

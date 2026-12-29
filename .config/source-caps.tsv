@@ -318,7 +318,7 @@ crates/acacia-editor-integration/tests/integration/ui_ux_snapshots/ui_structure.
 crates/acacia-editor-mcp/src/server.rs	-	1
 crates/acacia-editor-protocol/src/lib.rs	-	1
 crates/acacia-editor-protocol/src/routes/registry/application.rs	-	16
-crates/acacia-editor-protocol/src/routes/registry/assets.rs	-	22
+crates/acacia-editor-protocol/src/routes/registry/assets.rs	-	21
 crates/acacia-editor-protocol/src/routes/registry/authoring.rs	-	4
 crates/acacia-editor-protocol/src/routes/registry/build.rs	-	3
 crates/acacia-editor-protocol/src/routes/registry/diagnostics.rs	-	2

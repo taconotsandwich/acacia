@@ -13,6 +13,7 @@ pub mod api {
     pub const EDITOR_WINDOW_DOCK_SELECT_PANEL: &str = "Acacia.Editor.Window.Dock.SelectPanel";
     pub const EDITOR_WINDOW_ASSETS_SELECT: &str = "Acacia.Editor.Window.Assets.Select";
     pub const EDITOR_WINDOW_TIMELINE_SCRUB: &str = "Acacia.Editor.Window.Timeline.Scrub";
+    pub const EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE: &str = "Acacia.Editor.Window.UI.SetElementImage";
 }
 
 use acacia_scripting_tools::RouteScope;
@@ -332,6 +333,40 @@ pub static ROUTES: &[RouteSpec] = &[
         refresh: &[RefreshTarget::Timeline, RefreshTarget::Viewport],
         notes: &["End rejects a time argument and update requires an active scrub."],
         route: Route::Live(LiveRoute::TimelineScrub),
+    },
+    RouteSpec {
+        constant: "EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE",
+        api: api::EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE,
+        kind: RouteKind::Command,
+        scope: RouteScope::Window,
+        agent: false,
+        off_thread: false,
+        requirements: &[RouteRequirement::VisibleEditor],
+        description: "Set or clear an RGBA8 editor image on a mounted editor UI element.",
+        arguments: &[
+            RouteArgument {
+                name: "canvas",
+                ty: "u64",
+                required: true,
+                description: "Mounted canvas entity bits.",
+            },
+            RouteArgument {
+                name: "element",
+                ty: "u64",
+                required: true,
+                description: "Target element entity bits.",
+            },
+            RouteArgument {
+                name: "image",
+                ty: "object { width: u32, height: u32, pixelsBase64: string } | null",
+                required: false,
+                description: "RGBA8 sRGB straight-alpha image pixels, or null to clear.",
+            },
+        ],
+        result: "command result",
+        refresh: &[],
+        notes: &["Internal window UI presentation write used by EditorElement.SetImage(EditorImage?)."],
+        route: Route::Live(LiveRoute::UIEditorElementSetImage),
     },
 ];
 

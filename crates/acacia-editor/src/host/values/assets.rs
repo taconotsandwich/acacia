@@ -46,36 +46,6 @@ pub(crate) fn asset_by_id(snapshot: &EditorPanelSnapshot, id: &str) -> Option<As
     snapshot.assets.iter().find(|asset| asset.id == id).cloned()
 }
 
-pub(crate) fn asset_preview_dimensions(
-    snapshot: &EditorPanelSnapshot,
-    asset: &AssetEntry,
-) -> Result<Option<(u32, u32)>, EditorHostResponse> {
-    if !crate::authoring_source::is_image_path(&asset.path) {
-        return Ok(None);
-    }
-    if snapshot.project_path.is_empty() {
-        return Err(EditorHostResponse::error(
-            EditorHostErrorKind::Project,
-            "No project is open.",
-        ));
-    }
-    let path = asset_source_file(snapshot, &asset.path);
-    image::image_dimensions(&path).map(Some).map_err(|err| {
-        EditorHostResponse::error(
-            EditorHostErrorKind::Asset,
-            format!(
-                "Preview image '{}' could not be read at '{}': {err}",
-                asset.path,
-                path.display()
-            ),
-        )
-    })
-}
-
-pub(crate) fn asset_source_file(snapshot: &EditorPanelSnapshot, asset_path: &str) -> PathBuf {
-    PathBuf::from(&snapshot.project_path).join(asset_path.split('#').next().unwrap_or(asset_path))
-}
-
 pub(crate) fn read_editor_import_manifest(
     snapshot: &EditorPanelSnapshot,
 ) -> Result<ImportManifest, Box<dyn std::error::Error>> {

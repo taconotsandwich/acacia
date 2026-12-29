@@ -8,7 +8,7 @@ mod check;
 mod forward;
 mod proxy;
 
-pub use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
+pub use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorElementImage};
 pub use apply::apply_editor_dom_ops;
 pub use forward::{EditorDomForward, EditorDomForwarder, ForwardedUIEvent};
 pub use proxy::EditorDomProxy;
@@ -57,7 +57,7 @@ pub struct PresentationProvider {
 }
 
 #[derive(Default)]
-pub(crate) struct SessionPresentation(Option<Rc<dyn PresentationEndpoint>>);
+pub(crate) struct SessionPresentation(RefCell<Option<Rc<dyn PresentationEndpoint>>>);
 
 impl SessionPresentation {
     pub(crate) fn new() -> Self {
@@ -68,17 +68,27 @@ impl SessionPresentation {
                 <= 1,
             "one editor frontend owns presentation"
         );
-        Self(
+        Self(RefCell::new(
             acacia_editor_protocol::editor_registry()
                 .entries::<PresentationProvider>()
                 .first()
                 .map(|provider| (provider.create)()),
-        )
+        ))
+    }
+
+    fn endpoint(&self) -> Option<Rc<dyn PresentationEndpoint>> {
+        self.0.borrow().clone()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_endpoint(&self, endpoint: Option<Rc<dyn PresentationEndpoint>>) {
+        *self.0.borrow_mut() = endpoint;
     }
 
     pub(crate) fn bind(&self) -> PresentationBinding {
-        let frontend = self.0.as_ref().map(|endpoint| endpoint.bind());
-        let previous = BOUND.with(|bound| bound.replace(self.0.clone()));
+        let endpoint = self.endpoint();
+        let frontend = endpoint.as_ref().map(|endpoint| endpoint.bind());
+        let previous = BOUND.with(|bound| bound.replace(endpoint));
         PresentationBinding {
             previous,
             _frontend: frontend,
@@ -86,13 +96,17 @@ impl SessionPresentation {
     }
 
     pub(crate) fn receive(&self, payload: PresentationPayload) {
-        if let Some(endpoint) = &self.0 {
+        if let Some(endpoint) = self.endpoint() {
             endpoint.receive(payload);
         }
     }
 
+    pub(crate) fn record_op(&self, op: EditorDomOp) -> Option<Result<(), UICommandError>> {
+        self.endpoint().map(|endpoint| endpoint.record_op(op))
+    }
+
     pub(crate) fn take(&self) -> Vec<EditorDomOp> {
-        self.0.as_ref().map_or_else(Vec::new, |endpoint| endpoint.take())
+        self.endpoint().map_or_else(Vec::new, |endpoint| endpoint.take())
     }
 }
 

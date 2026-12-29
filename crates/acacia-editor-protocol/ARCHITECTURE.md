@@ -56,9 +56,9 @@ Package: none. Zone: tooling.
 - `RouteSpec`: one route's full description. `descriptor` feeds
   `registry_fingerprint`, and `route_descriptor` turns it into an
   agentic tool with input and output schemas.
-- `RouteSpec::agent` and `off_thread`, no part of `descriptor`: whether an agent
-  may list and run the route (all but the undo operation scopes), and whether
-  any thread can answer it (the built-in tools alone).
+- `RouteSpec::agent` and `off_thread` (not in `descriptor`): agents reach all
+  routes except launcher focus, package publish, undo scopes and
+  `UI.SetElementImage`; only built-in tools answer off-thread.
 - `Caller`: who a `list` or `run` speaks for: `Client`, the default, or `Agent`,
   which needs a host built with the `acacia-agent` feature.
 - `RouteSpec::scope`: the `RouteScope` of `acacia-scripting-tools` a route acts

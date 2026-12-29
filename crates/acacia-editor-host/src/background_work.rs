@@ -142,6 +142,26 @@ impl BackgroundWorkCoordinator {
         }
     }
 
+    /// Finish a 3D model thumbnail synchronously on the thumbnail renderer.
+    pub(crate) fn render_model_thumbnail_now(
+        &self,
+        session: &EditorSession,
+        asset_id: &str,
+    ) -> Result<Option<crate::model_thumbnails::RenderedThumbnail>, crate::world_view::WorldViewError> {
+        let mut owner = self.state.borrow_mut();
+        let Some(state) = owner.as_mut() else {
+            return Ok(None);
+        };
+        state.model_thumbnails.render_now(session, asset_id)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn set_model_thumbnail_world(&self, world: crate::model_thumbnails::ThumbnailWorld) {
+        if let Some(state) = self.state.borrow_mut().as_mut() {
+            state.model_thumbnails.set_world(world);
+        }
+    }
+
     pub fn start_lighting_bake(
         &self,
         session: &mut EditorSession,

@@ -32,6 +32,7 @@ pub mod test_play_backend;
 #[cfg(all(unix, feature = "test-support"))]
 #[doc(hidden)]
 pub mod test_play_project;
+pub mod thumbnails;
 pub mod viewport;
 
 pub use history::{EditorHistoryReplay, EditorTransactionId};

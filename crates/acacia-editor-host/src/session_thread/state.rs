@@ -12,7 +12,6 @@ pub(super) enum SessionState {
     Live {
         services: std::rc::Rc<EditorServices>,
         metrics: std::rc::Rc<std::cell::Cell<EditorSurfaceMetrics>>,
-        thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
     },
 }
 
@@ -31,7 +30,6 @@ impl SessionState {
                 asset_preview: None,
                 game_view: None,
             })),
-            thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
         }
     }
 
