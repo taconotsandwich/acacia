@@ -2,7 +2,7 @@
 //! panels: the caption of each open animation preview, and a skeleton's
 //! bones as its structure.
 
-use acacia_editor::package::{AssetPreviewContext, AssetPreviewProvider, AssetStructureProvider};
+use acacia_editor::package::{AssetPreviewContext, AssetPreviewPanelProvider, AssetStructureProvider};
 use acacia_editor::state::{AssetEntry, EditorPanelSnapshot};
 
 #[cfg(feature = "graph")]
@@ -18,7 +18,7 @@ const PACKAGE: &str = "acacia-animation3d";
 const SCRUB_HINT: &str = "Scrub in Animation. Drag here to orbit.";
 const NO_RENDERING: &str = "Preview rendering requires the rendering3d editor package.";
 
-const ANIMATION_PREVIEWS: AssetPreviewProvider = AssetPreviewProvider {
+const ANIMATION_PREVIEWS: AssetPreviewPanelProvider = AssetPreviewPanelProvider {
     package: PACKAGE,
     context: preview_context,
     renders: renders_skeleton,

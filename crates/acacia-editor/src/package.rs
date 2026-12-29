@@ -104,7 +104,7 @@ pub struct ScenePreviewProvider {
 pub type AssetPreviewContext = (String, String, String, bool);
 
 /// A package's say over the Asset Preview panel.
-pub struct AssetPreviewProvider {
+pub struct AssetPreviewPanelProvider {
     pub package: &'static str,
     /// The panel's caption while the package's own preview is the one shown.
     pub context: fn(&EditorPanelSnapshot) -> Option<AssetPreviewContext>,
@@ -365,9 +365,9 @@ pub fn scene_preview(package: &str) -> Option<&'static ScenePreviewProvider> {
         .find(|provider| provider.package == package)
 }
 
-pub(crate) fn asset_previews() -> Vec<&'static AssetPreviewProvider> {
+pub(crate) fn asset_previews() -> Vec<&'static AssetPreviewPanelProvider> {
     by_package(
-        acacia_editor_protocol::editor_registry().entries::<AssetPreviewProvider>(),
+        acacia_editor_protocol::editor_registry().entries::<AssetPreviewPanelProvider>(),
         |provider| provider.package,
     )
 }
