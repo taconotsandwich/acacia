@@ -442,7 +442,44 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
     }
 }
 
+fn check_canonical_f32_range(raw: &EditorHostValue) -> Result<(), String> {
+    let EditorHostValue::Object(entries) = raw else {
+        return Ok(());
+    };
+    let check_number = |value: &EditorHostValue| -> Result<(), String> {
+        if let EditorHostValue::F64(number) = value
+            && number.is_finite()
+            && !(*number as f32).is_finite()
+        {
+            return Err(crate::state::f32_range_error());
+        }
+        Ok(())
+    };
+    for (key, payload) in entries {
+        match (key.as_str(), payload) {
+            ("vec2" | "vec3" | "vec4" | "quat", EditorHostValue::List(items)) => {
+                for item in items {
+                    check_number(item)?;
+                }
+            }
+            ("color", EditorHostValue::Object(channels)) => {
+                for value in channels.values() {
+                    check_number(value)?;
+                }
+            }
+            ("length", EditorHostValue::Object(fields)) => {
+                if let Some(value) = fields.get("value") {
+                    check_number(value)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn canonical_value_to_edit_string(raw: &EditorHostValue) -> Result<String, String> {
+    check_canonical_f32_range(raw)?;
     let json = serde_json::to_value(raw).map_err(|err| format!("Invalid property value payload: {err}"))?;
     let parsed: Value = serde_json::from_value(json).map_err(|err| format!("Invalid property value payload: {err}"))?;
     if !parsed.is_finite() {

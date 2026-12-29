@@ -441,6 +441,29 @@ fn narrow_integer_fields_refuse_whole_numbers_outside_their_range() {
 }
 
 #[test]
+fn f32_backed_fields_refuse_finite_numbers_outside_f32_range() {
+    let expected_range = format!("from {:e} to {:e}", f32::MIN, f32::MAX);
+    for (ty, refused) in [
+        (FieldType::F32, ["1e40", "-1e40"]),
+        (FieldType::Vec2, ["1e40, 0", "0, -1e40"]),
+        (FieldType::Vec3, ["1e40, 0, 0", "0, -1e40, 0"]),
+        (FieldType::Vec4, ["1e40, 0, 0, 0", "0, 0, 0, -1e40"]),
+        (FieldType::Quat, ["1e40, 0, 0, 1", "0, 0, -1e40, 1"]),
+        (FieldType::Color, ["1e40, 0, 0, 1", "0, -1e40, 0"]),
+    ] {
+        for value in refused {
+            let message = parse_component_field_value(&ty, value, "C", "f")
+                .expect_err(&format!("{ty:?} {value} must be refused"))
+                .to_string();
+            assert!(
+                message.contains(&expected_range),
+                "{ty:?} {value}: expected '{expected_range}' in '{message}'"
+            );
+        }
+    }
+}
+
+#[test]
 fn script_inspector_rows_are_typed_and_editable_per_field() {
     let (state, _) = scripted_state();
     let snapshot = state.snapshot();

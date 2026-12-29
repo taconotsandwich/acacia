@@ -179,7 +179,7 @@ pub use field_path::ComponentArrayOp;
 #[cfg(test)]
 use field_path::{array_at_path, set_field_path_value};
 pub(crate) use field_path::{default_value_for_type, resolve_leaf_type};
-pub(crate) use field_values::parse_component_field_value;
+pub(crate) use field_values::{f32_range_error, parse_component_field_value};
 pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
 pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group};

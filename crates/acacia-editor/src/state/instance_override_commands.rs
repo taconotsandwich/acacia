@@ -97,7 +97,7 @@ impl EditorState {
             .and_then(|descriptor| descriptor.fields.iter().find(|candidate| candidate.name == field))
             .map(|descriptor| descriptor.ty.clone());
         let parsed = match &field_ty {
-            Some(ty) => super::component_tables::normalize_f32_for_type(ty, &parsed),
+            Some(ty) => acacia_node::normalize_component_field_value(ty, &parsed),
             None => parsed,
         };
         let baseline = meta
@@ -106,7 +106,7 @@ impl EditorState {
             .and_then(acacia_binary::Value::as_table)
             .and_then(|table| table.get(field))
             .map(|value| match &field_ty {
-                Some(ty) => super::component_tables::normalize_f32_for_type(ty, value),
+                Some(ty) => acacia_node::normalize_component_field_value(ty, value),
                 None => value.clone(),
             });
         let delta = if baseline.as_ref() == Some(&parsed) {

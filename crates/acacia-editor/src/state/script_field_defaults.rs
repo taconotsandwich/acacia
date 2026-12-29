@@ -30,9 +30,10 @@ pub(super) fn script_field_value(field: &FieldDescriptor, stored: Option<&Value>
 
 fn complete_value(ty: &FieldType, value: &Value) -> Value {
     match (ty, value) {
-        (FieldType::U64, value) if acacia_binary::value_to_u64(value).is_some() => {
-            acacia_binary::u64_to_value(acacia_binary::value_to_u64(value).expect("checked above"))
-        }
+        (FieldType::U64, value) => match acacia_binary::value_to_u64(value) {
+            Some(parsed) => acacia_binary::u64_to_value(parsed),
+            None => value.clone(),
+        },
         (FieldType::F32, Value::Float(value)) => acacia_binary::f32_to_value(*value as f32),
         (FieldType::F32, Value::Integer(value)) => acacia_binary::f32_to_value(*value as f32),
         (FieldType::F64, Value::Integer(value)) => Value::Float(*value as f64),

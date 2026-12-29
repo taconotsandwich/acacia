@@ -41,8 +41,11 @@ pub(super) fn component_default_table(descriptor: &ComponentDescriptor) -> acaci
         .iter()
         .filter(|field| field.visibility.serializable)
         .filter_map(|field| {
-            let default = descriptor_value_to_toml(&field.default_value.as_ref()?.0)?;
-            Some((field.name.clone(), normalize_f32_for_type(&field.ty, &default)))
+            let default = descriptor_value_to_toml_for_type(&field.default_value.as_ref()?.0, &field.ty)?;
+            Some((
+                field.name.clone(),
+                acacia_node::normalize_component_field_value(&field.ty, &default),
+            ))
         })
         .collect()
 }
@@ -65,7 +68,14 @@ pub(super) fn seed_script_table(behavior: &ScriptBehaviorEntry) -> acacia_binary
 }
 
 pub(super) fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acacia_binary::Value> {
-    descriptor_value_to_toml_inner(value, false, false)
+    descriptor_value_to_toml_inner(value, None, false, false)
+}
+
+fn descriptor_value_to_toml_for_type(
+    value: &serde_json::Value,
+    field_type: &FieldType,
+) -> Option<acacia_binary::Value> {
+    descriptor_value_to_toml_inner(value, Some(field_type), false, false)
 }
 
 /// What a field of an enum holds for its member at `index`: the value the enum
@@ -93,66 +103,64 @@ pub(super) fn script_descriptor_value_to_toml(
     value: &serde_json::Value,
     field_type: &FieldType,
 ) -> Option<acacia_binary::Value> {
-    let converted = descriptor_value_to_toml_inner(value, false, matches!(field_type, FieldType::Array { .. }))?;
-    Some(normalize_f32_for_type(field_type, &converted))
-}
-
-/// Normalize `f32`-backed scalars and vector/color components to their shortest
-/// round-trip decimal `f64` without materializing omitted table keys, leaving
-/// `FieldType::F64` values exact.
-pub(super) fn normalize_f32_for_type(ty: &FieldType, value: &acacia_binary::Value) -> acacia_binary::Value {
-    match (ty, value) {
-        (FieldType::F32, acacia_binary::Value::Float(number)) => acacia_binary::f32_to_value(*number as f32),
-        (FieldType::F32, acacia_binary::Value::Integer(number)) => acacia_binary::f32_to_value(*number as f32),
-        (
-            FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color,
-            acacia_binary::Value::Array(items),
-        ) => acacia_binary::Value::Array(
-            items
-                .iter()
-                .map(|item| normalize_f32_for_type(&FieldType::F32, item))
-                .collect(),
-        ),
-        (FieldType::Array { element }, acacia_binary::Value::Array(items)) => {
-            acacia_binary::Value::Array(items.iter().map(|item| normalize_f32_for_type(element, item)).collect())
-        }
-        (FieldType::Table { fields }, acacia_binary::Value::Table(table)) => {
-            let mut normalized = table.clone();
-            for field in fields {
-                if let Some(entry) = normalized.get(&field.name).cloned() {
-                    normalized.insert(field.name.clone(), normalize_f32_for_type(&field.ty, &entry));
-                }
-            }
-            acacia_binary::Value::Table(normalized)
-        }
-        _ => value.clone(),
-    }
+    let converted = descriptor_value_to_toml_inner(
+        value,
+        Some(field_type),
+        false,
+        matches!(field_type, FieldType::Array { .. }),
+    )?;
+    Some(acacia_node::normalize_component_field_value(field_type, &converted))
 }
 
 fn descriptor_value_to_toml_inner(
     value: &serde_json::Value,
+    field_type: Option<&FieldType>,
     nested: bool,
     preserve_nested_nulls: bool,
 ) -> Option<acacia_binary::Value> {
     match value {
         serde_json::Value::Null => (nested && preserve_nested_nulls).then(toml_null_marker),
         serde_json::Value::Bool(value) => Some(acacia_binary::Value::Boolean(*value)),
-        serde_json::Value::Number(value) => value
-            .as_i64()
-            .map(acacia_binary::Value::Integer)
-            .or_else(|| value.as_u64().map(acacia_binary::u64_to_value))
-            .or_else(|| value.as_f64().map(acacia_binary::Value::Float)),
+        serde_json::Value::Number(value) => {
+            if matches!(field_type, Some(FieldType::F32 | FieldType::F64)) {
+                value.as_f64().map(acacia_binary::Value::Float)
+            } else {
+                value
+                    .as_i64()
+                    .map(acacia_binary::Value::Integer)
+                    .or_else(|| value.as_u64().map(acacia_binary::u64_to_value))
+                    .or_else(|| value.as_f64().map(acacia_binary::Value::Float))
+            }
+        }
         serde_json::Value::String(value) => Some(acacia_binary::Value::String(value.clone())),
-        serde_json::Value::Array(values) => Some(acacia_binary::Value::Array(
-            values
-                .iter()
-                .filter_map(|value| descriptor_value_to_toml_inner(value, true, preserve_nested_nulls))
-                .collect(),
-        )),
+        serde_json::Value::Array(values) => {
+            let element_type = match field_type {
+                Some(FieldType::Array { element }) => Some(element.as_ref()),
+                Some(FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color) => {
+                    Some(&FieldType::F32)
+                }
+                _ => None,
+            };
+            Some(acacia_binary::Value::Array(
+                values
+                    .iter()
+                    .filter_map(|value| {
+                        descriptor_value_to_toml_inner(value, element_type, true, preserve_nested_nulls)
+                    })
+                    .collect(),
+            ))
+        }
         serde_json::Value::Object(values) => {
+            let child_fields = match field_type {
+                Some(FieldType::Table { fields }) => Some(fields.as_slice()),
+                _ => None,
+            };
             let mut table = acacia_binary::Table::new();
             for (key, value) in values {
-                if let Some(value) = descriptor_value_to_toml_inner(value, true, preserve_nested_nulls) {
+                let child_type = child_fields
+                    .and_then(|fields| fields.iter().find(|field| field.name == *key))
+                    .map(|field| &field.ty);
+                if let Some(value) = descriptor_value_to_toml_inner(value, child_type, true, preserve_nested_nulls) {
                     table.insert(key.clone(), value);
                 }
             }

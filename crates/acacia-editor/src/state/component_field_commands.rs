@@ -6,7 +6,7 @@ use super::classification_fields::validate_tags;
 use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
-use super::field_hints::clamp_to_range;
+use super::field_hints::clamp_and_normalize_field_value;
 use super::field_path::{
     ComponentArrayOp, array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value,
 };
@@ -131,10 +131,9 @@ impl EditorState {
                 )
             })?;
             let parsed = build(leaf_ty)?;
-            let clamped = clamp_to_range(&descriptor.fields, &segments, parsed);
             (
                 root_ty.clone(),
-                super::component_tables::normalize_f32_for_type(leaf_ty, &clamped),
+                clamp_and_normalize_field_value(&descriptor.fields, &segments, leaf_ty, parsed),
             )
         };
 
@@ -144,7 +143,7 @@ impl EditorState {
             if !nested
                 && table
                     .get(&root_field)
-                    .map(|existing| super::component_tables::normalize_f32_for_type(&root_ty, existing))
+                    .map(|existing| acacia_node::normalize_component_field_value(&root_ty, existing))
                     == Some(parsed.clone())
             {
                 return Ok(());

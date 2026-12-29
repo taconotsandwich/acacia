@@ -57,11 +57,9 @@ pub(crate) fn parse_component_field_value(
         FieldType::U16 => parse_integer_in(0..=i64::from(u16::MAX), value, component, field),
         FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
         FieldType::U64 => parse_u64(value, component, field),
-        FieldType::F32 => value
-            .trim()
-            .parse::<f32>()
+        FieldType::F32 => parse_f32_checked(value)
             .map(acacia_binary::f32_to_value)
-            .map_err(|err| invalid_component_input(component, field, value, err.to_string())),
+            .map_err(|message| invalid_component_input(component, field, value, message)),
         FieldType::F64 => value
             .trim()
             .parse::<f64>()
@@ -92,9 +90,8 @@ pub(crate) fn parse_component_field_value(
             }
             let mut items = Vec::with_capacity(parts.len());
             for part in parts {
-                let parsed = part.trim().parse::<f32>().map_err(|_| {
-                    invalid_component_input(component, field, value, "expected 3 or 4 numeric color components")
-                })?;
+                let parsed = parse_f32_checked_or(part, "expected 3 or 4 numeric color components")
+                    .map_err(|message| invalid_component_input(component, field, value, message))?;
                 items.push(acacia_binary::f32_to_value(parsed));
             }
             Ok(acacia_binary::Value::Array(items))
@@ -174,6 +171,26 @@ fn parse_integer_in(
     Ok(acacia_binary::Value::Integer(parsed))
 }
 
+fn parse_f32_checked(text: &str) -> Result<f32, String> {
+    let parsed = text.trim().parse::<f32>().map_err(|err| err.to_string())?;
+    if !parsed.is_finite() {
+        return Err(f32_range_error());
+    }
+    Ok(parsed)
+}
+
+fn parse_f32_checked_or(text: &str, syntax_message: &str) -> Result<f32, String> {
+    let parsed = text.trim().parse::<f32>().map_err(|_| syntax_message.to_string())?;
+    if !parsed.is_finite() {
+        return Err(f32_range_error());
+    }
+    Ok(parsed)
+}
+
+pub(crate) fn f32_range_error() -> String {
+    format!("expected a finite number from {:e} to {:e}", f32::MIN, f32::MAX)
+}
+
 fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>, String> {
     let parts = value
         .split([',', ' '])
@@ -185,7 +202,7 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>,
 
     let mut items = Vec::with_capacity(n);
     for part in parts {
-        let parsed = part.trim().parse::<f32>().map_err(|err| err.to_string())?;
+        let parsed = parse_f32_checked(part)?;
         items.push(acacia_binary::f32_to_value(parsed));
     }
     Ok(items)

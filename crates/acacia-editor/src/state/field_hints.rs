@@ -96,24 +96,26 @@ impl FieldRange {
                     Value::Integer(value.clamp(low as i64, high as i64))
                 }
             }
-            Value::String(_) if self.whole && acacia_binary::value_to_u64(&value).is_some() => {
-                let parsed = acacia_binary::value_to_u64(&value).expect("checked above");
-                let (low, high) = (self.min.ceil(), self.max.floor());
-                if low > high {
-                    value
-                } else {
-                    let clamp_bound = |bound: f64| {
-                        if bound <= 0.0 {
-                            0
-                        } else if bound >= u64::MAX as f64 {
-                            u64::MAX
-                        } else {
-                            bound as u64
-                        }
-                    };
-                    acacia_binary::u64_to_value(parsed.clamp(clamp_bound(low), clamp_bound(high)))
+            Value::String(_) if self.whole => match acacia_binary::value_to_u64(&value) {
+                Some(parsed) => {
+                    let (low, high) = (self.min.ceil(), self.max.floor());
+                    if low > high {
+                        value
+                    } else {
+                        let clamp_bound = |bound: f64| {
+                            if bound <= 0.0 {
+                                0
+                            } else if bound >= u64::MAX as f64 {
+                                u64::MAX
+                            } else {
+                                bound as u64
+                            }
+                        };
+                        acacia_binary::u64_to_value(parsed.clamp(clamp_bound(low), clamp_bound(high)))
+                    }
                 }
-            }
+                None => value,
+            },
             value => value,
         }
     }
@@ -127,6 +129,18 @@ pub(super) fn clamp_to_range(fields: &[FieldDescriptor], path: &[FieldPathSeg], 
         Some(range) => range.clamp(value),
         None => value,
     }
+}
+
+/// Clamp `value` into any `Range` declared for `path` among `fields`, then
+/// normalize `f32`-backed values for `leaf_ty`.
+pub(super) fn clamp_and_normalize_field_value(
+    fields: &[FieldDescriptor],
+    path: &[FieldPathSeg],
+    leaf_ty: &FieldType,
+    value: Value,
+) -> Value {
+    let clamped = clamp_to_range(fields, path, value);
+    acacia_node::normalize_component_field_value(leaf_ty, &clamped)
 }
 
 /// The field `path` ends at among `fields`: the last field it names, where

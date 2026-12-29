@@ -645,3 +645,74 @@ fn u64_fields_are_exact_across_their_whole_range_in_scripts_and_components() {
         acacia_binary::Value::String(above_i64)
     );
 }
+
+#[test]
+fn float_fields_with_json_default_above_i64_max_stay_floats_not_strings() {
+    let huge: u64 = 10_000_000_000_000_000_000;
+    let default = DescriptorValue::new(serde_json::json!(huge));
+
+    let mut script_f32 = acacia_api_desc::field_descriptor!("BigF32", "Big F32", FieldType::F32);
+    script_f32.default_value = Some(default.clone());
+    let mut script_f64 = acacia_api_desc::field_descriptor!("BigF64", "Big F64", FieldType::F64);
+    script_f64.default_value = Some(default.clone());
+    let (mut state, node_id) = world_with_field_script("Game.HugeFloats", vec![script_f32, script_f64]);
+
+    let mut comp_desc = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.HugeFloatComp").unwrap(),
+        "HugeFloatComp",
+        "Huge Float Comp",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    let mut comp_f32 = acacia_api_desc::field_descriptor!("BigF32", "Big F32", FieldType::F32);
+    comp_f32.default_value = Some(default.clone());
+    let mut comp_f64 = acacia_api_desc::field_descriptor!("BigF64", "Big F64", FieldType::F64);
+    comp_f64.default_value = Some(default.clone());
+    comp_desc.fields.push(comp_f32);
+    comp_desc.fields.push(comp_f64);
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(comp_desc);
+    state.set_component_manifest(manifest);
+
+    state.attach_script_to_node(&node_id, "Game.HugeFloats").unwrap();
+    state.attach_component_to_node(&node_id, "HugeFloatComp").unwrap();
+
+    let node = state.nodes.iter().find(|node| node.id == node_id).unwrap();
+    for (label, table) in [
+        (
+            "script",
+            node.scripts
+                .get("Game.HugeFloats")
+                .and_then(acacia_binary::Value::as_table)
+                .expect("script table"),
+        ),
+        (
+            "component",
+            node.components
+                .get("HugeFloatComp")
+                .and_then(acacia_binary::Value::as_table)
+                .expect("component table"),
+        ),
+    ] {
+        assert!(
+            matches!(table.get("BigF32"), Some(acacia_binary::Value::Float(_))),
+            "{label} BigF32 stored as {:?}",
+            table.get("BigF32")
+        );
+        assert!(
+            matches!(table.get("BigF64"), Some(acacia_binary::Value::Float(_))),
+            "{label} BigF64 stored as {:?}",
+            table.get("BigF64")
+        );
+    }
+
+    assert_eq!(
+        crate::state::raw_number_field(&FieldType::F32, None, Some(&default)),
+        (huge as f32).to_string()
+    );
+    assert_eq!(
+        crate::state::raw_number_field(&FieldType::F64, None, Some(&default)),
+        (huge as f64).to_string()
+    );
+}

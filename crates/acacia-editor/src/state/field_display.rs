@@ -26,6 +26,9 @@ pub(crate) fn raw_number_field(
     default: Option<&DescriptorValue>,
 ) -> String {
     let default = default.and_then(|default| {
+        if matches!(ty, FieldType::F32 | FieldType::F64) {
+            return default.0.as_f64().map(acacia_binary::Value::Float);
+        }
         default
             .0
             .as_i64()

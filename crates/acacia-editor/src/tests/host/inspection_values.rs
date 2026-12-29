@@ -699,3 +699,127 @@ fn narrow_integer_fields_expose_distinct_type_names_and_enforce_ranges_over_host
         }
     }
 }
+
+#[test]
+fn set_value_refuses_finite_f64_outside_f32_range_for_f32_vectors_quat_and_color() {
+    let mut comp = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.FloatBounds").unwrap(),
+        "FloatBounds",
+        "Float Bounds",
+        ComponentCategory::Custom("test".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    for (name, ty) in [
+        ("Scalar", FieldType::F32),
+        ("V2", FieldType::Vec2),
+        ("V3", FieldType::Vec3),
+        ("V4", FieldType::Vec4),
+        ("Q", FieldType::Quat),
+        ("Tint", FieldType::Color),
+    ] {
+        comp.fields.push(acacia_api_desc::field_descriptor!(name, name, ty));
+    }
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(comp);
+
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    let mut node = Node::new("a", "Node");
+    node.components.insert(
+        "FloatBounds".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    state.set_nodes(vec![node]);
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let node_id = "a".to_string();
+
+    let component_type = object([
+        ("stableId", "acacia.test.FloatBounds".into()),
+        ("displayName", "FloatBounds".into()),
+    ]);
+    let expected_range = format!("from {:e} to {:e}", f32::MIN, f32::MAX);
+    let canonical = |key: &'static str, payload: EditorHostValue| {
+        object([("kind", "Value".into()), ("value", object([(key, payload)]))])
+    };
+    let cases = [
+        ("Scalar", EditorHostValue::F64(1e40)),
+        ("Scalar", canonical("float", EditorHostValue::F64(-1e40))),
+        (
+            "V2",
+            canonical(
+                "vec2",
+                EditorHostValue::List(vec![EditorHostValue::F64(1e40), EditorHostValue::F64(0.0)]),
+            ),
+        ),
+        ("V2", EditorHostValue::String("1e40 0".into())),
+        (
+            "V3",
+            canonical(
+                "vec3",
+                EditorHostValue::List(vec![
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(-1e40),
+                    EditorHostValue::F64(0.0),
+                ]),
+            ),
+        ),
+        (
+            "V4",
+            canonical(
+                "vec4",
+                EditorHostValue::List(vec![
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(1e40),
+                    EditorHostValue::F64(0.0),
+                ]),
+            ),
+        ),
+        (
+            "Q",
+            canonical(
+                "quat",
+                EditorHostValue::List(vec![
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(0.0),
+                    EditorHostValue::F64(-1e40),
+                ]),
+            ),
+        ),
+        (
+            "Tint",
+            canonical(
+                "color",
+                object([
+                    ("r", EditorHostValue::F64(1e40)),
+                    ("g", EditorHostValue::F64(0.0)),
+                    ("b", EditorHostValue::F64(0.0)),
+                    ("a", EditorHostValue::F64(1.0)),
+                ]),
+            ),
+        ),
+        ("Tint", EditorHostValue::String("1e40 0 0 1".into())),
+    ];
+
+    for (path, bad) in cases {
+        let refused = host.dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+                .with_argument("node", node_id.clone().into())
+                .with_argument("componentType", component_type.clone())
+                .with_argument("path", path.into())
+                .with_argument("value", bad),
+        );
+        assert!(!refused.is_success(), "{path}: {refused:?}");
+        let message = refused
+            .error
+            .as_ref()
+            .map(|error| error.message.as_str())
+            .unwrap_or_default();
+        assert!(
+            message.contains(&expected_range),
+            "{path}: expected '{expected_range}' in '{message}'"
+        );
+    }
+}
