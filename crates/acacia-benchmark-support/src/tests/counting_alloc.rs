@@ -28,6 +28,23 @@ fn existing_measurements_preserve_closure_results() {
     drop(value);
     let (value, bytes) = bytes_allocated_during(|| black_box(Box::new(43_u64)));
     assert_eq!((*value, bytes), (43, 8));
+    drop(value);
+    let (value, operations) = memory_operations_during(|| {
+        let kept = black_box(Box::new(53_u64));
+        drop(black_box(Box::new(59_u32)));
+        kept
+    });
+    assert_eq!(*value, 53);
+    assert_eq!(
+        operations,
+        MemoryOperations {
+            allocations: 2,
+            deallocations: 1,
+            allocated_bytes: 12,
+            deallocated_bytes: 4,
+            peak_live_bytes: 12,
+        }
+    );
 }
 
 #[test]

@@ -36,17 +36,19 @@ benchmarks.
   `acacia-tweening`, and render-pass scene checks), `shader_selection`, and
   external `acacia-shader-test-support` fixtures (`capture_outputs`,
   `compute_kernel`, `hdr_readback`, `lighting`, `uniform_sky`).
+- `benches/frame_device.rs`: shared GPU device, frame readback, pass timing,
+  and `prepare` harness for the render-integration GPU benchmarks.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`,
   `benches/render_pass_scenes/deform.rs`, `benches/render_pass_scenes/lights2d.rs`,
-  `benches/light2d_pass_costs.rs`, `benches/gpu_particle_costs.rs`, and
-  `benches/gpu_timing.rs`: shared GPU timing and scene harness for
-  `render-pass-costs`, `light2d-pass-costs` (comparing lit vs unlit pixels),
-  `gpu-particle-costs` (simulation, CPU dispatch recording, draw and frame
-  costs of 2D/3D GPU emitters), and `shader_scenes::render_pass_scenes`.
+  `benches/light2d_pass_costs.rs`, and `benches/gpu_particle_costs.rs`: scene
+  harness and pass benchmarks for `render-pass-costs`, `light2d-pass-costs`
+  (comparing lit vs unlit pixels), `gpu-particle-costs` (simulation, CPU
+  dispatch recording, draw and frame costs of 2D/3D GPU emitters), and
+  `shader_scenes::render_pass_scenes`.
 - `benches/post_effects.rs`, `benches/lighting_costs.rs`,
-  `benches/frame_room.rs`, `benches/frame_device.rs`, `benches/frame_cpu.rs`:
-  `post-effects`, `lighting-costs` (point/spot lights, probe volumes,
-  reflection probes, sky), shared room/picture check, and `render3d-frame-cpu`.
+  `benches/frame_room.rs`, `benches/frame_cpu.rs`: `post-effects`,
+  `lighting-costs` (point/spot lights, probe volumes, reflection probes, sky),
+  shared room/picture check, and `render3d-frame-cpu`.
 - `benches/terrain_passes.rs`, `benches/terrain_draw_prep.rs`,
   `benches/terrain_scene.rs`, `benches/water_passes.rs`,
   `benches/water_draw_prep.rs`, `benches/water_scene.rs`: `terrain-pass-costs`,

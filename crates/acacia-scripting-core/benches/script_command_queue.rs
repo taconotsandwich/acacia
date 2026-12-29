@@ -1,5 +1,6 @@
 use acacia_benchmark_support::{
-    Instructions, criterion_case, criterion_parameterized_cases_with_setup, record_measurement,
+    Instructions, ThreadCountingAllocator, criterion_case, criterion_parameterized_cases_with_setup,
+    measure_memory_operations, record_measurement,
 };
 use acacia_core::Entity;
 use acacia_ecs::command::{CommandQueue, Commands};
@@ -16,9 +17,8 @@ use {
     acacia_scripting_core::{CallbackMask, ManagedScriptEntry, ManagedScriptStore, ScriptTypeId},
 };
 
-mod script_command_queue_allocation;
-
-use script_command_queue_allocation::measure_allocations;
+#[global_allocator]
+static GLOBAL_ALLOCATOR: ThreadCountingAllocator = ThreadCountingAllocator;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct RetainedTransform([u64; 4]);
@@ -358,10 +358,10 @@ fn warmed_fixture(entity_count: usize, case: StructuralCase, sample_seed: u64) -
 }
 
 fn record_allocations(fixture: &mut StructuralFixture, cycle: StructuralCycle) {
-    let sample = measure_allocations(|| cycle(fixture));
+    let sample = measure_memory_operations(|| cycle(fixture));
     fixture.assert_base_state();
-    record_measurement("count", sample.count as f64);
-    record_measurement("bytes", sample.bytes as f64);
+    record_measurement("count", sample.allocations as f64);
+    record_measurement("bytes", sample.allocated_bytes as f64);
 }
 
 fn bench_structural_cases(c: &mut Criterion<Instructions>, sample_seed: u64) {

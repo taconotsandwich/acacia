@@ -7,7 +7,7 @@ use acacia_app::App;
 use acacia_benchmark_support::criterion_parameterized_cases;
 use criterion::{Criterion, SamplingMode, criterion_group};
 
-mod gpu_timing;
+mod frame_device;
 #[allow(dead_code, reason = "the scenes serve several benchmarks, and each draws its own")]
 mod render_pass_scenes;
 
@@ -36,9 +36,8 @@ impl Timed {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    // A pass whose pipeline is still being built draws nothing.
-    let gpu = gpu_timing::gpu_or_exit().with_pipeline_waiting(true);
-    gpu_timing::record_adapter(&gpu);
+    let gpu = frame_device::gpu_or_exit();
+    frame_device::record_adapter(&gpu);
     let mut group = c.benchmark_group("light2d");
     // Criterion plans its frames from the time it is told, which is far less
     // than a frame takes of the wall clock.
@@ -72,7 +71,7 @@ fn benchmark_suite(c: &mut Criterion) {
                 scene = Some((lights, scenes::lights2d::lit_scene(&gpu, lights)));
             }
             let (_, app) = scene.as_mut().expect("the case made its scene");
-            gpu_timing::time_passes(b, app, &gpu, |pass| timed.selects(pass));
+            frame_device::time_passes(b, app, &gpu, |pass| timed.selects(pass));
         },
     );
     group.finish();
@@ -83,12 +82,5 @@ fn benchmark_suite(c: &mut Criterion) {
 
 criterion_group!(benches, benchmark_suite);
 fn main() {
-    let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if let [action, _, destination] = args.as_slice()
-        && action == "prepare"
-    {
-        scenes::prepare(std::path::Path::new(destination));
-        return;
-    }
-    benches();
+    frame_device::run(benches);
 }

@@ -12,23 +12,23 @@ use acacia_benchmark_support::{criterion_case, record_measurement};
 use acacia_core::{AssetId, AssetRef, AssetState};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Entity};
-use acacia_gpu::{GpuDevice, GpuError, TextureStore};
+use acacia_gpu::GpuDevice;
 use acacia_loader::AssetServer;
 use acacia_particles2d::{GpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
-use acacia_render::{FrameTarget, GpuProfiler};
+use acacia_render::GpuProfiler;
 use acacia_vfx::engine::{effect, run_gpu_particles, set_gpu_particle_readback};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue};
 use criterion::{Bencher, Criterion, SamplingMode, criterion_group};
 use glam::{Vec2, Vec3};
 
+mod frame_device;
 #[allow(dead_code, reason = "these cases need a few of the shared scenes")]
 mod render_pass_scenes;
 
 use render_pass_scenes as scenes;
 use render_pass_scenes::{HEIGHT, ParticleScale, WIDTH};
 
-const GPU_UNAVAILABLE: &str = "ACACIA_BENCH_UNAVAILABLE:gpu";
 /// The step of a timed frame.
 const DT: f32 = 1.0 / 60.0;
 /// The step that fills the emitters, and how many of them outlast the two
@@ -47,17 +47,6 @@ const SIMULATED_98K: ParticleScale = ParticleScale {
     emitters: 24,
     particles: 4096,
 };
-
-fn gpu_or_exit() -> GpuDevice {
-    match GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config()) {
-        Ok(gpu) => gpu,
-        Err(GpuError::NoAdapter(_)) => {
-            eprintln!("{GPU_UNAVAILABLE}");
-            std::process::exit(1);
-        }
-        Err(error) => panic!("initialize benchmark GPU: {error}"),
-    }
-}
 
 /// Where an emitter's live particles are on the device, `None` while it has
 /// no buffers there.
@@ -102,7 +91,7 @@ impl Effects {
             for _ in 0..2 {
                 draw(&mut app, gpu);
             }
-            pixels(&app, gpu)
+            frame_device::read_frame(&app, gpu)
         });
         let emitters = spawn(&mut app);
         gpu.pipeline_cache().warmup(|| {
@@ -144,7 +133,7 @@ impl Effects {
     }
 
     fn assert_drawn(&self, gpu: &GpuDevice) {
-        let changed = changed_pixels(&self.bare, &pixels(&self.app, gpu));
+        let changed = changed_pixels(&self.bare, &frame_device::read_frame(&self.app, gpu));
         let frame = (WIDTH * HEIGHT) as usize;
         assert!(changed * 100 > frame, "the particles cover {changed} of {frame} pixels");
     }
@@ -155,7 +144,7 @@ impl Effects {
         }
         draw(&mut self.app, gpu);
         assert_eq!(
-            changed_pixels(&self.bare, &pixels(&self.app, gpu)),
+            changed_pixels(&self.bare, &frame_device::read_frame(&self.app, gpu)),
             0,
             "a removed emitter still draws"
         );
@@ -172,18 +161,6 @@ fn update(app: &mut App, dt: f32) {
 fn draw(app: &mut App, gpu: &GpuDevice) -> Vec<(String, f64)> {
     acacia_app::engine::TimeState::of_mut(&mut app.world.resource_mut::<Time>()).advance_seconds_before_schedule(DT);
     scenes::frame_passes(app, gpu)
-}
-
-fn pixels(app: &App, gpu: &GpuDevice) -> Vec<u8> {
-    let target = app.world.resource::<FrameTarget>();
-    target.render_result().expect("the frame rendered");
-    let textures = app.world.resource::<TextureStore>();
-    pollster::block_on(acacia_gpu::read_texture_rgba8(
-        gpu,
-        textures.texture(target.texture).expect("the target has its texture"),
-        WIDTH,
-        HEIGHT,
-    ))
 }
 
 fn changed_pixels(before: &[u8], after: &[u8]) -> usize {
@@ -339,17 +316,7 @@ fn time_recording(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevic
 
 /// Report the GPU time of the passes `selects` names as the time of each frame.
 fn time_passes(bencher: &mut Bencher<'_>, app: &mut App, gpu: &GpuDevice, selects: impl Fn(&str) -> bool) {
-    bencher.iter_custom(|frames| {
-        let mut micros = 0.0;
-        for _ in 0..frames {
-            let frame = scenes::pass_time(&draw(app, gpu), &selects);
-            assert!(frame > 0.0, "the timed passes must run in every frame");
-            record_measurement("gpu-nanoseconds", frame * 1_000.0);
-            micros += frame;
-        }
-        assert_eq!(app.world.resource::<GpuProfiler>().dropped_frames(), 0);
-        Duration::from_secs_f64(micros / 1e6)
-    });
+    frame_device::time_passes_with(bencher, app, gpu, draw, selects);
 }
 
 /// Time the pass that draws every emitter.
@@ -359,11 +326,8 @@ fn time_draw(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevice) {
 }
 
 fn benchmark_suite(c: &mut Criterion) {
-    let gpu = &gpu_or_exit();
-    acacia_benchmark_support::record_context(
-        "gpu-adapter",
-        &acacia_gpu::test_helpers::GpuFacts::from_device(gpu).evidence_line(),
-    );
+    let gpu = &frame_device::gpu_or_exit();
+    frame_device::record_adapter(gpu);
 
     let mut group = c.benchmark_group("gpu-particles");
     // Criterion plans its frames from the time it is told, and a pass takes
@@ -452,12 +416,5 @@ fn benchmark_suite(c: &mut Criterion) {
 
 criterion_group!(benches, benchmark_suite);
 fn main() {
-    let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if let [action, _, destination] = args.as_slice()
-        && action == "prepare"
-    {
-        scenes::prepare(std::path::Path::new(destination));
-        return;
-    }
-    benches();
+    frame_device::run(benches);
 }
