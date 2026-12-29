@@ -363,7 +363,7 @@ namespace Acacia.SourceGenerator
                             violation.ClassName,
                             entry.TypeName,
                             "the ECS data layer",
-                            "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out"
+                            entry.Reason
                         )
                     );
                 }

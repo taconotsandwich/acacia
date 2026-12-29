@@ -291,7 +291,7 @@ namespace Acacia.SourceGenerator
         private static bool IsSerializerReferenceCategory(string? category) =>
             category switch
             {
-                "nodeRef" or "componentRef" or "assetRefBare" => true,
+                "nodeRef" or "componentRef" => true,
                 _ => false,
             };
 

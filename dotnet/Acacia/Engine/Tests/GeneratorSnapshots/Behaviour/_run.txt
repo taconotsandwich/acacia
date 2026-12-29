@@ -10,3 +10,4 @@ hints:
   ScriptRegistration.g.cs
   ScriptSerializer.g.cs
 diagnostics:
+  ACASER001 Error: Field 'Icon' on 'Hero' uses 'Acacia.Engine.Rendering.TextureAsset', which the ECS data layer cannot store: a script holds an asset by its ID; use AssetRef<TextureAsset>, or mark it [NonSerialized] to leave it out
