@@ -19,12 +19,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
     } else {
         return None;
     };
-    if namespace == Some("Acacia.Editor") {
-        return crate::package::builtin_data_schema(short)
-            .filter(|provider| provider.namespace == "Acacia.Editor")
-            .map(|provider| schema(type_header, provider.name, (provider.fields)()));
-    }
-    match short {
+    let engine_builtin = match short {
         "RenderTextureAsset" => Some(schema(
             type_header,
             "RenderTextureAsset",
@@ -196,10 +191,14 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaRenderFeatureAsset"
         | "AcaciaRenderFeature3DAsset"
         | "AcaciaRenderFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
-        _ => crate::package::builtin_data_schema(short)
-            .filter(|provider| namespace.is_none() || Some(provider.namespace) == namespace)
-            .map(|provider| schema(type_header, provider.name, (provider.fields)())),
+        _ => None,
+    };
+    if let Some(schema) = engine_builtin {
+        return (namespace != Some("Acacia.Editor")).then_some(schema);
     }
+    crate::package::builtin_data_schema(short)
+        .filter(|provider| namespace.is_none() || Some(provider.namespace) == namespace)
+        .map(|provider| schema(type_header, provider.name, (provider.fields)()))
 }
 
 fn schema(full_name: &str, name: &str, fields: Vec<DataFieldDescriptor>) -> DataTypeSchema {
