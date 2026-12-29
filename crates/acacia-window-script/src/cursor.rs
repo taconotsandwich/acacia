@@ -1,20 +1,63 @@
 #[cfg(feature = "input")]
-use acacia_input::engine::{apply_set_cursor_icon_input, apply_set_cursor_icon_state, check_set_cursor_icon};
+use acacia_core::TextureRef;
 #[cfg(feature = "input")]
-use acacia_input::{CursorState, Input};
+use acacia_input::engine::{
+    apply_clear_cursor_request, apply_set_cursor_icon_input, apply_set_cursor_icon_state, apply_set_cursor_state,
+    check_set_cursor, check_set_cursor_icon,
+};
+#[cfg(feature = "input")]
+use acacia_input::{CursorError, CursorState, Input};
 use acacia_script_host::ctx::ScriptCtx;
+#[cfg(feature = "input")]
+use acacia_window::CursorMode;
 use acacia_window::{CursorIcon, WindowCommand, WindowError, WindowId};
+#[cfg(feature = "input")]
+use glam::Vec2;
 
 use crate::Window;
 
 /// The game's mouse cursor, the twin of the C# class `Cursor`.
 ///
-/// A script that declares its access declares `Input` to write and
-/// `PointerCapabilities` to read. For a game without the input package it
-/// declares what a write to [`Window`] does.
+/// A script that declares its access declares `Input` and `CursorState` to
+/// write and `PointerCapabilities` to read. For a game without the input
+/// package it declares what a write to [`Window`] does.
 pub struct Cursor;
 
 impl Cursor {
+    /// Set a custom cursor picture over the main window from a texture asset or
+    /// runtime texture. Pass [`TextureRef::nil()`] to restore the platform's
+    /// default cursor at once.
+    ///
+    /// The host resolves `texture` into a cursor picture before the input
+    /// system weighs window cursors: an imported texture asset loads and stays
+    /// resident while the slot holds it, and a runtime texture's pixels are
+    /// snapshotted once. A picture and a shape from [`Self::set_icon`] replace
+    /// each other, with the last call winning.
+    ///
+    /// Render textures hold no CPU pixels and are refused with
+    /// [`CursorError::NoCpuPixels`]; [`CursorMode::ForceSoftware`] is refused
+    /// with [`CursorError::SoftwareCursorUnsupported`].
+    #[cfg(feature = "input")]
+    pub fn set_cursor(
+        ctx: &mut ScriptCtx<'_>,
+        texture: TextureRef,
+        hotspot: Vec2,
+        mode: CursorMode,
+    ) -> Result<(), CursorError> {
+        let capabilities = crate::window::pointer_capabilities(ctx);
+        let checked = check_set_cursor(capabilities, texture, hotspot.to_array(), mode)?;
+        let is_clear = checked.is_clear();
+        {
+            let mut cursor = ctx
+                .resource_mut::<CursorState>()
+                .ok_or(CursorError::MissingResource("CursorState"))?;
+            apply_set_cursor_state(&mut cursor, WindowId::PRIMARY.0, checked);
+        }
+        if is_clear && let Some(mut input) = ctx.resource_mut::<Input>() {
+            apply_clear_cursor_request(&mut input, WindowId::PRIMARY.0);
+        }
+        Ok(())
+    }
     /// Set the shape of the main window's pointer.
     ///
     /// The shape is the script's standing request, in place of the one it

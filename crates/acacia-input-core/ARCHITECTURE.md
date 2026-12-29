@@ -27,7 +27,7 @@ Package: `acacia-core`, `acacia-input`, `acacia-window`. Zone: runtime.
 | `types` | `InputValue`, `InputValueKind`, `ActionPhase`, `ActionType`, custom value schemas, `GamepadModel`, `GamepadStick`, `GamepadTrigger`, `InputTriggerEffect`, `InputControlBindingKind` |
 | `cursor`, `pointer` | `CursorState` (with `TextureRef` picture slot and pending-resolution state), `CursorMode`, `CursorIcon`, `PendingCursorPicture`, `WindowCursorImage`; `PointerCapabilities` and `PointerOperation` |
 | `window_feed` | `WindowFramesFeed`, its per-window `WindowFeedFrame` records, and `WINDOW_INPUT_FEED_SET` |
-| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `CursorIcon`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
+| `key_labels`, `hash`, `script` | `KeyLabels` over a US fallback; the fixed-seed `HashMap` and `HashSet`; opt-in script vocabulary re-exports (`ActionId`, `ControlId`, `CursorIcon`, `CursorMode`, `InputDeviceId`, `InputUser`, `Key`, `TextInputPurpose`, `MapId`, `PlatformUserId`, `TouchPhase`, `ActionPhase`, `GamepadStick`, `GamepadTrigger`, `InputControlBindingKind`, `InputTriggerEffect`, `InputValue`, `InputValueKind`) |
 
 ## Key types
 

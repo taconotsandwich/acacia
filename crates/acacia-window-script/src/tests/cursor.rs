@@ -244,4 +244,146 @@ mod input {
             assert_eq!(weighed(ctx), CursorIcon::Help);
         });
     }
+
+    #[test]
+    fn set_cursor_records_asset_and_runtime_pictures_and_nil_clears() {
+        use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+        use acacia_core::{AssetId, TextureRef};
+        use acacia_input::cursor::PendingCursorPicture;
+        use acacia_window::CursorMode;
+        use glam::Vec2;
+
+        let caps = PointerCapabilities {
+            icons: true,
+            custom_images: true,
+            ..PointerCapabilities::default()
+        };
+        let (mut harness, node) = harness_with_input(caps);
+        harness.insert_resource(CursorState::new());
+        let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+        let runtime = texture_ref_from_parts(TextureRefParts::Runtime(42));
+
+        harness.ctx(node, |ctx| {
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::new(4.0, 5.0), CursorMode::Auto),
+                Ok(())
+            );
+            {
+                let cursor = ctx.resource::<CursorState>().unwrap();
+                assert_eq!(cursor.texture, asset);
+                assert_eq!(
+                    cursor.pending_picture(),
+                    Some(PendingCursorPicture {
+                        window: WindowId::PRIMARY.0,
+                        texture: asset,
+                        hotspot: [4.0, 5.0],
+                    })
+                );
+            }
+
+            assert_eq!(
+                Cursor::set_cursor(ctx, runtime, Vec2::new(1.0, 2.0), CursorMode::Auto),
+                Ok(())
+            );
+            {
+                let cursor = ctx.resource::<CursorState>().unwrap();
+                assert_eq!(cursor.texture, runtime);
+                assert_eq!(
+                    cursor.pending_picture(),
+                    Some(PendingCursorPicture {
+                        window: WindowId::PRIMARY.0,
+                        texture: runtime,
+                        hotspot: [1.0, 2.0],
+                    })
+                );
+            }
+
+            assert_eq!(Cursor::set_icon(ctx, CursorIcon::Crosshair), Ok(()));
+            {
+                let cursor = ctx.resource::<CursorState>().unwrap();
+                assert!(cursor.texture.is_nil());
+                assert!(!cursor.is_picture_pending());
+            }
+            assert_eq!(weighed(ctx), CursorIcon::Crosshair);
+
+            assert_eq!(
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Ok(())
+            );
+            {
+                let cursor = ctx.resource::<CursorState>().unwrap();
+                assert!(cursor.texture.is_nil());
+                assert!(!cursor.is_picture_pending());
+            }
+            assert_eq!(weighed(ctx), CursorIcon::Default);
+        });
+    }
+
+    #[test]
+    fn set_cursor_refuses_bad_values_unsupported_pointer_and_missing_state() {
+        use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+        use acacia_core::{AssetId, TextureKind, TextureRef};
+        use acacia_window::CursorMode;
+        use glam::Vec2;
+
+        let caps = PointerCapabilities {
+            custom_images: true,
+            ..PointerCapabilities::default()
+        };
+        let (mut harness, node) = harness_with_input(caps);
+        harness.insert_resource(CursorState::new());
+        let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+        let runtime = texture_ref_from_parts(TextureRefParts::Runtime(7));
+        let render = texture_ref_from_parts(TextureRefParts::Render(7));
+        let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+
+        harness.ctx(node, |ctx| {
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::new(f32::NAN, 0.0), CursorMode::Auto),
+                Err(CursorError::NonFiniteHotspot)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::new(0.0, f32::NEG_INFINITY), CursorMode::Auto),
+                Err(CursorError::NonFiniteHotspot)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::ForceSoftware),
+                Err(CursorError::SoftwareCursorUnsupported)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, render, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::NoCpuPixels(TextureKind::Render))
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, render_asset, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::NoCpuPixels(TextureKind::RenderAsset))
+            );
+            assert!(ctx.resource::<CursorState>().unwrap().texture.is_nil());
+        });
+
+        let (mut no_images, no_images_node) = harness_with_input(PointerCapabilities::default());
+        no_images.insert_resource(CursorState::new());
+        no_images.ctx(no_images_node, |ctx| {
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::CustomImagesUnsupported)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::CustomImagesUnsupported)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Ok(())
+            );
+        });
+
+        let (mut no_state, no_state_node) = harness_with_input(caps);
+        no_state.ctx(no_state_node, |ctx| {
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::MissingResource("CursorState"))
+            );
+        });
+    }
 }

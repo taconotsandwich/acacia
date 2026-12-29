@@ -23,7 +23,6 @@ public static class Cursor
     /// Auto lets the platform draw the cursor. ForceSoftware is unsupported, because the engine draws no cursor of its
     /// own.
     /// </param>
-    [NoRustTwin("Rust scripts have no Cursor.set_cursor twin.")]
     public static unsafe void SetCursor(TextureRef texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));

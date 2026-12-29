@@ -1,7 +1,7 @@
 //! The shapes a window's pointer takes.
 
 use acacia_ecs::World;
-pub use acacia_input_core::cursor::{CursorIcon, CursorState, WindowCursorImage};
+pub use acacia_input_core::cursor::{CursorIcon, CursorMode, CursorState, WindowCursorImage};
 pub use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 impl crate::WindowDescriptor {

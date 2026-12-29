@@ -508,9 +508,12 @@ mod wiring {
             resources.register::<acacia_gizmos::Gizmos2D>();
             resources.register::<acacia_gizmos::Gizmos3D>();
         }
-        // Input state, when the input package is in the graph.
+        // Input and cursor state, when the input package is in the graph.
         #[cfg(feature = "acacia-input")]
-        resources.register::<acacia_input::Input>();
+        {
+            resources.register::<acacia_input::Input>();
+            resources.register::<acacia_input::CursorState>();
+        }
         // What a Rust script's `Window` reads and writes: the window list, the
         // main window's state, each window's input this frame, the queue the
         // backend drains, and what the pointer can do.

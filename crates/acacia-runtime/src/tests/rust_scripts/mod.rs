@@ -141,6 +141,18 @@ fn compute_scripts_reach_the_compute_resources_by_their_bare_type_names() {
     }
 }
 
+/// A Rust script's `Cursor::set_cursor` reaches `CursorState` by its bare type
+/// name when the input package is enabled.
+#[cfg(feature = "acacia-input")]
+#[test]
+fn input_scripts_reach_cursor_state_by_its_bare_type_name() {
+    let resources = super::wiring::build_resource_access_registry();
+    assert_eq!(
+        resources.resolve("CursorState").map(|accessor| accessor.type_id()),
+        Some(std::any::TypeId::of::<acacia_input::CursorState>())
+    );
+}
+
 /// A Rust script's `Window` reaches the window list, the main window's state,
 /// the command queue and the pointer capabilities, each by its bare type name.
 #[cfg(feature = "acacia-window")]
