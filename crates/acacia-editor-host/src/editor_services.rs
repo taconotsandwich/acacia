@@ -283,6 +283,12 @@ impl EditorServices {
         self.managed_window_refreshes.get()
     }
 
+    /// Whether any connected C#, Rust, or native subscriber currently listens
+    /// for `kind`.
+    pub(crate) fn has_event_subscribers(&self, kind: acacia_editor_protocol::events::EditorEventKind) -> bool {
+        self.editor_events.has_subscribers(kind)
+    }
+
     /// Advance the observed console sequence to the session's current tip when
     /// a new `ConsoleEntryReceived` subscriber attaches so backlog entries are
     /// not replayed.

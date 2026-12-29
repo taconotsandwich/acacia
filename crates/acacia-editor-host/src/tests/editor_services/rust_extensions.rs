@@ -197,3 +197,148 @@ fn failing_menu_validator_does_not_loop_across_deliveries() {
         assert_eq!(errors.len(), 1, "expected 1 validator error, got {errors:?}");
     }
 }
+
+#[test]
+fn new_managed_console_subscriber_preserves_pending_entries_for_existing_rust_subscriber() {
+    use acacia_editor_protocol::{EditorHostError, events::EditorEventKind};
+    use acacia_editor_rs::{LinkedEditorError, LinkedEditors, PackageAssetError, native::HostRequest};
+
+    struct ConsoleSubscribingLinked {
+        heard: RefCell<Vec<String>>,
+    }
+
+    impl LinkedEditors for ConsoleSubscribingLinked {
+        fn plugins(&self) -> BTreeSet<&'static str> {
+            BTreeSet::new()
+        }
+
+        fn declarations(&self, _plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError> {
+            Ok(serde_json::json!({}))
+        }
+
+        fn initialize(
+            &self,
+            _plugins: &BTreeSet<String>,
+            _project: Option<&std::path::Path>,
+            _state: &Value,
+            _host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
+        ) -> Result<Value, LinkedEditorError> {
+            Ok(serde_json::json!([]))
+        }
+
+        fn is_running(&self) -> bool {
+            true
+        }
+
+        fn subscribed_events(&self) -> u32 {
+            EditorEventKind::ConsoleEntryReceived.bit()
+        }
+
+        fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError> {
+            if operation == "event" && arguments["kind"] == "consoleEntryReceived" {
+                if let Some(msg) = arguments["entry"]["message"].as_str() {
+                    self.heard.borrow_mut().push(msg.to_owned());
+                }
+                return Ok(serde_json::json!([]));
+            }
+            if operation == "disabledCommands" {
+                return Ok(serde_json::json!({"disabled": [], "failures": []}));
+            }
+            Ok(serde_json::json!([]))
+        }
+
+        fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError> {
+            Err(PackageAssetError::NotEmbedded { uri: uri.to_owned() })
+        }
+
+        fn shutdown(&self) -> Value {
+            serde_json::json!([])
+        }
+    }
+
+    let linked = Rc::new(ConsoleSubscribingLinked {
+        heard: RefCell::new(Vec::new()),
+    });
+    let services = crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
+    let managed = Rc::new(crate::test_support::editor_events::Recorder::with_failures(
+        services.session(),
+        false,
+    ));
+    managed.unsubscribe_all();
+    let code = ExtensionEditorCode {
+        managed: Some(managed),
+        rust: vec![RustEditor::linked(linked.clone())],
+        invocations: Default::default(),
+        native: Default::default(),
+        session: Rc::downgrade(services.session()),
+    };
+    services
+        .editor_events
+        .connect(Rc::new(code), &services.session().borrow());
+    crate::managed_editor::live_host::notify_event_subscriptions_for_test(0);
+
+    {
+        let _host = services.extension_scope();
+        services.deliver_editor_events();
+
+        // Entry pushed while Rust is already subscribed to ConsoleEntryReceived.
+        services
+            .session()
+            .borrow_mut()
+            .push_console_entry(acacia_editor::state::ConsoleEntry::info("waiting for rust", "test"));
+
+        // C# now subscribes to ConsoleEntryReceived before delivery runs.
+        crate::managed_editor::live_host::notify_event_subscriptions_for_test(
+            EditorEventKind::ConsoleEntryReceived.bit(),
+        );
+        services.deliver_editor_events();
+    }
+
+    crate::managed_editor::live_host::notify_event_subscriptions_for_test(0);
+    assert_eq!(
+        *linked.heard.borrow(),
+        ["waiting for rust"],
+        "new C# ConsoleEntryReceived subscriber must not drop entries pending for existing Rust subscribers"
+    );
+    services.shutdown();
+
+    // When no Rust or native subscriber is subscribed to ConsoleEntryReceived,
+    // a new C# subscriber still seeds the console sequence to skip backlog.
+    let unsubscribed_services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::new());
+    let managed_recorder = Rc::new(crate::test_support::editor_events::Recorder::with_failures(
+        unsubscribed_services.session(),
+        false,
+    ));
+    managed_recorder.unsubscribe_all();
+    let code = ExtensionEditorCode {
+        managed: Some(managed_recorder.clone()),
+        rust: Vec::new(),
+        invocations: Default::default(),
+        native: Default::default(),
+        session: Rc::downgrade(unsubscribed_services.session()),
+    };
+    unsubscribed_services
+        .editor_events
+        .connect(Rc::new(code), &unsubscribed_services.session().borrow());
+    crate::managed_editor::live_host::notify_event_subscriptions_for_test(0);
+    {
+        let _host = unsubscribed_services.extension_scope();
+        unsubscribed_services.deliver_editor_events();
+        unsubscribed_services
+            .session()
+            .borrow_mut()
+            .push_console_entry(acacia_editor::state::ConsoleEntry::info("backlog skipped", "test"));
+        crate::managed_editor::live_host::notify_event_subscriptions_for_test(
+            EditorEventKind::ConsoleEntryReceived.bit(),
+        );
+        managed_recorder.subscribe(EditorEventKind::ConsoleEntryReceived);
+        unsubscribed_services.deliver_editor_events();
+    }
+    crate::managed_editor::live_host::notify_event_subscriptions_for_test(0);
+    assert!(
+        managed_recorder.take().is_empty(),
+        "first ConsoleEntryReceived subscriber must seed sequence and skip pre-subscription backlog"
+    );
+    unsubscribed_services.shutdown();
+}

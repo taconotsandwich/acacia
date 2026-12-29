@@ -185,6 +185,11 @@ pub(crate) fn managed_event_subscribed(kind: acacia_editor_protocol::events::Edi
     SESSION_TOKEN.with(|token| (token.event_subscriptions.load(Ordering::Acquire) & kind.bit()) != 0)
 }
 
+#[cfg(test)]
+pub(crate) fn notify_event_subscriptions_for_test(mask: u32) {
+    set_event_subscriptions(session_token(), mask);
+}
+
 /// Have C# editor code this thread loads wake `waker` when it queues work
 /// for the thread's next tick, so the thread need not tick to look for some.
 pub(crate) fn set_session_waker(waker: Waker) {
@@ -234,6 +239,12 @@ extern "C" fn set_event_subscriptions(session: u64, mask: u32) {
     let Some((subscriptions, waker)) = target else {
         return;
     };
+    let console_bit = acacia_editor_protocol::events::EditorEventKind::ConsoleEntryReceived.bit();
+    let had_console_subscriber = (mask & console_bit) != 0
+        && session == session_token()
+        && entered().ok().is_some_and(|(services, _)| {
+            services.has_event_subscribers(acacia_editor_protocol::events::EditorEventKind::ConsoleEntryReceived)
+        });
     let previous = subscriptions.swap(mask, Ordering::AcqRel);
     let added = mask & !previous;
     if added != 0
@@ -244,7 +255,7 @@ extern "C" fn set_event_subscriptions(session: u64, mask: u32) {
     if session == session_token()
         && let Ok((services, _)) = entered()
     {
-        if (added & acacia_editor_protocol::events::EditorEventKind::ConsoleEntryReceived.bit()) != 0 {
+        if (added & console_bit) != 0 && !had_console_subscriber {
             services.seed_console_event_sequence();
         }
         if ((previous ^ mask) & acacia_editor_protocol::events::EditorEventKind::ProfilerFrameReceived.bit()) != 0 {
