@@ -42,12 +42,33 @@ fn replies_become_edits_and_an_optional_refusal() {
         ComponentEditorOutcome {
             edits: vec![ComponentFieldEdit {
                 path: "Damping".into(),
-                value: "100".into(),
+                value: ComponentFieldEditValue::Text("100".into()),
             }],
             refusal: Some(ComponentEditorRefusal {
                 message: "Capped.".into(),
                 fixed: true,
             }),
+            frame_bounds: None,
+        }
+    );
+    assert_eq!(
+        parse_reply(concat!(
+            r#"{"edits":[{"path":"Scores","value":[1,2,3]},"#,
+            r#"{"path":"Settings","value":{"enabled":true}}],"refusal":null}"#,
+        ))
+        .unwrap(),
+        ComponentEditorOutcome {
+            edits: vec![
+                ComponentFieldEdit {
+                    path: "Scores".into(),
+                    value: ComponentFieldEditValue::Json(serde_json::json!([1, 2, 3])),
+                },
+                ComponentFieldEdit {
+                    path: "Settings".into(),
+                    value: ComponentFieldEditValue::Json(serde_json::json!({"enabled": true})),
+                },
+            ],
+            refusal: None,
             frame_bounds: None,
         }
     );
@@ -60,13 +81,13 @@ fn replies_become_edits_and_an_optional_refusal() {
         matches!(
             &err,
             acacia_editor::session::ComponentEditorHookError::InvalidReplyField(detail)
-                if detail == "'value' is not a string"
+                if detail == "'value' is not a string, array or object"
         ),
         "unexpected error: {err:?}"
     );
     assert_eq!(
         err.to_string(),
-        "The component editor reply is invalid: 'value' is not a string."
+        "The component editor reply is invalid: 'value' is not a string, array or object."
     );
     assert!(matches!(
         parse_reply("{}"),
@@ -216,4 +237,144 @@ fn section_requests_carry_the_field_a_drawer_draws() {
             },
         ])
     );
+}
+
+#[test]
+fn rust_inspector_target_sets_numeric_lists_of_one_to_five_elements_and_vectors_through_editor_parse() {
+    crate::initialize_editor_registry();
+    use acacia_api_desc::{FieldDescriptor, FieldType};
+    use acacia_core::Color;
+    use acacia_editor::{
+        session::{ComponentEditorHook, ComponentEditorHooks, ComponentEditorTarget, EditorSession},
+        state::{EditorState, Node, NodeDimension, ScriptBehaviorEntry},
+    };
+    use glam::{Quat, Vec2, Vec4};
+
+    #[derive(Default)]
+    struct NumericListsEditor;
+
+    impl acacia_editor_rs::ComponentEditor for NumericListsEditor {
+        fn on_added(
+            &self,
+            target: &mut acacia_editor_rs::InspectorTarget,
+        ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+            target.set("List1", vec![1.5_f32])?;
+            target.set("List2", vec![1.5_f32, 2.5])?;
+            target.set("List3", vec![1.5_f32, 2.5, 3.5])?;
+            target.set("List4", vec![1.5_f32, 2.5, 3.5, 4.5])?;
+            target.set("List5", vec![1.5_f32, 2.5, 3.5, 4.5, 5.5])?;
+            target.set("Offset", Vec2::new(1.5, -2.5))?;
+            target.set("Position", Vec3::new(1.0, -2.5, 3.25))?;
+            target.set("Weights", Vec4::new(0.25, 0.5, 0.75, 1.0))?;
+            target.set("Rotation", Quat::from_xyzw(0.0, 0.0, 0.0, 1.0))?;
+            target.set("Tint", Color::new(0.25, 0.5, 0.75, 0.5))?;
+            Ok(())
+        }
+    }
+
+    #[derive(Debug)]
+    struct LocalRustHook;
+
+    impl ComponentEditorHooks for LocalRustHook {
+        fn run(
+            &mut self,
+            hook: ComponentEditorHook<'_>,
+            target: &ComponentEditorTarget<'_>,
+        ) -> Result<ComponentEditorOutcome, acacia_editor::session::ComponentEditorHookError> {
+            let instance = acacia_editor_rs::__private::create_component_editor::<NumericListsEditor>();
+            let request = request_value(hook, target)?;
+            let reply = instance
+                .run(&request)
+                .map_err(|error| acacia_editor::session::ComponentEditorHookError::RustInvoke(Box::new(error)))?;
+            parse_reply(&reply.to_string())
+        }
+    }
+
+    let mut behavior =
+        ScriptBehaviorEntry::managed("Game.NumericLists", "NumericLists", 1, 0, NodeDimension::General).unwrap();
+    let float_list = || FieldType::Array {
+        element: Box::new(FieldType::F32),
+    };
+    let field = |name: &str, ty: FieldType, default: serde_json::Value| {
+        let mut descriptor = FieldDescriptor::new(name, ty);
+        descriptor.default_value = Some(acacia_api_desc::DescriptorValue(default));
+        descriptor
+    };
+    behavior.descriptor.fields = vec![
+        field("List1", float_list(), serde_json::json!([])),
+        field("List2", float_list(), serde_json::json!([])),
+        field("List3", float_list(), serde_json::json!([])),
+        field("List4", float_list(), serde_json::json!([])),
+        field("List5", float_list(), serde_json::json!([])),
+        field("Offset", FieldType::Vec2, serde_json::json!([0.0, 0.0])),
+        field("Position", FieldType::Vec3, serde_json::json!([0.0, 0.0, 0.0])),
+        field("Weights", FieldType::Vec4, serde_json::json!([0.0, 0.0, 0.0, 0.0])),
+        field("Rotation", FieldType::Quat, serde_json::json!([0.0, 0.0, 0.0, 1.0])),
+        field("Tint", FieldType::Color, serde_json::json!([0.0, 0.0, 0.0, 1.0])),
+    ];
+    let key = behavior.descriptor.key.as_str().to_owned();
+
+    let make_session = |with_hooks: bool| {
+        let mut state = EditorState::default();
+        state.set_script_behavior_manifest(vec![behavior.clone()], None);
+        state.set_nodes(vec![Node::new("a", "A")]);
+        state.select_node("a");
+        let mut session = EditorSession::from_state(state);
+        if with_hooks {
+            session.replace_component_editors([(key.clone(), false)], Some(Box::new(LocalRustHook)));
+        }
+        session
+    };
+
+    let mut session = make_session(true);
+    assert!(session.attach_script_to_node("a", "Game.NumericLists").is_success());
+    let errors: Vec<_> = session
+        .snapshot()
+        .console_entries
+        .iter()
+        .filter(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error)
+        .map(|entry| entry.message.clone())
+        .collect();
+    assert!(errors.is_empty(), "hook edits must apply without errors: {errors:?}");
+
+    let stored = session.snapshot().nodes[0].scripts["Game.NumericLists"]
+        .as_table()
+        .unwrap()
+        .clone();
+    let f32s = |values: &[f32]| Value::Array(values.iter().copied().map(acacia_binary::f32_to_value).collect());
+    assert_eq!(stored.get("List1"), Some(&f32s(&[1.5])));
+    assert_eq!(stored.get("List2"), Some(&f32s(&[1.5, 2.5])));
+    assert_eq!(stored.get("List3"), Some(&f32s(&[1.5, 2.5, 3.5])));
+    assert_eq!(stored.get("List4"), Some(&f32s(&[1.5, 2.5, 3.5, 4.5])));
+    assert_eq!(stored.get("List5"), Some(&f32s(&[1.5, 2.5, 3.5, 4.5, 5.5])));
+
+    let mut text_session = make_session(false);
+    assert!(
+        text_session
+            .attach_script_to_node("a", "Game.NumericLists")
+            .is_success()
+    );
+    for (field, text) in [
+        ("Offset", "1.5,-2.5"),
+        ("Position", "1.0,-2.5,3.25"),
+        ("Weights", "0.25,0.5,0.75,1.0"),
+        ("Rotation", "0.0,0.0,0.0,1.0"),
+        ("Tint", "0.25,0.5,0.75,0.5"),
+    ] {
+        assert!(
+            text_session
+                .set_node_script_field("a", "Game.NumericLists", field, text)
+                .is_success()
+        );
+        let expected = text_session.snapshot().nodes[0].scripts["Game.NumericLists"]
+            .as_table()
+            .unwrap()
+            .get(field)
+            .cloned();
+        assert_eq!(
+            stored.get(field).cloned(),
+            expected,
+            "structured JSON edit for {field} must store the exact same value as text edit"
+        );
+    }
 }

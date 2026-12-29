@@ -349,3 +349,117 @@ fn u64_property_value_round_trips_full_range_as_uint() {
     );
     assert!(via_int.is_success(), "{:?}", via_int.error);
 }
+
+#[derive(Debug)]
+struct StructuredEditHooks;
+
+impl crate::session::ComponentEditorHooks for StructuredEditHooks {
+    fn run(
+        &mut self,
+        hook: crate::session::ComponentEditorHook<'_>,
+        _target: &crate::session::ComponentEditorTarget<'_>,
+    ) -> Result<crate::session::ComponentEditorOutcome, crate::session::ComponentEditorHookError> {
+        use crate::session::{ComponentEditorHook, ComponentFieldEdit, ComponentFieldEditValue};
+        let mut outcome = crate::session::ComponentEditorOutcome::default();
+        if matches!(hook, ComponentEditorHook::Changed { .. }) {
+            outcome.edits.push(ComponentFieldEdit {
+                path: "scores".to_string(),
+                value: ComponentFieldEditValue::Json(serde_json::json!([3, 4, 5])),
+            });
+            outcome.edits.push(ComponentFieldEdit {
+                path: "settings".to_string(),
+                value: ComponentFieldEditValue::Json(serde_json::json!({"enabled": true})),
+            });
+        }
+        Ok(outcome)
+    }
+}
+
+#[test]
+fn component_editor_applies_structured_json_edits_through_field_type_validation() {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("script://GameAssembly/Game.Structured").unwrap(),
+        "Structured",
+        "Structured",
+        ComponentCategory::Scripting,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields = vec![
+        acacia_api_desc::field_descriptor!("trigger", "Trigger", FieldType::I32),
+        acacia_api_desc::field_descriptor!(
+            "scores",
+            "Scores",
+            FieldType::Array {
+                element: Box::new(FieldType::I32),
+            },
+        ),
+        acacia_api_desc::field_descriptor!(
+            "settings",
+            "Settings",
+            FieldType::Table {
+                fields: vec![acacia_api_desc::field_descriptor!("enabled", "Enabled", FieldType::Bool)],
+            },
+        ),
+    ];
+    let node_id = uuid::Uuid::new_v4().to_string();
+    let mut node = Node::new(node_id.clone(), "Structured Owner");
+    node.scripts.insert(
+        "Game.Structured".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+            ("trigger".to_string(), acacia_binary::Value::Integer(0)),
+            ("scores".to_string(), acacia_binary::Value::Array(vec![])),
+            (
+                "settings".to_string(),
+                acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+                    "enabled".to_string(),
+                    acacia_binary::Value::Boolean(false),
+                )])),
+            ),
+        ])),
+    );
+    let mut state = EditorState::default();
+    state.set_script_behavior_manifest(
+        vec![crate::state::ScriptBehaviorEntry {
+            full_name: "Game.Structured".to_string(),
+            simple_name: "Structured".to_string(),
+            type_id: xxhash_rust::xxh64::xxh64(b"Game.Structured", 0),
+            callback_mask: 0,
+            descriptor,
+            former_names: Vec::new(),
+        }],
+        None,
+    );
+    state.set_nodes(vec![node]);
+    let mut session = EditorSession::from_state(state);
+    session.replace_component_editors(
+        [("script://GameAssembly/Game.Structured".to_string(), false)],
+        Some(Box::new(StructuredEditHooks)),
+    );
+    let mut host = EditorFixture::with_session(session);
+    let response = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+            .with_argument("node", node_id.clone().into())
+            .with_argument("componentType", "script://GameAssembly/Game.Structured".into())
+            .with_argument("path", "trigger".into())
+            .with_argument(
+                "value",
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("int", EditorHostValue::I64(1))])),
+                ]),
+            ),
+    );
+    assert!(response.is_success(), "{response:?}");
+    let snapshot = host.session.snapshot();
+    let table = snapshot.nodes[0].scripts["Game.Structured"].as_table().unwrap();
+    assert_eq!(
+        table["scores"].as_array().unwrap(),
+        &[
+            acacia_binary::Value::Integer(3),
+            acacia_binary::Value::Integer(4),
+            acacia_binary::Value::Integer(5),
+        ]
+    );
+    assert_eq!(table["settings"]["enabled"].as_bool(), Some(true));
+}

@@ -1,6 +1,7 @@
 use std::collections::HashSet;
 use std::hash::Hash;
 
+mod component_editor_structs;
 mod declared_menu_items;
 mod editor_events;
 mod graph_extensions;

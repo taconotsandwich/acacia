@@ -7,7 +7,6 @@ use std::collections::HashMap;
 use super::command_state::EditorCommand;
 use super::component_tables::seed_script_table;
 use super::field_path::set_field_path_value;
-use super::field_values::invalid_script_field;
 use super::node_instances::{ExpansionMeta, build_expansion};
 use super::{EditorState, EditorStateError, Node};
 
@@ -181,8 +180,7 @@ impl EditorState {
         Some(values)
     }
 
-    /// Set fields of `script` on `node_id` inside the held command. `edits`
-    /// are field paths with values in the inspector's text form; either all
+    /// Set fields of `script` on `node_id` inside the held command. Either all
     /// of them apply or none does. On a node instance's root or member they
     /// are overrides of the instance.
     pub(crate) fn edit_held_script(
@@ -190,8 +188,9 @@ impl EditorState {
         held: &mut HeldWorldCommand,
         node_id: &str,
         script: &str,
-        edits: &[(&str, &str)],
+        edits: &[crate::session::ComponentFieldEdit],
     ) -> Result<(), EditorStateError> {
+        use crate::session::ComponentFieldEditValue;
         let node = held
             .after
             .iter()
@@ -206,10 +205,29 @@ impl EditorState {
                 .ok_or_else(|| EditorStateError::UnknownScript {
                     script: script.to_string(),
                 })?;
-            for (field, value) in edits {
-                let edit = self.parse_script_field_edit(table, script, field, value)?;
-                set_field_path_value(table, &edit.segments, edit.value)
-                    .map_err(|message| invalid_script_field(script, field, value, message))?;
+            for edit in edits {
+                let parsed = match &edit.value {
+                    ComponentFieldEditValue::Text(value) => {
+                        self.parse_script_field_edit(table, script, &edit.path, value)?
+                    }
+                    ComponentFieldEditValue::Json(value) => {
+                        self.parse_script_json_edit(script, &edit.path, value)?
+                    }
+                };
+                if parsed.segments.len() > 1
+                    && let Some(behavior) = self.find_script_behavior(script)
+                {
+                    super::script_field_defaults::materialize_field_path(
+                        table,
+                        &behavior.descriptor.fields,
+                        &parsed.segments,
+                    )
+                    .map_err(|message| {
+                        super::field_values::invalid_script_field(script, &edit.path, "", message)
+                    })?;
+                }
+                set_field_path_value(table, &parsed.segments, parsed.value)
+                    .map_err(|message| super::field_values::invalid_script_field(script, &edit.path, "", message))?;
             }
         }
         next.refresh_inspector_fields();

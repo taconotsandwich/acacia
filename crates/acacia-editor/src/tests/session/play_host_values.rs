@@ -210,7 +210,7 @@ impl crate::session::ComponentEditorHooks for TurretEditor {
             }
             ComponentEditorHook::Changed { .. } => outcome.edits.push(ComponentFieldEdit {
                 path: "Doubled".to_string(),
-                value: (count * 2).to_string(),
+                value: crate::session::ComponentFieldEditValue::Text((count * 2).to_string()),
             }),
             _ => {}
         }

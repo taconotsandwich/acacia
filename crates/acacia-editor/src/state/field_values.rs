@@ -32,6 +32,105 @@ pub(super) fn invalid_script_field(
     invalid_component_input(script, field, value, message)
 }
 
+pub(crate) fn parse_component_json_value(
+    ty: &FieldType,
+    value: &serde_json::Value,
+    component: &str,
+    field: &str,
+) -> Result<acacia_binary::Value, EditorStateError> {
+    match ty {
+        FieldType::Array { element } => {
+            let serde_json::Value::Array(items) = value else {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    &value.to_string(),
+                    "expected a JSON array",
+                ));
+            };
+            items
+                .iter()
+                .enumerate()
+                .map(|(index, item)| parse_component_json_value(element, item, component, &format!("{field}[{index}]")))
+                .collect::<Result<Vec<_>, _>>()
+                .map(acacia_binary::Value::Array)
+        }
+        FieldType::Table { fields } => {
+            let serde_json::Value::Object(members) = value else {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    &value.to_string(),
+                    "expected a JSON object",
+                ));
+            };
+            if let Some(unknown) = members
+                .keys()
+                .find(|name| !fields.iter().any(|candidate| &candidate.name == *name))
+            {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    &value.to_string(),
+                    format!("Table has no field '{unknown}'."),
+                ));
+            }
+            let mut table = acacia_binary::Table::new();
+            for child in fields {
+                if let Some(member) = members.get(&child.name) {
+                    let stored = parse_component_json_value(
+                        &child.ty,
+                        member,
+                        component,
+                        &format!("{field}.{}", child.name),
+                    )?;
+                    table.insert(child.name.clone(), stored);
+                }
+            }
+            Ok(acacia_binary::Value::Table(table))
+        }
+        FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color => {
+            let serde_json::Value::Array(items) = value else {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    &value.to_string(),
+                    "expected a numeric array",
+                ));
+            };
+            let parts = items
+                .iter()
+                .map(|item| {
+                    item.as_f64()
+                        .filter(|number| number.is_finite())
+                        .map(|number| number.to_string())
+                        .ok_or_else(|| {
+                            invalid_component_input(component, field, &value.to_string(), "expected finite numbers")
+                        })
+                })
+                .collect::<Result<Vec<_>, _>>()?;
+            parse_component_field_value(ty, &parts.join(","), component, field)
+        }
+        _ => {
+            let text = match value {
+                serde_json::Value::String(text) => text.clone(),
+                serde_json::Value::Bool(flag) => flag.to_string(),
+                serde_json::Value::Number(number) => number.to_string(),
+                serde_json::Value::Null => String::new(),
+                other => {
+                    return Err(invalid_component_input(
+                        component,
+                        field,
+                        &other.to_string(),
+                        "unexpected structured JSON for scalar field",
+                    ));
+                }
+            };
+            parse_component_field_value(ty, &text, component, field)
+        }
+    }
+}
+
 pub(crate) fn parse_component_field_value(
     ty: &FieldType,
     value: &str,

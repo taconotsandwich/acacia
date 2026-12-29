@@ -273,6 +273,38 @@ impl EditorState {
         })
     }
 
+    pub(super) fn parse_script_json_edit(
+        &self,
+        script: &str,
+        field: &str,
+        value: &serde_json::Value,
+    ) -> Result<ScriptFieldEdit, EditorStateError> {
+        let mut segments =
+            parse_field_path(field).ok_or_else(|| invalid_script_field(script, field, "", "malformed field path"))?;
+        let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+            return Err(invalid_script_field(
+                script,
+                field,
+                "",
+                "field path must start with a field name",
+            ));
+        };
+        let behavior = self
+            .find_script_behavior(script)
+            .ok_or_else(|| invalid_script_field(script, field, "", "structured edits need the script in the manifest"))?;
+        let fields = &behavior.descriptor.fields;
+        canonicalize_script_segments(fields, &mut segments);
+        let root = find_script_field(fields, &root_field).ok_or_else(|| EditorStateError::UnknownScriptField {
+            script: script.to_string(),
+            field: root_field,
+        })?;
+        let leaf_ty = resolve_leaf_type(&root.ty, &segments[1..])
+            .ok_or_else(|| invalid_script_field(script, field, "", "field path does not match the script's shape"))?;
+        let parsed = super::field_values::parse_component_json_value(leaf_ty, value, script, field)?;
+        let value = clamp_and_normalize_field_value(fields, &segments, leaf_ty, parsed);
+        Ok(ScriptFieldEdit { segments, value })
+    }
+
     /// Insert / remove / reorder an element of an array field inside the selected
     /// node's attached script. `path` addresses the array (e.g. `waypoints`).
     /// Inserts append a default-valued element typed from the array's element

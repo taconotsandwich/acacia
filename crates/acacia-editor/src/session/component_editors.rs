@@ -48,12 +48,20 @@ pub struct ComponentEditorTarget<'a> {
     pub values: &'a acacia_binary::Table,
 }
 
+/// A value a component editor hook writes: inspector text for scalars and
+/// short vectors, or structured JSON for arrays and tables.
+#[derive(Clone, Debug, PartialEq)]
+pub enum ComponentFieldEditValue {
+    Text(String),
+    Json(serde_json::Value),
+}
+
 /// One field a hook sets: a field path (`speed`, `settings.range`,
-/// `points[0]`) and the value in the inspector's text form.
-#[derive(Clone, Debug, Eq, PartialEq)]
+/// `points[0]`) and its value.
+#[derive(Clone, Debug, PartialEq)]
 pub struct ComponentFieldEdit {
     pub path: String,
-    pub value: String,
+    pub value: ComponentFieldEditValue,
 }
 
 /// A refused commit. With `fixed`, the hook's edits repair the proposed
@@ -399,13 +407,8 @@ impl<'a> HookRun<'a> {
         if outcome.refusal.as_ref().is_some_and(|refusal| !refusal.fixed) {
             return outcome.refusal;
         }
-        let edits = outcome
-            .edits
-            .iter()
-            .map(|edit| (edit.path.as_str(), edit.value.as_str()))
-            .collect::<Vec<_>>();
-        if !edits.is_empty()
-            && let Err(error) = state.edit_held_script(held, &change.node_id, &change.script, &edits)
+        if !outcome.edits.is_empty()
+            && let Err(error) = state.edit_held_script(held, &change.node_id, &change.script, &outcome.edits)
         {
             self.reports
                 .push(component_editor_failed(&change.script, hook, &error.to_string()));
