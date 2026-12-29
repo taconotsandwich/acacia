@@ -263,6 +263,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     sort_layer: emit.meta.sort_layer,
                     sort_order: emit.meta.sort_order,
                     crossfade: emit.crossfade,
+                    instances: None,
                 },
             );
         }

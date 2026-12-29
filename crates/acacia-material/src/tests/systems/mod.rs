@@ -13,6 +13,7 @@ use glam::{Quat, Vec2, Vec3};
 mod lod_crossfade;
 mod skinned_bounds;
 mod sort_keys;
+mod static_instance_draws;
 
 fn make_camera() -> Camera3D {
     Camera3D::default()
@@ -64,6 +65,7 @@ fn authored_draw_preparation_keeps_ordered_passes_in_each_render_phase() {
             sort_layer: 2,
             sort_order: 3,
             crossfade: false,
+            instances: None,
         },
     );
 

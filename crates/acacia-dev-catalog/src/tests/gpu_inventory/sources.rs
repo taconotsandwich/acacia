@@ -219,6 +219,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/line_ribbons.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/water.rs",
+    "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_instanced_mesh.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_lights.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_material_overrides.rs",
     "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_opaque_batches.rs",

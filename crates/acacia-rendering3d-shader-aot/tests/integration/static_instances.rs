@@ -202,11 +202,10 @@ fn unsupported_static_materials_are_skipped_and_can_recover() {
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().unlit.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);
-    scene
-        .app
-        .world
-        .resource_mut::<MaterialStore>()
-        .insert(scene.material, acacia_material::StylizedMaterial::default());
+    scene.app.world.resource_mut::<MaterialStore>().insert(
+        scene.material,
+        acacia_material::StylizedMaterial::default().with_alpha_mode(acacia_material::AlphaMode::Blend),
+    );
     let pixels = scene.render(&gpu);
     assert!(scene.app.world.resource::<DrawLists>().stylized.is_empty());
     assert_eq!(pixel(&pixels, 48), [0, 0, 0, 255]);

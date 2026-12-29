@@ -89,6 +89,7 @@ impl DrawLists {
             .iter()
             .chain(self.authored_transparent.iter())
             .chain(self.authored_custom.iter())
+            .filter(|command| command.instances.is_none())
         {
             table.set_gi(command.slot, 0);
         }

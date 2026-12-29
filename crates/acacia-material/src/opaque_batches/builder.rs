@@ -482,7 +482,10 @@ pub(crate) fn push_authored_bucket(
             continue;
         }
         let mesh = resolve_mesh_binding(pool, buffers, cmd.vertex_buffer_override, &cmd.gpu_mesh);
-        let (table_slot, instance_count, visibility_index) = (cmd.slot, 1, cmd.entity.index());
+        let (table_slot, instance_count, visibility_index) = match cmd.instances {
+            Some(range) => (range.first, range.count, ALWAYS_VISIBLE_SENTINEL),
+            None => (cmd.slot, 1, cmd.entity.index()),
+        };
         out.push(OpaqueSourceEntry {
             bucket: OpaqueBucket::AuthoredOpaque,
             pipeline: BatchPipelineSpec::Authored {

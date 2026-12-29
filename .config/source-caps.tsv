@@ -424,7 +424,6 @@ crates/acacia-loader/src/tests/server/dependencies.rs	-	1
 crates/acacia-loader/tests/integration/dlc.rs	-	1
 crates/acacia-loader/tests/integration/loader.rs	-	1
 crates/acacia-material/src/plugin.rs	-	1
-crates/acacia-material/src/systems/static_instance_draws.rs	-	1
 crates/acacia-material/src/tests/reflections/bake.rs	-	1
 crates/acacia-model-import/src/packing.rs	-	2
 crates/acacia-navigation-core-editor/src/routes.rs	-	4

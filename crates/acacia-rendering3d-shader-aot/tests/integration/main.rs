@@ -16,6 +16,7 @@ mod pipeline_cache;
 mod readback;
 mod render3d_billboards;
 mod render3d_bindings;
+mod render3d_instanced_mesh;
 mod render3d_lights;
 mod render3d_material_overrides;
 mod render3d_opaque_batches;

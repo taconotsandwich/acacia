@@ -131,6 +131,7 @@ fn authored_command(entity_index: u32, tag: MaterialPassTag) -> AuthoredDrawComm
         tag,
         sort_key: SortKey::encode(0, entity_index as u16, 0, entity_index),
         crossfade: false,
+        instances: None,
     }
 }
 
