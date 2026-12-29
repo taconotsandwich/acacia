@@ -275,14 +275,123 @@ fn check_kernel_refuses_unbound_active_bindings_of_every_kind() {
         Err(ComputeDispatchError::MissingTextureBinding { name }) if name == "source"
     ));
 
-    assert!(registry.set_texture_binding(handle, "source", 1));
+    let source_tex =
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(1));
+    assert_eq!(registry.set_texture_binding(handle, "source", source_tex), Ok(()));
     assert!(matches!(
         registry.check_kernel(handle, 0),
         Err(ComputeDispatchError::MissingStorageTextureBinding { name }) if name == "target"
     ));
 
-    assert!(registry.set_storage_texture_binding(handle, "target", 1));
+    let target_tex = Handle::from_parts(0, 1).unwrap();
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "target", target_tex, crate::TextureFormat::Rgba16Float, 1),
+        Ok(())
+    );
     assert!(registry.check_kernel(handle, 0).is_ok());
+}
+
+#[test]
+fn texture_and_storage_setters_enforce_rule_two_and_preserve_previous_bindings() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [2; 32],
+            artifact_digest: [2; 32],
+            interface_digest: [2; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: std::sync::Arc::from([]),
+                backend_abi: std::sync::Arc::from([]),
+            },
+        }],
+        vec![crate::api::ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![kernel("main", [1, 1, 1], &[0, 1])],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        vec![ComputeTextureLayout {
+            name: "source".to_string(),
+            binding: 0,
+            sample_type: TextureSampleClass::Float,
+        }],
+        vec![ComputeStorageTextureLayout {
+            name: "target".to_string(),
+            binding: 1,
+            format: crate::TextureFormat::Rgba16Float,
+        }],
+        0,
+    )
+    .unwrap();
+    let mut registry = ComputeShaderRegistry::new();
+    let handle = registry.register_package(ComputeShaderPackage::new(shader, metadata).unwrap());
+
+    let tex_a = texture_ref_from_parts(TextureRefParts::Runtime(11));
+    let rt_a = Handle::from_parts(1, 1).unwrap();
+    assert_eq!(registry.set_texture_binding(handle, "source", tex_a), Ok(()));
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 1),
+        Ok(())
+    );
+    assert!(!registry.has_pending_asset_textures());
+
+    assert_eq!(
+        registry.set_texture_binding(handle, "target", tex_a),
+        Err(ComputeBindingError::NotATextureBinding {
+            name: "target".to_string()
+        })
+    );
+    assert_eq!(
+        registry.set_texture_binding(handle, "source", acacia_core::TextureRef::nil()),
+        Err(ComputeBindingError::NilTexture {
+            name: "source".to_string()
+        })
+    );
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "source", rt_a, crate::TextureFormat::Rgba16Float, 1),
+        Err(ComputeBindingError::NotAStorageTextureBinding {
+            name: "source".to_string()
+        })
+    );
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba32Float, 1),
+        Err(ComputeBindingError::StorageFormatMismatch {
+            name: "target".to_string(),
+            expected: crate::TextureFormat::Rgba16Float,
+            found: crate::TextureFormat::Rgba32Float,
+        })
+    );
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 4),
+        Err(ComputeBindingError::MultisampledStorageTexture {
+            name: "target".to_string()
+        })
+    );
+
+    let entry = registry.get(handle).unwrap();
+    assert_eq!(entry.texture_bindings.get("source").unwrap().texture, tex_a);
+    assert_eq!(entry.storage_texture_bindings.get("target"), Some(&rt_a.value()));
+
+    assert!(registry.destroy(handle));
+    assert_eq!(
+        registry.set_texture_binding(handle, "source", tex_a),
+        Err(ComputeBindingError::InvalidShaderHandle)
+    );
+    assert_eq!(
+        registry.set_storage_texture_binding(handle, "target", rt_a, crate::TextureFormat::Rgba16Float, 1),
+        Err(ComputeBindingError::InvalidShaderHandle)
+    );
 }
 
 #[test]

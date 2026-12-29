@@ -1707,6 +1707,7 @@ dependencies = [
 name = "acacia-compute-ffi"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "acacia-ffi-abi",
  "acacia-gpu",

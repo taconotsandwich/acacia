@@ -282,32 +282,43 @@ fn compute_dispatch_skips_destroyed_texture_logs_once_and_runs_next_dispatch() {
     let tex = {
         let mut rt = app.world.resource_mut::<RuntimeTextureRegistry>();
         let limits = rt.limits().clone();
-        let handle = rt.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
-        assert!(rt.destroy(handle));
-        handle
+        rt.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap()
     };
-    assert!(app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
-        broken_shader,
-        "source",
-        tex.value()
-    ));
+    assert_eq!(
+        app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
+            broken_shader,
+            "source",
+            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(tex.value()))
+        ),
+        Ok(())
+    );
+    assert!(
+        app.world
+            .resource::<ComputeShaderRegistry>()
+            .check_kernel(broken_shader, 0)
+            .is_ok()
+    );
 
     let errors = ErrorCounter::default();
     let subscriber = tracing_subscriber::Layer::with_subscriber(errors.clone(), tracing_subscriber::registry());
     acacia_tracing_test_support::with_subscriber(subscriber, || {
-        for _ in 0..3 {
-            let mut queue = app.world.resource_mut::<ComputeDispatchQueue>();
-            queue.push(PendingDispatch {
-                shader_handle: broken_shader,
-                kernel_index: 0,
-                size: ComputeDispatchSize::Groups([1, 1, 1]),
-            });
-            queue.push(PendingDispatch {
-                shader_handle: ok_shader,
-                kernel_index: 0,
-                size: ComputeDispatchSize::Groups([2, 1, 1]),
-            });
-            drop(queue);
+        for frame in 0..3 {
+            {
+                let mut queue = app.world.resource_mut::<ComputeDispatchQueue>();
+                queue.push(PendingDispatch {
+                    shader_handle: broken_shader,
+                    kernel_index: 0,
+                    size: ComputeDispatchSize::Groups([1, 1, 1]),
+                });
+                queue.push(PendingDispatch {
+                    shader_handle: ok_shader,
+                    kernel_index: 0,
+                    size: ComputeDispatchSize::Groups([2, 1, 1]),
+                });
+            }
+            if frame == 0 {
+                assert!(app.world.resource_mut::<RuntimeTextureRegistry>().destroy(tex));
+            }
             app.update();
         }
     });

@@ -1,18 +1,25 @@
 //! Bridges `acacia_gpu`'s compute shader and buffer registries into
 //! `acacia_render::engine::RenderGraphComputeBridge`.
 
+use std::any::Any;
 use std::sync::Arc;
 
-use acacia_ecs::World;
+use acacia_app::App;
+use acacia_core::engine::{TextureRefParts, texture_ref_parts};
+use acacia_core::{AssetState, TextureColorSpace};
+use acacia_ecs::{Phase, World};
 use acacia_gpu::compute_shader::dispatch::{GraphComputeOverrides, record_compute_dispatch_into_pass};
 use acacia_gpu::{
     BufferStore, ComputeBufferHandle, ComputeBufferRegistry, ComputeShaderHandle, ComputeShaderRegistry, GpuBufferId,
-    GpuDevice, RenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore,
+    GpuDevice, RenderTextureRegistry, RuntimeTextureRegistry, ShaderModuleStore, TextureStore,
 };
+use acacia_loader::AssetServer;
 use acacia_render::engine::{
     ComputePassContext, RenderGraphComputeBackend, RenderGraphComputeBridge, RenderGraphComputeInvocation,
     RenderResources,
 };
+use acacia_render::render_texture_asset::RenderTextureAsset;
+use acacia_render::{TextureResolveError, resolve_sampled, texture_asset_handle};
 
 struct GpuComputeBridgeBackend;
 
@@ -140,3 +147,112 @@ impl RenderGraphComputeBackend for GpuComputeBridgeBackend {
 pub fn install_render_graph_compute_bridge(world: &mut World) {
     world.insert_resource(RenderGraphComputeBridge::new(Arc::new(GpuComputeBridgeBackend)));
 }
+
+/// Schedule [`resolve_compute_texture_bindings_system`] before `ComputeDispatch`
+/// in `Phase::PreRender`.
+pub fn install_compute_texture_resolve_system(app: &mut App) {
+    app.schedule.add_exclusive_system_to_set(
+        Phase::PreRender,
+        "ComputeTextureResolve",
+        resolve_compute_texture_bindings_system,
+    );
+    app.schedule
+        .configure_set_order(Phase::PreRender, "ComputeTextureResolve", "ComputeDispatch");
+}
+
+/// Resolve bound texture asset and render-texture asset references on compute
+/// shaders into GPU textures before dispatches run.
+///
+/// Runtime and render texture bindings need no resolution and never enter the
+/// pending list, so frames without pending asset bindings return after one
+/// read-only check without marking any resource changed or allocating.
+pub fn resolve_compute_texture_bindings_system(world: &mut World) {
+    let needs_resolve = world
+        .get_resource::<ComputeShaderRegistry>()
+        .is_some_and(|shaders| shaders.has_pending_asset_textures());
+    if !needs_resolve {
+        return;
+    }
+
+    let pending = world
+        .get_resource::<ComputeShaderRegistry>()
+        .map(|shaders| shaders.collect_pending_asset_textures())
+        .unwrap_or_default();
+
+    for (handle, name, texture) in pending {
+        let resolved = resolve_sampled(world, texture, TextureColorSpace::Linear);
+        match resolved {
+            Ok(gpu_texture) => {
+                let (owns_texture, keepalive) = match texture_ref_parts(texture) {
+                    TextureRefParts::Asset(id) => (
+                        true,
+                        world
+                            .get_resource::<AssetServer>()
+                            .and_then(|server| texture_asset_handle(&server, id).ok())
+                            .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
+                    ),
+                    TextureRefParts::RenderAsset(id) => (
+                        false,
+                        world
+                            .get_resource::<AssetServer>()
+                            .and_then(|server| server.get_handle::<RenderTextureAsset>(id))
+                            .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
+                    ),
+                    _ => (false, None),
+                };
+                let applied = world
+                    .get_resource_mut::<ComputeShaderRegistry>()
+                    .is_some_and(|mut shaders| {
+                        shaders.set_resolved_asset_texture(handle, &name, texture, gpu_texture, owns_texture, keepalive)
+                    });
+                if !applied
+                    && owns_texture
+                    && let Some(mut textures) = world.get_resource_mut::<TextureStore>()
+                {
+                    let _ = textures.destroy(gpu_texture);
+                }
+            }
+            Err(error) => {
+                let still_loading = matches!(
+                    error,
+                    TextureResolveError::AssetNotLoaded {
+                        state: AssetState::NotLoaded | AssetState::Loading,
+                        ..
+                    }
+                );
+                let keepalive = if still_loading {
+                    asset_keepalive(world, texture)
+                } else {
+                    None
+                };
+                if let Some(mut shaders) = world.get_resource_mut::<ComputeShaderRegistry>() {
+                    shaders.set_asset_texture_error(
+                        handle,
+                        &name,
+                        texture,
+                        error.to_string(),
+                        !still_loading,
+                        keepalive,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn asset_keepalive(world: &World, texture: acacia_core::TextureRef) -> Option<Arc<dyn Any + Send + Sync>> {
+    let server = world.get_resource::<AssetServer>()?;
+    match texture_ref_parts(texture) {
+        TextureRefParts::Asset(id) => server
+            .get_handle::<acacia_image::Texture>(id)
+            .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
+        TextureRefParts::RenderAsset(id) => server
+            .get_handle::<RenderTextureAsset>(id)
+            .map(|h| Arc::new(h) as Arc<dyn Any + Send + Sync>),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/compute_bridge.rs"]
+mod tests;

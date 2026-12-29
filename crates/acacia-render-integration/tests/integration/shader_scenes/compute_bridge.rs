@@ -136,7 +136,10 @@ fn a_storage_texture_no_write_names_takes_the_script_render_texture() {
         .ensure_gpu_target(image, &gpu, &mut textures)
         .unwrap()
         .color_texture;
-    assert!(shaders.set_storage_texture_binding(shader, "image", image.value()));
+    assert_eq!(
+        shaders.set_storage_texture_binding(shader, "image", image, TextureFormat::R32Float, 1),
+        Ok(())
+    );
     let world = bridge_world(modules, shaders, images);
     let mask = storage_texture(&gpu, &mut textures);
 
@@ -144,4 +147,191 @@ fn a_storage_texture_no_write_names_takes_the_script_render_texture() {
 
     assert_eq!(texels(&gpu, &textures, color), written(0.5));
     assert_eq!(texels(&gpu, &textures, mask), written(100.0));
+}
+
+#[test]
+fn bound_texture_asset_shows_its_pixels_to_the_kernel_uploads_once_and_releases_with_shader() {
+    use acacia_app::App;
+    use acacia_core::AssetId;
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_gpu::{ComputeDispatchQueue, ComputeDispatchSize, GpuComputePlugin, GpuPlugin, PendingDispatch};
+    use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, ImageLoader, Texture};
+    use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+    use acacia_loader::{AssetServer, TomlCatalog};
+    use acacia_runtime::compute_bridge::install_compute_texture_resolve_system;
+
+    const ASSET_TO_STORAGE: &str = "
+@group(0) @binding(0) var src: texture_2d<f32>;
+@group(0) @binding(1) var dst: texture_storage_2d<r32float, write>;
+
+@compute @workgroup_size(4, 4, 1)
+fn main(@builtin(global_invocation_id) id: vec3<u32>) {
+    let px = textureLoad(src, vec2<i32>(id.xy), 0);
+    textureStore(dst, vec2<i32>(id.xy), vec4<f32>(px.r * 255.0, 0.0, 0.0, 1.0));
+}
+";
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+    install_compute_texture_resolve_system(&mut app);
+
+    let id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(ImageLoader);
+    let toml = format!(
+        "schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+         [[entries]]\nasset_id = \"{id}\"\ntype_name = \"{}\"\n\
+         content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
+         keys = [\"project://assets/{id}.atex\"]\n",
+        <Texture as acacia_core::Asset>::TYPE_NAME
+    );
+    server.add_catalog(TomlCatalog::from_toml(&toml).unwrap());
+    app.add_resource(server);
+
+    let shader = app
+        .world
+        .resource_scope::<ComputeShaderRegistry, _>(|world, mut shaders| {
+            let mut modules = world.resource_mut::<ShaderModuleStore>();
+            shaders
+                .load_package(compute_package(&gpu, ASSET_TO_STORAGE), &gpu, &mut modules)
+                .unwrap()
+        })
+        .unwrap();
+    let output = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(SIDE, SIDE, TextureFormat::R32Float)
+        .unwrap();
+    let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(id));
+    {
+        let mut shaders = app.world.resource_mut::<ComputeShaderRegistry>();
+        assert_eq!(shaders.set_texture_binding(shader, "src", asset_ref), Ok(()));
+        assert_eq!(
+            shaders.set_storage_texture_binding(shader, "dst", output, TextureFormat::R32Float, 1),
+            Ok(())
+        );
+    }
+
+    let make_atex = |step: u8| {
+        let mut data = Vec::with_capacity((SIDE * SIDE * 4) as usize);
+        for i in 0..SIDE * SIDE {
+            data.extend_from_slice(&[(i as u8).wrapping_mul(step), 0, 0, 255]);
+        }
+        let mut atex = Vec::new();
+        atex.extend_from_slice(ATEX_MAGIC);
+        atex.extend_from_slice(&ATEX_VERSION.to_le_bytes());
+        atex.extend_from_slice(&SIDE.to_le_bytes());
+        atex.extend_from_slice(&SIDE.to_le_bytes());
+        atex.extend_from_slice(&ImageFormat::Rgba8.stable_id().to_le_bytes());
+        atex.extend_from_slice(&1u32.to_le_bytes());
+        atex.extend_from_slice(&(data.len() as u32).to_le_bytes());
+        atex.extend_from_slice(&data);
+        atex
+    };
+
+    let second_id = AssetId::new();
+    {
+        let second_toml = format!(
+            "schema = {TOML_CATALOG_SCHEMA}\n[[groups]]\nid = 1\nfile = \"group.bin\"\ncompression = \"none\"\n\
+             [[entries]]\nasset_id = \"{second_id}\"\ntype_name = \"{}\"\n\
+             content_group = 1\noffset = 0\ncompressed_size = 0\nuncompressed_size = 0\n\
+             keys = [\"project://assets/{second_id}.atex\"]\n",
+            <Texture as acacia_core::Asset>::TYPE_NAME
+        );
+        app.world
+            .resource_mut::<AssetServer>()
+            .add_catalog(TomlCatalog::from_toml(&second_toml).unwrap());
+    }
+
+    let _loaded = app
+        .world
+        .resource_mut::<AssetServer>()
+        .load_from_bytes::<Texture>(id, &make_atex(10));
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: 0,
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
+    });
+    app.update();
+
+    let uploaded = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .get(shader)
+        .unwrap()
+        .texture_bindings
+        .get("src")
+        .unwrap()
+        .resolved
+        .expect("asset texture resolved");
+    let color =
+        acacia_gpu::engine::RenderTextureState::of(app.world.resource::<RenderTextureRegistry>().get(output).unwrap())
+            .color_texture
+            .unwrap();
+    let expected: Vec<f32> = (0..SIDE * SIDE).map(|i| (i * 10) as f32).collect();
+    let got = texels(&gpu, &app.world.resource::<TextureStore>(), color);
+    for (a, b) in got.iter().zip(&expected) {
+        assert!((a - b).abs() < 1e-2, "got {got:?}, expected {expected:?}");
+    }
+
+    app.update();
+    assert_eq!(
+        app.world
+            .resource::<ComputeShaderRegistry>()
+            .get(shader)
+            .unwrap()
+            .texture_bindings
+            .get("src")
+            .unwrap()
+            .resolved,
+        Some(uploaded),
+        "asset texture must upload once across frames"
+    );
+
+    let _loaded_second = app
+        .world
+        .resource_mut::<AssetServer>()
+        .load_from_bytes::<Texture>(second_id, &make_atex(5));
+    assert_eq!(
+        app.world.resource_mut::<ComputeShaderRegistry>().set_texture_binding(
+            shader,
+            "src",
+            texture_ref_from_parts(TextureRefParts::Asset(second_id))
+        ),
+        Ok(())
+    );
+    app.world.resource_mut::<ComputeDispatchQueue>().push(PendingDispatch {
+        shader_handle: shader,
+        kernel_index: 0,
+        size: ComputeDispatchSize::Groups([1, 1, 1]),
+    });
+    app.update();
+    let second_uploaded = app
+        .world
+        .resource::<ComputeShaderRegistry>()
+        .get(shader)
+        .unwrap()
+        .texture_bindings
+        .get("src")
+        .unwrap()
+        .resolved
+        .expect("replacement asset texture resolved");
+    assert_ne!(uploaded, second_uploaded);
+    assert!(app.world.resource::<TextureStore>().texture(uploaded).is_err());
+    let expected_second: Vec<f32> = (0..SIDE * SIDE).map(|i| (i * 5) as f32).collect();
+    let got_second = texels(&gpu, &app.world.resource::<TextureStore>(), color);
+    for (a, b) in got_second.iter().zip(&expected_second) {
+        assert!((a - b).abs() < 1e-2, "got {got_second:?}, expected {expected_second:?}");
+    }
+
+    app.world
+        .resource::<ComputeShaderRegistry>()
+        .dropped_handles()
+        .push(shader);
+    app.update();
+    assert!(app.world.resource::<TextureStore>().texture(second_uploaded).is_err());
 }

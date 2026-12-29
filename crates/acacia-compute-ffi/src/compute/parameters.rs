@@ -1,3 +1,4 @@
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_ffi_abi::utf8;
 use acacia_gpu::compute_shader::{ComputeParameterError, ComputeShaderEntry, ComputeShaderRegistry};
 use acacia_rhi::Handle;
@@ -180,11 +181,13 @@ pub unsafe extern "C" fn acacia_compute_shader_set_texture(
         match with_world_mut(|world| {
             let mut reg = world.resource_mut::<ComputeShaderRegistry>();
             let h: Handle<ComputeShaderEntry> = Handle::from_bits(handle).unwrap_or(Handle::PLACEHOLDER);
-            if reg.set_texture_binding(h, name, texture_handle) {
-                StatusCode::Ok
-            } else {
-                set_last_error("invalid shader handle or unsupported texture binding");
-                StatusCode::InvalidArgument
+            let texture = texture_ref_from_parts(TextureRefParts::Runtime(texture_handle));
+            match reg.set_texture_binding(h, name, texture) {
+                Ok(()) => StatusCode::Ok,
+                Err(error) => {
+                    set_last_error(&error.to_string());
+                    StatusCode::InvalidArgument
+                }
             }
         }) {
             Some(status) => status,

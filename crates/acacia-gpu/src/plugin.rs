@@ -261,25 +261,44 @@ type ComputeReleaseSystemParams<'w> = (
     ResMut<'w, ShaderModuleStore>,
     ResMut<'w, BindGroupStore>,
     ResMut<'w, BufferStore>,
+    ResMut<'w, TextureStore>,
     ResMut<'w, PipelineCache>,
 );
 
-/// Destroy the compute shaders and buffers whose owners dropped them since the
-/// last frame, after that frame's dispatches ran.
+/// Destroy the compute shaders, buffers and replaced asset textures whose
+/// owners dropped or replaced them since the last frame, after that frame's
+/// dispatches ran.
 #[cfg(feature = "compute")]
 fn destroy_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
-    let (mut shaders, mut compute_buffers, mut shader_modules, mut bind_groups, mut buffer_store, mut pipelines) =
-        params;
-    for handle in shaders.dropped_handles().take() {
+    let (
+        mut shaders,
+        mut compute_buffers,
+        mut shader_modules,
+        mut bind_groups,
+        mut buffer_store,
+        mut texture_store,
+        mut pipelines,
+    ) = params;
+    let dropped_shaders = shaders.dropped_handles().take();
+    let dropped_buffers = compute_buffers.dropped_handles().take();
+    let has_retired = shaders.has_retired_textures();
+    if dropped_shaders.is_empty() && dropped_buffers.is_empty() && !has_retired {
+        return;
+    }
+    for handle in dropped_shaders {
         shaders.destroy_with_gpu_resources(
             handle,
             &mut shader_modules,
             Some(&mut *bind_groups),
             Some(&mut *buffer_store),
+            Some(&mut *texture_store),
             Some(&mut *pipelines),
         );
     }
-    for handle in compute_buffers.dropped_handles().take() {
+    if has_retired {
+        shaders.drain_retired_textures(&mut texture_store);
+    }
+    for handle in dropped_buffers {
         compute_buffers.destroy_with_gpu_buffer(handle, &mut buffer_store);
     }
 }

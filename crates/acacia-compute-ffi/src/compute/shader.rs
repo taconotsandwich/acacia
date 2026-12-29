@@ -23,6 +23,7 @@ fn take_compute_gpu_resources(world: &mut World, include_pipeline_cache: bool) -
             .with_shader_modules(true)
             .with_bind_groups(include_pipeline_cache)
             .with_buffers(include_pipeline_cache)
+            .with_textures(include_pipeline_cache)
             .with_pipelines(include_pipeline_cache),
     )
 }
@@ -112,6 +113,7 @@ fn destroy_compute_shader_in_world(world: &mut World, handle: u64) -> Result<(),
                 shader_modules,
                 gpu_resources.bind_groups.as_mut(),
                 gpu_resources.buffers.as_mut(),
+                gpu_resources.textures.as_mut(),
                 gpu_resources.pipelines.as_mut(),
             )
         } else {

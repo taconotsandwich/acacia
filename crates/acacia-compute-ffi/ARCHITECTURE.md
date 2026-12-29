@@ -50,9 +50,9 @@ Package: `acacia-compute`. Zone: runtime.
 ## Dependencies
 
 - `acacia-gpu` and `acacia-shader` (`compute`; `instantiate` builds the
-  package with `acacia_shader::engine::shader_compute_package`), `acacia-rhi`,
-  `acacia-rendering-ffi`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-ecs`. Dependents: `acacia-runtime`.
+  package with `acacia_shader::engine::shader_compute_package`), `acacia-core`,
+  `acacia-rhi`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-ecs`. Dependents: `acacia-runtime`.
 
 ## Testing
 
