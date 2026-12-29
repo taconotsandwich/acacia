@@ -4,7 +4,7 @@ use acacia_core::Aabb3D;
 use acacia_ecs::{FrameExecution, Phase};
 use acacia_loader::Handle;
 use acacia_mesh::MeshVertexAttributes;
-use acacia_render3d::{Camera3D, MeshFilter, SkinnedMeshRenderer, VisibilityBitset3D};
+use acacia_render3d::{Camera3D, SkinnedMeshRenderer, VisibilityBitset3D};
 
 pub(super) fn loaded<T: acacia_core::Asset + acacia_core::Resource>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());

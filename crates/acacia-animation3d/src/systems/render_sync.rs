@@ -214,24 +214,26 @@ pub fn sync_morph_targets_to_render(
             continue;
         }
 
-        if acacia_render3d::engine::mesh_filter_runtime_handle(mesh_filter).is_none()
-            && acacia_render3d::engine::mesh_filter_handle(mesh_filter).get().is_none()
+        if acacia_render3d::engine::mesh_filter_runtime_handle(&mesh_filter).is_none()
+            && acacia_render3d::engine::mesh_filter_handle(&mesh_filter)
+                .get()
+                .is_none()
         {
-            let mesh_id = acacia_render3d::engine::mesh_filter_handle(mesh_filter).id();
+            let mesh_id = acacia_render3d::engine::mesh_filter_handle(&mesh_filter).id();
             match server.get_handle::<Mesh>(mesh_id) {
                 Some(handle) => {
-                    acacia_render3d::engine::mesh_filter_set_handle(mesh_filter, handle);
+                    acacia_render3d::engine::mesh_filter_set_handle(&mut mesh_filter, handle);
                 }
                 _ => {
-                    if acacia_render3d::engine::mesh_filter_handle(mesh_filter).state() == AssetState::NotLoaded
+                    if acacia_render3d::engine::mesh_filter_handle(&mesh_filter).state() == AssetState::NotLoaded
                         && server.has_catalog_entry(mesh_id)
                     {
-                        acacia_render3d::engine::mesh_filter_set_handle(mesh_filter, server.load::<Mesh>(mesh_id));
+                        acacia_render3d::engine::mesh_filter_set_handle(&mut mesh_filter, server.load::<Mesh>(mesh_id));
                     }
                 }
             }
         }
-        let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(mesh_filter).get() else {
+        let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(&mesh_filter).get() else {
             continue;
         };
         let (Some(gpu), Some(buffers), Some(uploads), Some(overrides), Some(deformed)) = (
