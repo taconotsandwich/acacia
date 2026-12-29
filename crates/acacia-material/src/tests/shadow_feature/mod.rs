@@ -224,6 +224,18 @@ fn changed_shadow_options_replace_the_renderers_settings() {
         "the quality fills what the renderer leaves unset"
     );
 
+    world.insert_resource(shadow_options(|shadows| {
+        shadows.set_filter(Some(ShadowFilter::Hard));
+    }));
+    apply_shadow_options(&mut world);
+    assert_eq!(world.resource::<ShadowConfig>().filter, ShadowFilter::Hard);
+
+    world.insert_resource(shadow_options(|shadows| {
+        shadows.set_filter(Some(ShadowFilter::Pcf));
+    }));
+    apply_shadow_options(&mut world);
+    assert_eq!(world.resource::<ShadowConfig>().filter, ShadowFilter::Pcf);
+
     world.insert_resource(Shadows::default());
     apply_shadow_options(&mut world);
     assert_eq!(*world.resource::<ShadowConfig>(), renderer);

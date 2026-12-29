@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 use crate::engine;
 use crate::error::Light3DError;
 
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ReflectionProbeMode {
     #[default]

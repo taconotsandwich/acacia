@@ -93,7 +93,7 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
         glam::Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());
     let mode = match renderer.global_illumination() {
         GlobalIllumination::Lightmap => "Lightmap",
-        GlobalIllumination::ProbeVolumes => "Probe volumes",
+        _ => "Probe volumes",
     };
     match acacia_lightbake::lightmap_density(
         &mesh,
@@ -158,3 +158,7 @@ pub(crate) fn set_lighting_guide_view(view: &mut dyn WorldView, profile: Lightin
     world.insert_resource(next);
     true
 }
+
+#[cfg(test)]
+#[path = "tests/lighting.rs"]
+mod tests;

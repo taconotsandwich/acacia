@@ -69,6 +69,7 @@ pub enum ShadowQuality {
 }
 
 /// Filtering used by directional and local shadow maps.
+#[non_exhaustive]
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
 #[repr(u32)]
 pub enum ShadowFilter {

@@ -19,6 +19,7 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
     FfiProbeVolume {
         mode: match volume.mode() {
             ProbeVolumeMode::Baked => FfiProbeVolumeMode::BAKED,
+            _ => unreachable!("unsupported probe volume mode"),
         },
         size_x: size.x,
         size_y: size.y,

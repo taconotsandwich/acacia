@@ -83,6 +83,7 @@ pub trait EnvironmentPassBuilder: Send + Sync + 'static {
 
 /// When a pipeline that draws a sky captures the environment its scene is
 /// lit by again.
+#[non_exhaustive]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[repr(u32)]
 pub enum SkyEnvironmentUpdate {

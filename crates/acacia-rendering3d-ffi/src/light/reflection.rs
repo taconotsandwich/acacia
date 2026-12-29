@@ -56,8 +56,8 @@ fn encode(probe: &ReflectionProbe) -> FfiReflectionProbe {
     let size = probe.size();
     FfiReflectionProbe {
         mode: match probe.mode() {
-            ReflectionProbeMode::Baked => FfiReflectionProbeMode::BAKED,
             ReflectionProbeMode::Realtime => FfiReflectionProbeMode::REALTIME,
+            _ => FfiReflectionProbeMode::BAKED,
         },
         update: match probe.update() {
             ReflectionProbeUpdate::OnLoad => FfiReflectionProbeUpdate::ON_LOAD,
