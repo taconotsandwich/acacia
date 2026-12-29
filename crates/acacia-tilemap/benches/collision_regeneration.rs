@@ -1,3 +1,6 @@
+//! CPU instructions of tilemap collider generation, for square cells and for
+//! hexagonal ones in maps of the same size and content.
+
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::Rect;
 use acacia_core::RectInt;
@@ -6,15 +9,15 @@ use std::sync::OnceLock;
 
 use acacia_benchmark_support::criterion_parameterized_cases_with_setup;
 use acacia_core::{AssetId, BodyType, Entity};
-use acacia_ecs::World;
 use acacia_ecs::hierarchy::{Children, Parent};
 use acacia_ecs::transform2d::Transform2D;
+use acacia_ecs::{Active, World};
 use acacia_loader::Handle;
 use acacia_physics2d::{Collider2D, Rigidbody2D};
 use acacia_render2d::TextureAtlas;
 use acacia_tilemap::{
     TileCell2D, TileCollision2D, TileData2D, TileDef2D, Tilemap2D, TilemapColliderChild, TilemapColliderState,
-    Tileset2D, generate_tilemap_2d_colliders_system,
+    TilemapProjection, Tileset2D, generate_tilemap_2d_colliders_system,
 };
 use criterion::{BatchSize, BenchmarkGroup, Criterion, Throughput, criterion_main};
 use glam::{IVec2, UVec2, Vec2};
@@ -24,6 +27,9 @@ static SAMPLE_SEED: OnceLock<u64> = OnceLock::new();
 fn sample_seed() -> u64 {
     *SAMPLE_SEED.get().expect("benchmark sample seed is initialized")
 }
+
+const SQUARE: TilemapProjection = TilemapProjection::Orthogonal;
+const HEX: TilemapProjection = TilemapProjection::Hexagonal;
 
 struct Fixture {
     world: World,
@@ -60,7 +66,7 @@ fn loaded_tileset() -> Handle<Tileset2D> {
     handle
 }
 
-fn fixture(side: u32) -> Fixture {
+fn fixture(side: u32, projection: TilemapProjection) -> Fixture {
     let mut world = World::new();
     world.register_component::<Tilemap2D>("Tilemap2D");
     world.register_component::<Rigidbody2D>("Rigidbody2D");
@@ -78,7 +84,7 @@ fn fixture(side: u32) -> Fixture {
     for tile in initial.iter_mut().skip(sample_offset % 251).step_by(251) {
         *tile = TileCell2D::new(1);
     }
-    let tilemap = Tilemap2D::with_tiles(
+    let mut tilemap = Tilemap2D::with_tiles(
         loaded_tileset(),
         Handle::new(AssetId::new()),
         bounds,
@@ -87,6 +93,9 @@ fn fixture(side: u32) -> Fixture {
         initial,
     )
     .expect("benchmark tile count matches its dimensions");
+    if projection == HEX {
+        tilemap = tilemap.with_projection(HEX).with_hex_side_length(8);
+    }
     let entity = world.spawn();
     world.add_component(entity, tilemap);
     world.add_component(entity, Rigidbody2D::default().with_body_type(BodyType::Static));
@@ -111,21 +120,47 @@ fn generated_revision(fixture: &Fixture) -> u64 {
         .tilemap_revision()
 }
 
+/// Hexagons do not merge as squares do: each solid cell of the map has a
+/// collider of its own.
+fn assert_hex_colliders(side: u32) {
+    let mut fixture = fixture(side, HEX);
+    generate_tilemap_2d_colliders_system(&mut fixture.world);
+    let mut colliders = 0;
+    fixture.world.query_each::<&TilemapColliderChild, Active, ()>(|child| {
+        colliders += usize::from(child.tilemap == fixture.tilemap);
+    });
+    let tilemap = fixture
+        .world
+        .get_component::<Tilemap2D>(fixture.tilemap)
+        .expect("fixture retains its tilemap");
+    let solid = tilemap
+        .tiles()
+        .iter()
+        .filter(|cell| **cell == TileCell2D::new(0))
+        .count();
+    assert_eq!(colliders, solid);
+}
+
 fn bench_initial_generation(c: &mut Criterion<acacia_benchmark_support::Instructions>) {
     let mut group = c.benchmark_group("tilemap_collider/initial_generation");
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            ("tilemap.collider.initial.32", 32_u32),
-            ("tilemap.collider.initial.128", 128_u32),
-            ("tilemap.collider.initial.512", 512_u32),
+            ("tilemap.collider.initial.32", (32_u32, SQUARE)),
+            ("tilemap.collider.initial.128", (128_u32, SQUARE)),
+            ("tilemap.collider.initial.512", (512_u32, SQUARE)),
+            ("tilemap.collider.initial.hex.32", (32_u32, HEX)),
+            ("tilemap.collider.initial.hex.128", (128_u32, HEX)),
         ],
-        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &(side, _)| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
-        |b, &side| {
+        |b, &(side, projection)| {
+            if projection == HEX {
+                assert_hex_colliders(side);
+            }
             b.iter_batched(
-                || fixture(side),
+                || fixture(side, projection),
                 |mut fixture| {
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     black_box(generated_revision(&fixture));
@@ -142,15 +177,16 @@ fn bench_unchanged_tick(c: &mut Criterion<acacia_benchmark_support::Instructions
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            ("tilemap.collider.unchanged.32", 32_u32),
-            ("tilemap.collider.unchanged.128", 128_u32),
-            ("tilemap.collider.unchanged.512", 512_u32),
+            ("tilemap.collider.unchanged.32", (32_u32, SQUARE)),
+            ("tilemap.collider.unchanged.128", (128_u32, SQUARE)),
+            ("tilemap.collider.unchanged.512", (512_u32, SQUARE)),
+            ("tilemap.collider.unchanged.hex.128", (128_u32, HEX)),
         ],
-        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &(side, _)| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
-        |b, &side| {
-            let mut fixture = fixture(side);
+        |b, &(side, projection)| {
+            let mut fixture = fixture(side, projection);
             generate_tilemap_2d_colliders_system(&mut fixture.world);
             b.iter(|| {
                 generate_tilemap_2d_colliders_system(&mut fixture.world);
@@ -166,17 +202,19 @@ fn bench_single_cell_edit(c: &mut Criterion<acacia_benchmark_support::Instructio
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            ("tilemap.collider.single-cell.32", 32_u32),
-            ("tilemap.collider.single-cell.128", 128_u32),
-            ("tilemap.collider.single-cell.512", 512_u32),
+            ("tilemap.collider.single-cell.32", (32_u32, SQUARE)),
+            ("tilemap.collider.single-cell.128", (128_u32, SQUARE)),
+            ("tilemap.collider.single-cell.512", (512_u32, SQUARE)),
+            ("tilemap.collider.single-cell.hex.32", (32_u32, HEX)),
+            ("tilemap.collider.single-cell.hex.128", (128_u32, HEX)),
         ],
-        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, _side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, _map| {
             case_group.throughput(Throughput::Elements(1));
         },
-        |b, &side| {
+        |b, &(side, projection)| {
             b.iter_batched(
                 || {
-                    let mut fixture = fixture(side);
+                    let mut fixture = fixture(side, projection);
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     fixture
                 },
@@ -203,17 +241,19 @@ fn bench_bulk_tile_data(c: &mut Criterion<acacia_benchmark_support::Instructions
     criterion_parameterized_cases_with_setup!(
         group,
         [
-            ("tilemap.collider.bulk-data.32", 32_u32),
-            ("tilemap.collider.bulk-data.128", 128_u32),
-            ("tilemap.collider.bulk-data.512", 512_u32),
+            ("tilemap.collider.bulk-data.32", (32_u32, SQUARE)),
+            ("tilemap.collider.bulk-data.128", (128_u32, SQUARE)),
+            ("tilemap.collider.bulk-data.512", (512_u32, SQUARE)),
+            ("tilemap.collider.bulk-data.hex.32", (32_u32, HEX)),
+            ("tilemap.collider.bulk-data.hex.128", (128_u32, HEX)),
         ],
-        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &side| {
+        |case_group: &mut BenchmarkGroup<'_, acacia_benchmark_support::Instructions>, &(side, _)| {
             case_group.throughput(Throughput::Elements(u64::from(side) * u64::from(side)));
         },
-        |b, &side| {
+        |b, &(side, projection)| {
             b.iter_batched(
                 || {
-                    let mut fixture = fixture(side);
+                    let mut fixture = fixture(side, projection);
                     generate_tilemap_2d_colliders_system(&mut fixture.world);
                     fixture
                 },

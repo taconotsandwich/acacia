@@ -35,9 +35,15 @@ tracing.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
 acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
+criterion.workspace = true
+
+[[bench]]
+name = "light2d_frame_prep"
+harness = false
 
 [lints]
 workspace = true

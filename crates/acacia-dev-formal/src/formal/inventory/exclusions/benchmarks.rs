@@ -12,6 +12,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-animation2d",
+        target: "sprite_animation",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-animation2d benchmark `sprite_animation` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-animation3d",
         target: "lod_crowd",
         target_kind: "bench",
@@ -264,6 +274,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-host example `control_shutdown` is excluded from libtest correctness evidence because the benchmark registry owns its editor control shutdown latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-light2d",
+        target: "light2d_frame_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-light2d benchmark `light2d_frame_prep` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-rendering3d-editor",
         target: "play_tick",
         target_kind: "bench",
@@ -321,6 +341,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-loader benchmark `eviction_allocations` is a manual allocation experiment excluded from release correctness evidence; its JSON measurements and workload sanity assertions have no qualifying libtest identity ledger, while the eviction_contract integration tests supply the LRU correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-navigation2d",
+        target: "navigation2d_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-navigation2d benchmark `navigation2d_hot_paths` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-navigation3d",
@@ -445,6 +475,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: concat!(
             "acacia-render-integration benchmark `frame_cpu` is excluded from correctness ",
             "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "light2d_pass_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `light2d_pass_costs` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

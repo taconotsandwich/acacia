@@ -128,6 +128,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
   checked setter. `tests/integration/`: `plugin`
   (registration, round trips, GPU bootstrap) and `shader_compile`
   (`shader-authoring`).
+- Bench: `light2d_frame_prep` (`light2d-frame-prep` in `benchmarks.toml`)
+  counts the shadow frame. `light2d_pass_costs` in
+  `acacia-render-integration` times the passes.
 - Steps: `breadth.acacia-light2d` (GPU adapter),
   `breadth.acacia-light2d.shader`, `gpu.light2d-plugin`,
   `gpu.light-draw-resources`.

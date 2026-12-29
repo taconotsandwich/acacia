@@ -116,6 +116,9 @@ Package: `acacia-navigation2d`. Zone: runtime.
   descriptors, query and world. `tests/integration/` runs apps for
   avoidance, scene bakes, debug draw, plugin registration and runtime
   bakes, and with `physics-2d` for collider obstacles.
+- Bench: `navigation2d_hot_paths` (`navigation2d-hot-paths` in
+  `benchmarks.toml`) counts bakes, moved obstacles, path queries and the
+  frames of agents.
 - Steps: `breadth.acacia-navigation2d` with `physics-2d`.
 
 ## Entry points

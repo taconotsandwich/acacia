@@ -129,7 +129,8 @@ Package: `acacia-tilemap`. Zone: runtime.
   `tests/integration/main.rs` gates `collision_invalidation`, `end_to_end`,
   `headless_asset_server`, `navigation` and `shader_parse` by feature. Benches:
   `collision_regeneration` (`physics-2d`, `tilemap-collision`) and `frame_prep`
-  (`render`, `tilemap-frame-prep`) in `benchmarks.toml`.
+  (`render`, `tilemap-frame-prep`) in `benchmarks.toml`, square cells beside
+  hexagonal ones.
 - Steps: `breadth.acacia-tilemap` (`navigation-2d`),
   `breadth.acacia-tilemap.authoring` (`physics-2d,authoring`), `tilemap.*` in
   `.config/just/verify/tilemap.just` (`isometric_cell_from_local_picks_the_containing_diamond`

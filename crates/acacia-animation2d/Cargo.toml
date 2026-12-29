@@ -114,5 +114,9 @@ required-features = ["render"]
 name = "skeletal_eval"
 harness = false
 
+[[bench]]
+name = "sprite_animation"
+harness = false
+
 [lints]
 workspace = true

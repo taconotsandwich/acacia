@@ -49,6 +49,13 @@ use glam::{IVec2, Quat, UVec2, Vec2, Vec3};
 ))]
 #[path = "render_pass_scenes/deform.rs"]
 pub(crate) mod deform;
+#[cfg(feature = "acacia-lighting2d")]
+#[allow(
+    dead_code,
+    reason = "only the 2D light benchmark and the scenes' own test draw 2D lights"
+)]
+#[path = "render_pass_scenes/lights2d.rs"]
+pub(crate) mod lights2d;
 #[path = "render_pass_scenes/overrides.rs"]
 pub(crate) mod overrides;
 
@@ -61,7 +68,7 @@ pub(crate) const SCATTER_DISTANCE: f32 = 0.0025;
 pub(crate) const FACE: Vec3 = Vec3::new(-16.0, 0.0, 10.5);
 
 /// The library the scenes draw with, compiled once per process.
-const REGISTRIES: [CrateRegistry; 10] = [
+const REGISTRIES: &[CrateRegistry] = &[
     ("acacia-material", acacia_material::shader_registry::SHADER_VARIANT_SETS),
     ("acacia-light3d", acacia_light3d::shader_registry::VARIANT_SETS),
     ("acacia-render3d", acacia_render3d::shader_registry::VARIANT_SETS),
@@ -75,6 +82,8 @@ const REGISTRIES: [CrateRegistry; 10] = [
     ),
     ("acacia-tilemap", acacia_tilemap::TILEMAP_SHADER_VARIANTS),
     ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
+    #[cfg(feature = "acacia-lighting2d")]
+    ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
 ];
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
@@ -91,7 +100,7 @@ fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
             );
             Arc::new(ShaderLibrary::decode(&std::fs::read(directory.join("shaders.acsl")).unwrap()).unwrap())
         } else {
-            Arc::new(build_shader_library(&REGISTRIES, &[backend(gpu)]).unwrap())
+            Arc::new(build_shader_library(REGISTRIES, &[backend(gpu)]).unwrap())
         }
     }))
 }
@@ -113,7 +122,7 @@ fn backend(gpu: &GpuDevice) -> ShaderBackend {
 pub(crate) fn prepare(destination: &std::path::Path) {
     assert!(std::env::var_os("ACACIA_BENCH_RUN").is_none());
     let gpu = GpuDevice::new(None).expect("prepare render-pass backend");
-    let library = build_shader_library(&REGISTRIES, &[backend(&gpu)]).unwrap();
+    let library = build_shader_library(REGISTRIES, &[backend(&gpu)]).unwrap();
     std::fs::create_dir_all(destination).unwrap();
     std::fs::write(destination.join("shaders.acsl"), library.encode().unwrap()).unwrap();
     std::fs::write(destination.join("backend"), backend(&gpu).name()).unwrap();
@@ -155,6 +164,12 @@ pub(crate) fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTr
 /// A mixed 2D and 3D app drawing to `target` at one sample per pixel, with a
 /// Camera3D, which it returns, and no lights or meshes.
 fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+    base_app_with(gpu, target, |_| {})
+}
+
+/// [`base_app`] with the plugins `extend` adds, before the 2D renderer that
+/// builds its passes from what it finds.
+fn base_app_with(gpu: &GpuDevice, target: FrameTargetDescriptor, extend: impl FnOnce(&mut App)) -> (App, Entity) {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.add_resource(ShaderVariantCache::new(shaders(gpu)));
@@ -174,6 +189,7 @@ fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     app.add_resource(ScreenSize::new(WIDTH, HEIGHT));
     app.add_resource(PixelsPerUnit(1.0));
     app.add_plugin(SpritePlugin);
+    extend(&mut app);
     app.add_plugin(RenderPlugin2D);
     app.add_plugin(TilemapRenderPlugin2D);
     // A temporal resolve would add a pass no case times.
@@ -847,8 +863,13 @@ const SPRITE_ATLAS: u32 = 64;
 /// `count` sprites across `atlases` atlases, a quarter inside the 1080p view
 /// and the rest outside, half with `YSort`, seen by a 2D camera at the origin.
 pub(crate) fn sprite_scene(gpu: &GpuDevice, count: u32, atlases: u32) -> App {
+    sprite_scene_with(gpu, count, atlases, |_| {})
+}
+
+/// [`sprite_scene`] in an app with the plugins `extend` adds.
+fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, extend: impl FnOnce(&mut App)) -> App {
     let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT).with_usage(TextureUsages::COPY_SRC);
-    let (mut app, camera3d) = base_app(gpu, target);
+    let (mut app, camera3d) = base_app_with(gpu, target, extend);
     assert!(app.world.despawn(camera3d));
 
     let camera = app.world.spawn();

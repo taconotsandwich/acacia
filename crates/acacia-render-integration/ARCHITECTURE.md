@@ -23,6 +23,7 @@ and shader scene integration suites.
 - Measure whole frames of an offscreen player (`game_frame`). A player needs a
   baked shader library, and the `*-shader-aot` crates that bake one are out of
   `acacia-runtime`'s package reach.
+- Measure what 2D lights and their shadows cost the GPU (`light2d_pass_costs`).
 
 ## Layout
 
@@ -53,6 +54,12 @@ and shader scene integration suites.
   project compute shader in a graph pass through `acacia-runtime`'s compute
   bridge, which binds the pass's texture writes by name.
 - `tests/integration/shader_selection.rs`: validates WGSL shader selection.
+- `benches/light2d_pass_costs.rs`, `benches/render_pass_scenes/lights2d.rs`:
+  `light2d-pass-costs`, the same sprites without and with 2D lights and
+  shadows. The scene compares its picture with the unlit one before a case
+  reports a time.
+- `benches/gpu_timing.rs`: the device of both pass benchmarks and how they time
+  a pass.
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`, and
   `benches/render_pass_scenes/deform.rs`: `render-pass-costs` Criterion
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
@@ -88,9 +95,10 @@ and shader scene integration suites.
   `hdr_readback`, `lighting`, `uniform_sky`) remain owned by `acacia-shader-test-support` and
   are included via `#[path]` in `tests/integration/main.rs`.
 - `[lib]` sets `doctest = false` while keeping library unit tests active.
-- `tests/integration/shader_scenes/render_pass_scenes.rs` and
-  `benches/render_pass_costs.rs` share the single scene harness at
-  `benches/render_pass_scenes.rs` (including `particle_scene`).
+- `tests/integration/shader_scenes/render_pass_scenes.rs`,
+  `benches/render_pass_costs.rs` and `benches/light2d_pass_costs.rs` share the
+  single scene harness at `benches/render_pass_scenes.rs` (including
+  `particle_scene`).
 - A benchmark of `frame_room` compares its picture with the same frame without
   what it times before it reports a time: a pass can be in the frame and draw
   nothing.
@@ -136,5 +144,5 @@ and shader scene integration suites.
   `benchmarks.toml`), `benches/post_effects.rs` (`post-effects`),
   `benches/lighting_costs.rs` (`lighting-costs`), `benches/frame_cpu.rs`
   (`render3d-frame-cpu`), `benches/asset_loading.rs` (`asset-loading`),
-  `benches/startup.rs` (`game-startup`) and `examples/game_frame.rs`
-  (`game-frame`).
+  `benches/startup.rs` (`game-startup`), `benches/light2d_pass_costs.rs`
+  (`light2d-pass-costs`) and `examples/game_frame.rs` (`game-frame`).

@@ -131,7 +131,8 @@ Package: `acacia-animation2d`. Zone: runtime.
   `graph`, `skeletal_animator`, `renderer`, `sockets_physics`, `inspection`);
   `tests/integration/main.rs` drives `collect_sprites`; `benches/skeletal_eval.rs`
   (`animation2d-skeletal` in `benchmarks.toml`) counts skeletal evaluation
-  instructions.
+  instructions, and `benches/sprite_animation.rs` (`sprite-animation`) counts
+  playing, paused and finished sprites plus sprite resolution.
 - Steps: `breadth.acacia-animation2d`, `animation.playback.*`,
   `animation.assets.*`, and `animation.inspection.*`.
 
