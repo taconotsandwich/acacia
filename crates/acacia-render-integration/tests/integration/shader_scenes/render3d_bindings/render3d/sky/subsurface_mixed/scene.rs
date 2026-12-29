@@ -11,7 +11,7 @@ use acacia_material::{
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
-use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{MaterialId, MeshRenderer};
 use acacia_shader::ShaderLibrary;
 use glam::{Quat, Vec3};
 

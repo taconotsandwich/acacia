@@ -8,7 +8,7 @@ use acacia_light3d::AtmosphereLight;
 use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
-use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshRenderer, ProjectionType};
 use acacia_shader::ShaderLibrary;
 use glam::Vec3;
 

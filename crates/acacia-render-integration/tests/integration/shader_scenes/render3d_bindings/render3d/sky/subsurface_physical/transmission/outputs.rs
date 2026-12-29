@@ -5,7 +5,7 @@ use acacia_gpu::GpuDevice;
 use acacia_light3d::shadow::ShadowState;
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D};
 use acacia_material::{MaterialStore, PbrMaterial, ShadingModel};
-use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{MaterialId, MeshRenderer};
 use glam::Vec3;
 
 use super::case::{self, Case, State};

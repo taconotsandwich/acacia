@@ -12,7 +12,7 @@ use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::{DirectionalLight3D, PointLight3D};
 use acacia_material::{Anisotropy, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, ShadingPath, Sheen};
 use acacia_mesh::primitives::cube_mesh;
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use super::super::NO_EXTRA;

@@ -10,7 +10,7 @@ use acacia_material::{AlphaMode, LitMaterial, MaterialStore, PbrMaterial, Styliz
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshRenderer};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Quat, Vec3};
 

@@ -15,7 +15,7 @@ use acacia_render::{
     AcaciaRenderPipelineAsset, AcaciaRenderer, CameraClearMode, RenderTargetConfig, RenderTargetSettings, RenderingPath,
 };
 use acacia_render3d::skybox::Skybox;
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_rendering_shader_aot::{compile_material_instance_descriptor, compile_material_shader_descriptor};
 use acacia_shader::{Shader, ShaderLibrary, ShaderLoader, ShaderVariantCache};
 use acacia_shader_aot::{ProjectShaderSource, SURFACE_SHADER_IMPORT, build_player_shader_library};

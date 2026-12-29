@@ -20,7 +20,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_render::RenderPassEvent;
 use acacia_render::feature::{AcaciaRenderFeature, PipelineSlot};
 use acacia_render::{CameraClearMode, CameraViewport, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_rhi::{
     BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingType, ColorTargetState, ColorWrites, MultisampleState,
     PrimitiveState, ShaderStages, TextureSampleType, TextureViewDimension,

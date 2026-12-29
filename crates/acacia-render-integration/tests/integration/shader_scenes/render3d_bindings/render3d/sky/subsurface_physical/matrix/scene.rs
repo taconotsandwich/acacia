@@ -13,7 +13,7 @@ use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, CurrentRenderCamera, FrameTarget, FrameTargetDescriptor, RenderTargetSettings,
     RenderingPath, ScreenSize,
 };
-use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
+use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshRenderer, ProjectionType};
 use glam::Vec3;
 
 use crate::shader_scenes::mixed_camera_jobs::{Extra, world_space_app};

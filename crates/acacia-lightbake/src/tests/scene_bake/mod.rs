@@ -8,7 +8,7 @@ use acacia_light3d::{
 };
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, PbrMaterial};
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshRenderer};
 use glam::{Affine3A, Quat, Vec2};
 
 use super::gather::{VolumeToBake, gather_lights, gather_scene};

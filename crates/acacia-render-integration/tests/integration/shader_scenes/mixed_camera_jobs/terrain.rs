@@ -14,7 +14,7 @@ use acacia_light3d::DirectionalLight3D;
 use acacia_material::{MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, FrameTargetKind};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantSet;
 use acacia_terrain::engine::terrain3d::{

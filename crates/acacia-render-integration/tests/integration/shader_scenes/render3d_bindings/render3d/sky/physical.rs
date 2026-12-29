@@ -14,7 +14,7 @@ use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTarget, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshRenderer};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::{Mat4, Quat, Vec2, Vec3};
 

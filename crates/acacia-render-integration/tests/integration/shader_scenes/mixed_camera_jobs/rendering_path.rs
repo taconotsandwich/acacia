@@ -14,7 +14,7 @@ use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsaoConfig, SsrConfig};
 use acacia_render::AcaciaRenderer;
 use acacia_render::config::{AcaciaRenderFeatureConfig, AcaciaRendererConfig, apply_authored_pipeline};
-use acacia_render3d::{Camera3D, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, MaterialId, MeshRenderer};
 use glam::{Quat, Vec3};
 
 use super::decals::decal_pixel;
