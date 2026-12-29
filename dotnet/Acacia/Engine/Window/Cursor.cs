@@ -11,20 +11,34 @@ namespace Acacia.Engine.Window;
 public static class Cursor
 {
     /// <summary>
-    /// Set a custom cursor image. Pass null texture to restore the OS default cursor.
+    /// Set a custom cursor image from a texture asset or runtime texture. Pass <see cref="TextureRef.Empty"/> to
+    /// restore the OS default cursor at once.
     /// </summary>
-    /// <param name="texture">Texture for the cursor image (max 256x256; recommended 32x32 or 64x64).</param>
+    /// <remarks>
+    /// The host reads a runtime texture's pixels when the next frame starts, before window cursors are weighed. Keep
+    /// a runtime texture alive until the next frame starts: disposing it before then falls back to the default cursor
+    /// with a warning. Edits made to the runtime texture before the next frame starts reach the cursor; edits made
+    /// after it has resolved do not.
+    /// </remarks>
+    /// <param name="texture">
+    /// Texture reference for the cursor image (RGBA8, max 256x256; recommended 32x32 or 64x64). Render textures hold
+    /// no CPU pixels and are refused.
+    /// </param>
     /// <param name="hotspot">Pixel offset within the texture that represents the click point.</param>
     /// <param name="mode">
     /// Auto lets the platform draw the cursor. ForceSoftware is unsupported, because the engine draws no cursor of its
     /// own.
     /// </param>
-    [NoRustTwin("A cursor picture is a runtime texture, which a Rust script can neither create nor hold.")]
-    public static void SetCursor(RuntimeTexture? texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
+    /// <exception cref="PlatformNotSupportedException">
+    /// <paramref name="mode"/> is <see cref="CursorMode.ForceSoftware"/>, the platform's pointer does not support
+    /// custom cursor images, or the game does not include the <c>acacia-rendering</c> package.
+    /// </exception>
+    public static unsafe void SetCursor(TextureRef texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));
+        FfiTextureRef ffi = texture.ToFfi();
         NativeErrors.ThrowIfFailed(
-            NativeMethods.acacia_cursor_set_custom(texture?.Handle ?? 0, hotspot.X, hotspot.Y, (byte)mode),
+            NativeMethods.acacia_cursor_set((nint)(&ffi), hotspot.X, hotspot.Y, (byte)mode),
             "Failed to set cursor image"
         );
     }

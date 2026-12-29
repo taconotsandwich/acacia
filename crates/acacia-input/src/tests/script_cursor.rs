@@ -1,4 +1,6 @@
-use acacia_input_core::cursor::{CursorState, WindowCursorImage};
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, TextureKind, TextureRef};
+use acacia_input_core::cursor::{CursorMode, CursorState, WindowCursorImage};
 
 use super::*;
 use crate::engine::InputState;
@@ -190,4 +192,116 @@ fn a_shape_the_pointer_cannot_take_is_refused() {
             }
         }
     }
+}
+
+#[test]
+fn check_set_cursor_refuses_non_finite_hotspot_software_mode_render_kinds_and_unsupported_pointer() {
+    let caps = every_pointer_capability();
+    let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(1 << 32));
+    let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+
+    for bad_hotspot in [
+        [f32::NAN, 0.0],
+        [0.0, f32::NAN],
+        [f32::INFINITY, 0.0],
+        [0.0, f32::NEG_INFINITY],
+    ] {
+        assert_eq!(
+            check_set_cursor(caps, true, asset, bad_hotspot, CursorMode::Auto),
+            Err(CursorError::NonFiniteHotspot),
+            "{bad_hotspot:?}"
+        );
+    }
+
+    assert_eq!(
+        check_set_cursor(caps, true, TextureRef::nil(), [0.0, 0.0], CursorMode::ForceSoftware),
+        Err(CursorError::SoftwareCursorUnsupported)
+    );
+    assert_eq!(
+        check_set_cursor(caps, true, asset, [0.0, 0.0], CursorMode::ForceSoftware),
+        Err(CursorError::SoftwareCursorUnsupported)
+    );
+
+    assert_eq!(
+        check_set_cursor(caps, true, render, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::NoCpuPixels(TextureKind::Render))
+    );
+    assert_eq!(
+        check_set_cursor(caps, true, render_asset, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::NoCpuPixels(TextureKind::RenderAsset))
+    );
+
+    let no_images = PointerCapabilities::default();
+    assert_eq!(
+        check_set_cursor(no_images, true, asset, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::CustomImagesUnsupported)
+    );
+    assert_eq!(
+        check_set_cursor(no_images, true, runtime, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::CustomImagesUnsupported)
+    );
+    assert!(
+        check_set_cursor(no_images, true, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).is_ok(),
+        "clearing back to the OS cursor needs no custom image capability"
+    );
+
+    assert_eq!(
+        check_set_cursor(caps, false, asset, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::RenderingUnavailable)
+    );
+    assert_eq!(
+        check_set_cursor(caps, false, runtime, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::RenderingUnavailable)
+    );
+    assert!(
+        check_set_cursor(caps, false, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).is_ok(),
+        "clearing back to the OS cursor needs no rendering package"
+    );
+
+    assert!(check_set_cursor(caps, true, asset, [4.0, 8.0], CursorMode::Auto).is_ok());
+    assert!(check_set_cursor(caps, true, runtime, [0.0, 0.0], CursorMode::Auto).is_ok());
+}
+
+#[test]
+fn apply_set_cursor_nil_clears_at_once_and_last_call_wins_with_shape() {
+    let caps = every_pointer_capability();
+    let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let mut input = Input::new();
+    let mut cursor = CursorState::new();
+
+    // Order 1: unresolved picture first, then shape -> shape withdraws pending picture.
+    let picture_req = check_set_cursor(caps, true, asset, [3.0, 5.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, picture_req);
+    assert_eq!(cursor.texture, asset);
+    assert!(cursor.is_picture_pending());
+
+    let shape_req = check_set_cursor_icon(caps, CursorIcon::Crosshair).unwrap();
+    apply_set_cursor_icon(&mut input, WINDOW, shape_req);
+    withdraw_cursor_picture(&mut cursor, WINDOW);
+    assert!(!cursor.is_picture_pending());
+    assert_eq!(cursor.texture, TextureRef::nil());
+    assert_eq!(
+        resolved(&mut input, &mut cursor),
+        vec![(WINDOW, CursorIcon::Crosshair, None)]
+    );
+
+    // Order 2: shape first, then picture -> picture stays pending for the host resolver,
+    // while nil clears the shape at once.
+    let picture_req = check_set_cursor(caps, true, asset, [1.0, 2.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, picture_req);
+    assert!(cursor.is_picture_pending());
+    assert_eq!(cursor.texture, asset);
+
+    let clear_req = check_set_cursor(caps, true, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, clear_req);
+    clear_cursor_request(&mut input, WINDOW);
+    assert!(!cursor.is_picture_pending());
+    assert_eq!(cursor.texture, TextureRef::nil());
+    assert_eq!(InputState::of(&input).script_cursor_request(WINDOW), None);
+    assert_eq!(
+        cursor.window_appearance(WINDOW).map(|state| (state.icon, state.dirty)),
+        Some((CursorIcon::Default, true))
+    );
 }

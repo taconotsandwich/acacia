@@ -1,11 +1,119 @@
-//! The cursor shape a script asks for, checked and then placed among the
-//! requests a window's cursor is resolved from, so the C ABI and the Rust
-//! script API take one path.
+//! The cursor shape and picture a script asks for, checked and then placed
+//! into `CursorState` and among the requests a window's cursor is resolved
+//! from, so the C ABI and the Rust script API take one path.
 
-use acacia_input_core::cursor::{CursorIcon, CursorRequest};
+use acacia_core::{TextureKind, TextureRef};
+use acacia_input_core::cursor::{CursorIcon, CursorMode, CursorRequest, CursorState};
 use acacia_input_core::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
 
 use crate::Input;
+
+/// Why setting a custom cursor picture was refused.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum CursorError {
+    #[error("cursor hotspot coordinates must be finite")]
+    NonFiniteHotspot,
+    #[error("the engine has no software cursor; use CursorMode::Auto")]
+    SoftwareCursorUnsupported,
+    #[error("a {0:?} texture holds no CPU pixels and cannot be a cursor")]
+    NoCpuPixels(TextureKind),
+    #[error("this window backend does not support custom cursor images")]
+    CustomImagesUnsupported,
+    #[error("custom cursor textures require the acacia-rendering package")]
+    RenderingUnavailable,
+    #[error("setting a cursor picture needs the {0} resource")]
+    MissingResource(&'static str),
+}
+
+/// A cursor picture request that [`check_set_cursor`] accepted.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct CheckedCursorPicture {
+    texture: TextureRef,
+    hotspot: [f32; 2],
+    mode: CursorMode,
+}
+
+impl CheckedCursorPicture {
+    pub fn texture(&self) -> TextureRef {
+        self.texture
+    }
+
+    pub fn hotspot(&self) -> [f32; 2] {
+        self.hotspot
+    }
+
+    pub fn mode(&self) -> CursorMode {
+        self.mode
+    }
+
+    /// Whether this request clears the custom cursor picture back to the OS cursor.
+    pub fn is_clear(&self) -> bool {
+        self.texture.is_nil()
+    }
+}
+
+/// Pure value checks for a custom cursor picture request: rejects non-finite
+/// hotspots, [`CursorMode::ForceSoftware`], and render texture kinds that hold
+/// no CPU pixels.
+pub fn check_set_cursor_values(texture: TextureRef, hotspot: [f32; 2], mode: CursorMode) -> Result<(), CursorError> {
+    if !hotspot[0].is_finite() || !hotspot[1].is_finite() {
+        return Err(CursorError::NonFiniteHotspot);
+    }
+    if mode == CursorMode::ForceSoftware {
+        return Err(CursorError::SoftwareCursorUnsupported);
+    }
+    if let Some(kind @ (TextureKind::Render | TextureKind::RenderAsset)) = texture.kind() {
+        return Err(CursorError::NoCpuPixels(kind));
+    }
+    Ok(())
+}
+
+/// Check a custom cursor picture request against its values, `capabilities`,
+/// and whether the host installed a cursor picture resolver (provided by
+/// `acacia-rendering`).
+///
+/// The nil reference restores the OS cursor, so a pointer that draws no
+/// pictures or a game without `acacia-rendering` still accepts it.
+pub fn check_set_cursor(
+    capabilities: PointerCapabilities,
+    resolver_installed: bool,
+    texture: TextureRef,
+    hotspot: [f32; 2],
+    mode: CursorMode,
+) -> Result<CheckedCursorPicture, CursorError> {
+    check_set_cursor_values(texture, hotspot, mode)?;
+    capabilities
+        .action(PointerOperation::CustomImage {
+            reset: texture.is_nil(),
+        })
+        .map_err(|_| CursorError::CustomImagesUnsupported)?;
+    if !texture.is_nil() && !resolver_installed {
+        return Err(CursorError::RenderingUnavailable);
+    }
+    Ok(CheckedCursorPicture { texture, hotspot, mode })
+}
+
+/// Write `checked` to `cursor`, resetting `window`'s appearance at once when
+/// `checked` is the nil reference. Callers also call [`clear_cursor_request`]
+/// on [`Input`] when `checked.is_clear()`.
+pub fn apply_set_cursor(cursor: &mut CursorState, window: u64, checked: CheckedCursorPicture) {
+    cursor.set_custom(
+        window,
+        checked.texture,
+        checked.hotspot[0],
+        checked.hotspot[1],
+        checked.mode,
+    );
+    if checked.is_clear() {
+        cursor.reset_window_appearance(window);
+    }
+}
+
+/// Clear the script's standing cursor request on `input` for `window`.
+pub fn clear_cursor_request(input: &mut Input, window: u64) {
+    input.state.set_script_cursor_request(window, None);
+}
 
 /// A cursor shape that [`check_set_cursor_icon`] accepted.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,13 +132,20 @@ pub fn check_set_cursor_icon(
 }
 
 /// Make `icon` what the script asks of `window`'s pointer, in place of the
-/// shape or picture it asked for before. The request stands until the script
-/// changes it, and is weighed with the window's others each time cursors
-/// resolve: an element of the UI that owns the pointer outranks it. The
-/// default shape is no request at all, which gives the pointer back.
+/// shape or picture it asked for before. Callers also call
+/// [`withdraw_cursor_picture`] on [`CursorState`] so any pending or active
+/// picture yields to the shape. The request stands until the script changes
+/// it, and is weighed with the window's others each time cursors resolve: an
+/// element of the UI that owns the pointer outranks it. The default shape is
+/// no request at all, which gives the pointer back.
 pub fn apply_set_cursor_icon(input: &mut Input, window: u64, icon: CheckedCursorIcon) {
     let request = (icon.0 != CursorIcon::Default).then_some(CursorRequest::Icon(icon.0));
     input.state.set_script_cursor_request(window, request);
+}
+
+/// Withdraw any pending or active custom picture for `window` on `cursor`.
+pub fn withdraw_cursor_picture(cursor: &mut CursorState, window: u64) {
+    cursor.withdraw_picture(window);
 }
 
 #[cfg(test)]

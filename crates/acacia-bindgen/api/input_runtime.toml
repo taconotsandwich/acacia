@@ -211,15 +211,15 @@ doc = "Set the active input scheme. Returns Ok on success."
 # --- Cursor ---
 
 [[functions]]
-name = "acacia_cursor_set_custom"
+name = "acacia_cursor_set"
 returns = "StatusCode"
 params = [
-    { name = "texture_handle", type = "u64" },
+    { name = "texture", type = "*const TextureRef" },
     { name = "hotspot_x", type = "f32" },
     { name = "hotspot_y", type = "f32" },
     { name = "mode", type = "u8" },
 ]
-doc = "Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor."
+doc = "Set a custom cursor texture from a TextureRef. Pass the empty reference to restore the default OS cursor."
 
 [[functions]]
 name = "acacia_cursor_set_icon"

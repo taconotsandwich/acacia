@@ -1,24 +1,81 @@
 use super::*;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, TextureRef};
 use acacia_ecs::World;
+use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+use acacia_scripting_core::types::FfiTextureRef;
+
+fn ffi_ref(parts: TextureRefParts) -> FfiTextureRef {
+    FfiTextureRef::from(texture_ref_from_parts(parts))
+}
+
+fn ffi_nil() -> FfiTextureRef {
+    FfiTextureRef::from(TextureRef::nil())
+}
 
 #[test]
 fn unsupported_custom_cursor_does_not_create_pending_state() {
     let mut world = World::new();
     world.insert_resource(PointerCapabilities::default());
+    let runtime = ffi_ref(TextureRefParts::Runtime(42));
+    let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+    let empty = ffi_nil();
     enter_world(&mut world, |scope| {
-        assert_eq!(acacia_cursor_set_custom(42, 0.0, 0.0, 0), StatusCode::Unsupported);
+        assert_eq!(acacia_cursor_set(Some(&runtime), 0.0, 0.0, 0), StatusCode::Unsupported);
+        assert_eq!(acacia_cursor_set(Some(&asset), 0.0, 0.0, 0), StatusCode::Unsupported);
         scope.with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
-        assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
+        assert_eq!(acacia_cursor_set(Some(&empty), 0.0, 0.0, 0), StatusCode::Ok);
     })
     .expect("no world is bound");
 }
 
 #[test]
 fn malformed_custom_cursor_requests_are_invalid() {
-    assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 2), StatusCode::InvalidArgument);
+    let empty = ffi_nil();
+    let bad_kind = FfiTextureRef {
+        kind: 99,
+        _pad: [0; 7],
+        handle: 0,
+        asset_id: [0; 16],
+    };
+    let dirty_empty = FfiTextureRef {
+        kind: 0,
+        _pad: [0; 7],
+        handle: 7,
+        asset_id: [0; 16],
+    };
+    let render = ffi_ref(TextureRefParts::Render(7));
+    let render_asset = ffi_ref(TextureRefParts::RenderAsset(AssetId::new()));
+
+    assert_eq!(acacia_cursor_set(None, 0.0, 0.0, 0), StatusCode::InvalidArgument);
     assert_eq!(
-        acacia_cursor_set_custom(0, f32::NAN, 0.0, 0),
+        acacia_cursor_set(Some(&bad_kind), 0.0, 0.0, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cursor_set(Some(&dirty_empty), 0.0, 0.0, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cursor_set(Some(&empty), 0.0, 0.0, 2),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cursor_set(Some(&empty), f32::NAN, 0.0, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cursor_set(Some(&empty), 0.0, f32::INFINITY, 0),
+        StatusCode::InvalidArgument
+    );
+    assert_eq!(
+        acacia_cursor_set(Some(&render), 0.0, 0.0, 0),
+        StatusCode::InvalidArgument
+    );
+    assert!(peek_last_error().contains("CPU pixels"), "{}", peek_last_error());
+    assert_eq!(
+        acacia_cursor_set(Some(&render_asset), 0.0, 0.0, 0),
         StatusCode::InvalidArgument
     );
 }
@@ -32,14 +89,21 @@ fn a_software_cursor_is_unsupported() {
         custom_images: true,
         ..PointerCapabilities::default()
     });
+    let empty = ffi_nil();
     enter_world(&mut world, |scope| {
         assert_eq!(
-            acacia_cursor_set_custom(0, 0.0, 0.0, FORCE_SOFTWARE),
+            acacia_cursor_set(Some(&empty), 0.0, 0.0, CursorMode::ForceSoftware as u8),
             StatusCode::Unsupported
         );
         scope.with_mut(|world| assert!(world.get_resource::<acacia_input::CursorState>().is_none()));
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn a_cursor_picture_without_a_world_is_an_internal_error() {
+    let empty = ffi_nil();
+    assert_eq!(acacia_cursor_set(Some(&empty), 0.0, 0.0, 0), StatusCode::InternalError);
 }
 
 /// A world whose pointer hides and draws shapes.
@@ -189,35 +253,43 @@ fn a_shape_is_named_by_its_number_for_the_managed_tests() {
 #[cfg(feature = "window")]
 mod window {
     use super::*;
-    use acacia_gpu::TextureFormat;
-    use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
-    use acacia_rhi::Handle;
-    use acacia_scripting_core::error_buffer::peek_last_error;
-    use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands, WindowCursorImage};
+    use acacia_input::cursor::PendingCursorPicture;
+    use acacia_window::{CursorIcon, PRIMARY_WINDOW_ID, WindowCommand, WindowCommands};
 
-    /// A world whose window draws pictures, holding one texture of the
-    /// given size and format with every byte numbered.
-    fn world_with_texture(width: u32, height: u32, format: TextureFormat) -> (World, Handle<RuntimeTextureEntry>) {
+    fn world_with_custom_images() -> World {
         let mut world = World::new();
         world.insert_resource(PointerCapabilities {
+            icons: true,
             custom_images: true,
             ..PointerCapabilities::default()
         });
-        let mut registry = RuntimeTextureRegistry::new();
-        let handle = registry
-            .create(width, height, format, &acacia_rhi::GraphicsLimits::default())
-            .expect("a texture with an area");
-        let texture = registry.get_mut(handle).expect("just created");
-        for (index, byte) in acacia_gpu::engine::RuntimeTextureState::of_mut(texture)
-            .cpu_buffer
-            .iter_mut()
-            .enumerate()
-        {
-            *byte = index as u8;
-        }
-        world.insert_resource(registry);
+        let mut cursor = acacia_input::CursorState::new();
+        cursor.enable_picture_resolver();
+        world.insert_resource(cursor);
         world.insert_resource(WindowCommands::default());
-        (world, handle)
+        world
+    }
+
+    #[test]
+    fn without_picture_resolver_custom_cursor_is_unsupported_while_empty_succeeds() {
+        let mut world = World::new();
+        world.insert_resource(PointerCapabilities {
+            icons: true,
+            custom_images: true,
+            ..PointerCapabilities::default()
+        });
+        world.insert_resource(acacia_input::CursorState::new());
+        let runtime = ffi_ref(TextureRefParts::Runtime(42));
+        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let empty = ffi_nil();
+
+        enter_world(&mut world, |_| {
+            assert_eq!(acacia_cursor_set(Some(&runtime), 0.0, 0.0, 0), StatusCode::Unsupported);
+            assert!(peek_last_error().contains("acacia-rendering"), "{}", peek_last_error());
+            assert_eq!(acacia_cursor_set(Some(&asset), 0.0, 0.0, 0), StatusCode::Unsupported);
+            assert_eq!(acacia_cursor_set(Some(&empty), 0.0, 0.0, 0), StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
 
     fn queued(world: &mut World) -> Vec<WindowCommand> {
@@ -229,106 +301,75 @@ mod window {
     }
 
     #[test]
-    fn a_texture_becomes_the_primary_windows_pointer() {
-        let (mut world, handle) = world_with_texture(4, 2, TextureFormat::Rgba8Unorm);
+    fn a_runtime_or_asset_texture_becomes_pending_on_cursor_state() {
+        let mut world = world_with_custom_images();
+        let runtime_parts = TextureRefParts::Runtime(42);
+        let runtime = ffi_ref(runtime_parts);
+        let asset_parts = TextureRefParts::Asset(AssetId::new());
+        let asset = ffi_ref(asset_parts);
+
         enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(handle.value(), 1.0, 9.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set(Some(&runtime), 1.0, 9.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
-        let pixels: Vec<u8> = (0..4 * 2 * 4).map(|index| index as u8).collect();
-        assert_eq!(
-            queued(&mut world),
-            vec![WindowCommand::SetCursorImage {
-                id: PRIMARY_WINDOW_ID,
-                image: WindowCursorImage::new(pixels.into(), 4, 2, [1, 1]).unwrap(),
-            }],
-            "the pixels as they are, with the hotspot kept on the picture"
-        );
+        assert!(queued(&mut world).is_empty(), "pixels resolve in the host step");
+        {
+            let cursor = world.resource::<acacia_input::CursorState>();
+            assert_eq!(cursor.texture, texture_ref_from_parts(runtime_parts));
+            assert_eq!(
+                cursor.pending_picture(),
+                Some(PendingCursorPicture {
+                    window: PRIMARY_WINDOW_ID.0,
+                    texture: texture_ref_from_parts(runtime_parts),
+                    hotspot: [1.0, 9.0],
+                })
+            );
+        }
+
+        enter_world(&mut world, |_| {
+            assert_eq!(acacia_cursor_set(Some(&asset), 3.0, 4.0, 0), StatusCode::Ok);
+        })
+        .expect("no world is bound");
         let cursor = world.resource::<acacia_input::CursorState>();
-        assert_eq!(cursor.texture_handle, handle.value());
+        assert_eq!(cursor.texture, texture_ref_from_parts(asset_parts));
+        assert_eq!(
+            cursor.pending_picture(),
+            Some(PendingCursorPicture {
+                window: PRIMARY_WINDOW_ID.0,
+                texture: texture_ref_from_parts(asset_parts),
+                hotspot: [3.0, 4.0],
+            })
+        );
     }
 
     #[test]
     fn no_texture_puts_the_platform_cursor_back() {
-        let (mut world, _) = world_with_texture(1, 1, TextureFormat::Rgba8Unorm);
+        let mut world = world_with_custom_images();
+        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let empty = ffi_nil();
         enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set_icon(CursorIcon::Pointer as u8), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set(Some(&asset), 2.0, 2.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set(Some(&empty), 0.0, 0.0, 0), StatusCode::Ok);
         })
         .expect("no world is bound");
-        assert_eq!(
-            queued(&mut world),
-            vec![WindowCommand::SetCursorIcon {
-                id: PRIMARY_WINDOW_ID,
-                icon: CursorIcon::Default,
-            }]
-        );
-    }
-
-    #[test]
-    fn zero_handle_resets_while_unregistered_nonzero_handle_is_invalid() {
-        let mut world = World::new();
-        world.insert_resource(PointerCapabilities {
-            custom_images: true,
-            ..PointerCapabilities::default()
-        });
-        world.insert_resource(WindowCommands::default());
-        enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(0, 0.0, 0.0, 0), StatusCode::Ok);
-            assert_eq!(acacia_cursor_set_custom(1, 0.0, 0.0, 0), StatusCode::InvalidArgument);
-        })
-        .expect("no world is bound");
-        assert_eq!(
-            queued(&mut world),
-            vec![WindowCommand::SetCursorIcon {
-                id: PRIMARY_WINDOW_ID,
-                icon: CursorIcon::Default,
-            }]
-        );
-    }
-
-    /// A texture the window could not show is refused where the script asked,
-    /// and leaves both the window and the cursor state as they were.
-    #[test]
-    fn a_texture_no_window_could_show_is_refused() {
-        for (width, height, format, why) in [
-            (2, 2, TextureFormat::R8Unorm, "RGBA8"),
-            (2, 2, TextureFormat::Rgba16Float, "RGBA8"),
-            (257, 1, TextureFormat::Rgba8Unorm, "256x256"),
-            (1, 257, TextureFormat::Rgba8UnormSrgb, "256x256"),
-        ] {
-            let (mut world, handle) = world_with_texture(width, height, format);
-            enter_world(&mut world, |scope| {
-                assert_eq!(
-                    acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0),
-                    StatusCode::InvalidArgument,
-                    "{width}x{height} {format:?}"
-                );
-                assert!(
-                    peek_last_error().contains(why),
-                    "{width}x{height} {format:?}: {}",
-                    peek_last_error()
-                );
-                scope.with_mut(|world| {
-                    assert!(world.get_resource::<acacia_input::CursorState>().is_none());
-                });
-            })
-            .expect("no world is bound");
-            assert!(queued(&mut world).is_empty(), "{width}x{height} {format:?}");
+        {
+            let cursor = world.resource::<acacia_input::CursorState>();
+            assert!(cursor.texture.is_nil());
+            assert!(!cursor.is_picture_pending());
         }
-    }
-
-    #[test]
-    fn a_handle_that_names_no_texture_is_refused() {
-        let (mut world, handle) = world_with_texture(1, 1, TextureFormat::Rgba8Unorm);
-        world.resource_mut::<RuntimeTextureRegistry>().destroy(handle);
-        enter_world(&mut world, |_| {
-            assert_eq!(
-                acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0),
-                StatusCode::InvalidArgument
-            );
-        })
-        .expect("no world is bound");
-        assert!(queued(&mut world).is_empty());
+        assert!(
+            acacia_input::engine::InputState::of(&world.resource::<acacia_input::Input>())
+                .script_cursor_request(PRIMARY_WINDOW_ID.0)
+                .is_none()
+        );
+        assert_eq!(
+            queued(&mut world),
+            vec![WindowCommand::SetCursorIcon {
+                id: PRIMARY_WINDOW_ID,
+                icon: CursorIcon::Default,
+            }]
+        );
     }
 
     /// A shape goes to the window through its cursor requests, not around
@@ -354,34 +395,26 @@ mod window {
         );
     }
 
-    /// A shape takes the place of the picture the script set before it.
+    /// A shape takes the place of the picture the script set before it,
+    /// withdrawing a pending picture before it resolves.
     #[test]
     fn a_shape_replaces_the_scripts_picture() {
-        let (mut world, handle) = world_with_texture(2, 2, TextureFormat::Rgba8Unorm);
-        world.resource_mut::<PointerCapabilities>().icons = true;
+        let mut world = world_with_custom_images();
+        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
         enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0), StatusCode::Ok);
+            assert_eq!(acacia_cursor_set(Some(&asset), 0.0, 0.0, 0), StatusCode::Ok);
             assert_eq!(acacia_cursor_set_icon(CursorIcon::Help as u8), StatusCode::Ok);
         })
         .expect("no world is bound");
+        {
+            let cursor = world.resource::<acacia_input::CursorState>();
+            assert!(cursor.texture.is_nil());
+            assert!(!cursor.is_picture_pending());
+        }
         let cursor = weighed(&mut world);
         let appearance = cursor
             .window_appearance(PRIMARY_WINDOW_ID.0)
             .expect("the primary window has a cursor");
         assert_eq!((appearance.icon, appearance.image.as_ref()), (CursorIcon::Help, None));
-    }
-
-    /// The largest picture a script may set is still a picture.
-    #[test]
-    fn a_srgb_texture_at_the_size_limit_is_shown() {
-        let (mut world, handle) = world_with_texture(256, 256, TextureFormat::Rgba8UnormSrgb);
-        enter_world(&mut world, |_| {
-            assert_eq!(acacia_cursor_set_custom(handle.value(), 0.0, 0.0, 0), StatusCode::Ok);
-        })
-        .expect("no world is bound");
-        assert!(matches!(
-            queued(&mut world).as_slice(),
-            [WindowCommand::SetCursorImage { image, .. }] if image.width == 256 && image.height == 256
-        ));
     }
 }

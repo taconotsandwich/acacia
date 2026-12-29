@@ -28,7 +28,7 @@ Package: `acacia-window`. Zone: runtime.
 | `commands` | `WindowCommand` and the `WindowCommands` queue, with per-window helpers such as `create_for` |
 | `input`, `src/input/pointer.rs` | `WindowInputFrame` per window: pointers, held keys and buttons, edges, wheel, text, clipboard results; `sync_window_input_feed`; `advance_window_input_frames`, which begins a frame for a host with no platform event loop |
 | `text`, `text_claims` | `WindowTextEvent` and `WindowComposition`; `TextInputClaims` between UI fields and the game, each claim asking for an `acacia-input-core` `TextInputPurpose` |
-| `cursor` | `CursorIcon`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
+| `cursor` | `CursorIcon`, `CursorMode`, `PointerCapabilities` checks, and the bridge from `acacia-input-core`'s `CursorState` to window commands |
 | `clipboard`, `src/clipboard/task.rs` | `WindowClipboardRequestId`, `WindowClipboardOutcome`, `WindowClipboardResult`; `task`: the `acacia_core::Task` a script's exchange ends, begun by `check_clipboard_window` and `apply_read_clipboard_text` or `apply_write_clipboard_text`, and by `read_window_clipboard_text` and `write_window_clipboard_text`, which run them on a `World` |
 | `accessibility` | `WindowAccessibility`: trees (including text runs, text selection, dialog modality and table cell slots and spans) producers publish, the updates and action requests a backend takes |
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
@@ -41,7 +41,7 @@ Package: `acacia-window`. Zone: runtime.
 | `injection` | `window_events`: injected input as window events (feature `input-injection`) |
 | `native_dialogs` | `PendingNativeDialog`, `ActiveNativeDialog`, `dialog_parent_handle` over `rfd`, and `serve_file_dialogs`, which shows `WindowFileDialogs` requests (feature `editor-native-dialogs`) |
 | `writes` | `WindowError`; `read_window_state` and `window_ids`; `check_window_command` and `check_create_window`, pure, with their infallible `apply_*` halves and the `*_values` checks they start with, which need no window; `write_window` and `create_window`, which run them on a `World` |
-| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `report_monitors`, `PendingOpenFiles`, `validate_window_descriptor_pointer`, `player` and `logical_sizes`; `script`: opt-in script API re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `CursorIcon`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode` |
+| `engine`, `script` | `engine`: what other engine crates need: the `writes` and clipboard task functions, `advance_window_input_frames`, `report_monitors`, `PendingOpenFiles`, `validate_window_descriptor_pointer`, `player` and `logical_sizes`; `script`: opt-in script API re-exporting `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `CursorIcon`, `CursorMode`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode` |
 
 ## Key types
 
@@ -147,4 +147,4 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 ## Entry points
 
 - No plugin: `acacia-winit`'s `WinitPlugin` inserts resources; `acacia-ui` adds `sync_window_input_feed` and `sync_input_cursor_commands`.
-- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`); `script` re-exports `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `acacia-input-core`'s `CursorIcon`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode`.
+- `claim_text_input` (`acacia-ui-input`, `acacia-input-ffi`); `keep_logical_sizes` and `native_dialogs::serve_file_dialogs` (`acacia-editor-app`, `acacia-launcher-app`); `script` re-exports `WindowDescriptor`, `WindowError`, `WindowId`, `WindowTheme`, `acacia-input-core`'s `CursorIcon` and `CursorMode`, `Monitors`, `MonitorInfo`, `MonitorsChangedEvent` and `VideoMode`.

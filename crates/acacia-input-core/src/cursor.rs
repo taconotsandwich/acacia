@@ -1,28 +1,18 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, TextureRef};
 use acacia_ecs::Resource;
 
 /// Cursor rendering mode.
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum CursorMode {
     /// Use hardware cursor (OS composites at monitor refresh rate).
+    #[default]
     Auto = 0,
     /// Render cursor as a screen-space sprite (engine draws it).
     ForceSoftware = 1,
-}
-
-impl CursorMode {
-    /// Convert from a raw `u8`, defaulting to [`CursorMode::Auto`] for unknown values.
-    pub fn from_u8(value: u8) -> Self {
-        match value {
-            0 => Self::Auto,
-            1 => Self::ForceSoftware,
-            _ => Self::Auto,
-        }
-    }
 }
 
 macro_rules! define_cursor_icons {
@@ -154,10 +144,18 @@ pub struct WindowCursorState {
     pub dirty: bool,
 }
 
+/// A custom cursor picture waiting to be resolved into a [`WindowCursorImage`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PendingCursorPicture {
+    pub window: u64,
+    pub texture: TextureRef,
+    pub hotspot: [f32; 2],
+}
+
 /// Tracks the resolved window cursor state. Owned by `acacia-input`, applied to windows.
 pub struct CursorState {
-    /// Runtime texture handle (0 = default OS cursor).
-    pub texture_handle: u64,
+    /// Custom cursor texture reference (`TextureRef::nil()` = default OS cursor).
+    pub texture: TextureRef,
     /// Hotspot offset in pixel coordinates from top-left.
     pub hotspot: (f32, f32),
     /// Rendering mode.
@@ -168,6 +166,12 @@ pub struct CursorState {
     pub dirty: bool,
     /// Whether the cursor should be visible.
     pub visible: bool,
+    /// The window the script's custom cursor picture targets.
+    picture_window: u64,
+    /// Whether `texture` still needs to be resolved into a cursor picture.
+    picture_pending: bool,
+    /// Whether the host installed the system that resolves script cursor pictures.
+    picture_resolver_installed: bool,
     /// Resolved per-window cursor icon/image state.
     windows: BTreeMap<u64, WindowCursorState>,
 }
@@ -175,30 +179,81 @@ pub struct CursorState {
 impl CursorState {
     pub fn new() -> Self {
         Self {
-            texture_handle: 0,
+            texture: TextureRef::nil(),
             hotspot: (0.0, 0.0),
             mode: CursorMode::Auto,
             lock_mode: CursorLockMode::None,
             dirty: false,
             visible: true,
+            picture_window: 0,
+            picture_pending: false,
+            picture_resolver_installed: false,
             windows: BTreeMap::new(),
         }
     }
 
-    /// Set a custom cursor texture with hotspot and rendering mode.
-    pub fn set_custom(&mut self, texture_handle: u64, hotspot_x: f32, hotspot_y: f32, mode: u8) {
-        self.texture_handle = texture_handle;
+    /// Record that the host installed the system that resolves custom cursor pictures.
+    pub fn enable_picture_resolver(&mut self) {
+        self.picture_resolver_installed = true;
+    }
+
+    /// Whether the host installed the system that resolves custom cursor pictures.
+    pub fn has_picture_resolver(&self) -> bool {
+        self.picture_resolver_installed
+    }
+
+    /// Set a custom cursor texture with hotspot and rendering mode for `window`.
+    pub fn set_custom(&mut self, window: u64, texture: TextureRef, hotspot_x: f32, hotspot_y: f32, mode: CursorMode) {
+        self.texture = texture;
         self.hotspot = (hotspot_x, hotspot_y);
-        self.mode = CursorMode::from_u8(mode);
+        self.mode = mode;
+        self.picture_window = window;
+        self.picture_pending = !texture.is_nil();
         self.dirty = true;
     }
 
     /// Reset to the default OS cursor.
     pub fn reset(&mut self) {
-        self.texture_handle = 0;
+        self.texture = TextureRef::nil();
         self.hotspot = (0.0, 0.0);
         self.mode = CursorMode::Auto;
+        self.picture_window = 0;
+        self.picture_pending = false;
         self.dirty = true;
+    }
+
+    /// Whether a non-nil custom cursor texture is still waiting to be resolved.
+    pub fn is_picture_pending(&self) -> bool {
+        self.picture_pending && !self.texture.is_nil()
+    }
+
+    /// The custom cursor picture still waiting to be resolved, if any.
+    pub fn pending_picture(&self) -> Option<PendingCursorPicture> {
+        self.is_picture_pending().then_some(PendingCursorPicture {
+            window: self.picture_window,
+            texture: self.texture,
+            hotspot: [self.hotspot.0, self.hotspot.1],
+        })
+    }
+
+    /// Mark the current custom cursor texture as resolved without clearing
+    /// [`Self::texture`], so consumers keep an asset handle for as long as the
+    /// slot holds the reference.
+    pub fn finish_pending_picture(&mut self) {
+        self.picture_pending = false;
+    }
+
+    /// Withdraw any pending or active custom cursor picture for `window`,
+    /// returning `true` when the slot changed.
+    pub fn withdraw_picture(&mut self, window: u64) -> bool {
+        if self.picture_window != window || (self.texture.is_nil() && !self.picture_pending) {
+            return false;
+        }
+        self.texture = TextureRef::nil();
+        self.hotspot = (0.0, 0.0);
+        self.mode = CursorMode::Auto;
+        self.picture_pending = false;
+        true
     }
 
     /// Resolve a window's desired cursor appearance from the winning context request.

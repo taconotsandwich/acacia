@@ -10,16 +10,14 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use acacia_image::{ImageFormat, Texture};
+use acacia_core::{AssetId, AssetRef, TextureRef};
+use acacia_image::Texture;
 use acacia_input_core::cursor::{CursorIcon, CursorRequest, WindowCursorImage};
 use acacia_loader::AssetServer;
 use acacia_ui_style::Cursor;
 use acacia_window::WindowId;
 
 use super::*;
-
-/// Maximum cursor image dimension permitted on a platform cursor.
-const MAX_CURSOR_SIZE: u32 = 256;
 
 /// Last UI hover cursor ownership/request per window so `LateUpdate` context
 /// refreshes preserve the settled hover cursor without re-hit-testing.
@@ -44,11 +42,11 @@ impl UIReportedCursors {
     }
 }
 
-/// Cursor pictures already converted for UI cursor requests, keyed by catalog
-/// asset path and deduplicated by `Arc::ptr_eq` on `Texture`.
+/// Cursor pictures already converted for UI cursor requests, keyed by asset
+/// id and deduplicated by `Arc::ptr_eq` on `Texture`.
 #[derive(Default)]
 pub(crate) struct UICursorPictures {
-    converted: HashMap<String, ConvertedPicture>,
+    converted: HashMap<AssetId, ConvertedPicture>,
 }
 
 impl acacia_ecs::Resource for UICursorPictures {}
@@ -56,45 +54,6 @@ impl acacia_ecs::Resource for UICursorPictures {}
 struct ConvertedPicture {
     texture: Arc<Texture>,
     rgba: Option<(Arc<[u8]>, u16, u16)>,
-}
-
-impl UICursorPictures {
-    fn converted(&mut self, key: &str, texture: Arc<Texture>) -> Option<(Arc<[u8]>, u16, u16)> {
-        if let Some(cached) = self.converted.get(key)
-            && Arc::ptr_eq(&cached.texture, &texture)
-        {
-            return cached.rgba.clone();
-        }
-        let rgba = convert_cursor_texture(&texture);
-        self.converted.insert(
-            key.to_owned(),
-            ConvertedPicture {
-                texture,
-                rgba: rgba.clone(),
-            },
-        );
-        rgba
-    }
-}
-
-fn convert_cursor_texture(texture: &Texture) -> Option<(Arc<[u8]>, u16, u16)> {
-    if acacia_image::engine::texture_format(texture) != ImageFormat::Rgba8
-        || texture.width() > MAX_CURSOR_SIZE
-        || texture.height() > MAX_CURSOR_SIZE
-    {
-        return None;
-    }
-    let width = u16::try_from(texture.width()).ok()?;
-    let height = u16::try_from(texture.height()).ok()?;
-    if width == 0 || height == 0 {
-        return None;
-    }
-    let expected_len = usize::from(width) * usize::from(height) * 4;
-    let data = acacia_image::engine::texture_data(texture);
-    if data.len() != expected_len {
-        return None;
-    }
-    Some((Arc::from(data), width, height))
 }
 
 /// Resolves `(owns_pointer, cursor_request)` for the topmost UI node bound to
@@ -142,13 +101,35 @@ pub(super) fn window_cursor_request(
 }
 
 fn load_cursor_image(world: &World, key: &str) -> Option<(Arc<[u8]>, u16, u16)> {
-    let texture = {
+    let (id, texture) = {
         let server = world.get_resource::<AssetServer>()?;
-        server.load_key::<Texture>(key).ok()?.get()?
+        let handle = server.load_key::<Texture>(key).ok()?;
+        (handle.id(), handle.get()?)
     };
-    let resources = world.resources();
-    let mut cache = resources.borrow_mut::<UICursorPictures>()?;
-    cache.converted(key, texture)
+    if let Some(cache) = world.get_resource::<UICursorPictures>()
+        && let Some(cached) = cache.converted.get(&id)
+        && Arc::ptr_eq(&cached.texture, &texture)
+    {
+        return cached.rgba.clone();
+    }
+    let texture_ref = TextureRef::from(AssetRef::<Texture>::new(id));
+    let rgba = acacia_render::resolve_rgba8_pixels(world, texture_ref, u32::from(WindowCursorImage::MAX_SIZE))
+        .ok()
+        .and_then(|pixels| {
+            let width = u16::try_from(pixels.width).ok()?;
+            let height = u16::try_from(pixels.height).ok()?;
+            Some((pixels.rgba, width, height))
+        });
+    if let Some(mut cache) = world.resources().borrow_mut::<UICursorPictures>() {
+        cache.converted.insert(
+            id,
+            ConvertedPicture {
+                texture,
+                rgba: rgba.clone(),
+            },
+        );
+    }
+    rgba
 }
 
 fn fallback_icon(view: UITreeView<'_, '_>, node: Entity, cursor: &Cursor) -> CursorIcon {

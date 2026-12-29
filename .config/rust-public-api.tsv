@@ -4369,6 +4369,7 @@ acacia-input-core	Acacia.Engine	data_enum	InputValue			script
 acacia-input-core	Acacia.Engine	data_enum	InputValueKind			script
 acacia-input-core	Acacia.Engine	enum	ActionPhase			script
 acacia-input-core	Acacia.Engine	enum	CursorIcon			script
+acacia-input-core	Acacia.Engine	enum	CursorMode			script
 acacia-input-core	Acacia.Engine	enum	GamepadStick			script
 acacia-input-core	Acacia.Engine	enum	GamepadTrigger			script
 acacia-input-core	Acacia.Engine	enum	InputControlBindingKind			script
@@ -4428,6 +4429,8 @@ acacia-input-core	Acacia.Engine	variant	CursorIcon	Progress	unit	script
 acacia-input-core	Acacia.Engine	variant	CursorIcon	RowResize	unit	script
 acacia-input-core	Acacia.Engine	variant	CursorIcon	Text	unit	script
 acacia-input-core	Acacia.Engine	variant	CursorIcon	Wait	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorMode	Auto	unit	script
+acacia-input-core	Acacia.Engine	variant	CursorMode	ForceSoftware	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadStick	Left	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadStick	Right	unit	script
 acacia-input-core	Acacia.Engine	variant	GamepadTrigger	Left	unit	script
@@ -10111,6 +10114,7 @@ acacia-window	Acacia.Engine	const	CursorIcon	ALL		script
 acacia-window	Acacia.Engine	const	WindowId	PRIMARY		script
 acacia-window	Acacia.Engine	data_enum	WindowError			script
 acacia-window	Acacia.Engine	enum	CursorIcon			script
+acacia-window	Acacia.Engine	enum	CursorMode			script
 acacia-window	Acacia.Engine	enum	WindowTheme			script
 acacia-window	Acacia.Engine	field	MonitorInfo	height		script
 acacia-window	Acacia.Engine	field	MonitorInfo	is_primary		script
@@ -10167,6 +10171,8 @@ acacia-window	Acacia.Engine	variant	CursorIcon	Progress	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	RowResize	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	Text	unit	script
 acacia-window	Acacia.Engine	variant	CursorIcon	Wait	unit	script
+acacia-window	Acacia.Engine	variant	CursorMode	Auto	unit	script
+acacia-window	Acacia.Engine	variant	CursorMode	ForceSoftware	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	ClipboardFocusLost	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	ClipboardUnavailable	unit	script
 acacia-window	Acacia.Engine	variant	WindowError	EmptySize	unit	script
@@ -10181,6 +10187,8 @@ acacia-window	Acacia.Engine	variant	WindowError	UnsupportedVideoMode	data	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Dark	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	Light	unit	script
 acacia-window	Acacia.Engine	variant	WindowTheme	System	unit	script
+acacia-window-script	Acacia.Engine	data_enum	CursorError			script
+acacia-window-script	Acacia.Engine	method	Cursor	set_cursor	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Cursor	set_icon	ctx|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	all	ctx	script
 acacia-window-script	Acacia.Engine	method	Window	aspect_ratio	self|fallible	script
@@ -10233,6 +10241,12 @@ acacia-window-script	Acacia.Engine	method	Window	width	self|fallible	script
 acacia-window-script	Acacia.Engine	method	Window	write_clipboard_text_async	self|fallible	script
 acacia-window-script	Acacia.Engine	struct	Cursor			script
 acacia-window-script	Acacia.Engine	struct	Window			script
+acacia-window-script	Acacia.Engine	variant	CursorError	CustomImagesUnsupported	unit	script
+acacia-window-script	Acacia.Engine	variant	CursorError	MissingResource	data	script
+acacia-window-script	Acacia.Engine	variant	CursorError	NoCpuPixels	data	script
+acacia-window-script	Acacia.Engine	variant	CursorError	NonFiniteHotspot	unit	script
+acacia-window-script	Acacia.Engine	variant	CursorError	RenderingUnavailable	unit	script
+acacia-window-script	Acacia.Engine	variant	CursorError	SoftwareCursorUnsupported	unit	script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
 acacia-zone	Acacia.Engine	attribute		zone_override	derive_helper	script
 acacia-zone	Acacia.Engine	const	ZoneLayerMask	ALL		script

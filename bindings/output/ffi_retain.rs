@@ -2037,7 +2037,7 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_vector();
         #[cfg(feature = "acacia-input")]
-        fn acacia_cursor_set_custom();
+        fn acacia_cursor_set();
         #[cfg(feature = "acacia-input")]
         fn acacia_cursor_set_icon();
         fn acacia_curve_ease_evaluate();
@@ -6860,7 +6860,7 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_vector as *const () as usize);
     #[cfg(feature = "acacia-input")]
-    black_box(acacia_cursor_set_custom as *const () as usize);
+    black_box(acacia_cursor_set as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_cursor_set_icon as *const () as usize);
     black_box(acacia_curve_ease_evaluate as *const () as usize);

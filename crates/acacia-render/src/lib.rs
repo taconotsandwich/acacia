@@ -141,7 +141,9 @@ pub use script_feature::{
 pub use settings::{AcaciaRenderPipelineAsset, AcaciaRenderQualityLevel};
 pub use sort_layers::{SortLayerSettings, SortLayers, UnknownSortLayer};
 pub use target_settings::RenderTargetSettings;
-pub use texture_resolve::{TextureResolveError, resolve_sampled, texture_asset_handle};
+pub use texture_resolve::{
+    ResolvedTexturePixels, TextureResolveError, resolve_rgba8_pixels, resolve_sampled, texture_asset_handle,
+};
 pub use timestamp_frame::TimestampFrame;
 pub use view_history::{
     CurrentViewHistory, ViewHistoryStore, ViewKey, ViewShape, ViewState, ViewTarget, end_view_history_frame,

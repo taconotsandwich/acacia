@@ -19,6 +19,7 @@ acacia-input-core = { path = "../acacia-input-core" }
 acacia-image = { path = "../acacia-image", default-features = false }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std"] }
+acacia-render = { path = "../acacia-render" }
 acacia-ui-api = { path = "../acacia-ui-api" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 acacia-ui-core = { path = "../acacia-ui-core" }

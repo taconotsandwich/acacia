@@ -44,7 +44,7 @@ pub use clipboard::{WindowClipboardOutcome, WindowClipboardRequestId, WindowClip
 pub use close::WindowCloseRequests;
 pub use commands::{WindowCommand, WindowCommands};
 pub use cursor::{
-    CursorIcon, PointerCapabilities, PointerOperation, WindowCursorImage, report_input_cursor,
+    CursorIcon, CursorMode, PointerCapabilities, PointerOperation, WindowCursorImage, report_input_cursor,
     sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
 pub use file_dialog::{

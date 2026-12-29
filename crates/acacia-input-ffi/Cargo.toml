@@ -7,7 +7,7 @@ publish = false
 
 [features]
 input-maps = ["acacia-input/action-maps"]
-window = ["dep:acacia-window", "dep:acacia-gpu", "dep:acacia-rhi", "dep:acacia-window-ffi"]
+window = ["dep:acacia-window", "dep:acacia-window-ffi"]
 
 [dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
@@ -21,8 +21,6 @@ acacia-app = { path = "../acacia-app" }
 acacia-binary = { path = "../acacia-binary" }
 acacia-window = { path = "../acacia-window", optional = true }
 acacia-window-ffi = { path = "../acacia-window-ffi", default-features = false, optional = true }
-acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
-acacia-rhi = { path = "../acacia-rhi", optional = true }
 serde_json.workspace = true
 serde.workspace = true
 uuid.workspace = true

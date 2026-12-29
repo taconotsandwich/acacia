@@ -27,6 +27,13 @@ pub mod compute_bridge;
 mod config;
 #[cfg(feature = "scripting")]
 mod coreclr_host;
+#[cfg(all(
+    feature = "acacia-input",
+    feature = "acacia-window",
+    feature = "acacia-rendering",
+    not(feature = "server")
+))]
+mod cursor_picture;
 mod error;
 mod ffi_exports;
 #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
