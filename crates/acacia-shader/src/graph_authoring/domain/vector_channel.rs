@@ -62,7 +62,7 @@ pub(super) fn swizzle() -> NodeKindDescriptor {
         vec![property(
             Keys::PROPERTY_MASK,
             "Mask",
-            "acacia.shader.type.swizzle_mask",
+            Keys::TYPE_SWIZZLE_MASK,
             GraphValue::String("xyzw".to_string()),
         )],
     )

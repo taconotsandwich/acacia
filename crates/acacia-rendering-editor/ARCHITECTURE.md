@@ -48,7 +48,7 @@ Package: `acacia-rendering`. Zone: tooling.
   session's own textures while one is shown.
 - `EditorViewportPipeline`: how packages add or remove viewport features.
 - `WORLD_VIEW_FACTORY`: the `WorldViewFactory` for `acacia-rendering`.
-- `ShaderGraphSchema` (`graph`): `acacia.shader` schema, validation and connection policy.
+- `ShaderGraphSchema` (`graph`): `acacia.shader` schema (variable types, subgraphs, starter templates), subgraph descriptors, validation and connection policy.
 
 ## Invariants and decisions
 

@@ -15,7 +15,7 @@ pub(super) fn node_kind() -> NodeKindDescriptor {
         vec![property(
             Keys::PROPERTY_FUNCTION_BODY,
             "Function Body",
-            "acacia.shader.type.wgsl",
+            Keys::TYPE_WGSL,
             GraphValue::String("return a;".to_string()),
         )],
     );

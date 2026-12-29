@@ -75,6 +75,14 @@ pub fn shader_graph_is_subgraph(graph: &GraphDocument) -> bool {
         .any(|node| node.kind.key.as_str() == Keys::NODE_OUTPUT_SUBGRAPH)
 }
 
+/// Reads the public interface of `graph` if it is a valid Shader Subgraph.
+pub fn shader_subgraph_interface(graph: &GraphDocument) -> Option<ShaderSubgraphInterface> {
+    if !shader_graph_is_subgraph(graph) {
+        return None;
+    }
+    read_interface(graph).ok().map(|interface| interface.public())
+}
+
 /// One input or output of a subgraph's interface, with its default checked.
 pub(super) struct InterfacePort {
     pub(super) name: String,
@@ -390,7 +398,7 @@ fn port_name_is_valid(prefix: &str, name: &str) -> bool {
 
 fn check_default(value: &GraphValue, ty: PortType) -> Result<(), String> {
     match (ty, value) {
-        (PortType::Texture2D, GraphValue::Asset(asset)) if asset.asset != AssetId::NIL => Ok(()),
+        (PortType::Texture2D, GraphValue::Asset(_)) => Ok(()),
         (PortType::Texture2D, _) => Err("must be a texture asset".to_owned()),
         _ if is_vertex_uv0(value, ty) => Ok(()),
         _ => checked_default(value, ty).map(|_| ()),
@@ -404,7 +412,8 @@ pub(super) fn is_vertex_uv0(value: &GraphValue, ty: PortType) -> bool {
 
 fn public_default(value: &GraphValue, ty: PortType) -> Option<ShaderSubgraphPortDefault> {
     if let GraphValue::Asset(asset) = value {
-        return (ty == PortType::Texture2D).then_some(ShaderSubgraphPortDefault::Texture2D(asset.asset));
+        return (ty == PortType::Texture2D && asset.asset != AssetId::NIL)
+            .then_some(ShaderSubgraphPortDefault::Texture2D(asset.asset));
     }
     if is_vertex_uv0(value, ty) {
         return Some(ShaderSubgraphPortDefault::VertexUV0);

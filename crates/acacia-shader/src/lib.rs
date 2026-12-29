@@ -41,7 +41,7 @@ pub use graph_authoring::{
     ShaderGraphDescriptorKeys, ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortDefault,
     ShaderSubgraphValueType, compile_shader_graph, compile_shader_subgraph, shader_graph_domain,
     shader_graph_is_subgraph, shader_graph_node_is_polymorphic, shader_graph_node_kinds,
-    shader_graph_port_is_polymorphic,
+    shader_graph_port_is_polymorphic, shader_subgraph_interface,
 };
 #[cfg(feature = "graph-authoring")]
 pub use graph_reflection::{

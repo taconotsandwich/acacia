@@ -202,7 +202,13 @@ pub(super) fn plan_node(
         ShaderGraphDescriptorKeys::NODE_COLOR_SPACE_CONVERSION => {
             let mode = property(node, ShaderGraphDescriptorKeys::PROPERTY_MODE)
                 .and_then(|value| match value {
-                    GraphValue::String(value) => Some(value.clone()),
+                    GraphValue::Enum(key) => match key.as_str() {
+                        ShaderGraphDescriptorKeys::COLOR_SPACE_SRGB_TO_LINEAR => Some("srgb_to_linear"),
+                        ShaderGraphDescriptorKeys::COLOR_SPACE_LINEAR_TO_SRGB => Some("linear_to_srgb"),
+                        ShaderGraphDescriptorKeys::COLOR_SPACE_RGB_TO_HSV => Some("rgb_to_hsv"),
+                        ShaderGraphDescriptorKeys::COLOR_SPACE_HSV_TO_RGB => Some("hsv_to_rgb"),
+                        _ => None,
+                    },
                     _ => None,
                 })
                 .ok_or_else(|| {
@@ -213,7 +219,7 @@ pub(super) fn plan_node(
                     ))
                 })?;
             (
-                NodeKind::ColorSpaceConversion(mode),
+                NodeKind::ColorSpaceConversion(mode.to_owned()),
                 fixed(&[PortType::Vec3], PortType::Vec3),
                 None,
             )

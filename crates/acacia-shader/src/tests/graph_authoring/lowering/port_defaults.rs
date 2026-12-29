@@ -219,3 +219,38 @@ fn arithmetic_defaults_are_additive_zero_and_multiplicative_one() {
         compile(&lowered);
     }
 }
+
+#[test]
+fn color_space_conversion_lowers_every_enum_mode_and_rejects_non_enum_values() {
+    let mode_key = descriptor(Keys::PROPERTY_MODE).unwrap().key;
+    for (enum_key, helper) in [
+        (Keys::COLOR_SPACE_SRGB_TO_LINEAR, "sg_srgb_to_linear"),
+        (Keys::COLOR_SPACE_LINEAR_TO_SRGB, "sg_linear_to_srgb"),
+        (Keys::COLOR_SPACE_RGB_TO_HSV, "sg_rgb_to_hsv"),
+        (Keys::COLOR_SPACE_HSV_TO_RGB, "sg_hsv_to_rgb"),
+    ] {
+        let mut candidate = node(Keys::NODE_COLOR_SPACE_CONVERSION);
+        candidate
+            .properties
+            .insert(mode_key.clone(), GraphValue::Enum(descriptor(enum_key).unwrap().key));
+        let compiled = compile(&lower_graph(&graph_with(&candidate)).unwrap());
+        assert!(compiled.wgsl.contains(helper), "{enum_key}: {}", compiled.wgsl);
+    }
+
+    for invalid in [
+        GraphValue::String("srgb_to_linear".to_string()),
+        GraphValue::Enum(descriptor("acacia.shader.color_space_mode.unknown").unwrap().key),
+    ] {
+        let mut candidate = node(Keys::NODE_COLOR_SPACE_CONVERSION);
+        candidate.properties.insert(mode_key.clone(), invalid);
+        let Err(failure) = lower_graph(&graph_with(&candidate)) else {
+            panic!("invalid color space mode accepted");
+        };
+        assert!(
+            failure
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "shader.node_property")
+        );
+    }
+}

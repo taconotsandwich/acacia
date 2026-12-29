@@ -1,10 +1,9 @@
 //! The descriptor builders the palette's node kinds are made from.
 
-use acacia_core::PortCapacity;
-use acacia_core::PortDirection;
+use acacia_core::{AssetId, PortCapacity, PortDirection};
 use acacia_graph::{
-    DescriptorRef, DynamicPortPolicy, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
-    PortOrientation, PropertyDescriptor, descriptor,
+    DescriptorRef, DynamicPortPolicy, GraphAssetValue, GraphValue, NodeCapabilities, NodeKindDescriptor,
+    PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, VariableId, descriptor,
 };
 
 use super::Keys;
@@ -48,6 +47,44 @@ pub(super) fn property(key: &str, name: &str, value_type: &str, default: GraphVa
         required: true,
         choices: Vec::new(),
         blank: None,
+        element: None,
+        choice_source: None,
+    }
+}
+
+pub(super) fn choice(key: &str, name: &str) -> PropertyChoice {
+    PropertyChoice {
+        value: key_ref(key),
+        display_name: name.to_string(),
+    }
+}
+
+pub(super) fn variable_property(key: &str, name: &str) -> PropertyDescriptor {
+    PropertyDescriptor {
+        reference: key_ref(key),
+        display_name: name.to_string(),
+        value_type: key_ref(Keys::TYPE_VARIABLE),
+        default_value: None,
+        required: true,
+        choices: Vec::new(),
+        blank: Some(GraphValue::Variable(VariableId::NIL)),
+        element: None,
+        choice_source: None,
+    }
+}
+
+pub(super) fn asset_property(key: &str, name: &str, value_type: &str) -> PropertyDescriptor {
+    PropertyDescriptor {
+        reference: key_ref(key),
+        display_name: name.to_string(),
+        value_type: key_ref(value_type),
+        default_value: None,
+        required: true,
+        choices: Vec::new(),
+        blank: Some(GraphValue::Asset(GraphAssetValue {
+            asset: AssetId::NIL,
+            expected: Some(key_ref(value_type)),
+        })),
         element: None,
         choice_source: None,
     }

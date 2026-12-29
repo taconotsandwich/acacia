@@ -12,7 +12,7 @@ pub use compiler::{CompiledShaderGraph, compile_shader_graph, compile_shader_sub
 pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds, shader_graph_port_is_polymorphic};
 pub use subgraphs::{
     ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortDefault, ShaderSubgraphValueType,
-    shader_graph_is_subgraph,
+    shader_graph_is_subgraph, shader_subgraph_interface,
 };
 
 /// Canonical descriptor key for Shader Graph source documents.
@@ -44,6 +44,16 @@ impl ShaderGraphDescriptorKeys {
     pub const TYPE_UINT: &'static str = "acacia.shader.type.uint";
     pub const TYPE_BOOL: &'static str = "acacia.shader.type.bool";
     pub const TYPE_TEXTURE_2D: &'static str = "acacia.shader.type.texture_2d";
+    pub const TYPE_COLOR_SPACE_MODE: &'static str = "acacia.shader.type.color_space_mode";
+    pub const TYPE_SWIZZLE_MASK: &'static str = "acacia.shader.type.swizzle_mask";
+    pub const TYPE_WGSL: &'static str = "acacia.shader.type.wgsl";
+    pub const TYPE_VARIABLE: &'static str = "acacia.shader.type.variable";
+    pub const TYPE_SHADER_SUBGRAPH: &'static str = "acacia.shader.type.shader_subgraph";
+
+    pub const COLOR_SPACE_SRGB_TO_LINEAR: &'static str = "acacia.shader.color_space_mode.srgb_to_linear";
+    pub const COLOR_SPACE_LINEAR_TO_SRGB: &'static str = "acacia.shader.color_space_mode.linear_to_srgb";
+    pub const COLOR_SPACE_RGB_TO_HSV: &'static str = "acacia.shader.color_space_mode.rgb_to_hsv";
+    pub const COLOR_SPACE_HSV_TO_RGB: &'static str = "acacia.shader.color_space_mode.hsv_to_rgb";
 
     pub const NODE_CONSTANT_FLOAT: &'static str = "acacia.shader.node.constant.float";
     pub const NODE_CONSTANT_VEC2: &'static str = "acacia.shader.node.constant.vec2";

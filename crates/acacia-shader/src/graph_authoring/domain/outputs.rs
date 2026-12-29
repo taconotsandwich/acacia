@@ -1,6 +1,6 @@
 use super::Keys;
 use super::builders::{input, kind};
-use acacia_graph::NodeKindDescriptor;
+use acacia_graph::{DynamicPortPolicy, NodeKindDescriptor, PortFlags};
 
 pub(super) fn unlit() -> NodeKindDescriptor {
     kind(
@@ -69,4 +69,23 @@ pub(super) fn pbr() -> NodeKindDescriptor {
         ],
         Vec::new(),
     )
+}
+
+pub(super) fn subgraph() -> NodeKindDescriptor {
+    let mut definition = kind(
+        Keys::NODE_OUTPUT_SUBGRAPH,
+        "Subgraph Output",
+        "Output",
+        vec![input(
+            &format!("{}.Out", Keys::PORT_SUBGRAPH_OUTPUT_PREFIX),
+            "Out",
+            Keys::TYPE_FLOAT,
+        )],
+        Vec::new(),
+    );
+    definition.dynamic_ports = DynamicPortPolicy::Inputs;
+    for port in &mut definition.ports {
+        port.flags |= PortFlags::DYNAMIC;
+    }
+    definition
 }

@@ -2,23 +2,97 @@ use std::collections::HashSet;
 
 use super::*;
 use acacia_graph::NodeKindDescriptor;
-use acacia_shader::shader_graph_node_kinds;
+use acacia_shader::{compile_shader_subgraph, shader_graph_node_kinds};
+
+struct PaletteResolver {
+    subgraph: (AssetId, GraphDocument),
+}
+
+impl GraphAssetResolver for PaletteResolver {
+    fn resolve(
+        &mut self,
+        asset: AssetId,
+        _expected: Option<&DescriptorRef>,
+    ) -> Result<AssetId, GraphAssetResolveError> {
+        Ok(asset)
+    }
+
+    fn graph(&mut self, asset: AssetId) -> Result<GraphDocument, GraphAssetResolveError> {
+        if asset == self.subgraph.0 {
+            Ok(self.subgraph.1.clone())
+        } else {
+            Err(GraphAssetResolveError::Unresolved {
+                asset,
+                message: "no such graph".to_owned(),
+            })
+        }
+    }
+}
+
+fn minimal_subgraph() -> GraphDocument {
+    let mut graph = document();
+    let variable = input_variable("In", Keys::TYPE_FLOAT, 0);
+    let mut input = node_kind(Keys::NODE_SUBGRAPH_INPUT)
+        .instantiate([0.0, 0.0], None)
+        .unwrap();
+    input.properties.insert(
+        reference(Keys::PROPERTY_VARIABLE).key,
+        GraphValue::Variable(variable.id),
+    );
+    let output = node_kind(Keys::NODE_OUTPUT_SUBGRAPH)
+        .instantiate([240.0, 0.0], None)
+        .unwrap();
+    graph
+        .edges
+        .push(edge(&input, input.ports[0].id, &output, output.ports[0].id));
+    graph.variables.push(variable);
+    graph.nodes = vec![input, output];
+    graph
+}
 
 #[test]
 fn every_palette_node_compiles_deterministically() {
     let mut kinds = HashSet::new();
+    let subgraph_asset = AssetId::new();
+    let subgraph_doc = minimal_subgraph();
 
     for definition in shader_graph_node_kinds() {
         assert!(kinds.insert(definition.reference.key.clone()), "duplicate kind");
 
-        let graph = palette_graph(&definition);
-        let (first, first_diagnostics) = compile(&graph).unwrap_or_else(|failure| {
+        if matches!(
+            definition.reference.key.as_str(),
+            Keys::NODE_OUTPUT_SUBGRAPH | Keys::NODE_SUBGRAPH_INPUT
+        ) {
+            let target = GraphTargetProfile::default();
+            let mut resolver = Resolver;
+            let mut first_ctx = GraphCompileContext::new(&target, &mut resolver);
+            let first = compile_shader_subgraph(&subgraph_doc, &mut first_ctx).unwrap();
+            let mut second_ctx = GraphCompileContext::new(&target, &mut resolver);
+            let second = compile_shader_subgraph(&subgraph_doc, &mut second_ctx).unwrap();
+            assert_eq!(first, second, "{}", definition.reference.key);
+            assert_eq!(first.inputs.len(), 1);
+            assert_eq!(first.outputs.len(), 1);
+            continue;
+        }
+
+        let graph = palette_graph_with_subgraph(&definition, subgraph_asset);
+        let target = GraphTargetProfile::default();
+        let compile_with_subgraphs = || {
+            let mut resolver = PaletteResolver {
+                subgraph: (subgraph_asset, subgraph_doc.clone()),
+            };
+            let mut context = GraphCompileContext::new(&target, &mut resolver);
+            let compiled = compile_shader_graph(&graph, &mut context)?;
+            let (_, diagnostics) = context.finish();
+            Ok::<_, GraphCompileError>((compiled, diagnostics))
+        };
+        let (first, first_diagnostics) = compile_with_subgraphs().unwrap_or_else(|failure| {
             panic!(
                 "palette node '{}' failed compilation: {failure:?}",
                 definition.reference.key
             )
         });
-        let (second, second_diagnostics) = compile(&graph).unwrap();
+        let (second, second_diagnostics) = compile_with_subgraphs().unwrap();
 
         assert_eq!(first.wgsl, second.wgsl, "{}", definition.reference.key);
         assert_eq!(
@@ -44,6 +118,10 @@ fn node_kind(key: &str) -> NodeKindDescriptor {
 }
 
 fn palette_graph(definition: &NodeKindDescriptor) -> GraphDocument {
+    palette_graph_with_subgraph(definition, AssetId::new())
+}
+
+fn palette_graph_with_subgraph(definition: &NodeKindDescriptor, subgraph_asset: AssetId) -> GraphDocument {
     let mut graph = document();
     let mut candidate = definition
         .instantiate([160.0, 80.0], None)
@@ -52,6 +130,29 @@ fn palette_graph(definition: &NodeKindDescriptor) -> GraphDocument {
     if candidate.kind.key.as_str() == Keys::NODE_OUTPUT_UNLIT || candidate.kind.key.as_str() == Keys::NODE_OUTPUT_PBR {
         graph.nodes.push(candidate);
         return graph;
+    }
+
+    if candidate.kind.key.as_str() == Keys::NODE_PARAMETER {
+        let variable = input_variable("Value", Keys::TYPE_FLOAT, 0);
+        candidate.properties.insert(
+            reference(Keys::PROPERTY_VARIABLE).key,
+            GraphValue::Variable(variable.id),
+        );
+        graph.variables.push(variable);
+    } else if candidate.kind.key.as_str() == Keys::NODE_SUBGRAPH {
+        candidate.properties.insert(
+            reference(Keys::PROPERTY_SUBGRAPH).key,
+            GraphValue::Asset(GraphAssetValue {
+                asset: subgraph_asset,
+                expected: Some(reference(Keys::TYPE_SHADER_SUBGRAPH)),
+            }),
+        );
+        candidate.ports.push(port(
+            &format!("{}.Out", Keys::PORT_SUBGRAPH_OUTPUT_PREFIX),
+            Keys::TYPE_FLOAT,
+            PortDirection::Output,
+            0,
+        ));
     }
 
     let mut texture_inputs = Vec::new();

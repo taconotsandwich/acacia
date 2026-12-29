@@ -8,7 +8,7 @@ use acacia_script_host::{editor::EDITOR_DECLARATIONS, editor::EditorDeclarationK
 use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain};
 
 use crate::ShaderGraphSchema;
-use crate::shader::UNLIT_TEMPLATE;
+use crate::shader::{PBR_TEMPLATE, SUBGRAPH_TEMPLATE, UNLIT_TEMPLATE};
 
 fn schema() -> GraphSchema {
     ShaderGraphSchema.schema()
@@ -131,6 +131,7 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Input", "Normal Direction"),
             ("Input", "Vertex UV"),
             ("Input", "Vertex Color"),
+            ("Input", "Parameter"),
             ("UV", "Tiling and Offset"),
             ("UV", "Rotate"),
             ("UV", "Polar Coordinates"),
@@ -157,10 +158,74 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Normal", "Normal Blend"),
             ("Normal", "Tangent to World"),
             ("Custom", "Custom Function"),
+            ("Subgraph", "Subgraph Input"),
+            ("Subgraph", "Subgraph"),
             ("Output", "Unlit Output"),
             ("Output", "PBR Output"),
+            ("Output", "Subgraph Output"),
         ]
     );
+    let variable_type_keys: Vec<_> = schema
+        .variable_types
+        .iter()
+        .map(|entry| entry.data_type.key.as_str())
+        .collect();
+    assert_eq!(
+        variable_type_keys,
+        [
+            Keys::TYPE_FLOAT,
+            Keys::TYPE_VEC2,
+            Keys::TYPE_VEC3,
+            Keys::TYPE_VEC4,
+            Keys::TYPE_COLOR,
+            Keys::TYPE_INT,
+            Keys::TYPE_UINT,
+            Keys::TYPE_BOOL,
+            Keys::TYPE_TEXTURE_2D,
+        ]
+    );
+    for property_type in [
+        Keys::TYPE_COLOR_SPACE_MODE,
+        Keys::TYPE_SWIZZLE_MASK,
+        Keys::TYPE_WGSL,
+        Keys::TYPE_VARIABLE,
+        Keys::TYPE_SHADER_SUBGRAPH,
+    ] {
+        assert!(
+            schema
+                .types
+                .iter()
+                .any(|entry| entry.reference.key.as_str() == property_type),
+            "missing declared property type {property_type}"
+        );
+    }
+    let color_space = schema
+        .node_kind(&descriptor(Keys::NODE_COLOR_SPACE_CONVERSION).unwrap().key)
+        .unwrap();
+    let mode_choices: Vec<_> = color_space.properties[0]
+        .choices
+        .iter()
+        .map(|choice| choice.value.key.as_str())
+        .collect();
+    assert_eq!(
+        mode_choices,
+        [
+            Keys::COLOR_SPACE_SRGB_TO_LINEAR,
+            Keys::COLOR_SPACE_LINEAR_TO_SRGB,
+            Keys::COLOR_SPACE_RGB_TO_HSV,
+            Keys::COLOR_SPACE_HSV_TO_RGB,
+        ]
+    );
+    assert_eq!(
+        color_space.properties[0].default_value,
+        Some(GraphValue::Enum(
+            descriptor(Keys::COLOR_SPACE_SRGB_TO_LINEAR).unwrap().key
+        ))
+    );
+    let subgraph_spec = schema
+        .subgraph_spec(&descriptor(Keys::NODE_SUBGRAPH).unwrap().key)
+        .unwrap();
+    assert_eq!(subgraph_spec.asset_property.key.as_str(), Keys::PROPERTY_SUBGRAPH);
     assert_eq!(
         schema
             .edge_kind_for(&descriptor(Keys::TYPE_TEXTURE_2D).unwrap())
@@ -173,13 +238,19 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
 }
 
 #[test]
-fn the_template_compiles_to_a_shader() {
+fn the_templates_compile_cleanly() {
     let schema = schema();
-    let template = schema.template(&descriptor(UNLIT_TEMPLATE).unwrap().key).unwrap();
-    let document = template.instantiate("ShaderGraph");
+    for key in [UNLIT_TEMPLATE, PBR_TEMPLATE, SUBGRAPH_TEMPLATE] {
+        let template = schema.template(&descriptor(key).unwrap().key).unwrap();
+        let document = template.instantiate("ShaderGraph");
 
-    assert_ne!(document.id, template.document.id);
-    assert!(!diagnostics(&document).has_errors(), "{:?}", diagnostics(&document));
+        assert_ne!(document.id, template.document.id, "{key}");
+        assert!(
+            !diagnostics(&document).has_errors(),
+            "{key}: {:?}",
+            diagnostics(&document)
+        );
+    }
 }
 
 #[test]
@@ -188,6 +259,12 @@ fn every_node_kind_makes_ports_the_compiler_accepts() {
     graph.nodes = schema()
         .nodes
         .iter()
+        .filter(|kind| {
+            !matches!(
+                kind.reference.key.as_str(),
+                Keys::NODE_OUTPUT_SUBGRAPH | Keys::NODE_SUBGRAPH_INPUT
+            )
+        })
         .map(|kind| kind.instantiate([0.0, 0.0], None).unwrap())
         .collect();
 
@@ -197,6 +274,94 @@ fn every_node_kind_makes_ports_the_compiler_accepts() {
         .cloned()
         .collect();
     assert!(port_errors.is_empty(), "{port_errors:?}");
+}
+
+#[test]
+fn subgraph_descriptor_exposes_subgraph_ports_and_ignores_material_graphs() {
+    let schema = schema();
+    let unlit = schema
+        .template(&descriptor(UNLIT_TEMPLATE).unwrap().key)
+        .unwrap()
+        .instantiate("Unlit");
+    assert!(ShaderGraphSchema.subgraph_descriptor(&unlit).is_none());
+
+    let mut subgraph = schema
+        .template(&descriptor(SUBGRAPH_TEMPLATE).unwrap().key)
+        .unwrap()
+        .instantiate("Subgraph");
+    let texture = AssetId::new();
+    subgraph.variables.push(acacia_graph::GraphVariable {
+        id: acacia_graph::VariableId::new(),
+        name: "UV".to_string(),
+        data_type: descriptor(Keys::TYPE_VEC2).unwrap(),
+        scope: acacia_core::VariableScope::Input,
+        default_value: Some(GraphValue::Enum(descriptor(Keys::DEFAULT_UV0).unwrap().key)),
+        order: 1,
+        extensions: Default::default(),
+    });
+    subgraph.variables.push(acacia_graph::GraphVariable {
+        id: acacia_graph::VariableId::new(),
+        name: "Map".to_string(),
+        data_type: descriptor(Keys::TYPE_TEXTURE_2D).unwrap(),
+        scope: acacia_core::VariableScope::Input,
+        default_value: Some(GraphValue::Asset(GraphAssetValue {
+            asset: texture,
+            expected: Some(descriptor(Keys::TYPE_TEXTURE_2D).unwrap()),
+        })),
+        order: 2,
+        extensions: Default::default(),
+    });
+    subgraph.variables.push(acacia_graph::GraphVariable {
+        id: acacia_graph::VariableId::new(),
+        name: "UnsetMap".to_string(),
+        data_type: descriptor(Keys::TYPE_TEXTURE_2D).unwrap(),
+        scope: acacia_core::VariableScope::Input,
+        default_value: Some(GraphValue::Asset(GraphAssetValue {
+            asset: AssetId::NIL,
+            expected: Some(descriptor(Keys::TYPE_TEXTURE_2D).unwrap()),
+        })),
+        order: 3,
+        extensions: Default::default(),
+    });
+
+    let described = ShaderGraphSchema.subgraph_descriptor(&subgraph).unwrap();
+    assert_eq!(described.title, "Shader Subgraph");
+    assert_eq!(described.category, "Subgraph");
+    let summary: Vec<_> = described
+        .ports
+        .iter()
+        .map(|port| {
+            (
+                port.direction,
+                port.name.as_str(),
+                port.data_type.key.as_str(),
+                port.default_value.clone(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            (PortDirection::Input, "In", Keys::TYPE_FLOAT, Some(GraphValue::F64(0.0)),),
+            (
+                PortDirection::Input,
+                "UV",
+                Keys::TYPE_VEC2,
+                Some(GraphValue::Enum(descriptor(Keys::DEFAULT_UV0).unwrap().key)),
+            ),
+            (
+                PortDirection::Input,
+                "Map",
+                Keys::TYPE_TEXTURE_2D,
+                Some(GraphValue::Asset(GraphAssetValue {
+                    asset: texture,
+                    expected: Some(descriptor(Keys::TYPE_TEXTURE_2D).unwrap()),
+                })),
+            ),
+            (PortDirection::Input, "UnsetMap", Keys::TYPE_TEXTURE_2D, None),
+            (PortDirection::Output, "Out", Keys::TYPE_FLOAT, None),
+        ]
+    );
 }
 
 #[test]

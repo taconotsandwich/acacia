@@ -33,7 +33,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `byte_codec`, `error` | Binary cursor over `acacia_binary::binary_io`; `ShaderError` |
 | `preprocessor`, `source_provider`, `source_map` | `preprocess`, `ShaderSourceProvider`, `InMemorySourceProvider`, `SourceMap` (`authoring`) |
 | `registry` | `ShaderVariantSet`, `SurfaceShaderContract`, `compose_variant`, `validate_variant_set`, `validate_composed_wgsl`, `content_key` (`authoring`) |
-| `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `graph_authoring::subgraphs` inlines the Shader Subgraphs a graph uses, read through the compile context, and `compile_shader_subgraph` checks one and reads its `ShaderSubgraphInterface`; `ShaderGraphReflection`: a compiled graph's master (with the `ShaderGraphPbrLobes` of a PBR one), uniforms and textures with their WGSL names (`graph-authoring`) |
+| `graph_authoring`, `graph_reflection` | `compile_shader_graph` and `CompiledShaderGraph` for the `acacia.shader` graph domain; `graph_authoring::subgraphs` inlines the Shader Subgraphs a graph uses, read through the compile context, and `compile_shader_subgraph` and `shader_subgraph_interface` read a subgraph's `ShaderSubgraphInterface`; `ShaderGraphReflection`: a compiled graph's master (with the `ShaderGraphPbrLobes` of a PBR one), uniforms and textures with their WGSL names and wrap modes (`graph-authoring`) |
 | `graph_compiler` | Private lowering: `validate`, `sort`, `dce`, `emit`, then `preprocess` behind the surface contract's engine sources and naga validation; `GraphMaterialLayout` for bind group 3 |
 
 ## Key types

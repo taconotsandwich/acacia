@@ -160,3 +160,16 @@ fn texture_wrap_mode_is_rejected_on_scalar_parameters() {
                 && diagnostic.element == Some(GraphElementId::Variable(graph.variables[0].id)))
     );
 }
+
+#[test]
+fn nil_texture_parameter_default_lowers_as_unset() {
+    let mut graph = graph();
+    graph.variables[0].default_value = Some(GraphValue::Asset(acacia_graph::GraphAssetValue {
+        asset: acacia_core::AssetId::NIL,
+        expected: Some(descriptor(Keys::TYPE_TEXTURE_2D).unwrap()),
+    }));
+    let lowered = lower_graph(&graph).unwrap();
+    assert_eq!(lowered.ir.properties[0].default_value, None);
+    let compiled = compile(&lowered);
+    assert_eq!(compiled.reflection().textures[0].default_asset, None);
+}

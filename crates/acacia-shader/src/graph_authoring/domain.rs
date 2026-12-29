@@ -1,9 +1,8 @@
 //! The Shader Graph nodes an author creates, as the domain's schema declares
 //! them: each kind's ports in the order lowering reads them, and its default
-//! property values. A parameter node reads a graph variable, so it is made
-//! from the variable rather than listed here.
+//! property values.
 
-use acacia_graph::{GraphValue, NodeKindDescriptor};
+use acacia_graph::{DynamicPortPolicy, GraphValue, NodeKindDescriptor, PropertyDescriptor};
 
 use super::ShaderGraphDescriptorKeys as Keys;
 
@@ -16,12 +15,10 @@ mod textures;
 mod uv_procedural;
 mod vector_channel;
 
-use builders::{fixed, geometry_input, kind, math, output, property};
+use builders::{
+    asset_property, choice, fixed, geometry_input, key_ref, kind, math, output, property, variable_property,
+};
 use inputs::Input;
-
-/// The value type of the color space conversion's mode, which lowering reads
-/// as text.
-const MODE_TYPE: &str = "acacia.shader.type.color_space_mode";
 
 pub fn shader_graph_node_is_polymorphic(kind: &str) -> bool {
     matches!(
@@ -226,6 +223,13 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         ),
         geometry_input(Keys::NODE_VERTEX_UV, "Vertex UV", "UV", Keys::TYPE_VEC2),
         geometry_input(Keys::NODE_VERTEX_COLOR, "Vertex Color", "Color", Keys::TYPE_COLOR),
+        kind(
+            Keys::NODE_PARAMETER,
+            "Parameter",
+            "Input",
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_FLOAT)],
+            vec![variable_property(Keys::PROPERTY_VARIABLE, "Variable")],
+        ),
         uv_procedural::tiling_offset(),
         uv_procedural::rotate(),
         fixed(
@@ -334,12 +338,20 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::TYPE_FLOAT,
         ),
         NodeKindDescriptor {
-            properties: vec![property(
-                Keys::PROPERTY_MODE,
-                "Mode",
-                MODE_TYPE,
-                GraphValue::String("srgb_to_linear".to_string()),
-            )],
+            properties: vec![PropertyDescriptor {
+                choices: vec![
+                    choice(Keys::COLOR_SPACE_SRGB_TO_LINEAR, "sRGB to Linear"),
+                    choice(Keys::COLOR_SPACE_LINEAR_TO_SRGB, "Linear to sRGB"),
+                    choice(Keys::COLOR_SPACE_RGB_TO_HSV, "RGB to HSV"),
+                    choice(Keys::COLOR_SPACE_HSV_TO_RGB, "HSV to RGB"),
+                ],
+                ..property(
+                    Keys::PROPERTY_MODE,
+                    "Mode",
+                    Keys::TYPE_COLOR_SPACE_MODE,
+                    GraphValue::Enum(key_ref(Keys::COLOR_SPACE_SRGB_TO_LINEAR).key),
+                )
+            }],
             ..fixed(
                 Keys::NODE_COLOR_SPACE_CONVERSION,
                 "Color Space Conversion",
@@ -377,7 +389,29 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         normals::blend(),
         normals::tangent_to_world(),
         custom_function::node_kind(),
+        kind(
+            Keys::NODE_SUBGRAPH_INPUT,
+            "Subgraph Input",
+            "Subgraph",
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_FLOAT)],
+            vec![variable_property(Keys::PROPERTY_VARIABLE, "Variable")],
+        ),
+        NodeKindDescriptor {
+            dynamic_ports: DynamicPortPolicy::InputsAndOutputs,
+            ..kind(
+                Keys::NODE_SUBGRAPH,
+                "Subgraph",
+                "Subgraph",
+                Vec::new(),
+                vec![asset_property(
+                    Keys::PROPERTY_SUBGRAPH,
+                    "Subgraph",
+                    Keys::TYPE_SHADER_SUBGRAPH,
+                )],
+            )
+        },
         outputs::unlit(),
         outputs::pbr(),
+        outputs::subgraph(),
     ]
 }

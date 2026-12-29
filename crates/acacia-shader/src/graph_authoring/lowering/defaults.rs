@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 
-use acacia_core::PortDirection;
+use acacia_core::{AssetId, PortDirection};
 use acacia_graph::{GraphCompileContext, GraphDiagnostic, GraphElementId, GraphPort, GraphValue, GraphVariable};
 
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
@@ -35,6 +35,9 @@ pub(super) fn property_default(
                 ),
             )));
         };
+        if asset.asset == AssetId::NIL {
+            return Ok(None);
+        }
         let resolved = context
             .resolve_asset(asset.asset, asset.expected.as_ref())
             .map_err(|error| {
