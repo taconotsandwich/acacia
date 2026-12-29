@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
-    ImportOutput, ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingField,
-    ImporterSettingType, ImporterSettingsSchema, Sha256Digest, hash_bytes,
+    ImportOutput, ImportProgressSink, ImportProgressUpdate, ImportResult, Importer, ImporterMetadata,
+    ImporterSettingField, ImporterSettingType, ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -27,13 +27,15 @@ const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
 type LoadAssemblyFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type AnalyzeFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type ImportFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
-type ReadDependencyCallbackFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
-type SetReadDependencyCallbackFn = unsafe extern "C" fn(ReadDependencyCallbackFn);
+type WorkerCallbackFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+type SetWorkerCallbackFn = unsafe extern "C" fn(WorkerCallbackFn);
+type CancelFn = extern "C" fn();
 type FreeResultFn = extern "C" fn();
 type ReadErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
 
 thread_local! {
     static ACTIVE_EXECUTE_CTX: Cell<*const ImportExecuteRequest> = const { Cell::new(std::ptr::null()) };
+    static ACTIVE_PROGRESS_SINK: Cell<Option<*mut dyn ImportProgressSink>> = const { Cell::new(None) };
     static LAST_DEPENDENCY_BYTES: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
     static LAST_DEPENDENCY_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
 }
@@ -41,8 +43,16 @@ thread_local! {
 struct ActiveExecuteGuard;
 
 impl ActiveExecuteGuard {
-    fn enter(ctx: &ImportExecuteRequest) -> Self {
+    fn enter(ctx: &ImportExecuteRequest, progress: &mut dyn ImportProgressSink) -> Self {
         ACTIVE_EXECUTE_CTX.set(std::ptr::from_ref(ctx));
+        // SAFETY: `ActiveExecuteGuard` is stack-scoped inside `ManagedImporter::execute`
+        // and clears the pointer on `Drop` before `progress` can end its borrow.
+        let sink_ptr: *mut dyn ImportProgressSink = unsafe {
+            std::mem::transmute::<*mut (dyn ImportProgressSink + '_), *mut (dyn ImportProgressSink + 'static)>(
+                std::ptr::from_mut(progress),
+            )
+        };
+        ACTIVE_PROGRESS_SINK.set(Some(sink_ptr));
         LAST_DEPENDENCY_BYTES.with(|slot| slot.borrow_mut().clear());
         LAST_DEPENDENCY_ERROR.with(|slot| slot.borrow_mut().clear());
         Self
@@ -52,6 +62,7 @@ impl ActiveExecuteGuard {
 impl Drop for ActiveExecuteGuard {
     fn drop(&mut self) {
         ACTIVE_EXECUTE_CTX.set(std::ptr::null());
+        ACTIVE_PROGRESS_SINK.set(None);
         LAST_DEPENDENCY_BYTES.with(|slot| slot.borrow_mut().clear());
         LAST_DEPENDENCY_ERROR.with(|slot| slot.borrow_mut().clear());
     }
@@ -64,11 +75,18 @@ pub(crate) struct LoadedManagedImporter {
     pub(crate) importer: ManagedImporter,
 }
 
+/// Every loaded managed importer together with the cancel hook invoked from the
+/// worker's coordinator-input thread when a `Cancel` frame arrives.
+pub(crate) struct LoadedManagedImporters {
+    pub(crate) importers: Vec<LoadedManagedImporter>,
+    pub(crate) cancel_hook: Arc<dyn Fn() + Send + Sync>,
+}
+
 /// Starts the .NET runtime and loads every importer the runtime's assemblies
 /// declare, in assembly order.
 pub(crate) fn load_managed_importers(
     runtime: &ManagedImporterRuntime,
-) -> Result<Vec<LoadedManagedImporter>, ManagedImporterLoadError> {
+) -> Result<LoadedManagedImporters, ManagedImporterLoadError> {
     let bootstrap = Arc::new(Bootstrap::start(runtime)?);
     let mut loaded = Vec::new();
     for assembly in runtime.assemblies() {
@@ -114,7 +132,12 @@ pub(crate) fn load_managed_importers(
             });
         }
     }
-    Ok(loaded)
+    let cancel_bootstrap = Arc::clone(&bootstrap);
+    let cancel_hook: Arc<dyn Fn() + Send + Sync> = Arc::new(move || cancel_bootstrap.cancel());
+    Ok(LoadedManagedImporters {
+        importers: loaded,
+        cancel_hook,
+    })
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -197,22 +220,27 @@ impl Importer for ManagedImporter {
     fn execute(
         &self,
         ctx: &ImportExecuteRequest,
-        _progress: &mut dyn ImportProgressSink,
+        progress: &mut dyn ImportProgressSink,
     ) -> Result<ImportResult, AssetRegistryError> {
         let failed = |detail: String| {
             AssetRegistryError::Import(format!("managed importer `{}` failed: {detail}", self.metadata.id))
         };
+        if progress.is_cancelled() {
+            return Err(failed("import was cancelled".to_string()));
+        }
         let settings_aval = acacia_binary::binary_value::encode_table(ctx.settings().values())
             .map_err(|error| failed(format!("failed to encode importer settings: {error}")))?;
         let source_inputs = execute_source_input_paths(ctx).map_err(failed)?;
+        let already_cancelled = progress.is_cancelled();
         let result = {
-            let _guard = ActiveExecuteGuard::enter(ctx);
+            let _guard = ActiveExecuteGuard::enter(ctx, progress);
             self.bootstrap
                 .import(
                     self.handle,
                     ctx.source_path(),
                     ctx.source_key().path_without_scheme(),
                     &source_inputs,
+                    already_cancelled,
                     &settings_aval,
                 )
                 .map_err(failed)?
@@ -252,6 +280,7 @@ struct Bootstrap {
     load_assembly: LoadAssemblyFn,
     analyze: AnalyzeFn,
     import: ImportFn,
+    cancel: CancelFn,
     free_result: FreeResultFn,
     read_error: ReadErrorFn,
     gate: Mutex<()>,
@@ -274,10 +303,14 @@ impl Bootstrap {
         // `AssetImportWorkerBootstrap` whose native signature is the field's
         // type. The pointers stay valid while `_host`, dropped last, lives.
         unsafe {
-            let set_read_dependency: SetReadDependencyCallbackFn = clr
+            let set_read_dependency: SetWorkerCallbackFn = clr
                 .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "SetReadDependencyCallback")
                 .map_err(ManagedImporterLoadError::Host)?;
             set_read_dependency(read_dependency_native_callback);
+            let set_report_progress: SetWorkerCallbackFn = clr
+                .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "SetReportProgressCallback")
+                .map_err(ManagedImporterLoadError::Host)?;
+            set_report_progress(report_progress_native_callback);
             Ok(Self {
                 load_assembly: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadAssembly")
@@ -287,6 +320,9 @@ impl Bootstrap {
                     .map_err(ManagedImporterLoadError::Host)?,
                 import: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "Import")
+                    .map_err(ManagedImporterLoadError::Host)?,
+                cancel: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "Cancel")
                     .map_err(ManagedImporterLoadError::Host)?,
                 free_result: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "FreeResult")
@@ -298,6 +334,10 @@ impl Bootstrap {
                 _host: host,
             })
         }
+    }
+
+    fn cancel(&self) {
+        (self.cancel)();
     }
 
     fn load_assembly(
@@ -343,6 +383,7 @@ impl Bootstrap {
         source_path: &str,
         asset_path: &str,
         source_inputs: &[String],
+        already_cancelled: bool,
         settings_aval: &[u8],
     ) -> Result<Vec<u8>, String> {
         let request = encode_framed_request(
@@ -350,6 +391,7 @@ impl Bootstrap {
                 source_path,
                 asset_path,
                 source_inputs,
+                already_cancelled,
             },
             settings_aval,
         )?;
@@ -417,6 +459,7 @@ struct ManagedImportRequest<'a> {
     source_path: &'a str,
     asset_path: &'a str,
     source_inputs: &'a [String],
+    already_cancelled: bool,
 }
 
 fn canonicalize_managed_asset_reference(reference: &str) -> Result<String, String> {
@@ -599,6 +642,76 @@ fn read_dependency_native_inner(ref_ptr: *const u8, ref_len: i32, out_ptr: *mut 
     };
     LAST_DEPENDENCY_BYTES.with(|slot| *slot.borrow_mut() = bytes);
     len
+}
+
+unsafe extern "C" fn report_progress_native_callback(
+    payload_ptr: *const u8,
+    payload_len: i32,
+    err_ptr: *mut u8,
+    err_cap: i32,
+) -> i32 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        report_progress_native_inner(payload_ptr, payload_len, err_ptr, err_cap)
+    }))
+    .unwrap_or(-1)
+}
+
+fn write_callback_error(message: &str, err_ptr: *mut u8, err_cap: i32) -> i32 {
+    if err_ptr.is_null() || err_cap <= 0 {
+        return -1;
+    }
+    let bytes = message.as_bytes();
+    let count = bytes.len().min(err_cap as usize);
+    // SAFETY: caller guarantees `err_ptr` holds `err_cap >= count` writable bytes.
+    unsafe {
+        std::ptr::copy_nonoverlapping(bytes.as_ptr(), err_ptr, count);
+    }
+    count as i32
+}
+
+fn report_progress_native_inner(payload_ptr: *const u8, payload_len: i32, err_ptr: *mut u8, err_cap: i32) -> i32 {
+    if payload_ptr.is_null() || !(17..=MAX_ERROR_BYTES).contains(&payload_len) {
+        return write_callback_error("invalid ReportProgress payload", err_ptr, err_cap);
+    }
+    // SAFETY: caller guarantees `payload_ptr` holds `payload_len` readable bytes for this call.
+    let payload = unsafe { std::slice::from_raw_parts(payload_ptr, payload_len as usize) };
+    let completed_raw = i64::from_le_bytes(payload[0..8].try_into().expect("8 bytes"));
+    let has_total_raw = payload[8];
+    let total_raw = i64::from_le_bytes(payload[9..17].try_into().expect("8 bytes"));
+    let Ok(stage) = std::str::from_utf8(&payload[17..]) else {
+        return write_callback_error("import progress stage is not valid UTF-8", err_ptr, err_cap);
+    };
+
+    let Ok(completed) = u64::try_from(completed_raw) else {
+        return write_callback_error("import progress completed count must not be negative", err_ptr, err_cap);
+    };
+    let total = match has_total_raw {
+        0 => None,
+        1 => match u64::try_from(total_raw) {
+            Ok(value) => Some(value),
+            Err(_) => {
+                return write_callback_error("import progress total count must not be negative", err_ptr, err_cap);
+            }
+        },
+        _ => return write_callback_error("invalid ReportProgress total flag", err_ptr, err_cap),
+    };
+
+    let update = match ImportProgressUpdate::new(stage, completed, total) {
+        Ok(update) => update,
+        Err(error) => return write_callback_error(&error.to_string(), err_ptr, err_cap),
+    };
+
+    let Some(sink_ptr) = ACTIVE_PROGRESS_SINK.get() else {
+        return write_callback_error(
+            "ReportProgress can only be called while Import is running",
+            err_ptr,
+            err_cap,
+        );
+    };
+    // SAFETY: `ActiveExecuteGuard` on this thread's call stack owns the mutable borrow of `sink_ptr`.
+    let sink = unsafe { &mut *sink_ptr };
+    sink.report(update);
+    0
 }
 
 fn encode_framed_request<H: Serialize>(header: &H, payload: &[u8]) -> Result<Vec<u8>, String> {

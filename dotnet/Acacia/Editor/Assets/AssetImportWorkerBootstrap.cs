@@ -19,10 +19,12 @@ internal static class AssetImportWorkerBootstrap
     private sealed record WorkerImportRequest(
         string SourcePath,
         string AssetPath,
-        IReadOnlyList<string> SourceInputs
+        IReadOnlyList<string> SourceInputs,
+        bool AlreadyCancelled
     );
 
     private static readonly object Gate = new();
+    private static readonly object CancelGate = new();
     private static readonly List<LoadedImporter> Importers = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -30,6 +32,9 @@ internal static class AssetImportWorkerBootstrap
     };
 
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _readDependencyCallback;
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _reportProgressCallback;
+    private static CancellationTokenSource? _activeCancelSource;
+    private static bool _cancelPending;
     private static GCHandle _resultHandle;
     private static byte[]? _error;
 
@@ -120,6 +125,54 @@ internal static class AssetImportWorkerBootstrap
         }
     }
 
+    /// <summary>Registers the worker callback used by <see cref="AssetImportContext.ReportProgress"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(SetReportProgressCallback))]
+    public static unsafe void SetReportProgressCallback(
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback
+    )
+    {
+        lock (Gate)
+        {
+            _reportProgressCallback = callback;
+        }
+    }
+
+    /// <summary>
+    /// Cancels the active managed import without acquiring <see cref="Gate"/>.
+    /// Importer-registered <see cref="CancellationToken"/> callbacks are dispatched
+    /// on the thread pool so they never execute on the coordinator-input thread.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(Cancel))]
+    public static void Cancel()
+    {
+        CancellationTokenSource? cts;
+        lock (CancelGate)
+        {
+            cts = _activeCancelSource;
+            if (cts is null)
+            {
+                _cancelPending = true;
+                return;
+            }
+        }
+
+        ThreadPool.UnsafeQueueUserWorkItem(
+            static target =>
+            {
+                try
+                {
+                    target.Cancel();
+                }
+                catch (ObjectDisposedException)
+                {
+                    // Import finished and disposed its CancellationTokenSource concurrently.
+                }
+            },
+            cts,
+            preferLocal: false
+        );
+    }
+
     /// <summary>
     /// Runs <see cref="AssetImporter.Analyze"/> for <paramref name="handle"/> on one
     /// framed request and returns JSON with its declared source inputs and dependencies.
@@ -197,11 +250,27 @@ internal static class AssetImportWorkerBootstrap
                 var loaded = Importers[handle];
                 DecodeFramedRequest(requestPtr, requestLen, out WorkerImportRequest request, out var settingsAval);
                 var importer = CreateConfiguredImporter(loaded, settingsAval);
+                using var cts = new CancellationTokenSource();
+                bool startCancelled;
+                lock (CancelGate)
+                {
+                    _activeCancelSource = cts;
+                    startCancelled = _cancelPending || request.AlreadyCancelled;
+                    _cancelPending = false;
+                }
+
+                if (startCancelled)
+                {
+                    cts.Cancel();
+                }
+
                 var context = new AssetImportContext(
                     request.SourcePath,
                     request.AssetPath,
                     request.SourceInputs,
-                    ReadDependencyNative
+                    cts.Token,
+                    ReadDependencyNative,
+                    ReportProgressNative
                 );
                 try
                 {
@@ -210,6 +279,11 @@ internal static class AssetImportWorkerBootstrap
                 finally
                 {
                     context.Finish();
+                    lock (CancelGate)
+                    {
+                        _activeCancelSource = null;
+                        _cancelPending = false;
+                    }
                 }
 
                 var main = context.Main
@@ -527,6 +601,43 @@ internal static class AssetImportWorkerBootstrap
         }
 
         throw new InvalidOperationException($"Failed to read asset dependency '{assetPath}'.");
+    }
+
+    private static unsafe void ReportProgressNative(string stage, long completed, long? total)
+    {
+        var callback = _reportProgressCallback;
+        if (callback is null)
+        {
+            throw new InvalidOperationException("The import worker did not register its progress reporter.");
+        }
+
+        var stageBytes = Encoding.UTF8.GetBytes(stage);
+        var payload = new byte[17 + stageBytes.Length];
+        BinaryPrimitives.WriteInt64LittleEndian(payload.AsSpan(0, 8), completed);
+        payload[8] = total.HasValue ? (byte)1 : (byte)0;
+        BinaryPrimitives.WriteInt64LittleEndian(payload.AsSpan(9, 8), total ?? 0L);
+        stageBytes.CopyTo(payload, 17);
+
+        Span<byte> errBuf = stackalloc byte[512];
+        int status;
+        fixed (byte* payloadPtr = payload)
+        fixed (byte* errPtr = errBuf)
+        {
+            status = callback(payloadPtr, payload.Length, errPtr, errBuf.Length);
+        }
+
+        if (status == 0)
+        {
+            return;
+        }
+
+        if (status > 0)
+        {
+            var message = Encoding.UTF8.GetString(errBuf[..Math.Min(status, errBuf.Length)]);
+            throw new ArgumentOutOfRangeException(null, message);
+        }
+
+        throw new InvalidOperationException("The import worker rejected the progress update.");
     }
 
     private static unsafe bool Begin(byte** resultPtr, int* resultLen)

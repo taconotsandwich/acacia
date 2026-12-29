@@ -16,6 +16,7 @@ use crate::test_support::fixture_worker_path;
 
 mod analyze;
 mod identity;
+mod progress_cancel;
 mod settings;
 
 /// The assembly the fixture importer is built as. Its lowercase name is the

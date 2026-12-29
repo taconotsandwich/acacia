@@ -18,7 +18,7 @@ use acacia_import_protocol::{
 
 use super::builtins;
 use super::capabilities::validate_engine_package_capabilities;
-use crate::managed_importer::{LoadedManagedImporter, load_managed_importers};
+use crate::managed_importer::{LoadedManagedImporter, LoadedManagedImporters, load_managed_importers};
 use crate::pipeline::failure::with_import_field;
 use acacia_import_core::ImporterRegistry;
 use acacia_import_core::typed_data::{TypedDataImporter, TypedDataImporters};
@@ -82,9 +82,10 @@ fn serve(
     }
     write_worker_frame(writer, &WorkerFrame::Ready(ready))?;
 
-    let input = CoordinatorInput::start(reader).map_err(|error| WorkerProcessError::Fatal {
-        message: format!("worker could not start its coordinator input thread: {error}"),
-    })?;
+    let input =
+        CoordinatorInput::start(reader, runtime.managed_cancel_hook()).map_err(|error| WorkerProcessError::Fatal {
+            message: format!("worker could not start its coordinator input thread: {error}"),
+        })?;
     loop {
         let event = match input.recv() {
             Ok(event) => event,
@@ -218,6 +219,7 @@ pub(super) struct WorkerRuntime {
     importer_indices: HashMap<String, usize>,
     typed_data: TypedDataImporters,
     catalog: ImporterCatalog,
+    managed_cancel_hook: Option<Arc<dyn Fn() + Send + Sync>>,
 }
 
 impl WorkerRuntime {
@@ -231,6 +233,7 @@ impl WorkerRuntime {
             importer_indices: HashMap::new(),
             typed_data: TypedDataImporters::reserved(),
             catalog: ImporterCatalog::empty(),
+            managed_cancel_hook: None,
         };
         builtins::register_enabled_importers(&mut runtime, |package| {
             required_packages
@@ -250,6 +253,10 @@ impl WorkerRuntime {
 
     pub(super) fn catalog(&self) -> &ImporterCatalog {
         &self.catalog
+    }
+
+    pub(super) fn managed_cancel_hook(&self) -> Option<Arc<dyn Fn() + Send + Sync>> {
+        self.managed_cancel_hook.as_ref().map(Arc::clone)
     }
 
     pub(super) fn invoke(
@@ -309,13 +316,14 @@ impl WorkerRuntime {
         &mut self,
         managed: &ManagedImporterRuntime,
     ) -> Result<(), WorkerRuntimeInitializationError> {
-        let loaded = load_managed_importers(managed)
+        let LoadedManagedImporters { importers, cancel_hook } = load_managed_importers(managed)
             .map_err(|error| WorkerRuntimeInitializationError::ManagedImporters(Box::new(error)))?;
+        self.managed_cancel_hook = Some(cancel_hook);
         for LoadedManagedImporter {
             assembly_path,
             assembly_sha256,
             importer,
-        } in loaded
+        } in importers
         {
             let importer_id = importer.metadata().id;
             self.register(importer, ImporterImplementation::Managed { assembly_sha256 })

@@ -5,6 +5,7 @@ public sealed class AssetImportContext
 {
     private readonly List<AssetImportOutput> _outputs = new();
     private readonly Func<string, byte[]>? _readDependency;
+    private readonly Action<string, long, long?>? _reportProgress;
     private readonly int _ownerThreadId;
     private AssetImportOutput? _main;
     private bool _active = true;
@@ -13,13 +14,17 @@ public sealed class AssetImportContext
         string sourcePath,
         string assetPath = "",
         IReadOnlyList<string>? sourceInputs = null,
-        Func<string, byte[]>? readDependency = null
+        CancellationToken cancellationToken = default,
+        Func<string, byte[]>? readDependency = null,
+        Action<string, long, long?>? reportProgress = null
     )
     {
         SourcePath = sourcePath;
         AssetPath = assetPath;
         SourceInputs = sourceInputs is null ? Array.Empty<string>() : sourceInputs.ToArray();
+        CancellationToken = cancellationToken;
         _readDependency = readDependency;
+        _reportProgress = reportProgress;
         _ownerThreadId = Environment.CurrentManagedThreadId;
     }
 
@@ -36,6 +41,9 @@ public sealed class AssetImportContext
     /// <see cref="AssetImporter.Analyze"/>.
     /// </summary>
     public IReadOnlyList<string> SourceInputs { get; }
+
+    /// <summary>Signaled when the import batch is cancelled.</summary>
+    public CancellationToken CancellationToken { get; }
 
     internal AssetImportOutput? Main => _main;
 
@@ -59,6 +67,17 @@ public sealed class AssetImportContext
         }
 
         return _readDependency(assetPath);
+    }
+
+    /// <summary>
+    /// Reports progress for the running import. Must be called on the thread running
+    /// <see cref="AssetImporter.Import"/> before it returns.
+    /// </summary>
+    public void ReportProgress(string stage, long completed, long? total = null)
+    {
+        ArgumentNullException.ThrowIfNull(stage);
+        EnsureActiveOnOwnerThread(nameof(ReportProgress));
+        _reportProgress?.Invoke(stage, completed, total);
     }
 
     /// <summary>Sets the imported asset's text. Every import sets its main asset exactly once.</summary>
