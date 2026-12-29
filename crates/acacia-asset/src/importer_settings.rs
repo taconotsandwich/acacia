@@ -3,8 +3,9 @@ use alloc::collections::BTreeMap;
 use acacia_binary::{Table, Value};
 
 use self::validation::{
-    canonicalize_value, collect_schema_fields, field_path, materialize_value, validate_initial_version, validate_key,
-    validate_type_schema, validate_value, validate_version_field, value_type_name,
+    canonicalize_value, collect_schema_fields, field_path, materialize_value, reconcile_value,
+    validate_initial_version, validate_key, validate_type_schema, validate_value, validate_version_field,
+    value_type_name,
 };
 
 mod validation;
@@ -141,6 +142,9 @@ impl ImporterSettingType {
 pub struct ImporterSettingField {
     setting_type: ImporterSettingType,
     default: Value,
+    label: Option<String>,
+    tooltip: Option<String>,
+    hidden: bool,
 }
 
 impl ImporterSettingField {
@@ -148,7 +152,13 @@ impl ImporterSettingField {
         validate_type_schema(&setting_type, "$")?;
         let default = canonicalize_value(default, "$")?;
         validate_value(&default, &setting_type, "$")?;
-        Ok(Self { setting_type, default })
+        Ok(Self {
+            setting_type,
+            default,
+            label: None,
+            tooltip: None,
+            hidden: false,
+        })
     }
 
     /// Builds a boolean importer setting field.
@@ -157,20 +167,27 @@ impl ImporterSettingField {
         Self {
             setting_type: ImporterSettingType::Boolean,
             default: Value::Boolean(default),
+            label: None,
+            tooltip: None,
+            hidden: false,
         }
     }
 
     /// Wraps an existing setting field as optional with the inner default.
     #[must_use]
     pub fn optional(inner: Self) -> Self {
-        Self::new(
+        let mut field = Self::new(
             ImporterSettingType::Optional {
                 value: alloc::boxed::Box::new(inner.setting_type),
                 default: inner.default.clone(),
             },
             inner.default,
         )
-        .expect("optional setting wrapping a valid field must be valid")
+        .expect("optional setting wrapping a valid field must be valid");
+        field.label = inner.label;
+        field.tooltip = inner.tooltip;
+        field.hidden = inner.hidden;
+        field
     }
 
     /// Builds an integer importer setting field with optional bounds.
@@ -191,6 +208,29 @@ impl ImporterSettingField {
         Self::new(ImporterSettingType::choice(values), Value::String(default.into()))
     }
 
+    /// Sets an explicit inspector display label (replaces humanized key).
+    #[must_use]
+    pub fn with_label(mut self, label: impl Into<String>) -> Self {
+        let label = label.into();
+        self.label = (!label.trim().is_empty()).then_some(label);
+        self
+    }
+
+    /// Sets an inspector tooltip shown for this setting field.
+    #[must_use]
+    pub fn with_tooltip(mut self, tooltip: impl Into<String>) -> Self {
+        let tooltip = tooltip.into();
+        self.tooltip = (!tooltip.trim().is_empty()).then_some(tooltip);
+        self
+    }
+
+    /// Marks whether this setting field is hidden from the inspector.
+    #[must_use]
+    pub fn with_hidden(mut self, hidden: bool) -> Self {
+        self.hidden = hidden;
+        self
+    }
+
     #[must_use]
     pub fn setting_type(&self) -> &ImporterSettingType {
         &self.setting_type
@@ -200,6 +240,37 @@ impl ImporterSettingField {
     pub fn default_value(&self) -> &Value {
         &self.default
     }
+
+    #[must_use]
+    pub fn label(&self) -> Option<&str> {
+        self.label.as_deref()
+    }
+
+    #[must_use]
+    pub fn tooltip(&self) -> Option<&str> {
+        self.tooltip.as_deref()
+    }
+
+    #[must_use]
+    pub fn is_hidden(&self) -> bool {
+        self.hidden
+    }
+}
+
+/// One stored setting field dropped while reconciling a managed importer's
+/// stored settings against its current schema.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DroppedImporterSetting {
+    pub field: String,
+    pub reason: String,
+}
+
+/// Canonical settings produced by reconciling a managed importer's stored
+/// values against its current schema, alongside any dropped fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReconciledImporterSettings {
+    pub settings: ImporterSettings,
+    pub dropped: Vec<DroppedImporterSetting>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -335,6 +406,40 @@ impl ImporterSettingsSchema {
         let materialized = ImporterSettings::new(values)?;
         self.validate(&materialized)?;
         Ok(materialized)
+    }
+
+    /// Reconcile stored settings for a managed importer against its current
+    /// schema: missing fields take their default, and stored values whose field
+    /// is gone or no longer fits are dropped in favor of the default and
+    /// reported in `dropped`.
+    #[must_use]
+    pub fn reconcile_managed_settings(&self, settings: &ImporterSettings) -> ReconciledImporterSettings {
+        let mut dropped = Vec::new();
+        for key in settings.values().keys() {
+            if !self.fields.contains_key(key) {
+                dropped.push(DroppedImporterSetting {
+                    field: key.clone(),
+                    reason: "field is no longer declared".to_owned(),
+                });
+            }
+        }
+
+        let mut values = Table::new();
+        for (key, field) in &self.fields {
+            let value = match settings.values().get(key) {
+                Some(stored) => reconcile_value(stored, &field.setting_type, &field.default, key, &mut dropped),
+                None => field.default.clone(),
+            };
+            values.insert(key.clone(), value);
+        }
+
+        let reconciled = ImporterSettings::new(values)
+            .expect("reconciled managed importer settings must satisfy the validated schema");
+        debug_assert!(self.validate(&reconciled).is_ok());
+        ReconciledImporterSettings {
+            settings: reconciled,
+            dropped,
+        }
     }
 }
 

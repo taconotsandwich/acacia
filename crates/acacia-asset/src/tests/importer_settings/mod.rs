@@ -530,3 +530,30 @@ fn settings_version_is_checked_before_future_fields() {
         format!("importer settings: unsupported version {UNSUPPORTED}; expected {INITIAL_SETTINGS_VERSION}")
     );
 }
+
+#[test]
+fn setting_field_serde_round_trip_preserves_inspector_metadata() {
+    let schema = ImporterSettingsSchema::new([
+        (
+            "scale",
+            ImporterSettingField::float(1.0, Some(0.1), Some(10.0))
+                .expect("valid float field")
+                .with_label("Import Scale")
+                .with_tooltip("Scale factor applied during import."),
+        ),
+        ("secret", ImporterSettingField::boolean(false).with_hidden(true)),
+    ])
+    .expect("valid schema");
+
+    let encoded = serde_json::to_vec(&schema).expect("serialize schema");
+    let decoded: ImporterSettingsSchema = serde_json::from_slice(&encoded).expect("deserialize schema");
+    assert_eq!(decoded, schema);
+    let scale = decoded.fields().get("scale").expect("scale field");
+    assert_eq!(scale.label(), Some("Import Scale"));
+    assert_eq!(scale.tooltip(), Some("Scale factor applied during import."));
+    assert!(!scale.is_hidden());
+    let secret = decoded.fields().get("secret").expect("secret field");
+    assert_eq!(secret.label(), None);
+    assert_eq!(secret.tooltip(), None);
+    assert!(secret.is_hidden());
+}

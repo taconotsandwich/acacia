@@ -10,13 +10,14 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportProgressSink,
-    ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema, Sha256Digest, hash_bytes,
+    ImportResult, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettingsSchema,
+    Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_cs::hosting::bridge::CoreClrHost;
 use acacia_script_cs::hosting::runtime::ScriptingError;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 const BOOTSTRAP_TYPE: &str = "Acacia.Editor.Assets.AssetImportWorkerBootstrap, Acacia.Editor";
 const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
@@ -65,7 +66,7 @@ pub(crate) fn load_managed_importers(
                     path: path.clone(),
                     detail,
                 })?;
-        for declaration in declarations {
+        for (declaration, settings_schema) in declarations {
             loaded.push(LoadedManagedImporter {
                 assembly_path: path.clone(),
                 assembly_sha256: actual.clone(),
@@ -77,6 +78,7 @@ pub(crate) fn load_managed_importers(
                         declaration.package,
                         declaration.extensions,
                     ),
+                    settings_schema,
                     bootstrap: Arc::clone(&bootstrap),
                 },
             });
@@ -107,6 +109,7 @@ pub(crate) enum ManagedImporterLoadError {
 pub(crate) struct ManagedImporter {
     handle: i32,
     metadata: ImporterMetadata,
+    settings_schema: ImporterSettingsSchema,
     bootstrap: Arc<Bootstrap>,
 }
 
@@ -116,7 +119,7 @@ impl Importer for ManagedImporter {
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {
-        ImporterSettingsSchema::empty()
+        self.settings_schema.clone()
     }
 
     fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
@@ -131,7 +134,12 @@ impl Importer for ManagedImporter {
         let failed = |detail: String| {
             AssetRegistryError::Import(format!("managed importer `{}` failed: {detail}", self.metadata.id))
         };
-        let result = self.bootstrap.import(self.handle, ctx.source_path()).map_err(failed)?;
+        let settings_aval = acacia_binary::binary_value::encode_table(ctx.settings().values())
+            .map_err(|error| failed(format!("failed to encode importer settings: {error}")))?;
+        let result = self
+            .bootstrap
+            .import(self.handle, ctx.source_path(), &settings_aval)
+            .map_err(failed)?;
         let mut outputs = Vec::new();
         for (output, data) in decode_outputs(&result).map_err(failed)? {
             let (asset_id, subasset) = match output.name {
@@ -202,22 +210,27 @@ impl Bootstrap {
         }
     }
 
-    fn load_assembly(&self, path: &Path, image: &[u8]) -> Result<Vec<ManagedImporterDeclaration>, String> {
+    fn load_assembly(
+        &self,
+        path: &Path,
+        image: &[u8],
+    ) -> Result<Vec<(ManagedImporterDeclaration, ImporterSettingsSchema)>, String> {
         let path = path.to_string_lossy();
         let path_len = buffer_len(path.as_bytes())?;
         let image_len = buffer_len(image)?;
-        let json = self.call(|result, result_len| {
+        let framed = self.call(|result, result_len| {
             // SAFETY: both buffers outlive the call; the managed side copies them.
             unsafe { (self.load_assembly)(path.as_ptr(), path_len, image.as_ptr(), image_len, result, result_len) }
         })?;
-        serde_json::from_slice(&json).map_err(|error| format!("managed importer declarations are malformed: {error}"))
+        decode_declarations(&framed)
     }
 
-    fn import(&self, handle: i32, source_path: &str) -> Result<Vec<u8>, String> {
-        let source_len = buffer_len(source_path.as_bytes())?;
+    fn import(&self, handle: i32, source_path: &str, settings_aval: &[u8]) -> Result<Vec<u8>, String> {
+        let request = encode_framed_request(&ManagedImportRequest { source_path }, settings_aval)?;
+        let request_len = buffer_len(&request)?;
         self.call(|result, result_len| {
-            // SAFETY: the path outlives the call; the managed side copies it.
-            unsafe { (self.import)(handle, source_path.as_ptr(), source_len, result, result_len) }
+            // SAFETY: the request buffer outlives the call; the managed side reads it synchronously.
+            unsafe { (self.import)(handle, request.as_ptr(), request_len, result, result_len) }
         })
     }
 
@@ -258,6 +271,24 @@ fn buffer_len(bytes: &[u8]) -> Result<i32, String> {
     i32::try_from(bytes.len()).map_err(|_| "a managed importer buffer exceeds 2 GiB".to_string())
 }
 
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ManagedImportRequest<'a> {
+    source_path: &'a str,
+}
+
+fn encode_framed_request<H: Serialize>(header: &H, payload: &[u8]) -> Result<Vec<u8>, String> {
+    let header_bytes =
+        serde_json::to_vec(header).map_err(|error| format!("failed to encode managed request header: {error}"))?;
+    let header_len =
+        u32::try_from(header_bytes.len()).map_err(|_| "managed request header exceeds 4 GiB".to_string())?;
+    let mut framed = Vec::with_capacity(4 + header_bytes.len() + payload.len());
+    framed.extend_from_slice(&header_len.to_le_bytes());
+    framed.extend_from_slice(&header_bytes);
+    framed.extend_from_slice(payload);
+    Ok(framed)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ManagedImporterDeclaration {
@@ -266,6 +297,113 @@ struct ManagedImporterDeclaration {
     algorithm_version: String,
     package: String,
     extensions: Vec<String>,
+    #[serde(default)]
+    settings_schema: Option<ManagedSettingsSchema>,
+    #[serde(default)]
+    default_settings_length: usize,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ManagedSettingsSchema {
+    fields: Vec<ManagedSettingField>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ManagedSettingField {
+    key: String,
+    #[serde(rename = "type")]
+    setting_type: ImporterSettingType,
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    tooltip: Option<String>,
+    #[serde(default)]
+    hidden: bool,
+}
+
+fn decode_declarations(framed: &[u8]) -> Result<Vec<(ManagedImporterDeclaration, ImporterSettingsSchema)>, String> {
+    let malformed = |reason: &str| format!("managed importer declarations are malformed: {reason}");
+    let (header_len, rest) = framed
+        .split_first_chunk::<4>()
+        .ok_or_else(|| malformed("missing header length"))?;
+    let (header, mut blobs) = rest
+        .split_at_checked(u32::from_le_bytes(*header_len) as usize)
+        .ok_or_else(|| malformed("header is truncated"))?;
+    let declarations: Vec<ManagedImporterDeclaration> =
+        serde_json::from_slice(header).map_err(|error| malformed(&error.to_string()))?;
+    let mut result = Vec::with_capacity(declarations.len());
+    for declaration in declarations {
+        let (defaults_bytes, rest) = blobs
+            .split_at_checked(declaration.default_settings_length)
+            .ok_or_else(|| malformed("default settings payload is truncated"))?;
+        blobs = rest;
+        let schema = build_settings_schema(&declaration, defaults_bytes)?;
+        result.push((declaration, schema));
+    }
+    if !blobs.is_empty() {
+        return Err(malformed("trailing default settings bytes"));
+    }
+    Ok(result)
+}
+
+fn build_settings_schema(
+    declaration: &ManagedImporterDeclaration,
+    defaults_bytes: &[u8],
+) -> Result<ImporterSettingsSchema, String> {
+    let Some(schema_dto) = declaration.settings_schema.as_ref() else {
+        if !defaults_bytes.is_empty() {
+            return Err(format!(
+                "managed importer `{}` has default settings bytes without a settings schema",
+                declaration.id
+            ));
+        }
+        return Ok(ImporterSettingsSchema::empty());
+    };
+    let mut defaults = acacia_binary::binary_value::decode_table(defaults_bytes).map_err(|error| {
+        format!(
+            "managed importer `{}` defaults are invalid AVAL: {error}",
+            declaration.id
+        )
+    })?;
+    let mut fields = Vec::with_capacity(schema_dto.fields.len());
+    for spec in &schema_dto.fields {
+        let default = defaults.remove(&spec.key).ok_or_else(|| {
+            format!(
+                "managed importer `{}` default settings are missing field `{}`",
+                declaration.id, spec.key
+            )
+        })?;
+        let mut field = ImporterSettingField::new(spec.setting_type.clone(), default).map_err(|error| {
+            format!(
+                "managed importer `{}` setting `{}` has an invalid schema or default: {error}",
+                declaration.id, spec.key
+            )
+        })?;
+        if let Some(label) = &spec.label {
+            field = field.with_label(label.clone());
+        }
+        if let Some(tooltip) = &spec.tooltip {
+            field = field.with_tooltip(tooltip.clone());
+        }
+        if spec.hidden {
+            field = field.with_hidden(true);
+        }
+        fields.push((spec.key.clone(), field));
+    }
+    if let Some(extra) = defaults.keys().next() {
+        return Err(format!(
+            "managed importer `{}` default settings contain undeclared field `{extra}`",
+            declaration.id
+        ));
+    }
+    ImporterSettingsSchema::new(fields).map_err(|error| {
+        format!(
+            "managed importer `{}` settings schema is invalid: {error}",
+            declaration.id
+        )
+    })
 }
 
 #[derive(Deserialize)]

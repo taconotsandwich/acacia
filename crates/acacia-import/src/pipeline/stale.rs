@@ -75,8 +75,26 @@ impl ImportPipeline {
             let Some(binding) = entry.importer() else {
                 continue;
             };
+            let settings = self
+                .importer_registry
+                .effective_entry_settings(entry)
+                .map_err(|error| {
+                    source_failure(
+                        FailingSource {
+                            key: Some(entry.key()),
+                            asset_id: Some(entry.id()),
+                            importer_id: Some(binding.importer_id()),
+                            ..FailingSource::at(&full_path)
+                        },
+                        &self.target,
+                        ImportFailurePhase::Analysis,
+                        ImportFailureKind::InvalidAction,
+                        error,
+                    )
+                })?
+                .unwrap_or_else(|| binding.settings().clone());
             let request = self
-                .analyze_request(entry.id(), entry.path(), &full_path, binding.settings().clone())
+                .analyze_request(entry.id(), entry.path(), &full_path, settings)
                 .map_err(|error| {
                     source_failure(
                         FailingSource {

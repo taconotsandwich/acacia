@@ -217,11 +217,21 @@ fn schema_error(reason: impl Into<String>) -> ImporterSettingsError {
     }
 }
 
+fn is_false(value: &bool) -> bool {
+    !*value
+}
+
 #[derive(Serialize)]
 #[serde(deny_unknown_fields)]
 struct SettingFieldRef<'a> {
     setting_type: &'a ImporterSettingType,
     default: &'a Value,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    label: Option<&'a str>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    tooltip: Option<&'a str>,
+    #[serde(default, skip_serializing_if = "is_false")]
+    hidden: bool,
 }
 
 #[derive(Deserialize)]
@@ -229,6 +239,12 @@ struct SettingFieldRef<'a> {
 struct SettingFieldOwned {
     setting_type: ImporterSettingType,
     default: Value,
+    #[serde(default)]
+    label: Option<String>,
+    #[serde(default)]
+    tooltip: Option<String>,
+    #[serde(default)]
+    hidden: bool,
 }
 
 impl Serialize for ImporterSettingField {
@@ -239,6 +255,9 @@ impl Serialize for ImporterSettingField {
         SettingFieldRef {
             setting_type: &self.setting_type,
             default: &self.default,
+            label: self.label.as_deref(),
+            tooltip: self.tooltip.as_deref(),
+            hidden: self.hidden,
         }
         .serialize(serializer)
     }
@@ -250,7 +269,17 @@ impl<'de> Deserialize<'de> for ImporterSettingField {
         D: Deserializer<'de>,
     {
         let field = SettingFieldOwned::deserialize(deserializer)?;
-        Self::new(field.setting_type, field.default).map_err(D::Error::custom)
+        let mut built = Self::new(field.setting_type, field.default).map_err(D::Error::custom)?;
+        if let Some(label) = field.label {
+            built = built.with_label(label);
+        }
+        if let Some(tooltip) = field.tooltip {
+            built = built.with_tooltip(tooltip);
+        }
+        if field.hidden {
+            built = built.with_hidden(true);
+        }
+        Ok(built)
     }
 }
 

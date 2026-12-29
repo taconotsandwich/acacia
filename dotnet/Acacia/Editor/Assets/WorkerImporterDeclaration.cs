@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace Acacia.Editor.Assets;
 
 internal sealed record WorkerImporterDeclaration(
@@ -5,5 +7,7 @@ internal sealed record WorkerImporterDeclaration(
     string Id,
     string AlgorithmVersion,
     string Package,
-    IReadOnlyList<string> Extensions
+    IReadOnlyList<string> Extensions,
+    JsonElement? SettingsSchema,
+    int DefaultSettingsLength
 );

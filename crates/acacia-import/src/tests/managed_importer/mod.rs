@@ -15,6 +15,7 @@ use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
 
 mod identity;
+mod settings;
 
 /// The assembly the fixture importer is built as. Its lowercase name is the
 /// importer's package.
@@ -161,11 +162,7 @@ impl Project {
         self.pipeline_with_cache(importer, None)
     }
 
-    pub(super) fn pipeline_with_cache(
-        &self,
-        importer: &ImporterFixture,
-        action_cache: Option<Arc<dyn ActionCacheTransport>>,
-    ) -> ImportPipeline {
+    pub(super) fn registry(&self, importer: &ImporterFixture) -> ImporterRegistry {
         let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("the pinned .NET SDK must be available to host the managed importer");
         let hostfxr = sdk.hostfxr_path().expect("locate the pinned SDK's hostfxr");
@@ -185,13 +182,20 @@ impl Project {
         )
         .expect("the worker initialization")
         .with_managed_importers(runtime);
-        let registry = ImporterRegistry::start_worker(
+        ImporterRegistry::start_worker(
             &fixture_worker_path(),
             &initialization,
             crate::ImportPreparationControl::default(),
         )
-        .expect("start the import worker with the managed importer");
-        ImportPipeline::with_importer_registry(&self.root, registry, action_cache)
+        .expect("start the import worker with the managed importer")
+    }
+
+    pub(super) fn pipeline_with_cache(
+        &self,
+        importer: &ImporterFixture,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    ) -> ImportPipeline {
+        ImportPipeline::with_importer_registry(&self.root, self.registry(importer), action_cache)
     }
 }
 

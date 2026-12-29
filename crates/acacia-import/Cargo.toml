@@ -358,6 +358,7 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 insta = { workspace = true }
 image = { workspace = true, features = ["webp", "tiff"] }
 tempfile.workspace = true

@@ -2,14 +2,19 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using Acacia.Engine.CompilerServices;
+using Acacia.Engine.Serialization;
 
 namespace Acacia.Editor.Assets;
 
 /// <summary>CoreCLR entry points the import worker uses to run declared asset importers.</summary>
 internal static class AssetImportWorkerBootstrap
 {
+    private sealed record LoadedImporter(AssetImporterEntry Entry, JsonElement? SettingsSchema);
+    private sealed record WorkerImportRequest(string SourcePath);
+
     private static readonly object Gate = new();
-    private static readonly List<AssetImporterEntry> Importers = new();
+    private static readonly List<LoadedImporter> Importers = new();
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -27,7 +32,9 @@ internal static class AssetImportWorkerBootstrap
 
     /// <summary>
     /// Loads one assembly from <paramref name="imagePtr"/>, the bytes the worker
-    /// verified, and returns the importers its declaration table lists.
+    /// verified, and returns its declared importers framed as a little-endian
+    /// header length, JSON declarations and each importer's default settings
+    /// encoded as AVAL bytes.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadAssembly))]
     public static unsafe int LoadAssembly(
@@ -58,14 +65,31 @@ internal static class AssetImportWorkerBootstrap
                 var assembly = new EditorPluginLoadContext(new[] { path }).LoadPlugin(path, image);
                 var declared = EditorDeclarationTable.Read(assembly, null)?.Importers
                     ?? Array.Empty<AssetImporterEntry>();
-                var importers = new List<WorkerImporterDeclaration>();
+                var importers = new List<WorkerImporterDeclaration>(declared.Count);
+                var defaultBlobs = new List<byte[]>(declared.Count);
+                var staged = new List<LoadedImporter>(declared.Count);
+                var nextHandle = Importers.Count;
                 foreach (var entry in declared)
                 {
-                    importers.Add(ToDto(Importers.Count, entry.Descriptor));
-                    Importers.Add(entry);
+                    JsonElement? schema = null;
+                    byte[] defaultsAval = Array.Empty<byte>();
+                    if (entry.SettingsSchemaJson is not null)
+                    {
+                        using var doc = JsonDocument.Parse(entry.SettingsSchemaJson);
+                        schema = doc.RootElement.Clone();
+                        var instance = entry.Create();
+                        var table = entry.WriteSettings(instance);
+                        var normalized = NormalizeDefaultsTable(entry.Descriptor.Id, table, schema.Value);
+                        defaultsAval = BinaryValueWriter.EncodeTable(normalized);
+                    }
+
+                    importers.Add(ToDto(nextHandle++, entry.Descriptor, schema, defaultsAval.Length));
+                    defaultBlobs.Add(defaultsAval);
+                    staged.Add(new LoadedImporter(entry, schema));
                 }
 
-                return Publish(JsonSerializer.SerializeToUtf8Bytes(importers, JsonOptions), resultPtr, resultLen);
+                Importers.AddRange(staged);
+                return Publish(EncodeDeclarations(importers, defaultBlobs), resultPtr, resultLen);
             }
             catch (Exception ex)
             {
@@ -75,15 +99,16 @@ internal static class AssetImportWorkerBootstrap
     }
 
     /// <summary>
-    /// Runs the importer <paramref name="handle"/> names on one source file and
-    /// returns its outputs: a little-endian header length, the JSON header and
-    /// the concatenated output data, main asset first.
+    /// Runs the importer <paramref name="handle"/> names on one framed import
+    /// request (little-endian JSON header length, JSON metadata and AVAL
+    /// settings bytes) and returns its outputs: a little-endian header length,
+    /// the JSON header and the concatenated output data, main asset first.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(Import))]
     public static unsafe int Import(
         int handle,
-        byte* sourcePathPtr,
-        int sourcePathLen,
+        byte* requestPtr,
+        int requestLen,
         byte** resultPtr,
         int* resultLen
     )
@@ -102,12 +127,14 @@ internal static class AssetImportWorkerBootstrap
                     throw new ArgumentOutOfRangeException(nameof(handle), handle, "Unknown asset importer handle.");
                 }
 
-                var entry = Importers[handle];
-                var context = new AssetImportContext(DecodeString(sourcePathPtr, sourcePathLen));
-                entry.Create().Import(context);
+                var loaded = Importers[handle];
+                DecodeFramedRequest(requestPtr, requestLen, out WorkerImportRequest request, out var settingsAval);
+                var importer = CreateConfiguredImporter(loaded, settingsAval);
+                var context = new AssetImportContext(request.SourcePath);
+                importer.Import(context);
                 var main = context.Main
                     ?? throw new InvalidOperationException(
-                        $"Asset importer '{entry.Descriptor.Id}' did not set its main asset."
+                        $"Asset importer '{loaded.Entry.Descriptor.Id}' did not set its main asset."
                     );
                 return Publish(EncodeOutputs(context.Outputs.Prepend(main).ToArray()), resultPtr, resultLen);
             }
@@ -144,6 +171,228 @@ internal static class AssetImportWorkerBootstrap
             _error = null;
             return bytes.Length;
         }
+    }
+
+    private static unsafe void DecodeFramedRequest<THeader>(
+        byte* requestPtr,
+        int requestLen,
+        out THeader header,
+        out ReadOnlySpan<byte> payload
+    )
+    {
+        if (requestPtr is null || requestLen < sizeof(uint))
+        {
+            throw new ArgumentException("The import worker passed a truncated request buffer.");
+        }
+
+        var span = new ReadOnlySpan<byte>(requestPtr, requestLen);
+        var headerLen = BinaryPrimitives.ReadUInt32LittleEndian(span);
+        if (headerLen > (uint)(span.Length - sizeof(uint)))
+        {
+            throw new ArgumentException("The import worker passed a request with an invalid header length.");
+        }
+
+        var headerBytes = span.Slice(sizeof(uint), (int)headerLen);
+        header = JsonSerializer.Deserialize<THeader>(headerBytes, JsonOptions)
+            ?? throw new ArgumentException("The import worker passed a null request header.");
+        payload = span.Slice(sizeof(uint) + (int)headerLen);
+    }
+
+    private static AssetImporter CreateConfiguredImporter(
+        LoadedImporter loaded,
+        ReadOnlySpan<byte> settingsAval
+    )
+    {
+        var importer = loaded.Entry.Create();
+        if (loaded.SettingsSchema is not { } schema)
+        {
+            return importer;
+        }
+
+        if (settingsAval.IsEmpty)
+        {
+            throw new ArgumentException("The import worker passed an empty settings buffer.");
+        }
+
+        var table = BinaryValueReader.DecodeTable(settingsAval);
+        var prepared = PrepareIncomingSettingsTable(table, schema);
+        loaded.Entry.ApplySettings(importer, prepared);
+        return importer;
+    }
+
+    private static Dictionary<string, object> NormalizeDefaultsTable(
+        string importerId,
+        Dictionary<string, object> table,
+        JsonElement schema
+    )
+    {
+        var normalized = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+        foreach (var field in schema.GetProperty("fields").EnumerateArray())
+        {
+            var key = field.GetProperty("key").GetString()!;
+            if (!table.TryGetValue(key, out var value))
+            {
+                throw new InvalidOperationException(
+                    $"Asset importer '{importerId}' setting '{key}' was not written by its tree codec."
+                );
+            }
+
+            normalized.Add(key, NormalizeDefaultValue(importerId, key, value, field.GetProperty("type")));
+        }
+
+        return normalized;
+    }
+
+    private static object NormalizeDefaultValue(string importerId, string path, object value, JsonElement type)
+    {
+        if (TreeReader.IsNull(value))
+        {
+            throw new InvalidOperationException(
+                $"Asset importer '{importerId}' setting '{path}' defaults to null; initialize setting fields to "
+                    + "non-null values."
+            );
+        }
+
+        var kind = type.GetProperty("type").GetString();
+        switch (kind)
+        {
+            case "array":
+            {
+                var elementType = type.GetProperty("element");
+                var items = (List<object>)value;
+                var normalized = new List<object>(items.Count);
+                for (var i = 0; i < items.Count; i++)
+                {
+                    normalized.Add(NormalizeDefaultValue(importerId, $"{path}[{i}]", items[i], elementType));
+                }
+
+                return normalized;
+            }
+            case "object":
+            {
+                var fields = type.GetProperty("fields");
+                var table = (Dictionary<string, object>)value;
+                var normalized = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+                foreach (var prop in fields.EnumerateObject())
+                {
+                    if (!table.TryGetValue(prop.Name, out var nested))
+                    {
+                        throw new InvalidOperationException(
+                            $"Asset importer '{importerId}' setting '{path}.{prop.Name}' was not written by its codec."
+                        );
+                    }
+
+                    normalized.Add(
+                        prop.Name,
+                        NormalizeDefaultValue(importerId, $"{path}.{prop.Name}", nested, prop.Value)
+                    );
+                }
+
+                return normalized;
+            }
+            case "map":
+            {
+                var valueType = type.GetProperty("value");
+                var table = (Dictionary<string, object>)value;
+                var normalized = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+                foreach (var (rawKey, item) in table)
+                {
+                    var key = TreeReader.StringKey(rawKey);
+                    normalized.Add(key, NormalizeDefaultValue(importerId, $"{path}.{key}", item, valueType));
+                }
+
+                return normalized;
+            }
+            default:
+                return value;
+        }
+    }
+
+    private static Dictionary<string, object> PrepareIncomingSettingsTable(
+        Dictionary<string, object> table,
+        JsonElement schema
+    )
+    {
+        var prepared = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+        foreach (var field in schema.GetProperty("fields").EnumerateArray())
+        {
+            var key = field.GetProperty("key").GetString()!;
+            if (table.TryGetValue(key, out var value))
+            {
+                prepared.Add(key, PrepareIncomingSettingsValue(value, field.GetProperty("type")));
+            }
+        }
+
+        return prepared;
+    }
+
+    private static object PrepareIncomingSettingsValue(object value, JsonElement type)
+    {
+        var kind = type.GetProperty("type").GetString();
+        switch (kind)
+        {
+            case "array":
+            {
+                var elementType = type.GetProperty("element");
+                var items = (List<object>)value;
+                var prepared = new List<object>(items.Count);
+                foreach (var item in items)
+                {
+                    prepared.Add(PrepareIncomingSettingsValue(item, elementType));
+                }
+
+                return prepared;
+            }
+            case "object":
+            {
+                var fields = type.GetProperty("fields");
+                var table = (Dictionary<string, object>)value;
+                var prepared = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+                foreach (var prop in fields.EnumerateObject())
+                {
+                    if (table.TryGetValue(prop.Name, out var nested))
+                    {
+                        prepared.Add(prop.Name, PrepareIncomingSettingsValue(nested, prop.Value));
+                    }
+                }
+
+                return prepared;
+            }
+            case "map":
+            {
+                var valueType = type.GetProperty("value");
+                var table = (Dictionary<string, object>)value;
+                var prepared = new Dictionary<string, object>(table.Count, StringComparer.Ordinal);
+                foreach (var (key, item) in table)
+                {
+                    prepared.Add(TreeWriter.KeyOf(key), PrepareIncomingSettingsValue(item, valueType));
+                }
+
+                return prepared;
+            }
+            default:
+                return value;
+        }
+    }
+
+    private static byte[] EncodeDeclarations(
+        IReadOnlyList<WorkerImporterDeclaration> declarations,
+        IReadOnlyList<byte[]> defaultBlobs
+    )
+    {
+        var header = JsonSerializer.SerializeToUtf8Bytes(declarations, JsonOptions);
+        var total = sizeof(uint) + header.Length + defaultBlobs.Sum(blob => blob.Length);
+        var result = new byte[total];
+        BinaryPrimitives.WriteUInt32LittleEndian(result, (uint)header.Length);
+        header.CopyTo(result, sizeof(uint));
+        var offset = sizeof(uint) + header.Length;
+        foreach (var blob in defaultBlobs)
+        {
+            blob.CopyTo(result, offset);
+            offset += blob.Length;
+        }
+
+        return result;
     }
 
     private static unsafe bool Begin(byte** resultPtr, int* resultLen)
@@ -211,8 +460,21 @@ internal static class AssetImportWorkerBootstrap
         return Encoding.UTF8.GetString(valuePtr, valueLen);
     }
 
-    private static WorkerImporterDeclaration ToDto(int handle, AssetImporterDescriptor descriptor) =>
-        new(handle, descriptor.Id, descriptor.AlgorithmVersion, descriptor.Package, descriptor.Extensions);
+    private static WorkerImporterDeclaration ToDto(
+        int handle,
+        AssetImporterDescriptor descriptor,
+        JsonElement? settingsSchema,
+        int defaultSettingsLength
+    ) =>
+        new(
+            handle,
+            descriptor.Id,
+            descriptor.AlgorithmVersion,
+            descriptor.Package,
+            descriptor.Extensions,
+            settingsSchema,
+            defaultSettingsLength
+        );
 
     private static void FreeResultHandle()
     {

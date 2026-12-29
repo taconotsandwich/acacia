@@ -434,3 +434,184 @@ fn materializing_registry_defaults_fills_omitted_optional_settings_of_project_so
     );
     assert_eq!(catalog.materialize_registry_defaults(&mut registry).unwrap(), 0);
 }
+
+#[test]
+fn managed_importer_settings_survive_renamed_and_incompatible_fields_while_builtins_stay_strict() {
+    let schema = ImporterSettingsSchema::new([
+        (
+            "scale",
+            ImporterSettingField::float(1.5, Some(0.1), Some(10.0)).unwrap(),
+        ),
+        ("mode", ImporterSettingField::choice("Fast", &["Fast", "Best"]).unwrap()),
+    ])
+    .unwrap();
+    let stored = ImporterSettings::new([
+        ("old_name", acacia_binary::Value::Integer(42)),
+        ("mode", acacia_binary::Value::String("RemovedMode".to_owned())),
+    ])
+    .unwrap();
+
+    let managed_catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(
+            ImporterDeclaration::new(
+                ImporterMetadata::new("acme.custom", "1", "acme-pkg", ["custom"]),
+                schema.clone(),
+            )
+            .unwrap(),
+            ImporterImplementation::Managed {
+                assembly_sha256: crate::hash_bytes(b"asm"),
+            },
+            "test-engine",
+        )
+        .unwrap(),
+    ])
+    .unwrap();
+    let mut managed_registry = registry_with_importer_binding("assets/item.custom", "acme.custom", stored.clone());
+    assert!(
+        managed_catalog.validate_registry(&managed_registry).is_ok(),
+        "managed importer assets must not break project validation on renamed/changed setting fields"
+    );
+    assert_eq!(
+        managed_catalog
+            .materialize_registry_defaults(&mut managed_registry)
+            .unwrap(),
+        1
+    );
+    let reconciled = managed_registry
+        .lookup_by_path("assets/item.custom")
+        .and_then(RegistryEntry::importer)
+        .expect("managed binding")
+        .settings();
+    assert_eq!(reconciled.get("old_name"), None);
+    assert_eq!(reconciled.get("scale"), Some(&acacia_binary::Value::Float(1.5)));
+    assert_eq!(
+        reconciled.get("mode"),
+        Some(&acacia_binary::Value::String("Fast".to_owned()))
+    );
+
+    let builtin_catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(
+            ImporterDeclaration::new(
+                ImporterMetadata::new("acme.builtin", "1", "acacia-core", ["custom"]),
+                schema,
+            )
+            .unwrap(),
+            ImporterImplementation::BuiltIn,
+            "test-engine",
+        )
+        .unwrap(),
+    ])
+    .unwrap();
+    let builtin_registry = registry_with_importer_binding("assets/item.custom", "acme.builtin", stored);
+    assert!(
+        builtin_catalog.validate_registry(&builtin_registry).is_err(),
+        "built-in importers must stay strict on unknown/invalid settings"
+    );
+}
+
+#[test]
+fn materialize_registry_defaults_reporting_reports_dropped_managed_fields_and_leaves_unloaded_importers_untouched() {
+    let schema = ImporterSettingsSchema::new([
+        ("added", ImporterSettingField::boolean(true)),
+        (
+            "scale",
+            ImporterSettingField::float(2.0, Some(0.5), Some(10.0)).unwrap(),
+        ),
+        (
+            "nested",
+            ImporterSettingField::new(
+                ImporterSettingType::Object {
+                    fields: BTreeMap::from([(
+                        "limit".to_owned(),
+                        ImporterSettingType::Integer {
+                            minimum: Some(1),
+                            maximum: Some(8),
+                        },
+                    )]),
+                },
+                acacia_binary::Value::Table(BTreeMap::from([("limit".to_owned(), acacia_binary::Value::Integer(4))])),
+            )
+            .unwrap(),
+        ),
+    ])
+    .unwrap();
+    let stored = ImporterSettings::new([
+        ("renamed", acacia_binary::Value::String("gone".to_owned())),
+        ("scale", acacia_binary::Value::Float(99.0)),
+        (
+            "nested",
+            acacia_binary::Value::Table(BTreeMap::from([
+                ("old_nested".to_owned(), acacia_binary::Value::Boolean(false)),
+                ("limit".to_owned(), acacia_binary::Value::String("bad".to_owned())),
+            ])),
+        ),
+    ])
+    .unwrap();
+    let unloaded_stored = ImporterSettings::new([("keep_me", acacia_binary::Value::Integer(7))]).unwrap();
+
+    let catalog = ImporterCatalog::new(vec![
+        ImporterCatalogEntry::new(
+            ImporterDeclaration::new(
+                ImporterMetadata::new("acme.custom", "1", "acme-pkg", ["custom"]),
+                schema,
+            )
+            .unwrap(),
+            ImporterImplementation::Managed {
+                assembly_sha256: crate::hash_bytes(b"asm"),
+            },
+            "test-engine",
+        )
+        .unwrap(),
+    ])
+    .unwrap();
+    let mut registry = AssetRegistry::new();
+    let managed_id = registry
+        .register_imported_source(
+            "assets/item.custom",
+            "Text",
+            crate::ImporterBinding::new("acme.custom", stored).unwrap(),
+        )
+        .unwrap();
+    let unloaded_id = registry
+        .register_imported_source(
+            "assets/other.unloaded",
+            "Text",
+            crate::ImporterBinding::new("acme.unloaded", unloaded_stored.clone()).unwrap(),
+        )
+        .unwrap();
+
+    let (updated, dropped) = catalog.materialize_registry_defaults_reporting(&mut registry).unwrap();
+    assert_eq!(updated, 1);
+    let dropped_fields: Vec<&str> = dropped.iter().map(|item| item.field.as_str()).collect();
+    assert_eq!(
+        dropped_fields,
+        vec!["renamed", "nested.old_nested", "nested.limit", "scale"],
+        "missing newly added field must not appear in dropped; renamed/invalid fields must"
+    );
+    assert!(dropped.iter().all(|item| item.asset_path == "assets/item.custom"));
+    assert!(dropped.iter().all(|item| item.importer_id == "acme.custom"));
+
+    let managed_settings = registry
+        .lookup(managed_id)
+        .and_then(RegistryEntry::importer)
+        .unwrap()
+        .settings();
+    assert_eq!(
+        managed_settings.get("added"),
+        Some(&acacia_binary::Value::Boolean(true))
+    );
+    assert_eq!(managed_settings.get("scale"), Some(&acacia_binary::Value::Float(2.0)));
+    assert_eq!(
+        registry
+            .lookup(unloaded_id)
+            .and_then(RegistryEntry::importer)
+            .unwrap()
+            .settings(),
+        &unloaded_stored,
+        "an unloaded managed importer's asset settings must stay untouched"
+    );
+
+    let (second_updated, second_dropped) = catalog.materialize_registry_defaults_reporting(&mut registry).unwrap();
+    assert_eq!(second_updated, 0);
+    assert!(second_dropped.is_empty());
+}

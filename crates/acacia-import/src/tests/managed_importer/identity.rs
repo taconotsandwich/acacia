@@ -69,9 +69,10 @@ impl ActionCacheTransport for SharedActionCache {
         })?;
         let mut outputs = Vec::with_capacity(entry.record.outputs.len());
         for output in &entry.record.outputs {
-            let bytes = entry.objects.get(&output.object_sha256).ok_or_else(|| {
-                ActionCacheError::InvalidRecord("stored cache object is missing".to_string())
-            })?;
+            let bytes = entry
+                .objects
+                .get(&output.object_sha256)
+                .ok_or_else(|| ActionCacheError::InvalidRecord("stored cache object is missing".to_string()))?;
             let path = output_dir.join(format!("{}.cache", output.asset_id));
             fs::write(&path, bytes).map_err(|source| ActionCacheError::IO {
                 operation: "write cache output",
@@ -327,7 +328,10 @@ fn raising_version_reimports_only_that_importers_assets() {
             .find(|outcome| outcome.asset_id == note_id)
             .expect("note outcome");
         assert!(csv_outcome.executed, "use_cache={use_cache}: bumped importer must run");
-        assert!(!note_outcome.executed, "use_cache={use_cache}: unchanged importer must skip");
+        assert!(
+            !note_outcome.executed,
+            "use_cache={use_cache}: unchanged importer must skip"
+        );
         assert_eq!(read_output(&pipeline, csv_id), "csv-v2");
         assert_eq!(read_output(&pipeline, note_id), "note-v1");
         assert_eq!(

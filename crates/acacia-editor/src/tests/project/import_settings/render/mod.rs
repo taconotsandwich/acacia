@@ -176,3 +176,38 @@ fn renderer_exposes_an_absent_optional_leaf_with_its_declared_default() {
     assert_eq!(rows[0].value, "");
     assert!(rows[0].editable);
 }
+
+#[test]
+fn renderer_applies_field_label_tooltip_and_hidden_metadata() {
+    let schema = ImporterSettingsSchema::new([
+        (
+            "scale",
+            ImporterSettingField::float(1.0, Some(0.1), Some(10.0))
+                .unwrap()
+                .with_label("Import Scale")
+                .with_tooltip("Scale applied to imported geometry."),
+        ),
+        (
+            "internal_tag",
+            ImporterSettingField::new(
+                ImporterSettingType::String,
+                acacia_binary::Value::String("hidden".to_string()),
+            )
+            .unwrap()
+            .with_hidden(true),
+        ),
+    ])
+    .unwrap();
+    let settings = schema.defaults();
+    let binding = ResolvedImportSettings {
+        importer_id: "test",
+        schema: &schema,
+        settings: &settings,
+    };
+
+    let rows = render_import_settings(&binding).unwrap();
+    assert_eq!(rows.len(), 1);
+    assert_eq!(rows[0].field_key, "/scale");
+    assert_eq!(rows[0].name, "Import Scale");
+    assert_eq!(rows[0].hints.tooltip, "Scale applied to imported geometry.");
+}

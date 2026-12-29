@@ -33,8 +33,8 @@ Package: `acacia-core`. Zone: runtime.
 | `node_instance` | Instance source resolution; `ProjectNodeInstanceSourceResolver` over one generation, naming the object behind a source that did not decode (`failed_load`), in `src/node_instance/project_registry.rs` |
 | `error` | `AssetRegistryError` (`Toml` / `TomlSer` wrap boxed `core::error::Error`) |
 | `registry` | `AssetRegistry`, `RegistryEntry`, `ImporterBinding`; edits in `src/registry/mutations.rs` |
-| `importer` | `Importer`, `ImporterCatalog`, declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
-| `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, field types and validation |
+| `importer` | `Importer`, `ImporterCatalog` (`materialize_registry_defaults_reporting`, `DroppedAssetImporterSetting`, `reconcile_settings`: managed importers drop removed or incompatible fields while built-ins stay strict and unloaded importers stay untouched), declarations; source scope, validation and progress in `src/importer_source_scope.rs`, `src/importer_validation.rs`, `src/importer_progress.rs` |
+| `importer_settings` | `ImporterSettings`, `ImporterSettingsSchema`, `ImporterSettingField` (`label`, `tooltip`, `hidden`), `reconcile_managed_settings` (`ReconciledImporterSettings`, `DroppedImporterSetting`), field types and validation |
 | `import_action` | Analyze, execute and settings requests, `ImportActionIdentity`, `invoke_importer`; `src/import_action/identity.rs`, `src/import_action/execute.rs` |
 | `target`, `manifest` | `ImportTarget`, `ImportRole`, `RuntimeRole`; `ImportManifest`, `ImportRecord`, `ManifestOutput`, `CompiledOutput`, `CompiledOutputState`, `CompiledArtifactRef`, `CompiledShaderLibrary` |
 | `project_import_store` | The store: layout, schema, reads (`read_output`, `read_raw_output`, `read_shader_library`), transactions, baseline publishing, the write fence, garbage collection; `FailedLoad`, the published object behind an output that did not decode (`failed_load`) |
