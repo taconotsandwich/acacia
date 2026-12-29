@@ -915,7 +915,7 @@ pub fn hit_test_transform_gizmo_2d(
     TransformGizmoPart::None
 }
 
-fn point_segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
+pub(crate) fn point_segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
     let ab = b - a;
     let len_sq = ab.length_squared();
     if len_sq < 1e-6 {
