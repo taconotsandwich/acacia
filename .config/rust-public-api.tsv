@@ -2413,6 +2413,9 @@ acacia-compute	Acacia.Engine	variant	ComputeShaderError	ParameterNotFound	data	s
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderAsset	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderModule	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	StorageFormatMismatch	data	script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	expected		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	found		script
+acacia-compute	Acacia.Engine	variant_field	ComputeShaderError::StorageFormatMismatch	name		script
 acacia-core	Acacia.Engine	const	Aabb3D	EMPTY		script
 acacia-core	Acacia.Engine	const	Aabb3D	ZERO		script
 acacia-core	Acacia.Engine	const	Asset	TYPE_NAME		script
