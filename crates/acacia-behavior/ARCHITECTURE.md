@@ -117,25 +117,22 @@ Package: `acacia-behavior`. Zone: runtime.
 
 ## Features
 
-- `graph-authoring`: the `authoring` module, kept out of game builds; on in
-  `acacia-graph-import` and `acacia-graph-editor`.
-- `inspection`: the `inspection` module and the provider `BehaviorPlugin`
-  registers; on in `acacia-runtime`'s `editor-host`, `acacia-behavior-editor`
-  and `acacia-graph-editor`.
-- `native-scripts`: `brain` with its `script` re-exports, and `BehaviorSeam`; on
-  in the `acacia` facade's `script`.
+- `graph-authoring`: `authoring` module (`acacia-graph-import`, `-editor`).
+- `inspection`: `inspection` module (`acacia-runtime/editor-host`, `-editor`,
+  `acacia-graph-editor`).
+- `native-scripts`: `brain`, `script` re-exports, `BehaviorSeam` (`acacia/script`).
 
 ## Testing
 
-- `src/tests/` mirrors the modules, each mounted with `#[path]`;
-  `src/tests/fsm/harness.rs` drives an `FsmRuntime` alone, and `src/tests/engine`
-  a test `NativeTask`. `src/tests/brain` (`graph-authoring,native-scripts`) runs
-  `#[script]`s in a `ScriptHarness` on graphs from the `Author` of
-  `src/tests/graph/authoring`, served by `AssetServer`.
-- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`, and
-  `breadth.acacia-behavior.rust-brain` (the `brain` and `inspection` tests); the
-  `behavior.*` steps of `.config/just/verify/behavior.just` run tests of this
-  crate, `acacia-behavior-ffi` and `acacia-behavior-editor` by exact name.
+- `src/tests/` mirrors the modules (`#[path]`): `fsm/harness.rs` (`FsmRuntime`),
+  `engine` (`NativeTask`), `brain` (`graph-authoring,native-scripts`, `#[script]`
+  in `ScriptHarness` over `graph/authoring`'s `Author` and `AssetServer`).
+- Bench: `benches/behavior_agents.rs` (`behavior-agents`,
+  `graph-authoring,native-scripts`) counts up to 1,000 scripted agents
+  (`acacia-benchmark-support`, `criterion`).
+- Steps: `breadth.acacia-behavior`, `breadth.acacia-behavior.graph`,
+  `breadth.acacia-behavior.rust-brain`, `formal.reachability.benchmark-workloads`,
+  and `behavior.*` (`.config/just/verify/behavior.just`).
 
 ## Entry points
 

@@ -204,6 +204,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-audio-mixer benchmark `constant_q` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-behavior",
+        target: "behavior_agents",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-behavior benchmark `behavior_agents` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-cli",
         target: "network_workloads",
         target_kind: "example",
@@ -381,6 +391,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-net benchmark `replication_sparse` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
     },
     ExclusionRow {
+        package: "acacia-particles2d",
+        target: "vfx_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-particles2d benchmark `vfx_frame` is excluded from ",
+            "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-particles3d",
         target: "particle_draw_prep",
         target_kind: "bench",
@@ -486,6 +506,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         target_class: "benchmark",
         rationale: concat!(
             "acacia-render-integration benchmark `frame_cpu` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "gpu_particle_costs",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `gpu_particle_costs` is excluded from correctness ",
             "evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },

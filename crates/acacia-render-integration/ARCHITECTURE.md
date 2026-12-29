@@ -15,8 +15,8 @@ benchmarks.
   scenes, package shader corpus coverage, Metal shader library generation, and
   shader variant selection.
 - Measure GPU/CPU pass costs (`render_pass_costs`, `post_effects`,
-  `lighting_costs`, `light2d_pass_costs`) and CPU light/draw prep
-  (`frame_cpu`).
+  `lighting_costs`, `light2d_pass_costs`, `gpu_particle_costs`) and CPU
+  light/draw prep (`frame_cpu`).
 - Count packed-game asset loading (`asset_loading`) and startup (`startup`),
   and measure whole-frame timing (`game_frame`) and heap/per-frame allocations
   (`game_memory`) of offscreen/headless players using baked `*-shader-aot`
@@ -36,9 +36,12 @@ benchmarks.
   `hdr_readback`, `lighting`, `uniform_sky`).
 - `benches/render_pass_costs.rs`, `benches/render_pass_scenes.rs`,
   `benches/render_pass_scenes/deform.rs`, `benches/render_pass_scenes/lights2d.rs`,
-  `benches/light2d_pass_costs.rs`, and `benches/gpu_timing.rs`: shared GPU
-  timing and scene harness for `render-pass-costs`, `light2d-pass-costs`
-  (comparing lit vs unlit pixels), and `shader_scenes::render_pass_scenes`.
+  `benches/light2d_pass_costs.rs`, `benches/gpu_particle_costs.rs`, and
+  `benches/gpu_timing.rs`: shared GPU timing and scene harness for
+  `render-pass-costs`, `light2d-pass-costs` (comparing lit vs unlit pixels),
+  `gpu-particle-costs` (CPU dispatch recording, draw and frame costs of 2D/3D
+  GPU emitters; simulation submits outside the render graph and is not timed
+  here), and `shader_scenes::render_pass_scenes`.
 - `benches/post_effects.rs`, `benches/lighting_costs.rs`,
   `benches/frame_room.rs`, `benches/frame_device.rs`, `benches/frame_cpu.rs`:
   `post-effects`, `lighting-costs` (point/spot lights, probe volumes,
@@ -69,8 +72,9 @@ benchmarks.
 - `game-memory` leaves out `acacia-runtime/parallel`: parallel schedule
   allocations depend on thread interleaving and would not repeat.
 - `tests/integration/shader_scenes/render_pass_scenes.rs`,
-  `benches/render_pass_costs.rs` and `benches/light2d_pass_costs.rs` share
-  `benches/render_pass_scenes.rs` (including `particle_scene`).
+  `benches/render_pass_costs.rs`, `benches/light2d_pass_costs.rs`, and
+  `benches/gpu_particle_costs.rs` share `benches/render_pass_scenes.rs`
+  (including `particle_scene`).
 - A benchmark of `frame_room` compares its picture with the un-effected frame
   before reporting a time so an empty pass cannot silently report zero cost.
 
@@ -114,5 +118,6 @@ benchmarks.
   (`lighting-costs`), `benches/frame_cpu.rs` (`render3d-frame-cpu`),
   `benches/asset_loading.rs` (`asset-loading`), `benches/startup.rs`
   (`game-startup`), `benches/light2d_pass_costs.rs` (`light2d-pass-costs`),
+  `benches/gpu_particle_costs.rs` (`gpu-particle-costs`),
   `examples/game_frame.rs` (`game-frame`), and `examples/game_memory.rs`
   (`game-memory`, `game-memory-drawn`).

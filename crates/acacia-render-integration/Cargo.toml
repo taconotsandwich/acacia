@@ -58,6 +58,19 @@ required-features = [
 ]
 
 [[bench]]
+name = "gpu_particle_costs"
+path = "benches/gpu_particle_costs.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles2d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
 name = "lighting_costs"
 path = "benches/lighting_costs.rs"
 harness = false
