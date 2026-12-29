@@ -304,6 +304,24 @@ fn console_route_reads_only_what_was_logged_after_a_sequence_number() {
 }
 
 #[test]
+fn console_route_refuses_invalid_since_argument() {
+    let mut host = EditorFixture::with_session(EditorSession::from_state(EditorState::default()));
+    for invalid in [
+        EditorHostValue::I64(-1),
+        EditorHostValue::F64(1.5),
+        EditorHostValue::String("bad".into()),
+    ] {
+        let response = host.dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Console.GetEntries").with_argument("since", invalid.clone()),
+        );
+        let error = response
+            .error
+            .unwrap_or_else(|| panic!("invalid since {invalid:?} must fail, got value {:?}", response.value));
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{invalid:?}");
+    }
+}
+
+#[test]
 fn console_sequence_numbers_survive_clearing_and_trimming() {
     let mut state = EditorState::default();
     state.report_info("cleared", "test");
