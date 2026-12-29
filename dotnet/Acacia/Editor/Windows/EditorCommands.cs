@@ -2,7 +2,7 @@ namespace Acacia.Editor.Windows;
 
 public static class EditorCommands
 {
-    public static void Register(CommandDescriptor descriptor, Action<CommandContext> handler) =>
+    public static IDisposable Register(CommandDescriptor descriptor, Action<CommandContext> handler) =>
         EditorApi.NativeHost.Declarations.RegisterCommand(descriptor, handler);
 
     public static void Execute(string commandId) =>
@@ -20,10 +20,10 @@ public static class EditorCommands
             EditorApi.Arg("query", query)
         );
 
-    public static void RegisterMenuItem(MenuItemDescriptor descriptor) =>
+    public static IDisposable RegisterMenuItem(MenuItemDescriptor descriptor) =>
         EditorApi.NativeHost.Declarations.RegisterMenuItem(descriptor);
 
-    public static void RegisterShortcut(ShortcutBinding shortcut) =>
+    public static IDisposable RegisterShortcut(ShortcutBinding shortcut) =>
         EditorApi.NativeHost.Declarations.RegisterShortcut(shortcut);
 
     public static IReadOnlyList<MenuItemDescriptor> GetRegisteredMenuItems() =>

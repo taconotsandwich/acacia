@@ -2820,6 +2820,7 @@ files = [
   "Viewports/EditorHandles.cs",
   "Inspection/InspectorGui.cs",
   "Inspection/InspectorDefaultFields.cs",
+  "EditorRegistrationHandle.cs",
   "ManagedEditorDeclarationHost.cs",
   "ManagedEditorOverlayHost.cs",
   "ViewportOverlayState.cs",

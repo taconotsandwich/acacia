@@ -160,11 +160,10 @@ impl EditorServices {
         self.refresh_managed_windows()
     }
 
-    pub(super) fn provider_window_snapshot(
+    pub(super) fn fetch_provider_window_snapshots(
         &self,
-    ) -> Result<(ManagedWindowSnapshot, ExtensionInvocations), ExtensionServiceError> {
-        let mut merged = ManagedWindowSnapshot::default();
-        let mut invocations = self.extension_invocations.borrow().clone();
+    ) -> Result<Vec<(ExtensionProvider, ManagedWindowSnapshot)>, ExtensionServiceError> {
+        let mut snapshots = Vec::new();
         for provider in self.extension_providers() {
             let snapshot = match provider {
                 ExtensionProvider::CoreClr => managed_editor::window_snapshot()?,
@@ -174,6 +173,18 @@ impl EditorServices {
                     Value::Null,
                 )?)?,
             };
+            snapshots.push((provider, snapshot));
+        }
+        Ok(snapshots)
+    }
+
+    pub(super) fn merge_provider_window_snapshots(
+        &self,
+        snapshots: Vec<(ExtensionProvider, ManagedWindowSnapshot)>,
+        invocations: &mut ExtensionInvocations,
+    ) -> Result<ManagedWindowSnapshot, ExtensionServiceError> {
+        let mut merged = ManagedWindowSnapshot::default();
+        for (provider, snapshot) in snapshots {
             invocations.register_windows(&snapshot.registered, provider)?;
             for (id, content) in snapshot.open {
                 if invocations.window(&content.declaration_id)? != provider
@@ -191,6 +202,6 @@ impl EditorServices {
                 self.report_window_error(failure);
             }
         }
-        Ok((merged, invocations))
+        Ok(merged)
     }
 }

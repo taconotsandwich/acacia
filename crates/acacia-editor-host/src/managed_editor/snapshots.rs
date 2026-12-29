@@ -58,10 +58,16 @@ pub(crate) struct ManagedWindowSnapshot {
     pub close_prompts: Vec<WindowClosePrompt>,
     #[serde(default)]
     pub failures: Vec<String>,
+    #[serde(default)]
+    pub declaration_revision: u64,
 }
 
 pub(crate) fn window_snapshot() -> Result<ManagedWindowSnapshot, ManagedEditorInvokeError> {
     read_snapshot("ReadStartupWindows", "window")
+}
+
+pub(crate) fn managed_declarations() -> Result<super::ManagedEditorDeclarations, ManagedEditorInvokeError> {
+    read_snapshot("ReadStartupDeclarations", "declarations")
 }
 
 /// The overlays every open viewport of the managed session holds.

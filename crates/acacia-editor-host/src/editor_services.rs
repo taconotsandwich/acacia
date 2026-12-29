@@ -94,6 +94,14 @@ pub struct EditorServices {
     linked_editor: Option<Rc<dyn acacia_editor_rs::LinkedEditors>>,
     /// The package editors the running linked session was started with.
     linked_plugins: RefCell<std::collections::BTreeSet<String>>,
+    /// The linked package editors' declarations from the last install, kept so
+    /// live managed declaration refreshes compose cleanly with them.
+    linked_declarations: RefCell<Option<ManagedEditorDeclarations>>,
+    /// The last managed declaration revision processed (applied or rejected).
+    managed_declaration_revision: Cell<u64>,
+    /// True while the last seen managed declaration revision failed composition
+    /// and the last good declarations remain in force.
+    managed_declarations_rejected: Cell<bool>,
     /// The windows each Rust provider had when a reload retired it.
     rust_window_reload:
         RefCell<std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>>,
@@ -232,6 +240,9 @@ impl EditorServices {
             native_plugins: RefCell::default(),
             linked_editor: None,
             linked_plugins: RefCell::default(),
+            linked_declarations: RefCell::default(),
+            managed_declaration_revision: Cell::new(0),
+            managed_declarations_rejected: Cell::new(false),
             rust_window_reload: RefCell::default(),
             rust_window_storage: RefCell::default(),
             extension_windows: RefCell::default(),

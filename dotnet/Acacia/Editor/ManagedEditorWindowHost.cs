@@ -10,6 +10,7 @@ internal sealed partial class ManagedEditorWindowHost
 {
     private static long _nextCloseRequest;
     private readonly Action _onWrite;
+    private readonly Action _onDeclarationChanged;
     private readonly Dictionary<string, ManagedWindowRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> _openWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClosedEditorWindow> _retirementWindows = new(StringComparer.Ordinal);
@@ -17,8 +18,11 @@ internal sealed partial class ManagedEditorWindowHost
     private string? _focusedWindow;
     private bool _retiring;
 
-    internal ManagedEditorWindowHost(Action onWrite) =>
+    internal ManagedEditorWindowHost(Action onWrite, Action? onDeclarationChanged = null)
+    {
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
+        _onDeclarationChanged = onDeclarationChanged ?? _onWrite;
+    }
 
     internal void BeginRetirement()
     {
@@ -97,7 +101,7 @@ internal sealed partial class ManagedEditorWindowHost
                 StringComparer.Ordinal
             );
 
-    internal EditorWindowSnapshot Snapshot() =>
+    internal EditorWindowSnapshot Snapshot(ulong declarationRevision = 0) =>
         new(
             GetRegisteredWindows()
                 .Select(descriptor => new EditorWindowDeclaration(
@@ -114,7 +118,8 @@ internal sealed partial class ManagedEditorWindowHost
                 .Values.Select(open => open.PendingClose)
                 .OfType<EditorWindowClosePrompt>()
                 .OrderBy(prompt => prompt.Request)
-                .ToArray()
+                .ToArray(),
+            declarationRevision
         );
 
     /// <summary>
@@ -179,7 +184,7 @@ internal sealed partial class ManagedEditorWindowHost
     private IReadOnlyList<string> GetOpenWindows() =>
         _openWindows.Keys.OrderBy(id => id, StringComparer.Ordinal).ToArray();
 
-    internal void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory)
+    internal IDisposable Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory)
     {
         ArgumentNullException.ThrowIfNull(windowType);
         ArgumentNullException.ThrowIfNull(descriptor);
@@ -223,9 +228,32 @@ internal sealed partial class ManagedEditorWindowHost
             throw new ArgumentException($"An editor window is already registered with id '{descriptor.Id}'.");
         }
 
-        _registrations[descriptor.Id] = new ManagedWindowRegistration(windowType, descriptor, factory);
-        NormalizeInitialization(_registrations[descriptor.Id]);
-        _onWrite();
+        var registration = new ManagedWindowRegistration(windowType, descriptor, factory);
+        _registrations[descriptor.Id] = registration;
+        NormalizeInitialization(registration);
+        _onDeclarationChanged();
+        return new EditorRegistrationHandle(() => Unregister(descriptor.Id, registration));
+    }
+
+    private void Unregister(string id, ManagedWindowRegistration registration)
+    {
+        if (!_registrations.TryGetValue(id, out var current) || !ReferenceEquals(current, registration))
+        {
+            return;
+        }
+
+        foreach (
+            var openId in _openWindows
+                .Where(entry => entry.Value.DeclarationId == id)
+                .Select(entry => entry.Key)
+                .ToArray()
+        )
+        {
+            CloseOpen(openId, userClose: false);
+        }
+
+        _registrations.Remove(id);
+        _onDeclarationChanged();
     }
 
     /// <summary>The open window with <paramref name="id"/>, or null.</summary>

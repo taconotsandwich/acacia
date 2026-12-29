@@ -1,3 +1,5 @@
+using Acacia.Editor.Windows;
+
 namespace Acacia.Editor.Tests;
 
 public static class DeclaredMenuRoots
@@ -5,6 +7,9 @@ public static class DeclaredMenuRoots
     public const string ReimportPath = "Assets/Tests Reimport";
     public const string SpawnPath = "Create/Tests/Spawner";
     public const string NextId = "acacia.tests.restored.next";
+    public const string DualShortcutId = "acacia.tests.dual.shortcut";
+    public const string DualWindowFirstId = "acacia.tests.dual.first";
+    public const string DualWindowSecondId = "acacia.tests.dual.second";
 
     private const string ReimportsKey = "acacia.tests.menu-reimports";
 
@@ -20,4 +25,22 @@ public static class DeclaredMenuRoots
 
     [Shortcut(NextId, "F9", Context = typeof(RestoredWindow))]
     private static void Next() { }
+
+    [Shortcut(DualShortcutId, "F10", Context = typeof(DualShortcutWindow))]
+    private static void DualAction() { }
+
+    [OnCodeInitializing]
+    private static void RegisterDualWindows()
+    {
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor(DualWindowFirstId, "Dual First", "Tests", DockArea.Right),
+            () => new DualShortcutWindow()
+        );
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor(DualWindowSecondId, "Dual Second", "Tests", DockArea.Right),
+            () => new DualShortcutWindow()
+        );
+    }
+
+    public sealed class DualShortcutWindow : EditorWindow { }
 }

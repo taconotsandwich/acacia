@@ -12,11 +12,15 @@ namespace Acacia.Editor;
 internal sealed class ManagedEditorOverlayHost
 {
     private readonly Action _onWrite;
+    private readonly Action _onDeclarationChanged;
     private readonly SortedDictionary<string, OverlayRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> _viewports = new(StringComparer.Ordinal);
 
-    internal ManagedEditorOverlayHost(Action onWrite) =>
+    internal ManagedEditorOverlayHost(Action onWrite, Action? onDeclarationChanged = null)
+    {
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
+        _onDeclarationChanged = onDeclarationChanged ?? _onWrite;
+    }
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -55,34 +59,43 @@ internal sealed class ManagedEditorOverlayHost
         var failures = new List<string>();
         foreach (var registration in _registrations.Values)
         {
-            var id = registration.Descriptor.Id;
-            LiveOverlay? entry = null;
-            try
-            {
-                var overlay = registration.Factory()
-                    ?? throw new InvalidOperationException("its factory returned null");
-                overlay.Create(new Viewport(new ViewportId(viewport)));
-                entry = new LiveOverlay(id, overlay, _onWrite);
-                overlay.BuildPanelContent(entry.Gui);
-                live.Add(entry);
-            }
-            catch (Exception error)
-            {
-                failures.Add($"Overlay '{id}' could not be created in viewport '{viewport}': {error}");
-                try
-                {
-                    entry?.Overlay.Destroy();
-                }
-                catch (Exception cleanup)
-                {
-                    failures.Add($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {cleanup}");
-                }
-            }
+            TryCreateOverlay(viewport, registration, live, failures);
         }
 
         if (failures.Count > 0)
         {
             throw new InvalidOperationException(string.Join(Environment.NewLine, failures));
+        }
+    }
+
+    private void TryCreateOverlay(
+        string viewport,
+        OverlayRegistration registration,
+        List<LiveOverlay> live,
+        List<string> failures
+    )
+    {
+        var id = registration.Descriptor.Id;
+        LiveOverlay? entry = null;
+        try
+        {
+            var overlay = registration.Factory() ?? throw new InvalidOperationException("its factory returned null");
+            overlay.Create(new Viewport(new ViewportId(viewport)));
+            entry = new LiveOverlay(id, overlay, _onWrite);
+            overlay.BuildPanelContent(entry.Gui);
+            live.Add(entry);
+        }
+        catch (Exception error)
+        {
+            failures.Add($"Overlay '{id}' could not be created in viewport '{viewport}': {error}");
+            try
+            {
+                entry?.Overlay.Destroy();
+            }
+            catch (Exception cleanup)
+            {
+                failures.Add($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {cleanup}");
+            }
         }
     }
 
@@ -211,18 +224,61 @@ internal sealed class ManagedEditorOverlayHost
     private LiveOverlay? Find(string viewport, string id) =>
         _viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
 
-    internal void Register(EditorOverlayDescriptor descriptor, Func<EditorOverlay> factory)
+    internal IDisposable Register(EditorOverlayDescriptor descriptor, Func<EditorOverlay> factory)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(factory);
         ManagedEditorDeclarationHost.RequireId(descriptor.Id, "editor overlay id");
         ManagedEditorDeclarationHost.RequireText(descriptor.Title, "editor overlay title");
-        if (!_registrations.TryAdd(descriptor.Id, new OverlayRegistration(descriptor, factory)))
+        var registration = new OverlayRegistration(descriptor, factory);
+        if (!_registrations.TryAdd(descriptor.Id, registration))
         {
             throw new ArgumentException($"An editor overlay is already registered with id '{descriptor.Id}'.");
         }
 
-        _onWrite();
+        foreach (var (viewport, live) in _viewports)
+        {
+            var failures = new List<string>();
+            TryCreateOverlay(viewport, registration, live, failures);
+            foreach (var failure in failures)
+            {
+                EditorReports.Error(failure);
+            }
+        }
+
+        _onDeclarationChanged();
+        return new EditorRegistrationHandle(() => Unregister(descriptor.Id, registration));
+    }
+
+    private void Unregister(string id, OverlayRegistration registration)
+    {
+        if (!_registrations.TryGetValue(id, out var current) || !ReferenceEquals(current, registration))
+        {
+            return;
+        }
+
+        _registrations.Remove(id);
+        foreach (var (viewport, live) in _viewports)
+        {
+            var index = live.FindIndex(entry => entry.Id == id);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var entry = live[index];
+            live.RemoveAt(index);
+            try
+            {
+                entry.Overlay.Destroy();
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {error}");
+            }
+        }
+
+        _onDeclarationChanged();
     }
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);

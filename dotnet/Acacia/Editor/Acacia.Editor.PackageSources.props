@@ -381,6 +381,7 @@
     <Compile Include="Viewports/EditorHandles.cs" />
     <Compile Include="Inspection/InspectorGui.cs" />
     <Compile Include="Inspection/InspectorDefaultFields.cs" />
+    <Compile Include="EditorRegistrationHandle.cs" />
     <Compile Include="ManagedEditorDeclarationHost.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
     <Compile Include="ViewportOverlayState.cs" />

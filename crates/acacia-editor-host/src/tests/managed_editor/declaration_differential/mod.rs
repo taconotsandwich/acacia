@@ -6,6 +6,7 @@ mod declared_menu_items;
 mod editor_events;
 mod graph_extensions;
 mod live_lifecycle;
+mod live_registrations;
 mod managed_reload;
 mod menu_state;
 mod overlays;

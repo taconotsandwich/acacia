@@ -2,11 +2,14 @@ namespace Acacia.Editor.Windows;
 
 public static class EditorWindowRegistry
 {
-    public static void Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
+    public static IDisposable Register<TWindow>(EditorWindowDescriptor descriptor, Func<TWindow> factory)
         where TWindow : EditorWindow => Register(typeof(TWindow), descriptor, factory);
 
-    internal static void Register(Type windowType, EditorWindowDescriptor descriptor, Func<EditorWindow> factory) =>
-        EditorApi.NativeHost.Windows.Register(windowType, descriptor, factory);
+    internal static IDisposable Register(
+        Type windowType,
+        EditorWindowDescriptor descriptor,
+        Func<EditorWindow> factory
+    ) => EditorApi.NativeHost.Windows.Register(windowType, descriptor, factory);
 
     public static IReadOnlyList<EditorWindowDescriptor> GetRegisteredWindows() =>
         EditorApi.Invoke<IReadOnlyList<EditorWindowDescriptor>>(

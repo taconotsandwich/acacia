@@ -264,6 +264,9 @@ impl EditorServices {
             ));
             *self.managed_editor.borrow_mut() = Default::default();
             *self.extension_invocations.borrow_mut() = Default::default();
+            *self.linked_declarations.borrow_mut() = None;
+            self.managed_declaration_revision.set(0);
+            self.managed_declarations_rejected.set(false);
             *self.extension_windows.borrow_mut() = Default::default();
             self.viewport_overlays.borrow_mut().reset_session();
             if self.extensions_active.replace(false) {
@@ -307,13 +310,10 @@ impl EditorServices {
         if !result.is_success() {
             return Err(super::ExtensionServiceError::ComponentEditors(result.message));
         }
+        let linked_document = loaded.linked_document.clone();
         let declarations = loaded.document;
         apply_startup_settings_pages(&mut self.session.borrow_mut(), &declarations);
-        let package_icon = |icon: &str| {
-            let linked = self.linked_editor.as_ref()?;
-            linked.package_asset(&loaded.linked_plugins, icon).ok()
-        };
-        apply_declared_tools(&mut self.session.borrow_mut(), &declarations, &package_icon);
+        self.apply_declared_tools_for(&declarations, &loaded.linked_plugins);
         {
             let mut dock = self.dock.borrow_mut();
             let mut panels = crate::managed_editor::presentation::managed_window_panels(&declarations);
@@ -347,6 +347,9 @@ impl EditorServices {
             ));
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = loaded.invocations;
+        *self.linked_declarations.borrow_mut() = linked_document;
+        self.managed_declaration_revision.set(0);
+        self.managed_declarations_rejected.set(false);
         self.replace_rust_editor(&loaded.linked_plugins, loaded.window_state);
         self.install_extension_hooks();
         self.install_asset_preview_providers();
@@ -359,6 +362,18 @@ impl EditorServices {
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())
+    }
+
+    pub(super) fn apply_declared_tools_for(
+        &self,
+        declarations: &crate::managed_editor::ManagedEditorDeclarations,
+        linked_plugins: &std::collections::BTreeSet<String>,
+    ) {
+        let package_icon = |icon: &str| {
+            let linked = self.linked_editor.as_ref()?;
+            linked.package_asset(linked_plugins, icon).ok()
+        };
+        apply_declared_tools(&mut self.session.borrow_mut(), declarations, &package_icon);
     }
 
     fn install_extension_hooks(&self) {
