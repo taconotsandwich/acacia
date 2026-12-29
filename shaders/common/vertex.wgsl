@@ -106,6 +106,10 @@ fn transform_vertex(
     out.crossfade_factor = instance.crossfade_factor;
     out.gi_index = instance.gi_index;
     out.layer_mask = instance.layer_mask;
+    // 1-based InstanceTable slot for deferred lighting. Under GPU_DRIVEN_INSTANCING
+    // `mesh_id` is a batch index, so the slot comes from `visible_indices`.
+    // Otherwise compacted draws carry `table_slot + 1u` in `mesh_id`, while
+    // direct InstanceTable draws leave `mesh_id == 0u` and use `instance_index + 1u`.
 #ifdef GPU_DRIVEN_INSTANCING
     out.receiver_slot = visible_indices[instance_index] + 1u;
 #else

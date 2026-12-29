@@ -52,9 +52,11 @@ const _: () = assert!(std::mem::size_of::<CullParamsGpu>() == 192);
 /// When [`AcaciaGpuCullFeature::multi_batch`] is `Some(this)`, the `indirect_args`
 /// buffer is an `array<DrawIndexedIndirectArgs>` of `batch_count` entries (one
 /// per mesh batch sharing the unlit material) and each surviving instance is
-/// routed to batch `instances[idx].mesh_id`. Each batch owns the
-/// `visible_indices` slot range `[b * max_per_batch, b * max_per_batch +
-/// instance_count)`, so the per-batch segments never overlap. The pass sets
+/// routed to batch `instances[idx].mesh_id` (the 0-based batch index in this
+/// `InstanceBuffer` path, distinct from the 1-based `InstanceTable` receiver
+/// slot written into compacted records by `opaque_compact.wgsl`). Each batch
+/// owns the `visible_indices` slot range `[b * max_per_batch, b * max_per_batch
+/// + instance_count)`, so the per-batch segments never overlap. The pass sets
 /// each batch's `first_instance` to its segment start only on devices with
 /// `INDIRECT_FIRST_INSTANCE`; see [`crate::CulledDraws`] for the draw side.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -184,7 +186,8 @@ pub struct AcaciaGpuCullFeature {
     /// the single-batch variant: one `DrawIndexedIndirectArgs` record and
     /// the `cs_main` path that appends to one visible list. `Some` compiles the
     /// shader with `MULTI_BATCH`, sizes `indirect_args` as a `batch_count`-entry
-    /// array, and routes each instance to batch `mesh_id`.
+    /// array, and routes each instance to 0-based batch index `mesh_id` (a role
+    /// exclusive to this `InstanceBuffer` path; see [`crate::InstanceData::mesh_id`]).
     pub multi_batch: Option<MultiBatchCull>,
 
     /// Opt-in two-phase HiZ occlusion cull. `None` (the

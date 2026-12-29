@@ -7,6 +7,11 @@ struct InstanceData {
     model_matrix: mat4x4<f32>,    // offset 0, size 64
     bounds_center: vec3<f32>,      // offset 64, size 12
     bounds_radius: f32,            // offset 76, size 4
+    // Context-dependent routing/receiver id:
+    // - 0 in resident InstanceTable records (direct draws use instance_index + 1u);
+    // - 0-based batch index in InstanceBuffer for gpu_cull.wgsl MULTI_BATCH;
+    // - 1-based InstanceTable receiver slot (table_slot + 1u) in compacted
+    //   records written by opaque_compact.wgsl.
     mesh_id: u32,                  // offset 80, size 4
     material_id: u32,              // offset 84, size 4
     entity_index: u32,             // offset 88, size 4
