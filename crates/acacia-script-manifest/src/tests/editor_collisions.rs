@@ -178,7 +178,7 @@ fn shared_validator_rejects_each_kind_of_duplicate_identity() {
         (
             "nodeCreations",
             "node creation",
-            json!({"id":"same","menuPath":"Create/Game","displayName":"Game","dimension":"general","iconId":"","order":0,"placement":"child"}),
+            json!({"id":"same","menuPath":"Create/Game","displayName":"Game","dimension":"general","iconId":"","order":0,"placement":"none"}),
         ),
         (
             "tools",
@@ -566,5 +566,38 @@ fn builtin_tool_icon_requires_engine_origin() {
         }]})
         .to_string();
         assert_eq!(parse_declarations(&document).is_ok(), accepted, "{document}");
+    }
+}
+
+#[test]
+fn node_creation_placement_must_be_valid_and_match_dimension() {
+    for (dimension, placement, accepted) in [
+        ("general", "none", true),
+        ("2d", "none", true),
+        ("2d", "transform2d", true),
+        ("3d", "none", true),
+        ("3d", "transform3d", true),
+        ("general", "transform2d", false),
+        ("general", "transform3d", false),
+        ("2d", "transform3d", false),
+        ("3d", "transform2d", false),
+        ("3d", "child", false),
+        ("general", "", false),
+    ] {
+        let document = json!({"nodeCreations":[{
+            "id":"game.create",
+            "menuPath":"Create/Game",
+            "displayName":"Game",
+            "dimension":dimension,
+            "iconId":"",
+            "order":0,
+            "placement":placement
+        }]})
+        .to_string();
+        assert_eq!(
+            parse_declarations(&document).is_ok(),
+            accepted,
+            "dimension={dimension} placement={placement}"
+        );
     }
 }

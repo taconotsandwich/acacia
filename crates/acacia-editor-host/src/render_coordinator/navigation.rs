@@ -192,6 +192,16 @@ impl RenderCoordinator {
         self.views(|views| views.viewport.drop_position_at(x, y))
     }
 
+    /// World-space drop position at the center of the Viewport, or `[0, 0, 0]`
+    /// when the editor links no World View.
+    pub fn viewport_center_drop_position(&self) -> [f32; 3] {
+        self.views(|views| {
+            let width = views.viewport.width() as f32;
+            let height = views.viewport.height() as f32;
+            views.viewport.drop_position_at(width * 0.5, height * 0.5)
+        })
+    }
+
     /// The world ray (origin, direction) under render-buffer pixel `(x, y)`
     /// of the world viewport.
     pub fn viewport_ray(&self, x: f32, y: f32) -> ([f32; 3], [f32; 3]) {

@@ -125,7 +125,9 @@ fn create_primitive_mesh_node_seeds_the_mesh_field_and_stays_a_single_undo_step(
     attach_world_document(&mut state);
     state.set_component_manifest(preset_test_manifest());
 
-    let node_id = state.create_primitive_mesh_node("Cube", "asset-cube-id").unwrap();
+    let node_id = state
+        .create_mesh_node_for_existing_asset("Cube", "asset-cube-id", NewNodeParent::SelectionOrTopLevel)
+        .unwrap();
 
     let node_file = state.to_node_file().unwrap();
     assert_eq!(node_file.nodes.len(), 1);
@@ -212,6 +214,62 @@ fn create_mesh_node_for_existing_asset_at_seeds_the_drop_position() {
 
     state.undo();
     assert_eq!(state.snapshot().nodes.len(), 0);
+}
+
+#[test]
+fn create_preset_node_at_localizes_world_position_for_2d_and_3d_parents() {
+    let mut state = EditorState::default();
+    attach_world_document(&mut state);
+    state.set_component_manifest(preset_test_manifest());
+
+    let parent_3d = state
+        .create_node_with_preset_at("Parent3D", &[], NodeDimension::D3, [10.0, 0.0, 0.0])
+        .unwrap();
+    let rot_90_y = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2).to_array();
+    state
+        .set_node_transform_3d(&parent_3d, [10.0, 0.0, 0.0], rot_90_y, [2.0, 2.0, 2.0])
+        .unwrap();
+    state.select_node(&parent_3d);
+
+    let child_3d = state
+        .create_node_with_preset_at("Camera", &["Camera3D"], NodeDimension::D3, [10.0, 4.0, -6.0])
+        .unwrap();
+    let child = state.nodes.iter().find(|node| node.id == child_3d).unwrap();
+    assert_eq!(child.parent_id.as_deref(), Some(parent_3d.as_str()));
+    assert!((child.position[0] - 3.0).abs() < 1e-4, "{:?}", child.position);
+    assert!((child.position[1] - 2.0).abs() < 1e-4, "{:?}", child.position);
+    assert!(child.position[2].abs() < 1e-4, "{:?}", child.position);
+
+    state.undo();
+    assert!(!state.nodes.iter().any(|node| node.id == child_3d));
+
+    state.clear_selection();
+    let parent_2d = state
+        .create_node_with_preset_at("Parent2D", &[], NodeDimension::D2, [4.0, 2.0, 99.0])
+        .unwrap();
+    let parent_2d_node = state.nodes.iter().find(|node| node.id == parent_2d).unwrap();
+    assert_eq!(parent_2d_node.transform_2d.as_ref().unwrap().position, [4.0, 2.0]);
+
+    state
+        .set_node_transform_2d(&parent_2d, [4.0, 2.0], std::f32::consts::FRAC_PI_2, [2.0, 2.0])
+        .unwrap();
+    state.select_node(&parent_2d);
+    let child_2d = state
+        .create_node_with_preset_at("Cam2D", &["Camera2D"], NodeDimension::D2, [4.0, 8.0, 0.0])
+        .unwrap();
+    let child_2d_node = state.nodes.iter().find(|node| node.id == child_2d).unwrap();
+    let local_2d = child_2d_node.transform_2d.as_ref().unwrap().position;
+    assert_eq!(child_2d_node.parent_id.as_deref(), Some(parent_2d.as_str()));
+    assert!((local_2d[0] - 3.0).abs() < 1e-4, "{local_2d:?}");
+    assert!(local_2d[1].abs() < 1e-4, "{local_2d:?}");
+
+    state.clear_selection();
+    let general = state
+        .create_node_with_preset_at("General", &[], NodeDimension::General, [7.0, 8.0, 9.0])
+        .unwrap();
+    let general_node = state.nodes.iter().find(|node| node.id == general).unwrap();
+    assert_eq!(general_node.position, [0.0, 0.0, 0.0]);
+    assert!(general_node.transform_2d.is_none());
 }
 
 // -- Dimension-aware node creation and reparent ------------------------

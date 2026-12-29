@@ -463,6 +463,23 @@ pub const EDITOR_DOCK_AREAS: &[&str] = &["Left", "Right", "Top", "Bottom", "Cent
 /// Dimensions supported by editor tools and node-creation items.
 pub const EDITOR_DIMENSIONS: &[&str] = &["general", "2d", "3d"];
 
+/// Placements supported by node-creation items.
+pub const EDITOR_PLACEMENTS: &[&str] = &["none", "transform2d", "transform3d"];
+
+/// Why `placement` is invalid for a node-creation item of `dimension`, if it is.
+pub fn node_creation_placement_error(dimension: &str, placement: &str) -> Option<&'static str> {
+    if !EDITOR_PLACEMENTS.contains(&placement) {
+        return Some("placement must be 'none', 'transform2d', or 'transform3d'");
+    }
+    match (dimension, placement) {
+        ("general", "none") | ("2d", "none" | "transform2d") | ("3d", "none" | "transform3d") => None,
+        ("general", _) => Some("general node creations must use 'none' placement"),
+        ("2d", "transform3d") => Some("2d node creations must not use 'transform3d' placement"),
+        ("3d", "transform2d") => Some("3d node creations must not use 'transform2d' placement"),
+        _ => None,
+    }
+}
+
 /// Validate a `[MenuItem]` path: requires at least one `/`, non-empty segments, no surrounding whitespace.
 #[cfg(feature = "json")]
 pub fn menu_item_path_error(path: &str) -> Option<String> {
@@ -546,6 +563,14 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
             return Err(DeclarationError::UnsupportedDimension {
                 id: declaration.id.clone(),
                 dimension: declaration.dimension.clone(),
+            });
+        }
+        if let Some(reason) = node_creation_placement_error(&declaration.dimension, &declaration.placement) {
+            return Err(DeclarationError::UnsupportedPlacement {
+                id: declaration.id.clone(),
+                dimension: declaration.dimension.clone(),
+                placement: declaration.placement.clone(),
+                reason,
             });
         }
     }
@@ -638,6 +663,13 @@ pub enum DeclarationError {
     Json(#[from] serde_json::Error),
     #[error("editor declaration '{id}' has unsupported node dimension '{dimension}'")]
     UnsupportedDimension { id: String, dimension: String },
+    #[error("editor declaration '{id}' has unsupported placement '{placement}' for dimension '{dimension}': {reason}")]
+    UnsupportedPlacement {
+        id: String,
+        dimension: String,
+        placement: String,
+        reason: &'static str,
+    },
     #[error("editor window '{id}' has unsupported dock area '{area}'")]
     UnsupportedDockArea { id: String, area: String },
     #[error("editor window '{id}' opens '{data_type}' assets with extension '{extension}': {reason}")]

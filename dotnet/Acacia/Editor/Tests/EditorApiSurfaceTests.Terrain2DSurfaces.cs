@@ -14,9 +14,14 @@ public sealed partial class EditorApiSurfaceTests
         );
 
         Assert.Contains(declarations.LoadedPluginAssemblies, assembly => assembly == "Acacia.Editor");
-        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
-        Assert.Contains(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
+        var general = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.general");
+        Assert.Equal("none", general.Placement);
+        var camera2d = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera2d");
+        Assert.Equal("transform2d", camera2d.Placement);
+        var camera3d = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.camera3d");
+        Assert.Equal("transform3d", camera3d.Placement);
         var uiImage = Assert.Single(declarations.NodeCreations, creation => creation.Id == "acacia.create.ui.image");
+        Assert.Equal("none", uiImage.Placement);
         Assert.Equal(ComponentTypes.UICanvasKey, Assert.Single(uiImage.Components).StableId);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
             creation.Components.Any(component => component.StableId == "UIElement")

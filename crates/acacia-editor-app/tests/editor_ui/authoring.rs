@@ -19,7 +19,7 @@ pub(super) fn install_node(app: &mut App, thread: &SessionThread) {
                     components: Vec::new(),
                     icon_id: String::new(),
                     order: 0,
-                    placement: String::new(),
+                    placement: "none".into(),
                     command_id: None,
                 });
             EditorDeclarationSnapshot::from_services(services)

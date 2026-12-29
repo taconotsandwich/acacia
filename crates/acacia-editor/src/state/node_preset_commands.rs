@@ -35,40 +35,31 @@ impl EditorState {
         )
     }
 
-    /// Create a MeshFilter + MeshRenderer node in ONE undoable command,
-    /// pre-seeding `MeshFilter.Mesh` with `mesh_asset_id` (dogfood finding E9's
-    /// mesh-primitive track: Node > Create had camera and UI presets but no
-    /// mesh-primitive node, though asset-only primitive-mesh creation already
-    /// existed). A MeshFilter at its defaults references no mesh, so a bare
-    /// `create_node_with_preset` call here would create a node whose mesh
-    /// silently does not render (the same invisible-node failure class as an
-    /// empty light gizmo) -- seeding the field at creation time keeps
-    /// asset creation (a project-layer, non-undoable disk write, exactly like
-    /// `create_material`/`create_primitive_mesh`) and the resulting node edit as
-    /// two steps, but the node edit itself stays a single undo step.
-    pub fn create_primitive_mesh_node(
+    /// [`Self::create_node_with_preset`] placed at a world-space focus
+    /// `world_position`, converted into the resolved parent's local space for
+    /// 2D and 3D nodes.
+    pub fn create_node_with_preset_at(
         &mut self,
         base_name: &str,
-        mesh_asset_id: &str,
+        components: &[&str],
+        dimension: NodeDimension,
+        world_position: [f32; 3],
     ) -> Result<String, EditorStateError> {
         self.create_node_with_preset_and_field(
             base_name,
-            &["MeshFilter", "MeshRenderer"],
-            NodeDimension::D3,
-            Some(("MeshFilter", "Mesh", mesh_asset_id)),
+            components,
+            dimension,
             None,
+            Some(world_position),
             NewNodeParent::SelectionOrTopLevel,
         )
     }
 
     /// Create a MeshFilter + MeshRenderer node referencing an ALREADY-EXISTING
     /// mesh/model asset, seeding `MeshFilter.Mesh` with `mesh_asset_id`, as ONE
-    /// undoable command. Unlike [`Self::create_primitive_mesh_node`] this writes
-    /// NO asset -- the dropped asset already lives on disk (drag-to-instantiate
-    /// fallback for an imported model that emitted no `node.acacia` sibling, or a
-    /// bare mesh asset). Otherwise identical to the primitive path: the same
-    /// two-component preset with the mesh field pre-seeded so the node renders
-    /// instead of showing an empty MeshFilter.
+    /// undoable command. Writes NO asset -- the asset already lives on disk.
+    /// Used both after primitive-mesh asset creation and as the drag-to-instantiate
+    /// fallback when an imported model emitted no `node.acacia` sibling.
     pub fn create_mesh_node_for_existing_asset(
         &mut self,
         base_name: &str,
@@ -135,19 +126,27 @@ impl EditorState {
         let node_name = self.next_node_name(base_name);
         validate_node_name(&node_id, &node_name)?;
 
-        // A drop position only applies to a 3D node's `position` field; every
-        // other kind (and the un-positioned callers) stay at the origin, keeping
-        // the existing preset paths byte-identical.
         let seed_position = match (dimension, position) {
-            (NodeDimension::D3, Some(position)) => position,
+            (NodeDimension::D3, Some(world_position)) => {
+                self.localized_world_position_3d(parent_id.as_deref(), world_position)
+            }
             _ => [0.0, 0.0, 0.0],
+        };
+        let seed_position_2d = match (dimension, position) {
+            (NodeDimension::D2, Some(world_position)) => {
+                self.localized_world_position_2d(parent_id.as_deref(), [world_position[0], world_position[1]])
+            }
+            _ => [0.0, 0.0],
         };
         let mut node = Node::new_with_dimension(node_id.clone(), node_name.clone(), dimension)
             .with_parent_id(parent_id)
             .with_order(order)
             .with_transform(seed_position, [0.0, 0.0, 0.0, 1.0], [1.0, 1.0, 1.0]);
         if dimension == NodeDimension::D2 {
-            node = node.with_transform_2d(TransformData2D::default());
+            node = node.with_transform_2d(TransformData2D {
+                position: seed_position_2d,
+                ..TransformData2D::default()
+            });
         }
         validate_node_transform(&node)?;
         for descriptor in &descriptors {

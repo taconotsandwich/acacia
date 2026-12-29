@@ -42,11 +42,7 @@ fn broken_project_extensions_leave_builtin_node_creation_available() {
             .any(|node| { node.id == "acacia.create.general" })
     );
     assert!(services.session().borrow_mut().new_world(None).is_success());
-    let result = create_node_from_declaration(
-        &mut services.session().borrow_mut(),
-        &services.managed_editor().borrow(),
-        "acacia.create.general",
-    );
+    let result = services.create_node_from_declaration("acacia.create.general").unwrap();
     assert!(result.is_success(), "{}", result.message);
     assert!(!services.session().borrow().snapshot().selected_node_id.is_empty());
     services.shutdown_with_host();

@@ -131,8 +131,14 @@ internal static class BuiltinEditorDeclarations
         params ComponentTypeRef[] components
     )
     {
+        var placement = dimension switch
+        {
+            NodeDimension.D2 => NodeCreationPlacement.Transform2D,
+            NodeDimension.D3 => NodeCreationPlacement.Transform3D,
+            _ => NodeCreationPlacement.None,
+        };
         EditorCreateMenu.Register(
-            new NodeCreationDescriptor(id, menuPath, displayName, dimension, components, iconId, order)
+            new NodeCreationDescriptor(id, menuPath, displayName, dimension, components, iconId, order, placement)
         );
     }
 }
