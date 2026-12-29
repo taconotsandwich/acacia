@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
     ImportAnalysis, ImportAnalyzeRequest, ImportValidateSettingsRequest, ImporterCatalogEntry, ImporterDeclaration,
-    ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema, RuntimeRole,
+    ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
 };
 
 fn token(byte: u8) -> SessionToken {
