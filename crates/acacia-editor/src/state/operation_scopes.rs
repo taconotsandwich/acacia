@@ -113,20 +113,15 @@ impl OperationScopes {
         &mut self.recorded[start..]
     }
 
-    /// Close scope `id` without emitting an undo step, returning every command
-    /// recorded since `start` so the caller can roll them back.
+    /// Close scope `id` and any nested scopes opened inside it without emitting
+    /// an undo step, returning every command recorded since `start` so the
+    /// caller can roll them back.
     pub(super) fn abort(&mut self, id: u64, start: usize) -> Result<Vec<EditorCommand>, OperationScopeError> {
-        let innermost = self.open.last().map(|scope| scope.id);
-        if innermost != Some(id) {
-            return Err(match innermost {
-                Some(innermost) if self.open.iter().any(|scope| scope.id == id) => {
-                    OperationScopeError::NotInnermost { id, innermost }
-                }
-                _ => OperationScopeError::NotOpen(id),
-            });
-        }
-        self.open.pop().expect("the innermost scope was checked above");
-        Ok(self.recorded.drain(start..).collect())
+        let Some(position) = self.open.iter().position(|scope| scope.id == id) else {
+            return Err(OperationScopeError::NotOpen(id));
+        };
+        self.open.truncate(position);
+        Ok(self.recorded.drain(start.min(self.recorded.len())..).collect())
     }
 
     /// The open scopes without what they recorded, for a history that

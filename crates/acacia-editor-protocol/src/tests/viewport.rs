@@ -1,4 +1,7 @@
-use super::{GizmoMarkerShape, GizmoShape, ShapeValidationError, ToolModifiers, ToolResponse, ToolShape};
+use super::{
+    GizmoMarkerShape, GizmoShape, ShapeValidationError, ToolDrawOutput, ToolHandle, ToolHandleEvent, ToolHandleKind,
+    ToolHandlePhase, ToolHandleValue, ToolModifiers, ToolResponse, ToolShape, validate_tool_handles,
+};
 
 #[test]
 fn tool_response_codes_round_trip_and_reject_unknown_values() {
@@ -222,4 +225,133 @@ fn gizmo_shape_validation_checks_vectors_sizes_marker_shapes_and_unknown_fields(
         serde_json::from_str::<GizmoShape>(r#"{"kind":"point","position":[0,0,0],"color":[1,1,1,1],"extra":true}"#)
             .is_err()
     );
+}
+
+#[test]
+fn tool_handle_wire_types_round_trip_and_validate() {
+    let all_handles = vec![
+        ToolHandle::position(1, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0, 1.0]).with_label("Move point"),
+        ToolHandle::rotation(2, [0.0; 3], [0.0, 0.0, 0.0, 1.0]),
+        ToolHandle::scale(3, [0.0; 3], [0.0, 0.0, 0.0, 1.0], [1.0; 3]),
+        ToolHandle::axis_slider(4, [0.0; 3], [1.0, 0.0, 0.0]).with_snap(false),
+        ToolHandle::free_move_2d(5, [1.0, 2.0])
+            .with_size_px(8.0)
+            .with_shape(GizmoMarkerShape::Square)
+            .with_color([0.5, 0.6, 0.7, 1.0]),
+        ToolHandle::free_move_3d(6, [1.0, 2.0, 3.0]),
+        ToolHandle::radius_2d(7, [0.0, 0.0], 2.5),
+        ToolHandle::radius_3d(8, [0.0; 3], 3.0, [0.0, 1.0, 0.0]),
+        ToolHandle::rotation_disc(9, [0.0; 3], [0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]),
+        ToolHandle::bounds_2d(10, [-1.0, -2.0], [1.0, 2.0]),
+        ToolHandle::bounds_3d(11, [-1.0; 3], [1.0; 3]),
+        ToolHandle::button_2d(12, [0.5, 0.5], 12.0, GizmoMarkerShape::Dot),
+        ToolHandle::button_3d(13, [0.5, 0.5, 0.5], 14.0, GizmoMarkerShape::Ring),
+    ];
+    assert_eq!(validate_tool_handles(&all_handles), Ok(()));
+
+    let dims: Vec<bool> = all_handles.iter().map(ToolHandle::is_2d).collect();
+    assert_eq!(
+        dims,
+        vec![
+            false, false, false, false, true, false, true, false, false, true, false, true, false
+        ]
+    );
+
+    let output = ToolDrawOutput {
+        shapes: vec![ToolShape::Line {
+            from: [0.0; 3],
+            to: [1.0, 0.0, 0.0],
+            color: [1.0; 4],
+            overlay: true,
+        }],
+        handles: all_handles.clone(),
+    };
+    let encoded = serde_json::to_string(&output).unwrap();
+    let decoded: ToolDrawOutput = serde_json::from_str(&encoded).unwrap();
+    assert_eq!(decoded, output);
+
+    // Duplicate handle ids fail with an error naming the id.
+    let dup = vec![
+        ToolHandle::free_move_2d(42, [0.0, 0.0]),
+        ToolHandle::button_2d(42, [1.0, 1.0], 10.0, GizmoMarkerShape::Dot),
+    ];
+    let err = validate_tool_handles(&dup).unwrap_err();
+    assert_eq!(err, ShapeValidationError::DuplicateHandleId { id: 42 });
+    assert!(err.to_string().contains("42"), "{err}");
+
+    // Non-finite, degenerate, negative and unordered bounds are rejected.
+    assert_eq!(
+        ToolHandle::free_move_2d(1, [f32::NAN, 0.0]).validate(),
+        Err(ShapeValidationError::NonFinite {
+            shape: "freeMove2D",
+            field: "position",
+        })
+    );
+    assert_eq!(
+        ToolHandle::axis_slider(1, [0.0; 3], [0.0; 3]).validate(),
+        Err(ShapeValidationError::ZeroVector {
+            shape: "axisSlider",
+            field: "direction",
+        })
+    );
+    assert_eq!(
+        ToolHandle::rotation(1, [0.0; 3], [0.0; 4]).validate(),
+        Err(ShapeValidationError::ZeroVector {
+            shape: "rotation",
+            field: "rotation",
+        })
+    );
+    assert_eq!(
+        ToolHandle::radius_2d(1, [0.0, 0.0], -0.5).validate(),
+        Err(ShapeValidationError::NegativeValue {
+            shape: "radius2D",
+            field: "radius",
+        })
+    );
+    assert_eq!(
+        ToolHandle::button_3d(1, [0.0; 3], -4.0, GizmoMarkerShape::Dot).validate(),
+        Err(ShapeValidationError::NegativeValue {
+            shape: "button3D",
+            field: "sizePx",
+        })
+    );
+    assert_eq!(
+        ToolHandle::bounds_2d(1, [2.0, 0.0], [1.0, 1.0]).validate(),
+        Err(ShapeValidationError::InvalidBounds { shape: "bounds2D" })
+    );
+    assert_eq!(
+        ToolHandle::bounds_3d(1, [0.0, 2.0, 0.0], [1.0, 1.0, 1.0]).validate(),
+        Err(ShapeValidationError::InvalidBounds { shape: "bounds3D" })
+    );
+
+    // Unknown fields rejected on wire types.
+    assert!(
+        serde_json::from_str::<ToolHandle>(
+            r#"{"id":1,"snap":true,"spec":{"kind":"freeMove2D","position":[0,0]},"extra":1}"#
+        )
+        .is_err()
+    );
+    assert!(serde_json::from_str::<ToolHandleKind>(r#"{"kind":"freeMove2D","position":[0,0],"extra":1}"#).is_err());
+
+    // ToolHandlePhase and ToolHandleEvent round-trip including Cancelled.
+    for (phase, code) in [
+        (ToolHandlePhase::Started, 0),
+        (ToolHandlePhase::Changed, 1),
+        (ToolHandlePhase::Ended, 2),
+        (ToolHandlePhase::Clicked, 3),
+        (ToolHandlePhase::Cancelled, 4),
+    ] {
+        assert_eq!(phase as i32, code);
+        let event = ToolHandleEvent {
+            id: 7,
+            phase,
+            value: ToolHandleValue::Position2D { value: [1.5, -2.0] },
+            modifiers: ToolModifiers {
+                shift: true,
+                ..Default::default()
+            },
+        };
+        let round = serde_json::from_str::<ToolHandleEvent>(&serde_json::to_string(&event).unwrap()).unwrap();
+        assert_eq!(round, event);
+    }
 }

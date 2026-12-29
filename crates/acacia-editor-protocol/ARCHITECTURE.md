@@ -23,10 +23,10 @@ Package: none. Zone: tooling.
   outlive the session that wrote them.
 - Holds the one lock an editor takes on its project and the record that names
   the editor (`editor_lock`): `editor.lock` and `editor.json` in `.acacia/editor/`.
-- Holds the data types both sides of the editor share: asset changes and
-  previews, build profiles and targets, editor event kinds, field paths, viewport
-  tool and gizmo shapes (`GizmoMarkerShape`), and `GizmoIconComponent`, the
-  registry entry that gives a component's nodes a `GizmoKind` scene view icon.
+- Holds the data types both sides of the editor share: asset changes, previews,
+  builds, events, field paths, viewport tool shapes, declarative handles
+  (`ToolHandle`, `ToolHandleEvent`, `ToolDrawOutput`), gizmo shapes
+  (`GizmoMarkerShape`), and `GizmoIconComponent` (`GizmoKind` scene view icons).
 - Defines how an editor reports its start to the launcher (`startup`): the steps
   and events, the editor's `StartupReport`, and the snapshot files it writes and
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.
@@ -102,8 +102,9 @@ Package: none. Zone: tooling.
 4. `run` of a job route ends with the spec's `result`, in an editor as on the
    command line. Code in the editor that calls the route gets the run job's id at
    once, or null for ended work. Every host takes the same arguments.
-5. Wire types live only here. Requests, responses, `ToolShape` and `GizmoShape` reject
-   unknown fields; `validate` checks shape values and non-finite numbers are refused.
+5. Wire types live only here. Requests, responses, `ToolShape`, `ToolHandle`,
+   `ToolDrawOutput` and `GizmoShape` reject unknown fields; validation refuses
+   non-finite numbers and duplicate handle ids.
 6. The registry is installed once; `ensure_editor_registry_with` builds it.
 7. The editor never waits on its launcher. A step or verdict is on disk when
    `record` returns, items at most every 50 ms; a failed write is logged once.
@@ -123,9 +124,8 @@ Package: none. Zone: tooling.
 ## Dependencies
 
 - `acacia-asset` (`RuntimeRole`, for build profile ids and reports),
-  `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (the
-  editor, launcher and job store session locks), `serde`, `serde_json`,
-  `thiserror`, `tracing`, `uuid` (job ids name a session directory).
+  `acacia-core`, `acacia-scripting-tools`, `acacia-file-lock` (editor, launcher
+  and job store locks), `serde`, `serde_json`, `thiserror`, `tracing`, `uuid`.
 - Dependents: every editor crate (`acacia-editor`, `acacia-editor-host`,
   `acacia-editor-client`, `acacia-editor-mcp`, `acacia-editor-cli`,
   `acacia-editor-runtime`, `acacia-editor-rs`, `acacia-play-child`), the

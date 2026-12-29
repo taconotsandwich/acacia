@@ -19,6 +19,7 @@ mod asset_imports;
 mod asset_records;
 #[path = "session/assets.rs"]
 mod assets;
+pub use crate::state::AbortableOperationScope;
 pub use asset_browser::AssetCreation;
 pub use asset_editing::HeldAssetImports;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
@@ -303,6 +304,19 @@ pub enum RenameOpenProjectError {
 }
 
 impl EditorSession {
+    /// The world viewport's current snap settings, defaulting to [`SnapSettings::default`].
+    pub fn viewport_snapping(&self) -> acacia_editor_protocol::viewport::SnapSettings {
+        self.viewport_snapping.map_or_else(
+            acacia_editor_protocol::viewport::SnapSettings::default,
+            |(enabled, [move_step, rotate_degrees, scale_step])| acacia_editor_protocol::viewport::SnapSettings {
+                enabled,
+                move_step,
+                rotate_degrees,
+                scale_step,
+            },
+        )
+    }
+
     /// Display name (manifest stem) of the currently open project.
     pub fn project_name(&self) -> &str {
         self.workspace.state.project_name()
