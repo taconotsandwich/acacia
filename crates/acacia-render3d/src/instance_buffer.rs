@@ -8,6 +8,34 @@ const DEFAULT_CAPACITY: u32 = 4096;
 /// in `(m[0].x, m[1].y)` for vertex-shader orientation.
 pub const INSTANCE_FLAG_BILLBOARD: u32 = 1;
 
+/// Bitmask covering the instance behavior flags in the low byte of
+/// [`InstanceData::flags`].
+pub const INSTANCE_FLAGS_MASK: u32 = 0xFF;
+
+/// Bit shift of the 24-bit `ObjectUniformTable` 16-byte block offset stored in
+/// the upper bits of [`InstanceData::flags`].
+pub const INSTANCE_OVERRIDE_SLOT_SHIFT: u32 = 8;
+
+/// Largest 16-byte block offset that fits in [`InstanceData::flags`]; slot 0
+/// means the draw reads its shared material uniform buffer directly.
+pub const INSTANCE_MAX_OVERRIDE_SLOT: u32 = 0x00FF_FFFF;
+
+/// Pack behavior flags (low 8 bits) and a 24-bit override table slot into
+/// [`InstanceData::flags`].
+pub const fn pack_instance_flags(low_flags: u32, override_slot: u32) -> u32 {
+    (low_flags & INSTANCE_FLAGS_MASK) | ((override_slot & INSTANCE_MAX_OVERRIDE_SLOT) << INSTANCE_OVERRIDE_SLOT_SHIFT)
+}
+
+/// Extract the low-byte instance behavior flags from [`InstanceData::flags`].
+pub const fn instance_low_flags(flags: u32) -> u32 {
+    flags & INSTANCE_FLAGS_MASK
+}
+
+/// Extract the 24-bit override table slot from [`InstanceData::flags`].
+pub const fn instance_override_slot(flags: u32) -> u32 {
+    flags >> INSTANCE_OVERRIDE_SLOT_SHIFT
+}
+
 /// GPU instance data for a single renderable entity.
 /// This struct is uploaded to a storage buffer and indexed by `instance_index` in shaders.
 #[repr(C)]

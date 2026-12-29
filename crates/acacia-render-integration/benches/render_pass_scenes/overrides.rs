@@ -9,7 +9,8 @@ use acacia_render3d::engine::{
 use acacia_render3d::{BillboardRenderer, MaterialOverrides, MeshRenderer, unlit_material_keys};
 
 /// Give one renderer in `every` its own base color, which each built-in kind
-/// has under the same key, so that each of them binds its own material group.
+/// has under the same key, so each overridden renderer writes its own uniform
+/// entry into the shared override table.
 pub(crate) fn override_base_color(app: &mut App, every: usize) {
     let mut renderers: Vec<Entity> = Vec::new();
     app.world

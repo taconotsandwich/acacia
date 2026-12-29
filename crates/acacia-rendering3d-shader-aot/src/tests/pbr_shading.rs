@@ -221,8 +221,8 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                 );
                 assert!(counts[3] <= 12, "PBR uniforms exceed the portable budget: {counts:?}");
                 assert_eq!(
-                    lighting[2], 4,
-                    "one canonical atlas joins lights and the two cluster arrays"
+                    lighting[2], 3,
+                    "one canonical atlas joins lights and the packed cluster buffer"
                 );
                 let params = module
                     .global_variables

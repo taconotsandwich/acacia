@@ -147,6 +147,10 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                         layout: &pipeline.gpu_driven_instance_bgl,
                         entries: &[
                             api::BindGroupEntry {
+                                binding: 0,
+                                resource: instances.as_entire_binding(),
+                            },
+                            api::BindGroupEntry {
                                 binding: 1,
                                 resource: instances.as_entire_binding(),
                             },

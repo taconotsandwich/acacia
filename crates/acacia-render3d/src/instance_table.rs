@@ -30,7 +30,9 @@ use acacia_rhi::{
 use bytemuck::Zeroable;
 use glam::{Mat4, Vec2, Vec3};
 
-use crate::instance_buffer::{InstanceData, billboard_extents, billboard_instance_matrix};
+use crate::instance_buffer::{
+    InstanceData, billboard_extents, billboard_instance_matrix, instance_low_flags, pack_instance_flags,
+};
 use crate::static_instances::InstanceRange;
 
 mod sync;
@@ -38,18 +40,31 @@ mod sync;
 pub(crate) use sync::layer_mask;
 pub use sync::{InstanceTableRemovals, install_instance_table, sync_instance_table, upload_instance_table};
 
-/// The group-2 layout every 3D material pipeline binds: the instance records
-/// at binding 1, indexed by instance index.
-pub const INSTANCE_TABLE_LAYOUT_ENTRIES: [BindGroupLayoutEntry; 1] = [BindGroupLayoutEntry {
-    binding: 1,
-    visibility: ShaderStages::VERTEX,
-    ty: BindingType::Buffer {
-        ty: BufferBindingType::Storage { read_only: true },
-        has_dynamic_offset: false,
-        min_binding_size: None,
+/// The group-2 layout every 3D material pipeline binds: the shared object
+/// uniform override table at binding 0 (fragment) and the instance records at
+/// binding 1 (vertex), indexed by instance index.
+pub const INSTANCE_TABLE_LAYOUT_ENTRIES: [BindGroupLayoutEntry; 2] = [
+    BindGroupLayoutEntry {
+        binding: 0,
+        visibility: ShaderStages::FRAGMENT,
+        ty: BindingType::Buffer {
+            ty: BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
     },
-    count: None,
-}];
+    BindGroupLayoutEntry {
+        binding: 1,
+        visibility: ShaderStages::VERTEX,
+        ty: BindingType::Buffer {
+            ty: BufferBindingType::Storage { read_only: true },
+            has_dynamic_offset: false,
+            min_binding_size: None,
+        },
+        count: None,
+    },
+];
 
 const INSTANCE_DATA_SIZE: u64 = std::mem::size_of::<InstanceData>() as u64;
 const MIN_CAPACITY: u32 = 256;
@@ -79,7 +94,7 @@ pub fn create_instance_records_binding(
         bytemuck::cast_slice(records),
         BufferUsages::STORAGE,
     );
-    let group = create_group(gpu, buffers, bind_groups, layout, buffer)?;
+    let group = create_group(gpu, buffers, bind_groups, layout, buffer, None)?;
     Ok((buffer, group))
 }
 
@@ -89,14 +104,21 @@ fn create_group(
     bind_groups: &mut BindGroupStore,
     layout: GpuBindGroupLayoutId,
     buffer: GpuBufferId,
+    override_buffer: Option<GpuBufferId>,
 ) -> Result<GpuBindGroupId, GpuError> {
     bind_groups.create_group(
         gpu,
         layout,
-        &[CachedBindGroupEntry::Buffer {
-            binding: 1,
-            handle: buffer,
-        }],
+        &[
+            CachedBindGroupEntry::Buffer {
+                binding: 0,
+                handle: override_buffer.unwrap_or(buffer),
+            },
+            CachedBindGroupEntry::Buffer {
+                binding: 1,
+                handle: buffer,
+            },
+        ],
         buffers,
         &TextureStore::new(),
         &SamplerCache::new(),
@@ -113,10 +135,16 @@ fn replace_group(
         table.bind_group,
         gpu,
         table.layout,
-        &[CachedBindGroupEntry::Buffer {
-            binding: 1,
-            handle: table.buffer,
-        }],
+        &[
+            CachedBindGroupEntry::Buffer {
+                binding: 0,
+                handle: table.override_buffer.unwrap_or(table.buffer),
+            },
+            CachedBindGroupEntry::Buffer {
+                binding: 1,
+                handle: table.buffer,
+            },
+        ],
         buffers,
         &TextureStore::new(),
         &SamplerCache::new(),
@@ -164,6 +192,7 @@ struct EntitySlots {
 struct TableGpu {
     layout: GpuBindGroupLayoutId,
     buffer: GpuBufferId,
+    override_buffer: Option<GpuBufferId>,
     bind_group: GpuBindGroupId,
     capacity: u32,
 }
@@ -174,6 +203,11 @@ pub struct InstanceTable {
     kinds: Vec<SlotKind>,
     /// The slot of each entity, by entity index.
     entity_slots: Vec<Option<EntitySlots>>,
+    /// The `ObjectUniformTable` slot of each entity, by entity index, kept
+    /// across syncs and inactive-to-active transitions.
+    override_slots: Vec<Option<(Entity, u32)>>,
+    /// Latest resident GPU buffer of [`crate::ObjectUniformTable`].
+    override_buffer: Option<GpuBufferId>,
     free_slots: Vec<u32>,
     free_ranges: Vec<InstanceRange>,
     dirty: Vec<u32>,
@@ -202,6 +236,8 @@ impl InstanceTable {
             records: Vec::new(),
             kinds: Vec::new(),
             entity_slots: Vec::new(),
+            override_slots: Vec::new(),
+            override_buffer: None,
             free_slots: Vec::new(),
             free_ranges: Vec::new(),
             dirty: Vec::new(),
@@ -350,6 +386,63 @@ impl InstanceTable {
         self.store(slot, record);
     }
 
+    /// The `ObjectUniformTable` slot recorded for `entity`, or `0` when none
+    /// is assigned.
+    pub fn override_slot_of(&self, entity: Entity) -> u32 {
+        self.override_slots
+            .get(entity.index() as usize)
+            .copied()
+            .flatten()
+            .and_then(|(owner, slot)| (owner == entity).then_some(slot))
+            .unwrap_or(0)
+    }
+
+    /// Record `entity`'s `ObjectUniformTable` slot (`0` to clear) and stamp it
+    /// into its live primary and crossfade instance records, if any.
+    pub fn set_override_slot(&mut self, entity: Entity, override_slot: u32) {
+        let index = entity.index() as usize;
+        if override_slot == 0 {
+            if self
+                .override_slots
+                .get(index)
+                .copied()
+                .flatten()
+                .is_some_and(|(owner, _)| owner == entity)
+            {
+                self.override_slots[index] = None;
+            }
+        } else {
+            if self.override_slots.len() <= index {
+                self.override_slots.resize(index + 1, None);
+            }
+            self.override_slots[index] = Some((entity, override_slot));
+        }
+
+        let Some(entry) = self
+            .entity_slots
+            .get(index)
+            .copied()
+            .flatten()
+            .filter(|entry| entry.entity == entity)
+        else {
+            return;
+        };
+        let mut primary = self.records[entry.primary as usize];
+        primary.flags = pack_instance_flags(instance_low_flags(primary.flags), override_slot);
+        self.store(entry.primary, primary);
+        if let Some(crossfade) = entry.crossfade {
+            let mut secondary = self.records[crossfade as usize];
+            secondary.flags = pack_instance_flags(instance_low_flags(secondary.flags), override_slot);
+            self.store(crossfade, secondary);
+        }
+    }
+
+    /// Update the override uniform buffer bound at `@group(2) @binding(0)`
+    /// when the table's group-2 bind group is created or refreshed.
+    pub fn set_override_buffer(&mut self, buffer: Option<GpuBufferId>) {
+        self.override_buffer = buffer;
+    }
+
     /// Reserve `count` contiguous slots for static instances.
     pub fn allocate_range(&mut self, count: u32) -> InstanceRange {
         if count == 0 {
@@ -485,16 +578,19 @@ impl InstanceTable {
         match plan_gpu_init(self.gpu.as_ref().map(|table| table.layout), layout, self.records.len()) {
             GpuInitPlan::Keep => Ok(()),
             GpuInitPlan::Rebind => {
+                let override_buffer = self.override_buffer;
                 let table = self.gpu.as_mut().expect("existing gpu table");
                 table.layout = layout;
+                table.override_buffer = override_buffer;
                 replace_group(gpu, buffers, bind_groups, table)
             }
             GpuInitPlan::Create { capacity } => {
                 let buffer = create_table_buffer(gpu, buffers, capacity);
-                let bind_group = create_group(gpu, buffers, bind_groups, layout, buffer)?;
+                let bind_group = create_group(gpu, buffers, bind_groups, layout, buffer, self.override_buffer)?;
                 self.gpu = Some(TableGpu {
                     layout,
                     buffer,
+                    override_buffer: self.override_buffer,
                     bind_group,
                     capacity,
                 });
@@ -525,6 +621,7 @@ impl InstanceTable {
         };
         let capacity = table.capacity;
         let records_len = self.records.len();
+        let override_buffer = self.override_buffer;
         match plan_table_upload(capacity, records_len, || self.take_dirty_runs()) {
             TableUploadPlan::Grow {
                 new_capacity,
@@ -534,6 +631,7 @@ impl InstanceTable {
                 let table = self.gpu.as_mut().expect("existing gpu table");
                 let previous = table.buffer;
                 table.buffer = new_buffer;
+                table.override_buffer = override_buffer;
                 table.capacity = new_capacity;
                 replace_group(gpu, buffers, bind_groups, table)?;
                 // Earlier frames' command buffers may still reference the buffer.
@@ -543,7 +641,12 @@ impl InstanceTable {
                 Ok(record_count)
             }
             TableUploadPlan::Writes { writes, total_records } => {
-                let buffer = self.gpu.as_ref().expect("existing gpu table").buffer;
+                let table = self.gpu.as_mut().expect("existing gpu table");
+                if table.override_buffer != override_buffer {
+                    table.override_buffer = override_buffer;
+                    replace_group(gpu, buffers, bind_groups, table)?;
+                }
+                let buffer = table.buffer;
                 for write in writes {
                     uploads.write(
                         buffers,

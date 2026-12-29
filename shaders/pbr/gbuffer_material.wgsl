@@ -82,6 +82,62 @@ struct PbrMaterialUniforms {
 @group(3) @binding(13) var mr_sampler: sampler;
 @group(3) @binding(14) var emissive_sampler: sampler;
 
+fn resolve_pbr_material(override_slot: u32) -> PbrMaterialUniforms {
+    if (override_slot == 0u) {
+        return material;
+    }
+    let v0 = object_material_uniforms[override_slot + 0u];
+    let v1 = object_material_uniforms[override_slot + 1u];
+    let v2 = object_material_uniforms[override_slot + 2u];
+    let v3 = object_material_uniforms[override_slot + 3u];
+    let v4 = object_material_uniforms[override_slot + 4u];
+    let v6 = object_material_uniforms[override_slot + 6u];
+    let v7 = object_material_uniforms[override_slot + 7u];
+    let v8 = object_material_uniforms[override_slot + 8u];
+    let v9 = object_material_uniforms[override_slot + 9u];
+    let v10 = object_material_uniforms[override_slot + 10u];
+    let v11 = object_material_uniforms[override_slot + 11u];
+    let v12 = object_material_uniforms[override_slot + 12u];
+    return PbrMaterialUniforms(
+        bitcast<vec4<f32>>(v0),
+        bitcast<f32>(v1.x),
+        bitcast<f32>(v1.y),
+        bitcast<f32>(v1.z),
+        0.0,
+        bitcast<vec3<f32>>(v2.xyz),
+        0.0,
+        bitcast<vec2<f32>>(v3.xy),
+        bitcast<vec2<f32>>(v3.zw),
+        bitcast<f32>(v4.x),
+        bitcast<f32>(v4.y),
+        bitcast<f32>(v4.z),
+        bitcast<f32>(v4.w),
+        material.texture_flags,
+        bitcast<f32>(v6.x),
+        bitcast<f32>(v6.y),
+        bitcast<f32>(v6.z),
+        bitcast<f32>(v6.w),
+        bitcast<vec3<f32>>(v7.xyz),
+        bitcast<f32>(v7.w),
+        bitcast<vec3<f32>>(v8.xyz),
+        bitcast<f32>(v8.w),
+        bitcast<vec3<f32>>(v9.xyz),
+        bitcast<f32>(v9.w),
+        bitcast<f32>(v10.x),
+        bitcast<f32>(v10.y),
+        bitcast<f32>(v10.z),
+        0.0,
+        v11.x,
+        bitcast<f32>(v11.y),
+        bitcast<f32>(v11.z),
+        bitcast<f32>(v11.w),
+        bitcast<f32>(v12.x),
+        bitcast<f32>(v12.y),
+        bitcast<f32>(v12.z),
+        bitcast<f32>(v12.w),
+    );
+}
+
 fn has_texture(flag: u32) -> bool {
     return has_texture_flag(material.texture_flags.x, flag);
 }
@@ -90,45 +146,45 @@ fn material_double_sided() -> bool {
     return has_texture_flag(material.texture_flags.y, MATERIAL_DOUBLE_SIDED);
 }
 
-fn surface_uv(in: VertexOutput) -> vec2<f32> {
-    return transform_uv(in.uv, material.tiling, material.offset, material.uv_rotation);
+fn surface_uv(in: VertexOutput, mat: PbrMaterialUniforms) -> vec2<f32> {
+    return transform_uv(in.uv, mat.tiling, mat.offset, mat.uv_rotation);
 }
 
-fn uv_tangent_basis(in: VertexOutput) -> UvTangentBasis {
-    return uv_tangent_basis_for(in.world_normal, in.world_tangent, material.tiling, material.uv_rotation);
+fn uv_tangent_basis(in: VertexOutput, mat: PbrMaterialUniforms) -> UvTangentBasis {
+    return uv_tangent_basis_for(in.world_normal, in.world_tangent, mat.tiling, mat.uv_rotation);
 }
 
-fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+fn normal_from_map(in: VertexOutput, uv: vec2<f32>, mat: PbrMaterialUniforms) -> vec3<f32> {
     var tangent_normal = textureSample(normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
-    tangent_normal = vec3<f32>(tangent_normal.xy * material.normal_scale, tangent_normal.z);
-    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in), tangent_normal);
+    tangent_normal = vec3<f32>(tangent_normal.xy * mat.normal_scale, tangent_normal.z);
+    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in, mat), tangent_normal);
 }
 
-fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+fn clearcoat_normal_from_map(in: VertexOutput, uv: vec2<f32>, mat: PbrMaterialUniforms) -> vec3<f32> {
     let tangent_normal = textureSample(clearcoat_normal_texture, normal_sampler, uv).rgb * 2.0 - 1.0;
-    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in), tangent_normal);
+    return apply_tangent_normal(in.world_normal, uv_tangent_basis(in, mat), tangent_normal);
 }
 
 // How far in texture coordinates the view through a cornea of `normal`
 // moves on its way down to an iris `depth` below it: refracted into the
 // cornea, it runs `depth` down and so much along the surface.
-fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32) -> vec2<f32> {
+fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32, mat: PbrMaterialUniforms) -> vec2<f32> {
     let view = normalize(camera.camera_position - in.world_position);
-    let basis = uv_tangent_basis(in);
+    let basis = uv_tangent_basis(in, mat);
     if (!basis.valid || depth <= 0.0 || dot(view, normal) <= 0.0) {
         return vec2<f32>(0.0);
     }
-    let refracted = refract(-view, normal, 1.0 / max(material.cornea_ior, 1.0));
+    let refracted = refract(-view, normal, 1.0 / max(mat.cornea_ior, 1.0));
     let down = max(-dot(refracted, normal), 1e-2);
     return depth * vec2<f32>(dot(refracted, basis.t), dot(refracted, basis.b)) / down;
 }
 
-fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
-    let uv = surface_uv(in);
+fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface {
+    let uv = surface_uv(in, mat);
 
     var normal = normalize(in.world_normal);
     if (has_texture(PBR_TEXTURE_NORMAL)) {
-        normal = normal_from_map(in, uv);
+        normal = normal_from_map(in, uv, mat);
     }
 
     // An Eye is a cornea, whose normal the normal map holds, over an iris:
@@ -136,7 +192,7 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // one when it is missing. Where the mask is set, the view refracts
     // through the cornea onto the iris, which holds the color and its own
     // normal there.
-    let eye = material.shading_model == SHADING_MODEL_EYE;
+    let eye = mat.shading_model == SHADING_MODEL_EYE;
     var iris_mask = 0.0;
     var color_uv = uv;
     if (eye) {
@@ -147,17 +203,17 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             iris_mask = iris.r;
             depth = iris.g;
         }
-        color_uv = uv + iris_mask * iris_offset(in, normal, material.iris_depth * depth);
+        color_uv = uv + iris_mask * iris_offset(in, normal, mat.iris_depth * depth, mat);
     }
 
-    var base = material.base_color;
+    var base = mat.base_color;
     if (has_texture(PBR_TEXTURE_BASE_COLOR)) {
         base = base * textureSample(albedo_texture, albedo_sampler, color_uv);
     }
     base = base * in.color;
 
-    var metallic = material.metallic;
-    var roughness = material.roughness;
+    var metallic = mat.metallic;
+    var roughness = mat.roughness;
     if (has_texture(PBR_TEXTURE_METALLIC_ROUGHNESS)) {
         let mr_sample = textureSample(mr_texture, mr_sampler, uv);
         // glTF convention: B = metallic, G = roughness.
@@ -168,10 +224,10 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     var occlusion = 1.0;
     if (has_texture(PBR_TEXTURE_METALLIC_ROUGHNESS)) {
         let sampled_occlusion = textureSample(mr_texture, mr_sampler, uv).r;
-        occlusion = mix(1.0, sampled_occlusion, material.occlusion_strength);
+        occlusion = mix(1.0, sampled_occlusion, mat.occlusion_strength);
     }
 
-    var emissive = material.emissive_color * material.emissive_strength;
+    var emissive = mat.emissive_color * mat.emissive_strength;
     if (has_texture(PBR_TEXTURE_EMISSIVE)) {
         emissive = emissive * textureSample(emissive_texture, emissive_sampler, uv).rgb;
     }
@@ -183,9 +239,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     var clearcoat = 0.0;
     var clearcoat_roughness = 0.0;
     var clearcoat_normal = normalize(in.world_normal);
-    if ((material.texture_flags.y & MATERIAL_CLEARCOAT) != 0u) {
-        clearcoat = material.clearcoat_factor;
-        clearcoat_roughness = material.clearcoat_roughness;
+    if ((mat.texture_flags.y & MATERIAL_CLEARCOAT) != 0u) {
+        clearcoat = mat.clearcoat_factor;
+        clearcoat_roughness = mat.clearcoat_roughness;
         if (has_texture(PBR_TEXTURE_CLEARCOAT)) {
             clearcoat = clearcoat * textureSample(clearcoat_texture, mr_sampler, uv).r;
         }
@@ -193,11 +249,11 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
             clearcoat_roughness = clearcoat_roughness * textureSample(clearcoat_texture, mr_sampler, uv).g;
         }
         if (has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
-            clearcoat_normal = clearcoat_normal_from_map(in, uv);
+            clearcoat_normal = clearcoat_normal_from_map(in, uv, mat);
         }
     }
     if (eye && has_texture(PBR_TEXTURE_CLEARCOAT_NORMAL)) {
-        clearcoat_normal = clearcoat_normal_from_map(in, color_uv);
+        clearcoat_normal = clearcoat_normal_from_map(in, color_uv, mat);
     }
 
     // Sheen lobe. Gated on the material flag so a sheen-free material never
@@ -206,9 +262,9 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // the sheen roughness in the roughness texture's A channel.
     var sheen_color = vec3<f32>(0.0);
     var sheen_roughness = 0.0;
-    if ((material.texture_flags.y & MATERIAL_SHEEN) != 0u) {
-        sheen_color = material.sheen_color;
-        sheen_roughness = material.sheen_roughness;
+    if ((mat.texture_flags.y & MATERIAL_SHEEN) != 0u) {
+        sheen_color = mat.sheen_color;
+        sheen_roughness = mat.sheen_roughness;
         if (has_texture(PBR_TEXTURE_SHEEN_COLOR)) {
             sheen_color = sheen_color * textureSample(sheen_color_texture, albedo_sampler, uv).rgb;
         }
@@ -224,11 +280,11 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // carries the F0 tint in RGB and the strength in A. Per the KHR spec the
     // strength scales both F0 and the grazing reflectance F90. An Eye's
     // cornea reflects as it refracts.
-    var specular_f0 = vec3<f32>(f0_from_ior(select(material.ior, material.cornea_ior, eye)));
+    var specular_f0 = vec3<f32>(f0_from_ior(select(mat.ior, mat.cornea_ior, eye)));
     var specular_f90 = 1.0;
-    if ((material.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
-        var f0_tint = material.specular_color;
-        var strength = material.specular_factor;
+    if ((mat.texture_flags.y & MATERIAL_SPECULAR) != 0u) {
+        var f0_tint = mat.specular_color;
+        var strength = mat.specular_factor;
         if (has_texture(PBR_TEXTURE_SPECULAR)) {
             let spec_sample = textureSample(specular_texture, albedo_sampler, uv);
             f0_tint = f0_tint * spec_sample.rgb;
@@ -243,21 +299,21 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // thickness in G.
     var transmission = 0.0;
     var thickness = 0.0;
-    if ((material.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
-        transmission = material.transmission_factor;
+    if ((mat.texture_flags.y & MATERIAL_TRANSMISSION) != 0u) {
+        transmission = mat.transmission_factor;
         if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
             transmission = transmission * textureSample(transmission_texture, mr_sampler, uv).r;
         }
-        thickness = material.thickness;
+        thickness = mat.thickness;
         if (has_texture(PBR_TEXTURE_TRANSMISSION)) {
             thickness = thickness * textureSample(transmission_texture, mr_sampler, uv).g;
         }
     }
 
     var subsurface_mask = 0.0;
-    if material.texture_flags.z != 0u {
-        subsurface_mask = material.subsurface_mask;
-        thickness = material.subsurface_thickness;
+    if mat.texture_flags.z != 0u {
+        subsurface_mask = mat.subsurface_mask;
+        thickness = mat.subsurface_thickness;
         if has_texture(PBR_TEXTURE_TRANSMISSION) {
             let volume = textureSample(transmission_texture, mr_sampler, uv);
             subsurface_mask *= volume.b;
@@ -276,21 +332,21 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
     // degenerate frame falls back to isotropic (anisotropy 0). A Hair
     // surface's strands run in the same direction, the hair flow, with or
     // without the lobe.
-    let hair = material.shading_model == SHADING_MODEL_HAIR;
+    let hair = mat.shading_model == SHADING_MODEL_HAIR;
     var anisotropy = 0.0;
     var aniso_t = vec3<f32>(0.0);
-    if (hair || (material.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
-        var strength = material.anisotropy_strength;
+    if (hair || (mat.texture_flags.y & MATERIAL_ANISOTROPY) != 0u) {
+        var strength = mat.anisotropy_strength;
         var direction = vec2<f32>(1.0, 0.0);
         if (has_texture(PBR_TEXTURE_ANISOTROPY)) {
             let aniso_sample = textureSample(anisotropy_texture, mr_sampler, uv);
             direction = aniso_sample.rg * 2.0 - 1.0;
             strength = strength * aniso_sample.b;
         }
-        let c = cos(material.anisotropy_rotation);
-        let sn = sin(material.anisotropy_rotation);
+        let c = cos(mat.anisotropy_rotation);
+        let sn = sin(mat.anisotropy_rotation);
         direction = vec2<f32>(c * direction.x - sn * direction.y, sn * direction.x + c * direction.y);
-        let basis = uv_tangent_basis(in);
+        let basis = uv_tangent_basis(in, mat);
         if (basis.valid) {
             var t_world = basis.t * direction.x + basis.b * direction.y;
             // Gram-Schmidt against the shading normal so the anisotropy tangent
@@ -328,12 +384,12 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
         max(thickness, 0.0),
         anisotropy,
         aniso_t,
-        material.shading_model,
-        saturate(material.hair_specular),
-        material.hair_shift,
-        saturate(material.hair_scatter),
+        mat.shading_model,
+        saturate(mat.hair_specular),
+        mat.hair_shift,
+        saturate(mat.hair_scatter),
         saturate(iris_mask),
-        material.texture_flags.z,
+        mat.texture_flags.z,
         saturate(subsurface_mask),
         in.gi_index,
         in.lightmap_uv,
@@ -346,13 +402,13 @@ fn sample_pbr_surface(in: VertexOutput) -> PbrSurface {
 // instead: sharpened by its screen-space change so its edge spans about a
 // pixel, it covers sample i once it passes the radical inverse of i, which
 // is ceil(n * a) of n samples for every power-of-two n.
-fn alpha_coverage(surface: PbrSurface) -> u32 {
+fn alpha_coverage(surface: PbrSurface, mat: PbrMaterialUniforms) -> u32 {
     let alpha = surface.base_color.a;
-    if (material.alpha_cutoff <= 0.0) {
+    if (mat.alpha_cutoff <= 0.0) {
         return 0xffffffffu;
     }
 #ifdef ALPHA_TO_COVERAGE
-    let a = saturate((alpha - material.alpha_cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
+    let a = saturate((alpha - mat.alpha_cutoff) / max(fwidth(alpha), 1e-4) + 0.5);
     var mask = 0u;
     for (var i = 0u; i < 16u; i++) {
         if (a > ldexp(f32(reverseBits(i)), -32)) {
@@ -364,7 +420,7 @@ fn alpha_coverage(surface: PbrSurface) -> u32 {
     }
     return mask;
 #else
-    if (alpha < material.alpha_cutoff) {
+    if (alpha < mat.alpha_cutoff) {
         discard;
     }
     return 0xffffffffu;

@@ -36,7 +36,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `material_overrides`, `src/engine/material_overrides.rs` | `MaterialOverrides`, `MaterialPropertyKey`, the generated `*_material_keys` and built-in layout rows, `MaterialOverrideError`, the `ScriptCtx` calls (`native-scripts`); the `check_*`/`apply_*` writes, `MaterialBindingLayouts`, `MaterialOverrideIndex`, `bind_material_overrides` |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
-| `instance_table`, `instance_buffer`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `StaticInstanceBatches` |
+| `instance_table`, `instance_buffer`, `object_uniforms`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `ObjectUniformTable` (group-2 binding 0 uniform override table); `StaticInstanceBatches` |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature` (sized by its `max_draws` and `compact_draws` settings), `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs` (each entity's input buffer: a start word per drawn vertex and one past the last, a joint and a weight word per skin influence, then morph weights and skin matrices; a skinned vertex without weight leaves the renderer undeformed), `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
@@ -99,7 +99,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `draw_indexed_indirect`. Static batches allocate `InstanceTable` ranges,
    billboards store world center, quad extents and `INSTANCE_FLAG_BILLBOARD`
    for per-view vertex orientation, and every 3D material pipeline binds
-   the table at group 2, binding 1.
+   `ObjectUniformTable` at group 2, binding 0 and the table at binding 1.
 4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
    (`depend_on_skinned_deformation`). Deformation outputs persist across
    frames and dispatch only on input changes; a skinned LOD switch has no

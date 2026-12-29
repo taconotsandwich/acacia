@@ -66,7 +66,7 @@ fn every_lit_variant_reads_the_light_clusters() {
     for defines in crate::shader_registry::LIT_FORWARD.define_sets {
         let defines: BTreeSet<String> = defines.iter().map(|d| d.to_string()).collect();
         let source = LitMaterial::shader_source_with_defines(&defines);
-        assert!(source.contains("light_cluster_indices"));
+        assert!(source.contains("light_clusters"));
         assert!(source.contains("fn light_list("));
         assert!(!source.contains("FORWARD_PLUS"));
     }

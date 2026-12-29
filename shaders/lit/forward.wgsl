@@ -224,6 +224,24 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     return apply_vertex_media(in, vec4<f32>(color * camera.pre_exposure, base.a));
 }
 #else
+fn resolve_lit_material(override_slot: u32) -> LitMaterialUniforms {
+    if (override_slot == 0u) {
+        return material;
+    }
+    let v0 = object_material_uniforms[override_slot + 0u];
+    let v1 = object_material_uniforms[override_slot + 1u];
+    let v2 = object_material_uniforms[override_slot + 2u];
+    return LitMaterialUniforms(
+        bitcast<vec4<f32>>(v0),
+        bitcast<f32>(v1.x),
+        bitcast<f32>(v1.y),
+        material.has_texture,
+        0.0,
+        bitcast<vec2<f32>>(v2.xy),
+        bitcast<vec2<f32>>(v2.zw),
+    );
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     // Crossfade factor is delivered via the instance storage buffer
@@ -237,15 +255,16 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 #endif
 
-    var base = material.base_color;
-    if (material.has_texture != 0u) {
-        let uv = in.uv * material.tiling + material.offset;
+    let mat = resolve_lit_material(in.override_slot);
+    var base = mat.base_color;
+    if (mat.has_texture != 0u) {
+        let uv = in.uv * mat.tiling + mat.offset;
         base = base * textureSample(albedo_texture, albedo_sampler, uv);
     }
     base = base * in.color;
 
-    if (material.alpha_cutoff > 0.0) {
-        if (base.a < material.alpha_cutoff) {
+    if (mat.alpha_cutoff > 0.0) {
+        if (base.a < mat.alpha_cutoff) {
             discard;
         }
     }
@@ -262,7 +281,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         view_dir,
         in.world_position,
         in.clip_position.xy,
-        material.shininess,
+        mat.shininess,
     );
 
     // Lit light takes the camera's exposure.

@@ -13,8 +13,8 @@ use acacia_gpu::{GpuDevice, RuntimeTextureRegistry, TextureFormat};
 use acacia_light3d::DirectionalLight3D;
 use acacia_line::LineRenderer;
 use acacia_material::{
-    AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, LitMaterial, Material, MaterialStore, PbrMaterial,
-    StylizedMaterial, UnlitMaterial,
+    AlphaMode, AuthoredMaterialAsset, AuthoredMaterialStore, LitMaterial, Material, MaterialStore, OpaqueBatches,
+    OpaqueBucket, PbrMaterial, StylizedMaterial, UnlitMaterial,
 };
 use acacia_render::material::{
     MaterialBlendMode, MaterialCullMode, MaterialInstanceTexture, MaterialPass, MaterialPassTag, MaterialProperty,
@@ -22,11 +22,11 @@ use acacia_render::material::{
 };
 use acacia_render::{
     AcaciaRenderFeature, AcaciaRenderer, BlitDesc, FrameTarget, GraphTextureDesc, RenderGraph, RenderGraphContext,
-    RenderPassEvent, RendererListDesc,
+    RenderPassEvent, RenderStateBlock, RendererListDesc,
 };
 use acacia_render3d::engine::{
-    MaterialBindingLayouts, MaterialOverrideValue, apply_clear_all, apply_set, check_set_texture, check_set_uniform,
-    property_check, world_renderer_material,
+    MaterialBindingLayouts, MaterialOverrideValue, apply_clear, apply_clear_all, apply_set, check_set_texture,
+    check_set_uniform, property_check, world_renderer_material,
 };
 use acacia_render3d::{
     Camera3D, MaterialId, MaterialOverrides, MaterialPropertyKey, MeshFilter, MeshRenderer, lit_material_keys,
@@ -39,6 +39,7 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 use crate::motion_vectors::{covering, spawn_cube};
 use crate::scene_fixture::{Pixel, composed_mixed_app, look_orthographically, pixel, render};
 
+const RED: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
 const BLUE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
 const GREEN: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
@@ -686,4 +687,278 @@ fn a_blit_tint_is_the_same_linear_factor_in_every_material() {
     assert_eq!(blit([1.0; 4], tint, false), in_the_linear_factor, "an Unlit material");
     assert_eq!(blit([1.0; 4], tint, true), in_the_linear_factor, "a project material");
     assert_eq!(blit(channels, Color::WHITE, false), in_the_color, "an Unlit color");
+}
+
+#[test]
+fn uniform_only_overrides_stay_in_one_opaque_batch_and_draw_distinct_colors() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let blue = Color::new(0.0, 0.0, 1.0, 1.0);
+    let mut scene = Scene::new(&gpu);
+    scene.light(Color::WHITE);
+
+    fn check_kind<M: Material>(
+        scene: &mut Scene<'_>,
+        material: M,
+        bucket: OpaqueBucket,
+        base_color: MaterialPropertyKey,
+        albedo_texture: MaterialPropertyKey,
+        label: &str,
+    ) {
+        let cubes = scene.cubes(material);
+        scene.set_color(cubes[1], base_color, GREEN);
+        scene.set_color(cubes[2], base_color, RED);
+        scene.draws([Pixel::Bluish, Pixel::Greenish, Pixel::Reddish], label);
+
+        let runs = scene.app.world.resource::<OpaqueBatches>().runs_for(bucket).len();
+        assert_eq!(
+            runs, 1,
+            "{label}: uniform-only overrides must collapse into one draw run"
+        );
+
+        // Adding a texture override splits only that cube out; clearing it
+        // collapses all three back into one draw run.
+        scene.set_color(cubes[2], base_color, [1.0; 4]);
+        scene.set_texture(cubes[2], albedo_texture, [255, 0, 0, 255]);
+        scene.draws([Pixel::Bluish, Pixel::Greenish, Pixel::Reddish], label);
+        assert_eq!(
+            scene.app.world.resource::<OpaqueBatches>().runs_for(bucket).len(),
+            2,
+            "{label}: a texture override splits only its own cube out"
+        );
+
+        {
+            let overrides = &mut *scene
+                .app
+                .world
+                .get_component_mut::<MaterialOverrides>(cubes[2])
+                .unwrap();
+            apply_clear(overrides, albedo_texture);
+        }
+        scene.set_color(cubes[2], base_color, RED);
+        scene.draws([Pixel::Bluish, Pixel::Greenish, Pixel::Reddish], label);
+        assert_eq!(
+            scene.app.world.resource::<OpaqueBatches>().runs_for(bucket).len(),
+            1,
+            "{label}: clearing the texture override returns to one draw run"
+        );
+
+        for cube in cubes {
+            scene.app.world.despawn(cube);
+        }
+    }
+
+    check_kind(
+        &mut scene,
+        UnlitMaterial::default().with_base_color(blue),
+        OpaqueBucket::Unlit,
+        unlit_material_keys::BASE_COLOR,
+        unlit_material_keys::ALBEDO_TEXTURE,
+        "Unlit",
+    );
+    check_kind(
+        &mut scene,
+        LitMaterial::default().with_base_color(blue),
+        OpaqueBucket::Lit,
+        lit_material_keys::BASE_COLOR,
+        lit_material_keys::ALBEDO_TEXTURE,
+        "Lit",
+    );
+    check_kind(
+        &mut scene,
+        PbrMaterial::default().with_base_color(blue),
+        OpaqueBucket::GBuffer,
+        pbr_material_keys::BASE_COLOR,
+        pbr_material_keys::ALBEDO_TEXTURE,
+        "Pbr",
+    );
+    check_kind(
+        &mut scene,
+        StylizedMaterial::default().with_base_color(blue).with_shade_color(blue),
+        OpaqueBucket::Stylized,
+        stylized_material_keys::BASE_COLOR,
+        stylized_material_keys::ALBEDO_TEXTURE,
+        "Stylized",
+    );
+}
+
+#[test]
+fn uniform_override_on_a_textured_material_samples_the_materials_own_texture() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.light(Color::WHITE);
+
+    let tex_handle = acacia_loader::Handle::new(AssetId::new());
+    assert!(acacia_loader::engine::handle_set_loading(&tex_handle));
+    assert!(acacia_loader::engine::handle_set_loaded(
+        &tex_handle,
+        acacia_image::engine::texture_new(1, 1, acacia_image::ImageFormat::Rgba8, vec![0, 255, 0, 255], Vec::new(),),
+    ));
+
+    let unlit = UnlitMaterial::default()
+        .with_base_color(Color::WHITE)
+        .with_albedo_texture(Some(tex_handle.clone()));
+    let cubes = scene.cubes(unlit);
+    // Green material texture multiplied by yellow (1, 1, 0) stays green,
+    // proving the shared table entry still reads the material's own texture.
+    scene.set_color(cubes[1], unlit_material_keys::BASE_COLOR, [1.0, 1.0, 0.0, 1.0]);
+    scene.draws([Pixel::Greenish, Pixel::Greenish, Pixel::Greenish], "Unlit textured");
+    assert_eq!(
+        scene
+            .app
+            .world
+            .resource::<OpaqueBatches>()
+            .runs_for(OpaqueBucket::Unlit)
+            .len(),
+        1
+    );
+    for cube in cubes {
+        scene.app.world.despawn(cube);
+    }
+
+    let pbr = PbrMaterial::default()
+        .with_base_color(Color::WHITE)
+        .with_albedo_texture(Some(tex_handle));
+    let cubes = scene.cubes(pbr);
+    scene.set_color(cubes[1], pbr_material_keys::BASE_COLOR, [1.0, 1.0, 0.0, 1.0]);
+    scene.draws([Pixel::Greenish, Pixel::Greenish, Pixel::Greenish], "Pbr textured");
+    assert_eq!(
+        scene
+            .app
+            .world
+            .resource::<OpaqueBatches>()
+            .runs_for(OpaqueBucket::GBuffer)
+            .len(),
+        1
+    );
+}
+
+/// Redraws opaque geometry over the scene with a replacing material.
+struct OverrideMaterialPass {
+    material: AssetId,
+}
+
+impl AcaciaRenderFeature for OverrideMaterialPass {
+    fn id(&self) -> &'static str {
+        "test::override_material_pass"
+    }
+
+    fn name(&self) -> &str {
+        "Override material pass"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::AfterOpaques)
+    }
+
+    fn add_passes(&self, graph: &mut RenderGraph, _: &RenderGraphContext<'_>) {
+        let color = graph.camera_color().unwrap();
+        let depth = graph.camera_depth().unwrap();
+        graph
+            .add_raster_pass("override_material_pass", |pass| {
+                pass.write_color_cleared(color, Color::BLACK)?;
+                pass.write_depth(depth)?;
+                pass.draw_renderer_list(
+                    RendererListDesc::new(MaterialPassTag::OPAQUE)
+                        .with_override_material(self.material)
+                        .with_override_state(RenderStateBlock::default().with_depth_test(false)),
+                )
+            })
+            .unwrap();
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for OverrideMaterialPass {}
+
+#[test]
+fn renderer_list_override_material_ignores_object_uniform_overrides() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut scene = Scene::new(&gpu);
+    scene.light(Color::WHITE);
+
+    let blue = Color::new(0.0, 0.0, 1.0, 1.0);
+    let yellow = Color::new(1.0, 1.0, 0.0, 1.0);
+    let is_yellow = |got: [u8; 4]| got[0] > 180 && got[1] > 180 && got[2] < 40;
+
+    let replacing_unlit = MaterialId(AssetId::new());
+    scene
+        .app
+        .world
+        .resource_mut::<MaterialStore>()
+        .insert(replacing_unlit, UnlitMaterial::default().with_base_color(yellow));
+    let replacing_stylized = MaterialId(AssetId::new());
+    scene.app.world.resource_mut::<MaterialStore>().insert(
+        replacing_stylized,
+        StylizedMaterial::default()
+            .with_base_color(yellow)
+            .with_shade_color(yellow)
+            .with_rim_color(Color::BLACK),
+    );
+
+    let check = |scene: &mut Scene<'_>,
+                 cubes: [Entity; 3],
+                 base_color: MaterialPropertyKey,
+                 replacing: MaterialId,
+                 label: &str| {
+        scene.set_color(cubes[1], base_color, GREEN);
+        scene.set_color(cubes[2], base_color, RED);
+        scene.draws([Pixel::Bluish, Pixel::Greenish, Pixel::Reddish], label);
+
+        scene
+            .app
+            .world
+            .resource_mut::<AcaciaRenderer>()
+            .add_feature(Box::new(OverrideMaterialPass { material: replacing.0 }));
+        for (left, got) in LEFT_EDGES.into_iter().zip(scene.shown()) {
+            assert!(
+                is_yellow(got),
+                "{label}: override material pass cube at {left} is {got:?}, expected yellow"
+            );
+        }
+
+        scene
+            .app
+            .world
+            .resource_mut::<AcaciaRenderer>()
+            .remove_feature("test::override_material_pass");
+        scene.draws([Pixel::Bluish, Pixel::Greenish, Pixel::Reddish], label);
+        for cube in cubes {
+            scene.app.world.despawn(cube);
+        }
+    };
+
+    // Same kind: Unlit cubes with uniform overrides drawn with a replacing Unlit material.
+    let unlit_cubes = scene.cubes(UnlitMaterial::default().with_base_color(blue));
+    check(
+        &mut scene,
+        unlit_cubes,
+        unlit_material_keys::BASE_COLOR,
+        replacing_unlit,
+        "Unlit -> Unlit",
+    );
+
+    // Another kind: PBR cubes with uniform overrides drawn with a replacing Unlit material.
+    let pbr_cubes = scene.cubes(PbrMaterial::default().with_base_color(blue));
+    check(
+        &mut scene,
+        pbr_cubes,
+        pbr_material_keys::BASE_COLOR,
+        replacing_unlit,
+        "Pbr -> Unlit",
+    );
+
+    // Another kind (larger layout): Unlit cubes drawn with a replacing Stylized material.
+    let unlit_to_stylized = scene.cubes(UnlitMaterial::default().with_base_color(blue));
+    check(
+        &mut scene,
+        unlit_to_stylized,
+        unlit_material_keys::BASE_COLOR,
+        replacing_stylized,
+        "Unlit -> Stylized",
+    );
 }

@@ -14,7 +14,7 @@ fn terrain_forward_keeps_shared_shadow_and_cluster_inputs_live() {
         builder.write_depth("depth", TextureFormat::Depth32Float);
     });
     graph.add_compute_pass("clusters", |builder| {
-        for name in ["light_cluster_params", "light_clusters", "light_cluster_indices"] {
+        for name in ["light_cluster_params", "light_clusters"] {
             builder.write_buffer(name, BufferUsages::STORAGE, 64);
         }
     });

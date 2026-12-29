@@ -3,14 +3,11 @@
 
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetState, Entity, MaterialPipelineKind, TextureColorSpace, TextureRef};
-use acacia_ecs::World;
+use acacia_ecs::{ChangeReader, World};
 use acacia_loader::AssetServer;
 use acacia_render::{TextureResolveError, resolve_sampled, texture_asset_handle};
-use acacia_render3d::engine::{
-    MaterialBindingLayouts, MaterialOverrideEntry, MaterialOverrideIndex, MaterialOverrideValue,
-    MaterialOverridesState, material_property_key_bits, world_renderer_material,
-};
-use acacia_render3d::{Decal, MaterialOverrides, MaterialPropertyKey};
+use acacia_render3d::MaterialPropertyKey;
+use acacia_render3d::engine::{MaterialOverrideEntry, MaterialOverrideValue, material_property_key_bits};
 
 use super::texture_resolution::pipeline_texture_color_spaces;
 use super::*;
@@ -22,12 +19,32 @@ use crate::project_material::{
 };
 use crate::{LitMaterial, PbrMaterial, StylizedMaterial, UnlitMaterial};
 
-/// The per-object bindings of every mesh and billboard renderer with a bound,
-/// non-empty override set. An entry goes when its set empties, when its
-/// renderer or material goes, and when its entity dies.
+mod prepare;
+
+pub(crate) use prepare::prepare_object_materials;
+
+/// The per-object bindings of renderers whose overrides need their own group-3
+/// bind group (texture overrides, authored materials, or overflow past
+/// [`ObjectUniformTable`]), plus change-tracking bookkeeping for entities
+/// served from [`ObjectUniformTable`].
 #[derive(Default)]
 pub struct ObjectMaterialStore {
     entries: HashMap<Entity, ObjectMaterial>,
+    table_entries: HashMap<Entity, TableEntry>,
+    reader: ChangeReader,
+    last_index_revision: u64,
+    last_material_revision: u64,
+    last_authored_revision: u64,
+    initialized: bool,
+}
+
+/// CPU-side bookkeeping for one built-in uniform-only override stored in
+/// [`ObjectUniformTable`].
+struct TableEntry {
+    material: MaterialId,
+    identity: MaterialIdentity,
+    overrides: Vec<MaterialOverrideEntry>,
+    derived: Box<dyn Material>,
 }
 
 impl Resource for ObjectMaterialStore {}
@@ -551,133 +568,6 @@ struct ObjectGpuResources<'a> {
     profiles: Option<&'a crate::DiffusionProfileTable>,
     authored: Option<&'a AuthoredMaterialStore>,
     authored_gpu: Option<&'a AuthoredMaterialGpuStore>,
-}
-
-/// PreRender system, after `prepare_authored_material_gpu` and
-/// `bind_material_overrides` and before draw lists are collected: give every
-/// mesh and billboard renderer that draws overrides its own uniform buffer and
-/// bind group. Decals take their overrides where they pack their uniforms.
-pub(crate) fn prepare_object_materials(world: &mut World) {
-    // An entry outlives its overrides until this has released its bindings.
-    let overridden = world
-        .get_resource::<MaterialOverrideIndex>()
-        .is_some_and(|index| !index.entities().is_empty());
-    let held = world
-        .get_resource::<ObjectMaterialStore>()
-        .is_some_and(|store| !store.entries.is_empty());
-    if !overridden && !held {
-        return;
-    }
-    if world.get_resource::<GpuDevice>().is_none()
-        || world.get_resource::<BufferStore>().is_none()
-        || world.get_resource::<BindGroupStore>().is_none()
-        || world.get_resource::<TextureStore>().is_none()
-        || world.get_resource::<SamplerCache>().is_none()
-        || world.get_resource::<MaterialBindGroupStore>().is_none()
-        || world.get_resource::<DefaultMaterialBindGroups>().is_none()
-    {
-        return;
-    }
-    let Some(mut store) = world.remove_resource::<ObjectMaterialStore>() else {
-        return;
-    };
-    let live = update_objects(world, &mut store);
-    for (entity, object) in &mut store.entries {
-        if live.contains(entity) {
-            object.resolve_refs(world, *entity);
-        }
-    }
-
-    let gpu = world.remove_resource::<GpuDevice>().unwrap();
-    let mut buffers = world.remove_resource::<BufferStore>().unwrap();
-    let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
-    let mut textures = world.remove_resource::<TextureStore>().unwrap();
-    let mut samplers = world.remove_resource::<SamplerCache>().unwrap();
-    let mut materials = world.remove_resource::<MaterialBindGroupStore>().unwrap();
-    store.entries.retain(|entity, object| {
-        let keep = live.contains(entity);
-        if !keep {
-            object.release(&mut buffers, &mut bind_groups);
-        }
-        keep
-    });
-    {
-        let defaults = world.resource::<DefaultMaterialBindGroups>();
-        let profiles = world.get_resource::<crate::DiffusionProfileTable>();
-        let authored = world.get_resource::<AuthoredMaterialStore>();
-        let authored_gpu = world.get_resource::<AuthoredMaterialGpuStore>();
-        let mut resources = ObjectGpuResources {
-            gpu: &gpu,
-            buffers: &mut buffers,
-            bind_groups: &mut bind_groups,
-            textures: &mut textures,
-            samplers: &mut samplers,
-            materials: &mut materials,
-            defaults: &defaults,
-            profiles: profiles.as_deref(),
-            authored: authored.as_deref(),
-            authored_gpu: authored_gpu.as_deref(),
-        };
-        for (entity, object) in &mut store.entries {
-            object.prepare(*entity, &mut resources);
-        }
-    }
-    world.insert_resource(gpu);
-    world.insert_resource(buffers);
-    world.insert_resource(bind_groups);
-    world.insert_resource(textures);
-    world.insert_resource(samplers);
-    world.insert_resource(materials);
-    world.insert_resource(store);
-}
-
-/// Bring the entry of every renderer that draws overrides up to date, and
-/// return those renderers.
-fn update_objects(world: &World, store: &mut ObjectMaterialStore) -> HashSet<Entity> {
-    let mut live = HashSet::new();
-    let (Some(index), Some(layouts)) = (
-        world.get_resource::<MaterialOverrideIndex>(),
-        world.get_resource::<MaterialBindingLayouts>(),
-    ) else {
-        return live;
-    };
-    let materials = world.get_resource::<MaterialStore>();
-    let authored = world.get_resource::<AuthoredMaterialStore>();
-    for &entity in index.entities() {
-        if world.get_component::<Decal>(entity).is_some() {
-            continue;
-        }
-        let Ok(material) = world_renderer_material(world, entity) else {
-            continue;
-        };
-        let (Some(layout), Some(overrides)) = (
-            layouts.layout(material),
-            world.get_component::<MaterialOverrides>(entity),
-        ) else {
-            continue;
-        };
-        let overrides = MaterialOverridesState::of(&overrides).drawn_entries(layout.signature());
-        if overrides.is_empty() {
-            continue;
-        }
-        let source = if let Some(asset) = authored.as_deref().and_then(|store| store.get(material)) {
-            MaterialSource::Authored(asset)
-        } else if let Some(materials) = materials.as_deref()
-            && let (Some(value), Some(identity)) = (materials.material(material), materials.identity(material))
-        {
-            MaterialSource::Builtin(value, identity)
-        } else {
-            continue;
-        };
-        let object = store
-            .entries
-            .entry(entity)
-            .or_insert_with(|| ObjectMaterial::new(material));
-        if object.update(material, &source, overrides).is_some() {
-            live.insert(entity);
-        }
-    }
-    live
 }
 
 #[cfg(test)]

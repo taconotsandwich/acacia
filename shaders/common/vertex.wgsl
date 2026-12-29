@@ -32,6 +32,10 @@ struct VertexOutput {
     // primitive). Present only under BINDLESS so the default layout above is
     // unchanged for every non-bindless pipeline.
     @location(6) @interpolate(flat) material_index: u32,
+#else
+    // Starting 16-byte block in `object_material_uniforms`, or 0 when the
+    // draw reads its shared material uniform buffer directly.
+    @location(6) @interpolate(flat) override_slot: u32,
 #endif
 };
 
@@ -53,7 +57,14 @@ fn transform_tangent(
 }
 
 // Group 2 is the instance table: every draw reads its model matrix from the
-// record at its instance index.
+// record at its instance index, and uniform-only built-in material overrides
+// from the shared 16-byte-block table at binding 0.
+#ifdef BINDLESS
+#else
+@group(2) @binding(0)
+var<storage, read> object_material_uniforms: array<vec4<u32>>;
+#endif
+
 @group(2) @binding(1)
 var<storage, read> instances: array<InstanceData>;
 
@@ -98,6 +109,8 @@ fn transform_vertex(
     // its own albedo from the bindless texture array -- the key to drawing N
     // differently-textured instances in ONE GPU-driven draw.
     out.material_index = instance.material_id;
+#else
+    out.override_slot = instance.flags >> INSTANCE_OVERRIDE_SLOT_SHIFT;
 #endif
     return out;
 }

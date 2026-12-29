@@ -321,6 +321,17 @@ impl MaterialRenderGraphExecutor {
         let Some(unlit_res) = world.get_resource::<UnlitPipelineRes>() else {
             return;
         };
+        let Ok(model_layout) = res.bind_groups.get_layout(unlit_res.model_bg_layout) else {
+            return;
+        };
+        let Some(instance_binding) = resolve_override_instance_binding(world, res, candidates, model_layout, table_bg)
+        else {
+            return;
+        };
+        let group2 = match &instance_binding {
+            OverrideInstanceBinding::Live(bg) => *bg,
+            OverrideInstanceBinding::Stripped { bind_group, .. } => bind_group,
+        };
         let scene_bg = if pass_info.pipeline == MaterialPipelineKind::Unlit {
             &unlit_res.empty_bg
         } else {
@@ -333,9 +344,19 @@ impl MaterialRenderGraphExecutor {
         pass.set_pipeline(&pipeline);
         pass.set_bind_group(0, camera_bg, &[]);
         pass.set_bind_group(1, scene_bg, &[]);
-        pass.set_bind_group(2, table_bg, &[]);
+        pass.set_bind_group(2, group2, &[]);
         pass.set_bind_group(3, &mat_bg, &[]);
-        for geom in candidates {
+        for (idx, geom) in candidates.iter().enumerate() {
+            let instance_range = match &instance_binding {
+                OverrideInstanceBinding::Live(_) => geom.instance_range.clone(),
+                OverrideInstanceBinding::Stripped { ranges, .. } => {
+                    let range = ranges[idx].clone();
+                    if range.is_empty() {
+                        continue;
+                    }
+                    range
+                }
+            };
             let Ok(vb) = res.buffers.get(geom.vertex_buffer) else {
                 continue;
             };
@@ -344,7 +365,7 @@ impl MaterialRenderGraphExecutor {
             };
             pass.set_vertex_buffer(0, vb.slice(..));
             pass.set_index_buffer(ib.slice(..), IndexFormat::Uint32);
-            pass.draw_indexed(0..geom.index_count, 0, geom.instance_range.clone());
+            pass.draw_indexed(0..geom.index_count, 0, instance_range);
         }
     }
 }

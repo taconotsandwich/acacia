@@ -174,11 +174,11 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                 .saturating_mul(params.tile_count_y)
                 .saturating_mul(params.cluster_count_z)
                 .max(1);
-            let clusters_size = u64::from(cluster_count).saturating_mul(std::mem::size_of::<LightClusterGpu>() as u64);
-            let indices_size = u64::from(cluster_count)
-                .saturating_mul(u64::from(
-                    self.config.max_lights_per_cluster + params.reflection_probe_count,
-                ))
+            let words_per_cluster = 4u64
+                .saturating_add(u64::from(self.config.max_lights_per_cluster))
+                .saturating_add(u64::from(params.reflection_probe_count));
+            let clusters_size = u64::from(cluster_count)
+                .saturating_mul(words_per_cluster)
                 .saturating_mul(std::mem::size_of::<u32>() as u64);
             let parameters = world
                 .get_resource::<acacia_render::CurrentViewHistory>()
@@ -192,11 +192,6 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                     "light_clusters",
                     acacia_rhi::BufferUsages::STORAGE,
                     clusters_size.max(std::mem::size_of::<LightClusterGpu>() as u64),
-                );
-                let indices_id = b.write_buffer(
-                    "light_cluster_indices",
-                    acacia_rhi::BufferUsages::STORAGE,
-                    indices_size.max(std::mem::size_of::<u32>() as u64),
                 );
                 b.set_compute_execute_with_world(move |ctx, world, res| {
                     let Some(camera_ub) = world.get_resource::<CameraUniformBuffer>() else {
@@ -214,9 +209,6 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                     let Some(clusters_handle) = res.allocations.buffer_handle(clusters_id) else {
                         return;
                     };
-                    let Some(indices_handle) = res.allocations.buffer_handle(indices_id) else {
-                        return;
-                    };
 
                     let Ok(camera_layout) = res.bind_groups.get_layout(camera_ub.layout) else {
                         return;
@@ -231,9 +223,6 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                         return;
                     };
                     let Ok(clusters_buffer) = res.buffers.get(clusters_handle) else {
-                        return;
-                    };
-                    let Ok(indices_buffer) = res.buffers.get(indices_handle) else {
                         return;
                     };
 
@@ -258,8 +247,7 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                         entries: &[
                             buffer_entry(0, params_buffer),
                             buffer_entry(1, clusters_buffer),
-                            buffer_entry(2, indices_buffer),
-                            buffer_entry(3, reflection_table),
+                            buffer_entry(2, reflection_table),
                         ],
                     }) else {
                         tracing::warn!("light_clusters: cluster bind group creation failed");
@@ -287,7 +275,6 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaLightClustersFeature {
         vec![
             PipelineSlot::Buffer("light_cluster_params".into()),
             PipelineSlot::Buffer("light_clusters".into()),
-            PipelineSlot::Buffer("light_cluster_indices".into()),
         ]
     }
 
@@ -424,14 +411,13 @@ fn build_cluster_pipeline(
         &acacia_rhi::BindGroupLayoutDescriptor::new(vec![
             storage_entry(0, true),
             storage_entry(1, false),
-            storage_entry(2, false),
             acacia_rhi::BindGroupLayoutEntry {
                 ty: acacia_rhi::BindingType::Buffer {
                     ty: acacia_rhi::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
                     min_binding_size: None,
                 },
-                ..storage_entry(3, true)
+                ..storage_entry(2, true)
             },
         ])
         .with_label("light_clusters_compute"),

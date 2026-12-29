@@ -55,15 +55,47 @@ struct StylizedMaterialUniforms {
 @group(3) @binding(15) var outline_mask_texture: texture_2d<f32>;
 @group(3) @binding(16) var outline_mask_sampler: sampler;
 
+fn resolve_stylized_material(override_slot: u32) -> StylizedMaterialUniforms {
+    if (override_slot == 0u) {
+        return material;
+    }
+    let v0 = object_material_uniforms[override_slot + 0u];
+    let v1 = object_material_uniforms[override_slot + 1u];
+    let v2 = object_material_uniforms[override_slot + 2u];
+    let v3 = object_material_uniforms[override_slot + 3u];
+    let v4 = object_material_uniforms[override_slot + 4u];
+    let v5 = object_material_uniforms[override_slot + 5u];
+    let v6 = object_material_uniforms[override_slot + 6u];
+    return StylizedMaterialUniforms(
+        bitcast<vec4<f32>>(v0),
+        bitcast<vec4<f32>>(v1),
+        bitcast<vec4<f32>>(v2),
+        bitcast<vec4<f32>>(v3),
+        bitcast<vec2<f32>>(v4.xy),
+        bitcast<vec2<f32>>(v4.zw),
+        bitcast<f32>(v5.x),
+        bitcast<f32>(v5.y),
+        bitcast<f32>(v5.z),
+        bitcast<f32>(v5.w),
+        bitcast<f32>(v6.x),
+        bitcast<f32>(v6.y),
+        bitcast<f32>(v6.z),
+        bitcast<f32>(v6.w),
+        material.texture_flags,
+        material.double_sided,
+        vec2<u32>(0u),
+    );
+}
+
 fn has_texture(flag: u32) -> bool {
     return has_texture_flag(material.texture_flags, flag);
 }
 
-fn normal_from_map(in: VertexOutput, uv: vec2<f32>) -> vec3<f32> {
+fn normal_from_map(in: VertexOutput, uv: vec2<f32>, tiling: vec2<f32>) -> vec3<f32> {
     if (!has_texture(TEX_NORMAL)) {
         return normalize(in.world_normal);
     }
-    let basis = uv_tangent_basis_for(in.world_normal, in.world_tangent, material.tiling, 0.0);
+    let basis = uv_tangent_basis_for(in.world_normal, in.world_tangent, tiling, 0.0);
     let sampled = textureSample(normal_texture, normal_sampler, uv).xyz * 2.0 - vec3<f32>(1.0);
     return apply_tangent_normal(in.world_normal, basis, sampled);
 }
@@ -86,20 +118,21 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     }
 #endif
 
-    let uv = in.uv * material.tiling + material.offset;
+    let mat = resolve_stylized_material(in.override_slot);
+    let uv = in.uv * mat.tiling + mat.offset;
 
-    var base = material.base_color;
+    var base = mat.base_color;
     if (has_texture(TEX_BASE)) {
         let sampled = textureSample(base_texture, base_sampler, uv);
         base = base * vec4<f32>(sampled.rgb, sampled.a);
     }
     base = base * in.color;
 
-    if (material.alpha_cutoff > 0.0 && base.a < material.alpha_cutoff) {
+    if (mat.alpha_cutoff > 0.0 && base.a < mat.alpha_cutoff) {
         discard;
     }
 
-    let normal = normal_from_map(in, uv);
+    let normal = normal_from_map(in, uv, mat.tiling);
     let view_dir = normalize(camera.camera_position - in.world_position);
     var n_dot_l = 1.0;
     var light_color = vec3<f32>(1.0);
@@ -115,12 +148,12 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         );
     }
     let toon = smoothstep(
-        material.shadow_threshold - material.shadow_softness,
-        material.shadow_threshold + material.shadow_softness,
+        mat.shadow_threshold - mat.shadow_softness,
+        mat.shadow_threshold + mat.shadow_softness,
         n_dot_l,
     );
 
-    var shade_color = material.shade_color;
+    var shade_color = mat.shade_color;
     if (has_texture(TEX_SHADE)) {
         let sampled = textureSample(shade_texture, shade_sampler, uv);
         shade_color = shade_color * vec4<f32>(sampled.rgb, sampled.a);
@@ -129,7 +162,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     if (has_texture(TEX_SHADE_MASK)) {
         shade_mask = textureSample(shade_mask_texture, shade_mask_sampler, uv).r;
     }
-    let shade_amount = clamp((1.0 - toon) * material.shadow_strength * shade_mask, 0.0, 1.0);
+    let shade_amount = clamp((1.0 - toon) * mat.shadow_strength * shade_mask, 0.0, 1.0);
     let lit_base = base.rgb * light_color;
     var color = mix(lit_base, lit_base * shade_color.rgb, shade_amount);
 
@@ -139,24 +172,24 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
             matcap_mask = textureSample(matcap_mask_texture, matcap_mask_sampler, uv).r;
         }
         let matcap = textureSample(matcap_texture, matcap_sampler, matcap_uv(normal)).rgb;
-        let matcap_weight = clamp(material.matcap_strength * matcap_mask, 0.0, 1.0);
+        let matcap_weight = clamp(mat.matcap_strength * matcap_mask, 0.0, 1.0);
         color = color + matcap * matcap_weight;
     }
 
-    let fresnel = pow(clamp(1.0 - max(dot(normal, view_dir), 0.0), 0.0, 1.0), max(material.rim_width, 0.001));
+    let fresnel = pow(clamp(1.0 - max(dot(normal, view_dir), 0.0), 0.0, 1.0), max(mat.rim_width, 0.001));
     var rim_mask = 1.0;
     if (has_texture(TEX_RIM_MASK)) {
         rim_mask = textureSample(rim_mask_texture, rim_mask_sampler, uv).r;
     }
-    color = color + material.rim_color.rgb * material.rim_strength * fresnel * material.rim_color.a * rim_mask;
+    color = color + mat.rim_color.rgb * mat.rim_strength * fresnel * mat.rim_color.a * rim_mask;
 
-    if (material.outline_width > 0.0) {
+    if (mat.outline_width > 0.0) {
         var outline_mask = 1.0;
         if (has_texture(TEX_OUTLINE_MASK)) {
             outline_mask = textureSample(outline_mask_texture, outline_mask_sampler, uv).r;
         }
-        let edge = smoothstep(1.0 - material.outline_width, 1.0, fresnel);
-        color = mix(color, material.outline_color.rgb, edge * material.outline_color.a * outline_mask);
+        let edge = smoothstep(1.0 - mat.outline_width, 1.0, fresnel);
+        color = mix(color, mat.outline_color.rgb, edge * mat.outline_color.a * outline_mask);
     }
 
     // Stylized shading is display-referred, written as authored.

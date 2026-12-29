@@ -68,21 +68,16 @@ impl AcaciaVolumetricFeature {
         let buffer_size = grid_cells * BYTES_PER_CELL;
         let shader_packages = Arc::new(VolumetricShaderPackages::from_world(world));
 
-        // The light clusters' light lists. When all three cluster resources are
+        // The light clusters' light lists. When both cluster resources are
         // present we restrict local (point/spot) lights per froxel to its
         // cluster's list; otherwise we fall back to the flat light-buffer loop.
-        // All three must exist together (the clustering pass produces them as a
+        // Both must exist together (the clustering pass produces them as a
         // unit).
-        let clustered = graph.has_resource("light_clusters")
-            && graph.has_resource("light_cluster_indices")
-            && graph.has_resource("light_cluster_params");
+        let clustered = graph.has_resource("light_clusters") && graph.has_resource("light_cluster_params");
 
         // Pass 0 (clustered only): copy `light_cluster_params` (storage) into a
-        // uniform-capable buffer. The clustered scatter shader already binds
-        // four storage buffers (light_buffer, froxel_grid, clusters,
-        // light_indices) which is the device's downlevel limit, so the params
-        // must come through a uniform binding rather than a fifth storage
-        // buffer.
+        // uniform-capable buffer so the scatter shader reads cluster params as
+        // a uniform alongside the lights, froxel grid, and packed cluster buffer.
         if clustered {
             let cluster_shaders = Arc::clone(&shader_packages);
             let cluster_params = Arc::clone(&self.cluster_params);
@@ -164,7 +159,6 @@ impl AcaciaVolumetricFeature {
                 Some((
                     b.read_buffer("volumetric_cluster_params"),
                     b.read_buffer("light_clusters"),
-                    b.read_buffer("light_cluster_indices"),
                 ))
             } else {
                 None
@@ -190,34 +184,29 @@ impl AcaciaVolumetricFeature {
                 // so the shader variant, layout and bind group stay consistent.
                 // `params` is the uniform copy produced by the
                 // `volumetric_cluster_params` prepass (bound as a uniform);
-                // `clusters` and `indices` are the light clusters' storage buffers.
-                let cluster_buffers: Option<(&Buffer, &Buffer, &Buffer)> =
-                    if let Some((params_id, clusters_id, indices_id)) = cluster_ids {
-                        let fp_params = res
-                            .allocations
-                            .buffer_handle(params_id)
-                            .and_then(|h| res.buffers.get(h).ok());
-                        let fp_clusters = res
-                            .allocations
-                            .buffer_handle(clusters_id)
-                            .and_then(|h| res.buffers.get(h).ok());
-                        let fp_indices = res
-                            .allocations
-                            .buffer_handle(indices_id)
-                            .and_then(|h| res.buffers.get(h).ok());
-                        match (fp_params, fp_clusters, fp_indices) {
-                            (Some(p), Some(c), Some(i)) => Some((p, c, i)),
-                            _ => {
-                                tracing::warn!(
-                                    "volumetric_scatter: cluster buffers wired but unavailable; \
-                                     falling back to flat light loop"
-                                );
-                                None
-                            }
+                // `clusters` is the packed light clusters storage buffer.
+                let cluster_buffers: Option<(&Buffer, &Buffer)> = if let Some((params_id, clusters_id)) = cluster_ids {
+                    let fp_params = res
+                        .allocations
+                        .buffer_handle(params_id)
+                        .and_then(|h| res.buffers.get(h).ok());
+                    let fp_clusters = res
+                        .allocations
+                        .buffer_handle(clusters_id)
+                        .and_then(|h| res.buffers.get(h).ok());
+                    match (fp_params, fp_clusters) {
+                        (Some(p), Some(c)) => Some((p, c)),
+                        _ => {
+                            tracing::warn!(
+                                "volumetric_scatter: cluster buffers wired but unavailable; \
+                                 falling back to flat light loop"
+                            );
+                            None
                         }
-                    } else {
-                        None
-                    };
+                    }
+                } else {
+                    None
+                };
                 let clustered_active = cluster_buffers.is_some();
 
                 let device = res.gpu;
@@ -363,7 +352,7 @@ impl AcaciaVolumetricFeature {
                         resource: BindingResource::TextureView(view),
                     });
                 }
-                if let Some((fp_params, fp_clusters, fp_indices)) = cluster_buffers {
+                if let Some((fp_params, fp_clusters)) = cluster_buffers {
                     bind_group_entries.push(BindGroupEntry {
                         binding: 6,
                         resource: fp_params.as_entire_binding(),
@@ -371,10 +360,6 @@ impl AcaciaVolumetricFeature {
                     bind_group_entries.push(BindGroupEntry {
                         binding: 7,
                         resource: fp_clusters.as_entire_binding(),
-                    });
-                    bind_group_entries.push(BindGroupEntry {
-                        binding: 8,
-                        resource: fp_indices.as_entire_binding(),
                     });
                 }
                 let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {

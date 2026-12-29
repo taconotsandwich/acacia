@@ -28,7 +28,8 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     }
 #endif
 
-    var surface = sample_pbr_surface(in);
+    let mat = resolve_pbr_material(in.override_slot);
+    var surface = sample_pbr_surface(in, mat);
     // A double-sided material's back faces receive the geometric normal
     // reversed so lighting treats them as facing the viewer. Single-sided
     // materials leave the flag off, so this branch never runs for them.
@@ -36,7 +37,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    let coverage = alpha_coverage(surface);
+    let coverage = alpha_coverage(surface, mat);
 #ifdef ALPHA_TO_COVERAGE
     out.coverage = coverage;
 #endif
@@ -107,11 +108,12 @@ fn fs_depth_normal(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         discard;
     }
 #endif
-    var surface = sample_pbr_surface(in);
+    let mat = resolve_pbr_material(in.override_slot);
+    var surface = sample_pbr_surface(in, mat);
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
     }
-    let coverage = alpha_coverage(surface);
+    let coverage = alpha_coverage(surface, mat);
 
     var out: DepthNormalOutput;
     out.normal = gbuffer_pack_normal(surface.normal, surface.lightmap_uv);
@@ -137,7 +139,8 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         discard;
     }
 #endif
-    var surface = sample_pbr_surface(in);
+    let mat = resolve_pbr_material(in.override_slot);
+    var surface = sample_pbr_surface(in, mat);
     // A double-sided material's back faces receive the geometric normal
     // reversed so lighting treats them as facing the viewer. Single-sided
     // materials leave the flag off, so this branch never runs for them.
@@ -145,7 +148,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    let coverage = alpha_coverage(surface);
+    let coverage = alpha_coverage(surface, mat);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
     // The screen-space ambient occlusion darkens the ambient light alone. A
@@ -195,12 +198,13 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
         discard;
     }
 #endif
-    var surface = sample_pbr_surface(in);
+    let mat = resolve_pbr_material(in.override_slot);
+    var surface = sample_pbr_surface(in, mat);
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
-    let coverage = alpha_coverage(surface);
+    let coverage = alpha_coverage(surface, mat);
 
     let view_dir = normalize(camera.camera_position - in.world_position);
 
@@ -219,7 +223,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // A thin-walled material (thickness 0) samples straight through at the
     // fragment's own position. Entering a denser medium (eta = 1/ior < 1)
     // cannot totally internally reflect, so `refract` never returns zero.
-    let ior = max(material.ior, 1.0);
+    let ior = max(mat.ior, 1.0);
     let refracted = refract(-view_dir, surface.normal, 1.0 / ior);
     let exit_position = in.world_position + refracted * surface.thickness;
     let scene_uv = screen_uv(exit_position);
@@ -233,8 +237,8 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // (KHR_materials_volume). attenuation_distance 0.0 is the serialized
     // spec default (+infinity): no absorption.
     let transmittance = beer_lambert(
-        material.attenuation_color,
-        material.attenuation_distance,
+        mat.attenuation_color,
+        mat.attenuation_distance,
         surface.thickness,
     );
 

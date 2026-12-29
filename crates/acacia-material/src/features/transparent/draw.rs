@@ -14,7 +14,7 @@ use crate::lit::LitPipelineRes;
 use crate::material::AlphaMode;
 use crate::opaque_batches::BatchPipelineSpec;
 use crate::opaque_batches::compact::fallback_model_layout;
-use crate::opaque_batches::draw::{CompactBufferIds, graph_buffer};
+use crate::opaque_batches::draw::{CompactBufferIds, graph_buffer, object_override_buffer};
 use crate::opaque_batches::transparent::keys::slice_byte_range;
 use crate::opaque_batches::transparent::{TransparentGroupPlan, TransparentPlan, build_draw_steps};
 use crate::pbr::{PbrPass, PbrPipelineRes, PbrVariantKey};
@@ -78,14 +78,21 @@ pub(super) fn draw_transparent_plan(
         .as_deref()
         .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
+    let override_buf = object_override_buffer(world, res, compacted_buf);
     let whole_model_bg = match res.gpu.create_bind_group(&BindGroupDescriptor {
         lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("transparent.compacted_instances.whole"),
         layout: model_layout,
-        entries: &[BindGroupEntry {
-            binding: 1,
-            resource: compacted_buf.as_entire_binding(),
-        }],
+        entries: &[
+            BindGroupEntry {
+                binding: 0,
+                resource: override_buf.as_entire_binding(),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: compacted_buf.as_entire_binding(),
+            },
+        ],
     }) {
         Ok(bg) => bg,
         Err(error) => {
@@ -114,14 +121,20 @@ pub(super) fn draw_transparent_plan(
             lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("transparent.compacted_instances.slice"),
             layout: model_layout,
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Buffer(BufferBinding {
-                    buffer: compacted_buf,
-                    offset: byte_offset,
-                    size: Some(byte_size.get()),
-                }),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: override_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Buffer(BufferBinding {
+                        buffer: compacted_buf,
+                        offset: byte_offset,
+                        size: Some(byte_size.get()),
+                    }),
+                },
+            ],
         })
     };
 
