@@ -219,6 +219,100 @@ public class EventTests : IDisposable
     }
 
     [Fact]
+    public void ReadFor_ReturnsNodeTargetedEventsAfterSwapWithoutConsuming()
+    {
+        Entity targetEntity = new((1UL << 32) | 7UL);
+        Entity otherEntity = new((1UL << 32) | 8UL);
+        var targetNode = new Node(targetEntity);
+        var otherNode = new Node(otherEntity);
+
+        EntityFrameCache.Begin();
+        try
+        {
+            EntityFrameCache.StoreAlive(targetEntity, true);
+            EntityFrameCache.StoreAlive(otherEntity, true);
+
+            Events.SendTo(targetNode, new TestEvent { Value = 10 });
+            Events.SendTo(targetNode, new TestEvent { Value = 20 });
+            Events.SendTo(otherNode, new TestEvent { Value = 30 });
+
+            Assert.Equal(0, Events.ReadFor<TestEvent>(targetNode).Count);
+
+            Swap();
+
+            Assert.Equal(0, Read<TestEvent>().Count);
+            var first = Events.ReadFor<TestEvent>(targetNode);
+            var second = Events.ReadFor<TestEvent>(targetNode);
+            Assert.Equal(2, first.Count);
+            Assert.Equal(10, first[0].Value);
+            Assert.Equal(20, first[1].Value);
+            Assert.Equal(2, second.Count);
+            Assert.Equal(1, Events.ReadFor<TestEvent>(otherNode).Count);
+            Assert.Equal(30, Events.ReadFor<TestEvent>(otherNode)[0].Value);
+
+            Swap();
+            Assert.Equal(0, Events.ReadFor<TestEvent>(targetNode).Count);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(otherNode).Count);
+        }
+        finally
+        {
+            EntityFrameCache.End();
+        }
+    }
+
+    [Fact]
+    public void ReadFor_EntityRemovalClearsQueueAndReusedIndexNeverSeesOldEvents()
+    {
+        Entity firstEntity = new((1UL << 32) | 42UL);
+        Entity reusedEntity = new((2UL << 32) | 42UL);
+        var firstNode = new Node(firstEntity);
+        var reusedNode = new Node(reusedEntity);
+
+        EntityFrameCache.Begin();
+        try
+        {
+            EntityFrameCache.StoreAlive(firstEntity, true);
+            EntityFrameCache.StoreAlive(reusedEntity, true);
+
+            Events.SendTo(firstNode, new TestEvent { Value = 5 });
+            Swap();
+            Events.SendTo(firstNode, new TestEvent { Value = 6 });
+            Assert.Equal(1, Events.ReadFor<TestEvent>(firstNode).Count);
+
+            ScriptBridge.InvokeEntityDestroyed(firstEntity.Bits);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(firstNode).Count);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(reusedNode).Count);
+
+            Swap();
+            Assert.Equal(0, Events.ReadFor<TestEvent>(firstNode).Count);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(reusedNode).Count);
+        }
+        finally
+        {
+            EntityFrameCache.End();
+        }
+    }
+
+    [Fact]
+    public void ReadFor_RejectsNullAndReturnsEmptyForDestroyedOrEmptyNode()
+    {
+        Assert.Throws<ArgumentNullException>(() => Events.ReadFor<TestEvent>(null!));
+        Assert.Equal(0, Events.ReadFor<TestEvent>(new Node(default)).Count);
+
+        Entity deadEntity = new((1UL << 32) | 99UL);
+        EntityFrameCache.Begin();
+        try
+        {
+            EntityFrameCache.StoreAlive(deadEntity, false);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(new Node(deadEntity)).Count);
+        }
+        finally
+        {
+            EntityFrameCache.End();
+        }
+    }
+
+    [Fact]
     public void Read_Copies_To_Caller_Buffer()
     {
         Send(new TestEvent { Value = 1 });

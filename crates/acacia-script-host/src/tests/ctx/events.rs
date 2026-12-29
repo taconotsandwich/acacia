@@ -334,3 +334,134 @@ fn a_declared_send_raises_the_structural_violation() {
     let mut ctx = declared_ctx(&mut world, &access, &seams);
     let _ = Events::send(&mut ctx, Bumped(1));
 }
+
+// ---- Targeted events (send_to / read_for) ---------------------------------
+
+#[test]
+fn send_to_is_readable_for_target_only_after_swap_and_does_not_consume() {
+    let mut world = world_with_bumps([]);
+    world.swap_events();
+    let sender = world.spawn();
+    let target = world.spawn();
+    let other = world.spawn();
+    let seams = seams_exposing_bumped();
+
+    {
+        let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert_eq!(Events::send_to(&mut ctx, target, Bumped(10)), Ok(()));
+        assert_eq!(Events::send_to(&mut ctx, target, Bumped(11)), Ok(()));
+        assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
+    }
+
+    world.swap_events();
+    {
+        let ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert!(Events::read::<Bumped>(&ctx).is_empty());
+        let first: Vec<u32> = Events::read_for::<Bumped>(&ctx, target).iter().map(|e| e.0).collect();
+        let second: Vec<u32> = Events::read_for::<Bumped>(&ctx, target).iter().map(|e| e.0).collect();
+        assert_eq!(first, vec![10, 11]);
+        assert_eq!(second, first);
+        assert!(Events::read_for::<Bumped>(&ctx, other).is_empty());
+    }
+
+    world.swap_events();
+    let ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
+}
+
+#[test]
+fn send_to_refuses_dead_target_and_reused_index_sees_no_old_events() {
+    let mut world = world_with_bumps([]);
+    world.swap_events();
+    let sender = world.spawn();
+    let target = world.spawn();
+    let seams = seams_exposing_bumped();
+
+    {
+        let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert_eq!(Events::send_to(&mut ctx, target, Bumped(7)), Ok(()));
+    }
+    world.swap_events();
+    {
+        let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert_eq!(Events::send_to(&mut ctx, target, Bumped(8)), Ok(()));
+    }
+
+    assert!(world.despawn(target));
+    {
+        let mut ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert_eq!(
+            Events::send_to(&mut ctx, target, Bumped(9)),
+            Err(acacia_scripting_core::StatusCode::EntityDead)
+        );
+        assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
+    }
+
+    let reused = world.spawn();
+    assert_eq!(reused.index(), target.index());
+    assert_ne!(reused.generation(), target.generation());
+    {
+        let ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        assert!(Events::read_for::<Bumped>(&ctx, reused).is_empty());
+    }
+    world.swap_events();
+    let ctx = ScriptCtx::new(sender, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+    assert!(Events::read_for::<Bumped>(&ctx, reused).is_empty());
+    assert!(Events::read_for::<Bumped>(&ctx, target).is_empty());
+}
+
+#[test]
+fn send_to_refuses_unexposed_and_unregistered_events() {
+    let mut world = world_with_bumps([]);
+    let target = world.spawn();
+    let seams = seams_exposing_bumped();
+    let mut ctx = ScriptCtx::new(target, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+
+    assert_eq!(
+        Events::send_to(&mut ctx, target, UnexposedEvent(1)),
+        Err(acacia_scripting_core::StatusCode::NotReady)
+    );
+    assert_eq!(
+        Events::send_to(&mut ctx, target, AbsentEvent),
+        Err(acacia_scripting_core::StatusCode::NotReady)
+    );
+}
+
+#[test]
+fn a_declared_read_for_requires_event_read_and_reaches_the_batch() {
+    let mut world = world_with_bumps([]);
+    world.swap_events();
+    let target = world.spawn();
+    assert!(world.send_event_to(target, Bumped(42)));
+    world.swap_events();
+
+    let seams = seams_exposing_bumped();
+    let mut access = Access::new();
+    access.add_event_read(TypeId::of::<Bumped>());
+    let ctx = declared_ctx(&mut world, &access, &seams);
+    let seen: Vec<u32> = Events::read_for::<Bumped>(&ctx, target).iter().map(|e| e.0).collect();
+    assert_eq!(seen, vec![42]);
+}
+
+#[test]
+#[should_panic(expected = "read event `Bumped`")]
+fn an_undeclared_read_for_raises_the_designed_violation() {
+    let mut world = world_with_bumps([]);
+    let target = world.spawn();
+    let seams = seams_exposing_bumped();
+    let access = Access::new();
+    let ctx = declared_ctx(&mut world, &access, &seams);
+    let _ = Events::read_for::<Bumped>(&ctx, target);
+}
+
+#[test]
+#[should_panic(expected = "called `Events::send_to` in Update")]
+fn a_declared_send_to_raises_the_structural_violation() {
+    let mut world = world_with_bumps([]);
+    let target = world.spawn();
+    let seams = seams_exposing_bumped();
+    let mut access = Access::new();
+    access.add_event_read(TypeId::of::<Bumped>());
+    let mut ctx = declared_ctx(&mut world, &access, &seams);
+    let _ = Events::send_to(&mut ctx, target, Bumped(1));
+}

@@ -100,8 +100,8 @@ mod resources;
 
 pub use calls::{AccessDeclaration, CallAccess, layout_claim};
 pub use components::read_component;
-pub(crate) use events::send_event;
-pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream};
+pub use events::{EventAccessRegistry, EventAccessor, event_name, read_event_stream, read_targeted_event_stream};
+pub(crate) use events::{send_event, send_targeted_event};
 pub use resources::{ResourceAccessRegistry, ResourceAccessor, read_resource, resource_name, write_resource};
 
 /// The canonical script-facing name of type `T`: the last `::` segment of its

@@ -38,6 +38,7 @@ internal static class EventBus<T>
     private static List<T> _frontRead = new();
     private static List<TargetedEvent> _frontTargeted = new();
     private static List<TargetedEvent> _backTargeted = new();
+    private static readonly Dictionary<ulong, List<T>> FrontTargetedByEntity = new();
 
     internal static void Send(T value) => _backBroadcast.Add(value);
 
@@ -50,6 +51,11 @@ internal static class EventBus<T>
     internal static void SendTo(Node target, T value) => _backTargeted.Add(new TargetedEvent(target, value));
 
     internal static EventStream<T> Read() => new(CollectionsMarshal.AsSpan(_frontRead));
+
+    internal static EventStream<T> ReadFor(ulong entityBits) =>
+        FrontTargetedByEntity.TryGetValue(entityBits, out var list)
+            ? new EventStream<T>(CollectionsMarshal.AsSpan(list))
+            : default;
 
     internal static int CopyTo(Span<T> buffer)
     {
@@ -69,6 +75,26 @@ internal static class EventBus<T>
 
         _frontRead.Clear();
         _frontRead.AddRange(_frontBroadcast);
+
+        FrontTargetedByEntity.Clear();
+        foreach (var targeted in _frontTargeted)
+        {
+            if (!targeted.HasEntityTarget)
+                continue;
+            if (!FrontTargetedByEntity.TryGetValue(targeted.TargetEntityBits, out var list))
+            {
+                list = new List<T>();
+                FrontTargetedByEntity.Add(targeted.TargetEntityBits, list);
+            }
+            list.Add(targeted.Value);
+        }
+    }
+
+    internal static void RemoveEntity(ulong entityBits)
+    {
+        FrontTargetedByEntity.Remove(entityBits);
+        _frontTargeted.RemoveAll(targeted => targeted.TargetEntityBits == entityBits);
+        _backTargeted.RemoveAll(targeted => targeted.TargetEntityBits == entityBits);
     }
 
     internal static void SwapAndDispatch()
@@ -100,5 +126,6 @@ internal static class EventBus<T>
         _frontRead.Clear();
         _frontTargeted.Clear();
         _backTargeted.Clear();
+        FrontTargetedByEntity.Clear();
     }
 }

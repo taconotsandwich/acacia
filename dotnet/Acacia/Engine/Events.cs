@@ -5,6 +5,7 @@ public static class Events
 {
     private static readonly List<Action> SwapActions = new();
     private static readonly List<Action> ClearActions = new();
+    private static readonly List<Action<ulong>> RemoveEntityActions = new();
     private static readonly List<WeakReference<AcaciaScript>> Scripts = new();
     private static readonly object Gate = new();
     private static int _registrationGeneration = 1;
@@ -13,6 +14,12 @@ public static class Events
     /// Queues a broadcast event. It is not visible immediately; it becomes readable and is dispatched
     /// to <see cref="IHandle{TEvent}"/> implementations when the engine swaps event buffers.
     /// </summary>
+    /// <remarks>
+    /// Events sent from C# live in the managed event bus and do not reach Rust scripts'
+    /// <c>Events::read</c> or <c>Events::read_for</c> (nor do events sent from Rust reach C#
+    /// <see cref="Read{T}()"/> or <see cref="ReadFor{T}(Node)"/>); engine events cross languages
+    /// through the engine event dispatcher.
+    /// </remarks>
     /// <typeparam name="T">The event type.</typeparam>
     /// <param name="value">The event data to send.</param>
     public static void Send<T>(T value)
@@ -21,8 +28,15 @@ public static class Events
         EventBus<T>.Send(value);
     }
 
+    /// <summary>
+    /// Queues an event targeted at <paramref name="target"/>. After the next buffer swap it is
+    /// readable via <see cref="ReadFor{T}(Node)"/> without consuming and dispatched to
+    /// <see cref="IHandle{TEvent}"/> scripts on <paramref name="target"/>. Targeted events stay in
+    /// the managed event bus and do not cross into Rust scripts.
+    /// </summary>
     public static void SendTo<T>(Node target, T value)
     {
+        ArgumentNullException.ThrowIfNull(target);
         if (!target.IsAlive)
             throw new InvalidEntityException(
                 (uint)(target.Inner.Bits & 0xFFFF_FFFF),
@@ -33,6 +47,11 @@ public static class Events
         EventBus<T>.SendTo(target, value);
     }
 
+    /// <summary>
+    /// Queues an event targeted at a specific <see cref="AcaciaScript"/> instance, dispatched to its
+    /// <see cref="IHandle{TEvent}"/> handler after the next buffer swap. Targeted events stay in the
+    /// managed event bus and do not cross into Rust scripts.
+    /// </summary>
     public static void SendTo<T>(AcaciaScript target, T value)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -46,6 +65,21 @@ public static class Events
     public static EventStream<T> Read<T>() => EventBus<T>.Read();
 
     public static int Read<T>(Span<T> buffer) => EventBus<T>.CopyTo(buffer);
+
+    /// <summary>
+    /// Returns events of type <typeparamref name="T"/> targeted at <paramref name="target"/> from the
+    /// last completed event-buffer swap without consuming them. Returns an empty stream when the node
+    /// is destroyed or received no targeted events. Events sent from Rust scripts via
+    /// <c>Events::send_to</c> do not cross into this stream.
+    /// </summary>
+    public static EventStream<T> ReadFor<T>(Node target)
+    {
+        ArgumentNullException.ThrowIfNull(target);
+        if (target.Inner.Bits == 0 || !target.IsAlive)
+            return default;
+
+        return EventBus<T>.ReadFor(target.Inner.Bits);
+    }
 
     internal static void Track(AcaciaScript script)
     {
@@ -115,6 +149,21 @@ public static class Events
         }
     }
 
+    internal static void RemoveEntity(ulong entityBits)
+    {
+        if (entityBits == 0)
+            return;
+
+        Action<ulong>[] actions;
+        lock (Gate)
+        {
+            actions = RemoveEntityActions.ToArray();
+        }
+
+        foreach (Action<ulong> remove in actions)
+            remove(entityBits);
+    }
+
     internal static void ClearForTests() => Clear();
 
     internal static void Clear()
@@ -125,6 +174,7 @@ public static class Events
             clearActions = ClearActions.ToArray();
             SwapActions.Clear();
             ClearActions.Clear();
+            RemoveEntityActions.Clear();
             Scripts.Clear();
             _registrationGeneration++;
         }
@@ -146,6 +196,7 @@ public static class Events
                 EventTypeSlot<T>.Generation = _registrationGeneration;
                 SwapActions.Add(EventBus<T>.SwapAndDispatch);
                 ClearActions.Add(EventBus<T>.Clear);
+                RemoveEntityActions.Add(EventBus<T>.RemoveEntity);
             }
         }
     }

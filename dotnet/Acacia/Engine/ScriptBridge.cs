@@ -615,11 +615,18 @@ public static partial class ScriptBridge
         {
             try
             {
-                ScriptOwnerCache.EvictEntity(entityBits);
+                Events.RemoveEntity(entityBits);
             }
             finally
             {
-                NativeComponentCache.RemoveEntity(new Entity(entityBits));
+                try
+                {
+                    ScriptOwnerCache.EvictEntity(entityBits);
+                }
+                finally
+                {
+                    NativeComponentCache.RemoveEntity(new Entity(entityBits));
+                }
             }
         }
     }

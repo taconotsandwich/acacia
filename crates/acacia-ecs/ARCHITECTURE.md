@@ -17,7 +17,7 @@ Package: `acacia-core`. Zone: runtime.
   (`ChangeReader`, `ChangeCursor`).
 - Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`) and their
   run conditions (`Condition`, `IntoCondition`), commands (`Commands`, `CommandQueue`,
-  `Bundle`) and double-buffered events (`Events`, `EventQueue`).
+  `Bundle`) and double-buffered broadcast and per-entity targeted events (`Events`, `EventQueue`, pruned on despawn).
 - Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep`, `ReadyExecutor` (`ReadyRoute`,
   `maximum_frontier_width`) and phase executors, plus per-frame system timings with `profiler`.
 - Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`, `Name`, `CollisionFilter` and
