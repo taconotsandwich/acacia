@@ -1,6 +1,7 @@
 use acacia_core::Entity;
 use acacia_core::Rect;
 use acacia_ecs::WorldTransform2D;
+use acacia_render::render_texture_asset::{AssetTargets, CameraTargetTexture, resolve_camera_target_from};
 use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, viewport_rect};
 use glam::Vec2;
 
@@ -16,24 +17,27 @@ impl CameraView2D {
         cameras: impl IntoIterator<Item = (Entity, Camera2D, WorldTransform2D)>,
         screen: Option<&ScreenSize>,
         ppu: Option<&PixelsPerUnit>,
+        asset_targets: Option<&AssetTargets>,
         targets: Option<&acacia_gpu::RenderTextureRegistry>,
     ) -> Option<Self> {
         let ppu = ppu.copied().unwrap_or_default();
         let views: Vec<_> = cameras
             .into_iter()
-            .map(|(_, camera, transform)| {
-                let target = if camera.target_texture() == 0 {
-                    screen.copied()
-                } else {
-                    acacia_rhi::Handle::<acacia_gpu::RenderTextureEntry>::from_bits(camera.target_texture())
-                        .and_then(|handle| targets.and_then(|targets| targets.get(handle)))
-                        .map(|target| ScreenSize::new(target.width, target.height))
+            .filter_map(|(_, camera, transform)| {
+                let target = match resolve_camera_target_from(camera.target_texture(), asset_targets, targets) {
+                    CameraTargetTexture::Frame => screen.copied(),
+                    CameraTargetTexture::RenderTexture(bits) => {
+                        acacia_rhi::Handle::<acacia_gpu::RenderTextureEntry>::from_bits(bits)
+                            .and_then(|handle| targets.and_then(|targets| targets.get(handle)))
+                            .map(|target| ScreenSize::new(target.width, target.height))
+                    }
+                    CameraTargetTexture::NotReady => return None,
                 };
-                (
+                Some((
                     camera.culling_mask().value(),
                     transform.position(),
                     target.map(|size| viewport_rect(&camera, transform.position(), &size, &ppu)),
-                )
+                ))
             })
             .collect();
         (!views.is_empty()).then_some(Self { views })

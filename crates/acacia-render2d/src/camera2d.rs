@@ -6,12 +6,16 @@
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{Entity, Rect};
+use acacia_core::{Entity, Rect, TextureRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
 pub use acacia_render::ScreenSize;
+use acacia_render::TargetTextureError;
 use acacia_render::camera::{AcaciaRenderer2DId, CameraClearMode};
+use acacia_render::render_texture_asset::{
+    AssetTargets, CameraTargetTexture, check_camera_target_texture, resolve_camera_target_from,
+};
 use acacia_rhi::Handle;
 use glam::{UVec2, Vec2};
 
@@ -57,8 +61,9 @@ pub struct Camera2D {
     pub(crate) background_color: [f32; 4],
     #[node_component(rename = "Viewport", group = crate::camera2d_serde::ViewportRectKeys)]
     pub(crate) viewport: [f32; 4],
+    #[serde(skip)]
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
-    pub(crate) target_texture: u64,
+    pub(crate) target_texture: TextureRef,
     #[node_component(rename = "CullingMask", default = u32::MAX, attribute = "RenderLayers")]
     pub(crate) culling_mask: u32,
     #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
@@ -99,7 +104,7 @@ impl Default for Camera2D {
             zoom: DEFAULT_ZOOM,
             background_color: [0.0, 0.0, 0.0, 1.0],
             viewport: [0.0, 0.0, 1.0, 1.0],
-            target_texture: 0,
+            target_texture: TextureRef::nil(),
             culling_mask: u32::MAX,
             zone_layers: u32::MAX,
             priority: 0,
@@ -164,18 +169,19 @@ impl Camera2D {
         self
     }
 
-    pub const fn target_texture(&self) -> u64 {
+    pub const fn target_texture(&self) -> TextureRef {
         self.target_texture
     }
 
-    pub fn set_target_texture(&mut self, target_texture: u64) {
+    pub fn set_target_texture(&mut self, target_texture: TextureRef) -> Result<(), TargetTextureError> {
+        let target_texture = check_camera_target_texture(target_texture)?;
         self.target_texture = target_texture;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_target_texture(mut self, target_texture: u64) -> Self {
-        self.target_texture = target_texture;
-        self
+    pub fn with_target_texture(mut self, target_texture: TextureRef) -> Result<Self, TargetTextureError> {
+        self.set_target_texture(target_texture)?;
+        Ok(self)
     }
 
     pub const fn culling_mask(&self) -> RenderLayerMask {
@@ -354,11 +360,8 @@ impl Camera2D {
 }
 
 impl acacia_render::render_texture_asset::RenderTextureCamera for Camera2D {
-    fn target_texture(&self) -> u64 {
+    fn target_texture(&self) -> TextureRef {
         self.target_texture
-    }
-    fn set_target_texture(&mut self, handle: u64) {
-        self.target_texture = handle;
     }
 }
 
@@ -396,19 +399,22 @@ pub fn camera_2d_target_size(world: &World, camera: &Camera2D) -> ScreenSize {
         .get_resource::<ScreenSize>()
         .map(|screen| *screen)
         .unwrap_or_default();
+    let assets = world.get_resource::<AssetTargets>();
     let targets = world.get_resource::<RenderTextureRegistry>();
-    target_size(camera, screen, targets.as_deref())
+    target_size(camera, screen, assets.as_deref(), targets.as_deref())
 }
 
 pub(crate) fn target_size(
     camera: &Camera2D,
     screen: ScreenSize,
+    assets: Option<&AssetTargets>,
     targets: Option<&RenderTextureRegistry>,
 ) -> ScreenSize {
-    if camera.target_texture == 0 {
+    let CameraTargetTexture::RenderTexture(bits) = resolve_camera_target_from(camera.target_texture, assets, targets)
+    else {
         return screen;
-    }
-    let handle: Handle<RenderTextureEntry> = Handle::from_bits(camera.target_texture).unwrap_or(Handle::PLACEHOLDER);
+    };
+    let handle: Handle<RenderTextureEntry> = Handle::from_bits(bits).unwrap_or(Handle::PLACEHOLDER);
     targets
         .and_then(|targets| targets.get(handle))
         .map_or(screen, |target| ScreenSize::new(target.width, target.height))

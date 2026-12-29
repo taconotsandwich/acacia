@@ -31,7 +31,7 @@ pub struct PendingCamera3D {
     pub shutter_time: f32,
     pub iso: f32,
     pub priority: i32,
-    pub target_texture: u64,
+    pub target_texture: acacia_scripting_core::types::FfiTextureRef,
     pub zone_anchor: Option<Entity>,
     pub culling_mask: u32,
     pub lens_blade_count: u32,

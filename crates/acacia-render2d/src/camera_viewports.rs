@@ -27,6 +27,9 @@ fn viewports_into(
         .map(|ppu| *ppu)
         .unwrap_or_default();
     world.query_each::<(acacia_core::Entity, &Camera2D), Active, ()>(|(entity, camera)| {
+        if !acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready() {
+            return;
+        }
         let viewport = if camera.scaling_mode() == crate::PixelScalingMode::Free {
             camera.viewport().sanitized()
         } else {

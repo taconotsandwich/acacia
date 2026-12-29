@@ -1,6 +1,7 @@
 use super::*;
 use acacia_binary::Value;
-use acacia_core::AssetId;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, TextureRef};
 use acacia_ecs::World;
 use acacia_node::NodeComponent;
 use acacia_node::node_component::equivalence::{descriptor_id_report, value_report};
@@ -145,7 +146,7 @@ fn descriptor_round_trips() {
             zoom: 2.0,
             background_color: [0.1, 0.2, 0.3, 1.0],
             viewport: [0.25, 0.0, 0.5, 1.0],
-            target_texture: 9,
+            target_texture: texture_ref_from_parts(TextureRefParts::Render(9)),
             culling_mask: 0xff,
             zone_layers: 0b1010,
             priority: 7,
@@ -172,7 +173,11 @@ fn descriptor_round_trips() {
     assert_eq!(camera.zoom, 2.0);
     assert_eq!(camera.background_color, [0.1, 0.2, 0.3, 1.0]);
     assert_eq!(camera.viewport, [0.25, 0.0, 0.5, 1.0]);
-    assert_eq!(camera.target_texture, 0, "runtime handles are not authored asset ids");
+    assert_eq!(
+        camera.target_texture,
+        TextureRef::nil(),
+        "runtime handles are not authored asset ids"
+    );
     assert_eq!(camera.culling_mask, 0xff);
     assert_eq!(camera.zone_layers, 0b1010);
     assert_eq!(camera.priority, 7);
@@ -300,6 +305,47 @@ fn camera_rejects_invalid_zoom() {
 
     assert!(result.is_err());
     assert!(world.get_component::<Camera2D>(entity).is_none());
+}
+
+#[test]
+fn target_texture_asset_round_trips_and_runtime_handle_saves_empty() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera2D").unwrap();
+    let asset_id = AssetId::from_stable_name("camera2d-target-asset");
+
+    let authored = world.spawn();
+    world.add_component(
+        authored,
+        Camera2D::default()
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id)))
+            .unwrap(),
+    );
+    let saved = (descriptor.serialize_fn.as_ref().unwrap())(&world, authored)
+        .unwrap()
+        .expect("Camera2D is present");
+    assert_eq!(saved["TargetTexture"].as_str(), Some(asset_id.to_string().as_str()));
+
+    let loaded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, loaded, &saved).unwrap();
+    assert_eq!(
+        world.get_component::<Camera2D>(loaded).unwrap().target_texture(),
+        texture_ref_from_parts(TextureRefParts::RenderAsset(asset_id))
+    );
+
+    let runtime = world.spawn();
+    world.add_component(
+        runtime,
+        Camera2D::default()
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(42)))
+            .unwrap(),
+    );
+    let saved_runtime = (descriptor.serialize_fn.as_ref().unwrap())(&world, runtime)
+        .unwrap()
+        .expect("Camera2D is present");
+    assert_eq!(saved_runtime["TargetTexture"].as_str(), Some(""));
 }
 
 #[cfg(feature = "authoring")]

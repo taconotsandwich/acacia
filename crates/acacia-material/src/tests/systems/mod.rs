@@ -150,7 +150,14 @@ fn active_camera_output_carries_render_texture_handle() {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
 
     let camera = world.spawn();
-    world.add_component(camera, make_camera().with_target_texture(42));
+    world.add_component(
+        camera,
+        make_camera()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(42),
+            ))
+            .unwrap(),
+    );
     world.add_component(camera, WorldTransform3D::identity());
 
     let output = active_camera_settings(&world);
@@ -366,7 +373,7 @@ fn camera_uniforms_computation() {
     let transform = acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 5.0, 10.0), Quat::IDENTITY, Vec3::ONE);
 
     let pre_exposure = camera.exposure().exposure_multiplier_at(camera.exposure().ev100);
-    let view = acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform);
+    let view = acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform, None);
     let uniforms = camera_uniforms(&camera, &transform, pre_exposure, &view, 0);
 
     assert_eq!(uniforms.camera_position, [0.0, 5.0, 10.0]);
@@ -400,7 +407,7 @@ fn camera_uniforms_draw_through_the_jittered_view_and_keep_the_previous_frame() 
         previous_view_projection: previous,
         jitter,
         previous_jitter: Vec2::new(-0.03, 0.04),
-        ..acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform)
+        ..acacia_render3d::current_render_view_from_camera_3d(Entity::new(1, 0), &camera, &transform, None)
     };
 
     let uniforms = camera_uniforms(&camera, &transform, 1.0, &view, 5);

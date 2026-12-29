@@ -42,6 +42,12 @@ pub use crate::graphics::{
     apply_set_brightness, apply_set_msaa_sample_count, apply_set_render_scale, check_set_brightness,
     check_set_render_scale,
 };
+pub use crate::graphics_blit::{
+    GraphicsBlitQueue, PendingGraphicsBlit, blit_texture_to_render_texture, execute_graphics_blits_system,
+};
+/// Imported image texture asset type re-exported for engine crates that cannot
+/// depend on `acacia-image` directly.
+pub type ImageTexture = acacia_image::Texture;
 pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
 pub use crate::pipeline_events::{
     RenderPipelineEventCallback, clear_render_pipeline_event_host, emit_render_pipeline_event,
@@ -203,6 +209,16 @@ pub const fn buffer_handle_from_raw(raw: u64) -> RenderBufferHandle {
 /// Look up an existing named buffer in a [`RenderGraph`] for engine features.
 pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHandle> {
     graph.buffer_handle(name)
+}
+
+/// Import an owned render texture into `graph` by its raw registry handle bits,
+/// for the C ABI and `acacia-rendering-script`'s `RenderGraphScriptExt`.
+pub fn render_graph_import_texture(
+    graph: &mut RenderGraph,
+    name: &str,
+    texture: u64,
+) -> Result<RenderTextureHandle, RenderGraphError> {
+    graph.import_texture_raw(name, texture)
 }
 
 /// Validate a texture handle against `graph` for immediate FFI boundary checks.

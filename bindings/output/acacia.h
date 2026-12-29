@@ -2492,7 +2492,7 @@ struct acacia_camera3_d {
     float shutter_time;
     float iso;
     int32_t priority;
-    uint64_t target_texture;
+    acacia_texture_ref target_texture;
     acacia_entity zone_anchor;
     uint32_t culling_mask;
     uint32_t lens_blade_count;
@@ -2845,7 +2845,7 @@ struct acacia_camera2_d {
     float viewport_y;
     float viewport_width;
     float viewport_height;
-    uint64_t target_texture;
+    acacia_texture_ref target_texture;
     acacia_entity zone_anchor;
     uint32_t culling_mask;
     uint32_t zone_layers;
@@ -5451,7 +5451,7 @@ acacia_status_code acacia_render_texture_create(uint32_t width, uint32_t height,
 acacia_status_code acacia_render_texture_destroy(uint64_t handle);
 acacia_status_code acacia_render_texture_get_width(uint64_t handle, uint32_t* out);
 acacia_status_code acacia_render_texture_get_height(uint64_t handle, uint32_t* out);
-acacia_status_code acacia_graphics_blit(uint64_t src, uint64_t dst);
+acacia_status_code acacia_graphics_blit(const acacia_texture_ref* src, uint64_t dst);
 acacia_status_code acacia_tilemap2d_get_cell_bounds(acacia_entity entity, int32_t* out_x, int32_t* out_y, int32_t* out_width, int32_t* out_height);
 acacia_status_code acacia_tilemap2d_resize_bounds(acacia_entity entity, int32_t x, int32_t y, int32_t width, int32_t height);
 acacia_status_code acacia_tilemap2d_compress_bounds(acacia_entity entity);

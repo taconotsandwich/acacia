@@ -72,7 +72,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
                 .apply_node(&node, &LiveNodeEdit::ComponentFields(camera.into()))
                 .unwrap();
             let world = backend.play_session().unwrap().world();
-            let bits = match camera {
+            let target_ref = match camera {
                 "Camera2D" => world
                     .get_component::<acacia_render2d::Camera2D>(entity)
                     .unwrap()
@@ -82,10 +82,23 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
                     .unwrap()
                     .target_texture(),
             };
+            let resolved = acacia_render::render_texture_asset::resolve_camera_target(world, target_ref);
             if selected.is_empty() {
-                assert_eq!(bits, 0);
+                assert_eq!(target_ref, acacia_core::TextureRef::nil());
+                assert_eq!(
+                    resolved,
+                    acacia_render::render_texture_asset::CameraTargetTexture::Frame
+                );
             } else {
-                assert_ne!(bits, 0);
+                assert_eq!(
+                    target_ref,
+                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::RenderAsset(
+                        asset
+                    ))
+                );
+                let acacia_render::render_texture_asset::CameraTargetTexture::RenderTexture(bits) = resolved else {
+                    panic!("expected resolved render texture target, got {resolved:?}");
+                };
                 // The handle came from this world's render texture registry.
                 let target: acacia_rhi::Handle<RenderTextureEntry> = acacia_rhi::Handle::from_bits(bits).unwrap();
                 let registry = world.resource::<RenderTextureRegistry>();
@@ -95,12 +108,7 @@ fn live_camera_asset_edits_resolve_targets_and_preserve_authored_ids() {
             let registry = world.resource::<NodeComponentRegistry>();
             let serialize = registry.get_by_name(camera).unwrap().serialize_fn.as_ref().unwrap();
             let saved = serialize(world, entity).unwrap().unwrap();
-            let expected = if selected.is_empty() {
-                AssetId::NIL.to_string()
-            } else {
-                selected
-            };
-            assert_eq!(saved["TargetTexture"].as_str(), Some(expected.as_str()));
+            assert_eq!(saved["TargetTexture"].as_str(), Some(selected.as_str()));
         }
     }
     backend.exit().unwrap();

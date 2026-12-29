@@ -105,15 +105,6 @@ public sealed class RenderTexture : IDisposable
         }
     }
 
-    internal bool CanUseAsCameraTarget
-    {
-        get
-        {
-            ThrowIfDisposed();
-            return _format != TextureFormat.R32Float;
-        }
-    }
-
     /// <summary>Width of the render texture in pixels.</summary>
     public int Width
     {

@@ -24,7 +24,7 @@ pub fn camera_2d_render_jobs(world: &World) -> Vec<RenderCamera2D> {
     let mut jobs = Vec::new();
     world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
         {
             jobs.push(RenderCamera2D {
                 entity,
@@ -93,7 +93,7 @@ pub(crate) fn camera2d_render_output(
         }))
         .with_clear_depth(clear_mode != CameraClearMode::DontClear)
         .with_environment_effects(acacia_render::camera::EnvironmentEffects::NONE)
-        .with_target_texture(camera2d_target(&camera.camera))
+        .with_target_texture(camera2d_target(world, &camera.camera))
         .with_renderer(camera.camera.renderer.asset())
         .with_kind(Some(CameraSourceKind::Camera2D))
         .with_culling_mask(camera.camera.culling_mask())
@@ -102,8 +102,8 @@ pub(crate) fn camera2d_render_output(
 }
 
 /// The render texture `camera` draws into, `None` for the frame target.
-fn camera2d_target(camera: &Camera2D) -> Option<u64> {
-    (camera.target_texture != 0).then_some(camera.target_texture)
+fn camera2d_target(world: &World, camera: &Camera2D) -> Option<u64> {
+    acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).handle_bits()
 }
 
 fn resolve_camera2d_zone_query(
@@ -233,7 +233,8 @@ fn camera2d_cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
         .enumerate()
         .map(|(index, job)| {
             let size = camera_2d_target_size(world, &job.camera);
-            let (view, _) = sprite_view_data(job, &size, &ppu);
+            let target = camera2d_target(world, &job.camera);
+            let (view, _) = sprite_view_data(job, &size, &ppu, target);
             let output = camera2d_render_output(world, job, index == last, false, view);
             (job.camera.priority, output)
         })
@@ -250,13 +251,14 @@ fn render_camera2d(world: &mut World, frame: &mut RenderFrame<'_>, output: Rende
 /// Render `job`, clearing all of its target when it is the first output
 /// there.
 fn render_camera2d_job(world: &mut World, frame: &mut RenderFrame<'_>, job: &RenderCamera2D, is_main: bool) {
-    let first_on_target = !frame.has_drawn(camera2d_target(&job.camera));
+    let target = camera2d_target(world, &job.camera);
+    let first_on_target = !frame.has_drawn(target);
     let ppu = world
         .get_resource::<PixelsPerUnit>()
         .map(|ppu| *ppu)
         .unwrap_or_default();
     let size = camera_2d_target_size(world, &job.camera);
-    let (view, _) = sprite_view_data(job, &size, &ppu);
+    let (view, _) = sprite_view_data(job, &size, &ppu, target);
     frame.render_output(
         world,
         camera2d_render_output(world, job, is_main, first_on_target, view),

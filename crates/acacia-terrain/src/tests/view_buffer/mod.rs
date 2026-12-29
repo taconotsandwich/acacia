@@ -190,7 +190,7 @@ fn terrain_output(
 ) -> acacia_render::CurrentRenderView {
     let camera = world.get_component::<Camera3D>(entity).unwrap().clone();
     let transform = *world.get_component::<WorldTransform3D>(entity).unwrap();
-    let mut view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform);
+    let mut view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = jitter;
     view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(acacia_render::CurrentRenderCamera {

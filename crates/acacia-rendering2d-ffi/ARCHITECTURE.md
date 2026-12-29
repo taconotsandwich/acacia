@@ -56,14 +56,15 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Invariants and decisions
 
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
-   a viewport inside the normalized target, known clear, scaling,
-   framing, pixel snap and upscale filter modes, positive reference
-   resolution, a non-nil sprite id, flags of 0 or 1, known sprite draw,
-   filter and mask interaction modes, finite non-negative sprite size,
-   finite mask alpha cutoff in `0..=1`, finite parallax scroll/autoscroll,
-   finite non-negative parallax repeat size, and valid clock names; sort
-   layers and orders cross as `u8` and `i16`. A rejected write enqueues
-   nothing.
+   a viewport inside the normalized target, camera `FfiTextureRef` target
+   (accepting empty, `Render`, or `RenderAsset`; refusing `R32Float` with
+   `Unsupported`), known clear, scaling, framing, pixel snap and upscale
+   filter modes, positive reference resolution, a non-nil sprite id, flags
+   of 0 or 1, known sprite draw, filter and mask interaction modes, finite
+   non-negative sprite size, finite mask alpha cutoff in `0..=1`, finite
+   parallax scroll/autoscroll, finite non-negative parallax repeat size,
+   and valid clock names; sort layers and orders cross as `u8` and `i16`.
+   A rejected write enqueues nothing.
 2. In a deferred callback every write records an overlay and buffers a
    command, so the script reads its own writes, conversions included,
    before the flush applies them.

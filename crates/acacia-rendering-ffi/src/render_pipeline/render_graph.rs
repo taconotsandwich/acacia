@@ -676,12 +676,14 @@ pub unsafe extern "C" fn acacia_render_graph_import_texture(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-        with_active_graph_mut(|entry| match entry.graph_mut().import_texture(name, texture_handle) {
-            Ok(handle) => {
-                out_handle.write(texture_handle_to_raw(handle));
-                StatusCode::Ok
+        with_active_graph_mut(|entry| {
+            match acacia_render::engine::render_graph_import_texture(entry.graph_mut(), name, texture_handle) {
+                Ok(handle) => {
+                    out_handle.write(texture_handle_to_raw(handle));
+                    StatusCode::Ok
+                }
+                Err(error) => record_graph_error(error),
             }
-            Err(error) => record_graph_error(error),
         })
         .unwrap_or_else(no_active_graph)
     })

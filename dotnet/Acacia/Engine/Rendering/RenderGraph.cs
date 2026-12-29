@@ -202,11 +202,14 @@ public sealed partial class RenderGraph
         return new RenderBufferHandle(raw);
     }
 
-    public RenderTextureHandle ImportTexture(string name, ulong texture)
+    /// <summary>Import an owned <see cref="RenderTexture"/> into the graph under <paramref name="name"/>.</summary>
+    public RenderTextureHandle ImportTexture(string name, RenderTexture texture)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(texture);
+        ulong handle = texture.Handle;
         if (_mock is not null)
-            return _mock.ImportTexture(name, texture);
+            return _mock.ImportTexture(name, handle);
 
         byte[] bytes = System.Text.Encoding.UTF8.GetBytes(name);
         ulong raw;
@@ -215,15 +218,13 @@ public sealed partial class RenderGraph
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_render_graph_import_texture((nint)ptr, bytes.Length, texture, (nint)(&raw)),
+                    NativeMethods.acacia_render_graph_import_texture((nint)ptr, bytes.Length, handle, (nint)(&raw)),
                     $"Failed to import graph texture '{name}'"
                 );
             }
         }
         return new RenderTextureHandle(raw);
     }
-
-    public RenderTextureHandle ImportTexture(string name, RenderTexture texture) => ImportTexture(name, texture.Handle);
 
     internal RenderBufferHandle ImportBuffer(string name, ulong buffer)
     {

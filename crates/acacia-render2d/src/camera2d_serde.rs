@@ -397,7 +397,6 @@ impl DescriptorFieldGroup for UpscaleFilterKey {
 pub fn register_camera_2d_descriptor(registry: &mut NodeComponentRegistry) {
     let registration = acacia_render::render_texture_asset::with_render_texture_asset::<Camera2D>(
         Camera2D::node_component_registration(),
-        "TargetTexture",
     );
     registry.register_custom(acacia_node::node_component::with_optional_entity_ref::<Camera2D>(
         registration,

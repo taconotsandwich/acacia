@@ -195,7 +195,11 @@ fn a_render_texture_and_an_editor_viewport_are_drawn_as_they_are() {
     app.world.insert_resource(targets);
     spawn_camera(
         &mut app,
-        camera(1, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, GREY).with_target_texture(target.value()),
+        camera(1, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, GREY)
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(target.value()),
+            ))
+            .unwrap(),
         Vec2::splat(1000.0),
     );
     set_brightness(&mut app, 2.0);

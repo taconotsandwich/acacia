@@ -24,6 +24,7 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::RenderTextureRegistry;
 use acacia_light2d::{LightActive2D, LightViewport2D};
+use acacia_render::render_texture_asset::{AssetTargets, PREPARE_CAMERA_TARGETS_SET, resolve_camera_target_from};
 
 use crate::camera_selection::{ExclusiveCamera2D, select_active_camera_2d};
 use crate::camera2d::pixel_perfect::{
@@ -49,6 +50,7 @@ pub fn prepare_light_2d_viewport_system(
     cameras: Query<'_, (Entity, &'static Camera2D, &'static WorldTransform2D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera2D>>,
     screen: Option<Res<'_, ScreenSize>>,
+    asset_targets: Option<Res<'_, AssetTargets>>,
     targets: Option<Res<'_, RenderTextureRegistry>>,
     ppu: Option<Res<'_, PixelsPerUnit>>,
     light2d_active: Option<Res<'_, LightActive2D>>,
@@ -67,7 +69,11 @@ pub fn prepare_light_2d_viewport_system(
     let active = select_active_camera_2d(
         cameras
             .iter()
-            .filter(|(entity, _, _)| ExclusiveCamera2D::admits(exclusive.as_deref(), *entity))
+            .filter(|(entity, camera, _)| {
+                ExclusiveCamera2D::admits(exclusive.as_deref(), *entity)
+                    && resolve_camera_target_from(camera.target_texture(), asset_targets.as_deref(), targets.as_deref())
+                        .is_ready()
+            })
             .map(|(entity, camera, transform)| (entity, *camera, *transform)),
     );
 
@@ -76,7 +82,7 @@ pub fn prepare_light_2d_viewport_system(
         return;
     };
 
-    let screen = target_size(&cam, screen, targets.as_deref());
+    let screen = target_size(&cam, screen, asset_targets.as_deref(), targets.as_deref());
     **viewport = light_viewport(&cam, &transform, &screen, &ppu, false);
 }
 
@@ -141,6 +147,11 @@ pub(crate) fn register_light2d_viewport_system(app: &mut acacia_app::App) {
         acacia_ecs::Phase::PreRender,
         "PrepareLight2DViewport",
         prepare_light_2d_viewport_system,
+    );
+    app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        PREPARE_CAMERA_TARGETS_SET,
+        "PrepareLight2DViewport",
     );
 }
 

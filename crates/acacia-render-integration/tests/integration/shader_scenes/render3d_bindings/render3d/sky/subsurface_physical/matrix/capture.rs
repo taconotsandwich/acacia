@@ -15,7 +15,7 @@ fn output(scene: &mut Scene, gpu: &GpuDevice, target: u64) {
     let camera = scene.app.world.get_component::<Camera3D>(scene.camera).unwrap().clone();
     let transform = *scene.app.world.get_component::<WorldTransform3D>(scene.camera).unwrap();
     let exposure = acacia_render3d::camera_3d_exposure(&scene.app.world, scene.camera, &camera).pre_exposure;
-    let view = current_render_view_from_camera_3d(scene.camera, &camera, &transform);
+    let view = current_render_view_from_camera_3d(scene.camera, &camera, &transform, Some(target));
     let descriptor = RenderOutputDescriptor::new(Some(scene.camera), Some(view))
         .with_kind(Some(CameraSourceKind::Camera3D))
         .with_pre_exposure(exposure)

@@ -157,18 +157,36 @@ fn ui_particles_runtime_refuses_without_vfx_plugin_and_tracks_camera_targets() {
 
     let cam_a = app.world.spawn();
     app.world.add_component(cam_a, Name::new("particles_cam"));
-    app.world
-        .add_component(cam_a, Camera2D::default().with_target_texture(rt_a));
+    app.world.add_component(
+        cam_a,
+        Camera2D::default()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(rt_a),
+            ))
+            .unwrap(),
+    );
 
     let cam_b = app.world.spawn();
     app.world.add_component(cam_b, Name::new("secondary_cam"));
-    app.world
-        .add_component(cam_b, Camera2D::default().with_target_texture(rt_b));
+    app.world.add_component(
+        cam_b,
+        Camera2D::default()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(rt_b),
+            ))
+            .unwrap(),
+    );
 
     let cam_hdr = app.world.spawn();
     app.world.add_component(cam_hdr, Name::new("hdr_cam"));
-    app.world
-        .add_component(cam_hdr, Camera2D::default().with_target_texture(rt_hdr));
+    app.world.add_component(
+        cam_hdr,
+        Camera2D::default()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(rt_hdr),
+            ))
+            .unwrap(),
+    );
 
     let doc_bytes = acacia_node::binary::write::write_binary(&doc.0).expect("encode UI node document");
     let handle = app
@@ -350,7 +368,10 @@ fn vfx_view_presents_rendered_2d_particles_from_camera_render_texture() {
             .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 1))
             .with_clear_mode(CameraClearMode::SolidColor)
             .with_background_color([0.0, 0.0, 0.0, 0.0])
-            .with_target_texture(particle_target.value()),
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(particle_target.value()),
+            ))
+            .unwrap(),
     );
     app.world.add_component(vfx_cam, WorldTransform2D::default());
 

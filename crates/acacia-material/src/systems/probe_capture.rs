@@ -104,7 +104,8 @@ pub(crate) fn plan_probe_face(
             ..CameraLens::default()
         })
         .with_culling_mask(RenderLayerMask::new(culling_mask))
-        .with_target_texture(0);
+        .with_target_texture(acacia_core::TextureRef::nil())
+        .expect("nil target texture is valid");
     let settings = ActiveCameraSettings {
         viewport: CameraViewport::FULL,
         clear_mode: CameraClearMode::Sky,
@@ -129,7 +130,7 @@ pub(crate) fn plan_probe_face(
         zone_anchor: None,
         is_main: false,
     };
-    let view = acacia_render3d::current_render_view_from_camera_3d(entity, &job.camera, &job.transform);
+    let view = acacia_render3d::current_render_view_from_camera_3d(entity, &job.camera, &job.transform, None);
     ProbeFace {
         face,
         job,
@@ -140,7 +141,11 @@ pub(crate) fn plan_probe_face(
 
 pub(crate) fn render_probe_face(world: &mut World, frame: &mut RenderFrame<'_>, face: &ProbeFace, target: u64) -> bool {
     let mut job = face.job.clone();
-    job.camera.set_target_texture(target);
+    job.camera
+        .set_target_texture(acacia_core::engine::texture_ref_from_parts(
+            acacia_core::engine::TextureRefParts::Render(target),
+        ))
+        .expect("render texture target is valid");
     job.settings.target_texture = Some(target);
     let mut view = face.view;
     view.target_texture = Some(target);

@@ -1,5 +1,7 @@
 //! Script-facing API re-exports.
 
+pub use crate::GraphicsScriptExt;
+pub use crate::RenderGraphScriptExt;
 pub use crate::RenderTexture;
 pub use crate::RenderTextureDescriptor;
 pub use crate::RenderTextureError;

@@ -7,7 +7,7 @@ use acacia_ffi_abi::Out;
 use acacia_render::AcaciaRenderer2DId;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
-use acacia_scripting_core::types::FfiVec2;
+use acacia_scripting_core::types::{FfiTextureRef, FfiVec2};
 use acacia_scripting_ffi::domain_commands::{flush_domain_commands, take_domain_commands};
 
 /// The renderer the live camera starts with, and the one scripts write.
@@ -49,7 +49,7 @@ fn camera(zoom: f32, priority: i32) -> FfiCamera2D {
         viewport_y: 0.0,
         viewport_width: 1.0,
         viewport_height: 1.0,
-        target_texture: 0,
+        target_texture: FfiTextureRef::default(),
         zone_anchor: FfiEntity(0),
         culling_mask: u32::MAX,
         zone_layers: u32::MAX,
@@ -77,7 +77,7 @@ fn get_cam(entity: FfiEntity) -> FfiCamera2D {
         viewport_y: 0.0,
         viewport_width: 0.0,
         viewport_height: 0.0,
-        target_texture: 0,
+        target_texture: FfiTextureRef::default(),
         zone_anchor: FfiEntity(0),
         culling_mask: 0,
         zone_layers: 0,
@@ -337,6 +337,7 @@ fn camera_2d_zone_layers_reach_the_live_component_and_deferred_overlay() {
 #[test]
 fn camera_2d_round_trips_every_field_through_the_live_component() {
     let (mut world, entity) = setup();
+    let target_ref = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(0xfeed));
     let written = FfiCamera2D {
         zoom: 1.75,
         background_color_r: 0.125,
@@ -347,7 +348,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         viewport_y: 0.25,
         viewport_width: 0.5,
         viewport_height: 0.625,
-        target_texture: 0xfeed,
+        target_texture: FfiTextureRef::from(target_ref),
         zone_anchor: FfiEntity::from(acacia_core::Entity::new(42, 7)),
         culling_mask: 0b1100,
         zone_layers: 0b0011,
@@ -376,7 +377,8 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
             width: 0.5,
             height: 0.625,
         })
-        .with_target_texture(0xfeed)
+        .with_target_texture(target_ref)
+        .unwrap()
         .with_culling_mask(RenderLayerMask::new(0b1100))
         .with_zone_layers(0b0011)
         .with_priority(-3)
@@ -446,6 +448,63 @@ fn camera_2d_projection_rejects_null_arguments_by_name() {
         );
     })
     .expect("no world is bound");
+}
+
+#[test]
+fn camera_2d_target_texture_accepts_render_and_asset_and_refuses_bad_kinds() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
+    let (mut world, entity) = setup();
+    let render_ref = texture_ref_from_parts(TextureRefParts::Render(0x1000_0001));
+    let asset_ref = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+    let image_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(9));
+
+    enter_world(&mut world, |_| {
+        let mut cam = camera(1.0, 0);
+        cam.target_texture = FfiTextureRef::from(render_ref);
+        assert_eq!(set_cam(entity, cam), StatusCode::Ok);
+        assert_eq!(get_cam(entity).target_texture, FfiTextureRef::from(render_ref));
+
+        cam.target_texture = FfiTextureRef::from(asset_ref);
+        assert_eq!(set_cam(entity, cam), StatusCode::Ok);
+        assert_eq!(get_cam(entity).target_texture, FfiTextureRef::from(asset_ref));
+
+        for bad in [
+            FfiTextureRef::from(image_ref),
+            FfiTextureRef::from(runtime_ref),
+            FfiTextureRef {
+                kind: 99,
+                ..FfiTextureRef::default()
+            },
+        ] {
+            let mut bad_cam = camera(2.0, 5);
+            bad_cam.target_texture = bad;
+            assert_eq!(set_cam(entity, bad_cam), StatusCode::InvalidArgument);
+            assert_eq!(get_cam(entity).target_texture, FfiTextureRef::from(asset_ref));
+        }
+
+        enter_deferred();
+        begin_script_overlay();
+        let mut image_cam = camera(2.0, 5);
+        image_cam.target_texture = FfiTextureRef::from(image_ref);
+        assert_eq!(set_cam(entity, image_cam), StatusCode::InvalidArgument);
+        assert_eq!(get_cam(entity).target_texture, FfiTextureRef::from(asset_ref));
+        assert!(take_domain_commands().is_empty());
+
+        let mut clear_cam = camera(1.0, 0);
+        clear_cam.target_texture = FfiTextureRef::default();
+        assert_eq!(set_cam(entity, clear_cam), StatusCode::Ok);
+        assert_eq!(get_cam(entity).target_texture, FfiTextureRef::default());
+        end_script_overlay();
+        exit_deferred();
+    })
+    .expect("no world is bound");
+    flush_domain_commands(&mut world);
+    assert_eq!(
+        live_camera(&world, entity).target_texture(),
+        acacia_core::TextureRef::nil()
+    );
 }
 
 #[test]

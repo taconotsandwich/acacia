@@ -49346,12 +49346,12 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
-    /// <summary>Blit a source runtime texture to a destination render texture.</summary>
+    /// <summary>Blit a source texture reference to a destination render texture on the GPU.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_blit")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_graphics_blit_native(ulong src, ulong dst);
+    private static partial StatusCode acacia_graphics_blit_native(IntPtr src, ulong dst);
 
-    internal static StatusCode acacia_graphics_blit(ulong src, ulong dst)
+    internal static StatusCode acacia_graphics_blit(IntPtr src, ulong dst)
     {
         if (!FfiCallProfiler.Enabled)
         {

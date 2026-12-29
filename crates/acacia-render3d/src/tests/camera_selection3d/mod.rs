@@ -166,13 +166,14 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     });
     draw(&mut world, probe);
     assert_eq!(render_entity(&world), None);
+    let target_ref = acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(7));
     let camera = Camera3D {
-        target_texture: 7,
+        target_texture: target_ref,
         ..Default::default()
     };
     let transform =
         acacia_ecs::engine::world_transform_3d(glam::Vec3::new(2.0, 3.0, 4.0), glam::Quat::IDENTITY, glam::Vec3::ONE);
-    let view = crate::current_render_view_from_camera_3d(probe, &camera, &transform);
+    let view = crate::current_render_view_from_camera_3d(probe, &camera, &transform, Some(7));
     world.resource_mut::<CurrentRenderCamera>().target_texture = Some(7);
     world.insert_resource(view);
     world.insert_resource(CaptureCamera3D {
@@ -183,7 +184,7 @@ fn probe_snapshot_is_scoped_and_missing_or_mismatched_faces_never_use_primary() 
     let (entity, camera, got_transform) = render_camera_3d(&world).unwrap();
     assert_eq!(entity, probe);
     assert_eq!(got_transform, transform);
-    assert_eq!(camera.target_texture, 7);
+    assert_eq!(camera.target_texture, target_ref);
     assert!(world.get_component::<Camera3D>(probe).is_none());
     assert_eq!(
         world.get_component::<WorldTransform3D>(probe).unwrap().position(),
@@ -226,7 +227,7 @@ fn active_camera_frustum_uses_current_3d_view_and_rejects_2d() {
     assert_eq!(active_camera_frustum(&world).unwrap().planes, render_frustum.planes);
 
     // With World3D view, uses unjittered_view_projection.
-    let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform);
+    let mut view = crate::current_render_view_from_camera_3d(entity, &camera, &transform, None);
     view.jitter = glam::Vec2::new(0.01, -0.02);
     view.view_projection = view.jitter_projection(camera.projection_matrix()) * camera.view_matrix(&transform);
     world.insert_resource(view);

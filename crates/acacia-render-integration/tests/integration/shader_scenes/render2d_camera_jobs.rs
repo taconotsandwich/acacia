@@ -261,19 +261,24 @@ fn a_camera2d_renders_into_its_target_texture_at_the_targets_size() {
         )
         .expect("a render texture");
     app.world.insert_resource(targets);
+    let target_ref =
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()));
     // Sees world x in [24, 56] at the texture's 32 pixels; the tile ends at
     // x = 32, texture pixel 8.
     spawn_camera(
         &mut app,
         camera(0, [0.0, 0.0, 1.0, 1.0], CameraClearMode::SolidColor, RED)
             .with_culling_mask(acacia_app::RenderLayerMask::new(1 << 2))
-            .with_target_texture(target.value()),
+            .with_target_texture(target_ref)
+            .unwrap(),
         Vec2::new(40.0, 0.0),
     );
     // Second on the texture, so it fills its own viewport there.
     spawn_camera(
         &mut app,
-        camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL).with_target_texture(target.value()),
+        camera(1, [0.75, 0.0, 0.25, 1.0], CameraClearMode::SolidColor, TEAL)
+            .with_target_texture(target_ref)
+            .unwrap(),
         Vec2::splat(1000.0),
     );
     // First on the window, so it clears all of it; it does not see the tile's

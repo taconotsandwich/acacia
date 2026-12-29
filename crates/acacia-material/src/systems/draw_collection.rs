@@ -9,6 +9,7 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
         // The last of the cameras that share the highest priority wins.
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
             && chosen.is_none_or(|(priority, _)| camera.priority() >= priority)
         {
             chosen = Some((camera.priority(), entity));
@@ -26,7 +27,9 @@ pub fn prepare_camera_uniforms(world: &mut acacia_ecs::World) {
             return;
         };
         let pre_exposure = acacia_render3d::camera_3d_exposure(world, entity, &camera).pre_exposure;
-        let view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform);
+        let target =
+            acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).handle_bits();
+        let view = acacia_render3d::current_render_view_from_camera_3d(entity, &camera, &transform, target);
         camera_uniforms(&camera, &transform, pre_exposure, &view, 0)
     };
     queue_camera_uniforms(world, &uniforms);

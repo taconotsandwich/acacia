@@ -222,6 +222,7 @@ mod gpu_tests;
 
 pub mod ffi_types {
     use acacia_scripting_core::FfiEntity;
+    use acacia_scripting_core::types::FfiTextureRef;
 
     include!("ffi_types_rendering3d.rs");
 }

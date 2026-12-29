@@ -249,8 +249,37 @@ fn default_camera_output_metadata_is_full_target() {
     assert_eq!(cam.clear_color, [0.0, 0.0, 0.0, 1.0]);
     assert_eq!(cam.viewport, CameraViewport::FULL);
     assert_eq!(cam.culling_mask, u32::MAX);
-    assert_eq!(cam.target_texture, 0);
+    assert_eq!(cam.target_texture, acacia_core::TextureRef::nil());
     assert_eq!(cam.render_type, CameraRenderType::Base);
+}
+
+#[test]
+fn target_texture_accepts_render_targets_and_refuses_asset_and_runtime_kinds() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_core::{AssetId, TextureKind, TextureRef};
+    use acacia_render::TargetTextureError;
+
+    let render = texture_ref_from_parts(TextureRefParts::Render(7));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+    let image_asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(9));
+
+    let mut cam = Camera3D::default().with_target_texture(render).unwrap();
+    assert_eq!(cam.target_texture(), render);
+    cam.set_target_texture(render_asset).unwrap();
+    assert_eq!(cam.target_texture(), render_asset);
+    cam.set_target_texture(TextureRef::nil()).unwrap();
+    assert_eq!(cam.target_texture(), TextureRef::nil());
+
+    assert_eq!(
+        cam.set_target_texture(image_asset),
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Asset))
+    );
+    assert_eq!(
+        cam.set_target_texture(runtime),
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Runtime))
+    );
+    assert_eq!(cam.target_texture(), TextureRef::nil());
 }
 
 #[test]

@@ -9,6 +9,7 @@ publish = false
 acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false }
+acacia-render = { path = "../acacia-render", default-features = false }
 acacia-rhi = { path = "../acacia-rhi" }
 acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
 thiserror.workspace = true

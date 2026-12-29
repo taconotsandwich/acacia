@@ -117,13 +117,35 @@ public static class Graphics
     }
 
     /// <summary>
-    /// Blit a source RuntimeTexture into a destination RenderTexture.
+    /// Blit a source texture into a destination <see cref="RenderTexture"/> on the GPU.
+    /// Runs immediately so subsequent dispatches and readbacks observe the new pixels.
     /// </summary>
-    public static void Blit(RuntimeTexture source, RenderTexture dest)
+    /// <remarks>
+    /// The source texture's format governs how its texels are sampled and the destination's
+    /// format governs how they are written, matching a render-graph blit. Blitting a linear
+    /// <see cref="TextureFormat.Rgba8Unorm"/> source into an sRGB render texture therefore
+    /// encodes the linear samples as sRGB and produces brighter pixels than a raw byte copy.
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="dest"/> is <c>null</c>.</exception>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="source"/> is <see cref="TextureRef.Empty"/> or names <paramref name="dest"/>.
+    /// </exception>
+    public static void Blit(TextureRef source, RenderTexture dest)
     {
-        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(dest);
-        ThrowIfFailed(NativeMethods.acacia_graphics_blit(source.Handle, dest.Handle), "Graphics.Blit failed");
+        if (source.IsEmpty)
+            throw new ArgumentException("Blit source texture reference cannot be empty.", nameof(source));
+        FfiTextureRef rawSource = source.ToFfi();
+        ulong destHandle = dest.Handle;
+        if (source.Kind == TextureKind.Render && rawSource.Handle == destHandle)
+            throw new ArgumentException(
+                "Blit source and destination cannot be the same RenderTexture.",
+                nameof(source)
+            );
+        unsafe
+        {
+            ThrowIfFailed(NativeMethods.acacia_graphics_blit((nint)(&rawSource), destHandle), "Graphics.Blit failed");
+        }
     }
 
     private static void ThrowIfFailed(StatusCode status, string context)

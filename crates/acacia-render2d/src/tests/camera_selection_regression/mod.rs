@@ -145,7 +145,7 @@ fn equal_priority_cameras_keep_render2d_consumers_in_sync_across_archetypes() {
     let screen = *world.resource::<ScreenSize>();
     let ppu = *world.resource::<PixelsPerUnit>();
     let camera = active_render_camera_2d(&world).expect("an active camera");
-    let (view, _) = sprite_view_data(&camera, &screen, &ppu);
+    let (view, _) = sprite_view_data(&camera, &screen, &ppu, None);
     assert_eq!(view.entity, Some(lower));
 
     let sprite = world.spawn();

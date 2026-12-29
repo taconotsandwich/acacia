@@ -97,6 +97,14 @@ fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
             entity,
             "entity has no Camera2D (set requires existing component)",
         )?;
+        let target = validated.into_camera().target_texture();
+        if let Err(err) = acacia_render::render_texture_asset::check_camera_target_texture_in_world(world, target) {
+            set_last_error(&err.to_string());
+            return Err(match err {
+                acacia_render::TargetTextureError::UnsupportedFormat => StatusCode::Unsupported,
+                _ => StatusCode::InvalidArgument,
+            });
+        }
         if deferred {
             overlay_record_camera_2d(entity, pending_from_ffi(camera));
             push_domain_command(SetCamera2D {

@@ -87,35 +87,36 @@ public class LayoutTests
     [Fact]
     public void Camera2D_Layout_Matches_Rust()
     {
-        Assert.Equal(104, Marshal.SizeOf<FfiCamera2D>());
-        Assert.Equal(48, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneAnchor)).ToInt32());
-        Assert.Equal(60, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneLayers)).ToInt32());
-        Assert.Equal(69, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.RendererId)).ToInt32());
-        Assert.Equal(85, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ScalingMode)).ToInt32());
-        Assert.Equal(86, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.FramingMode)).ToInt32());
-        Assert.Equal(87, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.PixelSnapMode)).ToInt32());
-        Assert.Equal(88, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceWidth)).ToInt32());
-        Assert.Equal(92, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceHeight)).ToInt32());
-        Assert.Equal(96, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.UpscaleFilter)).ToInt32());
-        Assert.Equal(97, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.SmoothCamera)).ToInt32());
+        Assert.Equal(128, Marshal.SizeOf<FfiCamera2D>());
+        Assert.Equal(40, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.TargetTexture)).ToInt32());
+        Assert.Equal(72, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneAnchor)).ToInt32());
+        Assert.Equal(84, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ZoneLayers)).ToInt32());
+        Assert.Equal(93, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.RendererId)).ToInt32());
+        Assert.Equal(109, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ScalingMode)).ToInt32());
+        Assert.Equal(110, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.FramingMode)).ToInt32());
+        Assert.Equal(111, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.PixelSnapMode)).ToInt32());
+        Assert.Equal(112, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceWidth)).ToInt32());
+        Assert.Equal(116, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.ReferenceHeight)).ToInt32());
+        Assert.Equal(120, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.UpscaleFilter)).ToInt32());
+        Assert.Equal(121, Marshal.OffsetOf<FfiCamera2D>(nameof(FfiCamera2D.SmoothCamera)).ToInt32());
     }
 
     [Fact]
     public void Camera3D_Layout_Matches_Rust()
     {
-        Assert.Equal(168, Marshal.SizeOf<FfiCamera3D>());
+        Assert.Equal(192, Marshal.SizeOf<FfiCamera3D>());
         Assert.Equal(60, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMinEv100)).ToInt32());
         Assert.Equal(80, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureHighPercent)).ToInt32());
         Assert.Equal(84, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.LensSensorHeight)).ToInt32());
         Assert.Equal(112, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.TargetTexture)).ToInt32());
-        Assert.Equal(120, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneAnchor)).ToInt32());
-        Assert.Equal(132, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.LensBladeCount)).ToInt32());
-        Assert.Equal(136, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneLayers)).ToInt32());
-        Assert.Equal(143, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMode)).ToInt32());
-        Assert.Equal(144, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.EnvironmentEffects)).ToInt32());
-        Assert.Equal(145, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.HasExposureMode)).ToInt32());
-        Assert.Equal(146, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMetering)).ToInt32());
-        Assert.Equal(147, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
+        Assert.Equal(144, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneAnchor)).ToInt32());
+        Assert.Equal(156, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.LensBladeCount)).ToInt32());
+        Assert.Equal(160, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ZoneLayers)).ToInt32());
+        Assert.Equal(167, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMode)).ToInt32());
+        Assert.Equal(168, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.EnvironmentEffects)).ToInt32());
+        Assert.Equal(169, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.HasExposureMode)).ToInt32());
+        Assert.Equal(170, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.ExposureMetering)).ToInt32());
+        Assert.Equal(171, Marshal.OffsetOf<FfiCamera3D>(nameof(FfiCamera3D.RendererId)).ToInt32());
     }
 
     [Fact]

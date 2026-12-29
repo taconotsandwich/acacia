@@ -28,6 +28,7 @@ mod frame_views;
 pub mod gpu_profiler;
 pub(crate) mod graph;
 mod graphics;
+mod graphics_blit;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;
@@ -132,6 +133,7 @@ pub use render_graph::{
     GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
     RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
 };
+pub use render_texture_asset::TargetTextureError;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use script_feature::{

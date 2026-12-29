@@ -496,6 +496,8 @@ mod wiring {
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::Graphics>();
         #[cfg(feature = "acacia-rendering")]
+        resources.register::<acacia_render::engine::GraphicsBlitQueue>();
+        #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::ColorVision>();
         #[cfg(feature = "acacia-post")]
         resources.register::<acacia_post::AntiAliasing>();

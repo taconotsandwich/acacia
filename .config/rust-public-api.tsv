@@ -6642,6 +6642,7 @@ acacia-render	Acacia.Engine	data_enum	ColorVisionError			script
 acacia-render	Acacia.Engine	data_enum	GraphTextureSize			script
 acacia-render	Acacia.Engine	data_enum	GraphicsError			script
 acacia-render	Acacia.Engine	data_enum	RenderGraphError			script
+acacia-render	Acacia.Engine	data_enum	TargetTextureError			script
 acacia-render	Acacia.Engine	enum	CameraClearMode			script
 acacia-render	Acacia.Engine	enum	CameraRenderType			script
 acacia-render	Acacia.Engine	enum	CameraSourceKind			script
@@ -6846,7 +6847,6 @@ acacia-render	Acacia.Engine	method	RenderGraph	create_buffer	self|fallible	scrip
 acacia-render	Acacia.Engine	method	RenderGraph	create_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	frame_output	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	import_buffer	self|fallible	script
-acacia-render	Acacia.Engine	method	RenderGraph	import_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	keep_history	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	publish_scene_color	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	read_history	self|fallible	script
@@ -7001,8 +7001,16 @@ acacia-render	Acacia.Engine	variant	GraphTextureSize	Fixed	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	Matching	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	OutputRelative	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	ViewportRelative	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	BlitAssetNotLoaded	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	GpuUnavailable	unit	script
 acacia-render	Acacia.Engine	variant	GraphicsError	InvalidBrightness	data	script
 acacia-render	Acacia.Engine	variant	GraphicsError	InvalidRenderScale	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	MissingResource	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	NilBlitSource	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	SameBlitTarget	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	StaleBlitDestination	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	StaleBlitSource	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	UnsupportedBlitTexture	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	Eight	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	Four	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	One	unit	script
@@ -7071,6 +7079,8 @@ acacia-render	Acacia.Engine	variant	RenderSortCriteria	None	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Deferred	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	Forward	unit	script
 acacia-render	Acacia.Engine	variant	RenderingPath	ForwardPlus	unit	script
+acacia-render	Acacia.Engine	variant	TargetTextureError	UnsupportedFormat	unit	script
+acacia-render	Acacia.Engine	variant	TargetTextureError	UnsupportedKind	data	script
 acacia-render	Acacia.Engine	variant_field	ColorVisionError::InvalidStrength	strength		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	height		script
 acacia-render	Acacia.Engine	variant_field	GraphTextureSize::Fixed	width		script
@@ -7133,7 +7143,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	set_priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_scaling_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_smooth_camera	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	set_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	set_target_texture	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_upscale_filter	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_anchor	self	script
@@ -7152,7 +7162,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	with_priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_scaling_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_smooth_camera	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	with_target_texture	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	with_target_texture	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_upscale_filter	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_zone_anchor	self	script
@@ -7436,7 +7446,7 @@ acacia-render3d	Acacia.Engine	method	Camera3D	set_priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_projection_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_shutter_time	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	set_target_texture	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	set_target_texture	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_viewport	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_zone_anchor	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	set_zone_layers	self	script
@@ -7455,7 +7465,7 @@ acacia-render3d	Acacia.Engine	method	Camera3D	with_priority	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_projection_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_render_type	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_shutter_time	self	script
-acacia-render3d	Acacia.Engine	method	Camera3D	with_target_texture	self	script
+acacia-render3d	Acacia.Engine	method	Camera3D	with_target_texture	self|fallible	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_viewport	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_anchor	self	script
 acacia-render3d	Acacia.Engine	method	Camera3D	with_zone_layers	self	script
@@ -7656,6 +7666,8 @@ acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	height		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	width		script
+acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	blit	trait|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RenderGraphScriptExt	import_texture	trait|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_hdr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_ldr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	format	self	script
@@ -7679,6 +7691,8 @@ acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	width	self	script
 acacia-rendering-script	Acacia.Engine	struct	RenderTexture			script
 acacia-rendering-script	Acacia.Engine	struct	RenderTextureDescriptor		pub_fields=width,height,format	script
 acacia-rendering-script	Acacia.Engine	struct	RuntimeTexture			script
+acacia-rendering-script	Acacia.Engine	trait	GraphicsScriptExt			script
+acacia-rendering-script	Acacia.Engine	trait	RenderGraphScriptExt			script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	InvalidSampleCount	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	MissingResource	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	SideOverLimit	data	script

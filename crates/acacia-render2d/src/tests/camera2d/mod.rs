@@ -284,5 +284,34 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
     }
 }
 
+#[test]
+fn target_texture_accepts_render_targets_and_refuses_asset_and_runtime_kinds() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_core::{AssetId, TextureKind, TextureRef};
+    use acacia_render::TargetTextureError;
+
+    let render = texture_ref_from_parts(TextureRefParts::Render(7));
+    let render_asset = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+    let image_asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(9));
+
+    let mut cam = Camera2D::default().with_target_texture(render).unwrap();
+    assert_eq!(cam.target_texture(), render);
+    cam.set_target_texture(render_asset).unwrap();
+    assert_eq!(cam.target_texture(), render_asset);
+    cam.set_target_texture(TextureRef::nil()).unwrap();
+    assert_eq!(cam.target_texture(), TextureRef::nil());
+
+    assert_eq!(
+        cam.set_target_texture(image_asset),
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Asset))
+    );
+    assert_eq!(
+        cam.set_target_texture(runtime),
+        Err(TargetTextureError::UnsupportedKind(TextureKind::Runtime))
+    );
+    assert_eq!(cam.target_texture(), TextureRef::nil());
+}
+
 #[path = "viewport.rs"]
 mod viewport;

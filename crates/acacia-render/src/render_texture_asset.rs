@@ -1,10 +1,11 @@
-use std::{collections::HashMap, marker::PhantomData, sync::Arc};
+use std::{collections::HashMap, sync::Arc};
 
 use acacia_app::App;
 use acacia_binary::{Table, Value};
-use acacia_core::{Asset, AssetId, AssetRef, TextureKind};
-use acacia_ecs::{Active, Component, ComponentClone, Entity, IncludeInactive, Phase, Resource, World};
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
+use acacia_core::engine::{TextureRefParts, texture_ref_parts};
+use acacia_core::{Asset, AssetId, AssetRef, TextureKind, TextureRef};
+use acacia_ecs::{Active, Component, Entity, IncludeInactive, Phase, Resource, World};
+use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, TextureFormat};
 use acacia_loader::{
     AssetError, AssetServer, Handle,
     loader::{AssetLoader, LoadContext},
@@ -12,6 +13,79 @@ use acacia_loader::{
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentDescriptor, NodeError};
 
 use crate::CameraViewportProviders;
+
+/// System set in `LateUpdate` and `PreRender` that resolves newly assigned
+/// `RenderTextureAsset` camera targets before culling, UI layout, and drawing.
+pub const PREPARE_CAMERA_TARGETS_SET: &str = "PrepareCameraTargets";
+
+/// Why setting a camera's target texture failed.
+#[non_exhaustive]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum TargetTextureError {
+    #[error("a camera target texture must be a render texture or render texture asset, not {0:?}")]
+    UnsupportedKind(TextureKind),
+    #[error("R32Float render textures cannot be used as a camera color target")]
+    UnsupportedFormat,
+}
+
+/// The resolved drawing target of a camera's [`TextureRef`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CameraTargetTexture {
+    /// Draw into the frame's output (window, game view or capture target).
+    Frame,
+    /// Draw into the registry render texture with these handle bits.
+    RenderTexture(u64),
+    /// The camera names a render texture asset whose target is not ready yet,
+    /// or an unsupported target; the camera draws nothing and must never fall
+    /// back to the frame target.
+    NotReady,
+}
+
+impl CameraTargetTexture {
+    /// Whether the camera is ready to draw (either to the frame or to a render
+    /// texture).
+    pub const fn is_ready(self) -> bool {
+        !matches!(self, Self::NotReady)
+    }
+
+    /// The registry handle bits when this camera draws into a render texture,
+    /// or `None` for the frame target or an unready target.
+    pub const fn handle_bits(self) -> Option<u64> {
+        match self {
+            Self::RenderTexture(bits) => Some(bits),
+            Self::Frame | Self::NotReady => None,
+        }
+    }
+}
+
+/// Validate that `texture` is an accepted camera target kind: empty (the frame
+/// target), a render texture, or a render texture asset.
+pub fn check_camera_target_texture(texture: TextureRef) -> Result<TextureRef, TargetTextureError> {
+    match texture_ref_parts(texture) {
+        TextureRefParts::Nil | TextureRefParts::RenderAsset(_) | TextureRefParts::Render(_) => Ok(texture),
+        TextureRefParts::Asset(_) => Err(TargetTextureError::UnsupportedKind(TextureKind::Asset)),
+        TextureRefParts::Runtime(_) => Err(TargetTextureError::UnsupportedKind(TextureKind::Runtime)),
+    }
+}
+
+/// Validate `texture` as a camera target kind and, when `world` holds
+/// `RenderTextureRegistry` and the texture's format is known, refuse
+/// [`TextureFormat::R32Float`].
+pub fn check_camera_target_texture_in_world(
+    world: &World,
+    texture: TextureRef,
+) -> Result<TextureRef, TargetTextureError> {
+    check_camera_target_texture(texture)?;
+    if let TextureRefParts::Render(bits) = texture_ref_parts(texture)
+        && let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(bits)
+        && let Some(registry) = world.get_resource::<RenderTextureRegistry>()
+        && let Some(entry) = registry.get(handle)
+        && entry.format == TextureFormat::R32Float
+    {
+        return Err(TargetTextureError::UnsupportedFormat);
+    }
+    Ok(texture)
+}
 
 /// An authored render texture: the size and color format of the one
 /// registry render texture a camera draws into for this asset id. Scripts
@@ -61,7 +135,7 @@ impl AssetLoader for RenderTextureAssetLoader {
 pub struct RenderTextureAssetField;
 
 impl DescriptorFieldGroup for RenderTextureAssetField {
-    type Value = u64;
+    type Value = TextureRef;
 
     fn group_fields(field: &str, _display: &str) -> Vec<acacia_api_desc::FieldDescriptor> {
         vec![acacia_api_desc::field_descriptor!(
@@ -71,13 +145,17 @@ impl DescriptorFieldGroup for RenderTextureAssetField {
         )]
     }
 
-    fn encode_group(_: &u64, field: &str, table: &mut Table) {
-        table.insert(field.to_string(), Value::String(String::new()));
+    fn encode_group(value: &TextureRef, field: &str, table: &mut Table) {
+        let encoded = match texture_ref_parts(*value) {
+            TextureRefParts::RenderAsset(id) => AssetRef::<RenderTextureAsset>::new(id).encode_field(),
+            _ => Value::String(String::new()),
+        };
+        table.insert(field.to_string(), encoded);
     }
 
-    fn decode_group(component: &str, field: &str, table: &Table) -> Result<u64, NodeError> {
-        asset_reference(component, field, table)?;
-        Ok(0)
+    fn decode_group(component: &str, field: &str, table: &Table) -> Result<TextureRef, NodeError> {
+        let reference = asset_reference(component, field, table)?;
+        Ok(TextureRef::from(reference))
     }
 }
 
@@ -89,81 +167,21 @@ fn asset_reference(component: &str, field: &str, table: &Table) -> Result<AssetR
 }
 
 pub trait RenderTextureCamera: Component {
-    fn target_texture(&self) -> u64;
-    fn set_target_texture(&mut self, handle: u64);
+    fn target_texture(&self) -> TextureRef;
 }
 
-pub fn render_texture_ready<C: RenderTextureCamera>(world: &World, entity: Entity) -> bool {
-    world
-        .get_component::<TargetBinding<C>>(entity)
-        .is_none_or(|binding| binding.reference.is_nil() || binding.last_handle != 0)
-}
-
-struct TargetBinding<C: Component> {
-    reference: AssetRef<RenderTextureAsset>,
-    last_handle: u64,
-    camera: PhantomData<fn() -> C>,
-}
-
-/// A copied camera keeps its target texture, so its binding is copied with
-/// it.
-impl<C: Component> Clone for TargetBinding<C> {
-    fn clone(&self) -> Self {
-        Self {
-            reference: self.reference,
-            last_handle: self.last_handle,
-            camera: PhantomData,
-        }
-    }
-}
-
-impl<C: Component> Component for TargetBinding<C> {
-    const CLONE: ComponentClone<Self> = ComponentClone::copy();
-
-    fn name() -> &'static str {
-        core::any::type_name::<Self>()
-    }
-}
-
+/// Start loading or resolving a deserialized camera's `RenderTextureAsset`
+/// target immediately so live editor edits see the registry target without
+/// waiting for a frame tick.
 pub fn with_render_texture_asset<C: RenderTextureCamera>(
     mut registration: NodeComponentDescriptor,
-    field: &'static str,
 ) -> NodeComponentDescriptor {
     let deserialize = registration.deserialize_fn;
-    let component = registration.name;
     registration.deserialize_fn = Arc::new(move |world, entity, value| {
-        let table = acacia_node::node_component::expect_table(value, component)?;
-        let reference = asset_reference(component, field, table)?;
         deserialize(world, entity, value)?;
-        world.register_component::<TargetBinding<C>>(TargetBinding::<C>::name());
-        world.add_component(
-            entity,
-            TargetBinding::<C> {
-                reference,
-                last_handle: 0,
-                camera: PhantomData,
-            },
-        );
         prepare_target::<C>(world, entity);
         Ok(())
     });
-    #[cfg(any(feature = "authoring", test))]
-    if let Some(serialize) = registration.serialize_fn {
-        registration.serialize_fn = Some(Arc::new(move |world, entity| {
-            let Some(mut value) = serialize(world, entity)? else {
-                return Ok(None);
-            };
-            if let (Some(binding), Some(camera), Some(table)) = (
-                world.get_component::<TargetBinding<C>>(entity),
-                world.get_component::<C>(entity),
-                value.as_table_mut(),
-            ) && camera.target_texture() == binding.last_handle
-            {
-                table.insert(field.to_string(), binding.reference.encode_field());
-            }
-            Ok(Some(value))
-        }));
-    }
     registration
 }
 
@@ -172,9 +190,64 @@ struct AssetTarget {
     target: Option<acacia_rhi::Handle<RenderTextureEntry>>,
 }
 
+/// Resolved registry render textures backing loaded [`RenderTextureAsset`]s.
 #[derive(Default)]
-struct AssetTargets(HashMap<AssetId, AssetTarget>);
+pub struct AssetTargets(HashMap<AssetId, AssetTarget>);
 impl Resource for AssetTargets {}
+
+impl AssetTargets {
+    pub(crate) fn handle_of(&self, id: AssetId) -> Option<acacia_rhi::Handle<RenderTextureEntry>> {
+        self.0.get(&id).and_then(|entry| entry.target)
+    }
+}
+
+/// Resolve a camera's `target` reference against the world's [`AssetTargets`]
+/// and [`RenderTextureRegistry`].
+pub fn resolve_camera_target(world: &World, target: TextureRef) -> CameraTargetTexture {
+    resolve_camera_target_from(
+        target,
+        world.get_resource::<AssetTargets>().as_deref(),
+        world.get_resource::<RenderTextureRegistry>().as_deref(),
+    )
+}
+
+/// Resolve a camera's `target` reference when the caller borrows
+/// [`AssetTargets`] and [`RenderTextureRegistry`] directly as system
+/// parameters rather than `&World`.
+pub fn resolve_camera_target_from(
+    target: TextureRef,
+    assets: Option<&AssetTargets>,
+    registry: Option<&RenderTextureRegistry>,
+) -> CameraTargetTexture {
+    match texture_ref_parts(target) {
+        TextureRefParts::Nil => CameraTargetTexture::Frame,
+        TextureRefParts::Render(bits) => {
+            if bits == 0 {
+                return CameraTargetTexture::NotReady;
+            }
+            if let Some(registry) = registry
+                && let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(bits)
+                && let Some(entry) = registry.get(handle)
+                && entry.format == TextureFormat::R32Float
+            {
+                return CameraTargetTexture::NotReady;
+            }
+            CameraTargetTexture::RenderTexture(bits)
+        }
+        TextureRefParts::RenderAsset(id) => {
+            let Some(handle) = assets.and_then(|assets| assets.handle_of(id)) else {
+                return CameraTargetTexture::NotReady;
+            };
+            if let Some(registry) = registry
+                && registry.get(handle).is_none()
+            {
+                return CameraTargetTexture::NotReady;
+            }
+            CameraTargetTexture::RenderTexture(handle.value())
+        }
+        TextureRefParts::Asset(_) | TextureRefParts::Runtime(_) => CameraTargetTexture::NotReady,
+    }
+}
 
 pub fn register_render_texture_assets<C: RenderTextureCamera>(app: &mut App) {
     if app.world.get_resource::<AssetServer>().is_none() {
@@ -197,59 +270,75 @@ pub fn register_render_texture_assets<C: RenderTextureCamera>(app: &mut App) {
         .register_target_texture_provider(target_textures_into::<C>);
     app.schedule
         .add_exclusive_system(Phase::EarlyUpdate, prepare_targets::<C>);
+    app.schedule
+        .add_exclusive_system_to_set(Phase::LateUpdate, PREPARE_CAMERA_TARGETS_SET, prepare_targets::<C>);
+    app.schedule
+        .add_exclusive_system_to_set(Phase::PreRender, PREPARE_CAMERA_TARGETS_SET, prepare_targets::<C>);
 }
 
-/// Every active camera of type `C` that draws into a render texture.
+/// Every active camera of type `C` that draws into a ready render texture.
 fn target_textures_into<C: RenderTextureCamera>(world: &World, targets: &mut HashMap<Entity, u64>) {
     world.query_each::<(Entity, &C), Active, ()>(|(entity, camera)| {
-        let target = camera.target_texture();
-        if target != 0 {
-            targets.insert(entity, target);
+        if let CameraTargetTexture::RenderTexture(bits) = resolve_camera_target(world, camera.target_texture()) {
+            targets.insert(entity, bits);
         }
     });
 }
 
+fn is_target_live(id: AssetId, assets: Option<&AssetTargets>, registry: Option<&RenderTextureRegistry>) -> bool {
+    let Some(handle) = assets.and_then(|assets| assets.handle_of(id)) else {
+        return false;
+    };
+    registry.is_some_and(|registry| registry.get(handle).is_some())
+}
+
 fn prepare_targets<C: RenderTextureCamera>(world: &mut World) {
-    let mut entities = Vec::new();
-    world.query_each::<(Entity, &C, &TargetBinding<C>), IncludeInactive, ()>(|(_, (entity, _, _))| {
-        entities.push(entity)
-    });
-    for entity in entities {
-        prepare_target::<C>(world, entity);
+    let mut pending = Vec::new();
+    {
+        let assets = world.get_resource::<AssetTargets>();
+        let registry = world.get_resource::<RenderTextureRegistry>();
+        world.query_each::<(Entity, &C), IncludeInactive, ()>(|(_, (_, camera))| {
+            if let TextureRefParts::RenderAsset(id) = texture_ref_parts(camera.target_texture())
+                && !is_target_live(id, assets.as_deref(), registry.as_deref())
+            {
+                pending.push(id);
+            }
+        });
+    }
+    if pending.is_empty() {
+        return;
+    }
+    pending.sort_unstable_by_key(|id| id.value());
+    pending.dedup();
+    for id in pending {
+        resolve_target(world, id);
     }
 }
 
 fn prepare_target<C: RenderTextureCamera>(world: &mut World, entity: Entity) {
-    let Some((reference, last_handle, current)) = world.get_component::<TargetBinding<C>>(entity).and_then(|binding| {
-        world
-            .get_component::<C>(entity)
-            .map(|camera| (binding.reference, binding.last_handle, camera.target_texture()))
-    }) else {
+    let Some(target) = world.get_component::<C>(entity).map(|camera| camera.target_texture()) else {
         return;
     };
-    if reference.is_nil() {
-        return;
-    }
-    if current != last_handle {
-        if let Some(mut binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
-            binding.reference = AssetRef::nil();
-        }
-        return;
-    }
-    let Some(handle) = resolve_target(world, reference.id()) else {
-        return;
-    };
-    if let Some(mut camera) = world.get_component_mut::<C>(entity) {
-        camera.set_target_texture(handle);
-    }
-    if let Some(mut binding) = world.get_component_mut::<TargetBinding<C>>(entity) {
-        binding.last_handle = handle;
+    if let TextureRefParts::RenderAsset(id) = texture_ref_parts(target) {
+        resolve_target(world, id);
     }
 }
 
 /// The handle bits of the registry render texture the render texture asset
 /// `id` draws into, created on first use and kept in `AssetTargets`.
 pub(crate) fn resolve_target(world: &mut World, id: AssetId) -> Option<u64> {
+    if let Some(assets) = world.get_resource::<AssetTargets>()
+        && let Some(entry) = assets.0.get(&id)
+    {
+        if let Some(target) = entry.target
+            && world
+                .get_resource::<RenderTextureRegistry>()
+                .is_some_and(|registry| registry.get(target).is_some())
+        {
+            return Some(target.value());
+        }
+        entry.asset.get()?;
+    }
     let asset = world.get_resource::<AssetServer>()?.load::<RenderTextureAsset>(id);
     let mut targets = world.remove_resource::<AssetTargets>().unwrap_or_default();
     let entry = targets.0.entry(id).or_insert(AssetTarget { asset, target: None });

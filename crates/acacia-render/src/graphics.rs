@@ -19,7 +19,7 @@ pub enum MsaaSampleCount {
     Eight = 8,
 }
 
-/// A graphics option a [`Graphics`] setter refuses.
+/// A graphics option or operation error returned by [`Graphics`] calls.
 #[derive(Debug, Clone, Copy, PartialEq, thiserror::Error)]
 #[non_exhaustive]
 pub enum GraphicsError {
@@ -27,6 +27,22 @@ pub enum GraphicsError {
     InvalidRenderScale { render_scale: f32 },
     #[error("brightness must be finite and greater than zero, found {brightness}")]
     InvalidBrightness { brightness: f32 },
+    #[error("blit source texture reference is nil")]
+    NilBlitSource,
+    #[error("blit source and destination must not name the same render texture")]
+    SameBlitTarget,
+    #[error("blit source texture handle is not live")]
+    StaleBlitSource,
+    #[error("blit destination render texture handle is not live")]
+    StaleBlitDestination,
+    #[error("blit source texture asset is not loaded")]
+    BlitAssetNotLoaded,
+    #[error("blit source or destination texture format or sample count is not supported")]
+    UnsupportedBlitTexture,
+    #[error("graphics blit requires {0}")]
+    MissingResource(&'static str),
+    #[error("graphics blit draw could not run on the GPU device")]
+    GpuUnavailable,
 }
 
 /// The graphics options the cameras of the frame draw with. A render

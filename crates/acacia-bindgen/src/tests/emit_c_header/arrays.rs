@@ -54,9 +54,9 @@ _Static_assert(offsetof(acacia_ffi_text_renderer, font_size) == 16, "font size o
 _Static_assert(offsetof(acacia_ffi_text_renderer, color) == 20, "color offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, pixels_per_unit) == 44, "text scale offset");
 _Static_assert(offsetof(acacia_ffi_text_renderer, raster_mode) == 52, "raster mode offset");
-_Static_assert(sizeof(acacia_camera2_d) == 104, "Camera2D ABI size");
-_Static_assert(offsetof(acacia_camera2_d, upscale_filter) == 96, "Camera2D upscale_filter offset");
-_Static_assert(offsetof(acacia_camera2_d, smooth_camera) == 97, "Camera2D smooth_camera offset");
+_Static_assert(sizeof(acacia_camera2_d) == 128, "Camera2D ABI size");
+_Static_assert(offsetof(acacia_camera2_d, upscale_filter) == 120, "Camera2D upscale_filter offset");
+_Static_assert(offsetof(acacia_camera2_d, smooth_camera) == 121, "Camera2D smooth_camera offset");
 acacia_handle_state read_handle_state(uint64_t handle) {
     return acacia_asset_handle_state(handle);
 }

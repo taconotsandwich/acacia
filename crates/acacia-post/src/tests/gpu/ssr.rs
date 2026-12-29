@@ -252,7 +252,7 @@ fn ssr_world_with_camera(shaders: Arc<ShaderLibrary>) -> (World, acacia_core::En
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     let (camera, pose) = ssr_camera();
     let entity = world.spawn();
-    let view = current_render_view_from_camera_3d(entity, &camera, &pose);
+    let view = current_render_view_from_camera_3d(entity, &camera, &pose, None);
     world.add_component(entity, camera);
     world.add_component(entity, pose);
     world.insert_resource(view);

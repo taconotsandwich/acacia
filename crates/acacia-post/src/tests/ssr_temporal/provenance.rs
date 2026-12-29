@@ -14,7 +14,7 @@ fn fixture() -> (World, acacia_core::Entity, CurrentRenderView) {
         .with_local_position(Vec3::new(1_000_000.0, -4.0, 9.0))
         .with_local_rotation(Quat::from_rotation_y(0.37))
         .to_world();
-    let mut actual = current_render_view_from_camera_3d(entity, &camera, &pose);
+    let mut actual = current_render_view_from_camera_3d(entity, &camera, &pose, None);
     actual.entity = None;
     actual.jitter = Vec2::new(0.0013, -0.0021);
     actual.view_projection = actual.jitter_projection(actual.unjittered_view_projection);

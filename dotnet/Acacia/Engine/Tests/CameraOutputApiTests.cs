@@ -1,12 +1,16 @@
 using System.Numerics;
+using Acacia.Editor.Testing;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Rendering;
 using Acacia.Engine.Rendering2D;
 using Acacia.Engine.Rendering3D;
+using Acacia.Engine.Serialization;
+using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public class CameraOutputApiTests
 {
     private static Entity FakeEntity(ulong bits) => new Entity(bits);
@@ -93,6 +97,8 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.UpscaleFilter = (PixelUpscaleFilter)99);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(0, 180));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(320, -1));
+        Assert.Throws<ArgumentException>(() => camera.TargetTexture = AssetRef<TextureAsset>.From(AssetId.New()));
+        Assert.Throws<ArgumentException>(() => camera.TargetTexture = RuntimeTexture.WrapBorrowed(1));
     }
 
     [Fact]
@@ -144,6 +150,8 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             camera.Lens = CameraLens.Default with { BladeRotation = float.PositiveInfinity }
         );
+        Assert.Throws<ArgumentException>(() => camera.TargetTexture = AssetRef<TextureAsset>.From(AssetId.New()));
+        Assert.Throws<ArgumentException>(() => camera.TargetTexture = RuntimeTexture.WrapBorrowed(1));
     }
 
     [Fact]
@@ -169,5 +177,87 @@ public class CameraOutputApiTests
         Assert.Equal(0.3f, data.LensNearClip);
         Assert.Equal(750.0f, data.LensFarClip);
         Assert.Equal(9u, data.LensBladeCount);
+    }
+
+    [Fact]
+    public void CameraTargetTexture_RoundTripsSupportedKindsAndRefusesUnsupportedOnes()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "camera target texture",
+                "acacia_script_harness_install",
+                "acacia_script_harness_uninstall",
+                "acacia_script_harness_destroy",
+                "acacia_script_harness_add_component",
+                "acacia_node_create_with_dimension",
+                "acacia_camera2d_get",
+                "acacia_camera2d_set",
+                "acacia_camera3d_get",
+                "acacia_camera3d_set",
+                "acacia_render_texture_create",
+                "acacia_render_texture_destroy"
+            )
+        )
+            return;
+
+        using var harness = new ScriptHarness();
+        Node node2d = World.CreateNode(NodeDimension.D2);
+        Node node3d = World.CreateNode(NodeDimension.D3);
+        Camera2D camera2d = harness.AddComponent<Camera2D>(node2d);
+        Camera3D camera3d = harness.AddComponent<Camera3D>(node3d);
+
+        using var colorRt = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
+        using var floatRt = new RenderTexture(4, 4, TextureFormat.R32Float);
+        var runtimeTex = RuntimeTexture.WrapBorrowed(1);
+        AssetRef<RenderTextureAsset> rtAsset = AssetRef<RenderTextureAsset>.From(AssetId.New());
+        AssetRef<TextureAsset> texAsset = AssetRef<TextureAsset>.From(AssetId.New());
+
+        VerifyCameraTargets(
+            () => camera2d.TargetTexture,
+            value => camera2d.TargetTexture = value,
+            colorRt,
+            floatRt,
+            runtimeTex,
+            rtAsset,
+            texAsset
+        );
+        VerifyCameraTargets(
+            () => camera3d.TargetTexture,
+            value => camera3d.TargetTexture = value,
+            colorRt,
+            floatRt,
+            runtimeTex,
+            rtAsset,
+            texAsset
+        );
+    }
+
+    private static void VerifyCameraTargets(
+        Func<TextureRef> getTarget,
+        Action<TextureRef> setTarget,
+        RenderTexture colorRt,
+        RenderTexture floatRt,
+        RuntimeTexture runtimeTex,
+        AssetRef<RenderTextureAsset> rtAsset,
+        AssetRef<TextureAsset> texAsset
+    )
+    {
+        Assert.Equal(TextureRef.Empty, getTarget());
+
+        TextureRef renderRef = colorRt;
+        setTarget(renderRef);
+        Assert.Equal(renderRef, getTarget());
+
+        Assert.Throws<ArgumentException>(() => setTarget(texAsset));
+        Assert.Throws<ArgumentException>(() => setTarget(runtimeTex));
+        Assert.Throws<InvalidOperationException>(() => setTarget(floatRt));
+        Assert.Equal(renderRef, getTarget());
+
+        TextureRef assetRef = rtAsset;
+        setTarget(assetRef);
+        Assert.Equal(assetRef, getTarget());
+
+        setTarget(TextureRef.Empty);
+        Assert.Equal(TextureRef.Empty, getTarget());
     }
 }

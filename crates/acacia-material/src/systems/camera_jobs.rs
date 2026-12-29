@@ -63,7 +63,11 @@ fn pre_exposure(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) ->
     acacia_render3d::camera_3d_exposure(world, entity, camera).pre_exposure
 }
 
-fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
+fn camera_settings_with_pre_exposure(
+    world: &acacia_ecs::World,
+    camera: &Camera3D,
+    pre_exposure: f32,
+) -> ActiveCameraSettings {
     let [red, green, blue, alpha] = camera.clear_color();
     let clear_color = acacia_core::Color::new(red, green, blue, alpha).to_linear();
     let (color_clear, clear_depth, draws_sky) = match camera.clear_mode() {
@@ -93,13 +97,18 @@ fn camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> Ac
                 .contains(acacia_render::EnvironmentEffects::SKY),
         environment_effects: camera.environment_effects(),
         pre_exposure,
-        target_texture: (camera.target_texture() != 0).then_some(camera.target_texture()),
+        target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
+            .handle_bits(),
         renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
         culling_mask: camera.culling_mask(),
     }
 }
 
-fn overlay_camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f32) -> ActiveCameraSettings {
+fn overlay_camera_settings_with_pre_exposure(
+    world: &acacia_ecs::World,
+    camera: &Camera3D,
+    pre_exposure: f32,
+) -> ActiveCameraSettings {
     let clear_depth = camera.clear_mode() != CameraClearMode::DontClear;
     ActiveCameraSettings {
         viewport: camera.viewport(),
@@ -109,14 +118,15 @@ fn overlay_camera_settings_with_pre_exposure(camera: &Camera3D, pre_exposure: f3
         draws_sky: false,
         environment_effects: camera.environment_effects(),
         pre_exposure,
-        target_texture: (camera.target_texture() != 0).then_some(camera.target_texture()),
+        target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
+            .handle_bits(),
         renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
         culling_mask: camera.culling_mask(),
     }
 }
 
 pub(super) fn camera_settings(world: &acacia_ecs::World, entity: Entity, camera: &Camera3D) -> ActiveCameraSettings {
-    camera_settings_with_pre_exposure(camera, pre_exposure(world, entity, camera))
+    camera_settings_with_pre_exposure(world, camera, pre_exposure(world, entity, camera))
 }
 
 #[allow(dead_code)]
@@ -125,7 +135,7 @@ pub(super) fn overlay_camera_settings(
     entity: Entity,
     camera: &Camera3D,
 ) -> ActiveCameraSettings {
-    overlay_camera_settings_with_pre_exposure(camera, pre_exposure(world, entity, camera))
+    overlay_camera_settings_with_pre_exposure(world, camera, pre_exposure(world, entity, camera))
 }
 
 pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraSettings {
@@ -134,7 +144,7 @@ pub(super) fn active_camera_settings(world: &acacia_ecs::World) -> ActiveCameraS
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, _)| {
         if camera.render_type() == CameraRenderType::Base
             && ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
             && best.as_ref().is_none_or(|(priority, _)| camera.priority() > *priority)
         {
             best = Some((camera.priority(), camera_settings(world, entity, camera)));
@@ -161,7 +171,7 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
     let mut overlay_cameras = Vec::new();
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
         if !ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-            || !acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+            || !acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
         {
             return;
         }
@@ -170,8 +180,8 @@ pub(super) fn camera_render_jobs(world: &acacia_ecs::World) -> Vec<CameraRenderJ
         let pre_exposure =
             acacia_render3d::camera_3d_exposure_for_query(world, entity, camera, zone_query.as_ref()).pre_exposure;
         let settings = match camera.render_type() {
-            CameraRenderType::Base => camera_settings_with_pre_exposure(camera, pre_exposure),
-            CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(camera, pre_exposure),
+            CameraRenderType::Base => camera_settings_with_pre_exposure(world, camera, pre_exposure),
+            CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(world, camera, pre_exposure),
         };
         let job = CameraRenderJob {
             entity,
@@ -280,8 +290,10 @@ impl CameraRenderJob {
         let camera = world.get_component::<Camera3D>(entity)?.clone();
         let transform = *world.get_component::<WorldTransform3D>(entity)?;
         let settings = match camera.render_type() {
-            CameraRenderType::Base => camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
-            CameraRenderType::Overlay => overlay_camera_settings_with_pre_exposure(&camera, output.pre_exposure()),
+            CameraRenderType::Base => camera_settings_with_pre_exposure(world, &camera, output.pre_exposure()),
+            CameraRenderType::Overlay => {
+                overlay_camera_settings_with_pre_exposure(world, &camera, output.pre_exposure())
+            }
         };
         Some(Self {
             entity,

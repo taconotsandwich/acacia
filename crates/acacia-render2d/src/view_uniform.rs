@@ -102,14 +102,16 @@ pub(crate) fn sprite_view_data(
     camera: &RenderCamera2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
+    target_texture: Option<u64>,
 ) -> (CurrentRenderView, ViewUniform) {
-    sprite_view_data_for_output(camera, screen, ppu, false)
+    sprite_view_data_for_output(camera, screen, ppu, target_texture, false)
 }
 
 pub(crate) fn sprite_view_data_for_output(
     camera: &RenderCamera2D,
     screen: &ScreenSize,
     ppu: &PixelsPerUnit,
+    target_texture: Option<u64>,
     capture: bool,
 ) -> (CurrentRenderView, ViewUniform) {
     let proj_data =
@@ -121,7 +123,7 @@ pub(crate) fn sprite_view_data_for_output(
             RenderViewSpace::World2D,
             view_projection,
             Quat::IDENTITY,
-            (camera.camera.target_texture != 0).then_some(camera.camera.target_texture),
+            target_texture,
         ),
         ViewUniform::new(view_projection.to_cols_array_2d()).with_pixel_snap(proj_data.vertex_pixel_snap),
     )
@@ -167,7 +169,9 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
     // Phase 2: build the camera's shared view data.
     let Some((current_view, uniform)) = camera.map(|camera| {
         let size = camera_2d_target_size(world, &camera.camera);
-        sprite_view_data_for_output(camera, &size, &ppu, capture)
+        let target = acacia_render::render_texture_asset::resolve_camera_target(world, camera.camera.target_texture())
+            .handle_bits();
+        sprite_view_data_for_output(camera, &size, &ppu, target, capture)
     }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames

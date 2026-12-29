@@ -181,7 +181,7 @@ doc = "Get the height of a RenderTexture."
 name = "acacia_graphics_blit"
 returns = "StatusCode"
 params = [
-    { name = "src", type = "u64" },
+    { name = "src", type = "*const TextureRef" },
     { name = "dst", type = "u64" },
 ]
-doc = "Blit a source runtime texture to a destination render texture."
+doc = "Blit a source texture reference to a destination render texture on the GPU."
