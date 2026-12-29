@@ -25,7 +25,7 @@ Package: `acacia-core`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `ImporterRegistry` |
-| `typed_data`, `typed`, `source` | `TypedDataImporter`, `TypedDataImporters`, `RESERVED_PACKAGE_TYPE_NAMES`, `UnavailableTypedData`, field references; `bake_typed_acaciadata`, `write_output`, `write_payload`; `AcaciaDataSource` |
+| `typed_data`, `typed`, `source` | `TypedDataImporter`, `TypedDataImporters`, `RESERVED_PACKAGE_TYPE_NAMES`, `UnavailableTypedData`, field references; `bake_typed_acaciadata`, `write_typed_acaciadata`, `write_typed_acaciadata_output`, `write_output`, `write_payload`; `AcaciaDataSource` |
 | `copy_importer` | `CopyImporter` (id `copy`) and the `CopyImporterExtensions` packages contribute |
 | `source_path` | `canonical_source_input` |
 | `worker_request_hooks` | `WorkerRequestHook`, `WorkerRequestHooks`, `WorkerRequestCleanupError`: per-importer execute timeouts and cleanup |

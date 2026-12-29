@@ -15,6 +15,7 @@ use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
 
 mod analyze;
+mod data_assets;
 mod identity;
 mod progress_cancel;
 mod settings;
@@ -204,7 +205,7 @@ impl Project {
 /// The fixture importer built at one version, with the digest the worker is
 /// told to expect.
 pub(super) struct ImporterFixture {
-    _dir: tempfile::TempDir,
+    pub(super) _dir: tempfile::TempDir,
     pub(super) path: PathBuf,
     pub(super) sha256: Sha256Digest,
 }
@@ -246,7 +247,7 @@ impl ImporterFixture {
 
 /// The managed editor build the worker hosts, rebuilt once per test run so it
 /// carries this tree's bootstrap.
-fn managed_editor_dir() -> PathBuf {
+pub(super) fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let workspace = workspace_root();
@@ -312,7 +313,7 @@ fn fixture_project(editor_dir: &Path) -> String {
 
 /// The source generator, built once per test run so the fixture lists its
 /// importer through the generator this tree has.
-fn source_generator_dll() -> PathBuf {
+pub(super) fn source_generator_dll() -> PathBuf {
     static DLL: OnceLock<PathBuf> = OnceLock::new();
     DLL.get_or_init(|| {
         let workspace = workspace_root();
@@ -333,7 +334,7 @@ fn source_generator_dll() -> PathBuf {
     .clone()
 }
 
-fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
+pub(super) fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("the pinned .NET SDK must be available to build the C# fixture");
     let output = sdk

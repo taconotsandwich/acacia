@@ -11,11 +11,11 @@ namespace Acacia.Editor.Assets;
 internal static class AssetImportWorkerBootstrap
 {
     private sealed record LoadedImporter(AssetImporterEntry Entry, JsonElement? SettingsSchema);
+
     private sealed record WorkerAnalyzeRequest(string SourcePath, string AssetPath);
-    private sealed record WorkerAnalysisResult(
-        IReadOnlyList<string> SourceInputs,
-        IReadOnlyList<string> Dependencies
-    );
+
+    private sealed record WorkerAnalysisResult(IReadOnlyList<string> SourceInputs, IReadOnlyList<string> Dependencies);
+
     private sealed record WorkerImportRequest(
         string SourcePath,
         string AssetPath,
@@ -178,13 +178,7 @@ internal static class AssetImportWorkerBootstrap
     /// framed request and returns JSON with its declared source inputs and dependencies.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(Analyze))]
-    public static unsafe int Analyze(
-        int handle,
-        byte* requestPtr,
-        int requestLen,
-        byte** resultPtr,
-        int* resultLen
-    )
+    public static unsafe int Analyze(int handle, byte* requestPtr, int requestLen, byte** resultPtr, int* resultLen)
     {
         lock (Gate)
         {
@@ -225,13 +219,7 @@ internal static class AssetImportWorkerBootstrap
     /// the JSON header and the concatenated output data, main asset first.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(Import))]
-    public static unsafe int Import(
-        int handle,
-        byte* requestPtr,
-        int requestLen,
-        byte** resultPtr,
-        int* resultLen
-    )
+    public static unsafe int Import(int handle, byte* requestPtr, int requestLen, byte** resultPtr, int* resultLen)
     {
         lock (Gate)
         {
@@ -352,10 +340,7 @@ internal static class AssetImportWorkerBootstrap
         payload = span.Slice(sizeof(uint) + (int)headerLen);
     }
 
-    private static AssetImporter CreateConfiguredImporter(
-        LoadedImporter loaded,
-        ReadOnlySpan<byte> settingsAval
-    )
+    private static AssetImporter CreateConfiguredImporter(LoadedImporter loaded, ReadOnlySpan<byte> settingsAval)
     {
         var importer = loaded.Entry.Create();
         if (loaded.SettingsSchema is not { } schema)
@@ -577,9 +562,7 @@ internal static class AssetImportWorkerBootstrap
                 var copied = callback(null, 0, dataPtr, size);
                 if (copied != size)
                 {
-                    throw new InvalidOperationException(
-                        $"The import worker failed to copy dependency '{assetPath}'."
-                    );
+                    throw new InvalidOperationException($"The import worker failed to copy dependency '{assetPath}'.");
                 }
             }
 
@@ -675,7 +658,8 @@ internal static class AssetImportWorkerBootstrap
                 outputs
                     .Select(output => new WorkerImportOutput(
                         output.Name,
-                        output.IsText ? "text" : "bytes",
+                        output.Kind,
+                        output.TypeName,
                         output.Data.Length
                     ))
                     .ToArray()

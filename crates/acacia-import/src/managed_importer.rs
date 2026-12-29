@@ -12,8 +12,8 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
-    ImportOutput, ImportProgressSink, ImportProgressUpdate, ImportResult, Importer, ImporterMetadata,
-    ImporterSettingField, ImporterSettingType, ImporterSettingsSchema, Sha256Digest, hash_bytes,
+    ImportProgressSink, ImportProgressUpdate, ImportResult, Importer, ImporterMetadata, ImporterSettingField,
+    ImporterSettingType, ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -256,18 +256,51 @@ impl Importer for ManagedImporter {
                 None => (ctx.asset_id(), None),
                 Some(name) => (ctx.subasset_id(&name)?, Some(name)),
             };
-            let output_path = ctx.output_path(asset_id);
-            if let Some(parent) = Path::new(&output_path).parent() {
-                std::fs::create_dir_all(parent)?;
-            }
-            std::fs::write(&output_path, data)?;
-            outputs.push(ImportOutput {
-                asset_id,
-                subasset,
-                type_name: output.kind.type_name().to_string(),
-                output_path,
-                dependencies: dependencies.clone(),
-            });
+            let written = match output.kind {
+                ImportOutputKind::Text => acacia_import_core::typed::write_output(
+                    ctx,
+                    asset_id,
+                    subasset,
+                    <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME,
+                    data,
+                    dependencies.clone(),
+                )?,
+                ImportOutputKind::Bytes => acacia_import_core::typed::write_output(
+                    ctx,
+                    asset_id,
+                    subasset,
+                    <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME,
+                    data,
+                    dependencies.clone(),
+                )?,
+                ImportOutputKind::Data => {
+                    let type_name = output
+                        .type_name
+                        .ok_or_else(|| failed("data output is missing its type name".to_string()))?;
+                    let value = acacia_binary::binary_value::decode(data)
+                        .map_err(|error| failed(format!("data output `{type_name}` is not valid AVAL: {error}")))?;
+                    let valid_header = match &value {
+                        acacia_binary::Value::Table(table) => {
+                            table.get("type").and_then(acacia_binary::Value::as_str) == Some(type_name.as_str())
+                        }
+                        _ => false,
+                    };
+                    if !valid_header {
+                        return Err(failed(format!(
+                            "data output `{type_name}` root table must declare matching `type` header"
+                        )));
+                    }
+                    acacia_import_core::typed::write_typed_acaciadata_output(
+                        ctx,
+                        asset_id,
+                        subasset,
+                        type_name,
+                        value,
+                        dependencies.clone(),
+                    )?
+                }
+            };
+            outputs.push(written);
         }
         Ok(ImportResult { outputs })
     }
@@ -850,10 +883,12 @@ struct ImportOutputsHeader {
 }
 
 #[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct ImportOutputHeader {
     name: Option<String>,
     kind: ImportOutputKind,
+    #[serde(default)]
+    type_name: Option<String>,
     length: usize,
 }
 
@@ -862,15 +897,7 @@ struct ImportOutputHeader {
 enum ImportOutputKind {
     Text,
     Bytes,
-}
-
-impl ImportOutputKind {
-    fn type_name(self) -> &'static str {
-        match self {
-            Self::Text => <acacia_loader::Text as acacia_core::Asset>::TYPE_NAME,
-            Self::Bytes => <acacia_loader::Bytes as acacia_core::Asset>::TYPE_NAME,
-        }
-    }
+    Data,
 }
 
 /// Splits the bootstrap's import result: a little-endian header length, the

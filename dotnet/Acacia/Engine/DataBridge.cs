@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.Loader;
 using System.Text;
@@ -17,6 +18,7 @@ public static class DataBridge
     private static readonly Dictionary<AssetId, DataAssetSource> Sources = new();
     private static readonly Dictionary<ulong, DataTypeRegistration> TypesById = new();
     private static readonly Dictionary<string, DataTypeRegistration> TypesByName = new(StringComparer.Ordinal);
+    private static readonly Dictionary<Type, string> NamesByType = new();
 
     public static void RegisterEngineDataTypes() => DataRegistration.RegisterAll();
 
@@ -55,7 +57,12 @@ public static class DataBridge
         );
         TypesById[typeId] = registration;
         TypesByName[typeName] = registration;
+        NamesByType[dataType] = typeName;
     }
+
+    /// <summary>The registered short type name of <paramref name="dataType"/>, or false if unregistered.</summary>
+    internal static bool TryGetTypeName(Type dataType, [MaybeNullWhen(false)] out string typeName) =>
+        NamesByType.TryGetValue(dataType, out typeName);
 
     /// <summary>
     /// Called from Rust when loading a baked .acaciadata payload.
@@ -248,7 +255,8 @@ public static class DataBridge
                 .ToArray()
         )
         {
-            TypesByName.Remove(typeName);
+            if (TypesByName.Remove(typeName, out var removed))
+                NamesByType.Remove(removed.DataType);
         }
         foreach (
             AssetId assetId in Cache
