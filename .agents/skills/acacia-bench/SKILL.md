@@ -14,6 +14,7 @@ just bench --help
 `just bench` runs `cargo run -p acacia-bench` with the local tool env. The set or target defaults to
 `all`. `--profile` records the run's CPU, memory and disk use, as for
 `just check` (`.agents/skills/acacia-check/SKILL.md`).
+`just bench covering [<base>] [--path <path>]` lists the targets that measure a change, without running them.
 
 ## The registry
 
