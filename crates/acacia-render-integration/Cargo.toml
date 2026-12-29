@@ -32,6 +32,58 @@ required-features = [
 ]
 
 [[bench]]
+name = "terrain_draw_prep"
+path = "benches/terrain_draw_prep.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-terrain3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
+name = "terrain_passes"
+path = "benches/terrain_passes.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-terrain3d",
+    "acacia-tilemap",
+]
+
+[[bench]]
+name = "water_draw_prep"
+path = "benches/water_draw_prep.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+    "acacia-water",
+]
+
+[[bench]]
+name = "water_passes"
+path = "benches/water_passes.rs"
+harness = false
+required-features = [
+    "gpu-timings",
+    "acacia-rendering2d",
+    "acacia-rendering3d",
+    "acacia-particles3d",
+    "acacia-tilemap",
+    "acacia-water",
+]
+
+[[bench]]
 name = "render_pass_costs"
 path = "benches/render_pass_costs.rs"
 harness = false
@@ -319,7 +371,10 @@ acacia-cloth = [
 ]
 acacia-water = [
     "acacia-rendering3d",
+    "dep:acacia-water",
     "dep:acacia-water-shader-aot",
+    "acacia-water/runtime-render",
+    "acacia-water/shader-authoring",
 ]
 # Tweens of a material property, beside the C# and Rust script calls that set
 # the same property.
@@ -394,6 +449,7 @@ acacia-ui-shader-aot = { path = "../acacia-ui-shader-aot", optional = true }
 acacia-text = { path = "../acacia-text", optional = true }
 acacia-vfx = { path = "../acacia-vfx", default-features = false, features = ["shader-authoring"], optional = true }
 acacia-vfx-shader-aot = { path = "../acacia-vfx-shader-aot", optional = true }
+acacia-water = { path = "../acacia-water", optional = true }
 acacia-water-shader-aot = { path = "../acacia-water-shader-aot", optional = true }
 acacia-window = { path = "../acacia-window", default-features = false, optional = true }
 bytemuck.workspace = true

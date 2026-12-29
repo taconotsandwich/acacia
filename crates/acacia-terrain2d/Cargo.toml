@@ -51,11 +51,17 @@ tracing.workspace = true
 acacia-wgsl-minify = { path = "../acacia-wgsl-minify" }
 
 [dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-loader = { path = "../acacia-loader", features = ["authoring", "development"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "dimension-2d", "authoring"] }
+criterion.workspace = true
 toml = { workspace = true, features = ["parse"] }
 uuid.workspace = true
+
+[[bench]]
+name = "terrain2d_frame"
+harness = false
 
 [lints]
 workspace = true

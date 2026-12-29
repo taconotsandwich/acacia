@@ -12,6 +12,11 @@ doctest = false
 name = "integration"
 path = "tests/integration/main.rs"
 
+[[bench]]
+name = "water_buoyancy"
+harness = false
+required-features = ["acacia-physics3d", "acacia-water"]
+
 [features]
 default = []
 # `authoring`: the ragdoll tests build their mappings in code.
@@ -89,6 +94,10 @@ acacia-terrain2d = { path = "../acacia-terrain2d", default-features = false, opt
 acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 acacia-water = { path = "../acacia-water", optional = true }
+
+[dev-dependencies]
+acacia-benchmark-support = { path = "../acacia-benchmark-support" }
+criterion.workspace = true
 
 [lints]
 workspace = true

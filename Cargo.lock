@@ -4394,6 +4394,7 @@ dependencies = [
  "acacia-animation3d",
  "acacia-app",
  "acacia-audio",
+ "acacia-benchmark-support",
  "acacia-core",
  "acacia-ecs",
  "acacia-loader",
@@ -4411,6 +4412,7 @@ dependencies = [
  "acacia-tilemap",
  "acacia-tilemap3d",
  "acacia-water",
+ "criterion",
  "glam 0.34.2",
 ]
 
@@ -4860,6 +4862,7 @@ dependencies = [
  "acacia-ui-shader-aot",
  "acacia-vfx",
  "acacia-vfx-shader-aot",
+ "acacia-water",
  "acacia-water-shader-aot",
  "acacia-window",
  "acacia-zone",
@@ -5987,6 +5990,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -6002,6 +6006,7 @@ dependencies = [
  "acacia-spline",
  "acacia-wgsl-minify",
  "bytemuck",
+ "criterion",
  "earcutr",
  "glam 0.34.2",
  "serde",
@@ -7297,6 +7302,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
  "acacia-ecs",
@@ -7312,6 +7318,7 @@ dependencies = [
  "acacia-shader-aot",
  "acacia-wgsl-minify",
  "bytemuck",
+ "criterion",
  "glam 0.34.2",
  "pollster 1.0.1",
  "serde",

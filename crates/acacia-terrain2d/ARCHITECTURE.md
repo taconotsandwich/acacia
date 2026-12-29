@@ -77,7 +77,8 @@ Package: `acacia-terrain2d`. Zone: runtime.
   (`asset-data`), `acacia-spline` (2D only), `earcutr`, `glam`, `serde`,
   `thiserror`, `tracing`; optional `acacia-physics2d` (`physics-2d`), and
   `acacia-gpu`, `acacia-image`, `acacia-render`, `acacia-rhi`, `acacia-shader`,
-  `bytemuck` (`render-2d`); `acacia-wgsl-minify` in `build.rs`.
+  `bytemuck` (`render-2d`); `acacia-wgsl-minify` in `build.rs`;
+  `acacia-benchmark-support` and `criterion` in `[dev-dependencies]`.
 - Dependents: `acacia-runtime`, `acacia`, `acacia-editor-manifest`,
   `acacia-build`, `acacia-import`, `acacia-terrain2d-ffi`,
   `acacia-terrain2d-editor`, `acacia-terrain2d-shader-aot`,
@@ -100,8 +101,11 @@ Package: `acacia-terrain2d`. Zone: runtime.
   `authoring`), headless asset dependency loading (`terrain2d_assets`, without
   `render-2d`) and WGSL variant validation (`terrain2d_shaders`,
   `shader-authoring`).
-- Steps: `breadth.acacia-terrain2d.headless` and
-  `breadth.acacia-terrain2d.render`.
+- `benches/terrain2d_frame.rs` (`terrain2d-frame` in `benchmarks.toml`) counts
+  still and edited 2D shape frames through `TerrainPlugin2D`.
+- Steps: `breadth.acacia-terrain2d.headless`,
+  `breadth.acacia-terrain2d.render`, and
+  `formal.reachability.benchmark-workloads`.
 
 ## Entry points
 

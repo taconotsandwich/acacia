@@ -10,6 +10,8 @@ Package: none. Zone: dev.
 
 - Exercises cross-package interactions between runtime simulation domains
   without GPU adapters, editors, or managed scripting hosts.
+- Counts what floating bodies cost a game (`water-buoyancy` in
+  `benchmarks.toml`), which takes both the water and the solver.
 
 ## Layout
 
@@ -26,6 +28,7 @@ Package: none. Zone: dev.
 | `tests/integration/terrain2d_physics2d.rs` | 2D terrain collider generation and child-terrain edit sync |
 | `tests/integration/tilemap3d_physics3d.rs` | 3D tilemap chunk trimesh colliders and runtime cell erasure |
 | `tests/integration/tilemap_physics2d.rs` | 2D tilemap greedy collider merging, edits, and compound bodies |
+| `benches/water_buoyancy.rs` | `water-buoyancy`: frames of rafts on an ocean, and of the same rafts falling without buoyancy |
 | `tests/integration/water_physics3d.rs` | Archimedes buoyancy equilibrium, sinking, first-step damping, and righting torque |
 
 ## Key types
@@ -53,6 +56,8 @@ None.
   `acacia-physics2d`, `acacia-physics2d-rapier`, `acacia-physics3d`,
   `acacia-physics3d-rapier`, `acacia-render2d`, `acacia-spline`,
   `acacia-terrain2d`, `acacia-tilemap`, `acacia-tilemap3d`, `acacia-water`.
+- `[dev-dependencies]`: `acacia-benchmark-support` and `criterion`, for the
+  benchmark.
 - No dependents.
 
 ## Features
@@ -86,7 +91,8 @@ None.
   `physics2d3d_parallel`, `terrain2d_physics2d`, `tilemap3d_physics3d`,
   `tilemap_physics2d`, and `water_physics3d`.
 - `src/lib.rs` sets `doctest = false`.
-- Step: `breadth.acacia-physics-integration`.
+- Steps: `breadth.acacia-physics-integration`, and
+  `formal.reachability.benchmark-workloads`, which compiles the benchmark.
 
 ## Entry points
 

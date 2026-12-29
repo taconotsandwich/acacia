@@ -84,6 +84,10 @@ const REGISTRIES: &[CrateRegistry] = &[
     ("acacia-vfx", acacia_vfx::engine::SHADER_VARIANT_SETS),
     #[cfg(feature = "acacia-lighting2d")]
     ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+    #[cfg(feature = "acacia-terrain3d")]
+    ("acacia-terrain3d", acacia_terrain::TERRAIN_SHADER_VARIANTS),
+    #[cfg(feature = "acacia-water")]
+    ("acacia-water", acacia_water::shader_registry::variant_sets()),
 ];
 
 fn shaders(gpu: &GpuDevice) -> Arc<ShaderLibrary> {
@@ -121,14 +125,15 @@ fn backend(gpu: &GpuDevice) -> ShaderBackend {
 )]
 pub(crate) fn prepare(destination: &std::path::Path) {
     assert!(std::env::var_os("ACACIA_BENCH_RUN").is_none());
-    let gpu = GpuDevice::new(None).expect("prepare render-pass backend");
+    let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
+        .expect("prepare render-pass backend");
     let library = build_shader_library(REGISTRIES, &[backend(&gpu)]).unwrap();
     std::fs::create_dir_all(destination).unwrap();
     std::fs::write(destination.join("shaders.acsl"), library.encode().unwrap()).unwrap();
     std::fs::write(destination.join("backend"), backend(&gpu).name()).unwrap();
 }
 
-fn loaded<T: Asset>(value: T) -> Handle<T> {
+pub(crate) fn loaded<T: Asset>(value: T) -> Handle<T> {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, value);
@@ -163,7 +168,7 @@ pub(crate) fn spawn_box(app: &mut App, material: PbrMaterial, transform: WorldTr
 
 /// A mixed 2D and 3D app drawing to `target` at one sample per pixel, with a
 /// Camera3D, which it returns, and no lights or meshes.
-fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
+pub(crate) fn base_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, Entity) {
     base_app_with(gpu, target, |_| {})
 }
 
@@ -252,7 +257,7 @@ pub(crate) fn wall_app(gpu: &GpuDevice, target: FrameTargetDescriptor) -> (App, 
     (app, camera)
 }
 
-fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
+pub(crate) fn configure_shadows(app: &mut App, gpu: &GpuDevice, config: ShadowConfig) {
     let model_layout = app
         .world
         .resource::<acacia_material::ShadowDepthPipelineRes>()

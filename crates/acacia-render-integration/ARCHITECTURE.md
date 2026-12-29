@@ -15,8 +15,9 @@ benchmarks.
   scenes, package shader corpus coverage, Metal shader library generation, and
   shader variant selection.
 - Measure GPU/CPU pass costs (`render_pass_costs`, `post_effects`,
-  `lighting_costs`, `light2d_pass_costs`, `gpu_particle_costs`) and CPU
-  light/draw prep (`frame_cpu`).
+  `lighting_costs`, `light2d_pass_costs`, `gpu_particle_costs`,
+  `terrain_passes`, `water_passes`) and CPU draw/light prep (`frame_cpu`,
+  `terrain_draw_prep`, `water_draw_prep`).
 - Count packed-game asset loading (`asset_loading`) and startup (`startup`),
   and measure whole-frame timing (`game_frame`) and heap/per-frame allocations
   (`game_memory`) of offscreen/headless players using baked `*-shader-aot`
@@ -47,6 +48,12 @@ benchmarks.
   `benches/frame_room.rs`, `benches/frame_device.rs`, `benches/frame_cpu.rs`:
   `post-effects`, `lighting-costs` (point/spot lights, probe volumes,
   reflection probes, sky), shared room/picture check, and `render3d-frame-cpu`.
+- `benches/terrain_passes.rs`, `benches/terrain_draw_prep.rs`,
+  `benches/terrain_scene.rs`, `benches/water_passes.rs`,
+  `benches/water_draw_prep.rs`, `benches/water_scene.rs`: `terrain-pass-costs`,
+  `terrain-draw-prep` (`acacia-terrain3d`), `water-pass-costs`, and
+  `water-draw-prep` (`acacia-water`), sharing `frame_device.rs` and
+  `frame_room.rs`.
 - `benches/asset_loading.rs`, `benches/startup.rs`, and `benches/support/`
   (`packed_game.rs`, `level.rs`, `counted.rs`): `asset-loading` and
   `game-startup` (`game-frame` feature), booting a packed game with single
@@ -123,5 +130,9 @@ benchmarks.
   `benches/asset_loading.rs` (`asset-loading`), `benches/startup.rs`
   (`game-startup`), `benches/light2d_pass_costs.rs` (`light2d-pass-costs`),
   `benches/gpu_particle_costs.rs` (`gpu-particle-costs`),
+  `benches/terrain_passes.rs` (`terrain-pass-costs`),
+  `benches/terrain_draw_prep.rs` (`terrain-draw-prep`),
+  `benches/water_passes.rs` (`water-pass-costs`),
+  `benches/water_draw_prep.rs` (`water-draw-prep`),
   `examples/game_frame.rs` (`game-frame`), and `examples/game_memory.rs`
   (`game-memory`, `game-memory-drawn`).

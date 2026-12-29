@@ -411,6 +411,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-physics-integration",
+        target: "water_buoyancy",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-physics-integration benchmark `water_buoyancy` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-physics2d-rapier",
         target: "physics2d_frame",
         target_kind: "bench",
@@ -580,6 +590,46 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-render-integration",
+        target: "terrain_draw_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `terrain_draw_prep` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "terrain_passes",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `terrain_passes` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "water_draw_prep",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `water_draw_prep` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
+        target: "water_passes",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-render-integration benchmark `water_passes` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-render2d",
         target: "sprite_prep",
         target_kind: "bench",
@@ -667,10 +717,30 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-terrain",
+        target: "terrain_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-terrain benchmark `terrain_frame` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-terrain",
         target: "terrain_hot_paths",
         target_kind: "bench",
         target_class: "benchmark",
         rationale: "acacia-terrain benchmark `terrain_hot_paths` is excluded from correctness evidence because it measures performance without a qualifying correctness oracle.",
+    },
+    ExclusionRow {
+        package: "acacia-terrain2d",
+        target: "terrain2d_frame",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-terrain2d benchmark `terrain2d_frame` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
     },
     ExclusionRow {
         package: "acacia-text",
@@ -778,6 +848,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
             "evidence because the benchmark registry owns its software and Vulkan video decode ",
             "timing measurements; Cargo test does not execute this example main and its ",
             "measurement output has no qualifying libtest identity ledger.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-water",
+        target: "water_hot_paths",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-water benchmark `water_hot_paths` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

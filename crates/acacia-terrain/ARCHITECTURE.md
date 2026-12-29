@@ -118,12 +118,12 @@ Package: `acacia-terrain3d`. Zone: runtime.
 - `src/tests/` mirrors the modules, with `src/tests/gpu/mod.rs` exercising GPU
   storage, tile/layer uploads and the shadow view on a live device. Tile codec
   snapshots cover the typed-payload envelope and encoded terrain data.
-  `tests/integration/main.rs` gates a module per feature set;
-  `benches/terrain_hot_paths.rs` is `terrain-hot-paths` (`benchmarks.toml`).
+  `tests/integration/main.rs` gates a module per feature set; `benches/` holds
+  `terrain_hot_paths.rs` (`terrain-hot-paths`) and `terrain_frame.rs` (`terrain-frame`).
 - Steps: `breadth.acacia-terrain.runtime`, `.authoring`, `.physics`,
-  `.physics-render`, `.shader` and `.source`, plus `gpu.terrain-render3d`,
-  `isolation.terrain-featureless-build`, `isolation.terrain-runtime-build` and
-  `formal.reachability.terrain-hot-paths`.
+  `.physics-render`, `.shader`, `.source`, `gpu.terrain-render3d`,
+  `isolation.terrain-{featureless,runtime}-build`, and
+  `formal.reachability.{terrain-hot-paths,benchmark-workloads}`.
 
 ## Entry points
 
