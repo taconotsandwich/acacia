@@ -171,15 +171,66 @@ pub fn apply_set_settings_gravity_2d(settings: &mut PhysicsSettings2D, id: World
     }
 }
 
-/// Register the 2D previous-pose reader on `world` so 2D renderers can read
-/// [`crate::components::PrevWorldTransform2D`] for active bodies whose
-/// [`Rigidbody2D::interpolation`] is [`Interpolation::Interpolate`].
+/// Register the 2D previous-pose reader and teleport reset hook on `world` so
+/// 2D renderers read [`crate::components::PrevWorldTransform2D`] for active
+/// bodies whose [`Rigidbody2D::interpolation`] is [`Interpolation::Interpolate`],
+/// and [`acacia_ecs::World::teleport_transform_2d`] resets interpolation and
+/// backend body poses immediately.
 pub fn register_previous_pose_reader_2d(world: &mut acacia_ecs::World) {
     acacia_ecs::engine::PreviousPoseReader2D::register::<Rigidbody2D, crate::components::PrevWorldTransform2D>(
         world,
         read_interpolated_prev_world_transform_2d,
         poll_previous_pose_changes_2d,
     );
+    acacia_ecs::engine::TransformTeleportHooks2D::register::<crate::components::PrevWorldTransform2D>(
+        world,
+        reset_physics_2d_on_teleport,
+    );
+}
+
+fn reset_physics_2d_on_teleport(world: &mut acacia_ecs::World, poses: &[(Entity, acacia_ecs::WorldTransform2D)]) {
+    let mut updates: Vec<(
+        Entity,
+        Option<Rigidbody2D>,
+        Option<crate::components::Collider2D>,
+        acacia_ecs::WorldTransform2D,
+    )> = Vec::new();
+    for &(entity, pose) in poses {
+        if let Some(mut prev) = world.get_component_mut::<crate::components::PrevWorldTransform2D>(entity) {
+            prev.write_if_changed(crate::components::PrevWorldTransform2D {
+                position: pose.position(),
+                rotation: pose.rotation(),
+                scale: pose.scale(),
+            });
+        }
+        let rb = world.get_component::<Rigidbody2D>(entity).map(|rb| *rb);
+        let collider = world
+            .get_component::<crate::components::Collider2D>(entity)
+            .map(|c| c.clone());
+        if rb.is_some() || collider.is_some() {
+            updates.push((entity, rb, collider, pose));
+        }
+    }
+    if updates.is_empty() {
+        return;
+    }
+    let Some(mut worlds) = world.get_resource_mut::<crate::resources::PhysicsWorlds2D>() else {
+        return;
+    };
+    for (entity, rb, collider, pose) in updates {
+        if let Some(rb) = rb {
+            if let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(rb.world_id()))
+                && physics_world.has_body(entity)
+            {
+                physics_world.sync_entity(entity, &rb, pose.position(), pose.rotation(), collider.as_ref());
+            }
+        } else if let Some(collider) = collider
+            && let Some(physics_world) = worlds.get_mut(crate::components::WorldId2D(0))
+            && physics_world.has_body(entity)
+        {
+            physics_world.sync_bare_collider(entity, pose.position(), pose.rotation(), &collider);
+        }
+    }
 }
 
 fn read_interpolated_prev_world_transform_2d(

@@ -424,6 +424,65 @@ public class TransformFrameCacheTests
         }
     }
 
+    [Fact]
+    public void CommitPendingWritesAndRecordTeleport2DPreserveWriteOrder()
+    {
+        var entity = new Entity(0x0000000100000041UL);
+        var child = new Entity(0x0000000100000042UL);
+        var pose = new FfiTransform2D
+        {
+            Position = new Vec2 { X = 1f },
+            Rotation = 0f,
+            Scale = new Vec2 { X = 1f, Y = 1f },
+        };
+        var flushes = new List<float>();
+        TransformFrameCache.FlushOverrideForTests = (local2D, _) =>
+        {
+            foreach (var value in local2D.Values)
+                flushes.Add(value.Position.X);
+        };
+        try
+        {
+            TransformFrameCache.BeginPhase();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, pose));
+            TransformFrameCache.End();
+
+            TransformFrameCache.Begin();
+            pose.Position.X = 2f;
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, pose));
+            TransformFrameCache.StoreWorld2D(child, pose);
+            Assert.True(TransformFrameCache.TryReadWorld2D(child, out _));
+            TransformFrameCache.CommitPendingWrites();
+            Assert.Equal([1f, 2f], flushes);
+            Assert.Equal(0, TransformFrameCache.PendingLocal2DWriteCountForTests);
+            Assert.Equal(0, TransformFrameCache.PendingPhaseLocal2DWriteCountForTests);
+
+            pose.Position.X = 10f;
+            TransformFrameCache.RecordTeleport2D(entity, pose);
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out var visible));
+            Assert.Equal(10f, visible.Position.X);
+            Assert.False(TransformFrameCache.TryReadWorld2D(child, out _));
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, pose));
+            Assert.Equal(0, TransformFrameCache.PendingLocal2DWriteCountForTests);
+
+            pose.Position.X = 11f;
+            Assert.True(TransformFrameCache.TryQueueLocal2D(entity, pose));
+            TransformFrameCache.End();
+            TransformFrameCache.Begin();
+            Assert.True(TransformFrameCache.TryReadLocal2D(entity, out visible));
+            Assert.Equal(11f, visible.Position.X);
+            TransformFrameCache.End();
+            TransformFrameCache.EndPhase();
+            Assert.Equal([1f, 2f, 11f], flushes);
+        }
+        finally
+        {
+            TransformFrameCache.FlushOverrideForTests = null;
+            TransformFrameCache.Discard();
+        }
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

@@ -209,6 +209,7 @@ fn is_transform_2d_export(name: &str) -> bool {
             | "acacia_transform2d_set_rotation_batch"
             | "acacia_transform2d_set"
             | "acacia_transform2d_set_batch"
+            | "acacia_transform2d_teleport"
     )
 }
 

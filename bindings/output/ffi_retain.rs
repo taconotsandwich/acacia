@@ -4277,6 +4277,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_transform2d_set_rotation();
         #[cfg(feature = "dimension-2d")]
         fn acacia_transform2d_set_rotation_batch();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_transform2d_teleport();
         #[cfg(feature = "dimension-3d")]
         fn acacia_transform3d_get();
         #[cfg(feature = "dimension-3d")]
@@ -9128,6 +9130,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_transform2d_set_rotation as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_transform2d_set_rotation_batch as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_transform2d_teleport as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_transform3d_get as *const () as usize);
     #[cfg(feature = "dimension-3d")]

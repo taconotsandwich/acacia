@@ -376,6 +376,7 @@ fn transform_2d_exports_require_the_core_2d_feature() {
         "acacia_transform2d_set_rotation_batch",
         "acacia_transform2d_set",
         "acacia_transform2d_set_batch",
+        "acacia_transform2d_teleport",
     ];
     let functions = names
         .iter()

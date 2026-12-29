@@ -8,21 +8,27 @@
 //! scheduled in parallel.
 //!
 //! The Acacia engine uses `+Y up` (matches the 3D side). Rotation is in
-//! radians on the Rust side; C# wrappers convert to/from degrees.
+//! radians in both Rust and C#, with `0` pointing along local `+X`.
 
+use alloc::vec::Vec;
+
+use acacia_core::{ComponentTypeId, Entity};
 use acacia_derive::Component;
-use glam::{Affine2, Vec2};
+use glam::{Affine2, Mat4, Quat, Vec2, Vec3};
+use hashbrown::HashSet;
 
 use crate::change_detection::{ChangeCursor, ChangeReader};
+use crate::hierarchy::Children;
 use crate::transform_propagation::TransformSpace;
 use crate::world::World;
+use crate::{TransformMotionResets, TransformTeleportError};
 
 /// Parent-relative 2D transform, written by gameplay code.
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 pub struct Transform2D {
     pub(crate) position: Vec2,
-    /// Rotation in radians. C# bindings expose this as degrees.
+    /// Rotation in radians, where `0` points along local `+X`.
     pub(crate) rotation: f32,
     pub(crate) scale: Vec2,
 }
@@ -87,6 +93,61 @@ impl Transform2D {
             rotation: self.rotation,
             scale: self.scale,
         }
+    }
+
+    /// Move by `offset` in the parent's space, the frame the local position
+    /// is in.
+    pub fn move_local(&mut self, offset: Vec2) {
+        self.position += offset;
+    }
+
+    /// Move by `offset` in world space, under a parent whose world transform
+    /// is `parent` ([`WorldTransform2D::identity`] for a root).
+    pub fn move_world(&mut self, parent: &WorldTransform2D, offset: Vec2) {
+        let world = parent.transform_point(self.position) + offset;
+        self.position = parent.inverse_transform_point(world);
+    }
+
+    /// Add `angle` (in radians) to the local rotation, in the parent's space.
+    pub fn rotate_local(&mut self, angle: f32) {
+        self.rotation += angle;
+    }
+
+    /// Apply `angle` (in radians) in world space, under a parent whose world
+    /// transform is `parent`.
+    pub fn rotate_world(&mut self, parent: &WorldTransform2D, angle: f32) {
+        let world = parent.rotation + self.rotation + angle;
+        self.rotation = world - parent.rotation;
+    }
+
+    /// Turn so the local +X axis (the direction of rotation 0) points at
+    /// `target` in world space, under a parent whose world transform is
+    /// `parent` ([`WorldTransform2D::identity`] for a root). A target closer
+    /// than `1e-4` leaves the rotation as it is.
+    pub fn look_at(&mut self, parent: &WorldTransform2D, target: Vec2) {
+        let direction = target - parent.transform_point(self.position);
+        if direction.length_squared() < LOOK_AT_MIN_DISTANCE_SQUARED {
+            return;
+        }
+        self.rotation = direction.to_angle() - parent.rotation;
+    }
+
+    /// Place this node at the world position `position`, under a parent whose
+    /// world transform is `parent`.
+    pub fn set_world_position(&mut self, parent: &WorldTransform2D, position: Vec2) {
+        self.position = parent.inverse_transform_point(position);
+    }
+
+    /// Give this node the world rotation `rotation` (in radians), under a
+    /// parent whose world transform is `parent`.
+    pub fn set_world_rotation(&mut self, parent: &WorldTransform2D, rotation: f32) {
+        self.rotation = rotation - parent.rotation;
+    }
+
+    /// Give this node the world scale `scale`, under a parent whose world
+    /// transform is `parent`. An axis the parent scales to zero gets zero.
+    pub fn set_world_scale(&mut self, parent: &WorldTransform2D, scale: Vec2) {
+        self.scale = divide_or_zero(scale, parent.scale);
     }
 
     /// Give this node the world pose `pose`, under a parent whose world
@@ -170,6 +231,52 @@ impl WorldTransform2D {
     pub fn combined_with_local(&self, child: &Transform2D) -> WorldTransform2D {
         combine_2d(self, child)
     }
+
+    /// The world-space direction of the local +X axis (direction of rotation 0).
+    pub fn right(&self) -> Vec2 {
+        Vec2::from_angle(self.rotation)
+    }
+
+    /// The world-space direction of the local +Y axis.
+    pub fn up(&self) -> Vec2 {
+        Vec2::from_angle(self.rotation).perp()
+    }
+
+    /// Carry `point` from this transform's local space into world space.
+    pub fn transform_point(&self, point: Vec2) -> Vec2 {
+        Vec2::from_angle(self.rotation).rotate(point * self.scale) + self.position
+    }
+
+    /// Carry `point` from world space into this transform's local space. An
+    /// axis this transform scales to zero maps to zero.
+    pub fn inverse_transform_point(&self, point: Vec2) -> Vec2 {
+        divide_or_zero(
+            Vec2::from_angle(-self.rotation).rotate(point - self.position),
+            self.scale,
+        )
+    }
+
+    /// Rotate `direction` from this transform's local space into world space,
+    /// ignoring position and scale.
+    pub fn transform_direction(&self, direction: Vec2) -> Vec2 {
+        Vec2::from_angle(self.rotation).rotate(direction)
+    }
+
+    /// Rotate `direction` from world space into this transform's local space,
+    /// ignoring position and scale.
+    pub fn inverse_transform_direction(&self, direction: Vec2) -> Vec2 {
+        Vec2::from_angle(-self.rotation).rotate(direction)
+    }
+}
+
+/// Squared distance under which [`Transform2D::look_at`] has no direction to
+/// turn toward.
+const LOOK_AT_MIN_DISTANCE_SQUARED: f32 = 1e-8;
+
+/// `value / divisor` per axis, with zero wherever the divisor is zero.
+fn divide_or_zero(value: Vec2, divisor: Vec2) -> Vec2 {
+    let axis = |value: f32, divisor: f32| if divisor == 0.0 { 0.0 } else { value / divisor };
+    Vec2::new(axis(value.x, divisor.x), axis(value.y, divisor.y))
 }
 
 impl Default for WorldTransform2D {
@@ -241,7 +348,63 @@ pub(crate) fn combine_2d(parent: &WorldTransform2D, child: &Transform2D) -> Worl
     }
 }
 
+/// Push `parent`'s children onto a depth-first stack, first child on top.
+fn enqueue_children(world: &World, children: ComponentTypeId, stack: &mut Vec<Entity>, parent: Entity) {
+    if let Some(list) = world.get_component_by_id::<Children>(parent, children) {
+        stack.reserve(list.0.len());
+        stack.extend(list.0.iter().rev().copied());
+    }
+}
+
 impl World {
+    /// Set a local 2D pose without its jump contributing object motion or
+    /// physics interpolation. Later ordinary writes are measured from this
+    /// destination. Descendants whose world pose follows this transform share
+    /// the reset.
+    pub fn teleport_transform_2d(&mut self, entity: Entity, pose: Transform2D) -> Result<(), TransformTeleportError> {
+        self.validate_transform_motion_write(entity)?;
+        if let Some(mut local) = self.get_component_mut::<Transform2D>(entity) {
+            *local = pose;
+        } else {
+            self.add_component(entity, pose);
+        }
+        self.propagate_transforms_2d();
+        let mut poses = Vec::new();
+        if let Some(global) = self.get_component::<WorldTransform2D>(entity) {
+            poses.push((entity, *global));
+        }
+        let children_tid = ComponentTypeId::of::<Children>();
+        let mut stack = Vec::new();
+        let mut seen = HashSet::new();
+        seen.insert(entity);
+        enqueue_children(self, children_tid, &mut stack, entity);
+        while let Some(child) = stack.pop() {
+            if !seen.insert(child) || self.get_component::<Transform2D>(child).is_none() {
+                continue;
+            }
+            if let Some(global) = self.get_component::<WorldTransform2D>(child) {
+                poses.push((child, *global));
+            }
+            enqueue_children(self, children_tid, &mut stack, child);
+        }
+        if self.get_resource::<TransformMotionResets>().is_none() {
+            self.insert_resource(TransformMotionResets::default());
+        }
+        self.resource_mut::<TransformMotionResets>()
+            .extend(poses.iter().map(|&(entity, pose)| {
+                (
+                    entity,
+                    Mat4::from_scale_rotation_translation(
+                        Vec3::new(pose.scale.x, pose.scale.y, 1.0),
+                        Quat::from_rotation_z(pose.rotation),
+                        Vec3::new(pose.position.x, pose.position.y, 0.0),
+                    ),
+                )
+            }));
+        crate::engine::run_transform_teleport_hooks_2d(self, &poses);
+        Ok(())
+    }
+
     /// Propagate `Transform2D`s through the hierarchy to compute
     /// `WorldTransform2D`s.
     ///

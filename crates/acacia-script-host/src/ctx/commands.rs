@@ -34,12 +34,12 @@
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 
-use acacia_core::NodePose3D;
+use acacia_core::{NodePose2D, NodePose3D};
 use acacia_ecs::{Entity, World};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::script_commands::{self, CoreCommand};
 use acacia_scripting_core::spawn::SpawnOptions;
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use super::{INSTANTIATE_GUIDANCE, ScriptCtx};
 
@@ -96,6 +96,9 @@ pub struct CommandSeam {
     /// Enqueue a reparent of `child` under `parent`, or to a root when it is
     /// `None`, that keeps `child`'s world pose.
     reparent_keeping_world_pose: fn(Entity, Option<Entity>),
+    /// Enqueue a teleport of `entity`'s local 2D pose; refused where the
+    /// owning image has no 2D package.
+    teleport_2d: fn(Entity, NodePose2D) -> StatusCode,
     /// Enqueue a teleport of `entity`'s local 3D pose; refused where the
     /// owning image has no 3D package.
     teleport_3d: fn(Entity, NodePose3D) -> StatusCode,
@@ -131,6 +134,7 @@ impl CommandSeam {
             reparent_keeping_world_pose: |child, parent| {
                 script_commands::push_command(CoreCommand::ReparentKeepingWorldPose { child, parent })
             },
+            teleport_2d: local_teleport_2d,
             teleport_3d: local_teleport_3d,
             #[cfg(feature = "assets")]
             create_node: acacia_scripting_ffi::script_spawn::enqueue_node,
@@ -165,6 +169,24 @@ impl CommandSeam {
     fn preflight_recursive_clone(&self, world: &World, source: Entity) -> StatusCode {
         (self.preflight_recursive_clone)(world, source)
     }
+}
+
+/// The local arm of [`CommandSeam::teleport_2d`].
+#[cfg(feature = "dimension-2d")]
+fn local_teleport_2d(entity: Entity, pose: NodePose2D) -> StatusCode {
+    let transform = acacia_ecs::transform2d::Transform2D::identity()
+        .with_local_position(pose.position)
+        .with_local_rotation(pose.rotation)
+        .with_local_scale(pose.scale);
+    script_commands::push_command(CoreCommand::TeleportTransform2D { entity, transform });
+    StatusCode::Ok
+}
+
+/// The local arm of [`CommandSeam::teleport_2d`] in an image with no 2D
+/// package, where no node has a 2D pose to teleport.
+#[cfg(not(feature = "dimension-2d"))]
+fn local_teleport_2d(_entity: Entity, _pose: NodePose2D) -> StatusCode {
+    StatusCode::DimensionMismatch
 }
 
 /// The local arm of [`CommandSeam::teleport_3d`].
@@ -319,6 +341,24 @@ impl ScriptCtx<'_> {
             (ReparentMode::KeepWorldPose, parent) => {
                 self.enqueue(|seam| (seam.reparent_keeping_world_pose)(node, parent))
             }
+        }
+    }
+
+    /// Set `node`'s local 2D pose without its jump contributing object motion
+    /// or physics interpolation.
+    ///
+    /// Deferred like every command here: the pose lands at the flush barrier,
+    /// which refuses a node of another dimension and a teleport after the
+    /// render motion snapshot is sealed. A host with no 2D package answers
+    /// [`StatusCode::DimensionMismatch`] at once.
+    pub fn teleport_2d(&mut self, node: Entity, position: Vec2, rotation: f32, scale: Vec2) -> Result<(), StatusCode> {
+        let seam = *self.seams().commands();
+        if !seam.is_deferred() {
+            panic!("structural commands require a deferred callback scope");
+        }
+        match (seam.teleport_2d)(node, NodePose2D::new(position, rotation, scale)) {
+            StatusCode::Ok => Ok(()),
+            status => Err(status),
         }
     }
 

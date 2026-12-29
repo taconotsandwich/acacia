@@ -57,7 +57,7 @@ impl TransformMotionResets {
         }
     }
 
-    #[cfg(feature = "dimension-3d")]
+    #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
     pub(crate) fn extend(&mut self, destinations: impl Iterator<Item = (Entity, Mat4)>) {
         self.pending.extend(destinations);
     }

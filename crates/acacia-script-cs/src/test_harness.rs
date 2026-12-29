@@ -173,6 +173,10 @@ pub fn retain_core_ffi_exports() {
             crate::ffi::transform2d::local::acacia_transform2d_set
                 as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
         );
+        std::hint::black_box(
+            crate::ffi::transform2d::local::acacia_transform2d_teleport
+                as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
+        );
     }
     std::hint::black_box(
         crate::ffi::hierarchy::acacia_entity_set_parent as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,

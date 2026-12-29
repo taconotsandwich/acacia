@@ -162,6 +162,27 @@ public sealed partial class Transform2D : Component2D
         }
     }
 
+    /// <summary>
+    /// Set the full local-space 2D pose without its jump contributing object motion
+    /// or physics interpolation, resetting the physics body pose to match.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">
+    /// The render motion snapshot is already in use. No teleport pose is applied;
+    /// retry before the next render preparation.
+    /// </exception>
+    public void Teleport(Vector2 position, float rotation, Vector2 scale)
+    {
+        EnsureAlive();
+        TransformFrameCache.CommitPendingWrites();
+        unsafe
+        {
+            var transform = ToFfiTransform(position, rotation, scale);
+            var status = NativeMethods.acacia_transform2d_teleport(Entity, (IntPtr)(&transform));
+            ThrowIfFailed(status, "Failed to teleport local transform");
+            TransformFrameCache.RecordTeleport2D(Entity, transform);
+        }
+    }
+
     /// <summary>Read local-space positions for a batch of 2D transforms.</summary>
     internal static void GetLocalPositions(ReadOnlySpan<Transform2D> transforms, Span<Vector2> positions)
     {
@@ -582,6 +603,72 @@ public sealed partial class Transform2D : Component2D
             ArrayPool<Entity>.Shared.Return(entities);
         }
     }
+
+    /// <summary>The world-space right direction for this node's local +X axis (direction of rotation 0).</summary>
+    public Vector2 Right
+    {
+        get
+        {
+            float rotation = WorldRotation;
+            return new Vector2(MathF.Cos(rotation), MathF.Sin(rotation));
+        }
+    }
+
+    /// <summary>The world-space up direction for this node's local +Y axis.</summary>
+    public Vector2 Up
+    {
+        get
+        {
+            float rotation = WorldRotation;
+            return new Vector2(-MathF.Sin(rotation), MathF.Cos(rotation));
+        }
+    }
+
+    /// <summary>
+    /// Rotate so that the local +X axis (the direction of rotation 0) points toward
+    /// <paramref name="worldTarget"/> in world space. A target closer than <c>1e-4</c>
+    /// leaves the rotation unchanged.
+    /// </summary>
+    public void LookAt(Vector2 worldTarget)
+    {
+        var direction = worldTarget - WorldPosition;
+        if (direction.LengthSquared() < 1e-8f)
+            return;
+        WorldRotation = MathF.Atan2(direction.Y, direction.X);
+    }
+
+    /// <summary>Move this node by a local-space offset.</summary>
+    public void MoveLocal(Vector2 localOffset) => LocalPosition += localOffset;
+
+    /// <summary>Move this node by a world-space offset.</summary>
+    public void MoveWorld(Vector2 worldOffset) => WorldPosition += worldOffset;
+
+    /// <summary>Apply an additional local-space rotation in radians.</summary>
+    public void RotateLocal(float radians) => LocalRotation += radians;
+
+    /// <summary>Apply an additional world-space rotation in radians.</summary>
+    public void RotateWorld(float radians) => WorldRotation += radians;
+
+    /// <summary>Transform a point from local space to world space.</summary>
+    public Vector2 TransformPoint(Vector2 localPoint)
+    {
+        var (position, rotation, scale) = GetWorldTransform();
+        var scaled = new Vector2(localPoint.X * scale.X, localPoint.Y * scale.Y);
+        return Rotate(scaled, rotation) + position;
+    }
+
+    /// <summary>Transform a point from world space to local space.</summary>
+    public Vector2 InverseTransformPoint(Vector2 worldPoint)
+    {
+        var (position, rotation, scale) = GetWorldTransform();
+        return Divide(Rotate(worldPoint - position, -rotation), scale);
+    }
+
+    /// <summary>Rotate a direction from local space to world space, ignoring position and scale.</summary>
+    public Vector2 TransformDirection(Vector2 localDirection) => Rotate(localDirection, WorldRotation);
+
+    /// <summary>Rotate a direction from world space to local space, ignoring position and scale.</summary>
+    public Vector2 InverseTransformDirection(Vector2 worldDirection) => Rotate(worldDirection, -WorldRotation);
 
     /// <summary>Get this node's full world-space 2D transform.</summary>
     public (Vector2 Position, float Rotation, Vector2 Scale) GetWorldTransform()

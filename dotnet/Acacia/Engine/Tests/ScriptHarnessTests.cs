@@ -456,6 +456,66 @@ public sealed partial class ScriptHarnessTests
         Assert.Throws<ObjectDisposedException>(() => harness.AddComponent<Zone2D>(node));
     }
 
+    [Fact]
+    public void Transform2D_HelpersAndTeleportWorkEndToEnd()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node parent = World.CreateNode(NodeDimension.D2);
+        Node child = World.CreateNode(NodeDimension.D2);
+        child.Reparent(parent, ReparentMode.KeepLocalPose);
+
+        Transform2D pt = Assert.IsType<Transform2D>(parent.Get<Transform2D>());
+        Transform2D ct = Assert.IsType<Transform2D>(child.Get<Transform2D>());
+        pt.SetLocalTransform(new System.Numerics.Vector2(1f, 2f), MathF.PI * 0.5f, new System.Numerics.Vector2(2f, 2f));
+        ct.SetLocalTransform(new System.Numerics.Vector2(0.5f, -1f), 0f, System.Numerics.Vector2.One);
+
+        Assert.True((pt.Right - System.Numerics.Vector2.UnitY).Length() < 1e-4f);
+        Assert.True((pt.Up - (-System.Numerics.Vector2.UnitX)).Length() < 1e-4f);
+
+        System.Numerics.Vector2 worldPt = pt.TransformPoint(new System.Numerics.Vector2(0.5f, -1f));
+        Assert.True((worldPt - new System.Numerics.Vector2(3f, 3f)).Length() < 1e-4f);
+        Assert.True(
+            (pt.InverseTransformPoint(worldPt) - new System.Numerics.Vector2(0.5f, -1f)).Length() < 1e-4f
+        );
+        Assert.True(
+            (pt.TransformDirection(System.Numerics.Vector2.UnitX) - System.Numerics.Vector2.UnitY).Length() < 1e-4f
+        );
+        Assert.True(
+            (pt.InverseTransformDirection(System.Numerics.Vector2.UnitY) - System.Numerics.Vector2.UnitX).Length()
+                < 1e-4f
+        );
+
+        ct.MoveLocal(new System.Numerics.Vector2(0.5f, 1f));
+        Assert.True((ct.LocalPosition - new System.Numerics.Vector2(1f, 0f)).Length() < 1e-4f);
+
+        System.Numerics.Vector2 beforeWorld = ct.WorldPosition;
+        ct.MoveWorld(new System.Numerics.Vector2(2f, -4f));
+        Assert.True((ct.WorldPosition - (beforeWorld + new System.Numerics.Vector2(2f, -4f))).Length() < 1e-4f);
+
+        ct.RotateLocal(0.25f);
+        Assert.True(MathF.Abs(ct.LocalRotation - 0.25f) < 1e-4f);
+        float beforeWorldRot = ct.WorldRotation;
+        ct.RotateWorld(0.5f);
+        Assert.True(MathF.Abs(ct.WorldRotation - (beforeWorldRot + 0.5f)) < 1e-4f);
+
+        System.Numerics.Vector2 target = ct.WorldPosition + new System.Numerics.Vector2(3f, 4f);
+        ct.LookAt(target);
+        System.Numerics.Vector2 expectedDir = System.Numerics.Vector2.Normalize(target - ct.WorldPosition);
+        Assert.True((ct.Right - expectedDir).Length() < 1e-4f);
+
+        float beforeCoincident = ct.WorldRotation;
+        ct.LookAt(ct.WorldPosition + new System.Numerics.Vector2(0f, 5e-5f));
+        Assert.Equal(beforeCoincident, ct.WorldRotation);
+
+        ct.Teleport(new System.Numerics.Vector2(12f, -7f), 1.1f, new System.Numerics.Vector2(3f, 4f));
+        var (pos, rot, scale) = ct.GetLocalTransform();
+        Assert.True((pos - new System.Numerics.Vector2(12f, -7f)).Length() < 1e-4f);
+        Assert.True(MathF.Abs(rot - 1.1f) < 1e-4f);
+        Assert.True((scale - new System.Numerics.Vector2(3f, 4f)).Length() < 1e-4f);
+    }
+
     private static bool AuthoringIsAvailable() =>
         HarnessIsAvailable()
         && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");

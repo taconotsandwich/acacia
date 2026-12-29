@@ -35,6 +35,7 @@ const SCRIPT_RS_ENGINE_ATTRS: &[&str] = &[
     "data",
     "inspector_attribute",
     "options",
+    "project_settings",
     "script",
     "script_methods",
     "serializable",

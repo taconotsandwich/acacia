@@ -5588,6 +5588,7 @@ acacia_status_code acacia_transform3d_get_world_rotation(acacia_entity entity, a
 acacia_status_code acacia_transform3d_get_world_rotation_batch(const acacia_entity* entities, acacia_quat* out, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_transform2d_get(acacia_entity entity, acacia_transform2_d* out);
 acacia_status_code acacia_transform2d_set(acacia_entity entity, const acacia_transform2_d* transform);
+acacia_status_code acacia_transform2d_teleport(acacia_entity entity, const acacia_transform2_d* transform);
 acacia_status_code acacia_transform2d_set_batch(const acacia_entity* entities, const acacia_transform2_d* transforms, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_transform2d_get_position(acacia_entity entity, acacia_vec2* out);
 acacia_status_code acacia_transform2d_get_position_batch(const acacia_entity* entities, acacia_vec2* out, acacia_status_code* statuses, size_t count);

@@ -25,6 +25,25 @@ public class Transform2DPoseTests
         Assert.True(worldPose.CanRead && worldPose.CanWrite);
 
         Assert.NotNull(setWorldPose);
+        Assert.NotNull(typeof(Transform2D).GetProperty(nameof(Transform2D.Right)));
+        Assert.NotNull(typeof(Transform2D).GetProperty(nameof(Transform2D.Up)));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.LookAt), [typeof(Vector2)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.MoveLocal), [typeof(Vector2)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.MoveWorld), [typeof(Vector2)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.RotateLocal), [typeof(float)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.RotateWorld), [typeof(float)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.TransformPoint), [typeof(Vector2)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.InverseTransformPoint), [typeof(Vector2)]));
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.TransformDirection), [typeof(Vector2)]));
+        Assert.NotNull(
+            typeof(Transform2D).GetMethod(nameof(Transform2D.InverseTransformDirection), [typeof(Vector2)])
+        );
+        Assert.NotNull(
+            typeof(Transform2D).GetMethod(
+                nameof(Transform2D.Teleport),
+                [typeof(Vector2), typeof(float), typeof(Vector2)]
+            )
+        );
     }
 
     [Fact]

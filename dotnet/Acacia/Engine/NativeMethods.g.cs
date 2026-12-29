@@ -52560,6 +52560,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Set the entity's local 2D pose without its jump contributing object motion or interpolation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_teleport")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_transform2d_teleport_native(Entity entity, IntPtr transform);
+
+    internal static StatusCode acacia_transform2d_teleport(Entity entity, IntPtr transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_transform2d_teleport_native(entity, transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_transform2d_teleport_native(entity, transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_teleport", __ffiStart);
+        }
+    }
+
     /// <summary>Write local 2D transforms for a batch of entities.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_set_batch")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

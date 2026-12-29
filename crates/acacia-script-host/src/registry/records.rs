@@ -412,11 +412,11 @@ const _: () = {
     assert!(size_of::<CallbackStatus>() == size_of::<u32>());
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
 
-    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is twelve
+    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is thirteen
     // function pointers and nothing else: a plugin calling a verb must land in
     // the host's queue, so a silently-reordered or resized seam would be a
     // wrong-slot call. `#[repr(C)]` pins the order; this pins the size.
-    assert!(size_of::<CommandSeam>() == 12 * PTR);
+    assert!(size_of::<CommandSeam>() == 13 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
     // The asset seam, on the same terms: thirty-two function pointers,

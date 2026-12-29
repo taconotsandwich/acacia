@@ -302,6 +302,17 @@ internal static class TransformFrameCache
         state.World3D.Clear();
     }
 
+    internal static void RecordTeleport2D(Entity entity, FfiTransform2D transform)
+    {
+        var state = _state;
+        if (state == null)
+            return;
+        state.Local2D[entity.Bits] = transform;
+        if (state.PhaseActive)
+            state.PhaseLatestLocal2D[entity.Bits] = transform;
+        state.World2D.Clear();
+    }
+
     internal static void RecordTeleport3D(Entity entity, FfiTransform3D transform)
     {
         var state = _state;
