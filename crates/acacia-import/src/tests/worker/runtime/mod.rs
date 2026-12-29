@@ -6,7 +6,6 @@ use acacia_asset::{
     ImporterRequest,
 };
 use acacia_core::AssetId;
-use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{ImportFailureContext, ImportFailureKind, ImporterInvocation, ImporterInvocationOutcome};
 
 use super::WorkerRuntime;
@@ -70,7 +69,6 @@ fn settings_validation_rejection_preserves_source_key() {
         importer_indices: HashMap::new(),
         typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
-        _libraries: FunctionRegistry::new(),
     };
     runtime
         .register(RejectingSettingsImporter, ImporterImplementation::BuiltIn)
@@ -124,7 +122,6 @@ fn a_typed_importer_refusal_names_its_source_field_in_the_failure() {
         importer_indices: HashMap::new(),
         typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
-        _libraries: FunctionRegistry::new(),
     };
     runtime
         .register(

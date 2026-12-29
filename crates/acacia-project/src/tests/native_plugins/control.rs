@@ -1,4 +1,5 @@
 use super::*;
+use acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies;
 use acacia_process_supervisor::ProcessRunErrorKind;
 use std::{
     sync::{
@@ -9,20 +10,31 @@ use std::{
 };
 
 #[test]
-fn importer_preparation_budget_precedes_project_access() {
+fn host_artifact_budget_precedes_project_access() {
     let project = tempfile::tempdir().unwrap();
     let absent = project.path().join("absent");
+    write_importer_plugin(project.path(), "sample", "sample-plugin");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
+        .unwrap()
+        .remove(0)
+        .declared;
     for (cancel, deadline, kind) in [
         (true, None, ProcessRunErrorKind::Canceled),
         (false, Some(Instant::now()), ProcessRunErrorKind::Deadline),
     ] {
-        let error =
-            prepare_host_importer_artifacts(&absent, &importer_manifest(""), RuntimeRole::Client, deadline, &|| {
-                cancel
-            })
-            .unwrap_err();
+        let error = host_artifact::build_host_artifact(
+            &absent,
+            plugin.clone(),
+            TARGET_TRIPLE,
+            RuntimeRole::Client,
+            validate_editor_plugin_dependencies,
+            deadline,
+            &|| cancel,
+        )
+        .unwrap_err();
         let NativePluginError::Process(error) = error else {
-            panic!("lost process budget");
+            panic!("lost process budget: {error}");
         };
         assert_eq!(error.kind, kind);
         assert!(error.cleanup_complete);
@@ -31,13 +43,25 @@ fn importer_preparation_budget_precedes_project_access() {
 }
 
 #[test]
-fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_lock() {
+fn canceling_a_host_plugin_compiler_keeps_the_published_artifact_and_releases_its_lock() {
     let project = tempfile::tempdir().unwrap();
-    write_importer_plugin(project.path(), "sample", "sample-importer");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-    let original = std::fs::read(&artifacts[0].path).unwrap();
+    write_importer_plugin(project.path(), "sample", "sample-plugin");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
+        .unwrap()
+        .remove(0)
+        .declared;
+    let artifact = host_artifact::build_host_artifact(
+        project.path(),
+        plugin.clone(),
+        TARGET_TRIPLE,
+        RuntimeRole::Client,
+        validate_editor_plugin_dependencies,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    let original = std::fs::read(&artifact.path).unwrap();
     let script = project.path().join("plugins/sample/build.rs");
     let started = project.path().join("plugins/sample/compiler-started");
     std::fs::write(
@@ -58,10 +82,12 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
         }
         signal.store(true, Ordering::Release);
     });
-    let result = prepare_host_importer_artifacts(
+    let result = host_artifact::build_host_artifact(
         project.path(),
-        &manifest,
+        plugin.clone(),
+        TARGET_TRIPLE,
         RuntimeRole::Client,
+        validate_editor_plugin_dependencies,
         Some(Instant::now() + Duration::from_secs(20)),
         &|| canceled.load(Ordering::Acquire),
     );
@@ -72,20 +98,22 @@ fn canceling_an_importer_compiler_keeps_the_published_artifact_and_releases_its_
     };
     assert_eq!(error.kind, ProcessRunErrorKind::Canceled);
     assert!(error.cleanup_complete, "{error}");
-    assert_eq!(std::fs::read(&artifacts[0].path).unwrap(), original);
+    assert_eq!(std::fs::read(&artifact.path).unwrap(), original);
     std::fs::remove_file(script).unwrap();
     canceled.store(false, Ordering::Release);
-    let retry = prepare_host_importer_artifacts(
+    let retry = host_artifact::build_host_artifact(
         project.path(),
-        &manifest,
+        plugin,
+        TARGET_TRIPLE,
         RuntimeRole::Client,
+        validate_editor_plugin_dependencies,
         Some(Instant::now() + Duration::from_secs(20)),
         &|| canceled.load(Ordering::Acquire),
     )
     .unwrap();
-    assert_eq!(std::fs::read(&artifacts[0].path).unwrap(), original);
+    assert_eq!(std::fs::read(&retry.path).unwrap(), original);
     assert_eq!(
-        acacia_asset::hash_file(&retry[0].path).unwrap(),
-        retry[0].library_sha256,
+        acacia_asset::hash_file(&retry.path).unwrap(),
+        retry.library_sha256,
     );
 }

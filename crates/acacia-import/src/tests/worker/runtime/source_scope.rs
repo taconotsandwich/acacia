@@ -6,7 +6,6 @@ use acacia_asset::{
     ImporterSettingsSchema,
 };
 use acacia_core::AssetId;
-use acacia_dylib::FunctionRegistry;
 use acacia_import_core::typed_data::TypedDataImporters;
 use acacia_import_protocol::{ImporterInvocation, ImporterInvocationOutcome};
 
@@ -49,7 +48,6 @@ fn scoped_runtime(script_crates: Vec<AssetKey>) -> WorkerRuntime {
         importer_indices: HashMap::new(),
         typed_data: TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
-        _libraries: FunctionRegistry::new(),
     };
     for importer in [
         ScopedImporter {

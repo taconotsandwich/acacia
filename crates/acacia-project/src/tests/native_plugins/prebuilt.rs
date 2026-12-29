@@ -1,4 +1,3 @@
-use acacia_asset::hash_file;
 use acacia_dylib::prebuilt_library::{PrebuiltLibraryError, prebuilt_library_file_name};
 
 use super::*;
@@ -151,32 +150,6 @@ fn a_library_without_its_entry_is_refused() {
         ),
         "{error}"
     );
-}
-
-#[test]
-fn a_built_importer_is_published_under_its_digest() {
-    let project = tempfile::tempdir().unwrap();
-    let library = build_c_plugin(project.path(), "c_plugin");
-    let manifest = importer_manifest(&library_entry("c_plugin", false, &[(TARGET_TRIPLE, &library)]));
-
-    let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-
-    let digest = hash_file(&project.path().join(&library)).unwrap();
-    let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();
-    assert_eq!(
-        artifacts,
-        [HostPluginArtifact {
-            key: "c_plugin".to_owned(),
-            package_name: "c_plugin".to_owned(),
-            path: host_artifacts(project.path())
-                .join("c_plugin/artifacts")
-                .join(digest.as_str())
-                .join(file_name),
-            library_sha256: digest,
-        }]
-    );
-    assert!(artifacts[0].path.is_file());
 }
 
 #[test]

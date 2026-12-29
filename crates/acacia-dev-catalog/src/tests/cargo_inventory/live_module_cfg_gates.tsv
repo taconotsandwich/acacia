@@ -83,7 +83,6 @@ acacia-import	integration	import_ui_copy_assets	all(+acacia-ui,+import-worker-fi
 acacia-import	integration	import_ui_documents	all(+acacia-ui,+import-worker-fixtures,+test-ui)
 acacia-import	integration	import_video_supervisor	all(+acacia-video,+import-worker-fixtures)
 acacia-import	integration	integration	+import-worker-fixtures
-acacia-import	integration	native_importer_workflow	+import-worker-fixtures
 acacia-import	integration	strict_contract	+import-worker-fixtures
 acacia-import	integration	support	+import-worker-fixtures
 acacia-import	integration	worker_process	+import-worker-fixtures

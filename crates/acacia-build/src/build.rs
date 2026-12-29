@@ -429,9 +429,6 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         let Some(plugin) = ctx.manifest.native_plugins.get_mut(key) else {
             return fail(crate::error::HostBuildError::UndeclaredNativePluginFeature { key: key.clone() }.into());
         };
-        if plugin.importers {
-            return fail(crate::error::HostBuildError::ImporterPluginFeatureOverride { key: key.clone() }.into());
-        }
         let NativePluginSource::Crate { features: selected, .. } = &mut plugin.source else {
             return fail(crate::error::HostBuildError::LibraryPluginHasNoFeatures { key: key.clone() }.into());
         };

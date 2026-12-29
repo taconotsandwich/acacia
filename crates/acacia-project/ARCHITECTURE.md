@@ -2,7 +2,7 @@
 
 The project model the tools share: `acacia.toml` and its settings files, Play
 plans, project scaffolding, native plugin builds (Play image, editor native
-plugins, importer snapshots), bundle staging and tag renames in authored files.
+plugins), bundle staging and tag renames in authored files.
 
 Package: none. Zone: tooling.
 
@@ -15,10 +15,10 @@ Package: none. Zone: tooling.
   copied files are the user's to edit even when the sample is read-only, as
   in an installed engine; on Unix they keep the sample's executable bits.
 - Builds a project's Rust code: native plugins, the generated executable
-  that links the project's script crates (the Play image), the editor native
-  plugins and host importer snapshots, each published whole into the project
-  cache from `acacia-paths`. A project's editor code is C#: no Rust of a
-  project is built into the editor.
+  that links the project's script crates (the Play image) and the editor
+  native plugins, each published whole into the project cache from
+  `acacia-paths`. A project's editor code is C#: no Rust of a project is built
+  into the editor.
 - Stages `[bundle]` native libraries and resources for a packaged bundle
   and for an editor Play session with one set of rules.
 - Describes and resolves Play plans; starting them is up to supervisors.
@@ -34,7 +34,7 @@ Package: none. Zone: tooling.
 | `native_plugins` | `resolve_native_plugins`, `prebuilt_native_plugins`, `DeclaredNativePlugin`, `ResolvedNativePlugin`, `NativePluginError`; `apply_runtime_role`, the only code that sets or clears `ACACIA_SERVER` on a Cargo command (plugin builds, cargo graph probes, the Play image), from a `RuntimeRole`; `cargo_graph` asks `cargo metadata` for a crate's workspace root and target directory and `cargo tree` whether it links the script API (a direct dependency on `acacia-script-rs`, or on `acacia` with the `script` feature the crate itself turns on, which the facade's inverted feature tree shows); `crate_names_script_api` reads the same from the crate's own manifest and the project workspace's entries it inherits, without Cargo; `engine_dependencies` refuses a runtime project's plugin crate of any kind that names an engine crate other than `acacia` |
 | `native_plugins::play_image` | `ProjectImageBuild`, `ProjectImageBuildOptions`; `ProjectTestImage` (`App` builds with `project-tests` in the folder `tests`, `Editor` with `editor-project-tests` in `editor-tests`); `ProjectPlayImage`, whose `load_for_play` leaves a client that needs no image to the prebuilt child and whose `load_server_for_play` always answers with an image or an error; `role_image_root`, the folder of a role's images; `PlayImageError`, `PlayImageBuildError`; `benchmarks` (`PlayImageBenchmarkError`) with `benchmarks` |
 | `native_plugins::editor_native` | The plugins opted in to the editor process (`EditorNativeImageError`) |
-| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `prepare_host_importer_artifacts`; `build_runtime_plugins`, `build_plugin_library` |
+| `engine_snapshot`, `engine_source`, `shared_build`, `image_store`, `host_artifact`, `runtime_build` (in `native_plugins`) | `retain`, `inventory`, `RetainedSource`, `EngineSnapshotError`: the engine source as a copy; `EngineSource` pinning (`EngineSourceError`); `SharedBuildDir`; `ImageLease`; `build_host_artifact` and `snapshot_prebuilt_artifact` for `editor_native`; `build_runtime_plugins`, `build_plugin_library` |
 | `native_build`, `platform`, `native_plugin_features` | `run_native_build_steps`, `run_host_dev_native_build_steps`, `bundle_with_native_build_outputs`, `NativeBuildContext`, `AndroidNativeToolchain`; minimum OS versions shared across builds, bundles and native build steps (`MACOS_MIN_OS_VERSION`, `IOS_MIN_OS_VERSION`, `ANDROID_MIN_OS_VERSION`, `default_min_os_version`); `NativePluginFeatures`, one plugin's Cargo feature selection for every build kind |
 | `bundle_staging` | `stage_native_libraries`, `stage_resources`, `stage_editor_play_native_payload`, `StagedDestinations` |
 | `classification` | `tag_reference_changes`, `apply_changes`, `ClassificationError`, `TagMembershipRenameError`: tag renames as checked, reversible file edits (`FileChange` is one file's bytes before and after) |

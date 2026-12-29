@@ -310,18 +310,14 @@ fn native_plugin_dylib_path_uses_library_name() {
 /// A project that declares a built native plugin loads it into the live play
 /// session (the fixture is script-less, so it stays in the registry), logs the
 /// load, and - after Stop - loads it again on replay into the fresh session.
-/// The fixture is a game's importer plugin: it names only the `acacia` facade
-/// and declares its importer with `#[asset_importer]`, so the project declares
-/// it as the importer plugin it is.
 #[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
-    const PACKAGE: &str = "native-importer-workflow";
-    // `#[asset_importer]` exports the plugin under its crate's name.
-    const PLUGIN: &str = "native_importer_workflow";
+    const PACKAGE: &str = "test-plugin";
+    const PLUGIN: &str = "test_plugin";
 
     let project = tempfile::tempdir().unwrap();
-    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "acacia-import", PACKAGE);
+    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "acacia-dylib", PACKAGE);
     write_test_manifest(
         project.path(),
         &[],

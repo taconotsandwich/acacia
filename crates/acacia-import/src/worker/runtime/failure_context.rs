@@ -1,38 +1,5 @@
-use std::path::{Path, PathBuf};
-
 use acacia_asset::{ImportAnalyzeRequest, ImportExecuteRequest, ImportTarget, ImporterRequest};
-use acacia_import_protocol::{
-    ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase, NativeImporterArtifact,
-};
-
-use super::WorkerRuntimeInitializationError;
-
-pub(super) fn exact_artifact_path(
-    artifact: &NativeImporterArtifact,
-) -> Result<PathBuf, WorkerRuntimeInitializationError> {
-    let path = Path::new(artifact.library_path()).to_path_buf();
-    if !path.is_absolute() {
-        return Err(WorkerRuntimeInitializationError::RelativeArtifactPath {
-            artifact_key: artifact.artifact_key().to_string(),
-            path,
-        });
-    }
-    let canonical = path
-        .canonicalize()
-        .map_err(|source| WorkerRuntimeInitializationError::ResolveArtifact {
-            artifact_key: artifact.artifact_key().to_string(),
-            path: path.clone(),
-            source,
-        })?;
-    if canonical != path {
-        return Err(WorkerRuntimeInitializationError::NonCanonicalArtifactPath {
-            artifact_key: artifact.artifact_key().to_string(),
-            path,
-            canonical,
-        });
-    }
-    Ok(path)
-}
+use acacia_import_protocol::{ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase};
 
 pub(super) fn failure_scope(
     importer_id: &str,

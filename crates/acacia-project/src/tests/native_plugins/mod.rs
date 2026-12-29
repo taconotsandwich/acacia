@@ -142,76 +142,36 @@ fn reserved_engine_import_keys_fail_before_plugin_path_access() {
 }
 
 #[test]
-fn builds_declared_importer_for_the_rust_host() {
+fn host_plugin_build_rejects_a_tampered_snapshot() {
     let project = tempfile::tempdir().unwrap();
-    write_importer_plugin(project.path(), "sample", "sample-importer");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-
-    let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-
-    assert_eq!(artifacts.len(), 1);
-    assert_eq!(artifacts[0].key, "sample");
-    assert_eq!(artifacts[0].package_name, "sample-importer");
-    assert_eq!(
-        artifacts[0].path.file_name().unwrap(),
-        std::ffi::OsStr::new(&acacia_dylib::dylib_filename("sample_importer"))
-    );
-    assert!(artifacts[0].path.is_file());
-    assert!(artifacts[0].path.is_absolute());
-    assert_eq!(
-        artifacts[0].library_sha256,
-        acacia_asset::hash_file(&artifacts[0].path).unwrap()
-    );
-    assert_eq!(
-        artifacts[0].path.parent().unwrap().file_name().unwrap(),
-        std::ffi::OsStr::new(artifacts[0].library_sha256.as_str())
-    );
-}
-
-#[test]
-fn host_importer_build_ignores_runtime_only_plugin_crates() {
-    let project = tempfile::tempdir().unwrap();
-    let manifest = importer_manifest("runtime = { path = \"plugins/not-present\", importers = false }");
-
-    let artifacts =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-
-    assert!(artifacts.is_empty());
-}
-
-#[test]
-fn host_importer_build_requires_a_current_cdylib_output() {
-    let project = tempfile::tempdir().unwrap();
-    write_importer_plugin(project.path(), "sample", "sample-importer");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let first =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-    assert!(first[0].path.is_file());
-
-    let cargo_manifest = project.path().join("plugins/sample/Cargo.toml");
-    let manifest_without_cdylib = std::fs::read_to_string(&cargo_manifest)
+    write_importer_plugin(project.path(), "sample", "sample-plugin");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
-        .replace("crate-type = [\"cdylib\"]", "crate-type = [\"rlib\"]");
-    std::fs::write(&cargo_manifest, manifest_without_cdylib).unwrap();
+        .remove(0)
+        .declared;
+    let artifact = host_artifact::build_host_artifact(
+        project.path(),
+        plugin.clone(),
+        TARGET_TRIPLE,
+        RuntimeRole::Client,
+        acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    std::fs::write(&artifact.path, b"tampered native plugin").unwrap();
 
-    let error =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap_err();
-    assert!(matches!(error, NativePluginError::MissingImporterCdylib { .. }));
-}
-
-#[test]
-fn host_importer_build_rejects_a_tampered_snapshot() {
-    let project = tempfile::tempdir().unwrap();
-    write_importer_plugin(project.path(), "sample", "sample-importer");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
-    let artifact = prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false)
-        .unwrap()
-        .remove(0);
-    std::fs::write(&artifact.path, b"tampered native importer").unwrap();
-
-    let error =
-        prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false).unwrap_err();
+    let error = host_artifact::build_host_artifact(
+        project.path(),
+        plugin,
+        TARGET_TRIPLE,
+        RuntimeRole::Client,
+        acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
+        None,
+        &|| false,
+    )
+    .unwrap_err();
 
     assert!(matches!(
         error,
@@ -235,10 +195,10 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
         project.path(),
         "sample",
         "sample-package",
-        Some("custom_importer"),
+        Some("custom_plugin"),
         false,
     );
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
     let relative_project = project.path().strip_prefix(&current_dir).unwrap();
 
     // Keep git status read-only so it never rewrites the worktree index that
@@ -263,18 +223,19 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
 
     let resolved = resolve_native_plugins(relative_project, &manifest, None, &|| false).unwrap();
     assert_eq!(resolved[0].declared.package_name, "sample-package");
-    assert_eq!(resolved[0].declared.library_name, "custom_importer");
+    assert_eq!(resolved[0].declared.library_name, "custom_plugin");
     assert!(resolved[0].declared.crate_dir.is_absolute());
 
-    let artifacts =
-        prepare_host_importer_artifacts(relative_project, &manifest, RuntimeRole::Client, None, &|| false).unwrap();
-    let expected_filename = acacia_dylib::dylib_filename("custom_importer");
+    let image = editor_native::build(relative_project, &manifest, &|| false)
+        .unwrap()
+        .unwrap();
+    let expected_filename = acacia_dylib::dylib_filename("custom_plugin");
     assert_eq!(
-        artifacts[0].path.file_name().unwrap(),
+        image.plugins[0].library.file_name().unwrap(),
         std::ffi::OsStr::new(&expected_filename)
     );
-    assert!(artifacts[0].path.is_absolute());
-    assert!(artifacts[0].path.is_file());
+    assert!(image.plugins[0].library.is_absolute());
+    assert!(image.plugins[0].library.is_file());
 }
 
 #[test]
@@ -378,16 +339,34 @@ fn runtime_plugin_build_reports_cancellation() {
 #[test]
 fn client_and_server_builds_keep_distinct_immutable_snapshots() {
     let project = tempfile::tempdir().unwrap();
-    write_importer_plugin_with_options(project.path(), "sample", "sample-importer", None, true);
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = true }");
+    write_importer_plugin_with_options(project.path(), "sample", "sample-plugin", None, true);
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
+        .unwrap()
+        .remove(0)
+        .declared;
 
-    let client = prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Client, None, &|| false)
-        .unwrap()
-        .remove(0);
+    let client = host_artifact::build_host_artifact(
+        project.path(),
+        plugin.clone(),
+        TARGET_TRIPLE,
+        RuntimeRole::Client,
+        acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
+        None,
+        &|| false,
+    )
+    .unwrap();
     let client_bytes = std::fs::read(&client.path).unwrap();
-    let server = prepare_host_importer_artifacts(project.path(), &manifest, RuntimeRole::Server, None, &|| false)
-        .unwrap()
-        .remove(0);
+    let server = host_artifact::build_host_artifact(
+        project.path(),
+        plugin,
+        TARGET_TRIPLE,
+        RuntimeRole::Server,
+        acacia_dylib::importer_dependencies::validate_editor_plugin_dependencies,
+        None,
+        &|| false,
+    )
+    .unwrap();
 
     assert_ne!(client.path, server.path);
     assert_ne!(client.library_sha256, server.library_sha256);

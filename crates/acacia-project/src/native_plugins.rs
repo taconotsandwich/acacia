@@ -22,7 +22,6 @@ mod runtime_build;
 mod shared_build;
 
 pub use engine_source::{EngineSource, EngineSourceError};
-pub use host_artifact::prepare_host_importer_artifacts;
 pub use runtime_build::{build_plugin_library, build_runtime_plugins};
 pub use shared_build::{SharedBuildDir, directory as shared_build_directory};
 
@@ -269,9 +268,6 @@ pub enum NativePluginError {
 
     #[error("native plugin '{plugin}': expected host dynamic library at {path} after cargo build")]
     MissingArtifact { plugin: String, path: PathBuf },
-
-    #[error("native plugin '{plugin}' is marked as an importer but {path} [lib].crate-type does not include 'cdylib'")]
-    MissingImporterCdylib { plugin: String, path: PathBuf },
 
     #[error("native plugin '{plugin}' is marked for the editor but {path} [lib].crate-type does not include 'cdylib'")]
     MissingEditorCdylib { plugin: String, path: PathBuf },
