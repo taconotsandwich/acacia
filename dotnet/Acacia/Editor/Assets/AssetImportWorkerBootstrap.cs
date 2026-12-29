@@ -16,12 +16,9 @@ internal static class AssetImportWorkerBootstrap
 
     private sealed record WorkerAnalysisResult(IReadOnlyList<string> SourceInputs, IReadOnlyList<string> Dependencies);
 
-    private sealed record WorkerImportRequest(
-        string SourcePath,
-        string AssetPath,
-        IReadOnlyList<string> SourceInputs,
-        bool AlreadyCancelled
-    );
+    private sealed record WorkerImportRequest(string SourcePath, string AssetPath, IReadOnlyList<string> SourceInputs);
+
+    private sealed record ActiveCancel(CancellationTokenSource Source, string ImporterId);
 
     private static readonly object Gate = new();
     private static readonly object CancelGate = new();
@@ -33,8 +30,8 @@ internal static class AssetImportWorkerBootstrap
 
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _readDependencyCallback;
     private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _reportProgressCallback;
-    private static CancellationTokenSource? _activeCancelSource;
-    private static bool _cancelPending;
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _isCancelledCallback;
+    private static ActiveCancel? _activeCancel;
     private static GCHandle _resultHandle;
     private static byte[]? _error;
 
@@ -137,6 +134,16 @@ internal static class AssetImportWorkerBootstrap
         }
     }
 
+    /// <summary>Registers the worker callback that checks whether the active import request is cancelled.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(SetIsCancelledCallback))]
+    public static unsafe void SetIsCancelledCallback(delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback)
+    {
+        lock (Gate)
+        {
+            _isCancelledCallback = callback;
+        }
+    }
+
     /// <summary>
     /// Cancels the active managed import without acquiring <see cref="Gate"/>.
     /// Importer-registered <see cref="CancellationToken"/> callbacks are dispatched
@@ -145,15 +152,15 @@ internal static class AssetImportWorkerBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(Cancel))]
     public static void Cancel()
     {
-        CancellationTokenSource? cts;
+        ActiveCancel? active;
         lock (CancelGate)
         {
-            cts = _activeCancelSource;
-            if (cts is null)
-            {
-                _cancelPending = true;
-                return;
-            }
+            active = _activeCancel;
+        }
+
+        if (active is null)
+        {
+            return;
         }
 
         ThreadPool.UnsafeQueueUserWorkItem(
@@ -161,14 +168,20 @@ internal static class AssetImportWorkerBootstrap
             {
                 try
                 {
-                    target.Cancel();
+                    target.Source.Cancel(throwOnFirstException: false);
                 }
                 catch (ObjectDisposedException)
                 {
                     // Import finished and disposed its CancellationTokenSource concurrently.
                 }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine(
+                        $"Asset importer '{target.ImporterId}' threw from a cancellation callback: {ex}"
+                    );
+                }
             },
-            cts,
+            active,
             preferLocal: false
         );
     }
@@ -239,15 +252,12 @@ internal static class AssetImportWorkerBootstrap
                 DecodeFramedRequest(requestPtr, requestLen, out WorkerImportRequest request, out var settingsAval);
                 var importer = CreateConfiguredImporter(loaded, settingsAval);
                 using var cts = new CancellationTokenSource();
-                bool startCancelled;
                 lock (CancelGate)
                 {
-                    _activeCancelSource = cts;
-                    startCancelled = _cancelPending || request.AlreadyCancelled;
-                    _cancelPending = false;
+                    _activeCancel = new ActiveCancel(cts, loaded.Entry.Descriptor.Id);
                 }
 
-                if (startCancelled)
+                if (IsCancelledNative())
                 {
                     cts.Cancel();
                 }
@@ -269,8 +279,7 @@ internal static class AssetImportWorkerBootstrap
                     context.Finish();
                     lock (CancelGate)
                     {
-                        _activeCancelSource = null;
-                        _cancelPending = false;
+                        _activeCancel = null;
                     }
                 }
 
@@ -384,15 +393,21 @@ internal static class AssetImportWorkerBootstrap
 
     private static object NormalizeDefaultValue(string importerId, string path, object value, JsonElement type)
     {
+        var kind = type.GetProperty("type").GetString();
         if (TreeReader.IsNull(value))
         {
-            throw new InvalidOperationException(
-                $"Asset importer '{importerId}' setting '{path}' defaults to null; initialize setting fields to "
-                    + "non-null values."
-            );
+            return kind switch
+            {
+                "string" => string.Empty,
+                "array" => new List<object>(),
+                "map" => new Dictionary<string, object>(StringComparer.Ordinal),
+                _ => throw new InvalidOperationException(
+                    $"Asset importer '{importerId}' setting '{path}' defaults to null; initialize setting fields to "
+                        + "non-null values."
+                ),
+            };
         }
 
-        var kind = type.GetProperty("type").GetString();
         switch (kind)
         {
             case "array":
@@ -585,6 +600,9 @@ internal static class AssetImportWorkerBootstrap
 
         throw new InvalidOperationException($"Failed to read asset dependency '{assetPath}'.");
     }
+
+    private static unsafe bool IsCancelledNative() =>
+        _isCancelledCallback is not null && _isCancelledCallback(null, 0, null, 0) != 0;
 
     private static unsafe void ReportProgressNative(string stage, long completed, long? total)
     {

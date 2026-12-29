@@ -231,7 +231,6 @@ impl Importer for ManagedImporter {
         let settings_aval = acacia_binary::binary_value::encode_table(ctx.settings().values())
             .map_err(|error| failed(format!("failed to encode importer settings: {error}")))?;
         let source_inputs = execute_source_input_paths(ctx).map_err(failed)?;
-        let already_cancelled = progress.is_cancelled();
         let result = {
             let _guard = ActiveExecuteGuard::enter(ctx, progress);
             self.bootstrap
@@ -240,7 +239,6 @@ impl Importer for ManagedImporter {
                     ctx.source_path(),
                     ctx.source_key().path_without_scheme(),
                     &source_inputs,
-                    already_cancelled,
                     &settings_aval,
                 )
                 .map_err(failed)?
@@ -344,6 +342,10 @@ impl Bootstrap {
                 .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "SetReportProgressCallback")
                 .map_err(ManagedImporterLoadError::Host)?;
             set_report_progress(report_progress_native_callback);
+            let set_is_cancelled: SetWorkerCallbackFn = clr
+                .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "SetIsCancelledCallback")
+                .map_err(ManagedImporterLoadError::Host)?;
+            set_is_cancelled(is_cancelled_native_callback);
             Ok(Self {
                 load_assembly: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadAssembly")
@@ -416,7 +418,6 @@ impl Bootstrap {
         source_path: &str,
         asset_path: &str,
         source_inputs: &[String],
-        already_cancelled: bool,
         settings_aval: &[u8],
     ) -> Result<Vec<u8>, String> {
         let request = encode_framed_request(
@@ -424,7 +425,6 @@ impl Bootstrap {
                 source_path,
                 asset_path,
                 source_inputs,
-                already_cancelled,
             },
             settings_aval,
         )?;
@@ -492,7 +492,6 @@ struct ManagedImportRequest<'a> {
     source_path: &'a str,
     asset_path: &'a str,
     source_inputs: &'a [String],
-    already_cancelled: bool,
 }
 
 fn canonicalize_managed_asset_reference(reference: &str) -> Result<String, String> {
@@ -675,6 +674,17 @@ fn read_dependency_native_inner(ref_ptr: *const u8, ref_len: i32, out_ptr: *mut 
     };
     LAST_DEPENDENCY_BYTES.with(|slot| *slot.borrow_mut() = bytes);
     len
+}
+
+unsafe extern "C" fn is_cancelled_native_callback(_: *const u8, _: i32, _: *mut u8, _: i32) -> i32 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        ACTIVE_PROGRESS_SINK.get().map_or(0, |sink_ptr| {
+            // SAFETY: `ActiveExecuteGuard` on this thread's call stack owns the borrow of `sink_ptr`.
+            let sink = unsafe { &*sink_ptr };
+            i32::from(sink.is_cancelled())
+        })
+    }))
+    .unwrap_or(0)
 }
 
 unsafe extern "C" fn report_progress_native_callback(

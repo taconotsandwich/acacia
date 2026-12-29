@@ -249,6 +249,120 @@ fn settings_reconciliation_drops_incompatible_fields_and_warns_once() {
     pipeline.shutdown().expect("stop v2 worker");
 }
 
+const UNINITIALIZED_DEFAULTS_IMPORTER: &str = r#"
+using System.Collections.Generic;
+using Acacia.Editor.Assets;
+using Acacia.Engine;
+
+namespace Fixture.Import;
+
+[Serializable]
+public struct NestedNotes
+{
+    public string Note;
+    public string[] Labels;
+}
+
+[AssetImporter("acme.null-defaults-csv", Version = FixtureVersion.Value, Extensions = new[] { ".csv" })]
+public sealed class UninitializedDefaultsImporter : AssetImporter
+{
+    public string Prefix;
+    public int[] Counts;
+    public List<string> Tags;
+    public Dictionary<string, int> Weights;
+    public NestedNotes Notes = new();
+
+    public override void Import(AssetImportContext context)
+    {
+        context.SetMain(
+            $"prefix='{Prefix}' counts={Counts.Length} tags={Tags.Count} "
+                + $"weights={Weights.Count} note='{Notes.Note}' labels={Notes.Labels.Length}"
+        );
+    }
+}
+"#;
+
+const NULL_OBJECT_DEFAULT_IMPORTER: &str = r#"
+using Acacia.Editor.Assets;
+using Acacia.Engine;
+
+namespace Fixture.Import;
+
+[Serializable]
+public sealed class NestedBox
+{
+    public int Size = 1;
+}
+
+[AssetImporter("acme.null-object-csv", Version = FixtureVersion.Value, Extensions = new[] { ".csv" })]
+public sealed class NullObjectDefaultImporter : AssetImporter
+{
+    public NestedBox Box;
+
+    public override void Import(AssetImportContext context) => context.SetMain($"size={Box.Size}");
+}
+"#;
+
+#[test]
+fn uninitialized_string_collection_and_map_settings_default_empty_while_null_object_fails() {
+    let empty_defaults = ImporterFixture::build_source(1, UNINITIALIZED_DEFAULTS_IMPORTER);
+    let project = Project::new();
+    let registry = project.registry(&empty_defaults);
+    let entry = registry
+        .catalog_entry_by_id("acme.null-defaults-csv")
+        .expect("importer with uninitialized string/collection/map defaults loads");
+    let schema = entry.settings_schema();
+
+    assert_eq!(
+        schema.fields().get("prefix").expect("prefix").default_value(),
+        &Value::String(String::new())
+    );
+    assert_eq!(
+        schema.fields().get("counts").expect("counts").default_value(),
+        &Value::Array(Vec::new())
+    );
+    assert_eq!(
+        schema.fields().get("tags").expect("tags").default_value(),
+        &Value::Array(Vec::new())
+    );
+    assert_eq!(
+        schema.fields().get("weights").expect("weights").default_value(),
+        &Value::Table(BTreeMap::new())
+    );
+    assert_eq!(
+        schema.fields().get("notes").expect("notes").default_value(),
+        &Value::Table(BTreeMap::from([
+            ("note".to_owned(), Value::String(String::new())),
+            ("labels".to_owned(), Value::Array(Vec::new())),
+        ]))
+    );
+
+    let mut pipeline = ImportPipeline::with_importer_registry(&project.root, registry, None);
+    let outcome = pipeline
+        .import_file(&project.source)
+        .expect("import with normalized empty defaults succeeds");
+    assert_eq!(
+        read_output(&pipeline, outcome.asset_id),
+        "prefix='' counts=0 tags=0 weights=0 note='' labels=0"
+    );
+    pipeline.shutdown().expect("stop worker");
+
+    let null_object = ImporterFixture::build_source(1, NULL_OBJECT_DEFAULT_IMPORTER);
+    let initialization = project.initialization(&null_object, &[]);
+    let error = crate::registry::ImporterRegistry::start_worker(
+        &crate::test_support::fixture_worker_path(),
+        &initialization,
+        crate::ImportPreparationControl::default(),
+    )
+    .err()
+    .expect("null object setting default must still fail worker startup")
+    .to_string();
+    assert!(
+        error.contains("acme.null-object-csv") && error.contains("box") && error.contains("defaults to null"),
+        "error should name importer, field and null default: {error}"
+    );
+}
+
 struct WarnCaptureSubscriber {
     messages: Arc<Mutex<Vec<String>>>,
 }

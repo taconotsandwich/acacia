@@ -165,7 +165,7 @@ impl Project {
         self.pipeline_with_cache(importer, None)
     }
 
-    pub(super) fn registry(&self, importer: &ImporterFixture) -> ImporterRegistry {
+    pub(super) fn initialization(&self, importer: &ImporterFixture, extra_packages: &[&str]) -> WorkerInitialization {
         let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("the pinned .NET SDK must be available to host the managed importer");
         let hostfxr = sdk.hostfxr_path().expect("locate the pinned SDK's hostfxr");
@@ -178,19 +178,44 @@ impl Project {
             ],
         )
         .expect("the managed importer runtime");
-        let initialization = WorkerInitialization::new(
-            "acacia-test-engine",
-            ImportTarget::default(),
-            vec!["acacia-core".to_string()],
-        )
-        .expect("the worker initialization")
-        .with_managed_importers(runtime);
+        let mut packages = vec!["acacia-core".to_string()];
+        packages.extend(extra_packages.iter().map(|package| (*package).to_string()));
+        WorkerInitialization::new("acacia-test-engine", ImportTarget::default(), packages)
+            .expect("the worker initialization")
+            .with_managed_importers(runtime)
+    }
+
+    pub(super) fn registry(&self, importer: &ImporterFixture) -> ImporterRegistry {
+        let initialization = self.initialization(importer, &[]);
         ImporterRegistry::start_worker(
             &fixture_worker_path(),
             &initialization,
             crate::ImportPreparationControl::default(),
         )
         .expect("start the import worker with the managed importer")
+    }
+
+    pub(super) fn single_worker_registry(
+        &self,
+        importer: &ImporterFixture,
+        extra_packages: &[&str],
+    ) -> ImporterRegistry {
+        let initialization = self.initialization(importer, extra_packages);
+        let config = crate::worker::WorkerPoolConfig::new(
+            std::num::NonZeroUsize::MIN,
+            std::time::Duration::from_secs(30),
+            std::time::Duration::from_secs(30),
+            std::time::Duration::from_secs(60),
+            std::time::Duration::from_secs(5),
+        )
+        .expect("valid single-worker pool config");
+        ImporterRegistry::start_worker_with_config(
+            &fixture_worker_path(),
+            &initialization,
+            config,
+            crate::ImportPreparationControl::default(),
+        )
+        .expect("start single-worker import worker with managed importer")
     }
 
     pub(super) fn pipeline_with_cache(
