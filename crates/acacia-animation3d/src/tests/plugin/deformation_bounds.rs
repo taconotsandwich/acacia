@@ -45,7 +45,8 @@ fn scheduled_morph_sync_precedes_visibility_even_when_culling_is_registered_firs
         }],
     });
     let entity = app.world.spawn();
-    app.world.insert(entity, MeshFilter::new(mesh));
+    app.world
+        .insert(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     app.world.insert(entity, SkinnedMeshRenderer::default());
     app.world.insert(entity, MorphTargetRef { morphs });
     app.world.insert(

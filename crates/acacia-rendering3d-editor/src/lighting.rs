@@ -83,7 +83,7 @@ pub(crate) fn lighting_status(view: &dyn WorldView, profile: &LightingBakeProfil
     let Some(filter) = world.get_component::<MeshFilter>(entity) else {
         return "Lightmap: no MeshFilter.".into();
     };
-    let Some(mesh) = filter.mesh().get() else {
+    let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(&filter).get() else {
         return "Lightmap: imported mesh is not ready.".into();
     };
     let Some(transform) = world.get_component::<acacia_ecs::WorldTransform3D>(entity) else {

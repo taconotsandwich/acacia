@@ -380,7 +380,10 @@ pub(super) fn spawn_cube(app: &mut App, material: impl Material, min: Vec2) -> E
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let cube = app.world.spawn();
-    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        cube,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world.add_component(cube, MeshRenderer::default().with_material(id));
     app.world.add_component(cube, covering(min));
     cube

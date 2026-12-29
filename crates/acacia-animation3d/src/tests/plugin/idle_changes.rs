@@ -77,7 +77,7 @@ fn spawn_mesh(app: &mut App, parent: Entity) {
             import_scale: 1.0,
         },
     );
-    app.world.insert(mesh, MeshFilter::new(Handle::new(AssetId::NIL)));
+    app.world.insert(mesh, MeshFilter::default());
     app.world.insert(mesh, SkinnedMeshRenderer::default());
     app.world.insert(mesh, SkinningData { matrices: Vec::new() });
     app.world.insert(

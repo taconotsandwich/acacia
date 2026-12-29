@@ -218,6 +218,8 @@ pub struct InstanceTable {
     unloaded: Vec<Entity>,
     /// Entities that held a vertex override at the last sync.
     overridden: HashSet<Entity>,
+    /// Last observed [`crate::RuntimeMeshRegistry::change_revision`].
+    runtime_mesh_revision: u64,
     reader: ChangeReader,
     gpu: Option<TableGpu>,
 }
@@ -245,6 +247,7 @@ impl InstanceTable {
             movers: Vec::new(),
             unloaded: Vec::new(),
             overridden: HashSet::new(),
+            runtime_mesh_revision: 0,
             reader: ChangeReader::from_start(),
             gpu: None,
         }

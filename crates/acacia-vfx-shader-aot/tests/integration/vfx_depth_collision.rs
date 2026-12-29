@@ -61,7 +61,10 @@ fn fixture(gpu: &GpuDevice, bounce: f32, dampen: f32) -> (App, Entity) {
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let surface = app.world.spawn();
-    app.world.add_component(surface, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        surface,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(surface, MeshRenderer::default().with_material(material));
     app.world.add_component(

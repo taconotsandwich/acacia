@@ -14,6 +14,7 @@ use super::{at, spawn_mesh, table};
 use crate::camera_lens::CameraLens;
 use crate::camera3d::{Camera3D, ProjectionType};
 use crate::components::MeshFilter;
+use crate::engine::{mesh_filter_from_handle, mesh_filter_set_handle, mesh_filter_with_lod_meshes};
 use crate::gpu_mesh::MeshVertexOverrideStore;
 use crate::instance_table::sync::entities_to_rebuild;
 use crate::instance_table::{InstanceTable, sync_instance_table};
@@ -100,8 +101,8 @@ fn cube_sphere(position: Vec3, min: f32, max: f32) -> ([f32; 3], f32) {
 fn a_mesh_that_loads_after_its_record_was_built_gives_the_record_its_bounds() {
     let mut world = world();
     let mesh = loading();
-    let plain = spawn(&mut world, Vec3::X, MeshFilter::new(mesh.clone()));
-    let skinned = spawn(&mut world, Vec3::Y, MeshFilter::new(mesh.clone()));
+    let plain = spawn(&mut world, Vec3::X, mesh_filter_from_handle(mesh.clone()));
+    let skinned = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(mesh.clone()));
     world.insert(skinned, SkinnedMeshRenderer::default());
 
     frame(&mut world);
@@ -135,7 +136,7 @@ fn a_level_that_loads_after_its_record_was_built_replaces_the_primary_bounds() {
     let entity = spawn(
         &mut world,
         Vec3::ZERO,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![level.clone()]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![level.clone()]),
     );
     world.insert(entity, LodIndex(1));
 
@@ -155,14 +156,14 @@ fn a_level_that_loads_after_its_record_was_built_replaces_the_primary_bounds() {
 fn a_reloaded_mesh_gives_every_record_that_reads_it_its_new_bounds() {
     let mut world = world();
     let mesh = loaded(-1.0, 1.0);
-    let primary = spawn(&mut world, Vec3::ZERO, MeshFilter::new(mesh.clone()));
+    let primary = spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(mesh.clone()));
     let level = spawn(
         &mut world,
         Vec3::X,
-        MeshFilter::new(loaded(-0.5, 0.5)).with_lod_meshes(vec![mesh.clone()]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-0.5, 0.5)), vec![mesh.clone()]),
     );
     world.insert(level, LodIndex(1));
-    let other = spawn(&mut world, Vec3::Y, MeshFilter::new(loaded(-3.0, 3.0)));
+    let other = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(loaded(-3.0, 3.0)));
     frame(&mut world);
     assert_eq!(sphere(&world, primary), cube_sphere(Vec3::ZERO, -1.0, 1.0));
     assert_eq!(sphere(&world, level), cube_sphere(Vec3::X, -1.0, 1.0));
@@ -179,7 +180,7 @@ fn a_reloaded_mesh_gives_every_record_that_reads_it_its_new_bounds() {
 fn a_removed_mesh_leaves_its_records_without_extent() {
     let mut world = world();
     let mesh = loaded(-1.0, 1.0);
-    let entity = spawn(&mut world, Vec3::X, MeshFilter::new(mesh.clone()));
+    let entity = spawn(&mut world, Vec3::X, mesh_filter_from_handle(mesh.clone()));
     frame(&mut world);
     assert_eq!(sphere(&world, entity), cube_sphere(Vec3::X, -1.0, 1.0));
 
@@ -195,7 +196,7 @@ fn a_vertex_override_set_or_dropped_later_moves_the_record_between_bounds() {
     let entity = spawn(
         &mut world,
         Vec3::ZERO,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 4.0)]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![loaded(0.0, 4.0)]),
     );
     world.insert(entity, LodIndex(1));
     frame(&mut world);
@@ -249,7 +250,7 @@ fn a_level_selected_for_a_still_entity_reaches_its_record() {
     let entity = spawn(
         &mut world,
         position,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 0.5)]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![loaded(0.0, 0.5)]),
     );
 
     frame(&mut world);
@@ -273,14 +274,14 @@ fn a_level_selected_for_a_still_entity_reaches_its_record() {
 #[test]
 fn a_replaced_mesh_handle_reaches_the_record() {
     let mut world = world();
-    let entity = spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-1.0, 1.0)));
+    let entity = spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(loaded(-1.0, 1.0)));
     frame(&mut world);
     assert_eq!(sphere(&world, entity), cube_sphere(Vec3::ZERO, -1.0, 1.0));
 
-    world
-        .get_component_mut::<MeshFilter>(entity)
-        .unwrap()
-        .set_mesh(loaded(-2.0, 2.0));
+    mesh_filter_set_handle(
+        &mut world.get_component_mut::<MeshFilter>(entity).unwrap(),
+        loaded(-2.0, 2.0),
+    );
     frame(&mut world);
     assert_eq!(sphere(&world, entity), cube_sphere(Vec3::ZERO, -2.0, 2.0));
 }
@@ -309,16 +310,16 @@ fn the_sync_alone_builds_a_record_again_until_the_mesh_it_selects_loads() {
     let mut world = world();
     let mesh = loading();
     let level = loading();
-    let plain = spawn(&mut world, Vec3::X, MeshFilter::new(mesh.clone()));
-    let skinned = spawn(&mut world, Vec3::Y, MeshFilter::new(mesh.clone()));
+    let plain = spawn(&mut world, Vec3::X, mesh_filter_from_handle(mesh.clone()));
+    let skinned = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(mesh.clone()));
     world.insert(skinned, SkinnedMeshRenderer::default());
     let coarse = spawn(
         &mut world,
         Vec3::Z,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![level.clone()]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![level.clone()]),
     );
     world.insert(coarse, LodIndex(1));
-    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-3.0, 3.0)));
+    spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(loaded(-3.0, 3.0)));
 
     sync(&mut world);
     sync(&mut world);
@@ -355,14 +356,14 @@ fn the_sync_alone_follows_the_events_that_reload_unload_and_remove_a_mesh() {
     for (kind, event) in events.into_iter().enumerate() {
         let mut world = world();
         let mesh = loaded(-1.0, 1.0);
-        let primary = spawn(&mut world, Vec3::ZERO, MeshFilter::new(mesh.clone()));
+        let primary = spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(mesh.clone()));
         let level = spawn(
             &mut world,
             Vec3::X,
-            MeshFilter::new(loaded(-0.5, 0.5)).with_lod_meshes(vec![mesh.clone()]),
+            mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-0.5, 0.5)), vec![mesh.clone()]),
         );
         world.insert(level, LodIndex(1));
-        let other = spawn(&mut world, Vec3::Y, MeshFilter::new(loaded(-3.0, 3.0)));
+        let other = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(loaded(-3.0, 3.0)));
         sync(&mut world);
 
         assert!(acacia_loader::engine::handle_reload_with(&mesh, cube(-2.0, 2.0)));
@@ -394,7 +395,7 @@ fn the_sync_alone_follows_the_events_that_reload_unload_and_remove_a_mesh() {
 fn an_event_that_leaves_every_payload_in_place_builds_no_record_again() {
     let mut world = world();
     let mesh = loaded(-1.0, 1.0);
-    spawn(&mut world, Vec3::ZERO, MeshFilter::new(mesh.clone()));
+    spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(mesh.clone()));
     sync(&mut world);
 
     world.send_event(AssetEvent::Loaded {
@@ -412,7 +413,7 @@ fn the_sync_alone_follows_a_vertex_override_set_dropped_or_gone_with_its_store()
     let entity = spawn(
         &mut world,
         Vec3::ZERO,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 4.0)]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![loaded(0.0, 4.0)]),
     );
     world.insert(entity, LodIndex(1));
     let level = cube_sphere(Vec3::ZERO, 0.0, 4.0);
@@ -449,14 +450,14 @@ fn the_sync_alone_follows_a_vertex_override_set_dropped_or_gone_with_its_store()
 #[test]
 fn a_still_scene_gives_the_sync_alone_nothing_to_build_again() {
     let mut world = world();
-    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-1.0, 1.0)));
+    spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(loaded(-1.0, 1.0)));
     let coarse = spawn(
         &mut world,
         Vec3::X,
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 4.0)]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![loaded(0.0, 4.0)]),
     );
     world.insert(coarse, LodIndex(1));
-    let skinned = spawn(&mut world, Vec3::Y, MeshFilter::new(loaded(-1.0, 1.0)));
+    let skinned = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(loaded(-1.0, 1.0)));
     world.insert(skinned, SkinnedMeshRenderer::default());
     sync(&mut world);
 
@@ -496,9 +497,9 @@ fn with_level_reference() -> Handle<Mesh> {
 #[test]
 fn a_mesh_filter_is_written_only_in_the_frame_that_assigns_it_a_handle() {
     let mut world = world();
-    spawn(&mut world, Vec3::ZERO, MeshFilter::new(loaded(-1.0, 1.0)));
-    spawn(&mut world, Vec3::X, MeshFilter::new(loading()));
-    let levelled = spawn(&mut world, Vec3::Y, MeshFilter::new(with_level_reference()));
+    spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(loaded(-1.0, 1.0)));
+    spawn(&mut world, Vec3::X, mesh_filter_from_handle(loading()));
+    let levelled = spawn(&mut world, Vec3::Y, mesh_filter_from_handle(with_level_reference()));
     let mut reader = ChangeReader::from_start();
     assert_eq!(
         written::<MeshFilter>(&world, &mut reader).len(),
@@ -512,10 +513,7 @@ fn a_mesh_filter_is_written_only_in_the_frame_that_assigns_it_a_handle() {
         [levelled],
         "the bridge gives this one its level handle"
     );
-    assert_eq!(
-        world.get_component::<MeshFilter>(levelled).unwrap().lod_meshes().len(),
-        1
-    );
+    assert_eq!(world.get_component::<MeshFilter>(levelled).unwrap().lod_meshes.len(), 1);
 
     frame(&mut world);
     assert_eq!(written::<MeshFilter>(&world, &mut reader), Vec::<Entity>::new());
@@ -549,13 +547,17 @@ fn a_frame_that_changes_nothing_gives_the_sync_no_record_to_build_again() {
     let coarse = spawn(
         &mut world,
         Vec3::new(0.0, 0.0, 5.0),
-        MeshFilter::new(loaded(-1.0, 1.0)).with_lod_meshes(vec![loaded(0.0, 0.5)]),
+        mesh_filter_with_lod_meshes(mesh_filter_from_handle(loaded(-1.0, 1.0)), vec![loaded(0.0, 0.5)]),
     );
-    spawn(&mut world, Vec3::new(2.0, 0.0, 5.0), MeshFilter::new(loaded(-1.0, 1.0)));
+    spawn(
+        &mut world,
+        Vec3::new(2.0, 0.0, 5.0),
+        mesh_filter_from_handle(loaded(-1.0, 1.0)),
+    );
     let skinned = spawn(
         &mut world,
         Vec3::new(-2.0, 0.0, 5.0),
-        MeshFilter::new(loaded(-1.0, 1.0)),
+        mesh_filter_from_handle(loaded(-1.0, 1.0)),
     );
     world.insert(skinned, SkinnedMeshRenderer::default());
 

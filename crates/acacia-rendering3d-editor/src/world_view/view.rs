@@ -146,15 +146,17 @@ impl WorldView3d for Editor3dView {
 
     fn mesh_bounds(&self, world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
         let filter = world.get_component::<MeshFilter>(entity)?;
-        let mesh = filter.mesh().get()?;
+        let runtime_meshes = world.get_resource::<acacia_render3d::RuntimeMeshRegistry>();
+        let mesh = acacia_render3d::engine::mesh_filter_resolve_mesh(&filter, runtime_meshes.as_deref())?;
         let bounds = mesh.bounds();
         Some((bounds.min, bounds.max))
     }
 
     fn mesh_triangles(&self, world: &World, entity: Entity) -> Vec<[Vec3; 3]> {
+        let runtime_meshes = world.get_resource::<acacia_render3d::RuntimeMeshRegistry>();
         let Some(mesh) = world
             .get_component::<MeshFilter>(entity)
-            .and_then(|filter| filter.mesh().get())
+            .and_then(|filter| acacia_render3d::engine::mesh_filter_resolve_mesh(&filter, runtime_meshes.as_deref()))
         else {
             return Vec::new();
         };
@@ -228,8 +230,12 @@ impl WorldView3d for Editor3dView {
     fn mesh_lod_ids(&self, world: &World, meshes: &HashSet<AssetId>) -> HashSet<AssetId> {
         let mut lods = HashSet::new();
         world.for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
-            if meshes.contains(&filter.mesh().id()) {
-                lods.extend(filter.lod_meshes().iter().map(|handle| handle.id()));
+            if meshes.contains(&acacia_render3d::engine::mesh_filter_handle(filter).id()) {
+                lods.extend(
+                    acacia_render3d::engine::mesh_filter_lod_meshes(filter)
+                        .iter()
+                        .map(|handle| handle.id()),
+                );
             }
         });
         lods

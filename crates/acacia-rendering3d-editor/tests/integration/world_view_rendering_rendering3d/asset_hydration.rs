@@ -78,7 +78,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
         .app
         .world
         .for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
-            if let Some(mesh) = filter.mesh().get() {
+            if let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(filter).get() {
                 loaded.push(mesh.positions().len());
             }
         });
@@ -128,7 +128,7 @@ fn action_digest_refresh_replaces_a_loaded_mesh_with_same_id() {
                     .app
                     .world
                     .get_component::<MeshFilter>(*entity)
-                    .and_then(|filter| filter.mesh().get())
+                    .and_then(|filter| acacia_render3d::engine::mesh_filter_handle(&filter).get())
                     .map(|mesh| mesh.vertex_count())
             })
             .collect::<Vec<_>>()
@@ -203,8 +203,7 @@ fn base_mesh_refresh_invalidates_and_reloads_embedded_lod_subassets() {
                     .world
                     .get_component::<MeshFilter>(*entity)
                     .and_then(|filter| {
-                        filter
-                            .lod_meshes()
+                        acacia_render3d::engine::mesh_filter_lod_meshes(&filter)
                             .first()
                             .and_then(Handle::get)
                             .map(|mesh| mesh.vertex_count())

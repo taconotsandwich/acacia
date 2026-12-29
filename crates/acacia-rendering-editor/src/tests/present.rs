@@ -524,7 +524,8 @@ tint = {{ color = {{ r = {}, g = {}, b = {}, a = {} }} }}
         acacia_loader::engine::handle_set_loading(&mesh);
         acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
         let cube = app.world.spawn();
-        app.world.add_component(cube, MeshFilter::new(mesh));
+        app.world
+            .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
         app.world
             .add_component(cube, MeshRenderer::default().with_material(MaterialId(material_id)));
         app.world.add_component(

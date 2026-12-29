@@ -49,6 +49,7 @@ fn mesh_gpu_eviction_reuses_live_id_scratch() {
         frame: 0,
         cadence: 1,
         live_ids_scratch: HashSet::new(),
+        live_runtime_scratch: HashSet::new(),
     });
     app.add_resource(MeshGpuStore::new());
     app.add_resource(BufferStore::new());
@@ -60,6 +61,7 @@ fn mesh_gpu_eviction_reuses_live_id_scratch() {
             entity,
             MeshFilter {
                 mesh: Handle::<Mesh>::new(AssetId::new()),
+                runtime_mesh: None,
                 lod_meshes: vec![Handle::<Mesh>::new(AssetId::new()), Handle::<Mesh>::new(AssetId::new())],
             },
         );
@@ -89,13 +91,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     app.world.add_component(entity, NodeDimension::D3);
     app.world.add_component(entity, Transform3D::identity());
     app.world.add_component(entity, Camera3D::default());
-    app.world.add_component(
-        entity,
-        MeshFilter {
-            mesh: Handle::<Mesh>::new(mesh),
-            lod_meshes: Vec::new(),
-        },
-    );
+    app.world
+        .add_component(entity, MeshFilter::from_asset_handle(Handle::<Mesh>::new(mesh)));
     app.world.add_component(
         entity,
         MeshRenderer {

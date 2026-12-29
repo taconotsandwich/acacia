@@ -9,8 +9,8 @@ use acacia_material::{AlphaMode, LitPlugin, MaterialStore, PbrMaterial, PbrPlugi
 use acacia_mesh::Mesh;
 use acacia_render::{FrameTargetDescriptor, ScreenSize, camera::CameraClearMode};
 use acacia_render3d::{
-    Camera3D, CameraLens, InstanceData, InstanceRange, MaterialId, MeshFilter, MeshRenderer, ProjectionType,
-    RenderPlugin3D, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, visibility::VisibilityBitset3D,
+    Camera3D, CameraLens, InstanceData, InstanceRange, MaterialId, MeshRenderer, ProjectionType, RenderPlugin3D,
+    StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, visibility::VisibilityBitset3D,
 };
 use acacia_shader::ShaderVariantCache;
 use bytemuck::Zeroable;
@@ -88,7 +88,8 @@ fn spawn_cube(
     layer: u32,
 ) -> acacia_core::Entity {
     let entity = app.world.spawn();
-    app.world.add_component(entity, MeshFilter::new(mesh.clone()));
+    app.world
+        .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
     app.world
         .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(
@@ -339,7 +340,8 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
             .with_roughness(0.0),
     );
     let mirror = app.world.spawn();
-    app.world.add_component(mirror, MeshFilter::new(cube.clone()));
+    app.world
+        .add_component(mirror, acacia_render3d::engine::mesh_filter_from_handle(cube.clone()));
     app.world
         .add_component(mirror, MeshRenderer::default().with_material(mirror_mat));
     app.world.add_component(
@@ -380,7 +382,10 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
             .with_emissive_strength(16.0),
     );
     let green_panel = app.world.spawn();
-    app.world.add_component(green_panel, MeshFilter::new(cube.clone()));
+    app.world.add_component(
+        green_panel,
+        acacia_render3d::engine::mesh_filter_from_handle(cube.clone()),
+    );
     app.world
         .add_component(green_panel, MeshRenderer::default().with_material(green_emit));
     app.world.add_component(
@@ -399,7 +404,8 @@ fn probe_capture_gpu_culls_faces_and_layers_against_cpu_reference() {
             .with_emissive_strength(16.0),
     );
     let red_panel = app.world.spawn();
-    app.world.add_component(red_panel, MeshFilter::new(cube));
+    app.world
+        .add_component(red_panel, acacia_render3d::engine::mesh_filter_from_handle(cube));
     app.world
         .add_component(red_panel, MeshRenderer::default().with_material(red_emit));
     app.world.add_component(
@@ -545,9 +551,12 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             lods: Vec::new(),
         });
         let filter = if use_lod1 {
-            MeshFilter::new(shared_cube.clone()).with_lod_meshes(vec![acacia_shader_test_support::loaded(lod1_mesh)])
+            acacia_render3d::engine::mesh_filter_with_lod_meshes(
+                acacia_render3d::engine::mesh_filter_from_handle(shared_cube.clone()),
+                vec![acacia_shader_test_support::loaded(lod1_mesh)],
+            )
         } else {
-            MeshFilter::new(shared_cube.clone())
+            acacia_render3d::engine::mesh_filter_from_handle(shared_cube.clone())
         };
         let entity = app.world.spawn();
         app.world.add_component(entity, filter);

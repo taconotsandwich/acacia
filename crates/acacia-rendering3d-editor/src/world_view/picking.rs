@@ -23,11 +23,12 @@ pub(super) fn nearest_mesh(
     // Snapshot (entity, local AABB) for every entity with a loaded mesh,
     // releasing the world borrow before we query transforms below.
     let mut candidates = Vec::new();
+    let runtime_meshes = world.get_resource::<acacia_render3d::RuntimeMeshRegistry>();
     world.for_each_instance::<MeshFilter>(Active, |entity, filter| {
         if entity == overlays.grid {
             return;
         }
-        if let Some(mesh) = filter.mesh().get() {
+        if let Some(mesh) = acacia_render3d::engine::mesh_filter_resolve_mesh(filter, runtime_meshes.as_deref()) {
             let bounds = mesh.bounds();
             candidates.push((entity, bounds.min, bounds.max));
         }

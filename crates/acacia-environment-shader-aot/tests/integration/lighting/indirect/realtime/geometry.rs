@@ -70,15 +70,13 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
         );
         let entity = emitter_entity(&mut scene, card);
         if skinned {
-            let count = scene
-                .world_mut()
-                .get_component::<MeshFilter>(entity)
-                .unwrap()
-                .mesh()
-                .get()
-                .unwrap()
-                .positions()
-                .len();
+            let count = acacia_render3d::engine::mesh_filter_handle(
+                &scene.world_mut().get_component::<MeshFilter>(entity).unwrap(),
+            )
+            .get()
+            .unwrap()
+            .positions()
+            .len();
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Mat4::IDENTITY],

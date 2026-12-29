@@ -450,11 +450,10 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     let mut buffers = BufferStore::new();
     let mut store = MeshGpuStore::new();
 
-    let multi_lod = MeshFilter::new(loaded_mesh_handle(3)).with_lod_meshes(vec![
-        loaded_mesh_handle(30),
-        loaded_mesh_handle(60),
-        loaded_mesh_handle(90),
-    ]);
+    let multi_lod = acacia_render3d::engine::mesh_filter_with_lod_meshes(
+        acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(3)),
+        vec![loaded_mesh_handle(30), loaded_mesh_handle(60), loaded_mesh_handle(90)],
+    );
 
     // Forced LOD index picks the matching LOD mesh's index_count.
     let lod1 = resolve_lod_gpu_mesh(&multi_lod, 1, &mut store, &gpu, &mut buffers).expect("LOD 1 mesh resolves");
@@ -472,7 +471,7 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     assert_eq!(oob.index_count, 3, "out-of-range index uses primary mesh");
 
     // Common case: no LOD meshes authored -> primary mesh at any level.
-    let no_lod = MeshFilter::new(loaded_mesh_handle(12));
+    let no_lod = acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(12));
     let primary =
         resolve_lod_gpu_mesh(&no_lod, 3, &mut store, &gpu, &mut buffers).expect("no-LOD entity resolves primary mesh");
     assert_eq!(primary.index_count, 12, "empty lod_meshes uses primary mesh");
@@ -480,7 +479,10 @@ fn resolve_lod_gpu_mesh_swaps_to_selected_lod_with_fallbacks() {
     // Selected LOD asset not yet loaded -> primary mesh fallback (no pop).
     let loading: Handle<Mesh> = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&loading);
-    let pending_lod = MeshFilter::new(loaded_mesh_handle(7)).with_lod_meshes(vec![loading]);
+    let pending_lod = acacia_render3d::engine::mesh_filter_with_lod_meshes(
+        acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(7)),
+        vec![loading],
+    );
     let fallback = resolve_lod_gpu_mesh(&pending_lod, 1, &mut store, &gpu, &mut buffers)
         .expect("unloaded LOD mesh falls back to primary");
     assert_eq!(
@@ -502,7 +504,10 @@ fn camera_collection_skips_disabled_renderers() {
     let mut spawn_mesh = |skinned: bool| {
         let entity = world.spawn();
         world.add_component(entity, WorldTransform3D::identity());
-        world.add_component(entity, MeshFilter::new(loaded_mesh_handle(3)));
+        world.add_component(
+            entity,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(3)),
+        );
         world.add_component(entity, MeshRenderer::default());
         if skinned {
             world.add_component(entity, SkinnedMeshRenderer::default());
@@ -733,7 +738,10 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
 
     let skinned = world.spawn();
     world.add_component(skinned, WorldTransform3D::identity());
-    world.add_component(skinned, MeshFilter::new(loaded_mesh_handle(3)));
+    world.add_component(
+        skinned,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(3)),
+    );
     world.add_component(skinned, MeshRenderer::default().with_material(mat_id));
     let mut skinned_renderer = SkinnedMeshRenderer::default();
     skinned_renderer.set_skinning(
@@ -763,7 +771,10 @@ fn collect_skinned_entity_builds_draw_command_and_override() {
         world.add_component(entity, WorldTransform3D::identity());
         world.add_component(
             entity,
-            MeshFilter::new(fixtures::loaded_handle(base)).with_lod_meshes(vec![level_mesh]),
+            acacia_render3d::engine::mesh_filter_with_lod_meshes(
+                acacia_render3d::engine::mesh_filter_from_handle(fixtures::loaded_handle(base)),
+                vec![level_mesh],
+            ),
         );
         world.add_component(entity, MeshRenderer::default().with_material(mat_id));
         world.add_component(entity, renderer.clone());

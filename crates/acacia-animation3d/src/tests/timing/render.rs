@@ -29,7 +29,7 @@ fn mesh_on_animator_consumes_interpolated_skinning_and_morphs() {
             }),
         },
     );
-    app.world.insert(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
+    app.world.insert(entity, MeshFilter::default());
     app.world.insert(entity, SkinnedMeshRenderer::default());
     tick(&mut app, 0.25, FrameExecution::UpdateAndRender);
     let renderer = app.world.get::<SkinnedMeshRenderer>(entity).unwrap();

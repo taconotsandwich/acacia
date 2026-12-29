@@ -16,16 +16,19 @@ pub struct FfiMeshFilter {
 impl From<MeshFilter> for FfiMeshFilter {
     fn from(filter: MeshFilter) -> Self {
         FfiMeshFilter {
-            mesh: *filter.mesh().id().value().as_bytes(),
+            mesh: *acacia_render3d::engine::mesh_filter_handle(&filter)
+                .id()
+                .value()
+                .as_bytes(),
         }
     }
 }
 
 impl From<FfiMeshFilter> for MeshFilter {
     fn from(ffi: FfiMeshFilter) -> Self {
-        MeshFilter::new(Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(
-            ffi.mesh,
-        ))))
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::<Mesh>::new(AssetId::from_uuid(
+            uuid::Uuid::from_bytes(ffi.mesh),
+        )))
     }
 }
 

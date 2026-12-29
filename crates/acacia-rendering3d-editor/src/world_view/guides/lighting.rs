@@ -123,7 +123,7 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     let Some(filter) = world.get_component::<MeshFilter>(entity) else {
         return;
     };
-    let Some(mesh) = filter.mesh().get() else {
+    let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(&filter).get() else {
         return;
     };
     let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {

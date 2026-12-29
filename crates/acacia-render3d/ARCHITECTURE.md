@@ -10,8 +10,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Responsibilities
 
 - Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `SkinnedMeshRenderer`,
-  `BillboardRenderer`, `Decal`, `Skybox`, LOD components, and
-  `acacia.render3d.*` node descriptors.
+  `BillboardRenderer`, `Decal`, `Skybox`, LOD components, `RuntimeMesh`
+  (`RuntimeMeshRegistry`, `MeshRef`, `MeshData`) and `acacia.render3d.*` descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
@@ -27,7 +27,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `plugin` | `RenderPlugin3D`: installs the render core, `LightPlugin3D`, components, resources, the `ExposureOverride` zone schema (crate-private `ZoneOverrides`) and PreRender systems |
+| `plugin` | `RenderPlugin3D`: installs render core, `LightPlugin3D`, components, `RuntimeMeshRegistry`, resources, `ExposureOverride` zone schema, PreRender systems and PostRender `RuntimeMeshRelease` |
 | `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, the camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
@@ -37,22 +37,24 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
 | `instance_table`, `instance_buffer`, `object_uniforms`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `ObjectUniformTable` (group-2 binding 0 uniform override table); `StaticInstanceBatches` |
-| `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore`, `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
+| `mesh_ref`, `runtime_mesh` | `MeshRef`, `MeshKind`, `MeshData` (`generate_normals`), `RuntimeMesh`, `RuntimeMeshError`, `RuntimeMeshRegistry`, `RuntimeMeshHandle`, `ScriptCtx` calls (`native-scripts`) |
+| `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore` (asset + revisioned runtime meshes), `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature` (sized by its `max_draws` and `compact_draws` settings), `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs` (each entity's input buffer: a start word per drawn vertex and one past the last, a joint and a weight word per skin influence, then morph weights and skin matrices; a skinned vertex without weight leaves the renderer undeformed), `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
-| `src/script.rs`, `src/engine.rs` | Explicit opt-in script API re-exports; engine-facing camera, morph, exposure, and cloud helpers |
+| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `MeshRef` wire, morph, exposure and cloud helpers |
 
 ## Key types
 
 - `Camera3D`: projection, viewport, target, priority, lens (field of view,
   clip planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
-- `MeshFilter` and `MeshRenderer`: mesh handle with LOD meshes;
-  material, sort layer and order, shadow casting, `GlobalIllumination`.
+- `MeshFilter` and `MeshRenderer`: `MeshRef` (asset or runtime) with derived LODs;
+  material, sort layer/order, shadows, `GlobalIllumination`. `RuntimeMesh` and
+  `RuntimeMeshRegistry`: script-owned in-memory geometry in generational slots
+  (never in `AssetServer`), queued on `Drop` for `PostRender` release.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
-  static batch), rewriting only changed entities and those settling after
-  motion. `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
+  static batch). `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
   persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
@@ -62,18 +64,17 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Flow
 
-1. PreRender: `SyncMeshAssets` swaps node-loaded mesh ids for loaded
-   handles. After it, `UpdateCameraAspect`, `PropagateTransforms` and
-   `PrepareZones`, `FrustumCull` fills `VisibilityBitset3D` (main camera).
+1. PreRender: `SyncMeshAssets` resolves node-loaded mesh ids. After it,
+   `UpdateCameraAspect`, `PropagateTransforms` and `PrepareZones`, `FrustumCull`
+   fills `VisibilityBitset3D` (main camera).
 2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect` writes
    `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` rebuilds records on
-   a component write, a mesh load or asset event, or a vertex override flip.
+   component writes, mesh loads/asset events, runtime-mesh changes or vertex overrides.
 3. `UploadStaticInstances` writes static batches into `InstanceTable` and queues
-   uploads beside `EvictMeshGpu`; `acacia-material` reads the table.
-   `BindMaterialOverrides` runs after `SyncMaterialAssets`, before draw lists.
-   With `navigation-3d`, `GenerateRender3DNavigation` runs after `SyncMeshAssets`,
-   before `CHECK_EMPTY_NAV_SURFACES_3D_SET`, incrementally updating `NavMeshSource3D`
-   for changed `MeshFilter`s under `NavMeshSurface3D` (skipping agents/obstacles, `Tilemap3D`, other writers).
+   uploads beside `EvictMeshGpu`; `BindMaterialOverrides` runs after `SyncMaterialAssets`,
+   before draw lists. With `navigation-3d`, `GenerateRender3DNavigation` runs after
+   `SyncMeshAssets` and before `CHECK_EMPTY_NAV_SURFACES_3D_SET` (skipping agents/obstacles,
+   `Tilemap3D`, other writers). PostRender: `RuntimeMeshRelease` drains dropped handles.
 4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
    `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
    rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
@@ -81,15 +82,16 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Invariants and decisions
 
 1. `RenderPlugin3D` builds once: a second add returns early. Every mesh uploads
-   as one interleaved `SurfaceVertex` stream (lightmap UVs included); asset
-   events invalidate uploads, and every 30 frames unreferenced meshes are freed.
+   as one interleaved `SurfaceVertex` stream (lightmap UVs included); asset events
+   invalidate asset uploads, runtime meshes re-upload on revision change, `PostRender`
+   drains dropped `RuntimeMesh` handles, and every 30 frames unreferenced meshes free.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
    meshes with non-finite bounds are never culled. Level 0 draws the primary
-   mesh and level `L + 1` its `lods[L]` (`MeshFilter::lod_mesh`; the primary
-   mesh under a `MeshVertexOverrideStore` override), which takes over below
-   `lods[L].screen_threshold` times the viewport height, else
-   `LOD0_SCREEN_THRESHOLD` halved by `LOD_CROSSOVER_RATIO` per level, with
-   `LodConfig` hysteresis and `LodCrossfade`; no frame target skips it.
+   mesh and level `L + 1` its `lods[L]` (`engine::mesh_filter_lod_mesh`; primary
+   under a `MeshVertexOverrideStore` override), taking over below
+   `lods[L].screen_threshold` times viewport height, else `LOD0_SCREEN_THRESHOLD`
+   halved by `LOD_CROSSOVER_RATIO` per level, with `LodConfig` hysteresis and
+   `LodCrossfade`; no frame target skips it. Runtime meshes carry no LODs and never serialize.
 3. The main camera is the highest-priority enabled base camera
    `ExclusiveCamera3D` admits (ties to lower entity index); without one,
    `FrustumCull` takes the highest-priority admitted camera. GPU culling is
@@ -132,19 +134,17 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Features
 
 - `authoring`: dimensioned descriptors. `shader-authoring`: `shader_registry` (`-shader-aot`).
-- `server`: forwards `server` to `acacia-render`.
-- `native-scripts`: `MaterialOverrides` script calls (`acacia/script`).
+- `server`: forwards `server` to `acacia-render`. `native-scripts`: `MaterialOverrides`/`RuntimeMesh` script calls (`acacia/script`).
 - `navigation-3d`: node-mesh `NavMeshSource3D` extraction (weakly enabled by `acacia-navigation3d`).
 
 ## Testing
 
 - `src/tests/` mirrors modules (`acacia-gpu-test-support`, `acacia-tracing-test-support`,
-  `ScriptHarness`); `-shader-aot` tests deformation kernels; `tests/integration/`
-  covers LOD, cull parity, indirect fallback, `shader_registry`.
-- `benches/frame_preparation.rs`: skinning, morph inputs, `InstanceTable` sync, an unchanged frame.
+  `ScriptHarness`); `-shader-aot` tests deformation kernels; `tests/integration/` covers LOD,
+  cull parity, indirect fallback, `shader_registry`; `benches/frame_preparation.rs` benchmarks prep.
 - Steps: `breadth.acacia-render3d`, `.shader`, `gpu.render3d-{mesh-lightmap-uv,resources}`, `isolation.runtime-render3d-build`.
 
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, mesh renderer, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, decal and exposure types.

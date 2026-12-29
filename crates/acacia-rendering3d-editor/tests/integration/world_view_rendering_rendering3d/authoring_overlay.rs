@@ -182,7 +182,7 @@ fn gizmo_drawer_lines_are_depth_tested_against_3d_geometry() {
     let cube = r.app.world.spawn();
     r.app
         .world
-        .add_component(cube, acacia_render3d::components::MeshFilter::new(mesh));
+        .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     r.app.world.add_component(
         cube,
         acacia_render3d::components::MeshRenderer::default().with_material(material),

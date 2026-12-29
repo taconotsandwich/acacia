@@ -8,7 +8,7 @@ use acacia_editor_theme::{Rgba8, TEXT};
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, MeshVertexAttributes, cube_mesh};
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshRenderer};
 use glam::{Quat, Vec3};
 
 pub const EDITOR_GRID_HALF_EXTENT: f32 = 50.0;
@@ -73,7 +73,8 @@ pub(super) fn spawn_editor_grid(app: &mut acacia_app::App) -> acacia_core::Entit
         store.insert(grid_material, UnlitMaterial::default().with_base_color(Color::WHITE));
     }
     let grid_entity = app.world.spawn();
-    app.world.add_component(grid_entity, MeshFilter::new(grid_mesh));
+    app.world
+        .add_component(grid_entity, acacia_render3d::engine::mesh_filter_from_handle(grid_mesh));
     app.world
         .add_component(grid_entity, MeshRenderer::default().with_material(grid_material));
     app.world.add_component(

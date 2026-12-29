@@ -23,17 +23,20 @@ fn hydrates_and_reloads_external_lod_subassets() {
     let mut world = World::new();
     world.register_component::<MeshFilter>("MeshFilter");
     let entity = world.spawn();
-    world.add_component(entity, MeshFilter::new(Handle::new(base_id)));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::new(base_id)),
+    );
 
     assert_eq!(
         hydrate_mesh_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned())),
         1
     );
     let filter = world.get_component::<MeshFilter>(entity).unwrap();
-    assert_eq!(filter.lod_meshes().len(), 1);
-    assert_eq!(filter.lod_meshes()[0].id(), lod_id);
+    assert_eq!(mesh_filter_lod_meshes(&filter).len(), 1);
+    assert_eq!(mesh_filter_lod_meshes(&filter)[0].id(), lod_id);
     assert_eq!(
-        filter.lod_meshes()[0].get().unwrap().vertex_count(),
+        mesh_filter_lod_meshes(&filter)[0].get().unwrap().vertex_count(),
         first_lod.vertex_count()
     );
     drop(filter);
@@ -50,9 +53,9 @@ fn hydrates_and_reloads_external_lod_subassets() {
     );
 
     let filter = world.get_component::<MeshFilter>(entity).unwrap();
-    assert_eq!(filter.lod_meshes().len(), 1);
+    assert_eq!(mesh_filter_lod_meshes(&filter).len(), 1);
     assert_eq!(
-        filter.lod_meshes()[0].get().unwrap().vertex_count(),
+        mesh_filter_lod_meshes(&filter)[0].get().unwrap().vertex_count(),
         second_lod.vertex_count()
     );
 }
@@ -63,16 +66,16 @@ fn a_mesh_that_does_not_decode_is_handed_back_and_stays_unloaded() {
     let mut world = World::new();
     world.register_component::<MeshFilter>("MeshFilter");
     let entity = world.spawn();
-    world.add_component(entity, MeshFilter::new(Handle::new(mesh_id)));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::new(mesh_id)),
+    );
     let artifacts = Artifacts::new(|id| (id == mesh_id).then(|| b"written by an older engine".to_vec()));
 
     assert_eq!(hydrate_mesh_assets(&mut world, &artifacts), 0);
     assert_eq!(artifacts.undecodable(), [mesh_id]);
     assert!(
-        world
-            .get_component::<MeshFilter>(entity)
-            .unwrap()
-            .mesh()
+        mesh_filter_handle(&world.get_component::<MeshFilter>(entity).unwrap())
             .get()
             .is_none()
     );

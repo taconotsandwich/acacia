@@ -137,9 +137,15 @@ fn canonical_fragment_instance_hydrates_every_member_mesh_and_material() {
             .world
             .get_component::<MeshFilter>(entity)
             .unwrap_or_else(|| panic!("{name} carries a MeshFilter"));
-        assert_eq!(filter.mesh().id(), mesh_id, "{name} references its own mesh");
         assert_eq!(
-            filter.mesh().get().map(|loaded| loaded.vertex_count()),
+            acacia_render3d::engine::mesh_filter_handle(&filter).id(),
+            mesh_id,
+            "{name} references its own mesh"
+        );
+        assert_eq!(
+            acacia_render3d::engine::mesh_filter_handle(&filter)
+                .get()
+                .map(|loaded| loaded.vertex_count()),
             Some(mesh.vertex_count()),
             "{name} hydrates its real geometry from the project import store"
         );

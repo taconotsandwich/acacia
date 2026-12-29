@@ -192,7 +192,10 @@ fn spawn_sheet(app: &mut App, material: PbrMaterial) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let sheet = app.world.spawn();
-    app.world.add_component(sheet, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        sheet,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(sheet, MeshRenderer::default().with_material(id));
     app.world.add_component(

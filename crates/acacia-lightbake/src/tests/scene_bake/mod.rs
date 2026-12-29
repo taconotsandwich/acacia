@@ -161,7 +161,8 @@ fn emissive_floor(app: &mut acacia_app::App, size: f32, nits: f32) -> Entity {
     acacia_loader::engine::handle_set_loading(&mesh);
     acacia_loader::engine::handle_set_loaded(&mesh, acacia_mesh::plane_mesh());
     let floor = spawn_at(app, Vec3::ZERO, Quat::IDENTITY, size);
-    app.world.add_component(floor, MeshFilter::new(mesh));
+    app.world
+        .add_component(floor, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     app.world
         .add_component(floor, MeshRenderer::default().with_material(material));
     floor
@@ -445,8 +446,10 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
 fn a_renderer_whose_mesh_is_not_imported_stops_the_bake() {
     let mut app = bake_app();
     let floor = emissive_floor(&mut app, 1.0, 1.0);
-    app.world
-        .add_component(floor, MeshFilter::new(Handle::new(AssetId::new())));
+    app.world.add_component(
+        floor,
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::new(AssetId::new())),
+    );
     let names = HashMap::from([(floor, "Floor".to_string())]);
     match gather_scene(&app.world, &names) {
         Err(SceneBakeError::MissingMesh { node }) => assert_eq!(node, "Floor"),

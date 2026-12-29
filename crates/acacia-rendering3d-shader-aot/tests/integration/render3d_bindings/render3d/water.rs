@@ -398,7 +398,10 @@ fn spawn_box(world: &mut World, position: Vec3, scale: Vec3) -> Entity {
         UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
     );
     let cube = world.spawn();
-    world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    world.add_component(
+        cube,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     world.add_component(cube, MeshRenderer::default().with_material(material));
     world.add_component(
         cube,

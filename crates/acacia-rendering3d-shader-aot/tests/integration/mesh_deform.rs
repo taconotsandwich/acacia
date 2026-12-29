@@ -509,7 +509,10 @@ fn static_morph_override_persists_until_its_weights_clear() {
             weights: vec![("Smile".to_string(), 1.0)],
         },
     );
-    world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(mesh)));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(acacia_shader_test_support::loaded(mesh)),
+    );
 
     run_morph_sync(&mut world);
     let output = world

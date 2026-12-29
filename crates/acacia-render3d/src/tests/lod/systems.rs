@@ -114,7 +114,14 @@ fn spawn_visible_lod_entity(
         entity,
         acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
     );
-    world.add_component(entity, MeshFilter { mesh, lod_meshes: lods });
+    world.add_component(
+        entity,
+        MeshFilter {
+            mesh,
+            runtime_mesh: None,
+            lod_meshes: lods,
+        },
+    );
     world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }
@@ -265,6 +272,7 @@ fn lod_select_skips_entities_whose_mesh_is_not_yet_loaded() {
         entity,
         MeshFilter {
             mesh: loading_handle,
+            runtime_mesh: None,
             lod_meshes: lods,
         },
     );
@@ -312,10 +320,7 @@ fn lod_bridge_populates_lod_meshes_with_deterministic_handles() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        MeshFilter {
-            mesh: base_handle,
-            lod_meshes: Vec::new(),
-        },
+        MeshFilter::from_asset_handle(base_handle),
     );
 
     let mut system = lod_bridge_system.into_system();
@@ -374,10 +379,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     let entity_loading = world.spawn();
     world.add_component(
         entity_loading,
-        MeshFilter {
-            mesh: loading,
-            lod_meshes: Vec::new(),
-        },
+        MeshFilter::from_asset_handle(loading),
     );
 
     // Entity B: loaded base mesh with NO LOD references.
@@ -392,10 +394,7 @@ fn lod_bridge_skips_unloaded_or_lodless_base() {
     let entity_no_lods = world.spawn();
     world.add_component(
         entity_no_lods,
-        MeshFilter {
-            mesh: loaded,
-            lod_meshes: Vec::new(),
-        },
+        MeshFilter::from_asset_handle(loaded),
     );
 
     let mut system = lod_bridge_system.into_system();
@@ -600,8 +599,8 @@ fn an_imported_mesh_draws_its_base_up_close_and_each_level_one_boundary_further(
             .0;
         let filter = world.get_component::<MeshFilter>(entity).expect("MeshFilter present");
         (
-            filter.lod_mesh(level).id(),
-            filter.lod_meshes().get(usize::from(level)).map(Handle::id),
+            filter.lod_mesh_handle(level).id(),
+            filter.lod_meshes.get(usize::from(level)).map(Handle::id),
             crossfade,
         )
     };

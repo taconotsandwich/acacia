@@ -7,7 +7,7 @@ use acacia_editor::package::PreviewMarkers;
 use acacia_loader::Handle;
 use acacia_material::{MaterialStore, UnlitMaterial};
 use acacia_mesh::{Mesh, cube_mesh};
-use acacia_render3d::components::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::components::{MaterialId, MeshRenderer};
 use glam::{Quat, Vec3};
 
 /// The palette a [`PreviewMarker`](acacia_editor::package::PreviewMarker)'s
@@ -42,7 +42,7 @@ pub(super) fn spawn(world: &mut World, markers: &PreviewMarkers) -> Vec<Entity> 
     let mut spawned = Vec::with_capacity(markers.markers.len());
     for marker in &markers.markers {
         let entity = world.spawn();
-        world.add_component(entity, MeshFilter::new(mesh.clone()));
+        world.add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
         world.add_component(
             entity,
             MeshRenderer::default()

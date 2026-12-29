@@ -37,7 +37,10 @@ fn pick_node_at_selects_the_cube_the_camera_frames() {
     let handle = Handle::<Mesh>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, cube_mesh());
-    renderer.app.world.add_component(entity, MeshFilter::new(handle));
+    renderer
+        .app
+        .world
+        .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(handle));
     renderer.entity_to_node.insert(entity, "cube-node".to_string());
 
     assert_eq!(renderer.pick_node_at(128.0, 128.0).as_deref(), Some("cube-node"));

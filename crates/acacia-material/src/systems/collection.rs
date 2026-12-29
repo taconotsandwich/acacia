@@ -65,8 +65,8 @@ fn skinned_level<'a>(
     base: &'a Arc<Mesh>,
     level: u8,
 ) -> Option<SkinnedLevel<'a>> {
-    let selected = mesh_filter.lod_mesh(level);
-    if selected.id() != mesh_filter.mesh().id()
+    let selected = acacia_render3d::engine::mesh_filter_lod_mesh(mesh_filter, level);
+    if selected.id() != acacia_render3d::engine::mesh_filter_handle(mesh_filter).id()
         && let Some(lod) = usize::from(level)
             .checked_sub(1)
             .and_then(|index| acacia_mesh::engine::lods(base).get(index))
@@ -85,7 +85,11 @@ fn skinned_level<'a>(
     }
     let gpu_mesh = res
         .mesh_gpu_store
-        .get_or_upload(mesh_filter.mesh(), res.gpu, res.buffers)
+        .get_or_upload(
+            acacia_render3d::engine::mesh_filter_handle(mesh_filter),
+            res.gpu,
+            res.buffers,
+        )
         .cloned()?;
     Some(SkinnedLevel {
         mesh: Arc::clone(base),
@@ -278,7 +282,7 @@ fn incoming_lod(
     }
     // Level `L + 1` draws `lod_meshes[L]`; a level past them has no coarser
     // mesh to fade toward.
-    let handle = mesh_filter.lod_meshes().get(usize::from(lod.level))?;
+    let handle = acacia_render3d::engine::mesh_filter_lod_meshes(mesh_filter).get(usize::from(lod.level))?;
     let mesh = handle.get()?;
     let gpu_mesh = res
         .mesh_gpu_store
@@ -326,11 +330,12 @@ pub(super) fn collect_mesh_entity(
     // morphs, cloth), so an entity with one draws the primary mesh's indices
     // at every level and never draws another level over them.
     let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
+    let primary = acacia_render3d::engine::mesh_filter_handle(input.mesh_filter);
     let selected_mesh = match vertex_buffer_override {
-        Some(_) => input.mesh_filter.mesh(),
-        None => input.mesh_filter.lod_mesh(lod.level),
+        Some(_) => primary,
+        None => acacia_render3d::engine::mesh_filter_lod_mesh(input.mesh_filter, lod.level),
     };
-    let bounds_mesh = selected_mesh.get().or_else(|| input.mesh_filter.mesh().get());
+    let bounds_mesh = selected_mesh.get().or_else(|| primary.get());
     let Some(bounds_mesh) = bounds_mesh else {
         table.clear_crossfade(input.entity);
         return;
@@ -422,7 +427,7 @@ pub(super) fn collect_skinned_entity(
         return;
     };
 
-    let Some(base) = input.mesh_filter.mesh().get() else {
+    let Some(base) = acacia_render3d::engine::mesh_filter_handle(input.mesh_filter).get() else {
         return;
     };
     let (bounds_center, bounds_radius) =

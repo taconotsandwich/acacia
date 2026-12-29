@@ -17,7 +17,7 @@ use acacia_node::{NodeData, NodeFile, NodeHeader};
 #[cfg(all(feature = "rendering2d-test-support", feature = "rendering3d-test-support"))]
 use acacia_render3d::components::MaterialId;
 #[cfg(feature = "rendering3d-test-support")]
-use acacia_render3d::components::{MeshFilter, MeshRenderer};
+use acacia_render3d::components::MeshRenderer;
 #[cfg(any(test, feature = "rendering2d-test-support"))]
 use glam::Vec2;
 use glam::{Quat, Vec3};

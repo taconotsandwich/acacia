@@ -16,36 +16,39 @@ fn mesh_handle_with_indices(index_count: usize) -> Handle<Mesh> {
 fn lod_mesh_draws_the_primary_mesh_at_level_zero_and_each_lod_mesh_after() {
     let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
+        runtime_mesh: None,
         lod_meshes: vec![
             mesh_handle_with_indices(30),
             mesh_handle_with_indices(60),
             mesh_handle_with_indices(90),
         ],
     };
-    assert_eq!(filter.lod_mesh(0).get().unwrap().index_count(), 3);
-    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 30);
-    assert_eq!(filter.lod_mesh(2).get().unwrap().index_count(), 60);
-    assert_eq!(filter.lod_mesh(3).get().unwrap().index_count(), 90);
+    assert_eq!(filter.lod_mesh_handle(0).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh_handle(1).get().unwrap().index_count(), 30);
+    assert_eq!(filter.lod_mesh_handle(2).get().unwrap().index_count(), 60);
+    assert_eq!(filter.lod_mesh_handle(3).get().unwrap().index_count(), 90);
 }
 
 #[test]
 fn lod_mesh_falls_back_to_primary_when_empty() {
     let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
+        runtime_mesh: None,
         lod_meshes: Vec::new(),
     };
-    assert_eq!(filter.lod_mesh(0).get().unwrap().index_count(), 3);
-    assert_eq!(filter.lod_mesh(5).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh_handle(0).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh_handle(5).get().unwrap().index_count(), 3);
 }
 
 #[test]
 fn lod_mesh_falls_back_to_primary_when_out_of_range() {
     let filter = MeshFilter {
         mesh: mesh_handle_with_indices(3),
+        runtime_mesh: None,
         lod_meshes: vec![mesh_handle_with_indices(30)],
     };
-    assert_eq!(filter.lod_mesh(1).get().unwrap().index_count(), 30);
-    assert_eq!(filter.lod_mesh(2).get().unwrap().index_count(), 3);
+    assert_eq!(filter.lod_mesh_handle(1).get().unwrap().index_count(), 30);
+    assert_eq!(filter.lod_mesh_handle(2).get().unwrap().index_count(), 3);
 }
 
 #[test]

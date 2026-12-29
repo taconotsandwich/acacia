@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use acacia_core::{AssetId, Resource};
 use acacia_ecs::{Component, ComponentClone};
 use acacia_gpu::{BufferStore, GpuDevice};
@@ -9,6 +11,8 @@ use glam::Vec2;
 
 use crate::GlobalIllumination;
 use crate::gpu_mesh::GpuMesh;
+use crate::mesh_ref::{MeshRef, MeshRefParts};
+use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -38,7 +42,7 @@ impl DescriptorField for MaterialId {
     }
 }
 
-/// References a Mesh asset for rendering.
+/// References a mesh asset or [`crate::RuntimeMesh`] for rendering.
 #[derive(Debug, Clone, acacia_node::NodeComponent)]
 #[node_component(
     key = "acacia.render3d.MeshFilter",
@@ -49,6 +53,9 @@ impl DescriptorField for MaterialId {
 pub struct MeshFilter {
     #[node_component(rename = "Mesh")]
     pub(crate) mesh: Handle<Mesh>,
+    /// Script-assigned runtime mesh handle, never authored or serialized.
+    #[node_component(skip)]
+    pub(crate) runtime_mesh: Option<RuntimeMeshHandle>,
     /// Coarser alternatives to `mesh`, ordered highest to lowest detail, one
     /// per entry of the mesh asset's LOD table: LOD level `L + 1` draws
     /// `lod_meshes[L]`, and level 0 draws `mesh`. If empty, only `mesh` is
@@ -56,6 +63,16 @@ pub struct MeshFilter {
     /// asset, so it is derived state and never authored.
     #[node_component(skip)]
     pub(crate) lod_meshes: Vec<Handle<Mesh>>,
+}
+
+impl Default for MeshFilter {
+    fn default() -> Self {
+        Self {
+            mesh: Handle::new(AssetId::NIL),
+            runtime_mesh: None,
+            lod_meshes: Vec::new(),
+        }
+    }
 }
 
 impl Component for MeshFilter {
@@ -67,52 +84,85 @@ impl Component for MeshFilter {
 }
 
 impl MeshFilter {
-    pub fn new(mesh: Handle<Mesh>) -> Self {
+    /// The mesh reference this filter currently points to.
+    pub fn mesh(&self) -> MeshRef {
+        if let Some(handle) = self.runtime_mesh {
+            return MeshRef::from_parts(MeshRefParts::Runtime(handle.value()));
+        }
+        let id = self.mesh.id();
+        if id == AssetId::NIL {
+            MeshRef::nil()
+        } else {
+            MeshRef::from_parts(MeshRefParts::Asset(id))
+        }
+    }
+
+    /// Point this filter at an imported mesh asset, a [`crate::RuntimeMesh`],
+    /// or [`MeshRef::nil()`].
+    pub fn set_mesh(&mut self, mesh: MeshRef) {
+        match mesh.parts() {
+            MeshRefParts::Nil => {
+                self.mesh = Handle::new(AssetId::NIL);
+                self.runtime_mesh = None;
+                self.lod_meshes.clear();
+            }
+            MeshRefParts::Asset(id) => {
+                if self.runtime_mesh.is_some() || self.mesh.id() != id {
+                    self.mesh = Handle::new(id);
+                    self.runtime_mesh = None;
+                    self.lod_meshes.clear();
+                }
+            }
+            MeshRefParts::Runtime(bits) => {
+                self.mesh = Handle::new(AssetId::NIL);
+                self.runtime_mesh = RuntimeMeshHandle::from_bits(bits);
+                self.lod_meshes.clear();
+            }
+        }
+    }
+
+    /// Builder setting [`Self::mesh`].
+    #[must_use]
+    pub fn with_mesh(mut self, mesh: MeshRef) -> Self {
+        self.set_mesh(mesh);
+        self
+    }
+
+    pub(crate) fn from_asset_handle(mesh: Handle<Mesh>) -> Self {
         Self {
             mesh,
+            runtime_mesh: None,
             lod_meshes: Vec::new(),
         }
     }
 
-    pub fn mesh(&self) -> &Handle<Mesh> {
-        &self.mesh
-    }
-
-    pub fn set_mesh(&mut self, mesh: Handle<Mesh>) {
+    pub(crate) fn set_asset_handle(&mut self, mesh: Handle<Mesh>) {
         self.mesh = mesh;
+        self.runtime_mesh = None;
     }
 
-    #[must_use]
-    pub fn with_mesh(mut self, mesh: Handle<Mesh>) -> Self {
-        self.mesh = mesh;
-        self
-    }
-
-    pub fn lod_meshes(&self) -> &[Handle<Mesh>] {
-        &self.lod_meshes
-    }
-
-    pub fn set_lod_meshes(&mut self, lod_meshes: Vec<Handle<Mesh>>) {
-        self.lod_meshes = lod_meshes;
-    }
-
-    #[must_use]
-    pub fn with_lod_meshes(mut self, lod_meshes: Vec<Handle<Mesh>>) -> Self {
-        self.lod_meshes = lod_meshes;
-        self
-    }
-
-    /// Resolve the mesh handle for a selected LOD `level`.
+    /// Resolve the asset mesh handle for a selected LOD `level`.
     ///
     /// Level 0 is the primary `mesh` and level `L` is `lod_meshes[L - 1]`,
     /// matching the range `lod_select_system` produces
     /// (`0..=lod_meshes.len()`). Falls back to the primary `mesh` when `level`
     /// is out of range, so the common (no-LOD) case keeps drawing `mesh`.
-    pub fn lod_mesh(&self, level: u8) -> &Handle<Mesh> {
+    pub(crate) fn lod_mesh_handle(&self, level: u8) -> &Handle<Mesh> {
         usize::from(level)
             .checked_sub(1)
             .and_then(|index| self.lod_meshes.get(index))
             .unwrap_or(&self.mesh)
+    }
+
+    /// Resolve the primary CPU mesh, reading `runtime_meshes` when a runtime
+    /// handle is set or the asset handle otherwise.
+    pub(crate) fn resolve_mesh(&self, runtime_meshes: Option<&RuntimeMeshRegistry>) -> Option<Arc<Mesh>> {
+        if let Some(handle) = self.runtime_mesh {
+            return runtime_meshes
+                .and_then(|registry| registry.get(handle))
+                .map(|entry| Arc::clone(entry.mesh()));
+        }
+        self.mesh.get()
     }
 }
 

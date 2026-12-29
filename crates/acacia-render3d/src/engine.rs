@@ -12,7 +12,12 @@ use crate::camera3d::Camera3D;
 use crate::components::MeshFilter;
 use crate::environment_passes::CloudQuality;
 use crate::exposure::ExposureMetering;
+use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::skinned_mesh::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
+
+pub use crate::mesh_ref::{
+    MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_parts, mesh_ref_to_wire,
+};
 
 /// Read the authored renderer asset id of `camera`.
 pub const fn camera_3d_renderer(camera: &Camera3D) -> AcaciaRenderer3DId {
@@ -44,9 +49,84 @@ pub const fn exposure_metering_index(metering: ExposureMetering) -> u32 {
     metering as u32
 }
 
+/// Build a [`MeshFilter`] bound to an asset `Handle<Mesh>`.
+pub fn mesh_filter_from_handle(mesh: Handle<Mesh>) -> MeshFilter {
+    MeshFilter::from_asset_handle(mesh)
+}
+
+/// Borrow `filter`'s authored asset `Handle<Mesh>`.
+pub fn mesh_filter_handle(filter: &MeshFilter) -> &Handle<Mesh> {
+    &filter.mesh
+}
+
+/// Replace `filter`'s authored asset `Handle<Mesh>`, clearing any runtime mesh override.
+pub fn mesh_filter_set_handle(filter: &mut MeshFilter, mesh: Handle<Mesh>) {
+    filter.set_asset_handle(mesh);
+}
+
+/// The runtime mesh handle assigned to `filter`, if any.
+pub const fn mesh_filter_runtime_handle(filter: &MeshFilter) -> Option<RuntimeMeshHandle> {
+    filter.runtime_mesh
+}
+
+/// Decode raw generational handle bits into a [`RuntimeMeshHandle`], returning
+/// `None` when generation is zero.
+pub const fn runtime_mesh_handle_from_bits(bits: u64) -> Option<RuntimeMeshHandle> {
+    RuntimeMeshHandle::from_bits(bits)
+}
+
+/// Remove `handle` from `world`'s [`RuntimeMeshRegistry`] and destroy any
+/// cached GPU buffers in [`crate::MeshGpuStore`].
+///
+/// Returns `None` when `world` has no [`RuntimeMeshRegistry`], `Some(true)`
+/// when the handle was live and removed, and `Some(false)` when it was already
+/// destroyed or unknown.
+pub fn destroy_runtime_mesh(world: &mut acacia_ecs::World, handle: RuntimeMeshHandle) -> Option<bool> {
+    let destroyed = world.get_resource_mut::<RuntimeMeshRegistry>()?.destroy(handle);
+    if destroyed {
+        world.resource_scope::<crate::MeshGpuStore, _>(|world, mut store| {
+            if let Some(mut buffers) = world.get_resource_mut::<acacia_gpu::BufferStore>() {
+                store.remove_runtime(handle, &mut buffers);
+            }
+        });
+    }
+    Some(destroyed)
+}
+
+/// Resolve the loaded CPU mesh of `filter`, consulting `runtime_meshes` when a
+/// runtime handle is assigned or the asset handle otherwise.
+pub fn mesh_filter_resolve_mesh(
+    filter: &MeshFilter,
+    runtime_meshes: Option<&RuntimeMeshRegistry>,
+) -> Option<Arc<Mesh>> {
+    filter.resolve_mesh(runtime_meshes)
+}
+
+/// Read `filter`'s derived LOD mesh list.
+pub fn mesh_filter_lod_meshes(filter: &MeshFilter) -> &[Handle<Mesh>] {
+    &filter.lod_meshes
+}
+
 /// Mutable access to `filter`'s derived LOD mesh list for hydration and LOD bridging.
 pub fn mesh_filter_lod_meshes_mut(filter: &mut MeshFilter) -> &mut Vec<Handle<Mesh>> {
     &mut filter.lod_meshes
+}
+
+/// Replace `filter`'s derived LOD mesh list.
+pub fn mesh_filter_set_lod_meshes(filter: &mut MeshFilter, lod_meshes: Vec<Handle<Mesh>>) {
+    filter.lod_meshes = lod_meshes;
+}
+
+/// Builder setting `filter`'s derived LOD mesh list.
+#[must_use]
+pub fn mesh_filter_with_lod_meshes(mut filter: MeshFilter, lod_meshes: Vec<Handle<Mesh>>) -> MeshFilter {
+    filter.lod_meshes = lod_meshes;
+    filter
+}
+
+/// Resolve `filter`'s asset mesh handle for LOD `level`.
+pub fn mesh_filter_lod_mesh(filter: &MeshFilter, level: u8) -> &Handle<Mesh> {
+    filter.lod_mesh_handle(level)
 }
 
 /// Active morph target set bound to `renderer`, if any.

@@ -18,7 +18,9 @@ pub fn spawn_cube_node(r: &mut ViewportRenderer, id: &str, position: Vec3, size:
     acacia_loader::engine::handle_set_loading(&mesh);
     acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let entity = r.app.world.spawn();
-    r.app.world.add_component(entity, MeshFilter::new(mesh));
+    r.app
+        .world
+        .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     r.app.world.add_component(
         entity,
         acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::splat(size)),

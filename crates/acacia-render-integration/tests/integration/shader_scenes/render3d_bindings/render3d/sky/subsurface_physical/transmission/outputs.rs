@@ -28,8 +28,10 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let e = app.world.spawn();
-    app.world
-        .add_component(e, MeshFilter::new(loaded(acacia_mesh::primitives::cube_mesh())));
+    app.world.add_component(
+        e,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(acacia_mesh::primitives::cube_mesh())),
+    );
     app.world
         .add_component(e, MeshRenderer::default().with_material(id).with_casts_shadows(casts));
     app.world.add_component(

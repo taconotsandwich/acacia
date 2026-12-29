@@ -102,6 +102,23 @@ fn tangent_generation_ignores_a_triangle_with_any_out_of_range_corner() {
 }
 
 #[test]
+fn position_only_mesh_preserves_supplied_uvs() {
+    let mesh = Mesh {
+        positions: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        uvs: vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0]],
+        indices: vec![0, 1, 2],
+        vertex_format: MeshVertexAttributes::Position,
+        ..Default::default()
+    };
+
+    let vertices = mesh.surface_vertices();
+    assert_eq!(vertices[0].uv, [0.0, 0.0]);
+    assert_eq!(vertices[1].uv, [1.0, 0.0]);
+    assert_eq!(vertices[2].uv, [0.0, 1.0]);
+    assert_eq!(vertices[0].normal, [0.0, 0.0, 1.0]);
+}
+
+#[test]
 fn vertex_attributes_save_under_their_variant_names() {
     for (attributes, name) in [
         (MeshVertexAttributes::Position, "Position"),

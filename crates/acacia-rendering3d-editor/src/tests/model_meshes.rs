@@ -18,7 +18,10 @@ fn a_mesh_node_reads_its_mesh_material_transform_and_shadows() {
     let mut world = mesh_world();
     let (mesh, material) = (AssetId::new(), AssetId::new());
     let entity = world.spawn();
-    world.add_component(entity, MeshFilter::new(Handle::<Mesh>::new(mesh)));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::<Mesh>::new(mesh)),
+    );
     assert_eq!(read(&world, entity), Err("has no material renderer"));
 
     world.add_component(

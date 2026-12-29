@@ -13,7 +13,7 @@ fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str
     let renderer = world.get::<MeshRenderer>(entity).ok_or("has no material renderer")?;
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
-        mesh: filter.mesh().id(),
+        mesh: acacia_render3d::engine::mesh_filter_handle(&filter).id(),
         material: renderer.material().0,
         transform: *transform,
         casts_shadows: renderer.casts_shadows(),
