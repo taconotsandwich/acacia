@@ -30,7 +30,7 @@ Package: none. Zone: dev.
 | `src/rows/feature_coverage.rs`, `cargo_hack` | Feature-check rows from `package_checks` (`CargoHackMatrixError`): per-package feature selections and Windows support |
 | `cargo_inventory`, `cargo_selection` | `CargoInventory`, `CargoInventoryError`, `ManifestTargetSettingError`, `SourceModelError`, `ItemMacroRuleError`, `InventoryTarget`, `FeaturePredicate`, item macros that may add tests; `CommandSelection`, `CargoSelectionError` and which targets and tests a cargo command runs |
 | `source_modules`, `platform_cfgs`, `gpu_sources` | `ModuleTree` (`SourceModulesError`) of every member target, each file placed with whether only test builds compile it; packages whose sources test a host-distinguishing cfg (`PlatformCfgsError`); GPU test sources (`GpuSourcesError`) and their host gates |
-| `package_steps`, `covering` | `package_steps`, `PackageStepsError`, `check_step`: which engine packages a step's cargo command turns on; `covering`, `Covering`, `CoveringError`, `reach`, `dependents`: the steps that check a change to some paths, the policy tests among them for any changed `Cargo.toml` or `Cargo.lock`; `src/covering/managed.rs`: `Project`, `ManagedProjectError`, `projects`, `holders` and `reach` of the C# projects outside the workspace |
+| `package_steps`, `covering` | `package_steps`, `PackageStepsError`, `check_step`: engine packages a step turns on; `covering`, `Covering`, `CoveringError`, `reach`, `dependents`: steps checking changed paths (and policy tests for `Cargo.toml`/`Cargo.lock`); `src/covering/managed.rs`: `Project`, `projects`, `holders`, `project_closure`, `reach`; `src/covering/benchmarks.rs`: `covering_benchmarks`, `BenchmarkCovering`, `CoveredBenchmark` (counted first, with ready commands) |
 | `engine_profile` | `EngineProfilePlan`, `EngineProfileError`, `scoped_host_context`, `resolve_profile`, `apply_to_steps`, `rewrite_step`, `rewrite_row_command`, `split_lint_command`: engine-profile resolution (a given selector, else the `core` default), scoped host command rewriting, and leaving out a step whose Play child needs a package the profile lacks, or a `needs=dotnet` step whose `packages=` it lacks or whose tests it does not build (`src/engine_profile/dotnet_tests.rs`) |
 | `test_support` | Fixture inventories and steps for tests here and in dependents |
 
@@ -47,14 +47,13 @@ Package: none. Zone: dev.
 
 ## Flow
 
-`breadth` and `feature-coverage` load the workspace inventory and print one
-JSON line per generated row for the `rows-breadth` and
-`rows-feature-coverage` recipes. `build-groups` prints each cargo test
-step's build group, `package-steps` checks the step package rule and writes
-its violations, `covering` prints the steps that check a change to a JSON
-array of paths for the step runner's `--covering` filter, `engine-profile`
-resolves a selector, and `with-benchmark-features` runs a cargo command
-with the benchmark features and active engine profile of its packages.
+`breadth` and `feature-coverage` print one JSON line per generated row for
+`rows-breadth` and `rows-feature-coverage`. `build-groups` prints build
+groups, `package-steps` checks the step package rule, `covering` prints
+steps for `--covering`, `covering-benchmarks` lists covering benchmark
+targets (counted first, with ready commands) for `just bench covering`,
+`engine-profile` resolves a selector, and `with-benchmark-features` runs a
+cargo command with its packages' benchmark features and active profile.
 
 ## Invariants and decisions
 
@@ -140,11 +139,9 @@ with the benchmark features and active engine profile of its packages.
 ## Entry points
 
 - The `acacia-dev-catalog` binary: `breadth`, `feature-coverage`,
-  `build-groups`, `package-steps`, `covering`, `engine-profile`,
-  `with-benchmark-features`; run by the `rows-breadth`,
-  `rows-feature-coverage`, `build-groups`, `covering-steps` and
-  `engine-profile` recipes in `.config/just/verify/rows.just` and by
-  clippy recipes in `.config/just/lint.just`.
+  `build-groups`, `package-steps`, `covering`, `covering-benchmarks`,
+  `engine-profile`, `with-benchmark-features`; run by `.config/just/verify/rows.just`,
+  `.config/just/lint.just`, and `just bench covering` (`justfile`).
 - Library: `catalog_steps`, `full_catalog_steps`, `live_catalog_steps`,
   `validate_cargo_test_targets`, `breadth_rows`, `feature_coverage_rows`,
   `CargoInventory::workspace`.

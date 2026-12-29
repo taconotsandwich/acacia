@@ -18,6 +18,7 @@ use crate::{
     step_catalog::{CatalogStep, StepCatalogError, catalog_steps},
 };
 
+pub mod benchmarks;
 pub mod managed;
 
 #[derive(Debug, thiserror::Error)]
@@ -195,6 +196,46 @@ pub struct Covering {
     pub unbuilt: Vec<String>,
 }
 
+/// Which workspace members and C# projects hold a list of root-relative paths.
+pub(crate) struct PathOwners<'a> {
+    pub(crate) members: BTreeSet<&'a str>,
+    pub(crate) held: Vec<(&'a String, BTreeSet<&'a str>)>,
+    pub(crate) projects: BTreeSet<&'a str>,
+    pub(crate) unowned: Vec<String>,
+}
+
+pub(crate) fn classify_paths<'a>(
+    members: &'a [(PathBuf, String)],
+    projects: &'a [managed::Project],
+    paths: &'a [String],
+) -> PathOwners<'a> {
+    let mut changed_members = BTreeSet::new();
+    let mut held = Vec::new();
+    let mut unowned = Vec::new();
+    for path in paths {
+        let member = owner(members, Path::new(path));
+        let holders = managed::holders(projects, path);
+        if let Some(name) = member {
+            changed_members.insert(name);
+        } else if holders.is_empty() {
+            unowned.push(path.clone());
+        }
+        if !holders.is_empty() {
+            held.push((path, holders));
+        }
+    }
+    let changed_projects = held
+        .iter()
+        .flat_map(|(_, holders)| holders.iter().copied())
+        .collect::<BTreeSet<_>>();
+    PathOwners {
+        members: changed_members,
+        held,
+        projects: changed_projects,
+        unowned,
+    }
+}
+
 /// The steps among `steps` that build or test a member holding one of
 /// `paths`, or the whole workspace; that build a member whose code depends
 /// on one directly; that test a member whose tests do; or that build a C#
@@ -207,25 +248,12 @@ pub fn covering(
     projects: &[managed::Project],
     paths: &[String],
 ) -> Result<Covering, CoveringError> {
-    let mut changed = BTreeSet::new();
-    let mut held = Vec::new();
-    let mut unowned = Vec::new();
-    for path in paths {
-        let member = owner(members, Path::new(path));
-        let holders = managed::holders(projects, path);
-        if let Some(name) = member {
-            changed.insert(name);
-        } else if holders.is_empty() {
-            unowned.push(path.clone());
-        }
-        if !holders.is_empty() {
-            held.push((path, holders));
-        }
-    }
-    let changed_projects = held
-        .iter()
-        .flat_map(|(_, holders)| holders.iter().copied())
-        .collect::<BTreeSet<_>>();
+    let PathOwners {
+        members: changed,
+        held,
+        projects: changed_projects,
+        unowned,
+    } = classify_paths(members, projects, paths);
     let by_id = steps
         .iter()
         .map(|step| (step.id.as_str(), step))
