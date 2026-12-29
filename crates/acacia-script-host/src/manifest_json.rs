@@ -276,11 +276,7 @@ fn inspector_arguments(arguments: &[InspectorArgument]) -> serde_json::Value {
 /// for the same float: widening first would turn `0.1` into
 /// `0.10000000149011612`. Registration has already ruled out a non-finite one.
 fn float_json(value: f32) -> serde_json::Value {
-    value
-        .to_string()
-        .parse::<f64>()
-        .ok()
-        .and_then(serde_json::Number::from_f64)
+    serde_json::Number::from_f64(acacia_binary::f32_to_decimal_f64(value))
         .map_or(serde_json::Value::Null, serde_json::Value::Number)
 }
 

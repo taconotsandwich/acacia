@@ -76,9 +76,13 @@ fn encode_field_table(
     Ok(())
 }
 
-fn normalize_component_field_value(ty: &FieldType, value: &acacia_binary::Value) -> acacia_binary::Value {
+/// Normalize `f32`-backed scalars and vector/color components in `value` for
+/// `ty` to their shortest round-trip decimal `f64` without materializing
+/// omitted table keys, leaving `FieldType::F64` values exact.
+pub fn normalize_component_field_value(ty: &FieldType, value: &acacia_binary::Value) -> acacia_binary::Value {
     match (ty, value) {
         (FieldType::F32, acacia_binary::Value::Float(number)) => acacia_binary::f32_to_value(*number as f32),
+        (FieldType::F32, acacia_binary::Value::Integer(number)) => acacia_binary::f32_to_value(*number as f32),
         (
             FieldType::Vec2 | FieldType::Vec3 | FieldType::Vec4 | FieldType::Quat | FieldType::Color,
             acacia_binary::Value::Array(items),

@@ -36,15 +36,12 @@ const SOURCE_TABLE: &str = "source";
 const SOURCE_ASSET: &str = "asset";
 const SOURCE_HASH: &str = "output_sha256";
 
-/// A number as its shortest decimal, so `0.1` stays `0.1` in the file.
-fn decimal(number: f32) -> f64 {
-    number.to_string().parse().unwrap_or(f64::from(number))
-}
+use acacia_binary::f32_to_decimal_f64;
 
 fn components(numbers: &[f32]) -> Value {
     let mut array = Array::new();
     for number in numbers {
-        array.push(decimal(*number));
+        array.push(f32_to_decimal_f64(*number));
     }
     Value::Array(array)
 }
@@ -64,7 +61,7 @@ impl CurveKeys {
         self.interpolation.get_or_insert(curve.interpolation);
         for key in curve.keyframes() {
             // Neighbouring segments share their boundary key.
-            let time = decimal(key.time);
+            let time = f32_to_decimal_f64(key.time);
             if self.keys.last().is_none_or(|(last, _)| *last < time) {
                 self.keys.push((time, read(key.value)));
             }
@@ -121,8 +118,8 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
     let mut document = DocumentMut::new();
     document["type"] = value(ANIMATION_CLIP_3D_DATA_TYPE);
     document["schema"] = value(ANIMATION_CLIP_SCHEMA);
-    document["duration"] = value(decimal(clip.duration()));
-    document["sample_rate"] = value(decimal(clip.sample_rate()));
+    document["duration"] = value(f32_to_decimal_f64(clip.duration()));
+    document["sample_rate"] = value(f32_to_decimal_f64(clip.sample_rate()));
     document["loop_mode"] = value(format!("{:?}", acacia_animation3d::engine::clip_loop_mode(clip)));
     let skeleton_id = acacia_animation3d::engine::clip_skeleton_id(clip);
     if skeleton_id != AssetId::NIL {
@@ -148,7 +145,7 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
             morphs
                 .entry(track.target_name.clone())
                 .or_default()
-                .append(&track.weights, |key| Value::from(decimal(key)));
+                .append(&track.weights, |key| Value::from(f32_to_decimal_f64(key)));
         }
     }
     if !bones.is_empty() {
@@ -193,8 +190,12 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
         for tag in clip_tags {
             let mut table = Table::new();
             table["name"] = value(tag.name.as_str());
-            table["start_time"] = value(decimal(acacia_animation3d::engine::animation_tag_start_time(tag)));
-            table["end_time"] = value(decimal(acacia_animation3d::engine::animation_tag_end_time(tag)));
+            table["start_time"] = value(f32_to_decimal_f64(
+                acacia_animation3d::engine::animation_tag_start_time(tag),
+            ));
+            table["end_time"] = value(f32_to_decimal_f64(acacia_animation3d::engine::animation_tag_end_time(
+                tag,
+            )));
             if let Some(payload) = tag_payload(acacia_animation3d::engine::animation_tag_payload(tag))? {
                 table["payload"] = payload;
             }
@@ -208,7 +209,7 @@ fn clip_document(player: &ClipPreviewPlayer, source: &str, output_sha256: &str) 
         for marker in sync_markers {
             let mut table = Table::new();
             table["name"] = value(marker.name.as_str());
-            table["time"] = value(decimal(marker.time));
+            table["time"] = value(f32_to_decimal_f64(marker.time));
             markers.push(table);
         }
         document["sync_markers"] = Item::ArrayOfTables(markers);

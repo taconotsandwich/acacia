@@ -176,3 +176,34 @@ fn a_file_is_a_ui_document_when_any_node_carries_the_document_component() {
         .insert(UI_DOCUMENT_COMPONENT.to_string(), empty());
     assert!(file.is_ui_document());
 }
+
+#[test]
+fn normalize_component_field_value_shortens_f32_and_converts_whole_numbers_to_f32() {
+    use crate::normalize_component_field_value;
+    use acacia_api_desc::FieldType;
+    use acacia_binary::Value;
+
+    assert_eq!(
+        normalize_component_field_value(&FieldType::F32, &Value::Float(f64::from(0.3_f32))),
+        Value::Float(0.3_f64)
+    );
+    assert_eq!(
+        normalize_component_field_value(&FieldType::F32, &Value::Integer(5)),
+        Value::Float(5.0_f64)
+    );
+    assert_eq!(
+        normalize_component_field_value(
+            &FieldType::Vec3,
+            &Value::Array(vec![
+                Value::Integer(1),
+                Value::Float(f64::from(0.1_f32)),
+                Value::Integer(-2),
+            ])
+        ),
+        Value::Array(vec![Value::Float(1.0), Value::Float(0.1), Value::Float(-2.0)])
+    );
+    assert_eq!(
+        normalize_component_field_value(&FieldType::F64, &Value::Float(0.30000001192092896)),
+        Value::Float(0.30000001192092896)
+    );
+}

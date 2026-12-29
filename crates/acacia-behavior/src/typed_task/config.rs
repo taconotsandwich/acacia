@@ -282,7 +282,7 @@ impl BehaviorTaskField {
             ConfigValue::Int(value) => (*value).into(),
             // The shortest decimal that reads back as the `f32`, so a default
             // of 0.1 starts as 0.1 rather than its widened bits.
-            ConfigValue::Float(value) => value.to_string().parse::<f64>().ok()?.into(),
+            ConfigValue::Float(value) => acacia_binary::f32_to_decimal_f64(*value).into(),
             ConfigValue::String(text) | ConfigValue::Choice(text) => text.clone().into(),
             ConfigValue::AssetRef(_) => return None,
             ConfigValue::Identifier(value) => (*value).into(),
