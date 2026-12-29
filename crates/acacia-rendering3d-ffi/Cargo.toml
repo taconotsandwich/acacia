@@ -24,7 +24,6 @@ acacia-material = { path = "../acacia-material", default-features = false }
 acacia-mesh = { path = "../acacia-mesh", default-features = false }
 acacia-render3d = { path = "../acacia-render3d", default-features = false }
 acacia-render = { path = "../acacia-render", default-features = false }
-acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 glam.workspace = true
 uuid.workspace = true
 
