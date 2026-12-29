@@ -218,6 +218,7 @@ impl Pump {
             news |= refreshed
                 || frame.rebuild_prompt.is_some()
                 || !frame.window_close_prompts.is_empty()
+                || !frame.notifications.is_empty()
                 || frame.close_requested
                 || !seen.is_some_and(|seen| seen.same_besides_profiler(&facts));
             // A new profiler update, like an image, only has to be drawn: it

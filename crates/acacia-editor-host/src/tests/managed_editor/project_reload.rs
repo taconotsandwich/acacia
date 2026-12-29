@@ -152,6 +152,84 @@ fn reload_runs_disable_unload_load_restore_enable_in_order() {
     );
 }
 
+fn unload_write_window_source(marker: &Path, generation: &str, unload_value: Option<&str>) -> String {
+    let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    let unload_write = match unload_value {
+        Some(value) => format!("if (UnloadWindow.Current is not null) UnloadWindow.Current.Kept = \"{value}\";"),
+        None => String::new(),
+    };
+    format!(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+public static class UnloadWriteFixture
+{{
+    internal static void Log(string message) =>
+        System.IO.File.AppendAllText({marker}, "{generation}:" + message + "\n");
+
+    [OnCodeUnloading]
+    private static void Unloading()
+    {{
+        {unload_write}
+        Log("unloading");
+    }}
+
+    [OnCodeInitializing]
+    private static void Initializing() =>
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor("fixture.reload.unload-write", "Unload Write", "Fixture", DockArea.Right),
+            () => new UnloadWindow());
+}}
+
+public sealed class UnloadWindow : EditorWindow
+{{
+    internal static UnloadWindow? Current;
+    public string Kept = "fresh";
+
+    public override void OnEnable()
+    {{
+        Current = this;
+        UnloadWriteFixture.Log("enable " + Kept);
+    }}
+
+    protected override void CreateGui(EditorGui gui) => Kept = "{generation}";
+}}
+"#
+    )
+}
+
+#[test]
+fn restored_windows_see_fields_written_by_unload_hooks() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("order.txt");
+    let assembly = build_fixture_assembly(
+        &dotnet,
+        fixture.path(),
+        &unload_write_window_source(&marker, "first", Some("written-in-unloading")),
+    );
+    let producer = CoreClrDeclarationProducer;
+    producer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    open_window("fixture.reload.unload-write").unwrap();
+    assert_eq!(drain(&marker), "first:enable fresh\n");
+
+    write(
+        &fixture.path().join("FixturePlugin.cs"),
+        &unload_write_window_source(&marker, "next", None),
+    );
+    dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
+    producer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    assert_eq!(drain(&marker), "first:unloading\nnext:enable written-in-unloading\n");
+
+    shutdown_startup_session().unwrap();
+}
+
 /// A menu item that never finishes: it yields to the editor forever and
 /// logs each turn to `marker`.
 fn endless_menu_item_source(marker: &Path) -> String {
@@ -330,7 +408,8 @@ public static class Zeta
             engine_packages: Vec::new(),
         },
         &|_| Ok(()),
-        &crate::managed_editor::NativeLibraries::new,
+        &|| {},
+        &|| Ok(Default::default()),
     )
     .unwrap();
 
@@ -367,4 +446,524 @@ public static class Zeta
         .collect();
     assert_eq!(listed, ran, "the document lists hooks in the order they run");
     shutdown_startup_session().unwrap();
+}
+
+#[test]
+fn candidate_validation_does_not_retire_linked_editors_before_stop() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join("validate-pure.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let retired = std::cell::Cell::new(0usize);
+    struct StopFailsProducer;
+    impl DeclarationProducer for StopFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn(),
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations {
+                commands: vec![CommandDeclaration {
+                    id: "candidate.command".into(),
+                    display_name: "Candidate".into(),
+                    category: "Test".into(),
+                    description: String::new(),
+                }],
+                ..Default::default()
+            };
+            validate(&candidate)?;
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "managed stop failed".into(),
+            })
+        }
+    }
+    let linked = LinkedDeclarations {
+        plugins: ["fixture".into()].into(),
+        document: ManagedEditorDeclarations {
+            commands: vec![CommandDeclaration {
+                id: "other.command".into(),
+                display_name: "Other".into(),
+                category: "Test".into(),
+                description: String::new(),
+            }],
+            ..Default::default()
+        },
+    };
+    let result = load_project_startup_declarations(
+        project.path(),
+        Some(&StopFailsProducer),
+        None,
+        None,
+        &linked,
+        ReloadHooks {
+            before_stop: &|| {},
+            retire_rust: &|| {
+                retired.set(retired.get() + 1);
+                Ok(())
+            },
+            replace_native_plugins: &NativeLibraries::new,
+        },
+    );
+    assert!(result.is_err());
+    assert_eq!(retired.get(), 0, "validate must not retire linked editors before stop");
+}
+
+fn linked_reload_fixture(
+    name: &str,
+) -> (
+    tempfile::TempDir,
+    std::rc::Rc<crate::editor_services::EditorServices>,
+    LinkedDeclarations,
+) {
+    crate::initialize_editor_registry();
+    managed_editor_dir();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(
+        project.path().join(format!("{name}.acaprj")),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project(name, project.path().display().to_string(), "ready");
+    let services =
+        crate::editor_services::fixture::services_for_session(acacia_editor::session::EditorSession::from_state(state));
+    let linked_fixture = LinkedDeclarations::of(
+        &acacia_editor_rs::LinkedEditorSession::default(),
+        [crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN.to_owned()].into(),
+    )
+    .unwrap();
+    crate::editor_services::fixture::install_linked_editors(
+        &services,
+        project.path(),
+        &[crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN],
+    );
+    assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
+    assert!(!services.managed_editor().borrow().commands.is_empty());
+    (project, services, linked_fixture)
+}
+
+#[test]
+fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("post-stop-fallback");
+
+    struct CommitFailsProducer;
+    impl DeclarationProducer for CommitFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            before_stop: &dyn Fn(),
+            after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            before_stop();
+            after_stop()?;
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "commit exploded".into(),
+            })
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &CommitFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("commit exploded"), "{err}");
+    assert!(services.rust_providers().is_empty());
+    assert!(
+        !services
+            .managed_editor()
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id.contains("Fixture"))
+    );
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error
+                && entry.message.contains("fell back to built-in declarations")
+                && entry.message.contains("commit exploded"))
+    );
+    let notifications = services.take_notifications();
+    assert_eq!(notifications.len(), 1);
+    assert_eq!(notifications[0].kind, crate::notifications::NotificationKind::Error);
+    assert!(notifications[0].message.contains("commit exploded"));
+    assert!(services.take_notifications().is_empty());
+    services.shutdown_with_host();
+}
+
+#[test]
+fn before_stop_failure_falls_back_to_builtin_with_error_and_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("stop-fallback");
+
+    struct StopFailsProducer;
+    impl DeclarationProducer for StopFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            before_stop: &dyn Fn(),
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            before_stop();
+            Err(ManagedEditorLoadError::BootstrapFailed {
+                code: -2,
+                detail: "managed stop failed".into(),
+            })
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &StopFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("managed stop failed"), "{err}");
+    assert!(services.rust_providers().is_empty());
+    assert!(
+        !services
+            .managed_editor()
+            .borrow()
+            .commands
+            .iter()
+            .any(|command| command.id.contains("Fixture"))
+    );
+    assert!(
+        services
+            .session()
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .any(|entry| entry.level == acacia_editor::state::ConsoleLevel::Error
+                && entry.message.contains("fell back to built-in declarations")
+                && entry.message.contains("managed stop failed"))
+    );
+    let notifications = services.take_notifications();
+    assert_eq!(notifications.len(), 1);
+    assert_eq!(notifications[0].kind, crate::notifications::NotificationKind::Error);
+    assert!(notifications[0].message.contains("managed stop failed"));
+    services.shutdown_with_host();
+}
+
+#[test]
+fn validation_failure_keeps_old_declarations_and_linked_editors_without_notification() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_project, services, linked_fixture) = linked_reload_fixture("validate-failure");
+    let before = services.managed_editor().borrow().clone();
+    let before_console = services.session().borrow().snapshot().console_entries.len();
+
+    struct ValidateFailsProducer;
+    impl DeclarationProducer for ValidateFailsProducer {
+        fn reload_declarations(
+            &self,
+            _: Option<&Path>,
+            _: Option<&EditorWindowStateLocation>,
+            _: &[String],
+            validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+            _: &dyn Fn(),
+            _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+        ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+            let candidate = ManagedEditorDeclarations::default();
+            validate(&candidate)?;
+            Err(ManagedEditorLoadError::Project("candidate rejected".into()))
+        }
+    }
+
+    let err = services
+        .reload_extensions_with(None, &ValidateFailsProducer, &|| Ok(linked_fixture.clone()))
+        .unwrap_err();
+    assert!(err.to_string().contains("candidate rejected"), "{err}");
+    assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
+    assert_eq!(*services.managed_editor().borrow(), before);
+    assert!(services.take_notifications().is_empty());
+    let snapshot = services.session().borrow().snapshot();
+    let warnings: Vec<_> = snapshot.console_entries[before_console..]
+        .iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].level, acacia_editor::state::ConsoleLevel::Warn);
+    assert!(warnings[0].message.contains("Reloading editor plugins failed:"));
+    assert!(warnings[0].message.contains("Previously loaded code keeps running."));
+    services.shutdown_with_host();
+}
+
+fn kept_window_source(marker: &Path, conflict: bool) -> String {
+    let marker = serde_json::to_string(marker.to_str().unwrap()).unwrap();
+    let hook = if conflict {
+        r#"[OnCodeInitializing]
+    private static void Conflict() =>
+        EditorCommands.Register(new CommandDescriptor("conflict.command", "Conflict", "Tests", ""), _ => { });"#
+    } else {
+        ""
+    };
+    format!(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+
+[EditorWindow("kept.reload")]
+public sealed class KeptReloadWindow : EditorWindow
+{{
+    public int Value = 1;
+
+    [MenuItem("Tests/Set")]
+    public static void Set() => EditorWindows.Open<KeptReloadWindow>().Value = 42;
+
+    [MenuItem("Tests/Read")]
+    public static void Read() =>
+        System.IO.File.WriteAllText({marker}, EditorWindows.Open<KeptReloadWindow>().Value.ToString());
+
+    {hook}
+}}
+"#
+    )
+}
+
+fn services_for_reload(
+    project: &Path,
+    name: &str,
+    user_root: Option<&Path>,
+) -> std::rc::Rc<crate::editor_services::EditorServices> {
+    crate::initialize_editor_registry();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project(name, project.display().to_string(), "ready");
+    let dock = match user_root {
+        Some(root) => {
+            acacia_editor::dock::controller::DockState::with_paths(acacia_paths::AcaciaPaths::from_root(root))
+        }
+        None => acacia_editor::dock::controller::DockState::new(),
+    };
+    let (_, logs) = acacia_console::LogCollector::channel();
+    std::rc::Rc::new(
+        crate::editor_services::EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(
+                acacia_editor::session::EditorSession::from_state(state),
+            )),
+            managed_editor: Default::default(),
+            dock,
+            world_views: None,
+            logs,
+        })
+        .unwrap(),
+    )
+}
+
+fn conflict_linked() -> LinkedDeclarations {
+    LinkedDeclarations {
+        plugins: ["fixture".into()].into(),
+        document: ManagedEditorDeclarations {
+            commands: vec![CommandDeclaration {
+                id: "conflict.command".into(),
+                display_name: "Conflict".into(),
+                category: "Tests".into(),
+                description: String::new(),
+            }],
+            ..Default::default()
+        },
+    }
+}
+
+fn assert_windows_survive_fallback(with_file: bool, commit_throws: bool) {
+    let dotnet = managed_editor_dir();
+    let project = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let marker = project.path().join("value.txt");
+    std::fs::write(
+        project.path().join("window-fallback.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let assembly = build_fixture_assembly(&dotnet, project.path(), &kept_window_source(&marker, false));
+    let services = services_for_reload(project.path(), "window-fallback", with_file.then_some(user.path()));
+    let linked = conflict_linked();
+
+    services
+        .reload_extensions_with(Some(&assembly), &CoreClrDeclarationProducer, &|| Ok(linked.clone()))
+        .unwrap();
+    {
+        let _host = services.extension_scope();
+        execute_command("menu:Tests/Set").unwrap();
+    }
+
+    if commit_throws {
+        let err = services
+            .reload_extensions_with(Some(&assembly), &CommitThrowsProducer, &|| Ok(linked.clone()))
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("EditorBridgeUnavailableException"),
+            "with_file={with_file}: {err}"
+        );
+    } else {
+        write(
+            &project.path().join("FixturePlugin.cs"),
+            &kept_window_source(&marker, true),
+        );
+        dotnet_build(&project.path().join("fixture.csproj"), project.path(), &[]);
+        let err = services
+            .reload_extensions_with(Some(&assembly), &CoreClrDeclarationProducer, &|| Ok(linked.clone()))
+            .unwrap_err();
+        assert!(
+            err.to_string().contains("conflict.command"),
+            "with_file={with_file}: {err}"
+        );
+        write(
+            &project.path().join("FixturePlugin.cs"),
+            &kept_window_source(&marker, false),
+        );
+        dotnet_build(&project.path().join("fixture.csproj"), project.path(), &[]);
+    }
+
+    assert!(services.rust_providers().is_empty(), "with_file={with_file}");
+    assert_eq!(services.take_notifications().len(), 1, "with_file={with_file}");
+
+    services
+        .reload_extensions_with(Some(&assembly), &CoreClrDeclarationProducer, &|| Ok(linked.clone()))
+        .unwrap();
+    {
+        let _host = services.extension_scope();
+        execute_command("menu:Tests/Read").unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "42",
+        "with_file={with_file}, commit_throws={commit_throws}"
+    );
+    services.shutdown_with_host();
+}
+
+struct CommitThrowsProducer;
+impl DeclarationProducer for CommitThrowsProducer {
+    fn reload_declarations(
+        &self,
+        extra_plugin_assembly: Option<&Path>,
+        window_state: Option<&EditorWindowStateLocation>,
+        engine_packages: &[String],
+        validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
+        before_stop: &dyn Fn(),
+        after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+    ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+        let _load = super::bootstrap::STARTUP_LOAD_GATE
+            .lock()
+            .unwrap_or_else(|error| error.into_inner());
+        let dotnet_dir = super::paths::resolve_dotnet_dir().unwrap();
+        let runtime_config = super::required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json")).unwrap();
+        let editor_dll = super::required_file(dotnet_dir.join("Acacia.Editor.dll")).unwrap();
+        let mut paths = super::paths::editor_plugin_paths(extra_plugin_assembly);
+        paths.state = window_state.cloned();
+        paths.engine_packages = engine_packages.to_vec();
+        let plugin_paths_json = paths.to_json();
+        let host = super::shared_managed_editor_host(&runtime_config).unwrap();
+        super::live_host::bind(host.runtime(), &editor_dll).unwrap();
+        let runtime = host.runtime();
+        // SAFETY: `EditorPluginBootstrap` declares these `UnmanagedCallersOnly` entries with these signatures.
+        let load: super::bootstrap::StartupStringResultFn = unsafe {
+            runtime
+                .get_function_pointer(&editor_dll, super::bootstrap::BOOTSTRAP_TYPE, "LoadStartupDeclarations")
+                .unwrap()
+        };
+        // SAFETY: as above.
+        let free: super::bootstrap::FreeStartupDeclarationsFn = unsafe {
+            runtime
+                .get_function_pointer(&editor_dll, super::bootstrap::BOOTSTRAP_TYPE, "FreeStartupDeclarations")
+                .unwrap()
+        };
+        // SAFETY: as above.
+        let stop: extern "C" fn() -> i32 = unsafe {
+            runtime
+                .get_function_pointer(&editor_dll, super::bootstrap::BOOTSTRAP_TYPE, "StopStartupSession")
+                .unwrap()
+        };
+        // SAFETY: as above.
+        let commit: super::bootstrap::StartupStringResultFn = unsafe {
+            runtime
+                .get_function_pointer(
+                    &editor_dll,
+                    super::bootstrap::BOOTSTRAP_TYPE,
+                    "CommitStartupDeclarations",
+                )
+                .unwrap()
+        };
+        // SAFETY: `EditorPluginBootstrap.ReadStartupError` follows the two-phase reader ABI.
+        let read: unsafe extern "C" fn(*mut u8, i32) -> i32 = unsafe {
+            runtime
+                .get_function_pointer(&editor_dll, super::bootstrap::BOOTSTRAP_TYPE, "ReadStartupError")
+                .unwrap()
+        };
+        let mut result_ptr = std::ptr::null_mut();
+        let mut result_len = 0i32;
+        let bytes = plugin_paths_json.as_bytes();
+        // SAFETY: `bytes` is live for `bytes.len()` bytes and both out-parameters point to live locals.
+        let rc = unsafe { load(bytes.as_ptr(), bytes.len() as i32, &mut result_ptr, &mut result_len) };
+        assert_eq!(rc, 0, "{}", super::bootstrap::read_error(runtime, &editor_dll));
+        // SAFETY: `load` succeeded and keeps the buffer pinned until `free`.
+        let candidate_json =
+            std::str::from_utf8(unsafe { std::slice::from_raw_parts(result_ptr, result_len as usize) }).unwrap();
+        let candidate = super::declarations::parse_declarations(candidate_json).unwrap();
+        validate(&candidate).unwrap();
+        before_stop();
+        assert_eq!(stop(), 0, "{}", super::bootstrap::read_error(runtime, &editor_dll));
+        let libraries = serde_json::to_vec(&after_stop().unwrap()).unwrap();
+        let (code, detail) = std::thread::spawn(move || {
+            let mut committed_ptr = std::ptr::null_mut();
+            let mut committed_len = 0i32;
+            // SAFETY: `libraries` is live for `libraries.len()` bytes and both out-parameters point to live locals.
+            let code = unsafe {
+                commit(
+                    libraries.as_ptr(),
+                    libraries.len() as i32,
+                    &mut committed_ptr,
+                    &mut committed_len,
+                )
+            };
+            // SAFETY: `ReadStartupError` follows the two-phase reader ABI on this thread where `_startupError` lives.
+            let detail = match unsafe { acacia_editor_protocol::callback::read_bytes(|buf, cap| read(buf, cap)) } {
+                Ok(bytes) => String::from_utf8_lossy(&bytes).into_owned(),
+                Err(error) => format!("failed reading error: {error:?}"),
+            };
+            (code, detail)
+        })
+        .join()
+        .unwrap();
+        free();
+        assert_ne!(code, 0, "commit on another thread must fail");
+        Err(ManagedEditorLoadError::BootstrapFailed { code, detail })
+    }
+}
+
+#[test]
+fn post_commit_validate_failure_preserves_windows_across_builtin_fallback() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    for with_file in [true, false] {
+        assert_windows_survive_fallback(with_file, false);
+    }
+}
+
+#[test]
+fn commit_throw_preserves_windows_across_builtin_fallback() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    for with_file in [true, false] {
+        assert_windows_survive_fallback(with_file, true);
+    }
 }

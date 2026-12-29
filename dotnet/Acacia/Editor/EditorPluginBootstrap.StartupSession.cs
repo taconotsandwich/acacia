@@ -80,9 +80,17 @@ internal static partial class EditorPluginBootstrap
 
         internal ManagedEditorWindowHost Windows => _host.Windows;
 
+        internal bool HasProject => _projectIdentity is not null;
+
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
-            (_stateStore is null) == (previous._stateStore is null)
-            && string.Equals(_projectIdentity, previous._projectIdentity, StringComparison.Ordinal);
+            SharesProject(previous._stateStore is null, previous._projectIdentity);
+
+        internal bool SharesProject(bool noStateStore, string? projectIdentity) =>
+            (_stateStore is null) == noStateStore
+            && string.Equals(_projectIdentity, projectIdentity, StringComparison.Ordinal);
+
+        internal StoppedWindows CaptureStoppedWindows(IReadOnlyList<EditorWindowState> windows) =>
+            new(_stateStore is null, _projectIdentity, windows);
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => _host.Overlays;
@@ -280,16 +288,19 @@ internal static partial class EditorPluginBootstrap
         /// Run the unload side of a reload: cancel
         /// <see cref="EditorApplication.Stopping"/> and give the work the code
         /// started its grace period to end, then <c>[OnCodeDeinitializing]</c>,
-        /// disable the tools, close windows and component sections, capture
-        /// window fields, destroy overlays and deactivate settings pages, then
-        /// <c>[OnCodeUnloading]</c>, cut off the work still pending, reporting
-        /// it to <paramref name="warn"/>, and unload the assemblies.
-        /// Returns the captured windows for the next session.
+        /// disable the tools, close windows and component sections, destroy
+        /// overlays and deactivate settings pages, run
+        /// <c>[OnCodeUnloading]</c>, capture window fields, cut off the work
+        /// still pending, reporting it to <paramref name="warn"/>, and unload
+        /// the assemblies. Returns the captured windows for the next session.
         /// </summary>
         public IReadOnlyList<EditorWindowState> Stop(Action<string> warn) => Retire(capture: true, warn);
 
         /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
         public void Dispose() => Retire(capture: _stateStore is not null, EditorReports.Warn);
+
+        /// <summary>Unload a session whose start failed without overwriting saved window state.</summary>
+        internal void Abort() => Retire(capture: false, EditorReports.Warn);
 
         private IReadOnlyList<EditorWindowState> ReadWindowState()
         {
@@ -314,14 +325,14 @@ internal static partial class EditorPluginBootstrap
                 return Array.Empty<EditorWindowState>();
             }
 
-            // A cooperative cancellation can take several ticks, so the
-            // session runs what resumes for the grace period, but no longer:
-            // work that ignores the cancellation cannot keep the code loaded.
-            Invoke(() => _host.Context.Stop(_cancelGrace));
             IReadOnlyList<string> cutOff = Array.Empty<string>();
             var captured = Array.Empty<EditorWindowState>();
             try
             {
+                // A cooperative cancellation can take several ticks, so the
+                // session runs what resumes for the grace period, but no longer:
+                // work that ignores the cancellation cannot keep the code loaded.
+                Invoke(() => _host.Context.Stop(_cancelGrace));
                 if (_started)
                 {
                     Invoke(() =>
@@ -331,13 +342,6 @@ internal static partial class EditorPluginBootstrap
                         Tools.Disable();
                         var closed = _host.Windows.CloseAll();
                         ComponentEditors.Close();
-                        if (capture)
-                        {
-                            captured = closed
-                                .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
-                                .ToArray();
-                            WriteWindowState(captured);
-                        }
 
                         foreach (var viewport in _host.Overlays.OpenViewports)
                         {
@@ -361,6 +365,14 @@ internal static partial class EditorPluginBootstrap
                         }
 
                         RunHooks(EditorHook.CodeUnloading);
+
+                        if (capture)
+                        {
+                            captured = closed
+                                .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
+                                .ToArray();
+                            WriteWindowState(captured);
+                        }
                     });
                 }
             }

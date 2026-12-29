@@ -54,19 +54,26 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
     declarations
 }
 
+/// Lifecycle hooks run while loading or reloading project declarations.
+pub struct ReloadHooks<'a> {
+    /// Runs after candidate validation succeeds and before the previous managed session stops.
+    pub before_stop: &'a dyn Fn(),
+    /// Runs once the previous managed session has stopped, to retire linked package editors.
+    pub retire_rust: &'a dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    /// Runs once between stopping old code and starting new code, returning the reloaded native plugins.
+    pub replace_native_plugins: &'a dyn Fn() -> super::producer::NativeLibraries,
+}
+
 /// Load one complete startup set: the managed declarations and those of the
 /// `linked` package editor plugins. Callers install the result only on
-/// success. `retire_rust` stops the running package editors once the managed
-/// candidate composes with theirs, and `replace_native_plugins` runs once
-/// between the old code stopping and the new code starting.
+/// success; `hooks` sequences teardown and plugin replacement around the swap.
 pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
-    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
+    hooks: ReloadHooks<'_>,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let linked = linked_editor_declarations(linked);
     let mut window_state = user_paths
@@ -79,11 +86,14 @@ pub fn load_project_startup_declarations(
     });
     let retired = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
-    let replace_native = || {
+    let retire_and_replace = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
+        if !retired.replace(true) {
+            (hooks.retire_rust)()?;
+        }
         if replaced.replace(true) {
-            Default::default()
+            Ok(Default::default())
         } else {
-            replace_native_plugins()
+            Ok((hooks.replace_native_plugins)())
         }
     };
     let mut declarations = match managed {
@@ -96,12 +106,10 @@ pub fn load_project_startup_declarations(
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
-                    if !retired.replace(true) {
-                        retire_rust()?;
-                    }
                     Ok(())
                 },
-                &replace_native,
+                hooks.before_stop,
+                &retire_and_replace,
             )?,
             ExtensionProvider::CoreClr,
         ),
@@ -109,10 +117,10 @@ pub fn load_project_startup_declarations(
     };
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
-    if !retired.replace(true) {
-        retire_rust()?;
+    if !retired.get() {
+        (hooks.before_stop)();
     }
-    replace_native();
+    retire_and_replace()?;
     Ok(declarations)
 }
 
@@ -215,8 +223,7 @@ pub fn load_project_editor_declarations(
     extra_plugin_assembly: Option<&Path>,
     user_paths: Option<&acacia_paths::AcaciaPaths>,
     linked: &LinkedDeclarations,
-    retire_rust: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
-    replace_native_plugins: &dyn Fn() -> super::producer::NativeLibraries,
+    hooks: ReloadHooks<'_>,
 ) -> Result<LoadedEditorDeclarations, super::ManagedEditorLoadError> {
     let assembly = match extra_plugin_assembly {
         Some(path) => Some(path.to_path_buf()),
@@ -225,13 +232,5 @@ pub fn load_project_editor_declarations(
     };
     let managed = Some(super::default_declaration_producer());
 
-    super::load_project_startup_declarations(
-        project_root,
-        managed,
-        assembly.as_deref(),
-        user_paths,
-        linked,
-        retire_rust,
-        replace_native_plugins,
-    )
+    super::load_project_startup_declarations(project_root, managed, assembly.as_deref(), user_paths, linked, hooks)
 }

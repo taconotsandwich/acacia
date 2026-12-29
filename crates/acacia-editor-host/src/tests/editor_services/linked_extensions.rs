@@ -93,8 +93,11 @@ fn install(services: &Rc<EditorServices>, project: &std::path::Path, linked: &[&
         None,
         None,
         &linked,
-        &|| services.retire_rust_editor_for_reload(),
-        &crate::managed_editor::NativeLibraries::new,
+        crate::managed_editor::ReloadHooks {
+            before_stop: &|| services.retire_asset_previews(),
+            retire_rust: &|| services.retire_rust_editor_for_reload(),
+            replace_native_plugins: &crate::managed_editor::NativeLibraries::new,
+        },
     )
     .unwrap();
     services.install_extensions(loaded).unwrap();

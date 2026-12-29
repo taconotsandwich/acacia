@@ -72,8 +72,11 @@ fn editor_csharp_imports_the_plugins_running_for_it() {
             Some(&assembly),
             None,
             &Default::default(),
-            &|| services.retire_rust_editor_for_reload(),
-            &|| services.replace_native_plugins(),
+            crate::managed_editor::ReloadHooks {
+                before_stop: &|| services.retire_asset_previews(),
+                retire_rust: &|| services.retire_rust_editor_for_reload(),
+                replace_native_plugins: &|| services.replace_native_plugins(),
+            },
         )
         .unwrap();
     };

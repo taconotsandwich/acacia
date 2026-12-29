@@ -62,7 +62,7 @@ public sealed class Window : Package.BaseWindow {
     };
     let services = super::windows::window_services();
     let install = || {
-        let document = coreclr_declarations(&paths, &|_| Ok(()), &crate::managed_editor::NativeLibraries::new).unwrap();
+        let document = coreclr_declarations(&paths, &|_| Ok(()), &|| {}, &|| Ok(Default::default())).unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
                 document,

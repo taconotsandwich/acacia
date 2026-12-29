@@ -15,6 +15,7 @@ pub(super) struct ExtensionWindows {
     clock_origin: Option<Instant>,
     close_requests: BTreeSet<(String, u64, u64)>,
     close_prompts: Vec<WindowClosePrompt>,
+    last_focus_error: Option<String>,
 }
 
 impl EditorServices {
@@ -235,16 +236,25 @@ impl EditorServices {
             .collect()
     }
 
-    pub fn focus_extension_window(
-        self: &Rc<Self>,
-        previous: Option<&str>,
-        current: Option<&str>,
-    ) -> Result<(), super::ExtensionServiceError> {
+    pub fn focus_extension_window(self: &Rc<Self>, previous: Option<&str>, current: Option<&str>) {
         self.sync_extension_windows();
         let current = current.filter(|id| self.extension_window_provider(id).is_ok());
         let _scope = self.extension_scope();
-        self.focus_provider_windows(previous, current)?;
-        self.refresh_managed_windows()
+        let result = self
+            .focus_provider_windows(previous, current)
+            .and_then(|()| self.refresh_managed_windows());
+        match result {
+            Ok(()) => self.extension_windows.borrow_mut().last_focus_error = None,
+            Err(error) => {
+                let message = format!("Editor window focus failed: {error}");
+                let mut windows = self.extension_windows.borrow_mut();
+                if windows.last_focus_error.as_deref() != Some(message.as_str()) {
+                    windows.last_focus_error = Some(message.clone());
+                    drop(windows);
+                    self.report_window_error(message);
+                }
+            }
+        }
     }
 
     /// Reconcile mounts, not tab visibility: moving a panel keeps its instance alive.

@@ -180,8 +180,11 @@ impl Fixture {
             None,
             None,
             &linked,
-            &|| self.services.retire_rust_editor_for_reload(),
-            &crate::managed_editor::NativeLibraries::new,
+            crate::managed_editor::ReloadHooks {
+                before_stop: &|| self.services.retire_asset_previews(),
+                retire_rust: &|| self.services.retire_rust_editor_for_reload(),
+                replace_native_plugins: &crate::managed_editor::NativeLibraries::new,
+            },
         )
         .unwrap();
         self.services.install_extensions(loaded).unwrap();
@@ -422,8 +425,11 @@ fn a_project_without_providers_never_reaches_extension_code() {
             None,
             None,
             &linked,
-            &|| fixture.services.retire_rust_editor_for_reload(),
-            &crate::managed_editor::NativeLibraries::new,
+            crate::managed_editor::ReloadHooks {
+                before_stop: &|| fixture.services.retire_asset_previews(),
+                retire_rust: &|| fixture.services.retire_rust_editor_for_reload(),
+                replace_native_plugins: &crate::managed_editor::NativeLibraries::new,
+            },
         )
         .unwrap()
     };

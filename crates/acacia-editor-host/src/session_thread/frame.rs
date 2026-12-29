@@ -36,6 +36,8 @@ pub struct SessionFrame {
     pub rebuild_prompt: Option<PlayBuildPrompt>,
     /// User closes waiting for a Save, Discard or Cancel answer.
     pub window_close_prompts: Vec<crate::managed_editor::WindowClosePrompt>,
+    /// Notifications emitted by the session since the last frame.
+    pub notifications: Vec<crate::notifications::EditorNotification>,
     /// The session's close route asked for the editor to close.
     pub close_requested: bool,
     /// Typed DOM writes editor code on the session thread recorded since the
@@ -78,6 +80,7 @@ impl SessionFrame {
                 .into_iter()
                 .chain(self.window_close_prompts)
                 .collect(),
+            notifications: older.notifications.into_iter().chain(self.notifications).collect(),
             close_requested: self.close_requested || older.close_requested,
             presentation: older.presentation.into_iter().chain(self.presentation).collect(),
             ..self
@@ -400,6 +403,7 @@ impl SessionState {
                     _ => None,
                 },
                 window_close_prompts: services.take_window_close_prompts(),
+                notifications: services.take_notifications(),
                 close_requested: services.agentic_board.take_window_close(),
                 presentation: services.presentation().take(),
             },

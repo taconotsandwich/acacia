@@ -71,10 +71,10 @@ fn native_plugins_change_between_the_old_code_stopping_and_the_new_code_starting
     write(&fixture.path().join("FixturePlugin.cs"), &source("new"));
     dotnet_build(&fixture.path().join("fixture.csproj"), fixture.path(), &[]);
     producer
-        .reload_declarations(Some(&assembly), None, &[], &|_| Ok(()), &|| {
+        .reload_declarations(Some(&assembly), None, &[], &|_| Ok(()), &|| {}, &|| {
             let order = std::fs::read_to_string(&marker).unwrap();
             std::fs::write(&marker, format!("{order}plugins replaced\n")).unwrap();
-            Default::default()
+            Ok(Default::default())
         })
         .unwrap();
 

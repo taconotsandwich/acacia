@@ -236,3 +236,32 @@ fn reload_policies_and_the_reload_lock_do_not_stop_play() {
         session.borrow_mut().exit_play_mode().unwrap();
     }
 }
+
+#[test]
+fn failed_extension_reload_reports_once_and_refreshes_console_and_inspector() {
+    crate::initialize_editor_registry();
+    let project = tempfile::tempdir().unwrap();
+    std::fs::write(project.path().join("broken-reload.acaprj"), "not a project manifest").unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("broken-reload", project.path().display().to_string(), "ready");
+    let services = crate::editor_services::fixture::services_for_session(EditorSession::from_state(state));
+    let mut update = BuildUpdate {
+        extension_reload: Some(EditorExtensionReload { assembly: None }),
+        ..Default::default()
+    };
+
+    update.complete_extensions(&services);
+
+    assert!(update.refresh_hints.contains(&EditorRefreshHint::Console));
+    assert!(update.refresh_hints.contains(&EditorRefreshHint::Inspector));
+    let snapshot = services.session().borrow().snapshot();
+    let entries: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .collect();
+    assert_eq!(entries.len(), 1, "{entries:?}");
+    assert_eq!(entries[0].level, acacia_editor::state::ConsoleLevel::Warn);
+    assert!(entries[0].message.contains("Reloading editor plugins failed:"));
+    assert!(entries[0].message.contains("Previously loaded code keeps running."));
+}

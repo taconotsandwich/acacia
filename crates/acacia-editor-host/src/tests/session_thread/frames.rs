@@ -135,6 +135,7 @@ fn frame() -> SessionFrame {
         is_building: false,
         rebuild_prompt: None,
         window_close_prompts: Vec::new(),
+        notifications: Vec::new(),
         close_requested: false,
         presentation: Vec::new(),
     }
