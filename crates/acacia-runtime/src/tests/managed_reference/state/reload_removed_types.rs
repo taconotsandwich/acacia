@@ -12,14 +12,14 @@ use acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
 use crate::managed_scripts::test_support::{enter_managed_play_test, start_managed_play};
 use crate::{ManagedPlayError, ManagedPlayReloadError};
 
-const CHANGED: &str = "ScriptTestAssembly.ChangedScript";
+pub(super) const CHANGED: &str = "ScriptTestAssembly.ChangedScript";
 /// The edit that takes [`CHANGED`] out of the assembly.
-const REMOVED: &str = "CHANGED_SCRIPT_REMOVED";
+pub(super) const REMOVED: &str = "CHANGED_SCRIPT_REMOVED";
 /// The edit that gives [`CHANGED`] the field `Armor` in place of `Speed`.
-const OTHER_FIELDS: &str = "CHANGED_SCRIPT_FIELDS";
+pub(super) const OTHER_FIELDS: &str = "CHANGED_SCRIPT_FIELDS";
 
 const WRITER: &str = "ScriptTestAssembly.ReferenceWriter";
-const AURA: &str = "ScriptTestAssembly.AuraScript";
+pub(super) const AURA: &str = "ScriptTestAssembly.AuraScript";
 /// The edit that takes [`AURA`] out of the assembly.
 const AURA_REMOVED: &str = "AURA_SCRIPT_REMOVED";
 /// `AuraScript.StoredStrength`: what the reference holds that it stores.
@@ -38,14 +38,14 @@ fn play() -> Game {
 }
 
 /// Build the scripts as `edit` leaves them.
-fn build(game: &Game, edit: Option<&str>) {
+pub(super) fn build(game: &Game, edit: Option<&str>) {
     match edit {
         None => game.scripts.install(build_managed_reference_scripts().path(), |_| true),
         Some(edit) => game.scripts.install(stage_test_assembly(Some(edit)).path(), |_| true),
     }
 }
 
-fn is_enabled(game: &Game, entity: Entity, script: &str) -> bool {
+pub(super) fn is_enabled(game: &Game, entity: Entity, script: &str) -> bool {
     let field_map = game
         .app
         .world
@@ -60,7 +60,7 @@ fn is_enabled(game: &Game, entity: Entity, script: &str) -> bool {
 
 /// The fields and the enabled flag of the script `script` that waits on
 /// `entity`.
-fn waiting(world: &World, entity: Entity, script: &str) -> Option<(Table, bool)> {
+pub(super) fn waiting(world: &World, entity: Entity, script: &str) -> Option<(Table, bool)> {
     let pending = world.get_component::<PendingScriptFields>(entity)?;
     let fields = pending.scripts.get(script)?;
     assert_eq!(pending.origin(script), Some(PendingScriptFieldOrigin::AuthoredFields));
@@ -81,7 +81,7 @@ fn saved(game: &Game, entity: Entity, script: &str) -> Value {
 }
 
 /// `fields` once `Awake` has run again.
-fn awoken(mut fields: Table) -> Table {
+pub(super) fn awoken(mut fields: Table) -> Table {
     let Some(Value::Integer(count)) = fields.get_mut("AwakeCount") else {
         panic!("no AwakeCount in {fields:?}");
     };
@@ -175,7 +175,7 @@ fn a_script_whose_type_is_refused_comes_back_whole() {
 }
 
 /// Takes the script that made a reload fail away, and plays again.
-fn play_again(game: &mut Game) {
+pub(super) fn play_again(game: &mut Game) {
     assert!(!crate::managed_play_is_loaded(&game.app.world));
     game.app
         .world
@@ -186,7 +186,7 @@ fn play_again(game: &mut Game) {
     game.run_frame();
 }
 
-fn fail_reload(game: &mut Game) {
+pub(super) fn fail_reload(game: &mut Game) {
     author(
         &mut game.app.world,
         game.nodes[0],
