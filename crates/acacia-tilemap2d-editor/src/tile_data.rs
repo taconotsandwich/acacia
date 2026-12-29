@@ -1,0 +1,369 @@
+use acacia_core::RectInt;
+use acacia_editor::host::route_args::string_arg;
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use acacia_tilemap::{TileCell2D, TileData2D};
+use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
+use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+use glam::{IVec2, UVec2, Vec2};
+use serde::Deserialize;
+use serde_json::{Value, json};
+
+const FLIP_HORIZONTAL_BIT: u8 = 1;
+const FLIP_VERTICAL_BIT: u8 = 1 << 1;
+const FLIP_DIAGONAL_BIT: u8 = 1 << 2;
+const MAX_FLIP_BITS: u8 = FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT;
+const MAX_DETAILED_PREVIEW_CELLS: usize = 64;
+
+#[derive(Deserialize)]
+struct Request {
+    bytes: Option<String>,
+    operation: Operation,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct GridParams {
+    tile_size: [u32; 2],
+    pixels_per_unit: f32,
+    projection: String,
+    stagger_axis: String,
+    stagger_index: String,
+    hex_side_length: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase",
+    deny_unknown_fields
+)]
+enum Operation {
+    New,
+    Decode,
+    Bounds,
+    Get {
+        cell: [i32; 2],
+    },
+    Set {
+        cell: [i32; 2],
+        tile: i32,
+        flips: u8,
+        tint: u8,
+    },
+    Fill {
+        position: [i32; 2],
+        size: [i32; 2],
+        tile: i32,
+        flips: u8,
+        tint: u8,
+    },
+    Resize {
+        position: [i32; 2],
+        size: [i32; 2],
+    },
+    Compress,
+    CellAt {
+        local: [f32; 2],
+        #[serde(flatten)]
+        grid: GridParams,
+    },
+    CellOutline {
+        cell: [i32; 2],
+        #[serde(flatten)]
+        grid: GridParams,
+    },
+    CellsPreview {
+        cells: Vec<[i32; 2]>,
+        #[serde(flatten)]
+        grid: GridParams,
+    },
+    BoxPreview {
+        position: [i32; 2],
+        size: [i32; 2],
+        #[serde(flatten)]
+        grid: GridParams,
+    },
+}
+
+pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
+    let result = string_arg(request, "request").and_then(|text| {
+        execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
+    });
+    match result {
+        Ok(value) => EditorHostResponse::success(Some(value.to_string().into())),
+        Err(response) => response,
+    }
+}
+
+fn execute(text: &str) -> Result<Value, String> {
+    let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
+    match request.operation {
+        Operation::CellAt { local, grid } => {
+            if !local[0].is_finite() || !local[1].is_finite() {
+                return Err("Cell query coordinates must be finite".into());
+            }
+            let layout = grid_layout(&grid)?;
+            Ok(json!(layout.cell_at(Vec2::from(local)).to_array()))
+        }
+        Operation::CellOutline { cell, grid } => {
+            let layout = grid_layout(&grid)?;
+            Ok(json!(outline_array(&layout, IVec2::from(cell))))
+        }
+        Operation::CellsPreview { cells, grid } => {
+            let layout = grid_layout(&grid)?;
+            let polygons = if cells.len() <= MAX_DETAILED_PREVIEW_CELLS {
+                cells
+                    .into_iter()
+                    .map(|cell| outline_array(&layout, IVec2::from(cell)))
+                    .collect::<Vec<_>>()
+            } else {
+                vec![bounding_polygon_for_cells(&layout, &cells)]
+            };
+            Ok(json!({ "polygons": polygons }))
+        }
+        Operation::BoxPreview { position, size, grid } => {
+            let layout = grid_layout(&grid)?;
+            let area = rect(position, size)?;
+            let polygons = if area.is_empty() {
+                Vec::new()
+            } else if area.cell_count() <= MAX_DETAILED_PREVIEW_CELLS {
+                area.cells()
+                    .map(|cell| outline_array(&layout, cell))
+                    .collect::<Vec<_>>()
+            } else {
+                vec![bounding_polygon_for_rect(&layout, area)]
+            };
+            Ok(json!({ "polygons": polygons }))
+        }
+        operation => execute_tile_data(request.bytes, operation),
+    }
+}
+
+fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Value, String> {
+    let mut data = match bytes {
+        Some(encoded) => acacia_tilemap::engine::tilemap2d::tile_data_2d_from_bytes(
+            &BASE64.decode(encoded).map_err(|error| error.to_string())?,
+        )
+        .map_err(|error| error.to_string())?,
+        None if matches!(operation, Operation::New) => TileData2D::default(),
+        None => return Err("TileData2D operations require encoded bytes".into()),
+    };
+    let result = match operation {
+        Operation::New | Operation::Decode => None,
+        Operation::Bounds => {
+            let area = data.cell_bounds();
+            Some(json!({"position": area.min().to_array(), "size": area.size().to_array()}))
+        }
+        Operation::Get { cell } => Some(cell_value(data.get_tile(IVec2::from(cell)))?),
+        Operation::Set {
+            cell,
+            tile,
+            flips,
+            tint,
+        } => {
+            data.set_tile(IVec2::from(cell), tile_value(tile, flips, tint)?)
+                .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::Fill {
+            position,
+            size,
+            tile,
+            flips,
+            tint,
+        } => {
+            let area = rect(position, size)?;
+            let value = tile_value(tile, flips, tint)?;
+            fill_rect(&mut data, area, value)?;
+            None
+        }
+        Operation::Resize { position, size } => {
+            data.resize_bounds(rect(position, size)?)
+                .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::Compress => {
+            data.compress_bounds().map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::CellAt { .. }
+        | Operation::CellOutline { .. }
+        | Operation::CellsPreview { .. }
+        | Operation::BoxPreview { .. } => unreachable!("grid operations handled above"),
+    };
+    match result {
+        Some(value) => Ok(value),
+        None => {
+            let encoded =
+                acacia_tilemap::engine::tilemap2d::tile_data_2d_to_bytes(&data).map_err(|error| error.to_string())?;
+            Ok(json!(BASE64.encode(encoded)))
+        }
+    }
+}
+
+fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<(), String> {
+    if area.is_empty() {
+        return Ok(());
+    }
+    if value.is_empty() {
+        let overlap = data.cell_bounds().intersect(area);
+        for cell in overlap.cells() {
+            data.set_tile(cell, value).map_err(|error| error.to_string())?;
+        }
+        return Ok(());
+    }
+    let last = area.max() - IVec2::ONE;
+    let grown = data
+        .cell_bounds()
+        .encapsulate(area.min())
+        .and_then(|bounds| bounds.encapsulate(last))
+        .ok_or_else(|| "Cell bounds are not representable".to_owned())?;
+    data.resize_bounds(grown).map_err(|error| error.to_string())?;
+    for cell in area.cells() {
+        data.set_tile(cell, value).map_err(|error| error.to_string())?;
+    }
+    Ok(())
+}
+
+fn rect(position: [i32; 2], size: [i32; 2]) -> Result<RectInt, String> {
+    RectInt::try_new(IVec2::from(position), IVec2::from(size)).ok_or_else(|| "Cell bounds are not representable".into())
+}
+
+fn tile_value(tile: i32, flips: u8, tint: u8) -> Result<TileCell2D, String> {
+    if flips & !MAX_FLIP_BITS != 0 {
+        return Err("Invalid tile flip bits".into());
+    }
+    match tile {
+        -1 => {
+            if flips != 0 || tint != 0 {
+                return Err("An empty cell cannot carry flips or a tint".into());
+            }
+            Ok(TileCell2D::EMPTY)
+        }
+        0.. => Ok(TileCell2D::transformed(
+            tile as u32,
+            flips & FLIP_HORIZONTAL_BIT != 0,
+            flips & FLIP_VERTICAL_BIT != 0,
+            flips & FLIP_DIAGONAL_BIT != 0,
+        )
+        .with_tint(tint)),
+        _ => Err("Tile ids must be nonnegative or -1".into()),
+    }
+}
+
+fn cell_value(cell: TileCell2D) -> Result<Value, String> {
+    let tile = cell
+        .tile_id()
+        .map(i32::try_from)
+        .transpose()
+        .map_err(|_| "Tile id exceeds the managed range")?
+        .unwrap_or(-1);
+    let flips = (if cell.flip_horizontal() { FLIP_HORIZONTAL_BIT } else { 0 })
+        | (if cell.flip_vertical() { FLIP_VERTICAL_BIT } else { 0 })
+        | (if cell.flip_diagonal() { FLIP_DIAGONAL_BIT } else { 0 });
+    Ok(json!({ "tile": tile, "flips": flips, "tint": cell.tint() }))
+}
+
+fn grid_layout(params: &GridParams) -> Result<GridLayout, String> {
+    if params.tile_size[0] == 0 || params.tile_size[1] == 0 {
+        return Err("Tile size must be positive on both axes".into());
+    }
+    if !params.pixels_per_unit.is_finite() || params.pixels_per_unit <= 0.0 {
+        return Err("Pixels per unit must be finite and greater than zero".into());
+    }
+    let axis = match params.stagger_axis.as_str() {
+        "X" => TilemapStaggerAxis::X,
+        "Y" => TilemapStaggerAxis::Y,
+        other => return Err(format!("Invalid stagger axis '{other}': expected 'X' or 'Y'")),
+    };
+    let index = match params.stagger_index.as_str() {
+        "Odd" => TilemapStaggerIndex::Odd,
+        "Even" => TilemapStaggerIndex::Even,
+        other => return Err(format!("Invalid stagger index '{other}': expected 'Odd' or 'Even'")),
+    };
+    let stagger = Stagger { axis, index };
+    let kind = match params.projection.as_str() {
+        "Orthogonal" => GridKind::Square,
+        "Isometric" => GridKind::Isometric,
+        "Staggered" => GridKind::Staggered(stagger),
+        "Hexagonal" => GridKind::Hexagonal(stagger),
+        other => {
+            return Err(format!(
+                "Invalid projection '{other}': expected Orthogonal, Isometric, Staggered or Hexagonal"
+            ));
+        }
+    };
+    let size = UVec2::from(params.tile_size).as_vec2() / params.pixels_per_unit;
+    let side = params.hex_side_length as f32 / params.pixels_per_unit;
+    Ok(GridLayout::new(kind, size, side))
+}
+
+fn outline_array(layout: &GridLayout, cell: IVec2) -> Vec<[f32; 2]> {
+    layout
+        .outline(cell)
+        .into_iter()
+        .map(|corner| corner.to_array())
+        .collect()
+}
+
+fn bounding_polygon_for_rect(layout: &GridLayout, area: RectInt) -> Vec<[f32; 2]> {
+    let min = area.min();
+    let max = area.max() - IVec2::ONE;
+    let mut samples = vec![min, IVec2::new(max.x, min.y), IVec2::new(min.x, max.y), max];
+    if let Some(stagger) = layout.stagger() {
+        match stagger.axis {
+            TilemapStaggerAxis::Y if max.y > min.y => {
+                samples.push(IVec2::new(min.x, min.y + 1));
+                samples.push(IVec2::new(max.x, min.y + 1));
+                samples.push(IVec2::new(min.x, max.y - 1));
+                samples.push(IVec2::new(max.x, max.y - 1));
+            }
+            TilemapStaggerAxis::X if max.x > min.x => {
+                samples.push(IVec2::new(min.x + 1, min.y));
+                samples.push(IVec2::new(min.x + 1, max.y));
+                samples.push(IVec2::new(max.x - 1, min.y));
+                samples.push(IVec2::new(max.x - 1, max.y));
+            }
+            _ => {}
+        }
+    }
+    polygon_aabb(layout, samples.into_iter())
+}
+
+fn bounding_polygon_for_cells(layout: &GridLayout, cells: &[[i32; 2]]) -> Vec<[f32; 2]> {
+    let Some(first) = cells.first().copied() else {
+        return Vec::new();
+    };
+    let mut min = IVec2::from(first);
+    let mut max = min;
+    for &cell in &cells[1..] {
+        let cell = IVec2::from(cell);
+        min = min.min(cell);
+        max = max.max(cell);
+    }
+    if let Some(area) = RectInt::from_min_max(min, max.saturating_add(IVec2::ONE)) {
+        return bounding_polygon_for_rect(layout, area);
+    }
+    polygon_aabb(
+        layout,
+        [min, IVec2::new(max.x, min.y), IVec2::new(min.x, max.y), max].into_iter(),
+    )
+}
+
+fn polygon_aabb(layout: &GridLayout, cells: impl Iterator<Item = IVec2>) -> Vec<[f32; 2]> {
+    let mut min = Vec2::splat(f32::INFINITY);
+    let mut max = Vec2::splat(f32::NEG_INFINITY);
+    for cell in cells {
+        for corner in layout.outline(cell) {
+            min = min.min(corner);
+            max = max.max(corner);
+        }
+    }
+    vec![[min.x, min.y], [max.x, min.y], [max.x, max.y], [min.x, max.y]]
+}
+
+#[cfg(test)]
+#[path = "tests/tile_data.rs"]
+mod tests;

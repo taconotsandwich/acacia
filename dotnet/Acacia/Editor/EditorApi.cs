@@ -85,6 +85,9 @@ internal static class EditorApi
         private readonly Acacia.Engine.Terrain2D.ITerrain2DQuery? _previousTerrain;
         private readonly Acacia.Engine.Curves.ISpline2DQuery? _previousSpline;
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+        private readonly Func<byte[]?, Acacia.Engine.Tilemap2D.ITileData2D>? _previousTileData2D;
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
         private readonly Func<byte[]?, Acacia.Engine.Tilemap3D.ITileData3D>? _previousTileData;
 #endif
@@ -97,6 +100,10 @@ internal static class EditorApi
             Acacia.Engine.Terrain2D.Terrain2D.Query.Value = new Terrain2D.EditorTerrain2DQuery();
             _previousSpline = Acacia.Engine.Curves.Spline2D.Query.Value;
             Acacia.Engine.Curves.Spline2D.Query.Value = new Terrain2D.EditorSpline2DQuery();
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+            _previousTileData2D = Acacia.Engine.Tilemap2D.TileData2D.Query.Value;
+            Acacia.Engine.Tilemap2D.TileData2D.Query.Value = source => new Tilemap2D.EditorTileData2D(source);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
             _previousTileData = Acacia.Engine.Tilemap3D.TileData3D.Query.Value;
@@ -115,6 +122,9 @@ internal static class EditorApi
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D
             Acacia.Engine.Terrain2D.Terrain2D.Query.Value = _previousTerrain;
             Acacia.Engine.Curves.Spline2D.Query.Value = _previousSpline;
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+            Acacia.Engine.Tilemap2D.TileData2D.Query.Value = _previousTileData2D;
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
             Acacia.Engine.Tilemap3D.TileData3D.Query.Value = _previousTileData;

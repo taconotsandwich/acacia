@@ -473,6 +473,7 @@ editor-package-acacia-tilemap = [
     "acacia-import/acacia-tilemap",
     "acacia-editor-shaders/acacia-tilemap",
     "acacia-tilemap-editor/host",
+    "acacia-tilemap2d-editor/host",
     "acacia-tilemap2d-editor/world-view",
     "dep:acacia-tilemap-editor",
     "dep:acacia-tilemap2d-editor",

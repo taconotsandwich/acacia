@@ -252,6 +252,7 @@ fn editor_props_name_the_packages_that_own_editor_surfaces() {
         ("Terrain2D/Terrain2DPointOverlay.cs", "acacia-terrain2d"),
         ("Terrain2D/Terrain2DShapeTool.cs", "acacia-terrain2d"),
         ("Tilemap/TilemapPaletteOverlay.cs", "acacia-tilemap|acacia-tilemap3d"),
+        ("Tilemap2D/Tilemap2DPaintTool.cs", "acacia-tilemap"),
         ("Tilemap3D/Tilemap3DPaintTool.cs", "acacia-tilemap3d"),
     ] {
         assert!(

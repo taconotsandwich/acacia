@@ -34,7 +34,7 @@ messages=$out/.$target.messages
 status=0
 env -u CARGO_BUILD_TARGET cargo build --locked -p acacia-editor-cdylib --lib \
     --no-default-features \
-    --features editor-package-acacia-terrain2d,editor-package-acacia-tilemap3d,import-worker-fixtures \
+    --features editor-package-acacia-terrain2d,editor-package-acacia-tilemap,editor-package-acacia-tilemap3d,import-worker-fixtures \
     --message-format=json-render-diagnostics >"$messages" || status=$?
 jq --binary -R -j '(try fromjson catch null) as $message
     | if ($message | type) == "object" then

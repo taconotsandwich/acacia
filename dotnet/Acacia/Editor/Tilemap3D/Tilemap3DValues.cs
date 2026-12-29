@@ -10,7 +10,11 @@ namespace Acacia.Editor.Tilemap3D;
 internal static class Tilemap3DValues
 {
     internal static readonly ComponentTypeRef Component = ComponentTypes.Tilemap3D;
-    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
 
     internal static PropertyValue Get(NodeRef node, string name) => Inspector.GetValue(node, Component, new(name));
 
@@ -51,13 +55,13 @@ internal static class Tilemap3DValues
     internal static TileData3D DecodeSource(byte[] source) =>
         TileData3D.FromBytes(
             Convert.FromBase64String(
-                SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })
+                SourceQuery(null, new FromSourceOperation("fromSource", System.Text.Encoding.UTF8.GetString(source)))
             )
         );
 
     internal static byte[] EncodeSource(TileData3D data) =>
         System.Text.Encoding.UTF8.GetBytes(
-            SourceQuery(Convert.ToBase64String(data.ToBytes()), new { kind = "toSource" })
+            SourceQuery(Convert.ToBase64String(data.ToBytes()), new KindOperation("toSource"))
         );
 
     private static string SourceQuery(string? bytes, object operation) =>
@@ -65,7 +69,7 @@ internal static class Tilemap3DValues
             EditorApi.Invoke<string>(
                 RouteIds.EDITOR_SESSION_TILE_DATA_QUERY,
                 EditorApi.Arg("dimension", "3d"),
-                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))
+                EditorApi.Arg("request", JsonSerializer.Serialize(new TileData3DRequest(bytes, operation), Json))
             ),
             Json
         )!;
@@ -84,4 +88,10 @@ internal static class Tilemap3DValues
             EditorApi.Arg("stem", stem)
         );
     }
+
+    private sealed record TileData3DRequest(string? Bytes, object Operation);
+
+    private sealed record KindOperation(string Kind);
+
+    private sealed record FromSourceOperation(string Kind, string Source);
 }

@@ -261,6 +261,7 @@ fn validate_fixture(package: &str, fixture: Fixture) -> Result<(), BreadthPolicy
                     | "acacia-editor-app"
                     | "acacia-editor-ui"
                     | "acacia-graph-editor"
+                    | "acacia-tilemap2d-editor"
                     | "acacia-tilemap3d-editor"
                     | "acacia-timeline-editor"
                     | "acacia-ui-editor"

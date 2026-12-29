@@ -80,11 +80,11 @@ public sealed class Tilemap3DTransform
         public object ToWire()
         {
             var current = Current;
-            return new
+            return new Dictionary<string, object?>(StringComparer.Ordinal)
             {
-                orientation = current._orientation.Index,
-                floorAxis = (int)current._floorAxis,
-                floorLevel = current._floorLevel,
+                ["orientation"] = current._orientation.Index,
+                ["floorAxis"] = (int)current._floorAxis,
+                ["floorLevel"] = current._floorLevel,
             };
         }
 

@@ -248,8 +248,8 @@ import_feature_entries = ["dep:acacia-tilemap2d-import", "dep:acacia-tilemap", "
 editor_manifest_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/tilemap2d", "acacia-tilemap/authoring"]
 facade_features = ["acacia-tilemap"]
 facade_feature_entries = ["dep:acacia-tilemap-core", "dep:acacia-tilemap", "acacia-tilemap/render"]
-editor_cli_feature_entries = ["dep:acacia-tilemap-editor", "acacia-tilemap-editor/host"]
-editor_app_feature_entries = ["acacia-tilemap-editor/host", "acacia-tilemap2d-editor/world-view"]
+editor_cli_feature_entries = ["dep:acacia-tilemap-editor", "acacia-tilemap-editor/host", "dep:acacia-tilemap2d-editor", "acacia-tilemap2d-editor/host"]
+editor_app_feature_entries = ["acacia-tilemap-editor/host", "acacia-tilemap2d-editor/host", "acacia-tilemap2d-editor/world-view"]
 build_feature_entries = ["dep:acacia-tilemap", "acacia-tilemap/tilemap2d"]
 
 [[packages]]

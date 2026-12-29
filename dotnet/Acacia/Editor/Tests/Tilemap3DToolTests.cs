@@ -15,6 +15,7 @@ using Xunit;
 
 namespace Acacia.Editor.Tests;
 
+[Collection(TilemapBrushCollection.Name)]
 public sealed class Tilemap3DToolTests
 {
     [Fact]

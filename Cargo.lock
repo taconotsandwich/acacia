@@ -2301,6 +2301,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-terrain2d-editor",
  "acacia-tilemap-editor",
+ "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
 ]
 
@@ -2330,6 +2331,7 @@ dependencies = [
  "acacia-rendering3d-editor",
  "acacia-terrain2d-editor",
  "acacia-tilemap-editor",
+ "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
  "acacia-timeline-editor",
  "acacia-tweening-editor",
@@ -6324,17 +6326,30 @@ name = "acacia-tilemap2d-editor"
 version = "0.1.0"
 dependencies = [
  "acacia-app",
+ "acacia-asset",
+ "acacia-binary",
+ "acacia-console",
  "acacia-core",
  "acacia-ecs",
+ "acacia-editor",
  "acacia-editor-host",
+ "acacia-editor-manifest",
  "acacia-editor-protocol",
  "acacia-editor-theme",
  "acacia-gpu",
  "acacia-loader",
+ "acacia-node",
  "acacia-render2d",
  "acacia-tilemap",
  "acacia-tilemap-core",
+ "acacia-tilemap-editor",
+ "base64 0.23.1",
  "glam 0.34.2",
+ "image",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

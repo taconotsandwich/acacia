@@ -7,7 +7,11 @@ namespace Acacia.Editor.Tilemap3D;
 
 internal sealed class EditorTileData3D : ITileData3D
 {
-    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
     private string? _bytes;
 
     internal EditorTileData3D(byte[]? source)
@@ -15,7 +19,7 @@ internal sealed class EditorTileData3D : ITileData3D
         _bytes = source is null ? null : Convert.ToBase64String(source);
         try
         {
-            _bytes = Query<string>(new { kind = source is null ? "new" : "decode" });
+            _bytes = Query<string>(new KindOperation(source is null ? "new" : "decode"));
         }
         catch (ArgumentException error) when (source is not null)
         {
@@ -29,67 +33,42 @@ internal sealed class EditorTileData3D : ITileData3D
     {
         get
         {
-            var bounds = Query<CodecBounds>(new { kind = "bounds" });
+            var bounds = Query<CodecBounds>(new KindOperation("bounds"));
             return new(Vector(bounds.Position), Vector(bounds.Size));
         }
     }
-    public int UsedCellCount => Query<int>(new { kind = "count" });
+    public int UsedCellCount => Query<int>(new KindOperation("count"));
 
-    public TileCell3D GetTile(Vector3Int cell) => Query<CodecCell>(new { kind = "get", cell = Array(cell) }).Value;
+    public TileCell3D GetTile(Vector3Int cell) => Query<CodecCell>(new CellOperation("get", Array(cell))).Value;
 
     public void SetTile(Vector3Int cell, int tileId, CellOrientation orientation) =>
-        Mutate(
-            new
-            {
-                kind = "set",
-                cell = Array(cell),
-                tile = tileId,
-                orientation = orientation.Index,
-            }
-        );
+        Mutate(new SetOperation("set", Array(cell), tileId, orientation.Index));
 
     public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation) =>
-        Mutate(
-            new
-            {
-                kind = "fill",
-                position = Array(area.Position),
-                size = Array(area.Size),
-                tile = tileId,
-                orientation = orientation.Index,
-            }
-        );
+        Mutate(new FillOperation("fill", Array(area.Position), Array(area.Size), tileId, orientation.Index));
 
     public void GetUsedCells(List<Vector3Int> results)
     {
-        var cells = Query<int[][]>(new { kind = "cells" });
+        var cells = Query<int[][]>(new KindOperation("cells"));
         results.Clear();
         results.AddRange(cells.Select(Vector));
     }
 
     public void ResizeBounds(BoundsInt bounds) =>
-        Mutate(
-            new
-            {
-                kind = "resize",
-                position = Array(bounds.Position),
-                size = Array(bounds.Size),
-            }
-        );
+        Mutate(new ResizeOperation("resize", Array(bounds.Position), Array(bounds.Size)));
 
-    public void CompressBounds() => Mutate(new { kind = "compress" });
+    public void CompressBounds() => Mutate(new KindOperation("compress"));
 
     public bool Raycast(Vector3 origin, Vector3 direction, Vector3 cellSize, float distance, out CellHit hit)
     {
         var result = Query<CodecHit?>(
-            new
-            {
-                kind = "raycast",
-                origin = Array(origin),
-                direction = Array(direction),
-                cellSize = Array(cellSize),
-                distance = float.IsPositiveInfinity(distance) ? (float?)null : distance,
-            }
+            new RaycastOperation(
+                "raycast",
+                Array(origin),
+                Array(direction),
+                Array(cellSize),
+                float.IsPositiveInfinity(distance) ? null : distance
+            )
         );
         hit = result is null
             ? default
@@ -104,7 +83,7 @@ internal sealed class EditorTileData3D : ITileData3D
             EditorApi.InvokeRuntimeAdapter<string>(
                 RouteIds.EDITOR_SESSION_TILE_DATA_QUERY,
                 EditorApi.Arg("dimension", "3d"),
-                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes = _bytes, operation }))
+                EditorApi.Arg("request", JsonSerializer.Serialize(new TileData3DRequest(_bytes, operation), Json))
             ),
             Json
         )!;
@@ -114,6 +93,26 @@ internal sealed class EditorTileData3D : ITileData3D
     private static float[] Array(Vector3 vector) => [vector.X, vector.Y, vector.Z];
 
     private static Vector3Int Vector(int[] values) => new(values[0], values[1], values[2]);
+
+    private sealed record TileData3DRequest(string? Bytes, object Operation);
+
+    private sealed record KindOperation(string Kind);
+
+    private sealed record CellOperation(string Kind, int[] Cell);
+
+    private sealed record SetOperation(string Kind, int[] Cell, int Tile, int Orientation);
+
+    private sealed record FillOperation(string Kind, int[] Position, int[] Size, int Tile, int Orientation);
+
+    private sealed record ResizeOperation(string Kind, int[] Position, int[] Size);
+
+    private sealed record RaycastOperation(
+        string Kind,
+        float[] Origin,
+        float[] Direction,
+        float[] CellSize,
+        float? Distance
+    );
 
     private sealed record CodecBounds(int[] Position, int[] Size);
 
