@@ -88,21 +88,23 @@ fn command_directories_receive_copied_samples_and_built_fixtures() {
         .clone();
     let sample_source = super::super::registry::sample_path(&workspace_root, &sample_id).unwrap();
     copy_fixture(&sample_source, &root.path().join("samples").join(&sample_id), true).unwrap();
+    let sample_manifest = format!("{sample_id}.acaprj");
     let mut target = target();
     target.samples = vec![sample_id.clone()];
     target.fixtures = vec!["input".into()];
     write(
         &root.path().join("workload/main.sh"),
-        r#"set -eu
+        &r#"set -eu
 sample=${ACACIA_BENCH_SAMPLES#*:'"'}
 sample=${sample%'"}'}
-IFS= read -r manifest_line < "$sample/test-project.acaprj"
+IFS= read -r manifest_line < "$sample/__SAMPLE_MANIFEST__"
 test -n "$manifest_line"
 IFS= read -r fixture < "$ACACIA_COMMAND_FIXTURE"
 test "$fixture" = fixture-data
 IFS= read -r value < "$PWD/workload/inputs/value"
 printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACACIA_BENCH_OUTPUT"
-"#,
+"#
+        .replace("__SAMPLE_MANIFEST__", &sample_manifest),
     );
     write(&root.path().join("workload/inputs/value"), "17\n");
     write(&root.path().join("workload/target/input"), "target is a workload input");
@@ -143,8 +145,8 @@ printf '{"case":"fixture.shell","metric":"count","value":%s}\n' "$value" > "$ACA
     .unwrap();
     assert!(samples[&sample_id].starts_with(&artifact.directory));
     assert_eq!(
-        fs::read(samples[&sample_id].join("test-project.acaprj")).unwrap(),
-        fs::read(sample_source.join("test-project.acaprj")).unwrap()
+        fs::read(samples[&sample_id].join(&sample_manifest)).unwrap(),
+        fs::read(sample_source.join(&sample_manifest)).unwrap()
     );
     let batch = collect(&target, program, &home.join("raw/directory-workload")).unwrap();
     assert_eq!(batch.samples[0].id, target.cases[0]);
