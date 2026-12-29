@@ -159,8 +159,20 @@ impl GizmoCameraView {
         let ndc_x = (2.0 * cursor_px.x / self.viewport_size.x.max(1.0)) - 1.0;
         let ndc_y = 1.0 - (2.0 * cursor_px.y / self.viewport_size.y.max(1.0));
         let near_clip = self.inv_view_proj * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
-        let far_clip = self.inv_view_proj * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
         let near_pt = near_clip.truncate() / near_clip.w.max(1e-6);
+        if !self.orthographic && self.fov_y_rad > 0.0 {
+            let tan_half = (self.fov_y_rad * 0.5).tan();
+            let aspect = self.viewport_size.x.max(1.0) / self.viewport_size.y.max(1.0);
+            let offset = self.forward + self.right * (ndc_x * tan_half * aspect) + self.up * (ndc_y * tan_half);
+            let dir = offset.try_normalize().unwrap_or(self.forward);
+            let near_dist = if near_pt.is_finite() {
+                (near_pt - self.position).dot(self.forward).max(0.0)
+            } else {
+                0.0
+            };
+            return (self.position + offset * near_dist, dir);
+        }
+        let far_clip = self.inv_view_proj * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
         let far_pt = far_clip.truncate() / far_clip.w.max(1e-6);
         let dir = (far_pt - near_pt).try_normalize().unwrap_or(self.forward);
         (near_pt, dir)
@@ -184,7 +196,12 @@ impl GizmoCameraView {
     pub fn project_onto_axis(&self, cursor_px: Vec2, origin: Vec3, axis_dir: Vec3) -> Vec3 {
         let dir = axis_dir.try_normalize().unwrap_or(Vec3::X);
         let (ray_o, ray_d) = self.screen_ray(cursor_px);
-        let w0 = ray_o - origin;
+        let ray_origin = if !self.orthographic && self.fov_y_rad > 0.0 {
+            self.position
+        } else {
+            ray_o
+        };
+        let w0 = ray_origin - origin;
         let a = ray_d.dot(ray_d);
         let b = ray_d.dot(dir);
         let c = dir.dot(dir);
@@ -203,15 +220,20 @@ impl GizmoCameraView {
     pub fn project_onto_plane(&self, cursor_px: Vec2, plane_origin: Vec3, normal: Vec3) -> Option<Vec3> {
         let n = normal.try_normalize()?;
         let (ray_o, ray_d) = self.screen_ray(cursor_px);
+        let origin = if !self.orthographic && self.fov_y_rad > 0.0 {
+            self.position
+        } else {
+            ray_o
+        };
         let denom = ray_d.dot(n);
         if denom.abs() < 1e-5 {
             return None;
         }
-        let t = (plane_origin - ray_o).dot(n) / denom;
+        let t = (plane_origin - origin).dot(n) / denom;
         if t < 0.0 && !self.orthographic {
             return None;
         }
-        Some(ray_o + ray_d * t)
+        Some(origin + ray_d * t)
     }
 }
 

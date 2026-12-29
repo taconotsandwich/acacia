@@ -31,7 +31,7 @@ pub(crate) fn emitter(fields: &Fields, pose: Pose) -> Gizmo {
             component: EMITTER,
             path: format!("{POSITIONS}[{index}]"),
             at,
-            drag: Drag::Point { at, pose },
+            drag: Drag::Point { pose },
         });
     }
     gizmo

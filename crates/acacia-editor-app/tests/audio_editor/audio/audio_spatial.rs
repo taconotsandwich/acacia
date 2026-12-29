@@ -32,12 +32,13 @@ use acacia_editor_host::{
     editor_services::{EditorServiceInputs, EditorServices},
     managed_editor::fixture::managed_editor_dir,
     render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST,
+    test_support::world_view::TestWorldView,
     viewport_input::{WorldPointer, WorldPointerPhase},
     world_view::geometry::tool_shape_wireframe,
 };
-use acacia_editor_protocol::viewport::{ToolDrawOutput, ToolModifiers, ToolShape};
+use acacia_editor_protocol::viewport::{ToolDrawOutput, ToolHandle, ToolHandleKind, ToolModifiers, ToolShape};
 use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
-use serde_json::{Value, json};
+use serde_json::Value;
 
 use crate::*;
 
@@ -45,26 +46,26 @@ const TOOL: &str = "acacia-audio.spatial";
 
 type Vec3 = [f32; 3];
 
-/// A pointer's ray through the world.
+/// A world point and the viewing direction from which the test camera looks at it.
 #[derive(Clone, Copy, Debug, Default)]
 struct Aimed {
-    origin: Vec3,
-    direction: Vec3,
+    point: Vec3,
+    view_dir: Vec3,
 }
 
-/// A ray down +Z through `point`.
-fn along_z([x, y, z]: Vec3) -> Aimed {
+/// View down +Z onto `point`.
+fn along_z(point: Vec3) -> Aimed {
     Aimed {
-        origin: [x, y, z - 20.0],
-        direction: [0.0, 0.0, 1.0],
+        point,
+        view_dir: [0.0, 0.0, 1.0],
     }
 }
 
-/// A ray down +Y through `point`.
-fn along_y([x, y, z]: Vec3) -> Aimed {
+/// View down +Y onto `point`.
+fn along_y(point: Vec3) -> Aimed {
     Aimed {
-        origin: [x, y - 20.0, z],
-        direction: [0.0, 1.0, 0.0],
+        point,
+        view_dir: [0.0, 1.0, 0.0],
     }
 }
 
@@ -76,16 +77,19 @@ struct Line {
     color: [f32; 4],
 }
 
+type CameraOverride = (glam::Vec3, glam::Vec3, glam::Vec3, f32, f32);
+
 #[derive(Default)]
 struct Aim {
-    ray: Mutex<Aimed>,
+    camera: Arc<Mutex<Option<CameraOverride>>>,
     drawn: Mutex<Vec<Line>>,
+    handles: Mutex<Vec<ToolHandle>>,
 }
 
 /// The linked package editors, between the editor and its tool. This test
-/// binary's viewport renderer has no camera to make a pointer's ray from and
-/// nothing to draw a tool's lines with, so the ray comes from the test and
-/// the lines go to it. Everything else runs as it does in an editor.
+/// binary's viewport has no GPU pass to draw lines, so we record the shapes
+/// and declarative handles returned by `drawTool`; handle hit-testing and drag
+/// math run in the real editor host against the aimed test viewport camera.
 struct AimedEditors {
     linked: LinkedEditorSession,
     aim: Arc<Aim>,
@@ -118,13 +122,6 @@ impl LinkedEditors for AimedEditors {
     }
 
     fn call(&self, operation: &str, arguments: &Value) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
-        if operation == "toolPointer" {
-            let ray = *self.aim.ray.lock().unwrap();
-            let mut aimed = arguments.clone();
-            aimed["rayOrigin"] = json!(ray.origin);
-            aimed["rayDirection"] = json!(ray.direction);
-            return self.linked.call(operation, &aimed);
-        }
         let result = self.linked.call(operation, arguments)?;
         if operation == "drawTool" {
             let output: ToolDrawOutput = serde_json::from_value(result.clone()).map_err(|error| {
@@ -151,6 +148,7 @@ impl LinkedEditors for AimedEditors {
                 });
             }
             *self.aim.drawn.lock().unwrap() = lines;
+            *self.aim.handles.lock().unwrap() = output.handles;
         }
         Ok(result)
     }
@@ -279,6 +277,7 @@ impl Spatial {
         prepare(&mut session);
         let aim = Arc::new(Aim::default());
         let editors = Arc::clone(&aim);
+        let camera_override = Arc::clone(&aim.camera);
         let thread = SessionThread::spawn_services(move || {
             let (_, logs) = acacia_console::LogCollector::channel();
             EditorServices::new(EditorServiceInputs {
@@ -286,7 +285,7 @@ impl Spatial {
                 managed_editor: Default::default(),
                 dock: acacia_editor::dock::controller::DockState::new(),
                 world_views: Some(acacia_editor_host::world_view::WorldViews {
-                    viewport: create_headless_world_view(1, 1),
+                    viewport: Box::new(TestWorldView::new(512, 512).with_camera_override(camera_override)),
                     asset_preview: create_headless_world_view(1, 1),
                     game_view: create_headless_world_view(1, 1),
                     thumbnails: create_headless_world_view(1, 1),
@@ -352,17 +351,44 @@ impl Spatial {
             .unwrap();
     }
 
-    fn pointer(&self, phase: WorldPointerPhase, ray: Aimed) {
-        *self.aim.ray.lock().unwrap() = ray;
+    /// Aim the headless viewport camera to frame both `from` and `to` along `from.view_dir`.
+    fn aim_camera(&self, from: Aimed, to: Aimed) {
+        let a = glam::Vec3::from_array(from.point);
+        let b = glam::Vec3::from_array(to.point);
+        let target = b;
+        let dir = glam::Vec3::from_array(from.view_dir).normalize();
+        let span = a.distance(b);
+        let dist = if span > 32.0 {
+            128.0
+        } else if span > 16.0 {
+            64.0
+        } else {
+            32.0
+        };
+        let eye = target - dir * dist;
+        let up = if dir.y.abs() > 0.9 {
+            glam::Vec3::Z
+        } else {
+            glam::Vec3::Y
+        };
+        *self.aim.camera.lock().unwrap() = Some((eye, target, up, std::f32::consts::FRAC_PI_2, dist * 4.0));
+    }
+
+    fn pointer(&self, phase: WorldPointerPhase, at: Aimed) {
+        let world = glam::Vec3::from_array(at.point);
         self.thread
             .handle()
             .with_services(move |services| {
+                let pt = services
+                    .render()
+                    .viewport_world_to_screen(world)
+                    .expect("aimed world point must project onto viewport");
                 services.world_pointer(WorldPointer {
                     phase,
                     button: "left",
                     modifiers: ToolModifiers::default(),
-                    position: [0.0, 0.0],
-                    buffer_position: [0.0, 0.0],
+                    position: pt,
+                    buffer_position: pt,
                 });
             })
             .unwrap();
@@ -374,11 +400,11 @@ impl Spatial {
         node.unwrap_or_else(|| panic!("no node named {name}")).id.clone()
     }
 
-    /// One gesture on a handle of `gizmo`: the row keeps its value through
-    /// the drag and takes the new one on release, one undo step restores the
-    /// component and redo gives it back. Typing what the row then shows into
-    /// the row of `typed`, a node that was alike, leaves the two alike. The
-    /// row is returned as the gesture left it.
+    /// One gesture on a declarative handle of `gizmo`: the row updates live
+    /// during the drag inside the host's drag undo scope, one undo step
+    /// restores the component and redo gives it back. Typing what the row then
+    /// shows into the row of `typed`, a node that was alike, leaves the two
+    /// alike. The row is returned as the gesture left it.
     fn gesture_matches_typing(
         &self,
         component: &str,
@@ -388,14 +414,15 @@ impl Spatial {
         to: Aimed,
     ) -> InspectorRow {
         self.select(gizmo);
+        self.aim_camera(from, to);
         let before = self.row(component, field);
         let stored = self.stored(gizmo, component);
         self.pointer(WorldPointerPhase::Down, from);
         self.pointer(WorldPointerPhase::Move, to);
-        assert_eq!(
+        assert_ne!(
             self.row(component, field).value,
             before.value,
-            "{field}: a drag only previews until its release"
+            "{field}: a declarative handle drag updates live inside the host undo scope"
         );
         self.pointer(WorldPointerPhase::Up, to);
         let dragged = self.row(component, field);
@@ -429,6 +456,7 @@ impl Spatial {
 
     /// Press on `from`, drag to `to`, and release there.
     fn gesture(&self, from: Aimed, to: Aimed) {
+        self.aim_camera(from, to);
         self.pointer(WorldPointerPhase::Down, from);
         self.pointer(WorldPointerPhase::Move, to);
         self.pointer(WorldPointerPhase::Up, to);
@@ -444,6 +472,18 @@ impl Spatial {
             })
             .unwrap();
         self.aim.drawn.lock().unwrap().clone()
+    }
+
+    /// The declarative handles the tool emits for the next frame.
+    fn handles(&self) -> Vec<ToolHandle> {
+        self.thread
+            .handle()
+            .with_services(|services| {
+                services.render().request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
+                services.draw_extension_tool();
+            })
+            .unwrap();
+        self.aim.handles.lock().unwrap().clone()
     }
 
     /// The Inspector's row for `field` of the selected node's `component`.

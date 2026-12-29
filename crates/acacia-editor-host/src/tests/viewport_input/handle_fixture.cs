@@ -39,11 +39,21 @@ public sealed class MoveHandle3DTool : EditorTool
         switch (e.Value)
         {
             case ToolHandleValue.Position3D p:
-                HandleFixture.Log(string.Format(inv, "h:{0}:{1}:{2:F2},{3:F2},{4:F2}", e.Id, e.Phase, p.Value.X, p.Value.Y, p.Value.Z));
+                HandleFixture.Log(
+                    string.Format(inv, "h:{0}:{1}:{2:F2},{3:F2},{4:F2}", e.Id, e.Phase, p.Value.X, p.Value.Y, p.Value.Z)
+                );
                 if (e.Phase == ToolHandlePhase.Cancelled)
                 {
                     _localField = p.Value;
-                    HandleFixture.Log(string.Format(inv, "restored:{0:F2},{1:F2},{2:F2}", _localField.X, _localField.Y, _localField.Z));
+                    HandleFixture.Log(
+                        string.Format(
+                            inv,
+                            "restored:{0:F2},{1:F2},{2:F2}",
+                            _localField.X,
+                            _localField.Y,
+                            _localField.Z
+                        )
+                    );
                     return;
                 }
                 if (e.Phase == ToolHandlePhase.Changed && Selection.Active is { } node)
@@ -136,7 +146,11 @@ public sealed class ThrowingHandleTool : EditorTool
 
     protected override void OnHandle(in ToolHandleEvent e)
     {
-        if (e.Phase == ToolHandlePhase.Changed && e.Value is ToolHandleValue.Position3D p && Selection.Active is { } node)
+        if (
+            e.Phase == ToolHandlePhase.Changed
+            && e.Value is ToolHandleValue.Position3D p
+            && Selection.Active is { } node
+        )
         {
             var pose = WorldNodes.GetTransform3D(node);
             WorldNodes.SetTransform3D(node, new NodePose3D(p.Value, pose.Rotation, pose.Scale));
@@ -168,7 +182,9 @@ public sealed class Handle2DTool : EditorTool
             return;
         var pose = WorldNodes.GetTransform2D(node);
         // 2D handle works in 2D views
-        draw.Handle(ToolHandle.FreeMove2D(40, pose.Position, sizePx: 10f, shape: GizmoMarkerShape.Square, label: "Move 2D"));
+        draw.Handle(
+            ToolHandle.FreeMove2D(40, pose.Position, sizePx: 10f, shape: GizmoMarkerShape.Square, label: "Move 2D")
+        );
         // 3D handle must be ignored in 2D views
         draw.Handle(ToolHandle.FreeMove3D(41, new Vector3(0, 2, 0)));
     }

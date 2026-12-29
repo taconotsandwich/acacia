@@ -5,9 +5,9 @@ use serde_json::json;
 
 use super::{
     fields::Fields,
-    geometry::{Pose, Ray},
+    geometry::Pose,
     gizmo::{self, Gizmo},
-    handle::{Drag, FieldValue, Handle, pick},
+    handle::{FieldValue, Handle},
     scene, source,
 };
 
@@ -39,10 +39,16 @@ pub(super) fn at(position: Vec3) -> Pose {
     Pose::from_tr(position, Quat::IDENTITY)
 }
 
-/// A ray straight down +Z through `point`.
-pub(super) fn ray_through(point: Vec3) -> Ray {
-    let origin = point - Vec3::Z * 20.0;
-    Ray::new(origin.to_array(), Vec3::Z.to_array()).unwrap()
+pub(super) fn pos3(point: Vec3) -> acacia_editor_protocol::viewport::ToolHandleValue {
+    acacia_editor_protocol::viewport::ToolHandleValue::Position3D {
+        value: point.to_array(),
+    }
+}
+
+pub(super) fn pos2(point: glam::Vec2) -> acacia_editor_protocol::viewport::ToolHandleValue {
+    acacia_editor_protocol::viewport::ToolHandleValue::Position2D {
+        value: point.to_array(),
+    }
 }
 
 pub(super) fn handle<'a>(gizmo: &'a Gizmo, path: &str) -> &'a Handle {
@@ -55,20 +61,6 @@ pub(super) fn handle<'a>(gizmo: &'a Gizmo, path: &str) -> &'a Handle {
 
 pub(super) fn near(a: Vec3, b: Vec3) -> bool {
     a.distance(b) < 1e-3
-}
-
-#[test]
-fn a_ray_finds_its_nearest_point_on_a_line_and_crosses_a_plane() {
-    let ray = ray_through(Vec3::new(3.0, 1.0, 0.0));
-    assert!((ray.nearest_on_line(Vec3::ZERO, Vec3::X).unwrap() - 3.0).abs() < 1e-5);
-    assert_eq!(ray.nearest_on_line(Vec3::ZERO, Vec3::Z), None);
-    assert!(near(
-        ray.on_plane(Vec3::ZERO, Vec3::Z).unwrap(),
-        Vec3::new(3.0, 1.0, 0.0)
-    ));
-    assert_eq!(ray.on_plane(Vec3::ZERO, Vec3::X), None);
-    assert!((ray.distance_to(Vec3::new(3.0, 3.0, 5.0)) - 2.0).abs() < 1e-5);
-    assert!(Ray::new([0.0; 3], [0.0; 3]).is_none());
 }
 
 #[test]
@@ -88,25 +80,6 @@ fn a_pose_composes_through_its_ancestors() {
     assert!(near(pose.position, Vec3::new(0.0, 5.0, -2.0)));
     assert!(pose.rotation.angle_between(turned) < 1e-3);
     assert!(near(pose.point(Vec3::X), Vec3::new(0.0, 5.0, -3.0)));
-}
-
-#[test]
-fn pick_takes_the_nearest_handle_within_reach() {
-    let handle_at = |path: &str, x: f32| Handle {
-        component: source::SOURCE,
-        path: path.to_owned(),
-        at: Vec3::new(x, 0.0, 0.0),
-        drag: Drag::Distance {
-            origin: Vec3::ZERO,
-            axis: Vec3::X,
-            min: 0.0,
-            max: 10.0,
-        },
-    };
-    let handles = [handle_at("Near", 1.0), handle_at("Far", 1.2)];
-    let ray = ray_through(Vec3::new(1.15, 0.0, 0.0));
-    assert_eq!(pick(&handles, ray).unwrap().path, "Far");
-    assert_eq!(pick(&handles, ray_through(Vec3::new(5.0, 0.0, 0.0))), None);
 }
 
 #[test]
@@ -132,6 +105,113 @@ fn inspected_components_read_their_fields() {
 fn a_dragged_value_is_stored_as_the_number_it_prints_as() {
     let value = PropertyValue::from(FieldValue::Scalar(0.1)).as_float();
     assert_eq!(value, Some(0.1));
+}
+
+#[test]
+fn spatial_tool_declares_handles_and_writes_live_on_changed() {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+    use std::rc::Rc;
+
+    use acacia_editor_protocol::routes::api::{
+        EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
+        EDITOR_SESSION_WORLD_NODES_GET_NODE, EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
+    };
+    use acacia_editor_protocol::viewport::{
+        ToolDrawOutput, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolModifiers,
+    };
+    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
+
+    let writes = Rc::new(RefCell::new(Vec::<serde_json::Value>::new()));
+    let writes_ref = Rc::clone(&writes);
+    let host = Box::new(move |request| match request {
+        HostRequest::Editor { api, arguments } => match api.as_str() {
+            EDITOR_SESSION_SELECTION_ACTIVE => Ok(json!("src-node")),
+            EDITOR_SESSION_WORLD_NODES_GET_NODE => Ok(json!({ "node": "src-node", "parent": null })),
+            EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES => Ok(json!([])),
+            EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D => Ok(json!({
+                "position": [2.0, 0.0, 0.0],
+                "rotation": [0.0, 0.0, 0.0, 1.0],
+                "scale": [1.0, 1.0, 1.0]
+            })),
+            EDITOR_SESSION_INSPECTOR_INSPECT => Ok(json!({
+                "components": [{
+                    "schema": { "componentType": { "stableId": source::SOURCE } },
+                    "enabled": true,
+                    "properties": [
+                        {
+                            "schema": { "path": "MinDistance" },
+                            "value": { "kind": "Value", "value": { "float": 1.0 } }
+                        },
+                        {
+                            "schema": { "path": "MaxDistance" },
+                            "value": { "kind": "Value", "value": { "float": 10.0 } }
+                        },
+                        {
+                            "schema": { "path": "ConeEnabled" },
+                            "value": { "kind": "Value", "value": { "bool": false } }
+                        }
+                    ]
+                }]
+            })),
+            EDITOR_SESSION_INSPECTOR_SET_VALUE => {
+                writes_ref.borrow_mut().push(arguments);
+                Ok(json!(null))
+            }
+            _ => Ok(json!(null)),
+        },
+        _ => Ok(json!(null)),
+    });
+
+    let session = LinkedEditorSession::default();
+    let plugins = BTreeSet::from(["acacia_audio_spatial_editor".to_owned()]);
+    assert_eq!(
+        session
+            .initialize(&plugins, None, &serde_json::Value::Null, host)
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session.call("activateTool", &json!("acacia-audio.spatial")).unwrap(),
+        true
+    );
+    let view = json!({
+        "viewProjection": glam::Mat4::IDENTITY.to_cols_array(),
+        "size": [800.0, 600.0],
+    });
+    let drawn: ToolDrawOutput = serde_json::from_value(session.call("drawTool", &view).unwrap()).unwrap();
+    assert_eq!(
+        drawn.handles.len(),
+        2,
+        "expected declarative MinDistance and MaxDistance handles"
+    );
+    assert!(
+        drawn.shapes.is_empty(),
+        "cross segments must be replaced by declarative handles"
+    );
+
+    let max_handle = drawn
+        .handles
+        .iter()
+        .find(|h| matches!(h.spec, ToolHandleKind::AxisSlider { position, .. } if (position[0] - 12.0).abs() < 1e-3))
+        .expect("MaxDistance AxisSlider handle at x=12");
+
+    for (phase, pos) in [
+        (ToolHandlePhase::Started, [12.0, 0.0, 0.0]),
+        (ToolHandlePhase::Changed, [17.0, 0.0, 0.0]),
+        (ToolHandlePhase::Ended, [17.0, 0.0, 0.0]),
+    ] {
+        let ev = ToolHandleEvent {
+            id: max_handle.id,
+            phase,
+            value: ToolHandleValue::Position3D { value: pos },
+            modifiers: ToolModifiers::default(),
+        };
+        session.call("toolHandle", &serde_json::to_value(ev).unwrap()).unwrap();
+    }
+    assert_eq!(writes.borrow().len(), 1, "Changed must write MaxDistance live");
+    assert_eq!(writes.borrow()[0]["path"], "MaxDistance");
 }
 
 mod window_tests {

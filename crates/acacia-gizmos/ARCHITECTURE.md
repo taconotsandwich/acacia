@@ -128,9 +128,9 @@ Package: `acacia-rendering`. Zone: runtime.
   their dimension features.
 - `server`: `GizmosPlugin` does nothing; forwarded by `acacia-render`
   and `acacia-runtime`.
-- `authoring`: gizmos draw even when the build is compiled for release;
-  turned on by `acacia-runtime`'s `editor-host`, `acacia-rendering-editor`
-  and `acacia-navigation-core-editor`.
+- `authoring`: draws gizmos in release builds; enabled by `acacia-runtime`
+  (`editor-host`), `acacia-editor-host`, `acacia-rendering-editor` and
+  `acacia-navigation-core-editor`.
 
 ## Testing
 

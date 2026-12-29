@@ -210,7 +210,14 @@ impl AxisSliderDrag {
     #[must_use]
     pub fn begin(start_pos: Vec3, direction: Vec3, cursor_px: Vec2, camera: &GizmoCameraView) -> Self {
         let axis = direction.try_normalize().unwrap_or(Vec3::Y);
-        let start_proj = camera.project_onto_axis(cursor_px, start_pos, axis);
+        let start_proj = if camera
+            .world_to_screen(start_pos)
+            .is_some_and(|sp| sp.distance(cursor_px) <= 1e-4)
+        {
+            start_pos
+        } else {
+            camera.project_onto_axis(cursor_px, start_pos, axis)
+        };
         Self {
             start_pos,
             axis,
@@ -222,10 +229,10 @@ impl AxisSliderDrag {
     #[must_use]
     pub fn evaluate(&self, cursor_px: Vec2, camera: &GizmoCameraView, snap: GizmoSnapSpec) -> Vec3 {
         let cur = camera.project_onto_axis(cursor_px, self.start_pos, self.axis);
-        let mut delta = (cur - self.start_proj).dot(self.axis);
-        if snap.enabled {
-            delta = snap_scalar(delta, snap.move_step);
+        if !snap.enabled {
+            return cur + (self.start_pos - self.start_proj);
         }
+        let delta = snap_scalar((cur - self.start_proj).dot(self.axis), snap.move_step);
         self.start_pos + self.axis * delta
     }
 }
@@ -241,7 +248,14 @@ impl FreeMove2DDrag {
     /// Capture start plane hit on `Z = 0` for `start_pos`.
     #[must_use]
     pub fn begin(start_pos: Vec2, cursor_px: Vec2, camera: &GizmoCameraView) -> Option<Self> {
-        let start_plane = camera.project_onto_plane(cursor_px, Vec3::ZERO, Vec3::Z)?.truncate();
+        let start_plane = if camera
+            .world_to_screen(start_pos.extend(0.0))
+            .is_some_and(|sp| sp.distance(cursor_px) <= 1e-4)
+        {
+            start_pos
+        } else {
+            camera.project_onto_plane(cursor_px, Vec3::ZERO, Vec3::Z)?.truncate()
+        };
         Some(Self { start_pos, start_plane })
     }
 
@@ -255,19 +269,24 @@ impl FreeMove2DDrag {
         pixel_grid_snap_2d: bool,
     ) -> Option<Vec2> {
         let cur = camera.project_onto_plane(cursor_px, Vec3::ZERO, Vec3::Z)?.truncate();
-        let mut delta = cur - self.start_plane;
-        if snap.enabled && pixel_grid_snap_2d {
-            let candidate = self.start_pos + delta;
+        if !snap.enabled {
+            return Some(cur + (self.start_pos - self.start_plane));
+        }
+        if pixel_grid_snap_2d {
+            let candidate = cur + (self.start_pos - self.start_plane);
             return Some(Vec2::new(
                 snap_scalar(candidate.x, snap.move_step),
                 snap_scalar(candidate.y, snap.move_step),
             ));
         }
-        if snap.enabled {
-            delta.x = snap_scalar(delta.x, snap.move_step);
-            delta.y = snap_scalar(delta.y, snap.move_step);
-        }
-        Some(self.start_pos + delta)
+        let delta = cur - self.start_plane;
+        Some(
+            self.start_pos
+                + Vec2::new(
+                    snap_scalar(delta.x, snap.move_step),
+                    snap_scalar(delta.y, snap.move_step),
+                ),
+        )
     }
 }
 
@@ -286,7 +305,14 @@ impl FreeMove3DDrag {
     #[must_use]
     pub fn begin(start_pos: Vec3, cursor_px: Vec2, camera: &GizmoCameraView) -> Option<Self> {
         let plane_normal = camera.forward;
-        let start_plane = camera.project_onto_plane(cursor_px, start_pos, plane_normal)?;
+        let start_plane = if camera
+            .world_to_screen(start_pos)
+            .is_some_and(|sp| sp.distance(cursor_px) <= 1e-4)
+        {
+            start_pos
+        } else {
+            camera.project_onto_plane(cursor_px, start_pos, plane_normal)?
+        };
         Some(Self {
             start_pos,
             plane_normal,
@@ -300,14 +326,14 @@ impl FreeMove3DDrag {
     #[must_use]
     pub fn evaluate(&self, cursor_px: Vec2, camera: &GizmoCameraView, snap: GizmoSnapSpec) -> Option<Vec3> {
         let cur = camera.project_onto_plane(cursor_px, self.start_plane, self.plane_normal)?;
-        let mut delta = cur - self.start_plane;
-        if snap.enabled {
-            let dr = snap_scalar(delta.dot(self.right), snap.move_step);
-            let du = snap_scalar(delta.dot(self.up), snap.move_step);
-            let dn = delta.dot(self.plane_normal);
-            delta = self.right * dr + self.up * du + self.plane_normal * dn;
+        if !snap.enabled {
+            return Some(cur + (self.start_pos - self.start_plane));
         }
-        Some(self.start_pos + delta)
+        let delta = cur - self.start_plane;
+        let dr = snap_scalar(delta.dot(self.right), snap.move_step);
+        let du = snap_scalar(delta.dot(self.up), snap.move_step);
+        let dn = delta.dot(self.plane_normal);
+        Some(self.start_pos + self.right * dr + self.up * du + self.plane_normal * dn)
     }
 }
 

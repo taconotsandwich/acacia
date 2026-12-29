@@ -6,16 +6,14 @@ const SOURCE: &str = "AudioSource3D";
 const LISTENER: &str = "AudioListener3D";
 const CENTER: Vec3 = [2.0, 0.0, 0.0];
 
-/// Whether the lines include a handle's cross around `at`.
-fn draws_handle(lines: &[Line], at: Vec3) -> bool {
-    lines
-        .iter()
-        .filter(|line| {
-            let middle = [0, 1, 2].map(|axis| (line.from[axis] + line.to[axis]) * 0.5);
-            distance(middle, at) < 1e-3
-        })
-        .count()
-        >= 3
+/// Whether the tool declared a handle at `at`.
+fn has_handle(handles: &[ToolHandle], at: Vec3) -> bool {
+    handles.iter().any(|handle| match handle.spec {
+        ToolHandleKind::AxisSlider { position, .. } | ToolHandleKind::FreeMove3D { position, .. } => {
+            distance(position, at) < 1e-3
+        }
+        _ => false,
+    })
 }
 
 /// Two sources alike at the same place, and a listener under a parent. The
@@ -57,11 +55,12 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
     let gizmo = editor.node("gizmo");
     let typed = editor.node("typed");
     editor.select(&gizmo);
-    // The tool draws the distance handles along the source's X; the World
+    // The tool declares the distance handles along the source's X; the World
     // View guide draws the ranges themselves.
     let lines = editor.drawn();
-    assert!(draws_handle(&lines, [12.0, 0.0, 0.0]));
-    assert!(draws_handle(&lines, [3.0, 0.0, 0.0]));
+    let handles = editor.handles();
+    assert!(has_handle(&handles, [12.0, 0.0, 0.0]));
+    assert!(has_handle(&handles, [3.0, 0.0, 0.0]));
     assert!(!draws_sphere(&lines, CENTER, 10.0), "the guide draws the range");
 
     // The cone reaches as far as the source does, once its gesture has run.
@@ -93,13 +92,13 @@ fn a_source_gizmo_and_its_rows_give_the_same_values() {
 
     // What the row holds, the handles sit at.
     editor.select(&typed);
-    let lines = editor.drawn();
-    assert!(draws_handle(&lines, [17.0, 0.0, 0.0]));
-    assert!(draws_handle(&lines, [6.0, 0.0, 0.0]));
+    let handles = editor.handles();
+    assert!(has_handle(&handles, [17.0, 0.0, 0.0]));
+    assert!(has_handle(&handles, [6.0, 0.0, 0.0]));
     editor.type_value(SOURCE, "MaxDistance", "21");
-    assert!(draws_handle(&editor.drawn(), [23.0, 0.0, 0.0]));
+    assert!(has_handle(&editor.handles(), [23.0, 0.0, 0.0]));
     editor.undo();
-    assert!(draws_handle(&editor.drawn(), [17.0, 0.0, 0.0]));
+    assert!(has_handle(&editor.handles(), [17.0, 0.0, 0.0]));
     editor.stop();
 }
 

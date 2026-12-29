@@ -245,6 +245,13 @@ impl RenderCoordinator {
         self.views(|views| views.viewport.pixel_snap_2d_step(enabled))
     }
 
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn viewport_world_to_screen(&self, world: glam::Vec3) -> Option<[f32; 2]> {
+        self.viewport_tool_camera_view()
+            .world_to_screen(world)
+            .map(|p| p.to_array())
+    }
+
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {
         self.views(|views| views.asset_preview.ui_document_element_at_normalized(normalized))
     }

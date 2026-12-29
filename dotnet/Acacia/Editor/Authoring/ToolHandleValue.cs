@@ -15,10 +15,15 @@ public abstract record ToolHandleValue
     /// <summary>2D world position from <see cref="ToolHandle.FreeMove2D"/>.</summary>
     public sealed record Position2D(Vector2 Value) : ToolHandleValue;
 
-    /// <summary>3D world position from <see cref="ToolHandle.Position"/>, <see cref="ToolHandle.AxisSlider"/>, or <see cref="ToolHandle.FreeMove3D"/>.</summary>
+    /// <summary>
+    /// 3D world position from <see cref="ToolHandle.Position"/>, <see cref="ToolHandle.AxisSlider"/>,
+    /// or <see cref="ToolHandle.FreeMove3D"/>.
+    /// </summary>
     public sealed record Position3D(Vector3 Value) : ToolHandleValue;
 
-    /// <summary>3D world rotation from <see cref="ToolHandle.Rotation"/> or <see cref="ToolHandle.RotationDisc"/>.</summary>
+    /// <summary>
+    /// 3D world rotation from <see cref="ToolHandle.Rotation"/> or <see cref="ToolHandle.RotationDisc"/>.
+    /// </summary>
     public sealed record Rotation(Quaternion Value) : ToolHandleValue;
 
     /// <summary>3D scale vector from <see cref="ToolHandle.Scale"/>.</summary>

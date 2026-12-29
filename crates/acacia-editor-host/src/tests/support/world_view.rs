@@ -62,6 +62,9 @@ thread_local! {
 }
 
 /// A World View that keeps the world it is given and draws nothing.
+/// Shared perspective camera override `(eye, target, up, fov_y, far)` for test views.
+pub type TestCameraOverride = Arc<std::sync::Mutex<Option<(Vec3, Vec3, Vec3, f32, f32)>>>;
+
 pub struct TestWorldView {
     app: acacia_app::App,
     authored: Option<NodeFile>,
@@ -125,6 +128,7 @@ pub struct TestWorldView {
     pub(crate) tool_handles: Vec<ToolHandle>,
     pub(crate) tool_handle_visual: ToolHandleOverlayVisual,
     pub(crate) camera_view: Option<GizmoCameraView>,
+    camera_override: Option<TestCameraOverride>,
 }
 
 impl TestWorldView {
@@ -168,7 +172,15 @@ impl TestWorldView {
             tool_handles: Vec::new(),
             tool_handle_visual: ToolHandleOverlayVisual::default(),
             camera_view: None,
+            camera_override: None,
         }
+    }
+
+    /// Share a mutable perspective camera override (`(eye, target, up, fov_y, far)`)
+    /// so external package editor tests can aim this view without linking `acacia-gizmos`.
+    pub fn with_camera_override(mut self, camera: TestCameraOverride) -> Self {
+        self.camera_override = Some(camera);
+        self
     }
 
     /// Record `call` in the anchor script, when there is one: what it
@@ -536,6 +548,20 @@ impl WorldView for TestWorldView {
     }
 
     fn tool_camera_view(&self) -> GizmoCameraView {
+        if let Some(shared) = &self.camera_override
+            && let Some((eye, target, up, fov_y, far)) = *shared.lock().unwrap()
+        {
+            return GizmoCameraView::perspective(
+                eye,
+                target,
+                up,
+                fov_y,
+                glam::Vec2::new(self.width as f32, self.height as f32),
+                0.1,
+                far,
+            )
+            .with_scale_factor(self.scale as f32);
+        }
         if let Some(camera) = self.camera_view {
             return camera;
         }

@@ -1,15 +1,15 @@
 use std::f32::consts::FRAC_PI_2;
 
-use acacia_editor_protocol::viewport::ToolShape;
+use acacia_editor_protocol::viewport::{ToolHandleKind, ToolShape};
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec2, Vec3};
 
-use super::{at, double, fields, handle, near, ray_through};
+use super::{at, double, fields, handle, near, pos3};
 use crate::spatial::{
     fields::Fields,
-    geometry::{Pose, Pose2D, Ray},
+    geometry::{Pose, Pose2D, WorldPose},
     gizmo,
-    handle::{FieldValue, pick},
+    handle::FieldValue,
     source::{self, LISTENER, SOURCE},
 };
 
@@ -43,13 +43,26 @@ fn a_source_offers_its_distances_as_handles_and_leaves_its_ranges_to_the_guide()
     );
     assert!(near(handle(&gizmo, "MinDistance").at, center + Vec3::X * 2.0));
     assert!(near(handle(&gizmo, "MaxDistance").at, center + Vec3::X * 10.0));
+    assert!(matches!(
+        handle(&gizmo, "MaxDistance")
+            .to_tool_handle(1, WorldPose::ThreeD(at(center)))
+            .spec,
+        ToolHandleKind::AxisSlider { .. }
+    ));
 }
 
 #[test]
 fn a_2d_source_offers_its_distances_and_cone_as_handles_and_leaves_its_ranges_to_the_guide() {
-    let gizmo = source::source_2d(&audio_source(true), Pose2D::from_tr(Vec2::new(1.0, 2.0), 0.0));
+    let pose = Pose2D::from_tr(Vec2::new(1.0, 2.0), 0.0);
+    let gizmo = source::source_2d(&audio_source(true), pose);
     assert!(gizmo.shapes.is_empty(), "the World View guide draws the ranges");
     assert!(near(handle(&gizmo, "MaxDistance").at, Vec3::new(11.0, 2.0, 0.0)));
+    assert!(matches!(
+        handle(&gizmo, "MaxDistance")
+            .to_tool_handle(1, WorldPose::TwoD(pose))
+            .spec,
+        ToolHandleKind::FreeMove2D { .. }
+    ));
     // The cone opens around the node's Y; its rim handle sits on the X side.
     let half = 30f32.to_radians();
     assert!(near(
@@ -63,11 +76,11 @@ fn a_distance_stays_between_its_bounds() {
     let gizmo = source::source(&audio_source(false), at(Vec3::ZERO));
     let min = handle(&gizmo, "MinDistance");
     let max = handle(&gizmo, "MaxDistance");
-    assert_eq!(scalar(min.value(ray_through(Vec3::X * 5.0))), 5.0);
-    assert_eq!(scalar(min.value(ray_through(Vec3::X * 50.0))), 10.0);
-    assert_eq!(scalar(min.value(ray_through(Vec3::X * -5.0))), 0.01);
-    assert_eq!(scalar(max.value(ray_through(Vec3::X * 15.0))), 15.0);
-    assert_eq!(scalar(max.value(ray_through(Vec3::X))), 2.0);
+    assert_eq!(scalar(min.evaluate(pos3(Vec3::X * 5.0))), 5.0);
+    assert_eq!(scalar(min.evaluate(pos3(Vec3::X * 50.0))), 10.0);
+    assert_eq!(scalar(min.evaluate(pos3(Vec3::X * -5.0))), 0.01);
+    assert_eq!(scalar(max.evaluate(pos3(Vec3::X * 15.0))), 15.0);
+    assert_eq!(scalar(max.evaluate(pos3(Vec3::X))), 2.0);
 }
 
 #[test]
@@ -75,7 +88,7 @@ fn crossed_authored_distances_do_not_stop_a_drag() {
     let crossed = fields([("MinDistance", double(50.0)), ("MaxDistance", double(5.0))]);
     let gizmo = source::source(&crossed, at(Vec3::ZERO));
     let min = handle(&gizmo, "MinDistance");
-    assert_eq!(scalar(min.value(ray_through(Vec3::X * 30.0))), 5.0);
+    assert_eq!(scalar(min.evaluate(pos3(Vec3::X * 30.0))), 5.0);
 }
 
 #[test]
@@ -85,17 +98,15 @@ fn a_cone_handle_gives_the_full_angle_around_forward() {
     let outer = handle(&gizmo, "ConeOuterAngle");
     let half = 30f32.to_radians();
     assert!(near(inner.at, Vec3::new(half.sin(), 0.0, half.cos()) * 10.0));
-    // A ray down +Y reaches the handle's plane, the source's XZ.
-    let through = |x: f32, z: f32| Ray::new([x, -20.0, z], [0.0, 1.0, 0.0]).expect("the ray has a direction");
-    assert!((scalar(inner.value(through(1.0, 1.0))) - 90.0).abs() < 1e-3);
+    assert!((scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, 1.0)))) - 90.0).abs() < 1e-3);
     assert_eq!(
-        scalar(inner.value(through(1.0, -1.0))),
+        scalar(inner.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))),
         120.0,
         "the outer angle bounds the inner"
     );
-    assert!((scalar(outer.value(through(1.0, -1.0))) - 270.0).abs() < 1e-3);
+    assert!((scalar(outer.evaluate(pos3(Vec3::new(1.0, 0.0, -1.0)))) - 270.0).abs() < 1e-3);
     assert_eq!(
-        scalar(outer.value(through(0.0, 1.0))),
+        scalar(outer.evaluate(pos3(Vec3::new(0.0, 0.0, 1.0)))),
         60.0,
         "the inner angle bounds the outer"
     );
@@ -108,22 +119,12 @@ fn a_turned_source_draws_and_drags_along_its_own_axes() {
     // The node's X turns to world -Z, and its Z, the cone's forward, to +X.
     let max = handle(&gizmo, "MaxDistance");
     assert!(near(max.at, Vec3::new(0.0, 0.0, -6.0)));
-    let along = Ray::new([20.0, 0.0, -11.0], [-1.0, 0.0, 0.0]).unwrap();
-    assert!((scalar(max.value(along)) - 15.0).abs() < 1e-3);
+    assert!((scalar(max.evaluate(pos3(Vec3::new(0.0, 0.0, -11.0)))) - 15.0).abs() < 1e-3);
     let half = 60f32.to_radians();
     assert!(near(
         handle(&gizmo, "ConeOuterAngle").at,
         pose.position + Vec3::new(half.cos(), 0.0, -half.sin()) * 10.0
     ));
-}
-
-#[test]
-fn a_preview_moves_the_gizmo_without_a_write() {
-    let previewed = audio_source(false).with("MaxDistance", FieldValue::Scalar(15.0));
-    let gizmo = source::source(&previewed, at(Vec3::ZERO));
-    assert!(near(handle(&gizmo, "MaxDistance").at, Vec3::X * 15.0));
-    let ray = ray_through(Vec3::X * 15.0);
-    assert_eq!(pick(&gizmo.handles, ray).unwrap().path, "MaxDistance");
 }
 
 #[test]
