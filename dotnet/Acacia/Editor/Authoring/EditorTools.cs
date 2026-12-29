@@ -6,7 +6,7 @@ namespace Acacia.Editor.Authoring;
 public static class EditorTools
 {
     // Tools are declared with [EditorTool]; the declaration table registers them.
-    internal static void Register(EditorToolDescriptor descriptor) =>
+    internal static IDisposable Register(EditorToolDescriptor descriptor) =>
         EditorApi.NativeHost.Declarations.RegisterTool(descriptor);
 
     public static IReadOnlyList<EditorToolDescriptor> GetRegisteredTools() =>

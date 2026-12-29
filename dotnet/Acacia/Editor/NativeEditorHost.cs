@@ -5,6 +5,7 @@ namespace Acacia.Editor;
 internal sealed class NativeEditorHost : IEditorHost
 {
     private readonly IEditorHostTransport _transport;
+    private readonly Action _onWrite;
     private readonly ManagedEditorEventHost _events;
     private readonly ManagedEditorDeclarationHost _editorDeclarations;
     private readonly ManagedEditorWindowHost _editorWindows;
@@ -12,6 +13,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly NativeEditorHostEntityMap _entities = new();
     private readonly EditorSessionContext _context;
     private readonly bool _presentWindows;
+    private long _declarationRevision;
 
     public NativeEditorHost(
         IEditorHostTransport transport,
@@ -21,13 +23,23 @@ internal sealed class NativeEditorHost : IEditorHost
     )
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
-        ArgumentNullException.ThrowIfNull(onWrite);
+        _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         _presentWindows = presentWindows;
         _context = context ?? new EditorSessionContext();
-        _editorDeclarations = new ManagedEditorDeclarationHost(onWrite);
-        _editorWindows = new ManagedEditorWindowHost(onWrite);
-        _editorOverlays = new ManagedEditorOverlayHost(onWrite);
+        _editorDeclarations = new ManagedEditorDeclarationHost(OnDeclarationChanged);
+        _editorWindows = new ManagedEditorWindowHost(onWrite, OnDeclarationChanged);
+        _editorOverlays = new ManagedEditorOverlayHost(onWrite, OnDeclarationChanged);
         _events = new ManagedEditorEventHost(_editorWindows.OnEditorEvent);
+    }
+
+    internal ulong DeclarationRevision => (ulong)Volatile.Read(ref _declarationRevision);
+
+    internal void ResetDeclarationRevision() => Volatile.Write(ref _declarationRevision, 0);
+
+    private void OnDeclarationChanged()
+    {
+        Interlocked.Increment(ref _declarationRevision);
+        _onWrite();
     }
 
     internal ManagedEditorDeclarationHost Declarations => _editorDeclarations;

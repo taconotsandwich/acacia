@@ -2,7 +2,7 @@ namespace Acacia.Editor.Authoring;
 
 public static class AssetActionRegistry
 {
-    public static void Register(AssetActionDescriptor descriptor, Action<AssetActionContext> handler) =>
+    public static IDisposable Register(AssetActionDescriptor descriptor, Action<AssetActionContext> handler) =>
         EditorApi.NativeHost.Declarations.RegisterAssetAction(descriptor, handler);
 
     public static void Execute(AssetActionContext context) =>

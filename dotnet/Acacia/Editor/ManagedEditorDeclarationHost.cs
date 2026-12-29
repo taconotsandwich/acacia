@@ -131,17 +131,26 @@ internal sealed partial class ManagedEditorDeclarationHost
                 or RouteIds.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
     }
 
-    internal void RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler)
+    internal IDisposable RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(handler);
         ValidateCommand(descriptor);
-        if (!_commands.TryAdd(descriptor.Id, new CommandRegistration(descriptor, handler)))
+        var registration = new CommandRegistration(descriptor, handler);
+        if (!_commands.TryAdd(descriptor.Id, registration))
         {
             throw Duplicate("command", descriptor.Id);
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_commands.TryGetValue(descriptor.Id, out var current) && ReferenceEquals(current, registration))
+            {
+                _commands.Remove(descriptor.Id);
+                _onWrite();
+            }
+        });
     }
 
     private EditorHostResponse ExecuteCommand(EditorHostRequest request)
@@ -192,7 +201,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ToArray();
     }
 
-    internal void RegisterMenuItem(MenuItemDescriptor descriptor)
+    internal IDisposable RegisterMenuItem(MenuItemDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ValidateMenuItem(descriptor);
@@ -209,12 +218,20 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_menuItemsByPath.TryGetValue(descriptor.Path, out var current) && ReferenceEquals(current, descriptor))
+            {
+                _menuItemsByPath.Remove(descriptor.Path);
+                _onWrite();
+            }
+        });
     }
 
     private IReadOnlyList<MenuItemDescriptor> MenuItems() =>
         _menuItemsByPath.Values.OrderBy(item => item.Order).ThenBy(item => item.Path, StringComparer.Ordinal).ToArray();
 
-    internal void RegisterShortcut(ShortcutBinding shortcut)
+    internal IDisposable RegisterShortcut(ShortcutBinding shortcut)
     {
         ArgumentNullException.ThrowIfNull(shortcut);
         ValidateShortcut(shortcut);
@@ -225,7 +242,8 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        if (_shortcutsByCommand.ContainsKey((shortcut.CommandId, shortcut.Context)))
+        var commandKey = (shortcut.CommandId, shortcut.Context);
+        if (_shortcutsByCommand.ContainsKey(commandKey))
         {
             throw Duplicate(
                 "shortcut command",
@@ -233,7 +251,8 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        if (_shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
+        var chordKey = (shortcut.Context, shortcut.Shortcut);
+        if (_shortcutsByChord.ContainsKey(chordKey))
         {
             throw Duplicate(
                 "shortcut",
@@ -241,9 +260,25 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        _shortcutsByCommand[(shortcut.CommandId, shortcut.Context)] = shortcut;
-        _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
+        _shortcutsByCommand[commandKey] = shortcut;
+        _shortcutsByChord[chordKey] = shortcut;
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_shortcutsByCommand.TryGetValue(commandKey, out var current) && ReferenceEquals(current, shortcut))
+            {
+                _shortcutsByCommand.Remove(commandKey);
+                if (
+                    _shortcutsByChord.TryGetValue(chordKey, out var chordCurrent)
+                    && ReferenceEquals(chordCurrent, shortcut)
+                )
+                {
+                    _shortcutsByChord.Remove(chordKey);
+                }
+
+                _onWrite();
+            }
+        });
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
@@ -252,7 +287,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(shortcut => shortcut.Context, StringComparer.Ordinal)
             .ToArray();
 
-    internal void RegisterCreateEntry(NodeCreationDescriptor descriptor)
+    internal IDisposable RegisterCreateEntry(NodeCreationDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ValidateCreateDescriptor(descriptor);
@@ -262,6 +297,14 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_createEntries.TryGetValue(descriptor.Id, out var current) && ReferenceEquals(current, descriptor))
+            {
+                _createEntries.Remove(descriptor.Id);
+                _onWrite();
+            }
+        });
     }
 
     private IReadOnlyList<NodeCreationDescriptor> CreateEntries() =>
@@ -270,7 +313,7 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(entry => entry.MenuPath, StringComparer.Ordinal)
             .ToArray();
 
-    internal void RegisterTool(EditorToolDescriptor descriptor)
+    internal IDisposable RegisterTool(EditorToolDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ValidateToolDescriptor(descriptor);
@@ -280,22 +323,39 @@ internal sealed partial class ManagedEditorDeclarationHost
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_tools.TryGetValue(descriptor.Id, out var current) && ReferenceEquals(current, descriptor))
+            {
+                _tools.Remove(descriptor.Id);
+                _onWrite();
+            }
+        });
     }
 
     private IReadOnlyList<EditorToolDescriptor> Tools() =>
         _tools.Values.OrderBy(tool => tool.Order).ThenBy(tool => tool.Id, StringComparer.Ordinal).ToArray();
 
-    internal void RegisterAssetAction(AssetActionDescriptor descriptor, Action<AssetActionContext> handler)
+    internal IDisposable RegisterAssetAction(AssetActionDescriptor descriptor, Action<AssetActionContext> handler)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(handler);
         ValidateAssetActionDescriptor(descriptor);
-        if (!_assetActions.TryAdd(descriptor.Id, new AssetActionRegistration(descriptor, handler)))
+        var registration = new AssetActionRegistration(descriptor, handler);
+        if (!_assetActions.TryAdd(descriptor.Id, registration))
         {
             throw Duplicate("asset action", descriptor.Id);
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_assetActions.TryGetValue(descriptor.Id, out var current) && ReferenceEquals(current, registration))
+            {
+                _assetActions.Remove(descriptor.Id);
+                _onWrite();
+            }
+        });
     }
 
     private EditorHostResponse ExecuteAssetAction(EditorHostRequest request)
@@ -322,19 +382,28 @@ internal sealed partial class ManagedEditorDeclarationHost
             .ThenBy(action => action.MenuPath, StringComparer.Ordinal)
             .ToArray();
 
-    internal void RegisterPreviewProvider(Func<AssetPreviewProvider> factory)
+    internal IDisposable RegisterPreviewProvider(Func<AssetPreviewProvider> factory)
     {
         ArgumentNullException.ThrowIfNull(factory);
         var provider = factory()
             ?? throw new InvalidOperationException("Asset preview provider factory returned null.");
         var descriptor = provider.Descriptor;
         ValidatePreviewProviderDescriptor(descriptor);
-        if (!_previewProviders.TryAdd(descriptor.Id, new AssetPreviewProviderRegistration(descriptor, provider)))
+        var registration = new AssetPreviewProviderRegistration(descriptor, provider);
+        if (!_previewProviders.TryAdd(descriptor.Id, registration))
         {
             throw Duplicate("asset preview provider", descriptor.Id);
         }
 
         _onWrite();
+        return new EditorRegistrationHandle(() =>
+        {
+            if (_previewProviders.TryGetValue(descriptor.Id, out var current) && ReferenceEquals(current, registration))
+            {
+                _previewProviders.Remove(descriptor.Id);
+                _onWrite();
+            }
+        });
     }
 
     internal AssetPreviewProvider? PreviewProvider(string id) =>

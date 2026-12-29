@@ -12,11 +12,15 @@ namespace Acacia.Editor;
 internal sealed class ManagedEditorOverlayHost
 {
     private readonly Action _onWrite;
+    private readonly Action _onDeclarationChanged;
     private readonly SortedDictionary<string, OverlayRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly SortedDictionary<string, List<LiveOverlay>> _viewports = new(StringComparer.Ordinal);
 
-    internal ManagedEditorOverlayHost(Action onWrite) =>
+    internal ManagedEditorOverlayHost(Action onWrite, Action? onDeclarationChanged = null)
+    {
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
+        _onDeclarationChanged = onDeclarationChanged ?? _onWrite;
+    }
 
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -220,7 +224,7 @@ internal sealed class ManagedEditorOverlayHost
     private LiveOverlay? Find(string viewport, string id) =>
         _viewports.TryGetValue(viewport, out var live) ? live.Find(entry => entry.Id == id) : null;
 
-    internal void Register(EditorOverlayDescriptor descriptor, Func<EditorOverlay> factory)
+    internal IDisposable Register(EditorOverlayDescriptor descriptor, Func<EditorOverlay> factory)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
         ArgumentNullException.ThrowIfNull(factory);
@@ -242,7 +246,39 @@ internal sealed class ManagedEditorOverlayHost
             }
         }
 
-        _onWrite();
+        _onDeclarationChanged();
+        return new EditorRegistrationHandle(() => Unregister(descriptor.Id, registration));
+    }
+
+    private void Unregister(string id, OverlayRegistration registration)
+    {
+        if (!_registrations.TryGetValue(id, out var current) || !ReferenceEquals(current, registration))
+        {
+            return;
+        }
+
+        _registrations.Remove(id);
+        foreach (var (viewport, live) in _viewports)
+        {
+            var index = live.FindIndex(entry => entry.Id == id);
+            if (index < 0)
+            {
+                continue;
+            }
+
+            var entry = live[index];
+            live.RemoveAt(index);
+            try
+            {
+                entry.Overlay.Destroy();
+            }
+            catch (Exception error)
+            {
+                EditorReports.Error($"Overlay '{id}' failed while destroyed in viewport '{viewport}': {error}");
+            }
+        }
+
+        _onDeclarationChanged();
     }
 
     private sealed record OverlayRegistration(EditorOverlayDescriptor Descriptor, Func<EditorOverlay> Factory);

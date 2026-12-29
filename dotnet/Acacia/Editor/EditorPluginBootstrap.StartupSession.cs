@@ -273,6 +273,7 @@ internal static partial class EditorPluginBootstrap
                     _graphs,
                     Routes.Declarations
                 );
+                _host.ResetDeclarationRevision();
             });
         }
 

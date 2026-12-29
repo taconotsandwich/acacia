@@ -2,7 +2,7 @@ namespace Acacia.Editor.Authoring;
 
 public static class EditorCreateMenu
 {
-    public static void Register(NodeCreationDescriptor descriptor) =>
+    public static IDisposable Register(NodeCreationDescriptor descriptor) =>
         EditorApi.NativeHost.Declarations.RegisterCreateEntry(descriptor);
 
     public static IReadOnlyList<NodeCreationDescriptor> GetNodeEntries() =>

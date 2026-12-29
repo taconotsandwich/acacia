@@ -463,7 +463,7 @@ public sealed partial class EditorApiSurfaceTests
             host.Overlays.OpenViewport("main");
             Assert.Empty(host.Overlays.Snapshot());
 
-            EditorOverlayRegistry.Register(
+            var handle = EditorOverlayRegistry.Register(
                 new EditorOverlayDescriptor("acacia.tests.live-overlay", "Live", DefaultDisplay: true),
                 () => new RecordingOverlay(events)
             );
@@ -473,6 +473,146 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("acacia.tests.live-overlay", live.Id);
             Assert.Equal("assets/editor/Live.html", live.Document);
             Assert.Equal(new[] { "created:main", "panel:main" }, events);
+
+            var beforeDispose = host.DeclarationRevision;
+            handle.Dispose();
+            Assert.Equal(beforeDispose + 1, host.DeclarationRevision);
+            Assert.Empty(host.Overlays.Snapshot());
+            Assert.Empty(EditorOverlayRegistry.GetRegisteredOverlays());
+            Assert.Equal(new[] { "created:main", "panel:main", "destroyed:main" }, events);
+
+            handle.Dispose();
+            Assert.Equal(beforeDispose + 1, host.DeclarationRevision);
+        }
+    }
+
+    [Fact]
+    public void Runtime_Register_handles_unregister_idempotently_and_bump_declaration_revision()
+    {
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            var rev = host.DeclarationRevision;
+
+            var command = EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.live.cmd", "Live Cmd", "Tests", ""),
+                _ => { }
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var menu = EditorCommands.RegisterMenuItem(
+                new MenuItemDescriptor("Tests/Live", "acacia.tests.live.cmd", 0)
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var shortcut = EditorCommands.RegisterShortcut(
+                new ShortcutBinding("acacia.tests.live.cmd", "Ctrl+Shift+Y")
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var create = EditorCreateMenu.Register(
+                new NodeCreationDescriptor(
+                    "acacia.tests.live.create",
+                    "Create/Live",
+                    "Live",
+                    NodeDimension.General,
+                    Array.Empty<ComponentTypeRef>(),
+                    "document",
+                    0
+                )
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var tool = EditorTools.Register(
+                new EditorToolDescriptor(
+                    "acacia.tests.live.tool",
+                    "Live Tool",
+                    EditorTargetDimensions.D2,
+                    "assets/icons/live.png",
+                    0
+                )
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var action = AssetActionRegistry.Register(
+                new AssetActionDescriptor(
+                    "acacia.tests.live.action",
+                    "Assets/Live",
+                    "Live",
+                    new[] { ".txt" },
+                    "document",
+                    0
+                ),
+                _ => { }
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            var preview = AssetPreviewProviderRegistry.Register(() => new TestPreviewProvider());
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            MountedWindow? openedWindow = null;
+            var window = EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("acacia.tests.live.window", "Live Window", "Tests", DockArea.Right),
+                () => openedWindow = new MountedWindow()
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+            _ = EditorWindows.Open<MountedWindow>();
+            Assert.NotNull(openedWindow);
+            Assert.Single(EditorWindowRegistry.GetOpenWindows());
+
+            var overlay = EditorOverlayRegistry.Register(
+                new EditorOverlayDescriptor("acacia.tests.live.ov", "Live Ov", DefaultDisplay: true),
+                () => new TestOverlay()
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+
+            shortcut.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorCommands.GetRegisteredShortcuts());
+
+            menu.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorCommands.GetRegisteredMenuItems());
+
+            command.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorCommands.GetRegisteredCommands());
+
+            // Re-registering the same id works, and disposing the old handle does not remove the new entry.
+            using var replacement = EditorCommands.Register(
+                new CommandDescriptor("acacia.tests.live.cmd", "Live Cmd 2", "Tests", ""),
+                _ => { }
+            );
+            Assert.Equal(++rev, host.DeclarationRevision);
+            command.Dispose();
+            Assert.Equal(rev, host.DeclarationRevision);
+            Assert.Equal("Live Cmd 2", Assert.Single(EditorCommands.GetRegisteredCommands()).DisplayName);
+
+            create.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorCreateMenu.GetNodeEntries());
+
+            tool.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorTools.GetRegisteredTools());
+
+            action.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(AssetActionRegistry.GetRegisteredActions());
+
+            preview.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(AssetPreviewProviderRegistry.GetRegisteredProviders());
+
+            window.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.True(openedWindow!.DisabledCalled);
+            Assert.Empty(EditorWindowRegistry.GetOpenWindows());
+            Assert.Empty(EditorWindowRegistry.GetRegisteredWindows());
+
+            overlay.Dispose();
+            Assert.Equal(++rev, host.DeclarationRevision);
+            Assert.Empty(EditorOverlayRegistry.GetRegisteredOverlays());
         }
     }
 
