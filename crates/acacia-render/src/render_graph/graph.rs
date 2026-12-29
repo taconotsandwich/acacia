@@ -161,7 +161,15 @@ impl RenderGraph {
     }
 
     /// Import an external `RenderTexture` (by raw handle bits) into the graph.
-    pub fn import_texture(&mut self, name: &str, texture: u64) -> Result<RenderTextureHandle, RenderGraphError> {
+    ///
+    /// Exposed to the C ABI and `acacia-rendering-script`'s
+    /// `RenderGraphScriptExt` through `crate::engine::render_graph_import_texture`
+    /// so scripts can only import an owned `RenderTexture`.
+    pub(crate) fn import_texture_raw(
+        &mut self,
+        name: &str,
+        texture: u64,
+    ) -> Result<RenderTextureHandle, RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }

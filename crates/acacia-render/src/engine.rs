@@ -211,6 +211,16 @@ pub fn buffer_handle(graph: &RenderGraph, name: &str) -> Option<RenderBufferHand
     graph.buffer_handle(name)
 }
 
+/// Import an owned render texture into `graph` by its raw registry handle bits,
+/// for the C ABI and `acacia-rendering-script`'s `RenderGraphScriptExt`.
+pub fn render_graph_import_texture(
+    graph: &mut RenderGraph,
+    name: &str,
+    texture: u64,
+) -> Result<RenderTextureHandle, RenderGraphError> {
+    graph.import_texture_raw(name, texture)
+}
+
 /// Validate a texture handle against `graph` for immediate FFI boundary checks.
 pub fn validate_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
     graph.validate_texture_handle(handle).map(|_| ())

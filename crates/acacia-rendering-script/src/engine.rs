@@ -11,6 +11,7 @@ use crate::{RenderTexture, RuntimeTexture};
 pub trait Sealed {}
 
 impl Sealed for acacia_render::Graphics {}
+impl Sealed for acacia_render::render_graph::RenderGraph {}
 
 /// The registry handle owned by `texture`.
 pub fn runtime_texture_handle(texture: &RuntimeTexture) -> Handle<RuntimeTextureEntry> {

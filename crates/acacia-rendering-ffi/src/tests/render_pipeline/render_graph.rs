@@ -199,6 +199,24 @@ fn render_graph_context_and_resource_exports_round_trip() {
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(temp_buf, 0);
 
+        let ext_name = b"imported_rt";
+        let (status, ext_tex) = out_value(|out| {
+            // SAFETY: valid UTF-8 byte slice.
+            unsafe { acacia_render_graph_import_texture(ext_name.as_ptr(), ext_name.len() as i32, 42, out) }
+        });
+        assert_eq!(status, StatusCode::Ok);
+        assert_ne!(ext_tex, 0);
+        let (zero_status, _) = out_value(|out| {
+            // SAFETY: valid UTF-8 byte slice.
+            unsafe { acacia_render_graph_import_texture(b"zero_rt".as_ptr(), 7, 0, out) }
+        });
+        assert_eq!(zero_status, StatusCode::InvalidHandle);
+        let (blank_status, _) = out_value(|out| {
+            // SAFETY: valid UTF-8 byte slice.
+            unsafe { acacia_render_graph_import_texture(b"   ".as_ptr(), 3, 42, out) }
+        });
+        assert_eq!(blank_status, StatusCode::InvalidArgument);
+
         // SAFETY: valid UTF-8 byte slice.
         let keep_status = unsafe { acacia_render_graph_keep_history(b"saved_temp".as_ptr(), 10, temp_tex) };
         assert_eq!(keep_status, StatusCode::Ok);

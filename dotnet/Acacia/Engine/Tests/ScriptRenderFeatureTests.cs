@@ -129,6 +129,30 @@ public sealed class ScriptRenderFeatureTests
     }
 
     [Fact]
+    public void RenderGraph_ImportTexture_AcceptsOwnedRenderTextureOnlyAndValidatesInputs()
+    {
+        var overloads = typeof(RenderGraph)
+            .GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
+            .Where(method => method.Name == nameof(RenderGraph.ImportTexture))
+            .ToArray();
+        var single = Assert.Single(overloads);
+        Assert.Equal([typeof(string), typeof(RenderTexture)], single.GetParameters().Select(p => p.ParameterType));
+
+        var graph = RenderGraph.CreateRecording();
+        var rt = RenderTexture.WrapBorrowed(42);
+        Assert.Throws<ArgumentNullException>(() => graph.ImportTexture(null!, rt));
+        Assert.Throws<ArgumentNullException>(() => graph.ImportTexture("ext", null!));
+        Assert.Throws<RenderGraphException>(() => graph.ImportTexture("   ", rt));
+
+        RenderTextureHandle imported = graph.ImportTexture("ext_rt", rt);
+        Assert.True(imported.IsValid);
+        Assert.Equal(imported, graph.Texture("ext_rt"));
+
+        rt.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => graph.ImportTexture("disposed_rt", rt));
+    }
+
+    [Fact]
     public void CustomRenderFeatureSubclass_RecordsRenderGraphPassesAndIdentifiesAsScriptFeature()
     {
         var feature = new CustomOutlineFeatureAsset

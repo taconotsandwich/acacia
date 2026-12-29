@@ -208,8 +208,8 @@ pub mod rendering {
         SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
-        GraphicsScriptExt, RenderTexture, RenderTextureDescriptor, RenderTextureError, RuntimeTexture,
-        RuntimeTextureError,
+        GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor, RenderTextureError,
+        RuntimeTexture, RuntimeTextureError,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }

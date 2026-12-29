@@ -6870,7 +6870,6 @@ acacia-render	Acacia.Engine	method	RenderGraph	create_buffer	self|fallible	scrip
 acacia-render	Acacia.Engine	method	RenderGraph	create_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	frame_output	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	import_buffer	self|fallible	script
-acacia-render	Acacia.Engine	method	RenderGraph	import_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	keep_history	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	publish_scene_color	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	read_history	self|fallible	script
@@ -7695,6 +7694,7 @@ acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		scri
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	height		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	width		script
 acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	blit	trait|fallible	script
+acacia-rendering-script	Acacia.Engine	method	RenderGraphScriptExt	import_texture	trait|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_hdr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_ldr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	format	self	script
@@ -7719,6 +7719,7 @@ acacia-rendering-script	Acacia.Engine	struct	RenderTexture			script
 acacia-rendering-script	Acacia.Engine	struct	RenderTextureDescriptor		pub_fields=width,height,format	script
 acacia-rendering-script	Acacia.Engine	struct	RuntimeTexture			script
 acacia-rendering-script	Acacia.Engine	trait	GraphicsScriptExt			script
+acacia-rendering-script	Acacia.Engine	trait	RenderGraphScriptExt			script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	InvalidSampleCount	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	MissingResource	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	SideOverLimit	data	script

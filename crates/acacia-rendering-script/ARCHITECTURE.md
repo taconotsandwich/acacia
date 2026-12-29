@@ -17,6 +17,9 @@ Package: `acacia-rendering`. Zone: runtime.
 - `GraphicsScriptExt` extends `acacia_render::Graphics` with
   `Graphics::blit`, validating handles and asset readiness and enqueueing
   into `GraphicsBlitQueue` for host execution before `ComputeDispatch`.
+- `RenderGraphScriptExt` extends `acacia_render::render_graph::RenderGraph`
+  with `import_texture(name, &RenderTexture)` over
+  `acacia_render::engine::render_graph_import_texture`.
 - Implements `From<&RuntimeTexture>` and `From<&RenderTexture>` for
   `acacia_core::TextureRef`.
 - Each owner implements `CallAccess`, so a declared-access script names it
@@ -31,6 +34,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `runtime_texture` | `RuntimeTexture`, `From<&RuntimeTexture> for TextureRef`, `Drop` |
 | `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
 | `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue` |
+| `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RenderTexture)` |
 | `error` | `RuntimeTextureError` and `RenderTextureError` mapped from `acacia-gpu` errors |
 | `src/engine.rs` | Seal trait plus engine-only handle, format and sample count accessors |
 | `src/script.rs` | Explicit opt-in script API re-exports |
@@ -68,25 +72,27 @@ Package: `acacia-rendering`. Zone: runtime.
   `engine` reference constructors; `acacia-ecs` for `ScriptCtx` borrows;
   `acacia-gpu` for the registries, `DroppedHandles`, `TextureFormat`,
   `TextureFilterMode` and error types; `acacia-render` for `Graphics`,
-  `GraphicsError`, `RenderTextureAsset` and `GraphicsBlitQueue`; `acacia-rhi`
-  for `Handle`; `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`.
+  `GraphicsError`, `RenderGraph`, `RenderTextureHandle`, `RenderGraphError`,
+  `RenderTextureAsset`, `GraphicsBlitQueue` and `engine::render_graph_import_texture`;
+  `acacia-rhi` for `Handle`; `acacia-script-host` (`std`) for `ScriptCtx` and `CallAccess`.
   External: `thiserror`. Dev: `acacia-script-host` (`test-harness`) and
   `acacia-script-rs`.
 - Dependents: `acacia` under `acacia-rendering`, and `acacia-compute`.
 
 ## Testing
 
-- `src/tests/runtime_texture.rs`, `src/tests/render_texture.rs` and
-  `src/tests/graphics_ext.rs` run in a `ScriptHarness` with the registries
-  inserted, checking creation refusals, pixel round trips, `TextureRef`
-  conversions, queued `Graphics::blit` order and refusals, `Drop` pushing
-  to `DroppedHandles`, and declared-access scripts.
+- `src/tests/runtime_texture.rs`, `src/tests/render_texture.rs`,
+  `src/tests/graphics_ext.rs` and `src/tests/render_graph_ext.rs` run in a
+  `ScriptHarness` with the registries inserted, checking creation refusals,
+  pixel round trips, `TextureRef` conversions, queued `Graphics::blit` order
+  and refusals, `RenderGraph::import_texture`, `Drop` pushing to
+  `DroppedHandles`, and declared-access scripts.
 - Steps: `breadth.acacia-rendering-script`.
 
 ## Entry points
 
-- `script`: `GraphicsScriptExt`, `RuntimeTexture`, `RenderTexture`,
-  `RenderTextureDescriptor`, `RuntimeTextureError` and `RenderTextureError`,
-  re-exported by the `rendering` module of `acacia`.
+- `script`: `GraphicsScriptExt`, `RenderGraphScriptExt`, `RuntimeTexture`,
+  `RenderTexture`, `RenderTextureDescriptor`, `RuntimeTextureError` and
+  `RenderTextureError`, re-exported by the `rendering` module of `acacia`.
 - The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry` and
   `GraphicsBlitQueue` in `acacia-runtime`'s `build_resource_access_registry`.
