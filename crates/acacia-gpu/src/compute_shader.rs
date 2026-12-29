@@ -1,7 +1,11 @@
+mod bindings;
 pub mod dispatch;
 
+use std::any::Any;
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
+use acacia_core::TextureRef;
 use acacia_ecs::Resource;
 use thiserror::Error;
 
@@ -14,11 +18,16 @@ use crate::device::GpuDevice;
 use crate::dropped_handles::DroppedHandles;
 use crate::engine::texture_format_supports_storage;
 use crate::error::GpuError;
-use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId};
+use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId};
 use crate::pipeline_cache::PipelineCache;
+use crate::render_texture::RenderTextureEntry;
 use crate::shader_module_store::ShaderModuleStore;
 use crate::slot_map::SlotMap;
 use crate::texture_format::TextureFormat;
+use crate::texture_store::TextureStore;
+
+use bindings::dispatch_error_key;
+pub use bindings::{ComputeBindingError, ComputeTextureBinding, check_set_storage_texture, check_set_texture};
 
 /// Data for a loaded compute shader.
 pub struct ComputeShaderEntry {
@@ -31,8 +40,8 @@ pub struct ComputeShaderEntry {
     pub uniform_data: Vec<u8>,
     /// Buffer bindings: name -> buffer handle bits (set via FFI, consumed by render system).
     pub buffer_bindings: HashMap<String, u64>,
-    /// Texture bindings: name -> texture handle bits (set via FFI, consumed by render system).
-    pub texture_bindings: HashMap<String, u64>,
+    /// Sampled texture bindings: name -> reference plus resolved asset state.
+    pub texture_bindings: HashMap<String, ComputeTextureBinding>,
     /// Storage texture bindings: name -> render texture handle bits, written
     /// by the dispatch.
     pub storage_texture_bindings: HashMap<String, u64>,
@@ -48,6 +57,9 @@ pub struct ComputeShaderEntry {
     pub uniform_dirty: bool,
     /// GPU-side uniform buffer, created lazily when a dispatch needs it.
     pub uniform_buffer: Option<GpuBufferId>,
+    /// `(binding, reason)` errors already logged for this shader so a dispatch
+    /// failure that repeats across frames is logged once.
+    reported_errors: HashSet<(String, String)>,
 }
 
 pub type ComputeShaderHandle = Handle<ComputeShaderEntry>;
@@ -268,8 +280,11 @@ pub enum ComputeDispatchError {
     #[error("invalid compute buffer handle for binding '{name}'")]
     InvalidBufferHandle { name: String },
 
-    #[error("invalid runtime texture handle for binding '{name}'")]
+    #[error("invalid texture handle for binding '{name}'")]
     InvalidTextureHandle { name: String },
+
+    #[error("texture asset binding '{name}' is unresolved: {reason}")]
+    TextureAssetUnresolved { name: String, reason: String },
 
     #[error("missing storage texture binding '{name}'")]
     MissingStorageTextureBinding { name: String },
@@ -329,7 +344,16 @@ pub enum ComputeParameterError {
 pub struct ComputeShaderRegistry {
     shaders: SlotMap<ComputeShaderEntry>,
     dropped: DroppedHandles<ComputeShaderEntry>,
+    /// Dead shader handles already logged, bounded to avoid unbounded growth.
+    reported_invalid_shaders: HashSet<u64>,
+    /// Bound asset or render-asset texture slots waiting for host resolution.
+    pending_asset_queue: Vec<(ComputeShaderHandle, String)>,
+    /// Uploaded asset textures replaced while a frame's dispatch may still run.
+    retired_textures: Vec<GpuTextureId>,
 }
+
+/// Cap on remembered dead shader handles logged by [`ComputeShaderRegistry::record_dispatch_error`].
+const MAX_REPORTED_INVALID_SHADERS: usize = 1024;
 
 impl Resource for ComputeShaderRegistry {}
 
@@ -338,6 +362,9 @@ impl ComputeShaderRegistry {
         Self {
             shaders: SlotMap::new("compute_shader"),
             dropped: DroppedHandles::new(),
+            reported_invalid_shaders: HashSet::new(),
+            pending_asset_queue: Vec::new(),
+            retired_textures: Vec::new(),
         }
     }
 
@@ -399,6 +426,7 @@ impl ComputeShaderRegistry {
             storage_texture_layouts,
             uniform_dirty: uniform_size > 0,
             uniform_buffer: None,
+            reported_errors: HashSet::new(),
         };
         self.shaders.insert(entry)
     }
@@ -482,7 +510,11 @@ impl ComputeShaderRegistry {
 
     /// Destroy a compute shader, returning true if it existed.
     pub fn destroy(&mut self, handle: ComputeShaderHandle) -> bool {
-        self.shaders.remove(handle).is_ok()
+        let Ok(entry) = self.shaders.remove(handle) else {
+            return false;
+        };
+        self.retire_entry_bindings(handle, entry, None);
+        true
     }
 
     /// Destroy a compute shader and its GPU shader module, if one exists.
@@ -492,7 +524,7 @@ impl ComputeShaderRegistry {
         shader_modules: &mut ShaderModuleStore,
         pipelines: Option<&mut PipelineCache>,
     ) -> bool {
-        self.destroy_with_gpu_resources(handle, shader_modules, None, None, pipelines)
+        self.destroy_with_gpu_resources(handle, shader_modules, None, None, None, pipelines)
     }
 
     /// Destroy a compute shader and any GPU resources owned by the shader entry.
@@ -502,6 +534,7 @@ impl ComputeShaderRegistry {
         shader_modules: &mut ShaderModuleStore,
         bind_groups: Option<&mut BindGroupStore>,
         buffers: Option<&mut BufferStore>,
+        textures: Option<&mut TextureStore>,
         pipelines: Option<&mut PipelineCache>,
     ) -> bool {
         let Ok(entry) = self.shaders.remove(handle) else {
@@ -525,7 +558,30 @@ impl ComputeShaderRegistry {
                 }
             }
         }
+        self.retire_entry_bindings(handle, entry, textures);
         true
+    }
+
+    fn retire_entry_bindings(
+        &mut self,
+        handle: ComputeShaderHandle,
+        entry: ComputeShaderEntry,
+        mut textures: Option<&mut TextureStore>,
+    ) {
+        if !self.pending_asset_queue.is_empty() {
+            self.pending_asset_queue.retain(|(queued, _)| *queued != handle);
+        }
+        for (_, binding) in entry.texture_bindings {
+            if binding.owns_resolved
+                && let Some(id) = binding.resolved
+            {
+                if let Some(texture_store) = textures.as_deref_mut() {
+                    let _ = texture_store.destroy(id);
+                } else {
+                    self.retired_textures.push(id);
+                }
+            }
+        }
     }
 
     /// Get an immutable reference to a compute shader entry.
@@ -549,39 +605,188 @@ impl ComputeShaderRegistry {
         true
     }
 
-    /// Bind a texture to a shader by name (recorded for later GPU dispatch).
-    /// Returns `true` on success, `false` for invalid handle.
-    pub fn set_texture_binding(&mut self, handle: ComputeShaderHandle, name: &str, texture_handle_bits: u64) -> bool {
-        let Ok(entry) = self.shaders.get_mut(handle) else {
-            return false;
-        };
-        if !entry.texture_layouts.iter().any(|layout| layout.name == name) {
-            return false;
-        }
-        entry.texture_bindings.insert(name.to_string(), texture_handle_bits);
-        true
+    /// Validate and bind `texture` to the sampled texture binding `name`.
+    /// Leaves any previous binding intact when refused.
+    pub fn set_texture_binding(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        texture: TextureRef,
+    ) -> Result<(), ComputeBindingError> {
+        check_set_texture(self.shaders.get(handle).ok(), name, texture)?;
+        self.apply_set_texture(handle, name, texture);
+        Ok(())
     }
 
-    /// Bind the render texture `render_texture_bits` to the storage texture
-    /// binding `name` (recorded for later GPU dispatch, which writes it).
-    /// Returns `false` for an invalid handle or a name that is not a storage
-    /// texture binding of the shader.
+    /// Apply a texture binding that passed [`check_set_texture`].
+    pub fn apply_set_texture(&mut self, handle: ComputeShaderHandle, name: &str, texture: TextureRef) {
+        let Ok(entry) = self.shaders.get_mut(handle) else {
+            return;
+        };
+        if entry
+            .texture_bindings
+            .get(name)
+            .is_some_and(|existing| existing.texture == texture)
+        {
+            return;
+        }
+        let binding = ComputeTextureBinding::new(texture);
+        let is_pending = binding.is_pending_asset();
+        if let Some(previous) = entry.texture_bindings.insert(name.to_string(), binding)
+            && previous.owns_resolved
+            && let Some(id) = previous.resolved
+        {
+            self.retired_textures.push(id);
+        }
+        if is_pending {
+            if !self
+                .pending_asset_queue
+                .iter()
+                .any(|(queued, queued_name)| *queued == handle && queued_name == name)
+            {
+                self.pending_asset_queue.push((handle, name.to_string()));
+            }
+        } else if !self.pending_asset_queue.is_empty() {
+            self.pending_asset_queue
+                .retain(|(queued, queued_name)| !(*queued == handle && queued_name == name));
+        }
+    }
+
+    /// Validate and bind `render_texture` to the write-only storage texture
+    /// binding `name`. Leaves any previous binding intact when refused.
     pub fn set_storage_texture_binding(
         &mut self,
         handle: ComputeShaderHandle,
         name: &str,
-        render_texture_bits: u64,
+        render_texture: Handle<RenderTextureEntry>,
+        format: TextureFormat,
+        sample_count: u32,
+    ) -> Result<(), ComputeBindingError> {
+        check_set_storage_texture(self.shaders.get(handle).ok(), name, format, sample_count)?;
+        self.apply_set_storage_texture(handle, name, render_texture);
+        Ok(())
+    }
+
+    /// Apply a storage texture binding that passed [`check_set_storage_texture`].
+    pub fn apply_set_storage_texture(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        render_texture: Handle<RenderTextureEntry>,
+    ) {
+        let Ok(entry) = self.shaders.get_mut(handle) else {
+            return;
+        };
+        entry
+            .storage_texture_bindings
+            .insert(name.to_string(), render_texture.value());
+    }
+
+    /// Whether any shader holds a bound texture asset or render-texture asset
+    /// still waiting for the host resolve system.
+    pub fn has_pending_asset_textures(&self) -> bool {
+        !self.pending_asset_queue.is_empty()
+    }
+
+    /// Pending `(shader, binding name, texture)` slots ordered deterministically
+    /// by shader handle and binding name.
+    pub fn collect_pending_asset_textures(&self) -> Vec<(ComputeShaderHandle, String, TextureRef)> {
+        if self.pending_asset_queue.is_empty() {
+            return Vec::new();
+        }
+        let mut pending = Vec::with_capacity(self.pending_asset_queue.len());
+        for (handle, name) in &self.pending_asset_queue {
+            if let Ok(entry) = self.shaders.get(*handle)
+                && let Some(binding) = entry.texture_bindings.get(name)
+                && binding.is_pending_asset()
+            {
+                pending.push((*handle, name.clone(), binding.texture));
+            }
+        }
+        pending.sort_by(|a, b| a.0.value().cmp(&b.0.value()).then_with(|| a.1.cmp(&b.1)));
+        pending
+    }
+
+    /// Store the GPU texture resolved for an asset binding if that binding
+    /// still holds `expected`. Retires any previously owned uploaded texture.
+    pub fn set_resolved_asset_texture(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        expected: TextureRef,
+        gpu_texture: GpuTextureId,
+        owns_texture: bool,
+        keepalive: Option<Arc<dyn Any + Send + Sync>>,
     ) -> bool {
         let Ok(entry) = self.shaders.get_mut(handle) else {
             return false;
         };
-        if !entry.storage_texture_layouts.iter().any(|layout| layout.name == name) {
+        let Some(binding) = entry.texture_bindings.get_mut(name) else {
+            return false;
+        };
+        if binding.texture != expected {
             return false;
         }
-        entry
-            .storage_texture_bindings
-            .insert(name.to_string(), render_texture_bits);
+        if binding.owns_resolved
+            && let Some(old) = binding.resolved.take()
+            && old != gpu_texture
+        {
+            self.retired_textures.push(old);
+        }
+        binding.resolved = Some(gpu_texture);
+        binding.owns_resolved = owns_texture;
+        binding.asset_keepalive = keepalive;
+        binding.resolve_error = None;
+        binding.resolve_failed = false;
+        self.pending_asset_queue
+            .retain(|(queued, queued_name)| !(*queued == handle && queued_name == name));
         true
+    }
+
+    /// Record a resolve error for an asset binding if it still holds `expected`.
+    /// When `permanent` is true the host stops retrying this binding until a
+    /// different texture is bound. Keeps `keepalive` while loading when given.
+    pub fn set_asset_texture_error(
+        &mut self,
+        handle: ComputeShaderHandle,
+        name: &str,
+        expected: TextureRef,
+        reason: String,
+        permanent: bool,
+        keepalive: Option<Arc<dyn Any + Send + Sync>>,
+    ) {
+        let Ok(entry) = self.shaders.get_mut(handle) else {
+            return;
+        };
+        let Some(binding) = entry.texture_bindings.get_mut(name) else {
+            return;
+        };
+        if binding.texture != expected {
+            return;
+        }
+        if let Some(keepalive) = keepalive
+            && binding.asset_keepalive.is_none()
+        {
+            binding.asset_keepalive = Some(keepalive);
+        }
+        binding.resolve_error = Some(reason);
+        if permanent {
+            binding.resolve_failed = true;
+            self.pending_asset_queue
+                .retain(|(queued, queued_name)| !(*queued == handle && queued_name == name));
+        }
+    }
+
+    /// Whether replaced asset textures are waiting to be destroyed in `ComputeRelease`.
+    pub fn has_retired_textures(&self) -> bool {
+        !self.retired_textures.is_empty()
+    }
+
+    /// Destroy all retired uploaded asset textures in `textures`.
+    pub fn drain_retired_textures(&mut self, textures: &mut TextureStore) {
+        for id in self.retired_textures.drain(..) {
+            let _ = textures.destroy(id);
+        }
     }
 
     /// Returns the number of kernels for a shader, or 0 for invalid handles.
@@ -589,17 +794,61 @@ impl ComputeShaderRegistry {
         self.shaders.get(handle).map(|e| e.kernels.len()).unwrap_or(0)
     }
 
-    /// Checks that `handle` is a live shader with kernel `kernel_index`, as
-    /// every dispatch must be before it is queued.
+    /// Checks that `handle` is a live shader with kernel `kernel_index` and
+    /// that every binding the kernel uses has been set, as every dispatch
+    /// must be before it is queued.
     pub fn check_kernel(&self, handle: ComputeShaderHandle, kernel_index: usize) -> Result<(), ComputeDispatchError> {
         let entry = self
             .shaders
             .get(handle)
             .map_err(|_| ComputeDispatchError::InvalidShaderHandle)?;
-        if kernel_index >= entry.kernels.len() {
-            return Err(ComputeDispatchError::InvalidKernelIndex);
+        let kernel = entry
+            .kernels
+            .get(kernel_index)
+            .ok_or(ComputeDispatchError::InvalidKernelIndex)?;
+        let active_bindings = &kernel.bindings;
+        for layout in &entry.storage_buffer_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.buffer_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingBufferBinding {
+                    name: layout.name.clone(),
+                });
+            }
+        }
+        for layout in &entry.texture_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.texture_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingTextureBinding {
+                    name: layout.name.clone(),
+                });
+            }
+        }
+        for layout in &entry.storage_texture_layouts {
+            if active_bindings.contains(&layout.binding) && !entry.storage_texture_bindings.contains_key(&layout.name) {
+                return Err(ComputeDispatchError::MissingStorageTextureBinding {
+                    name: layout.name.clone(),
+                });
+            }
         }
         Ok(())
+    }
+
+    /// Record a dispatch error for `handle`. Returns `true` the first time
+    /// this `(shader, binding, reason)` pair is seen so the caller logs it
+    /// once rather than every frame.
+    pub(crate) fn record_dispatch_error(&mut self, handle: ComputeShaderHandle, error: &ComputeDispatchError) -> bool {
+        let key = dispatch_error_key(error);
+        match self.shaders.get_mut(handle) {
+            Ok(entry) => entry.reported_errors.insert(key),
+            Err(_) => {
+                let raw = handle.value();
+                if self.reported_invalid_shaders.contains(&raw) {
+                    return false;
+                }
+                if self.reported_invalid_shaders.len() >= MAX_REPORTED_INVALID_SHADERS {
+                    self.reported_invalid_shaders.clear();
+                }
+                self.reported_invalid_shaders.insert(raw)
+            }
+        }
     }
 }
 

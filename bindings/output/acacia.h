@@ -4425,7 +4425,8 @@ acacia_status_code acacia_compute_shader_set_float(uint64_t handle, const uint8_
 acacia_status_code acacia_compute_shader_set_int(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, int32_t value);
 acacia_status_code acacia_compute_shader_set_vector(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, float x, float y, float z, float w);
 acacia_status_code acacia_compute_shader_set_buffer(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t buffer_handle);
-acacia_status_code acacia_compute_shader_set_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t texture_handle);
+acacia_status_code acacia_compute_shader_set_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, const acacia_texture_ref* texture);
+acacia_status_code acacia_compute_shader_set_storage_texture(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint64_t render_texture);
 acacia_status_code acacia_compute_shader_dispatch(uint64_t handle, int32_t kernel_index, int32_t x, int32_t y, int32_t z);
 acacia_status_code acacia_compute_shader_dispatch_indirect(uint64_t handle, int32_t kernel_index, uint64_t args_buffer, uint32_t args_offset);
 acacia_status_code acacia_compute_shader_destroy(uint64_t handle);

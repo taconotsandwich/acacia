@@ -154,7 +154,9 @@ public class RenderingApiValidationTests
             shader.SetVector("value", new Vector4(0f, 1f, float.PositiveInfinity, 1f))
         );
         Assert.Throws<ArgumentNullException>(() => shader.SetBuffer("buffer", null!));
-        Assert.Throws<ArgumentNullException>(() => shader.SetTexture("texture", null!));
+        Assert.Throws<ArgumentException>(() => shader.SetTexture("", TextureRef.Empty));
+        Assert.Throws<ArgumentNullException>(() => shader.SetStorageTexture("storage", null!));
+        Assert.Throws<ArgumentException>(() => shader.SetStorageTexture("", RenderTexture.WrapBorrowed(1)));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(-1, 1, 1, 1));
         Assert.Throws<ArgumentOutOfRangeException>(() => shader.Dispatch(0, 0, 1, 1));
     }

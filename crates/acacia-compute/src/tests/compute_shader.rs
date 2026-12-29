@@ -319,3 +319,179 @@ fn a_dispatch_from_a_script_declaring_compute_shader_for_reading_faults() {
 
     harness.update();
 }
+
+/// A one-kernel `main` package with a storage buffer (`values`, binding 0),
+/// sampled texture (`source`, binding 1) and `Rgba16Float` storage texture
+/// (`target`, binding 2).
+fn texture_package() -> ComputeShaderPackage {
+    use acacia_gpu::{ComputeStorageBufferLayout, ComputeStorageTextureLayout, ComputeTextureLayout, TextureFormat};
+    use acacia_rhi::TextureSampleClass;
+
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [2; 32],
+            artifact_digest: [2; 32],
+            interface_digest: [2; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: Arc::from([]),
+                backend_abi: Arc::from([]),
+            },
+        }],
+        vec![ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![ComputeKernelDescriptor {
+            name: "main".to_string(),
+            workgroup_size: [1, 1, 1],
+            bindings: vec![0, 1, 2],
+        }],
+        Vec::new(),
+        vec![ComputeStorageBufferLayout {
+            name: "values".to_string(),
+            binding: 0,
+            read_only: false,
+        }],
+        Vec::new(),
+        vec![ComputeTextureLayout {
+            name: "source".to_string(),
+            binding: 1,
+            sample_type: TextureSampleClass::Float,
+        }],
+        vec![ComputeStorageTextureLayout {
+            name: "target".to_string(),
+            binding: 2,
+            format: TextureFormat::Rgba16Float,
+        }],
+        0,
+    )
+    .unwrap();
+    ComputeShaderPackage::new(shader, metadata).unwrap()
+}
+
+#[test]
+fn set_texture_and_set_storage_texture_bind_and_report_each_error() {
+    use acacia_core::AssetId;
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_gpu::{ComputeBindingError, RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+    use acacia_rendering_script::{RenderTextureDescriptor, RuntimeTexture};
+
+    let (mut harness, node) = harness();
+    harness.insert_resource(RuntimeTextureRegistry::new());
+    harness.insert_resource(RenderTextureRegistry::new());
+
+    harness.ctx(node, |ctx| {
+        let shader = registered(ctx, texture_package());
+        let values = ComputeBuffer::new(ctx, 4, 4, ComputeBufferType::Default).unwrap();
+        let args = ComputeBuffer::new(ctx, 3, 4, ComputeBufferType::IndirectArguments).unwrap();
+        let runtime_tex = RuntimeTexture::new(ctx, 4, 4, TextureFormat::Rgba8Unorm).unwrap();
+        let matching_rt = RenderTexture::new(ctx, RenderTextureDescriptor::hdr(4, 4)).unwrap();
+        let wrong_format_rt = RenderTexture::new(ctx, RenderTextureDescriptor::ldr(4, 4)).unwrap();
+        let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+        let render_asset_ref = texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new()));
+
+        // Rule 3: missing buffer, sampled texture and storage texture refuse dispatches at queue time.
+        assert_eq!(
+            shader.dispatch(ctx, 0, 1, 1, 1),
+            Err(ComputeShaderError::Dispatch(
+                "missing compute buffer binding 'values'".to_string()
+            ))
+        );
+        assert_eq!(
+            shader.dispatch_indirect(ctx, 0, &args, 0),
+            Err(ComputeShaderError::Dispatch(
+                "missing compute buffer binding 'values'".to_string()
+            ))
+        );
+        assert_eq!(shader.set_buffer(ctx, "values", &values), Ok(()));
+
+        assert_eq!(
+            shader.dispatch(ctx, 0, 1, 1, 1),
+            Err(ComputeShaderError::Dispatch(
+                "missing texture binding 'source'".to_string()
+            ))
+        );
+        assert_eq!(
+            shader.set_texture(ctx, "source", TextureRef::from(&runtime_tex)),
+            Ok(())
+        );
+        assert_eq!(
+            shader.set_texture(ctx, "source", TextureRef::from(&wrong_format_rt)),
+            Ok(())
+        );
+        assert_eq!(shader.set_texture(ctx, "source", asset_ref), Ok(()));
+        assert_eq!(shader.set_texture(ctx, "source", render_asset_ref), Ok(()));
+
+        assert_eq!(
+            shader.dispatch(ctx, 0, 1, 1, 1),
+            Err(ComputeShaderError::Dispatch(
+                "missing storage texture binding 'target'".to_string()
+            ))
+        );
+        assert_eq!(shader.set_storage_texture(ctx, "target", &matching_rt), Ok(()));
+        assert_eq!(shader.dispatch(ctx, 0, 1, 1, 1), Ok(()));
+        assert_eq!(shader.dispatch_indirect(ctx, 0, &args, 0), Ok(()));
+
+        // Rule 2 refusals and their ComputeShaderError variants.
+        assert_eq!(
+            shader.set_texture(ctx, "target", TextureRef::from(&runtime_tex)),
+            Err(ComputeShaderError::NotATextureBinding("target".to_string()))
+        );
+        assert_eq!(
+            shader.set_texture(ctx, "source", TextureRef::nil()),
+            Err(ComputeShaderError::NilTexture("source".to_string()))
+        );
+        assert_eq!(
+            shader.set_storage_texture(ctx, "source", &matching_rt),
+            Err(ComputeShaderError::NotAStorageTextureBinding("source".to_string()))
+        );
+        assert_eq!(
+            shader.set_storage_texture(ctx, "target", &wrong_format_rt),
+            Err(ComputeShaderError::StorageFormatMismatch {
+                name: "target".to_string(),
+                expected: TextureFormat::Rgba16Float,
+                found: TextureFormat::Rgba8UnormSrgb,
+            })
+        );
+        assert_eq!(
+            ComputeShaderError::from(ComputeBindingError::MultisampledStorageTexture {
+                name: "target".to_string(),
+            }),
+            ComputeShaderError::MultisampledStorageTexture("target".to_string())
+        );
+
+        // Refused calls leave the prior bindings intact.
+        {
+            let registry = ctx.resource::<ComputeShaderRegistry>().unwrap();
+            let entry = registry.get(shader.handle).unwrap();
+            assert_eq!(entry.texture_bindings.get("source").unwrap().texture, render_asset_ref);
+            assert_eq!(
+                entry.storage_texture_bindings.get("target"),
+                Some(&render_texture_handle(&matching_rt).value())
+            );
+        }
+
+        // Dead shader handle is refused by both setters.
+        assert!(
+            ctx.resource_mut::<ComputeShaderRegistry>()
+                .unwrap()
+                .destroy(shader.handle)
+        );
+        assert_eq!(
+            shader.set_texture(ctx, "source", TextureRef::from(&runtime_tex)),
+            Err(ComputeShaderError::InvalidShaderHandle)
+        );
+        assert_eq!(
+            shader.set_storage_texture(ctx, "target", &matching_rt),
+            Err(ComputeShaderError::InvalidShaderHandle)
+        );
+    });
+}

@@ -300,3 +300,295 @@ fn indirect_dispatch_checks_its_kernel_before_queueing() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings() {
+    use std::sync::Arc;
+
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_core::{AssetId, TextureRef};
+    use acacia_ffi_abi::In;
+    use acacia_gpu::TextureFormat;
+    use acacia_gpu::api::{ShaderArtifactPackage, ShaderEntryPoint};
+    use acacia_gpu::compute_shader::dispatch::ComputeDispatchQueue;
+    use acacia_gpu::compute_shader::{
+        ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage, ComputeStorageTextureLayout,
+        ComputeTextureLayout,
+    };
+    use acacia_gpu::render_texture::RenderTextureRegistry;
+    use acacia_rhi::{
+        ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage,
+        TextureSampleClass,
+    };
+    use acacia_scripting_core::types::FfiTextureRef;
+
+    let mut world = setup_world();
+    world.insert_resource(ComputeDispatchQueue::new());
+    let mut render_textures = RenderTextureRegistry::new();
+    let rt_rgba16 = render_textures.create(4, 4, TextureFormat::Rgba16Float).unwrap();
+    let rt_rgba32 = render_textures.create(4, 4, TextureFormat::Rgba32Float).unwrap();
+    let rt_msaa = render_textures
+        .create_checked(4, 4, TextureFormat::Rgba16Float, 4)
+        .unwrap();
+    world.insert_resource(render_textures);
+
+    let shader_pkg = {
+        let shader = ShaderArtifactPackage::new(
+            vec![ShaderDescriptor {
+                label: None,
+                package_digest: [3; 32],
+                artifact_digest: [3; 32],
+                interface_digest: [3; 32],
+                artifact: ShaderArtifact {
+                    backend: BackendId::WGPU,
+                    format: ArtifactFormatId::new(1).unwrap(),
+                    payload: Arc::from([]),
+                    backend_abi: Arc::from([]),
+                },
+            }],
+            vec![ShaderEntryPoint {
+                stage: ShaderStage::Compute,
+                name: "main".to_string(),
+                id: ShaderEntryPointId::new(1, 1).unwrap(),
+            }],
+            Vec::new(),
+        )
+        .unwrap();
+        let metadata = ComputeShaderMetadata::new(
+            vec![ComputeKernelDescriptor {
+                name: "main".to_string(),
+                workgroup_size: [1, 1, 1],
+                bindings: vec![0, 1],
+            }],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![ComputeTextureLayout {
+                name: "source".to_string(),
+                binding: 0,
+                sample_type: TextureSampleClass::Float,
+            }],
+            vec![ComputeStorageTextureLayout {
+                name: "target".to_string(),
+                binding: 1,
+                format: TextureFormat::Rgba16Float,
+            }],
+            0,
+        )
+        .unwrap();
+        ComputeShaderPackage::new(shader, metadata).unwrap()
+    };
+    let shader = world
+        .resource_mut::<ComputeShaderRegistry>()
+        .register_package(shader_pkg);
+
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    enter_world(&mut world, |scope| {
+        let source = b"source";
+        let target = b"target";
+
+        // Rule 3: dispatch and dispatch_indirect refuse unbound textures at queue time.
+        let (status, args) = out_value(|out| acacia_compute_buffer_create(3, 4, 1, out));
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "missing texture binding 'source'");
+        assert_eq!(
+            acacia_compute_shader_dispatch_indirect(shader.value(), 0, args, 0),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "missing texture binding 'source'");
+
+        // Null pointer and malformed FfiTextureRef rejected at boundary.
+        // SAFETY: null pointer rejected by `texture_ref`.
+        let status =
+            unsafe { acacia_compute_shader_set_texture(shader.value(), source.as_ptr(), source.len() as i32, None) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        let malformed = FfiTextureRef {
+            kind: 99,
+            _pad: [0; 7],
+            handle: 0,
+            asset_id: [0; 16],
+        };
+        // SAFETY: `source` and `malformed` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(
+                shader.value(),
+                source.as_ptr(),
+                source.len() as i32,
+                In::from(&malformed),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+
+        // Bind a valid TextureRef (runtime and asset kinds).
+        let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(17));
+        let runtime_ffi = FfiTextureRef::from(runtime_ref);
+        // SAFETY: `source` and `runtime_ffi` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(
+                shader.value(),
+                source.as_ptr(),
+                source.len() as i32,
+                In::from(&runtime_ffi),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        let asset_ref = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
+        let asset_ffi = FfiTextureRef::from(asset_ref);
+        // SAFETY: `source` and `asset_ffi` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(
+                shader.value(),
+                source.as_ptr(),
+                source.len() as i32,
+                In::from(&asset_ffi),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+
+        // Rule 3: missing storage texture still blocks dispatch.
+        assert_eq!(
+            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(peek_last_error(), "missing storage texture binding 'target'");
+
+        // Valid storage texture binding succeeds and unblocks dispatch.
+        // SAFETY: `target` is valid UTF-8.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(
+                shader.value(),
+                target.as_ptr(),
+                target.len() as i32,
+                rt_rgba16.value(),
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(
+            acacia_compute_shader_dispatch(shader.value(), 0, 1, 1, 1),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_compute_shader_dispatch_indirect(shader.value(), 0, args, 0),
+            StatusCode::Ok
+        );
+
+        // Rule 2 refusals on set_texture.
+        // SAFETY: `target` and `runtime_ffi` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(
+                shader.value(),
+                target.as_ptr(),
+                target.len() as i32,
+                In::from(&runtime_ffi),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            peek_last_error(),
+            "compute shader has no sampled texture binding 'target'"
+        );
+
+        let nil_ffi = FfiTextureRef::from(TextureRef::nil());
+        // SAFETY: `source` and `nil_ffi` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(shader.value(), source.as_ptr(), source.len() as i32, In::from(&nil_ffi))
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "texture binding 'source' cannot be nil");
+
+        // Rule 2 refusals on set_storage_texture.
+        // SAFETY: `source` is valid.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(
+                shader.value(),
+                source.as_ptr(),
+                source.len() as i32,
+                rt_rgba16.value(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            peek_last_error(),
+            "compute shader has no storage texture binding 'source'"
+        );
+
+        // SAFETY: `target` is valid.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(
+                shader.value(),
+                target.as_ptr(),
+                target.len() as i32,
+                rt_rgba32.value(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert!(peek_last_error().contains("Rgba16Float"));
+        assert!(peek_last_error().contains("Rgba32Float"));
+
+        // SAFETY: `target` is valid.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(
+                shader.value(),
+                target.as_ptr(),
+                target.len() as i32,
+                rt_msaa.value(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            peek_last_error(),
+            "storage texture binding 'target' takes a single-sample texture"
+        );
+
+        // SAFETY: `target` is valid.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(shader.value(), target.as_ptr(), target.len() as i32, 999_999)
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(
+            peek_last_error(),
+            "invalid render texture handle for storage texture binding 'target'"
+        );
+
+        // Previous bindings remained untouched after every refusal.
+        scope.with_mut(|world| {
+            let reg = world.resource::<ComputeShaderRegistry>();
+            let entry = reg.get(shader).unwrap();
+            assert_eq!(entry.texture_bindings.get("source").unwrap().texture, asset_ref);
+            assert_eq!(entry.storage_texture_bindings.get("target"), Some(&rt_rgba16.value()));
+        });
+
+        // Dead shader handle rejected by both setters.
+        assert_eq!(acacia_compute_shader_destroy(shader.value()), StatusCode::Ok);
+        // SAFETY: `source` and `runtime_ffi` are valid.
+        let status = unsafe {
+            acacia_compute_shader_set_texture(
+                shader.value(),
+                source.as_ptr(),
+                source.len() as i32,
+                In::from(&runtime_ffi),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "invalid compute shader handle");
+
+        // SAFETY: `target` is valid.
+        let status = unsafe {
+            acacia_compute_shader_set_storage_texture(
+                shader.value(),
+                target.as_ptr(),
+                target.len() as i32,
+                rt_rgba16.value(),
+            )
+        };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), "invalid compute shader handle");
+    })
+    .expect("no world is bound");
+}

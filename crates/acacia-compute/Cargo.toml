@@ -6,6 +6,7 @@ license = "MIT"
 publish = false
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rendering-script = { path = "../acacia-rendering-script" }

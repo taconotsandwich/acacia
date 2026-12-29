@@ -291,6 +291,7 @@ dependencies = [
  "bytemuck",
  "pollster",
  "thiserror",
+ "tracing",
  "web-sys",
  "web-time",
 ]

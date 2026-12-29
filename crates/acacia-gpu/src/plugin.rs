@@ -13,7 +13,7 @@ use crate::compute_buffer::ComputeBufferRegistry;
 #[cfg(feature = "compute")]
 use crate::compute_shader::ComputeShaderRegistry;
 #[cfg(feature = "compute")]
-use crate::compute_shader::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, execute_compute_dispatches};
+use crate::compute_shader::dispatch::{ComputeDispatchContext, ComputeDispatchQueue, execute_single_dispatch};
 use crate::device::GpuDevice;
 use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;
@@ -214,6 +214,11 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         render_textures,
         pipeline_cache,
     ) = params;
+    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
+    // not mark these resources changed.
+    if queue.is_empty() {
+        return;
+    }
     let mut queue = queue;
     let mut shaders = shaders;
     let mut compute_buffers = compute_buffers;
@@ -235,8 +240,18 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
         pipeline_cache: &mut pipeline_cache,
     };
 
-    execute_compute_dispatches(&mut queue, &mut shaders, &mut compute_buffers, &mut context)
-        .unwrap_or_else(|error| panic!("compute dispatch failed: {error}"));
+    for dispatch in queue.drain() {
+        if let Err(error) = execute_single_dispatch(&dispatch, &mut shaders, &mut compute_buffers, &mut context)
+            && shaders.record_dispatch_error(dispatch.shader_handle, &error)
+        {
+            tracing::error!(
+                shader = dispatch.shader_handle.value(),
+                kernel = dispatch.kernel_index,
+                %error,
+                "compute dispatch skipped"
+            );
+        }
+    }
 }
 
 #[cfg(feature = "compute")]
@@ -246,25 +261,44 @@ type ComputeReleaseSystemParams<'w> = (
     ResMut<'w, ShaderModuleStore>,
     ResMut<'w, BindGroupStore>,
     ResMut<'w, BufferStore>,
+    ResMut<'w, TextureStore>,
     ResMut<'w, PipelineCache>,
 );
 
-/// Destroy the compute shaders and buffers whose owners dropped them since the
-/// last frame, after that frame's dispatches ran.
+/// Destroy the compute shaders, buffers and replaced asset textures whose
+/// owners dropped or replaced them since the last frame, after that frame's
+/// dispatches ran.
 #[cfg(feature = "compute")]
 fn destroy_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
-    let (mut shaders, mut compute_buffers, mut shader_modules, mut bind_groups, mut buffer_store, mut pipelines) =
-        params;
-    for handle in shaders.dropped_handles().take() {
+    let (
+        mut shaders,
+        mut compute_buffers,
+        mut shader_modules,
+        mut bind_groups,
+        mut buffer_store,
+        mut texture_store,
+        mut pipelines,
+    ) = params;
+    let dropped_shaders = shaders.dropped_handles().take();
+    let dropped_buffers = compute_buffers.dropped_handles().take();
+    let has_retired = shaders.has_retired_textures();
+    if dropped_shaders.is_empty() && dropped_buffers.is_empty() && !has_retired {
+        return;
+    }
+    for handle in dropped_shaders {
         shaders.destroy_with_gpu_resources(
             handle,
             &mut shader_modules,
             Some(&mut *bind_groups),
             Some(&mut *buffer_store),
+            Some(&mut *texture_store),
             Some(&mut *pipelines),
         );
     }
-    for handle in compute_buffers.dropped_handles().take() {
+    if has_retired {
+        shaders.drain_retired_textures(&mut texture_store);
+    }
+    for handle in dropped_buffers {
         compute_buffers.destroy_with_gpu_buffer(handle, &mut buffer_store);
     }
 }

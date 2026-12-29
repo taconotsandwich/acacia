@@ -229,4 +229,21 @@ internal static partial class NativeTestFixtures
     [LibraryImport("acacia_ffi")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int acacia_test_window_backend_serve_clipboard(byte answer);
+
+    /// <summary>
+    /// Ensure the pinned test world holds compute and texture registries and register a compute
+    /// shader with kernel <c>main</c>, sampled texture <c>source</c> (binding 0) and
+    /// <c>Rgba16Float</c> storage texture <c>target</c> (binding 1). Returns 0 on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_compute_shader_install();
+
+    /// <summary>
+    /// Create a 4x4 render texture entry with <paramref name="format"/> and
+    /// <paramref name="sample_count"/> in the pinned test world. Returns 0 on failure.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial ulong acacia_test_compute_render_texture_create(byte format, uint sample_count);
 }

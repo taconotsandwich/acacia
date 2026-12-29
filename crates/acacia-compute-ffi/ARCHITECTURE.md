@@ -16,9 +16,10 @@ Package: `acacia-compute`. Zone: runtime.
 - Holds no GPU logic: the registries, queue and dispatch system belong to
   `acacia-gpu` and are installed by its `GpuComputePlugin`. The exports
   validate through the `acacia-gpu` functions the Rust twins in
-  `acacia-compute` call: the registry's parameter writes and
-  `check_kernel`, `ComputeDispatchSize::groups` and
-  `check_indirect_arguments`; their errors become `set_last_error` text.
+  `acacia-compute` call: the registry's parameter and texture binding writes
+  (`set_texture_binding`, `set_storage_texture_binding`), `check_kernel`,
+  `ComputeDispatchSize::groups` and `check_indirect_arguments`; their errors
+  become `set_last_error` text.
 
 ## Layout
 
@@ -27,40 +28,52 @@ Package: `acacia-compute`. Zone: runtime.
 | `src/lib.rs` | The export table and `register` |
 | `buffers` | Compute buffer and readback exports |
 | `shader` | Instantiate, find kernel, dispatch, indirect dispatch, destroy |
-| `parameters` | Float, int, vector, buffer and texture parameters |
+| `parameters` | Float, int, vector, buffer, sampled texture (`FfiTextureRef`) and storage texture (`RenderTexture`) parameters |
+| `test_fixtures` | With `test-fixtures`: `acacia_test_compute_shader_install` and `acacia_test_compute_render_texture_create` for managed binding tests |
 
 ## Key types
 
-- `DOMAIN_FFI_EXPORTS`: the `acacia-compute-ffi` table, twenty-one exports (including `acacia_readback_request_texture` and `acacia_compute_shader_dispatch_indirect`).
+- `DOMAIN_FFI_EXPORTS`: the `acacia-compute-ffi` table, twenty-two exports (including `acacia_compute_shader_set_storage_texture`, `acacia_readback_request_texture` and `acacia_compute_shader_dispatch_indirect`).
 
 ## Invariants and decisions
 
 1. Its descriptors live in `crates/acacia-bindgen/api/compute.toml`.
 2. A dispatch is queued, never run in the call; `acacia-gpu` drains the
    queue in `PreRender` before `FrustumCull`. Both dispatch exports check
-   the kernel through one `queue_dispatch`; the indirect one also runs
-   `check_indirect_arguments` on its buffer and offset. A negative count
-   reads as zero, which `ComputeDispatchSize::groups` refuses.
+   the kernel and active bindings through one `queue_dispatch`; the indirect
+   one also runs `check_indirect_arguments` on its buffer and offset. A
+   negative count reads as zero, which `ComputeDispatchSize::groups` refuses.
 3. A buffer read syncs from the GPU first when a device is present;
    buffer and readback reads copy as much as fits.
 4. A readback request without `GpuDevice` and `BufferStore`/`TextureStore`,
    or any call with no world bound, returns `InternalError`; non-finite
-   parameters or multisampled render textures return `InvalidArgument`.
+   parameters, nil texture references, mismatched storage formats or
+   multisampled render textures return `InvalidArgument`.
 
 ## Dependencies
 
 - `acacia-gpu` and `acacia-shader` (`compute`; `instantiate` builds the
-  package with `acacia_shader::engine::shader_compute_package`), `acacia-rhi`,
-  `acacia-rendering-ffi`, `acacia-ffi-abi`, `acacia-scripting-core`,
-  `acacia-ecs`. Dependents: `acacia-runtime`.
+  package with `acacia_shader::engine::shader_compute_package`), `acacia-core`,
+  `acacia-rhi`, `acacia-rendering-ffi`, `acacia-ffi-abi`,
+  `acacia-scripting-core`, `acacia-ecs`. Dependents: `acacia-runtime`.
+
+## Features
+
+- `test-fixtures`: the `acacia_test_compute_*` exports the managed test
+  suite calls. Off in shipped builds; turned on by `test-fixtures` of
+  `acacia-runtime`.
 
 ## Testing
 
 - `src/tests/compute/mod.rs`: argument errors, non-finite parameters,
-  truncating reads, readback without GPU resources, indirect dispatch
-  kernel checks.
+  texture and storage texture binding validation, missing-binding dispatch
+  refusals, truncating reads, readback without GPU resources, indirect
+  dispatch kernel checks.
 - `tests/integration/readback.rs`: round trips an unaligned buffer and
   `RenderTexture`s (`Rgba8UnormSrgb`, `Rgba16Float`) through GPU readback.
+- `dotnet/Acacia/Engine/Tests/ComputeShaderTextureBindingTests.cs`: C#
+  `SetTexture`, `SetStorageTexture` and set-time refusals in
+  `fast.dotnet-engine-tests`.
 - Steps: `breadth.acacia-compute-ffi`, `gpu.compute-ffi-readback`,
   `fast.bindgen-consistency`.
 

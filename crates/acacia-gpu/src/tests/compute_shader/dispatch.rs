@@ -141,7 +141,14 @@ fn execute_dispatch_binds_runtime_texture() {
     let output = compute_buffers
         .create(2, 4, crate::ComputeBufferType::Default)
         .unwrap();
-    assert!(shaders.set_texture_binding(shader, "source_tex", texture.value()));
+    assert_eq!(
+        shaders.set_texture_binding(
+            shader,
+            "source_tex",
+            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Runtime(texture.value()))
+        ),
+        Ok(())
+    );
     assert!(shaders.set_buffer_binding(shader, "output", output.value()));
     queue.push(PendingDispatch {
         shader_handle: shader,

@@ -56,9 +56,10 @@ pub use compute_shader::dispatch::{
 };
 #[cfg(feature = "compute")]
 pub use compute_shader::{
-    ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeParameterError, ComputeShaderEntry,
-    ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError, ComputeShaderRegistry,
-    ComputeStorageBufferLayout, ComputeTextureLayout, ComputeUniformField, ComputeUniformLayout,
+    ComputeBindingError, ComputeDispatchError, ComputeKernel, ComputeKernelDescriptor, ComputeParameterError,
+    ComputeShaderEntry, ComputeShaderHandle, ComputeShaderMetadata, ComputeShaderPackage, ComputeShaderPackageError,
+    ComputeShaderRegistry, ComputeStorageBufferLayout, ComputeTextureBinding, ComputeTextureLayout,
+    ComputeUniformField, ComputeUniformLayout, check_set_storage_texture, check_set_texture,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
 pub use dropped_handles::DroppedHandles;

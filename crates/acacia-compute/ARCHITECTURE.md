@@ -13,9 +13,10 @@ Package: `acacia-compute`. Zone: runtime.
 - `ComputeShader::new` turns a loaded baked `Shader` asset into a compute
   shader: `shader_compute_package` from `acacia-shader`, then
   `ComputeShaderRegistry::load_package` from `acacia-gpu`.
-- `find_kernel`, `set_float`, `set_int`, `set_vector` and `set_buffer` go
-  to `ComputeShaderRegistry`. `dispatch` and `dispatch_indirect` check the
-  dispatch with `check_kernel`, `ComputeDispatchSize::groups` and
+- `find_kernel`, `set_float`, `set_int`, `set_vector`, `set_buffer`,
+  `set_texture` and `set_storage_texture` go to `ComputeShaderRegistry`.
+  `dispatch` and `dispatch_indirect` check the dispatch with
+  `check_kernel`, `ComputeDispatchSize::groups` and
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
 - `AsyncGpuReadback::request_buffer` runs
@@ -81,18 +82,18 @@ Package: `acacia-compute`. Zone: runtime.
 4. A call type's `CallAccess::READ` claims what its `&ScriptCtx` calls
    reach, and `WRITE` what its `&mut ScriptCtx` calls reach beyond it;
    `acacia-runtime` exposes every claimed resource.
-5. `ComputeShader.SetTexture` has no Rust twin.
-6. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
+5. `set_data` takes bytes, `count * stride` of them, as the C ABI does.
 
 ## Dependencies
 
-- `acacia-gpu` (`compute`) for the registries, queue, checks, readback
-  requests and `DroppedHandles`; `acacia-rendering-script` for
-  `RenderTexture`; `acacia-shader` (`compute`) for `Shader`,
-  `ShaderVariantCache` and `engine::shader_compute_package`;
-  `acacia-script-host` (`std`) for `ScriptCtx`, `AssetHandle` and
-  `CallAccess`; `acacia-ecs` for the resource borrows. External: `glam`,
-  `thiserror`. Dev: `acacia-script-rs` for the declared scripts' `#[script]`.
+- `acacia-core` for `TextureRef`; `acacia-gpu` (`compute`) for the
+  registries, queue, checks, readback requests and `DroppedHandles`;
+  `acacia-rendering-script` for `RenderTexture`; `acacia-shader`
+  (`compute`) for `Shader`, `ShaderVariantCache` and
+  `engine::shader_compute_package`; `acacia-script-host` (`std`) for
+  `ScriptCtx`, `AssetHandle` and `CallAccess`; `acacia-ecs` for the
+  resource borrows. External: `glam`, `thiserror`. Dev: `acacia-script-rs`
+  for the declared scripts' `#[script]`.
 - The crate exists because neither `acacia-gpu` nor `acacia-shader` can
   depend on `acacia-script-host`: its `ui` feature reaches both through
   `acacia-ui-mount`.

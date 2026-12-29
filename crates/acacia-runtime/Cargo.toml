@@ -56,6 +56,7 @@ test-fixtures = [
     "acacia-tween-ffi?/test-fixtures",
     "acacia-ui-ffi?/test-fixtures",
     "acacia-audio-ffi?/test-fixtures",
+    "acacia-compute-ffi?/test-fixtures",
     "acacia-rendering3d-ffi?/test-fixtures",
     "acacia-animation3d-ffi?/test-fixtures",
     "acacia-navigation3d-ffi?/test-fixtures",

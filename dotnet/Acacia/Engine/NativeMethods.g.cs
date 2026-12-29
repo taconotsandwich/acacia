@@ -26167,25 +26167,49 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
-    /// <summary>Bind a runtime texture resource by name for the next dispatch.</summary>
+    /// <summary>Bind a sampled texture reference by name for the next dispatch.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_texture")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_compute_shader_set_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle);
+    private static partial StatusCode acacia_compute_shader_set_texture_native(ulong handle, IntPtr name_ptr, int name_len, IntPtr texture);
 
-    internal static StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, ulong texture_handle)
+    internal static StatusCode acacia_compute_shader_set_texture(ulong handle, IntPtr name_ptr, int name_len, IntPtr texture)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture_handle);
+            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture_handle);
+            return acacia_compute_shader_set_texture_native(handle, name_ptr, name_len, texture);
         }
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_texture", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE
+    /// <summary>Bind an owned render texture to a write-only storage texture binding by name for the next dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_compute_shader_set_storage_texture")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_compute_shader_set_storage_texture_native(ulong handle, IntPtr name_ptr, int name_len, ulong render_texture);
+
+    internal static StatusCode acacia_compute_shader_set_storage_texture(ulong handle, IntPtr name_ptr, int name_len, ulong render_texture)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, render_texture);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_compute_shader_set_storage_texture_native(handle, name_ptr, name_len, render_texture);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_compute_shader_set_storage_texture", __ffiStart);
         }
     }
 

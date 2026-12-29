@@ -473,6 +473,9 @@
     <Compile Include="CollectionsRingBufferTests.cs" />
     <Compile Include="CollectionsSpatialMapTests.cs" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_COMPUTE;'))))">
+    <Compile Include="ComputeShaderTextureBindingTests.cs" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_ENVIRONMENT3D;'))))">
     <Compile Include="AtmosphereMediumTests.cs" />
     <Compile Include="EnvironmentApiValidationTests.cs" />

@@ -178,20 +178,45 @@ public sealed class ComputeShader : IDisposable
         }
     }
 
-    /// <summary>Bind a texture to the shader by name.</summary>
-    public void SetTexture(string name, RuntimeTexture texture)
+    /// <summary>Bind a sampled texture reference to the shader by name.</summary>
+    public void SetTexture(string name, TextureRef texture)
     {
         ThrowIfDisposed();
         var bytes = GetNameBytes(name, nameof(name));
-        ArgumentNullException.ThrowIfNull(texture);
         ulong handle = Handle;
+        FfiTextureRef ffi = texture.ToFfi();
         unsafe
         {
             fixed (byte* ptr = bytes)
             {
                 ThrowIfFailed(
-                    NativeMethods.acacia_compute_shader_set_texture(handle, (nint)ptr, bytes.Length, texture.Handle),
+                    NativeMethods.acacia_compute_shader_set_texture(handle, (nint)ptr, bytes.Length, (nint)(&ffi)),
                     "failed to bind compute shader texture"
+                );
+            }
+        }
+    }
+
+    /// <summary>Bind an owned render texture to a write-only storage texture binding by name.</summary>
+    public void SetStorageTexture(string name, RenderTexture texture)
+    {
+        ThrowIfDisposed();
+        var bytes = GetNameBytes(name, nameof(name));
+        ArgumentNullException.ThrowIfNull(texture);
+        ulong handle = Handle;
+        ulong renderTextureHandle = texture.Handle;
+        unsafe
+        {
+            fixed (byte* ptr = bytes)
+            {
+                ThrowIfFailed(
+                    NativeMethods.acacia_compute_shader_set_storage_texture(
+                        handle,
+                        (nint)ptr,
+                        bytes.Length,
+                        renderTextureHandle
+                    ),
+                    "failed to bind compute shader storage texture"
                 );
             }
         }

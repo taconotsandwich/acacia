@@ -7,8 +7,11 @@ publish = false
 
 [features]
 default = []
+# Fixture exports the managed engine test suite calls. Off in shipped builds.
+test-fixtures = []
 
 [dependencies]
+acacia-core = { path = "../acacia-core" }
 acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"] }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, features = ["compute"] }
 acacia-rhi = { path = "../acacia-rhi" }

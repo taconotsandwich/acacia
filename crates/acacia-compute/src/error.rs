@@ -1,4 +1,6 @@
-use acacia_gpu::{ComputeDispatchError, ComputeParameterError, MAX_COMPUTE_BUFFER_BYTES};
+use acacia_gpu::{
+    ComputeBindingError, ComputeDispatchError, ComputeParameterError, MAX_COMPUTE_BUFFER_BYTES, TextureFormat,
+};
 use acacia_script_host::ctx::AssetError;
 
 /// Why a compute shader call from a Rust script failed.
@@ -28,6 +30,25 @@ pub enum ComputeShaderError {
     #[error("compute shader parameter values must be finite")]
     NonFiniteValue,
 
+    #[error("compute shader has no sampled texture binding '{0}'")]
+    NotATextureBinding(String),
+
+    #[error("compute shader has no storage texture binding '{0}'")]
+    NotAStorageTextureBinding(String),
+
+    #[error("storage texture binding '{name}' declares {expected:?}, but the texture is {found:?}")]
+    StorageFormatMismatch {
+        name: String,
+        expected: TextureFormat,
+        found: TextureFormat,
+    },
+
+    #[error("storage texture binding '{0}' takes a single-sample texture")]
+    MultisampledStorageTexture(String),
+
+    #[error("texture binding '{0}' cannot be nil")]
+    NilTexture(String),
+
     #[error("cannot queue the dispatch: {0}")]
     Dispatch(String),
 }
@@ -38,6 +59,24 @@ impl From<ComputeParameterError> for ComputeShaderError {
             ComputeParameterError::InvalidShaderHandle => Self::InvalidShaderHandle,
             ComputeParameterError::ParameterNotFound { name } => Self::ParameterNotFound(name),
             ComputeParameterError::NonFiniteValue => Self::NonFiniteValue,
+        }
+    }
+}
+
+impl From<ComputeBindingError> for ComputeShaderError {
+    fn from(error: ComputeBindingError) -> Self {
+        match error {
+            ComputeBindingError::InvalidShaderHandle => Self::InvalidShaderHandle,
+            ComputeBindingError::NotATextureBinding { name } => Self::NotATextureBinding(name),
+            ComputeBindingError::NotAStorageTextureBinding { name } => Self::NotAStorageTextureBinding(name),
+            ComputeBindingError::NilTexture { name } => Self::NilTexture(name),
+            ComputeBindingError::StorageFormatMismatch { name, expected, found } => {
+                Self::StorageFormatMismatch { name, expected, found }
+            }
+            ComputeBindingError::MultisampledStorageTexture { name } => Self::MultisampledStorageTexture(name),
+            ComputeBindingError::InvalidRenderTextureHandle { name } => Self::Dispatch(format!(
+                "invalid render texture handle for storage texture binding '{name}'"
+            )),
         }
     }
 }

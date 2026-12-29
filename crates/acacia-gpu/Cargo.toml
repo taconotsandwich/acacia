@@ -31,6 +31,7 @@ acacia-rhi = { path = "../acacia-rhi" }
 bytemuck.workspace = true
 thiserror.workspace = true
 pollster.workspace = true
+tracing.workspace = true
 
 [target.'cfg(target_os = "macos")'.dependencies]
 acacia-rhi-metal = { path = "../acacia-rhi-metal", default-features = false }
@@ -57,8 +58,10 @@ web-sys = { workspace = true, features = ["HtmlCanvasElement"] }
 acacia-profiler = { path = "../acacia-profiler", default-features = false, features = ["profiler-gpu"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-rhi-wgpu = { path = "../acacia-rhi-wgpu", default-features = false, features = ["authoring"] }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 criterion.workspace = true
 serde_json.workspace = true
+tracing-subscriber.workspace = true
 
 [[bench]]
 name = "gpu_hot_paths"
