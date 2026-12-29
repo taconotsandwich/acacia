@@ -516,6 +516,63 @@ public sealed partial class ScriptHarnessTests
         Assert.True((scale - new System.Numerics.Vector2(3f, 4f)).Length() < 1e-4f);
     }
 
+    [Fact]
+    public void TargetedEventHandler_DestroyingSelfAndOtherNodeWithWaitingEvents_DoesNotThrowOrDeliver()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        Events.ClearForTests();
+        try
+        {
+            using var harness = new ScriptHarness();
+            Register<ScriptHarnessTargetedDestroyerScript>(callbackMask: 0, declaredBits: 0);
+            Register<ScriptHarnessTargetedReceiverScript>(callbackMask: 0, declaredBits: 0);
+
+            Node selfNode = harness.Spawn();
+            Node otherNode = harness.Spawn();
+            Node survivorNode = harness.Spawn();
+
+            var destroyer = new ScriptHarnessTargetedDestroyerScript { OtherNode = otherNode };
+            var selfCoScript = new ScriptHarnessTargetedReceiverScript();
+            var victim = new ScriptHarnessTargetedReceiverScript();
+            var survivor = new ScriptHarnessTargetedReceiverScript();
+
+            harness.Attach(selfNode, destroyer);
+            harness.Attach(selfNode, selfCoScript);
+            harness.Attach(otherNode, victim);
+            harness.Attach(survivorNode, survivor);
+
+            Events.SendTo(selfNode, new TargetedDestroyEvent(1));
+            Events.SendTo(selfNode, new TargetedDestroyEvent(2));
+            Events.SendTo(otherNode, new TargetedDestroyEvent(3));
+            Events.SendTo(survivorNode, new TargetedDestroyEvent(4));
+
+            Events.Swap();
+
+            Assert.False(selfNode.IsAlive);
+            Assert.False(otherNode.IsAlive);
+            Assert.True(survivorNode.IsAlive);
+            Assert.Equal([1], destroyer.Received);
+            Assert.Empty(selfCoScript.Received);
+            Assert.Empty(victim.Received);
+            Assert.Equal([4], survivor.Received);
+            Assert.Equal(0, Events.ReadFor<TargetedDestroyEvent>(selfNode).Count);
+            Assert.Equal(0, Events.ReadFor<TargetedDestroyEvent>(otherNode).Count);
+            Assert.Equal(1, Events.ReadFor<TargetedDestroyEvent>(survivorNode).Count);
+
+            Events.Swap();
+
+            Assert.Equal([1], destroyer.Received);
+            Assert.Empty(selfCoScript.Received);
+            Assert.Empty(victim.Received);
+            Assert.Equal([4], survivor.Received);
+        }
+        finally
+        {
+            Events.ClearForTests();
+        }
+    }
+
     private static bool AuthoringIsAvailable() =>
         HarnessIsAvailable()
         && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");
@@ -570,4 +627,26 @@ public sealed partial class ScriptHarnessTests
             new T()
         );
     }
+}
+
+internal readonly record struct TargetedDestroyEvent(int Id);
+
+internal sealed partial class ScriptHarnessTargetedDestroyerScript : AcaciaScript, IHandle<TargetedDestroyEvent>
+{
+    internal Node? OtherNode { get; set; }
+    internal List<int> Received { get; } = new();
+
+    public void Handle(TargetedDestroyEvent value)
+    {
+        Received.Add(value.Id);
+        Node.Destroy();
+        OtherNode?.Destroy();
+    }
+}
+
+internal sealed partial class ScriptHarnessTargetedReceiverScript : AcaciaScript, IHandle<TargetedDestroyEvent>
+{
+    internal List<int> Received { get; } = new();
+
+    public void Handle(TargetedDestroyEvent value) => Received.Add(value.Id);
 }

@@ -294,6 +294,47 @@ public class EventTests : IDisposable
     }
 
     [Fact]
+    public void ReadFor_ReusesPooledListsAcrossSwapsWithoutLeakingStaleEvents()
+    {
+        Entity firstEntity = new((1UL << 32) | 51UL);
+        Entity secondEntity = new((1UL << 32) | 52UL);
+        var firstNode = new Node(firstEntity);
+        var secondNode = new Node(secondEntity);
+
+        EntityFrameCache.Begin();
+        try
+        {
+            EntityFrameCache.StoreAlive(firstEntity, true);
+            EntityFrameCache.StoreAlive(secondEntity, true);
+
+            Events.SendTo(firstNode, new TestEvent { Value = 10 });
+            Events.SendTo(secondNode, new TestEvent { Value = 20 });
+            Swap();
+            Assert.Equal(0, EventBus<TestEvent>.PooledListCountForTests);
+            Assert.Equal(1, Events.ReadFor<TestEvent>(firstNode).Count);
+            Assert.Equal(1, Events.ReadFor<TestEvent>(secondNode).Count);
+
+            // Next swap recycles both entity lists into the pool, then pops one for firstNode.
+            Events.SendTo(firstNode, new TestEvent { Value = 30 });
+            Swap();
+            Assert.Equal(1, EventBus<TestEvent>.PooledListCountForTests);
+            var reused = Events.ReadFor<TestEvent>(firstNode);
+            Assert.Equal(1, reused.Count);
+            Assert.Equal(30, reused[0].Value);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(secondNode).Count);
+
+            // Removing an entity recycles its list back to the pool too.
+            Events.RemoveEntity(firstEntity.Bits);
+            Assert.Equal(2, EventBus<TestEvent>.PooledListCountForTests);
+            Assert.Equal(0, Events.ReadFor<TestEvent>(firstNode).Count);
+        }
+        finally
+        {
+            EntityFrameCache.End();
+        }
+    }
+
+    [Fact]
     public void ReadFor_RejectsNullAndReturnsEmptyForDestroyedOrEmptyNode()
     {
         Assert.Throws<ArgumentNullException>(() => Events.ReadFor<TestEvent>(null!));

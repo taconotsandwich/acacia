@@ -6,6 +6,8 @@ public static class Events
     private static readonly List<Action> SwapActions = new();
     private static readonly List<Action> ClearActions = new();
     private static readonly List<Action<ulong>> RemoveEntityActions = new();
+    private static volatile Action[] _swapActionsSnapshot = Array.Empty<Action>();
+    private static volatile Action<ulong>[] _removeEntityActionsSnapshot = Array.Empty<Action<ulong>>();
     private static readonly List<WeakReference<AcaciaScript>> Scripts = new();
     private static readonly object Gate = new();
     private static int _registrationGeneration = 1;
@@ -92,13 +94,7 @@ public static class Events
 
     internal static void Swap()
     {
-        Action[] actions;
-        lock (Gate)
-        {
-            actions = SwapActions.ToArray();
-        }
-
-        foreach (var action in actions)
+        foreach (Action action in _swapActionsSnapshot)
             action();
     }
 
@@ -154,13 +150,7 @@ public static class Events
         if (entityBits == 0)
             return;
 
-        Action<ulong>[] actions;
-        lock (Gate)
-        {
-            actions = RemoveEntityActions.ToArray();
-        }
-
-        foreach (Action<ulong> remove in actions)
+        foreach (Action<ulong> remove in _removeEntityActionsSnapshot)
             remove(entityBits);
     }
 
@@ -175,6 +165,8 @@ public static class Events
             SwapActions.Clear();
             ClearActions.Clear();
             RemoveEntityActions.Clear();
+            _swapActionsSnapshot = Array.Empty<Action>();
+            _removeEntityActionsSnapshot = Array.Empty<Action<ulong>>();
             Scripts.Clear();
             _registrationGeneration++;
         }
@@ -197,6 +189,8 @@ public static class Events
                 SwapActions.Add(EventBus<T>.SwapAndDispatch);
                 ClearActions.Add(EventBus<T>.Clear);
                 RemoveEntityActions.Add(EventBus<T>.RemoveEntity);
+                _swapActionsSnapshot = SwapActions.ToArray();
+                _removeEntityActionsSnapshot = RemoveEntityActions.ToArray();
             }
         }
     }
