@@ -83,6 +83,44 @@ public sealed class SpriteRenderer : Renderer2D
         set => ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_visible(Entity, (byte)(value ? 1 : 0)));
     }
 
+    /// <summary>How this sprite picks its pivot: the sprite asset's baked pivot or a runtime override.</summary>
+    public unsafe PivotMode PivotMode
+    {
+        get
+        {
+            byte isOverride;
+            Vec2 pivot;
+            ThrowIfFailed(
+                NativeMethods.acacia_sprite_renderer_get_pivot_mode(Entity, (nint)(&isOverride), (nint)(&pivot))
+            );
+            return isOverride switch
+            {
+                0 => new PivotMode.Asset(),
+                1 => new PivotMode.Override(new Vector2(pivot.X, pivot.Y)),
+                _ => throw new InvalidOperationException(
+                    NativeErrors.Describe("Native SpriteRenderer PivotMode read failed", StatusCode.InternalError)
+                ),
+            };
+        }
+        set
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            switch (value)
+            {
+                case PivotMode.Asset:
+                    ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_pivot_mode(Entity, 0, nint.Zero));
+                    break;
+                case PivotMode.Override(var pivot):
+                    RuntimeReferenceGuards.RequireFinite(pivot, nameof(value));
+                    Vec2 nativePivot = new() { X = pivot.X, Y = pivot.Y };
+                    ThrowIfFailed(NativeMethods.acacia_sprite_renderer_set_pivot_mode(Entity, 1, (nint)(&nativePivot)));
+                    break;
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(value), value, "Unsupported PivotMode variant.");
+            }
+        }
+    }
+
     /// <summary>The sort layer the sprite draws in: a lower layer draws first.</summary>
     public unsafe SortLayer SortLayer
     {

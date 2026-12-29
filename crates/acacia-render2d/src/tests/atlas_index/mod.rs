@@ -2,7 +2,7 @@ use super::*;
 use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
 use crate::render_feature::collect_sprites;
 use crate::renderer::SpriteRenderer;
-use crate::sprite_asset::{Sprite, TextureAtlas};
+use crate::sprite_asset::TextureAtlas;
 use acacia_core::{Asset, FilterMode, Rect};
 use acacia_ecs::World;
 use acacia_ecs::transform2d::WorldTransform2D;
@@ -182,7 +182,7 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     );
     let sprite_a = loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_a,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
             Vec2::splat(0.5),
@@ -191,7 +191,7 @@ fn collect_sprites_keeps_stable_atlas_index_when_earlier_atlas_culls_out() {
     );
     let sprite_b = loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_b,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
             Vec2::splat(0.5),

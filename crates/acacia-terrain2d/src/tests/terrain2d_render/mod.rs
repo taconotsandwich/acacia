@@ -23,7 +23,7 @@ fn profile() -> Handle<ShapeProfile> {
             ..Default::default()
         },
     ));
-    let edge = ready(Sprite::from_atlas(
+    let edge = ready(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::new(64.0, 16.0)),
         Vec2::splat(0.5),
@@ -149,7 +149,7 @@ fn edge_variants_with_one_atlas_keep_distinct_normal_maps() {
     let atlas = Handle::new(AssetId::new());
     let normal_ids = [AssetId::new(), AssetId::new()];
     let sprites = normal_ids.map(|normal| {
-        let mut sprite = Sprite::from_atlas(
+        let mut sprite = acacia_render2d::engine::sprite_from_atlas(
             atlas.clone(),
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)),
             Vec2::splat(0.5),

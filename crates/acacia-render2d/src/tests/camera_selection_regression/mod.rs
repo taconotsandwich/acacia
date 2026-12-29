@@ -98,7 +98,7 @@ fn loaded_sprite() -> Handle<Sprite> {
     acacia_loader::engine::handle_set_loading(&sprite);
     acacia_loader::engine::handle_set_loaded(
         &sprite,
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             Vec2::splat(0.5),

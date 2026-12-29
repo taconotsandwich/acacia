@@ -10,7 +10,7 @@ use acacia_render::{
     AcaciaRenderer, CameraClearMode, FRAME_TARGET_GRAPH_OUTPUT, FrameTarget, FrameTargetKind, RenderTargetSettings,
     ScreenSize, SortLayers, TextRenderer, engine::RhiRenderGraph,
 };
-use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, Sprite, SpriteRenderer};
+use acacia_render2d::{AcaciaSpritesFeature, Camera2D, PixelsPerUnit, SpriteRenderer};
 use acacia_rhi::TextureFormat;
 use acacia_shader::ShaderVariantCache;
 use acacia_shader_aot::build_shader_library;
@@ -32,7 +32,7 @@ fn spawn_sorted_sprite(
     order: i16,
 ) -> Entity {
     let tex_atlas = atlas(app, gpu, color);
-    let sprite = loaded(Sprite::from_atlas(
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         tex_atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),

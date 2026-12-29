@@ -27,7 +27,7 @@ pub(super) fn solid_sprite(gpu: &GpuDevice, textures: &mut TextureStore, rgba: [
     let atlas = filter_mode::upload_rgba8_atlas(gpu, textures, size, size, &texels, acacia_core::FilterMode::Nearest);
     loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(size as f32)),
             Vec2::splat(0.5),
@@ -201,7 +201,7 @@ fn sprite_mask_alpha_cutoff_filters_semitransparent_texels() {
         );
         let mask_sprite = loaded(
             AssetId::new(),
-            Sprite::from_atlas(
+            crate::engine::sprite_from_atlas(
                 mask_atlas,
                 Rect::from_min_max(Vec2::ZERO, Vec2::new(12.0, 4.0)),
                 Vec2::splat(0.5),
@@ -436,7 +436,7 @@ fn sprite_mask_with_lighting_2d_mrt() {
         &[0u8, 255, 0, 255].repeat(16 * 16),
         acacia_core::FilterMode::Nearest,
     );
-    let mut green_inner = Sprite::from_atlas(
+    let mut green_inner = crate::engine::sprite_from_atlas(
         green_atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         Vec2::splat(0.5),
@@ -673,7 +673,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             &[255u8; 16 * 16 * 4],
             acacia_core::FilterMode::Nearest,
         );
-        let mut poly_mask_inner = Sprite::from_atlas(
+        let mut poly_mask_inner = crate::engine::sprite_from_atlas(
             white_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
@@ -694,7 +694,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             &[0u8, 255, 0, 255].repeat(16),
             acacia_core::FilterMode::Nearest,
         );
-        let mut bordered_green = Sprite::from_atlas(
+        let mut bordered_green = crate::engine::sprite_from_atlas(
             green_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
             Vec2::splat(0.5),
@@ -711,7 +711,7 @@ fn sprite_mask_sliced_tiled_polygon_and_contributor() {
             &[0u8, 0, 255, 255].repeat(16 * 16),
             acacia_core::FilterMode::Nearest,
         );
-        let mut poly_blue_inner = Sprite::from_atlas(
+        let mut poly_blue_inner = crate::engine::sprite_from_atlas(
             blue_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),

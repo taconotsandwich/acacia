@@ -940,7 +940,7 @@ fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, extend: impl FnO
     let sprites: Vec<Handle<Sprite>> = atlas_handles
         .into_iter()
         .map(|atlas| {
-            loaded(Sprite::from_atlas(
+            loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas,
                 Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
                 Vec2::splat(0.5),

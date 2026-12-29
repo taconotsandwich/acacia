@@ -46,7 +46,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 }
 
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
-    let sprite = Sprite::from_atlas(
+    let sprite = crate::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
@@ -543,7 +543,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
 
     let mut world = world_with_camera((400, 400));
     let atlas = loaded_atlas(); // Linear atlas
-    let mut inner = Sprite::from_atlas(
+    let mut inner = crate::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),

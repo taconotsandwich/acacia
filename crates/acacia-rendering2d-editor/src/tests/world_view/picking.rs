@@ -68,7 +68,7 @@ fn sliced_and_tiled_sprites_pick_and_frame_drawn_outer_bounds() {
             .with_draw_mode(SpriteDrawMode::Tiled)
             .with_size(Vec2::new(20.0, 3.0))
             .expect("valid tiled size")
-            .with_pivot(PivotMode::Override(Vec2::ZERO)),
+            .with_pivot_mode(PivotMode::Override(Vec2::ZERO)),
     );
     world.insert::<WorldTransform2D>(
         tiled,

@@ -380,7 +380,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         let (mut app, output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
         spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
         let atlas = make_atlas_from_rgba(&mut app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
-        let sp = Sprite::from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
+        let sp =
+            acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
         let sp_handle = loaded(sp);
         let e = app.world.spawn();
         app.world.add_component(e, SpriteRenderer::new(sp_handle));
@@ -396,7 +397,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
     let (mut skel_app, skel_output) = skeleton_2d_app(&gpu, &[], TextureFormat::Rgba8UnormSrgb);
     spawn_camera_2d(&mut skel_app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
     let atlas = make_atlas_from_rgba(&mut skel_app, &gpu, &quad_rgba, SpriteAlphaEncoding::Premultiplied);
-    let sp = Sprite::from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
+    let sp =
+        acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(32.0, 32.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
     let sp_id = AssetId::from_uuid(Uuid::from_u128(0x5501));
     let skel_handle = single_region_skeleton(
         sp_id,
@@ -469,7 +471,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         spawn_camera_2d(&mut app, [0.0, 0.0, 0.0, 1.0], Vec2::ZERO);
         let solid = [240u8, 80, 40, 255].repeat((SIZE * SIZE) as usize);
         let atl = make_atlas_from_rgba(&mut app, &gpu, &solid, SpriteAlphaEncoding::Premultiplied);
-        let sp = Sprite::from_atlas(atl, Rect::new(0.0, 0.0, 20.0, 20.0), Vec2::splat(0.5), 1.0);
+        let sp =
+            acacia_render2d::engine::sprite_from_atlas(atl, Rect::new(0.0, 0.0, 20.0, 20.0), Vec2::splat(0.5), 1.0);
         let sp_id = AssetId::from_uuid(Uuid::from_u128(0x5502));
         // Region spans [-10, 10] x [-10, 10]; clip mask keeps only right half [0, 10] x [-10, 10].
         let clipped_skel = single_region_skeleton(
@@ -507,7 +510,7 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
         // Background sprite on the right half at (12, 0) with sRGB [100, 80, 60, 255].
         let bg_rgba = [100u8, 80, 60, 255].repeat((SIZE * SIZE) as usize);
         let bg_atl = make_atlas_from_rgba(&mut app, &gpu, &bg_rgba, SpriteAlphaEncoding::Premultiplied);
-        let bg_sp = loaded(Sprite::from_atlas(
+        let bg_sp = loaded(acacia_render2d::engine::sprite_from_atlas(
             bg_atl,
             Rect::new(0.0, 0.0, 20.0, 20.0),
             Vec2::splat(0.5),
@@ -531,7 +534,12 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             &tex_src.repeat((SIZE * SIZE) as usize),
             SpriteAlphaEncoding::Premultiplied,
         );
-        let tint_sp = Sprite::from_atlas(tint_atl, Rect::new(0.0, 0.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
+        let tint_sp = acacia_render2d::engine::sprite_from_atlas(
+            tint_atl,
+            Rect::new(0.0, 0.0, 16.0, 16.0),
+            Vec2::splat(0.5),
+            1.0,
+        );
         let tint_id = AssetId::from_uuid(Uuid::from_u128(0x5503));
         let light_c = Color::new(0.5, 0.5, 1.0, 1.0);
         let dark_c = Color::new(0.4, 0.2, 0.0, 1.0);
@@ -564,7 +572,8 @@ fn skeleton_region_matches_sprite_pixels_and_supports_override_clipping_tints_an
             &add_src.repeat((SIZE * SIZE) as usize),
             SpriteAlphaEncoding::Premultiplied,
         );
-        let add_sp = Sprite::from_atlas(add_atl, Rect::new(0.0, 0.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
+        let add_sp =
+            acacia_render2d::engine::sprite_from_atlas(add_atl, Rect::new(0.0, 0.0, 16.0, 16.0), Vec2::splat(0.5), 1.0);
         let add_id = AssetId::from_uuid(Uuid::from_u128(0x5504));
         let add_skel = single_region_skeleton(
             add_id,
@@ -692,7 +701,8 @@ fn lit_skeleton_renders_cleanly_between_sprites_before_and_after_it() {
 
     let grey_rgba = [128u8, 128, 128, 255].repeat((SIZE * SIZE) as usize);
     let grey_atl = make_atlas_from_rgba(&mut app, &gpu, &grey_rgba, SpriteAlphaEncoding::Premultiplied);
-    let grey_sp = Sprite::from_atlas(grey_atl, Rect::new(0.0, 0.0, 12.0, 12.0), Vec2::splat(0.5), 1.0);
+    let grey_sp =
+        acacia_render2d::engine::sprite_from_atlas(grey_atl, Rect::new(0.0, 0.0, 12.0, 12.0), Vec2::splat(0.5), 1.0);
     let grey_handle = loaded(grey_sp.clone());
 
     // Sprite BEFORE skeleton (SortOrder(-5)) at world (-18, 0) -> screen (14, 32).
@@ -926,7 +936,8 @@ fn skeleton_gpu_buffers_and_texture_scans_reuse_steady_state_and_cull_offscreen(
         },
     ));
     let sprite_id = AssetId::from_uuid(Uuid::from_u128(0x8800));
-    let sprite = Sprite::from_atlas(atlas, Rect::new(0.0, 0.0, 32.0, 32.0), Vec2::splat(0.5), 1.0);
+    let sprite =
+        acacia_render2d::engine::sprite_from_atlas(atlas, Rect::new(0.0, 0.0, 32.0, 32.0), Vec2::splat(0.5), 1.0);
     let (skel_handle, skin_handle) = build_30_attachment_skeleton_and_skin(sprite_id, &sprite);
     let skel_arc = skel_handle.get().unwrap();
     let skin_arc = skin_handle.get().unwrap();

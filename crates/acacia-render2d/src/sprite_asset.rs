@@ -15,7 +15,7 @@
 use acacia_core::Rect;
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
+use acacia_core::{Asset, AssetId, AssetRef, FilterMode, Resource, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
@@ -83,29 +83,6 @@ pub struct Sprite {
 }
 
 impl Sprite {
-    /// Minimal sprite from an atlas handle + rect + pivot + ppu. Other fields
-    /// default to importer-baseline values (no trim, no border, no mesh, no
-    /// physics, no normal map; sRGB; premultiplied; nearest+clamp). Intended
-    /// for tests and code that builds sprites directly without the importer.
-    pub fn from_atlas(atlas: Handle<TextureAtlas>, rect: Rect, pivot: Vec2, pixels_per_unit: f32) -> Self {
-        Self {
-            atlas,
-            rect,
-            trim_rect: None,
-            pivot,
-            pixels_per_unit,
-            border: None,
-            mesh: None,
-            physics_shape: None,
-            #[cfg(feature = "render")]
-            normal_map: None,
-            color_space: TextureColorSpace::Srgb,
-            premultiplied: true,
-            filter: FilterMode::Nearest,
-            wrap: TextureWrapMode::Clamp,
-        }
-    }
-
     pub fn atlas(&self) -> &Handle<TextureAtlas> {
         &self.atlas
     }
@@ -128,10 +105,6 @@ impl Sprite {
 
     pub const fn border(&self) -> Option<Vec4> {
         self.border
-    }
-
-    pub fn physics_shape(&self) -> Option<&[Vec<Vec2>]> {
-        self.physics_shape.as_deref()
     }
 
     pub const fn premultiplied(&self) -> bool {
@@ -233,6 +206,29 @@ impl TextureAtlas {
 
     pub fn sprite_count(&self) -> usize {
         self.sprites.len()
+    }
+
+    /// The packed atlas image asset, or `None` when the atlas has no image
+    /// asset reference.
+    #[cfg(feature = "render")]
+    pub fn texture(&self) -> Option<AssetRef<Texture>> {
+        self.texture.as_ref().map(|handle| AssetRef::new(handle.id()))
+    }
+
+    /// The names of every sprite in this atlas, in packed index order.
+    pub fn sprite_names(&self) -> Vec<&str> {
+        self.sprites.iter().map(|entry| entry.name.as_str()).collect()
+    }
+
+    /// The sprite reference at packed `index`, or `None` when out of range.
+    pub fn get_by_index(&self, index: usize) -> Option<AssetRef<Sprite>> {
+        self.sprites.get(index).map(|entry| AssetRef::new(entry.sprite_id))
+    }
+
+    /// The sprite reference named `name`, or `None` when not present.
+    pub fn get_by_name(&self, name: &str) -> Option<AssetRef<Sprite>> {
+        let index = *self.sprites_by_name.get(name)? as usize;
+        self.sprites.get(index).map(|entry| AssetRef::new(entry.sprite_id))
     }
 }
 

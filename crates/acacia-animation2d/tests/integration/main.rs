@@ -42,7 +42,7 @@ fn loaded_atlas() -> Handle<TextureAtlas> {
 }
 
 fn loaded_sprite(atlas: Handle<TextureAtlas>) -> Handle<Sprite> {
-    let sprite = Sprite::from_atlas(
+    let sprite = acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),

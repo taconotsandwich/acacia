@@ -13,7 +13,7 @@ use acacia_render::{
     ScreenSize,
 };
 use acacia_render2d::{
-    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, Sprite, SpritePlugin, SpriteRenderer,
+    Camera2D, InterleavedCamera2DPlugin, PixelsPerUnit, RenderPlugin2D, SpritePlugin, SpriteRenderer,
 };
 use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshFilter, MeshRenderer, ProjectionType};
 use acacia_rhi::TextureUsages;
@@ -171,7 +171,7 @@ pub(super) fn composed_mixed_app(
 /// Spawn one white 64x64 sprite covering world [-32, 32] on both axes.
 fn spawn_white_sprite(app: &mut App, gpu: &GpuDevice) -> Entity {
     let atlas = white_atlas(app, gpu);
-    let sprite = loaded(Sprite::from_atlas(
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),

@@ -61,7 +61,7 @@ fn clicking_an_open_terrain2d_edge_selects_it() {
     let mut r = ViewportRenderer::new_without_gpu(256, 256);
     // A 100 x 50 texel edge sprite at 100 texels per unit draws a band
     // 0.5 units tall, centred on the line.
-    let edge = Sprite::from_atlas(
+    let edge = acacia_render2d::engine::sprite_from_atlas(
         loaded_atlas_2d(),
         Rect::from_min_max(Vec2::ZERO, Vec2::new(100.0, 50.0)),
         Vec2::splat(0.5),

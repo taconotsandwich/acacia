@@ -62,7 +62,7 @@ fn make_sprite(atlas_id: AssetId, tex: Option<GpuTextureId>, alpha: SpriteAlphaE
     );
     loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
             Vec2::splat(0.5),
@@ -392,7 +392,7 @@ fn normal_bindings_generation_change_marks_normal_mapped_slot_dirty() {
             ..Default::default()
         },
     );
-    let mut inner = Sprite::from_atlas(
+    let mut inner = crate::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(32.0)),
         Vec2::splat(0.5),
@@ -671,7 +671,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
     );
     let sprite_a = loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_a.clone(),
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
@@ -680,7 +680,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
     );
     let sprite_b = loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_b,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
@@ -711,7 +711,7 @@ fn reloaded_sprite_and_atlas_asset_events_rebuild_only_referencing_slots_at_rest
     // Reload sprite_a with a new region while both entities stay at rest (no component write).
     acacia_loader::engine::handle_reload_with(
         &sprite_a,
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_a.clone(),
             Rect::from_min_max(Vec2::splat(16.0), Vec2::splat(48.0)),
             Vec2::splat(0.5),
@@ -786,7 +786,7 @@ fn per_renderer_filter_override_survives_atlas_metadata_refresh() {
     );
     let sprite = loaded(
         AssetId::new(),
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
@@ -854,7 +854,7 @@ fn sliced_zero_size_and_polygon_mode_manage_slots_and_polygon_records() {
             ..Default::default()
         },
     );
-    let mut inner = Sprite::from_atlas(
+    let mut inner = crate::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
         Vec2::splat(0.5),

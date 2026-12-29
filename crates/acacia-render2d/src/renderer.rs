@@ -154,7 +154,7 @@ pub enum PivotMode {
 /// **Pivot storage**: when `flags.use_asset_pivot()` is true, the `pivot`
 /// field is ignored and the renderer uses `sprite.get().unwrap().pivot`.
 /// When false, `pivot` is used as a normalized override over the sprite's
-/// rect. Use [`SpriteRenderer::with_pivot`] to set this safely.
+/// rect. Use [`SpriteRenderer::with_pivot_mode`] to set this safely.
 ///
 /// **Tint colour space**: `color` is interpreted as sRGB. The shader decodes
 /// sRGB → linear, multiplies, blends; the project's swapchain is sRGB so the
@@ -297,11 +297,7 @@ impl SpriteRenderer {
         self
     }
 
-    pub const fn pivot(&self) -> Vec2 {
-        self.pivot
-    }
-
-    pub fn set_pivot(&mut self, mode: PivotMode) {
+    pub fn set_pivot_mode(&mut self, mode: PivotMode) {
         match mode {
             PivotMode::Asset => {
                 self.flags.set(FLAG_USE_ASSET_PIVOT, true);
@@ -313,8 +309,8 @@ impl SpriteRenderer {
         }
     }
 
-    pub fn with_pivot(mut self, mode: PivotMode) -> Self {
-        self.set_pivot(mode);
+    pub fn with_pivot_mode(mut self, mode: PivotMode) -> Self {
+        self.set_pivot_mode(mode);
         self
     }
 

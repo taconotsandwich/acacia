@@ -6683,6 +6683,78 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Width in pixels of a loaded TextureAtlas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_width")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_texture_atlas_width_native(ulong handle);
+
+    internal static int acacia_texture_atlas_width(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_width_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_width_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_width", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Height in pixels of a loaded TextureAtlas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_height")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_texture_atlas_height_native(ulong handle);
+
+    internal static int acacia_texture_atlas_height(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_height_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_height_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_height", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the FilterMode baked into a loaded TextureAtlas.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_texture_atlas_filter_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_texture_atlas_filter_mode_native(ulong handle, IntPtr out_filter);
+
+    internal static StatusCode acacia_texture_atlas_filter_mode(ulong handle, IntPtr out_filter)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_texture_atlas_filter_mode_native(handle, out_filter);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_texture_atlas_filter_mode_native(handle, out_filter);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_texture_atlas_filter_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Copy the parent atlas id of a loaded Sprite as a 16-byte UUID.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_atlas_id")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -6726,6 +6798,174 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_pixels_per_unit", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the atlas pixel rect of a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_rect_native(ulong handle, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_sprite_rect(ulong handle, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_rect_native(handle, out_x, out_y, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_rect_native(handle, out_x, out_y, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_rect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the optional trimmed inner pixel rect of a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_trim_rect")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_trim_rect_native(ulong handle, IntPtr out_has, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_sprite_trim_rect(ulong handle, IntPtr out_has, IntPtr out_x, IntPtr out_y, IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_trim_rect_native(handle, out_has, out_x, out_y, out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_trim_rect_native(handle, out_has, out_x, out_y, out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_trim_rect", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the normalized pivot baked into a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_pivot")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_pivot_native(ulong handle, IntPtr out_pivot);
+
+    internal static StatusCode acacia_sprite_pivot(ulong handle, IntPtr out_pivot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_pivot_native(handle, out_pivot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_pivot_native(handle, out_pivot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_pivot", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the optional 9-slice pixel border (left, bottom, right, top) of a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_border")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_border_native(ulong handle, IntPtr out_has, IntPtr out_left, IntPtr out_bottom, IntPtr out_right, IntPtr out_top);
+
+    internal static StatusCode acacia_sprite_border(ulong handle, IntPtr out_has, IntPtr out_left, IntPtr out_bottom, IntPtr out_right, IntPtr out_top)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_border_native(handle, out_has, out_left, out_bottom, out_right, out_top);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_border_native(handle, out_has, out_left, out_bottom, out_right, out_top);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_border", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read whether a loaded Sprite uses premultiplied alpha.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_premultiplied")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_premultiplied_native(ulong handle, IntPtr out_premultiplied);
+
+    internal static StatusCode acacia_sprite_premultiplied(ulong handle, IntPtr out_premultiplied)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_premultiplied_native(handle, out_premultiplied);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_premultiplied_native(handle, out_premultiplied);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_premultiplied", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the FilterMode baked into a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_filter")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_filter_native(ulong handle, IntPtr out_filter);
+
+    internal static StatusCode acacia_sprite_filter(ulong handle, IntPtr out_filter)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_filter_native(handle, out_filter);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_filter_native(handle, out_filter);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_filter", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the TextureWrapMode baked into a loaded Sprite.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_wrap")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_wrap_native(ulong handle, IntPtr out_wrap);
+
+    internal static StatusCode acacia_sprite_wrap(ulong handle, IntPtr out_wrap)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_wrap_native(handle, out_wrap);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_wrap_native(handle, out_wrap);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_sprite_wrap", __ffiStart);
         }
     }
 
@@ -47122,6 +47362,54 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_material", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Set the sprite pivot mode (0 = Asset, 1 = Override with finite Vec2).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_set_pivot_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_set_pivot_mode_native(Entity entity, byte is_override, IntPtr pivot);
+
+    internal static StatusCode acacia_sprite_renderer_set_pivot_mode(Entity entity, byte is_override, IntPtr pivot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_set_pivot_mode_native(entity, is_override, pivot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_set_pivot_mode_native(entity, is_override, pivot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_set_pivot_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the sprite pivot mode (0 = Asset, 1 = Override with Vec2).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_get_pivot_mode")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_sprite_renderer_get_pivot_mode_native(Entity entity, IntPtr out_is_override, IntPtr out_pivot);
+
+    internal static StatusCode acacia_sprite_renderer_get_pivot_mode(Entity entity, IntPtr out_is_override, IntPtr out_pivot)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_sprite_renderer_get_pivot_mode_native(entity, out_is_override, out_pivot);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_sprite_renderer_get_pivot_mode_native(entity, out_is_override, out_pivot);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_pivot_mode", __ffiStart);
         }
     }
 

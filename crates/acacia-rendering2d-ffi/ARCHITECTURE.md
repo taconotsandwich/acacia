@@ -13,17 +13,19 @@ Package: `acacia-rendering2d`. Zone: runtime.
   `acacia_pixels_per_unit_get` over `PixelsPerUnit`, and screen-to-world,
   world-to-screen and fit-zoom conversions.
 - Exports `SpriteRenderer` getters and setters for its
-  sprite, custom material, colour, fill, flips, visibility, sort layer,
-  sort order, draw mode, target size, filter mode override, and mask
-  interaction, plus thread-local `SpriteRendererError` ordinal reporting.
+  sprite, custom material, colour, fill, flips, visibility, pivot mode,
+  sort layer, sort order, draw mode, target size, filter mode override, and
+  mask interaction, plus thread-local `SpriteRendererError` ordinal
+  reporting.
 - Exports `ParallaxLayer` scalar `FfiParallaxLayer` reads and
   writes, clock domain reads and writes, and thread-local
   `ParallaxLayerError` ordinal reporting.
 - Exports `SortingGroup` sort layer/order reads and writes, and
   `SpriteMask` sprite handle, alpha cutoff, custom range flag, front/back
   sort bounds, and thread-local `SpriteMaskError` ordinal reporting.
-- Exports atlas queries (sprite count, names, ids, image) and a loaded
-  sprite's atlas id and pixels per unit.
+- Exports atlas queries (width, height, filter mode, sprite count, names,
+  ids, image) and a loaded sprite's atlas id, rect, trim rect, pivot,
+  pixels per unit, border, premultiplied flag, filter and wrap modes.
 - Registers the deferred camera write and the component probe (kinds
   32, 34, 87, 88, 89). A replaced 2D renderer's sort settings apply
   through the Camera2D settings hook `acacia-render2d` registers.

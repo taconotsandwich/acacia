@@ -45,7 +45,7 @@ fn make_loaded_sprite(atlas_id: AssetId) -> (Handle<TextureAtlas>, Handle<Sprite
     );
     let sprite = Handle::from_loaded(
         AssetId::new(),
-        Arc::new(Sprite::from_atlas(
+        Arc::new(crate::engine::sprite_from_atlas(
             atlas.clone(),
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),

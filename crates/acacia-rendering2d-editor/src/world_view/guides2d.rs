@@ -96,12 +96,10 @@ impl Guides2dExtension {
             .clone();
         let transform = *context.world.get_component::<WorldTransform2D>(entity)?;
         let sprite = resolve_pick_sprite(context.world, entity, &renderer)?;
-        let mut pivot =
-            if acacia_render2d::engine::sprite_renderer_flags(&renderer).get(acacia_render2d::FLAG_USE_ASSET_PIVOT) {
-                sprite.pivot()
-            } else {
-                renderer.pivot()
-            };
+        let mut pivot = match renderer.pivot_mode() {
+            acacia_render2d::PivotMode::Asset => sprite.pivot(),
+            acacia_render2d::PivotMode::Override(pivot) => pivot,
+        };
         let mut size = acacia_render2d::engine::effective_sprite_size_world(&renderer, &sprite);
         if let Some(drag) = self.drag.as_ref().filter(|drag| drag.entity == entity) {
             match drag.handle {

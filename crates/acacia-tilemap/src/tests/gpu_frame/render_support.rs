@@ -336,7 +336,7 @@ fn render_ysort_scene(gpu: &GpuDevice, projection: TilemapProjection, origin: Ve
             TileDef2D::from_rect(Rect::from_min_max(Vec2::new(16.0, 0.0), Vec2::new(32.0, 16.0))),
         ],
     ));
-    let sprite_asset = loaded_handle(Sprite::from_atlas(
+    let sprite_asset = loaded_handle(acacia_render2d::engine::sprite_from_atlas(
         tile_atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::new(8.0, 24.0)),
         Vec2::splat(0.5),

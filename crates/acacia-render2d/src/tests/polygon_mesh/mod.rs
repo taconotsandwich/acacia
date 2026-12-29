@@ -8,7 +8,7 @@ use crate::sprite_asset::{Sprite, SpriteMesh, TextureAtlas};
 use super::*;
 
 fn base_sprite_with_mesh(mesh: Option<SpriteMesh>) -> Sprite {
-    let mut s = Sprite::from_atlas(
+    let mut s = crate::engine::sprite_from_atlas(
         Handle::<TextureAtlas>::new(AssetId::new()),
         Rect::from_min_max(Vec2::new(10.0, 20.0), Vec2::new(20.0, 40.0)),
         Vec2::splat(0.5),

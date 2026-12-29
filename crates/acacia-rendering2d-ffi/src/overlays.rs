@@ -1,6 +1,8 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::{AssetId, Color, Entity};
-use acacia_render2d::{ParallaxLayer, SortingGroup, SpriteDrawMode, SpriteFilterMode, SpriteMaskInteraction};
+use acacia_render2d::{
+    ParallaxLayer, PivotMode, SortingGroup, SpriteDrawMode, SpriteFilterMode, SpriteMaskInteraction,
+};
 use acacia_scripting_core::script_commands::{overlay_get_value, overlay_record_value, overlay_update_value};
 use glam::Vec2;
 
@@ -46,6 +48,7 @@ pub struct PendingSpriteRenderer {
     pub filter_mode: Option<SpriteFilterMode>,
     pub mask_interaction: Option<SpriteMaskInteraction>,
     pub material: Option<Option<AssetId>>,
+    pub pivot_mode: Option<PivotMode>,
 }
 
 pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
@@ -131,6 +134,12 @@ pub fn overlay_record_sprite_renderer_mask_interaction(entity: Entity, value: Sp
 pub fn overlay_record_sprite_renderer_material(entity: Entity, value: Option<AssetId>) {
     overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
         pending.material = Some(value);
+    });
+}
+
+pub fn overlay_record_sprite_renderer_pivot_mode(entity: Entity, value: PivotMode) {
+    overlay_update_value::<PendingSpriteRenderer>(entity, "acacia.sprite_renderer", |pending| {
+        pending.pivot_mode = Some(value);
     });
 }
 

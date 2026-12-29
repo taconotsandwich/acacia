@@ -41,7 +41,7 @@ fn sprites(atlas: &Handle<TextureAtlas>) -> Vec<Handle<Sprite>> {
     (0..CLIP_FRAMES)
         .map(|frame| {
             let min = Vec2::new(frame as f32 * 32.0, 0.0);
-            loaded(Sprite::from_atlas(
+            loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas.clone(),
                 Rect::from_min_max(min, min + Vec2::splat(32.0)),
                 Vec2::splat(0.5),

@@ -356,7 +356,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
     use acacia_shader_test_support::loaded;
 
     use super::render2d_frame::{RENDER2D_REGISTRIES, render2d_app, white_atlas};
-    use acacia_render2d::{ParallaxLayer, Sprite, SpriteRenderer};
+    use acacia_render2d::{ParallaxLayer, SpriteRenderer};
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -376,7 +376,7 @@ fn each_camera2d_sees_its_own_parallax_offset() {
             );
         }
         let atlas = white_atlas(&mut app, &gpu);
-        let sprite = loaded(Sprite::from_atlas(
+        let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
             Vec2::splat(0.5),
@@ -406,7 +406,7 @@ fn a_camera2d_recomputes_parallax_when_it_moves_in_a_render_only_frame() {
     app.world.add_component(camera, view);
     app.world.add_component(camera, WorldTransform2D::default());
     let atlas = super::render2d_frame::white_atlas(&mut app, &gpu);
-    let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
+    let sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
         Vec2::splat(0.5),
@@ -444,7 +444,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
     for mode in ["absent", "disabled", "missing renderer"] {
         let (mut app, output) = camera_app(&gpu);
         let atlas = super::render2d_frame::atlas(&mut app, &gpu, [255; 4]);
-        let sprite = acacia_shader_test_support::loaded(acacia_render2d::Sprite::from_atlas(
+        let sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
             acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),

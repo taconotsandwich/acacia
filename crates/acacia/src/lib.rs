@@ -190,7 +190,7 @@ pub mod post {
 #[cfg(feature = "acacia-rendering")]
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
-    pub use acacia_core::script::{TextureKind, TextureRef, TextureWrapMode};
+    pub use acacia_core::script::{FilterMode, TextureKind, TextureRef, TextureWrapMode};
     pub use acacia_gpu::script::{TextureFilterMode, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
@@ -218,7 +218,7 @@ pub use acacia_render2d::script as rendering2d;
 /// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
 pub mod rendering3d {
-    pub use acacia_core::script::{FilterMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
+    pub use acacia_core::script::{SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;

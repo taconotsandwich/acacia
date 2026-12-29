@@ -239,7 +239,7 @@ fn fixture(params: CaseParams, gpu: &GpuDevice) -> Fixture {
     let sprites: Vec<Handle<Sprite>> = atlases
         .iter()
         .map(|atlas| {
-            loaded(Sprite::from_atlas(
+            loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas.clone(),
                 Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_SIZE)),
                 Vec2::splat(0.5),

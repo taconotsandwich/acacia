@@ -8,7 +8,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::{AmbientLight, DirectionalLight2D, LightPlugin2D, PointLight2D};
 use acacia_render::{AcaciaRenderer, CameraClearMode, Graphics};
-use acacia_render2d::{Sprite, SpriteRenderer};
+use acacia_render2d::SpriteRenderer;
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;
@@ -53,7 +53,7 @@ fn spawn_full_camera(app: &mut App) {
 fn lit_app_without_camera(gpu: &GpuDevice, format: TextureFormat) -> (App, GpuTextureId) {
     let (mut app, output) = lit_scene(gpu, format);
     let atlas = atlas(&mut app, gpu, [GREY, GREY, GREY, 255]);
-    let sprite = loaded(Sprite::from_atlas(
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
@@ -326,7 +326,7 @@ fn each_camera2d_lights_its_own_view_with_the_lights_it_sees() {
     for priorities in [[0, 1], [1, 0]] {
         let (mut app, output) = lit_scene(&gpu, TextureFormat::Rgba8UnormSrgb);
         let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-        let sprite = loaded(Sprite::from_atlas(
+        let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
             Vec2::splat(0.5),
@@ -475,7 +475,7 @@ fn a_lit_camera2d_clears_in_the_format_of_the_ldr_it_lights() {
                 Vec2::ZERO,
             );
             let image = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-            let sprite = loaded(Sprite::from_atlas(
+            let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
                 image,
                 Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
                 Vec2::splat(0.5),
@@ -696,7 +696,7 @@ fn render_smooth_scene_image(
     match item {
         SmoothSceneItem::UnlitSprite | SmoothSceneItem::LitSprite => {
             let white = atlas(&mut app, gpu, [255, 255, 255, 255]);
-            let sprite = loaded(Sprite::from_atlas(
+            let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
                 white,
                 Rect::from_min_max(Vec2::ZERO, Vec2::new(bar_w as f32, 2.0)),
                 Vec2::ZERO,

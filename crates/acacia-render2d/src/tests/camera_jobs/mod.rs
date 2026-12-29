@@ -447,7 +447,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
     use crate::parallax::ParallaxOffset;
     use crate::renderer::SpriteRenderer;
     use crate::sort::{IsometricSort, YSort};
-    use crate::sprite_asset::{Sprite, SpriteAlphaEncoding, TextureAtlas};
+    use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
 
     let mut world = world();
     world.register_component::<SpriteRenderer>("SpriteRenderer");
@@ -474,7 +474,7 @@ fn prepare_render2d_output_adds_live_sprites_to_frame_total() {
     acacia_loader::engine::handle_set_loading(&sprite_handle);
     acacia_loader::engine::handle_set_loaded(
         &sprite_handle,
-        Sprite::from_atlas(
+        crate::engine::sprite_from_atlas(
             atlas_handle,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),

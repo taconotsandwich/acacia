@@ -17,7 +17,7 @@ fn descriptor_round_trips() {
         .with_flip(true, false)
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(-3))
-        .with_pivot(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)))
+        .with_pivot_mode(crate::renderer::PivotMode::Override(Vec2::new(0.1, 0.9)))
         .with_draw_mode(SpriteDrawMode::Tiled)
         .with_size(Vec2::new(3.5, 2.25))
         .expect("valid size")

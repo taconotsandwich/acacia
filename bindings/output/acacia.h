@@ -3626,8 +3626,18 @@ int32_t acacia_texture_atlas_sprite_name_at(uint64_t handle, int32_t index, uint
 acacia_status_code acacia_texture_atlas_sprite_id_at(uint64_t handle, int32_t index, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_texture_atlas_sprite_id_for_name(uint64_t handle, const uint8_t* name_ptr, int32_t name_len, uint8_t* out_asset_id_ptr);
 acacia_status_code acacia_texture_atlas_image_id(uint64_t handle, uint8_t* out_asset_id_ptr);
+int32_t acacia_texture_atlas_width(uint64_t handle);
+int32_t acacia_texture_atlas_height(uint64_t handle);
+acacia_status_code acacia_texture_atlas_filter_mode(uint64_t handle, uint8_t* out_filter);
 acacia_status_code acacia_sprite_atlas_id(uint64_t handle, uint8_t* out_asset_id_ptr);
 float acacia_sprite_pixels_per_unit(uint64_t handle);
+acacia_status_code acacia_sprite_rect(uint64_t handle, float* out_x, float* out_y, float* out_width, float* out_height);
+acacia_status_code acacia_sprite_trim_rect(uint64_t handle, uint8_t* out_has, float* out_x, float* out_y, float* out_width, float* out_height);
+acacia_status_code acacia_sprite_pivot(uint64_t handle, acacia_vec2* out_pivot);
+acacia_status_code acacia_sprite_border(uint64_t handle, uint8_t* out_has, float* out_left, float* out_bottom, float* out_right, float* out_top);
+acacia_status_code acacia_sprite_premultiplied(uint64_t handle, uint8_t* out_premultiplied);
+acacia_status_code acacia_sprite_filter(uint64_t handle, uint8_t* out_filter);
+acacia_status_code acacia_sprite_wrap(uint64_t handle, uint8_t* out_wrap);
 acacia_status_code acacia_asset_handle_release(uint64_t handle);
 acacia_status_code acacia_asset_handle_add_ref(uint64_t handle);
 int32_t acacia_asset_group_is_complete(uint64_t handle);
@@ -5357,6 +5367,8 @@ acacia_status_code acacia_sprite_renderer_set_mask_interaction(acacia_entity ent
 acacia_status_code acacia_sprite_renderer_get_mask_interaction(acacia_entity entity, uint8_t* out_interaction);
 acacia_status_code acacia_sprite_renderer_set_material(acacia_entity entity, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_sprite_renderer_get_material(acacia_entity entity, uint8_t* out_asset_id_ptr);
+acacia_status_code acacia_sprite_renderer_set_pivot_mode(acacia_entity entity, uint8_t is_override, const acacia_vec2* pivot);
+acacia_status_code acacia_sprite_renderer_get_pivot_mode(acacia_entity entity, uint8_t* out_is_override, acacia_vec2* out_pivot);
 uint8_t acacia_sprite_renderer_last_error(void);
 acacia_status_code acacia_terrain3d_try_sample_height(acacia_entity entity, float world_x, float world_z, float* out_height);
 int32_t acacia_terrain3d_is_hole(acacia_entity entity, float world_x, float world_z);
