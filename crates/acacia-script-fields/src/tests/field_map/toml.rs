@@ -306,6 +306,47 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
 }
 
 #[test]
+fn only_live_values_may_be_infinite_and_none_may_leave_its_range() {
+    use acacia_binary::Value;
+
+    let fields: Vec<_> = [("Single", 0, 0), ("Double", 3, 8), ("Pair", 8, 16)]
+        .into_iter()
+        .map(|(name, type_tag, ecs_offset)| FieldEntry {
+            former_names: Vec::new(),
+            replication: Default::default(),
+            type_tag,
+            ecs_offset,
+            name: name.to_owned(),
+        })
+        .collect();
+    let infinite = f64::INFINITY;
+    for (name, value) in [
+        ("Single", Value::Float(infinite)),
+        ("Double", Value::Float(infinite)),
+        ("Pair", Value::Array(vec![Value::Float(1.0), Value::Float(infinite)])),
+    ] {
+        let table = acacia_binary::Table::from([(name.to_owned(), value.clone())]);
+        let mut blob = vec![0; 24];
+
+        try_apply_value_table_to_blob(&table, &fields, &mut blob).expect_err("no scene holds an infinite value");
+        try_apply_live_value_table_to_blob(&table, &fields, &mut blob).expect("a running script held it");
+
+        assert_eq!(blob_to_value_table(&blob, &fields)[name], value);
+    }
+
+    for (name, value) in [
+        ("Single", Value::Float(1e300)),
+        ("Pair", Value::Array(vec![Value::Float(1.0), Value::Float(1e300)])),
+        ("Double", Value::String("fast".to_owned())),
+    ] {
+        let table = acacia_binary::Table::from([(name.to_owned(), value)]);
+        for apply in [try_apply_value_table_to_blob, try_apply_live_value_table_to_blob] {
+            apply(&table, &fields, &mut [0; 24]).expect_err("the field cannot hold the value");
+        }
+    }
+}
+
+#[test]
 fn u64_values_above_i64_max_round_trip_as_toml_strings() {
     let fields = vec![FieldEntry {
         former_names: Vec::new(),

@@ -6,10 +6,16 @@ use std::cell::{Cell, RefCell};
 
 use acacia_editor_play::{PlayModeBackend, PlaySessionStart};
 use acacia_runtime::ManagedPlayScriptReloadReport;
-use acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint;
-use acacia_script_fields::field_map::{DYNAMIC_TAG_I32, FieldBlobEntry, FieldEntry, FieldMapResource};
+use acacia_script_fields::field_map::reflection::{
+    seal_field_map_metadata_layout_fingerprints, seal_script_layout_fingerprint,
+};
+use acacia_script_fields::field_map::{
+    DYNAMIC_TAG_I32, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata, FieldMapResource,
+    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
+    ReferenceTypeEntry, SerializedTypeOwnerKind,
+};
 use acacia_script_fields::reference_table::GCHandle;
-use acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields};
+use acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields, ScriptReferenceTable};
 use acacia_scripting_core::dispatch::ManagedPlayDispatcher;
 use acacia_scripting_core::{
     CallbackMask, FfiEntity, ManagedScriptEntry, ScriptDispatcher, ScriptReloadMode, ScriptSlot, ScriptTypeId,
@@ -179,8 +185,8 @@ fn refuse(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, Stri
     Err("a service does not stop".to_owned())
 }
 
-/// Fails as the managed runtime does once it detached the scripts: each has a
-/// placeholder that keeps its fields, and a record to attach it again.
+/// Fails as the managed runtime does once it detached the scripts: each waits
+/// with its fields by name.
 fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
     let live = ScriptTypeId::from_raw_unchecked(LIVE_ID);
     let entity = app
@@ -190,9 +196,10 @@ fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptR
         .map(|(entity, ..)| entity)
         .next()
         .expect("the game has a script");
-    app.world.resource_mut::<ManagedScriptStore>().neutralize(entity, live);
+    app.world.resource_mut::<ManagedScriptStore>().remove(entity, live);
+    acacia_scripting_core::managed_component::remove(&mut app.world, entity, live);
     let mut pending = PendingScriptFields::default();
-    pending.insert_existing_native(LIVE.to_owned());
+    pending.insert_live_fields_with_enabled(LIVE.to_owned(), speed_fields(7), true);
     app.world.add_component(entity, pending);
     Err("the new assembly does not load".to_owned())
 }
@@ -233,14 +240,17 @@ fn records(world: &World, entity: Entity) -> Vec<Record> {
     records
 }
 
-fn author(world: &mut World, entity: Entity, script: &str, speed: i64) {
+fn speed_fields(speed: i64) -> Vec<u8> {
     let fields = acacia_binary::Table::from_iter([("Speed".to_owned(), acacia_binary::Value::Integer(speed))]);
-    let bytes = acacia_binary::binary_value::encode_table(&fields).unwrap();
+    acacia_binary::binary_value::encode_table(&fields).unwrap()
+}
+
+fn author(world: &mut World, entity: Entity, script: &str, speed: i64) {
     let mut pending = world
         .get_component::<PendingScriptFields>(entity)
         .map(|pending| pending.clone())
         .unwrap_or_default();
-    pending.insert_authored_fields_with_enabled(script.to_owned(), bytes, false);
+    pending.insert_authored_fields_with_enabled(script.to_owned(), speed_fields(speed), false);
     world.add_component(entity, pending);
 }
 
@@ -269,14 +279,14 @@ fn a_reload_that_fails_after_the_detach_leaves_the_scripts_for_the_next_attach()
 
     reload(&mut backend, fail_after_the_detach).unwrap_err();
 
-    assert_eq!(handle(game(&backend), entity), Some(0));
+    assert_eq!(handle(game(&backend), entity), None);
     assert_eq!(
         records(game(&backend), entity),
         [(
             LIVE.to_owned(),
-            Vec::new(),
+            speed_fields(7),
             true,
-            PendingScriptFieldOrigin::ExistingNativeStorage
+            PendingScriptFieldOrigin::AuthoredFields
         )]
     );
 
@@ -327,6 +337,72 @@ fn a_reload_brings_back_the_live_scripts_and_leaves_a_waiting_one() {
     assert_eq!(records(game(&backend), entity), waiting);
     backend.step(1).expect("the game runs on");
     assert_eq!(records(game(&backend), entity), waiting);
+    backend.exit().expect("the game stops");
+}
+
+/// The references of [`WITHOUT_FACTORY`] from when its type was loaded: one
+/// object, held by its field `Effect`.
+fn references(entity: Entity) -> ScriptReferenceTable {
+    const SCRIPT_ID: u64 = 1;
+    const EFFECT_ID: u64 = 2;
+    let layout = |type_id, fields: Vec<FieldEntry>| FieldBlobEntry {
+        type_id,
+        layout_fingerprint: 0,
+        network_schema_id: 0,
+        blob_size: 8 * fields.len() as u32,
+        blob_alignment: 8,
+        default_blob: vec![0; 8 * fields.len()],
+        fields,
+        dynamic_fields: Vec::new(),
+        dynamic_defaults: Vec::new(),
+    };
+    let effect = FieldEntry {
+        former_names: Vec::new(),
+        type_tag: FIELD_TAG_REFERENCE_RID,
+        replication: Default::default(),
+        ecs_offset: 0,
+        name: "Effect".to_owned(),
+    };
+    let metadata = seal_field_map_metadata_layout_fingerprints(FieldMapMetadata {
+        script_types: vec![layout(SCRIPT_ID, vec![effect])],
+        reference_types: vec![ReferenceTypeEntry {
+            full_name: "Game.Burn".to_owned(),
+            factory_eligible: true,
+            field_blob: layout(EFFECT_ID, Vec::new()),
+        }],
+        reference_contracts: vec![ReferenceContract {
+            declared_type: "Game.IEffect".to_owned(),
+            implementers: vec![ReferenceImplementer {
+                full_name: "Game.Burn".to_owned(),
+                type_id: EFFECT_ID,
+            }],
+        }],
+        reference_bindings: vec![ReferenceBinding {
+            owner_kind: SerializedTypeOwnerKind::Script,
+            owner_type_id: SCRIPT_ID,
+            field_name: "Effect".to_owned(),
+            role: ReferenceFieldRole::Fixed,
+            contract_id: ReferenceContractId(0),
+        }],
+    })
+    .expect("the metadata seals");
+    let mut table = ScriptReferenceTable::new(FieldMapResource::from_metadata(metadata).reference_schema());
+    table.bind_entity(entity).unwrap();
+    table.create(EFFECT_ID).unwrap();
+    table
+}
+
+/// Such a game cannot be saved: only the type of the script tells which of its
+/// fields are references.
+#[test]
+fn a_reload_runs_while_a_waiting_script_holds_references() {
+    let project = TestProjectDir::new();
+    let (mut backend, entity) = play(&project);
+    author(game_mut(&mut backend), entity, WITHOUT_FACTORY, 5);
+    game_mut(&mut backend).add_component(entity, references(entity));
+
+    reload(&mut backend, |_| reattach(1)).expect("the live script is back and the other one waits");
+
     backend.exit().expect("the game stops");
 }
 

@@ -20,6 +20,8 @@ pub struct PendingScriptFields {
     materialized_scripts: HashSet<String>,
     #[cfg(feature = "managed-data")]
     existing_native_scripts: HashSet<String>,
+    #[cfg(feature = "managed-data")]
+    live_field_scripts: HashSet<String>,
     disabled_scripts: HashSet<String>,
 }
 
@@ -55,9 +57,19 @@ impl PendingScriptFields {
         {
             self.materialized_scripts.remove(&name);
             self.existing_native_scripts.remove(&name);
+            self.live_field_scripts.remove(&name);
         }
         self.set_enabled_state(&name, enabled);
         self.scripts.insert(name, bytes);
+    }
+
+    /// Records the fields a running script held, by field name, as authored
+    /// fields are. A number in them may be infinite or NaN, which an authored
+    /// one may not be.
+    #[cfg(feature = "managed-data")]
+    pub fn insert_live_fields_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
+        self.insert_authored_fields_with_enabled(name.clone(), bytes, enabled);
+        self.live_field_scripts.insert(name);
     }
 
     #[cfg(feature = "managed-data")]
@@ -68,6 +80,7 @@ impl PendingScriptFields {
     #[cfg(feature = "managed-data")]
     pub fn insert_materialized_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
         self.existing_native_scripts.remove(&name);
+        self.live_field_scripts.remove(&name);
         self.materialized_scripts.insert(name.clone());
         self.set_enabled_state(&name, enabled);
         self.scripts.insert(name, bytes);
@@ -76,6 +89,7 @@ impl PendingScriptFields {
     #[cfg(feature = "managed-data")]
     pub fn insert_existing_native(&mut self, name: String) {
         self.materialized_scripts.remove(&name);
+        self.live_field_scripts.remove(&name);
         self.existing_native_scripts.insert(name.clone());
         self.disabled_scripts.remove(&name);
         self.scripts.insert(name, Vec::new());
@@ -115,11 +129,18 @@ impl PendingScriptFields {
         })
     }
 
+    /// Whether the record of `name` holds the fields of a running script.
+    #[cfg(feature = "managed-data")]
+    pub fn holds_live_fields(&self, name: &str) -> bool {
+        self.live_field_scripts.contains(name)
+    }
+
     pub fn remove(&mut self, name: &str) -> Option<Vec<u8>> {
         #[cfg(feature = "managed-data")]
         {
             self.materialized_scripts.remove(name);
             self.existing_native_scripts.remove(name);
+            self.live_field_scripts.remove(name);
         }
         self.disabled_scripts.remove(name);
         self.scripts.remove(name)

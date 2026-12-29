@@ -59,6 +59,32 @@ public sealed class PlayModeEnterOmissionTests : IDisposable
         }
     }
 
+    /// <summary>
+    /// The engine asks again at every attach pass and warns once, so a line
+    /// from here would repeat for as long as the script waits.
+    /// </summary>
+    [Fact]
+    public void AScriptWithoutAFactoryIsLeftToTheEngineToReport()
+    {
+        using var fieldMap = new LoadedFieldMapScope();
+        nint response = 0;
+        var originalError = Console.Error;
+        var errorText = new StringWriter();
+
+        Console.SetError(errorText);
+        try
+        {
+            InvokeEnter(EncodeEntries([("Game.DeletedScript", 0x0000_0001_0000_7104UL)]), out response, out _);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            PlayModeRuntime.InvokeFree(response);
+        }
+
+        Assert.Equal("", errorText.ToString());
+    }
+
     [Fact]
     public unsafe void MixedBatchReturnsOnlyTheBoundRegisteredInstance()
     {

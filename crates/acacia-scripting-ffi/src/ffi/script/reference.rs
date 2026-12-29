@@ -146,8 +146,10 @@ pub fn collect_deferred_script_references_from_world(
         .expect("reference table was present before deferred collection")
         .sweep(mark)
         .map_err(DeferredReferenceCollectionError::ReferenceTable)?;
+    // C# holds nothing for a row whose handle a reload released.
     let records = collected
         .iter()
+        .filter(|entry| entry.entry().gc_handle().0 != 0)
         .map(|entry| RetirementIdentity {
             table_owner_id: owner,
             reference_id: entry.id().value(),
@@ -157,10 +159,9 @@ pub fn collect_deferred_script_references_from_world(
             reason: 0,
         })
         .collect::<Vec<_>>();
-    debug_assert_eq!(records.len(), required);
-    let collected_count = records.len();
-    if !dispatch_reference_retirements(world, context_entity_bits, &records) {
+    debug_assert_eq!(collected.len(), required);
+    if !records.is_empty() && !dispatch_reference_retirements(world, context_entity_bits, &records) {
         panic!("deferred reference retirement callback disappeared after preflight");
     }
-    Ok(collected_count)
+    Ok(collected.len())
 }

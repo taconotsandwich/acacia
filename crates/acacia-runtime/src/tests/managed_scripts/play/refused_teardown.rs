@@ -24,8 +24,8 @@ use acacia_scripting_core::{
 
 use super::session::{reset_generation_test_callbacks, set_begin_exit_status, set_exit_status, start_test_generation};
 use crate::managed_scripts::play::reload::{
-    detach_managed_scripts_for_reload, rollback_failed_managed_reload_preserving_retry,
-    stage_managed_scripts_for_reload,
+    capture_reload_retry_snapshot, collect_managed_reload_intents, detach_managed_scripts_for_reload,
+    rollback_failed_managed_reload_preserving_retry, stage_managed_scripts_for_reload,
 };
 use crate::managed_scripts::play::{
     ManagedPlayError, ManagedScriptRetrySnapshot, abort_managed_play, activate_managed_play_generation,
@@ -279,10 +279,27 @@ fn play_until_reload(world: &mut World) -> (Entity, ManagedScriptRetrySnapshot) 
     assert_eq!((report.attached, report.failed), (2, 0), "{:?}", report.failed_details);
     store(world, entity, ENABLED, 7, true);
     store(world, entity, DISABLED, 8, false);
-    let mut snapshot = ManagedScriptRetrySnapshot::capture(world);
-    snapshot.stage_existing_native(entity, ENABLED.to_owned(), true);
-    snapshot.stage_existing_native(entity, DISABLED.to_owned(), false);
-    (entity, snapshot)
+    (entity, save_for_reload(world))
+}
+
+fn save_for_reload(world: &World) -> ManagedScriptRetrySnapshot {
+    let live = collect_managed_reload_intents(world).expect("every live script can reload");
+    capture_reload_retry_snapshot(world, &live).expect("the scripts' fields can be read")
+}
+
+/// Detaches [`DISABLED`] as a reload that stops halfway does. It waits for the
+/// storage it had.
+fn detach_disabled(world: &mut World) {
+    let staged = stage_managed_scripts_for_reload(world).expect("the reload stages its scripts");
+    let detached: Vec<_> = staged
+        .into_iter()
+        .filter(|script| script.script_type_name == DISABLED)
+        .collect();
+    let error = detach_managed_scripts_for_reload(world, &detached).expect_err("a script is still live");
+    assert!(
+        matches!(error, ManagedScriptDetachError::LiveSlotLeftBehind { .. }),
+        "{error}"
+    );
 }
 
 /// The rollback error of a reload that failed and tore play down.
@@ -308,12 +325,16 @@ fn assert_scripts_are_live(world: &World, entity: Entity) {
     }
 }
 
-/// The saved scripts wait as placeholders, and a new play starts with them.
-fn assert_reload_is_undone(world: &mut World, entity: Entity) {
-    for (script, saved) in [(ENABLED, (7, true)), (DISABLED, (8, false))] {
-        assert_eq!(handle(world, entity, script), Some(0), "{script} is a placeholder");
-        assert_eq!(stored(world, entity, script), saved, "{script}");
+fn assert_scripts_wait(world: &World, entity: Entity) {
+    assert_eq!(pending_scripts(world, entity), [DISABLED, ENABLED]);
+    for script in [ENABLED, DISABLED] {
+        assert_eq!(handle(world, entity, script), None, "{script} waits without storage");
     }
+}
+
+/// The saved scripts wait, and a new play starts with them.
+fn assert_reload_is_undone(world: &mut World, entity: Entity) {
+    assert_scripts_wait(world, entity);
     start_play(world, &[ENABLED, DISABLED]);
     let report = crate::pending_scripts::attach_pending_managed_scripts_report(world);
     assert_eq!((report.attached, report.failed), (2, 0), "{:?}", report.failed_details);
@@ -407,16 +428,7 @@ fn a_reload_refused_halfway_through_its_detach_leaves_only_the_detached_script_t
     reset_generation_test_callbacks();
     let mut world = World::new();
     let (entity, snapshot) = play_until_reload(&mut world);
-    let staged = stage_managed_scripts_for_reload(&mut world).expect("the reload stages its scripts");
-    let detached: Vec<_> = staged
-        .into_iter()
-        .filter(|script| script.script_type_name == DISABLED)
-        .collect();
-    let error = detach_managed_scripts_for_reload(&mut world, &detached).expect_err("a script is still live");
-    assert!(
-        matches!(error, ManagedScriptDetachError::LiveSlotLeftBehind { .. }),
-        "{error}"
-    );
+    detach_disabled(&mut world);
     let live = handle(&world, entity, ENABLED);
     set_begin_exit_status(43);
 
@@ -432,6 +444,27 @@ fn a_reload_refused_halfway_through_its_detach_leaves_only_the_detached_script_t
     assert_eq!(stored(&world, entity, DISABLED), (8, false));
 
     set_begin_exit_status(0);
+    teardown_managed_play(&mut world).expect("play ends");
+}
+
+#[test]
+fn a_reload_saves_a_script_that_waits_for_its_storage() {
+    let _managed_play_guard = enter_managed_play_test();
+    reset_generation_test_callbacks();
+    let mut world = World::new();
+    let (entity, _) = play_until_reload(&mut world);
+    detach_disabled(&mut world);
+
+    let snapshot = save_for_reload(&world);
+    let error = rollback_failed_managed_reload_preserving_retry(
+        &mut world,
+        ManagedPlayReloadError::SerializeFailed { code: 7 },
+        &snapshot,
+    );
+
+    assert!(matches!(error, ManagedPlayError::ReloadStage(_)), "{error}");
+    ENDED.take();
+    assert_reload_is_undone(&mut world, entity);
     teardown_managed_play(&mut world).expect("play ends");
 }
 
@@ -524,12 +557,12 @@ fn a_teardown_that_fails_after_it_ended_the_scripts_puts_the_saved_ones_back() {
         "{failed}"
     );
     assert_eq!(ENDED.take(), ended_once());
-    assert_eq!(handle(&world, entity, ENABLED), Some(0));
+    assert_scripts_wait(&world, entity);
 
     set_exit_status(0);
     teardown_managed_play(&mut world).expect("the teardown runs on a retry");
 
-    assert!(ENDED.with_borrow(Vec::is_empty), "a placeholder has nothing to end");
+    assert!(ENDED.with_borrow(Vec::is_empty), "a waiting script has nothing to end");
     assert_reload_is_undone(&mut world, entity);
     teardown_managed_play(&mut world).expect("play ends");
 }

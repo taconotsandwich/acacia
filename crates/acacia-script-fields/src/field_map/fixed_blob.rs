@@ -384,10 +384,31 @@ pub enum FixedBlobApplyError {
     OutOfBounds { field: String },
 }
 
+/// Overlay the fields `table` names onto an existing field blob. A value that
+/// does not fit its field, or a number that is not finite, is an error.
 pub fn try_apply_value_table_to_blob(
     table: &acacia_binary::Table,
     fields: &[FieldEntry],
     blob: &mut [u8],
+) -> Result<(), FixedBlobApplyError> {
+    apply_checked_values(table, fields, blob, false)
+}
+
+/// [`try_apply_value_table_to_blob`] for the fields a running script held,
+/// where a number may be infinite or NaN.
+pub fn try_apply_live_value_table_to_blob(
+    table: &acacia_binary::Table,
+    fields: &[FieldEntry],
+    blob: &mut [u8],
+) -> Result<(), FixedBlobApplyError> {
+    apply_checked_values(table, fields, blob, true)
+}
+
+fn apply_checked_values(
+    table: &acacia_binary::Table,
+    fields: &[FieldEntry],
+    blob: &mut [u8],
+    live: bool,
 ) -> Result<(), FixedBlobApplyError> {
     for field in fields {
         let Some(value) = field_value(table, &field.name) else {
@@ -396,10 +417,8 @@ pub fn try_apply_value_table_to_blob(
         let offset = field.ecs_offset as usize;
         match field.type_tag {
             0 => {
-                let value = strict_number(value, field)? as f32;
-                if !value.is_finite() {
-                    return Err(field_error(field, "must be a finite f32"));
-                }
+                let value =
+                    strict_f32(value, field, live)?.ok_or_else(|| field_error(field, "must be a finite f32"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
             1 => {
@@ -415,7 +434,7 @@ pub fn try_apply_value_table_to_blob(
             }
             3 => {
                 let value = strict_number(value, field)?;
-                if !value.is_finite() {
+                if !live && !value.is_finite() {
                     return Err(field_error(field, "must be a finite f64"));
                 }
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
@@ -442,9 +461,9 @@ pub fn try_apply_value_table_to_blob(
                 let value = value_to_u64(value).ok_or_else(|| field_error(field, "must be a u64"))?;
                 write_strict(blob, offset, &value.to_le_bytes(), field)?;
             }
-            8 => write_strict_vector(blob, offset, value, field, 2)?,
-            9 => write_strict_vector(blob, offset, value, field, 3)?,
-            10 | 11 => write_strict_vector(blob, offset, value, field, 4)?,
+            8 => write_strict_vector(blob, offset, value, field, 2, live)?,
+            9 => write_strict_vector(blob, offset, value, field, 3, live)?,
+            10 | 11 => write_strict_vector(blob, offset, value, field, 4, live)?,
             12 => {
                 let value = value
                     .as_integer()
@@ -508,12 +527,25 @@ fn strict_number(value: &acacia_binary::Value, field: &FieldEntry) -> Result<f64
         .ok_or_else(|| field_error(field, "must be numeric"))
 }
 
+/// `value` as an f32, or `None` when it is out of range or, unless it is
+/// `live`, not finite to begin with.
+fn strict_f32(
+    value: &acacia_binary::Value,
+    field: &FieldEntry,
+    live: bool,
+) -> Result<Option<f32>, FixedBlobApplyError> {
+    let number = strict_number(value, field)?;
+    let narrowed = number as f32;
+    Ok((narrowed.is_finite() || (live && !number.is_finite())).then_some(narrowed))
+}
+
 fn write_strict_vector(
     blob: &mut [u8],
     offset: usize,
     value: &acacia_binary::Value,
     field: &FieldEntry,
     component_count: usize,
+    live: bool,
 ) -> Result<(), FixedBlobApplyError> {
     let values = value
         .as_array()
@@ -524,12 +556,9 @@ fn write_strict_vector(
         })?;
     let mut encoded = Vec::with_capacity(component_count * 4);
     for value in values {
-        let value = strict_number(value, field)? as f32;
-        if !value.is_finite() {
-            return Err(FixedBlobApplyError::NonFiniteVectorComponent {
-                field: field.name.clone(),
-            });
-        }
+        let value = strict_f32(value, field, live)?.ok_or_else(|| FixedBlobApplyError::NonFiniteVectorComponent {
+            field: field.name.clone(),
+        })?;
         encoded.extend_from_slice(&value.to_le_bytes());
     }
     write_strict(blob, offset, &encoded, field)

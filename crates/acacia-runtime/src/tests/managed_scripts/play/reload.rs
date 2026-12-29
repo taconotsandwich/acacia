@@ -381,8 +381,11 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
     super::session::register_generation_test_script(&mut world, script_type_id);
     super::session::attach_generation_test_script(&mut world, entity, script_type_id, 505);
 
-    let mut retry_snapshot = ManagedScriptRetrySnapshot::capture(&world);
-    retry_snapshot.stage_existing_native(entity, "Game.GenerationScript".to_string(), true);
+    PendingScriptFields::register(&mut world);
+    let mut pending = PendingScriptFields::default();
+    pending.insert_existing_native("Game.GenerationScript".to_string());
+    world.add_component(entity, pending);
+    let retry_snapshot = ManagedScriptRetrySnapshot::capture(&world);
 
     let message = rollback_failed_managed_reload_preserving_retry(
         &mut world,

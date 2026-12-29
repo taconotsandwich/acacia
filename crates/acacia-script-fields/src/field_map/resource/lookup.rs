@@ -67,6 +67,9 @@ pub enum FieldMapLookupError {
 }
 
 impl FieldMapResource {
+    /// Whether a reload may put `next` in the place of this map. The reference
+    /// types and contracts of scripts that stay must be the same; those that
+    /// only a removed or an added script uses may go and come with it.
     pub fn validate_reference_reload_compatibility(&self, next: &Self) -> Result<(), FieldMapLookupError> {
         if self.reference_contracts == next.reference_contracts
             && self.reference_bindings == next.reference_bindings
@@ -87,6 +90,9 @@ impl FieldMapResource {
             }
         }
 
+        if self.reference_schema.agrees_with(&next.reference_schema) {
+            return Ok(());
+        }
         Err(FieldMapLookupError::ReferenceSchemaChangedDuringReload)
     }
 

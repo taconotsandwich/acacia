@@ -146,8 +146,9 @@ public static partial class ScriptSerializer
     /// Reads every script's value tree into the tracked script with the same type name and
     /// entity. A tracked script without a record was not live before the reload and keeps the
     /// values it was attached with. A record without a tracked script belongs to one the
-    /// engine left waiting, and is not read. When a read fails, the scripts already read get
-    /// their state back.
+    /// engine left waiting, and is not read. Neither is a record of a type that no module
+    /// owns: the edit removed that type. It is refused when it holds values, since they would
+    /// be lost. When a read fails, the scripts already read get their state back.
     /// </summary>
     public static void DeserializeAll(ReadOnlySpan<byte> data)
     {
@@ -155,11 +156,11 @@ public static partial class ScriptSerializer
             return;
 
         Dictionary<string, object> document = DecodeSnapshot(data);
-        if (document.Count == 0 && !HasLiveTrackedInstances())
+        List<SnapshotRecord> records = ReadRecords(document);
+        if (records.Count == 0 && !HasLiveTrackedInstances())
             return;
 
         EnsureGeneratedSerializerRegistered();
-        List<SnapshotRecord> records = ReadRecords(document);
         Dictionary<InstanceKey, TrackedTarget> targets = BuildTrackedTargetMap();
         var applications = new List<(SnapshotRecord Record, AcaciaScript Target)>(records.Count);
         foreach (SnapshotRecord record in records)
@@ -263,24 +264,25 @@ public static partial class ScriptSerializer
         var records = new List<SnapshotRecord>();
         foreach ((string typeName, object entities) in document)
         {
-            if (!GeneratedTypeOwnership.TryGetValue(typeName, out TypeOwnership? ownership))
-            {
-                throw new InvalidDataException(
-                    $"Script reload snapshot type '{typeName}' is not owned by a generated serializer module."
-                );
-            }
+            GeneratedTypeOwnership.TryGetValue(typeName, out TypeOwnership? ownership);
             if (entities is not Dictionary<string, object> byEntity)
                 throw new InvalidDataException(
                     $"Script reload snapshot type '{typeName}' does not hold a table of entities."
                 );
             foreach ((string entity, object fields) in byEntity)
             {
-                var key = new InstanceKey(ownership.CanonicalTypeName, EntityBits(typeName, entity));
+                var key = new InstanceKey(ownership?.CanonicalTypeName ?? typeName, EntityBits(typeName, entity));
                 if (fields is not Dictionary<string, object> table)
                     throw new InvalidDataException(
                         $"Script reload snapshot record {FormatKey(key)} is not a table of fields."
                     );
-                records.Add(new SnapshotRecord(key, ownership.Binding, table));
+                if (ownership is not null)
+                    records.Add(new SnapshotRecord(key, ownership.Binding, table));
+                else if (table.Count != 0)
+                    throw new InvalidDataException(
+                        $"Script reload snapshot record {FormatKey(key)} holds values, but its type is not owned by "
+                            + "a generated serializer module."
+                    );
             }
         }
         return records;

@@ -1,7 +1,6 @@
 use acacia_core::Entity;
 use acacia_ecs::World;
 use acacia_editor_play::{PlayError, ScriptReloadResult};
-use acacia_node::{NodeFile, save_world_node};
 use acacia_script_fields::PendingScriptFields;
 use acacia_scripting_core::ManagedScriptStore;
 
@@ -14,21 +13,8 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         ));
     }
 
-    let snapshot_entities = reload_snapshot_entities(&session.app.world, &session.entities);
-    let live_script_count = count_live_managed_script_slots(&session.app.world);
-    let snapshot = save_world_node(
-        &session.app.world,
-        session.node_id,
-        &session.node_name,
-        &snapshot_entities,
-    )
-    .map_err(|err| PlayError::backend(format!("script reload snapshot failed: {err}")))?;
-    let script_count = count_managed_scripts(&snapshot);
-    if live_script_count > 0 && script_count == 0 {
-        return Err(PlayError::backend(
-            "script reload found live script instances but no audited script field snapshot",
-        ));
-    }
+    let entities = identified_entities(&session.app.world, &session.entities);
+    let script_count = count_managed_scripts(&session.app.world);
 
     // The reloaded scripts start over and ask for their cursor again, so
     // what the old ones asked of the game's window does not outlive them.
@@ -46,8 +32,8 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
         }
     };
     // A script whose type the assembly lacks waits on. One that a reloaded
-    // script now requires is attached beside those the snapshot holds.
-    let waiting = count_waiting_scripts(&session.app.world, &snapshot_entities);
+    // script now requires is attached beside those the game had.
+    let waiting = count_waiting_scripts(&session.app.world);
     let expected = script_count.saturating_sub(waiting);
     if report.detached_scripts > 0 && report.reattached_scripts < expected {
         return Err(PlayError::backend(format!(
@@ -55,7 +41,7 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
             report.reattached_scripts, report.detached_scripts
         )));
     }
-    session.entities = snapshot_entities;
+    session.entities = entities;
 
     let message = if report.patch_requested_without_deltas {
         format!(
@@ -75,7 +61,8 @@ pub(super) fn reload_scripts(session: &mut PlaySession) -> Result<ScriptReloadRe
     })
 }
 
-fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
+/// `session_entities`, and those the game gave an id since.
+fn identified_entities(world: &World, session_entities: &[Entity]) -> Vec<Entity> {
     let mut entities = session_entities.to_vec();
     for entity in world.entities() {
         if world.get_entity_id(entity).is_some() && !entities.contains(&entity) {
@@ -85,29 +72,20 @@ fn reload_snapshot_entities(world: &World, session_entities: &[Entity]) -> Vec<E
     entities
 }
 
-fn count_live_managed_script_slots(world: &World) -> usize {
-    let Some(store) = world.get_resource::<ManagedScriptStore>() else {
-        return 0;
-    };
-    store.iter().filter(|(_, _, entry)| entry.slot().gc_handle != 0).count()
+/// How many managed scripts the game holds: live ones, and those that wait to
+/// be attached.
+fn count_managed_scripts(world: &World) -> usize {
+    let live = world.get_resource::<ManagedScriptStore>().map_or(0, |store| {
+        store.iter().filter(|(_, _, entry)| entry.slot().gc_handle != 0).count()
+    });
+    live + count_waiting_scripts(world)
 }
 
-/// How many managed scripts `snapshot` holds: live ones, and those that wait
-/// to be attached.
-fn count_managed_scripts(snapshot: &NodeFile) -> usize {
-    snapshot
-        .nodes
-        .iter()
-        .flat_map(|node| node.scripts.keys())
-        .filter(|name| !acacia_node::is_native_script_name(name))
-        .count()
-}
-
-/// How many managed scripts of `entities` wait to be attached.
-fn count_waiting_scripts(world: &World, entities: &[Entity]) -> usize {
-    entities
-        .iter()
-        .filter_map(|&entity| world.get_component::<PendingScriptFields>(entity))
+/// How many managed scripts of the game wait to be attached.
+fn count_waiting_scripts(world: &World) -> usize {
+    world
+        .entities()
+        .filter_map(|entity| world.get_component::<PendingScriptFields>(entity))
         .map(|pending| {
             pending
                 .scripts

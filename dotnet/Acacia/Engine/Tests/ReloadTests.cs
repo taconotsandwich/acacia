@@ -108,6 +108,55 @@ public class ReloadTests
     }
 
     [Fact]
+    public void Deserialize_PassesOverATypeNoModuleOwns()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        RegisterManualSerializer();
+        var script = Bind(new ManualScript { Speed = 99f }, FirstEntityBits);
+        string entity = FirstEntityBits.ToString(System.Globalization.CultureInfo.InvariantCulture);
+
+        ScriptSerializer.DeserializeAll(
+            BinaryValueWriter.EncodeTable(
+                new Dictionary<string, object>
+                {
+                    ["Removed.Script"] = Entities(entity, new Dictionary<string, object>()),
+                    [ManualScriptName] = Entities(entity, new Dictionary<string, object> { ["Speed"] = 42.5 }),
+                }
+            )
+        );
+
+        Assert.Equal(42.5f, script.Speed);
+        ScriptSerializer.ClearGeneratedBindings();
+    }
+
+    [Fact]
+    public void Deserialize_PassesOverTheLastScriptAGameHad()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+
+        ScriptSerializer.DeserializeAll(
+            BinaryValueWriter.EncodeTable(
+                new Dictionary<string, object> { ["Removed.Script"] = Entities("7", new Dictionary<string, object>()) }
+            )
+        );
+    }
+
+    [Fact]
+    public void Deserialize_RefusesAMalformedRecordOfATypeNoModuleOwns()
+    {
+        ScriptSerializer.ClearGeneratedBindings();
+        byte[] snapshot = BinaryValueWriter.EncodeTable(
+            new Dictionary<string, object> { ["Removed.Script"] = Entities("01", new Dictionary<string, object>()) }
+        );
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() =>
+            ScriptSerializer.DeserializeAll(snapshot)
+        );
+
+        Assert.Contains("has an invalid entity key", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PrepareForReload_Cleans_Dead_References()
     {
         ScriptSerializer.ClearGeneratedBindings();
@@ -467,7 +516,7 @@ public class ReloadTests
             "has an invalid entity key" => Entities("01", new Dictionary<string, object>()),
             "contains an empty entity identity" => Entities("0", new Dictionary<string, object>()),
             "is not a table of fields" => Entities(entity, 1L),
-            _ => Entities(entity, new Dictionary<string, object>()),
+            _ => Entities(entity, new Dictionary<string, object> { ["Speed"] = 1.0 }),
         };
         if (problem == "not a value tree")
             return new byte[] { 0, 0, 0, 0 };

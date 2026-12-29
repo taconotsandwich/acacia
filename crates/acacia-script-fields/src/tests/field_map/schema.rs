@@ -13,8 +13,8 @@ use super::{
     FieldMapResource, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
     ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, blob_to_value_table,
     dynamic_binary_to_value, dynamic_value_to_binary, load_field_map, load_named_field_map, parse_field_map,
-    parse_named_field_map, remap_dynamic_node_refs, try_apply_value_table_to_blob, validate_dynamic_field_payload,
-    validate_dynamic_role_payload, value_table_to_blob,
+    parse_named_field_map, remap_dynamic_node_refs, try_apply_live_value_table_to_blob, try_apply_value_table_to_blob,
+    validate_dynamic_field_payload, validate_dynamic_role_payload, value_table_to_blob,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;

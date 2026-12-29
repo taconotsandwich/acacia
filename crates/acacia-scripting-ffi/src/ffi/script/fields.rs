@@ -101,6 +101,12 @@ fn pending_script_payload(
     Some((pending.scripts.get(simple_name)?.clone(), pending.origin(simple_name)?))
 }
 
+fn pending_script_holds_live_fields(world: &acacia_ecs::World, entity: acacia_core::Entity, type_name: &str) -> bool {
+    world
+        .get_component::<PendingScriptFields>(entity)
+        .is_some_and(|pending| pending.holds_live_fields(type_name))
+}
+
 fn pending_script_origin(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
@@ -237,7 +243,7 @@ pub(super) struct ResolvedScriptFields {
 enum PendingLayer {
     None,
     Materialized(Vec<u8>),
-    Authored(acacia_binary::Table),
+    Authored { fields: acacia_binary::Table, live: bool },
     ExistingNative,
 }
 
@@ -280,7 +286,10 @@ pub(super) fn resolve_pending_script_fields(
                 set_last_error(&error.to_string());
                 StatusCode::InvalidArgument
             })?;
-            PendingLayer::Authored(table)
+            PendingLayer::Authored {
+                fields: table,
+                live: pending_script_holds_live_fields(world, entity, &type_name),
+            }
         }
     };
 
@@ -297,13 +306,17 @@ pub(super) fn resolve_pending_script_fields(
                 }
                 Some(blob.clone())
             }
-            PendingLayer::Authored(table) => {
+            PendingLayer::Authored { fields, live } => {
                 let mut resolved = entry.default_blob.clone();
-                acacia_script_fields::field_map::try_apply_value_table_to_blob(table, &entry.fields, &mut resolved)
-                    .map_err(|error| {
-                        set_last_error(&error.to_string());
-                        StatusCode::InvalidArgument
-                    })?;
+                let apply = if *live {
+                    acacia_script_fields::field_map::try_apply_live_value_table_to_blob
+                } else {
+                    acacia_script_fields::field_map::try_apply_value_table_to_blob
+                };
+                apply(fields, &entry.fields, &mut resolved).map_err(|error| {
+                    set_last_error(&error.to_string());
+                    StatusCode::InvalidArgument
+                })?;
                 Some(resolved)
             }
             PendingLayer::None => Some(entry.default_blob.clone()),
@@ -317,7 +330,7 @@ pub(super) fn resolve_pending_script_fields(
         None
     } else if resolve_dynamic {
         let mut overlays = Vec::new();
-        if let PendingLayer::Authored(table) = &pending {
+        if let PendingLayer::Authored { fields: table, .. } = &pending {
             for dynamic_entry in &entry.dynamic_fields {
                 let Some(value) = table.get(&dynamic_entry.name) else {
                     continue;

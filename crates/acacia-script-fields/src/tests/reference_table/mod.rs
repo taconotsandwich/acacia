@@ -267,3 +267,4 @@ fn new_table() -> ScriptReferenceTable {
 include!("mutation.rs");
 include!("lifecycle.rs");
 include!("schema.rs");
+include!("reload.rs");

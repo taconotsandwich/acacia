@@ -85,10 +85,8 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
     preflight_live_managed_scripts(world, reload_intents.iter().map(ManagedReloadIntent::topology), true)
         .map_err(ManagedPlayReloadError::from)
         .map_err(super::ManagedPlayError::ReloadStage)?;
-    let mut retry_snapshot = ManagedScriptRetrySnapshot::capture(world);
-    for intent in &reload_intents {
-        retry_snapshot.stage_existing_native(intent.entity, intent.script_type_name.clone(), intent.enabled);
-    }
+    let retry_snapshot =
+        capture_reload_retry_snapshot(world, &reload_intents).map_err(super::ManagedPlayError::ReloadStage)?;
 
     // The last step that leaves play as it is: from here on a failure ends it.
     let prepare = (callbacks.prepare_for_reload)();
@@ -244,6 +242,21 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
         resume_unwind(payload);
     }
     Ok(report)
+}
+
+pub(super) fn capture_reload_retry_snapshot(
+    world: &acacia_ecs::World,
+    intents: &[ManagedReloadIntent],
+) -> Result<ManagedScriptRetrySnapshot, ManagedPlayReloadError> {
+    let live = intents
+        .iter()
+        .map(|intent| (intent.entity, intent.script_type_name.as_str(), intent.enabled));
+    ManagedScriptRetrySnapshot::capture_for_reload(world, live).map_err(|error| {
+        ManagedPlayReloadError::ReadFieldsFailed {
+            script: error.script,
+            message: error.message,
+        }
+    })
 }
 
 fn fail_managed_reload(

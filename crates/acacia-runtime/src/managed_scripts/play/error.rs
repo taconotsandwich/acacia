@@ -165,6 +165,8 @@ pub enum ManagedPlayReloadError {
     Shutdown(#[from] ManagedPlayShutdownError),
     #[error("{0}")]
     Detach(#[from] ManagedScriptDetachError),
+    #[error("cannot read the fields of script '{script}' before the reload: {message}")]
+    ReadFieldsFailed { script: String, message: String },
     /// The rebuilt scripts cannot be loaded. The running ones were not
     /// touched, and play goes on with them.
     #[error("the rebuilt scripts cannot be loaded: {0}")]

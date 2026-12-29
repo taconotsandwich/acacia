@@ -257,14 +257,9 @@ public static partial class PlayModeRuntime
                     // cannot resolve. Omit it and let the record take the
                     // recoverable missing-factory route instead.
                     if (quarantined.Contains(scriptName))
-                    {
-                        Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: script '{scriptName}' is quarantined by the engine, "
-                                + "skipping"
-                        );
                         continue;
-                    }
 
+                    // The engine warns once of a script it gets no instance for.
                     if (
                         !ScriptRuntime.TryCreateScriptByName(
                             scriptName,
@@ -273,13 +268,7 @@ public static partial class PlayModeRuntime
                             out AcaciaScript? behaviour
                         )
                     )
-                    {
-                        Console.Error.WriteLine(
-                            $"[Acacia] PlayModeRuntime.Enter: no registered script factory named '{scriptName}', "
-                                + "skipping"
-                        );
                         continue;
-                    }
                     if (behaviour == null)
                         continue;
 

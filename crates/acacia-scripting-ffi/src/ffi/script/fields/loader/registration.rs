@@ -1,12 +1,18 @@
 use std::collections::HashSet;
 
+use acacia_binary::binary_value::encode_table;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleRegistry;
 use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, StatusCode};
-use {acacia_script_fields::field_map::QuarantinedScript, acacia_scripting_core::script_quarantine::ScriptQuarantine};
+use {
+    acacia_script_fields::field_map::{FieldMapResource, QuarantinedScript},
+    acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
+    acacia_scripting_core::script_quarantine::ScriptQuarantine,
+};
 
 use super::{align_up, registration_error};
+use crate::node_persistence::stored_script_fields;
 
 /// Diagnostic code of the once-per-script warning a quarantine reports.
 const QUARANTINED_SCRIPT_DIAGNOSTIC: &str = "ACACIA_SCRIPT_QUARANTINED_TYPE";
@@ -18,10 +24,19 @@ pub(super) struct RegistrationStorageLayout {
     user_field_size: usize,
 }
 
+/// The storage of a script whose type the commit leaves without a
+/// registration, and with it the layout that storage has.
 pub(super) struct RemovedNeutralizedScript {
     pub(super) entity: acacia_core::Entity,
     pub(super) type_id: ScriptTypeId,
+    /// The record that takes the place of one that points at the storage.
+    pub(super) record: Option<LiveFieldsRecord>,
+}
+
+pub(super) struct LiveFieldsRecord {
     pub(super) type_name: String,
+    pub(super) fields: Vec<u8>,
+    pub(super) enabled: bool,
 }
 
 fn quarantined_names(quarantined: &[QuarantinedScript]) -> HashSet<&str> {
@@ -90,7 +105,7 @@ pub(super) fn record_script_quarantine(world: &mut acacia_ecs::World, quarantine
 pub(super) fn prepare_registration_storage(
     world: &acacia_ecs::World,
     registrations: &[(ScriptTypeId, String, u64)],
-    field_map: &acacia_script_fields::field_map::FieldMapResource,
+    field_map: &FieldMapResource,
 ) -> Result<Vec<RegistrationStorageLayout>, StatusCode> {
     let mut layouts = Vec::new();
     for (type_id, _, _) in registrations {
@@ -190,21 +205,29 @@ pub(super) fn apply_registration_storage(world: &mut acacia_ecs::World, layouts:
     }
 }
 
+/// The storage of the scripts whose type is not in `accepted`. `registrations`
+/// are all types the assembly declares, with those that metadata refused.
 pub(super) fn preflight_removed_script_storage(
     world: &acacia_ecs::World,
     registrations: &[(ScriptTypeId, String, u64)],
+    accepted: &[(ScriptTypeId, String, u64)],
+    active_field_map: &FieldMapResource,
 ) -> Result<Vec<RemovedNeutralizedScript>, StatusCode> {
-    let staged_types = registrations
-        .iter()
-        .map(|(type_id, _, _)| *type_id)
-        .collect::<HashSet<_>>();
+    let types_of = |registrations: &[(ScriptTypeId, String, u64)]| {
+        registrations
+            .iter()
+            .map(|(type_id, _, _)| *type_id)
+            .collect::<HashSet<_>>()
+    };
+    let declared_types = types_of(registrations);
+    let accepted_types = types_of(accepted);
     let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
         return Ok(Vec::new());
     };
     let removed_types = script_types
         .iter_script_types()
         .copied()
-        .filter(|type_id| !staged_types.contains(type_id))
+        .filter(|type_id| !accepted_types.contains(type_id))
         .collect::<HashSet<_>>();
     if removed_types.is_empty() {
         return Ok(Vec::new());
@@ -219,6 +242,11 @@ pub(super) fn preflight_removed_script_storage(
             continue;
         }
         if entry.slot().gc_handle != 0 {
+            // The assembly still has the code of a refused type, so what runs
+            // of it runs on, with its storage.
+            if declared_types.contains(&script_type_id) {
+                continue;
+            }
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
             return Err(registration_error(format!(
                 "cannot remove script type {:#018x} while a live instance remains attached to entity {entity_bits:#018x}",
@@ -231,10 +259,42 @@ pub(super) fn preflight_removed_script_storage(
                 script_type_id.value()
             )));
         };
+        let waits_for_storage = world
+            .get_component::<PendingScriptFields>(entity)
+            .filter(|pending| {
+                matches!(
+                    pending.origin(type_name),
+                    Some(PendingScriptFieldOrigin::ExistingNativeStorage | PendingScriptFieldOrigin::MaterializedBlob)
+                )
+            })
+            .and_then(|pending| pending.is_enabled(type_name));
+        let record = match waits_for_storage {
+            Some(enabled) => {
+                let (type_name, fields) =
+                    stored_script_fields(world, &store, Some(active_field_map), entity, script_type_id, entry)
+                        .map_err(|error| {
+                            registration_error(format!(
+                                "cannot keep the fields of the removed script type '{}': {}",
+                                error.script, error.message
+                            ))
+                        })?;
+                let fields = encode_table(&fields).map_err(|error| {
+                    registration_error(format!(
+                        "cannot keep the fields of the removed script type '{type_name}': {error}"
+                    ))
+                })?;
+                Some(LiveFieldsRecord {
+                    type_name,
+                    fields,
+                    enabled,
+                })
+            }
+            None => None,
+        };
         neutralized.push(RemovedNeutralizedScript {
             entity,
             type_id: script_type_id,
-            type_name: type_name.to_owned(),
+            record,
         });
     }
     Ok(neutralized)
