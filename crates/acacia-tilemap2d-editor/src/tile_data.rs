@@ -1,6 +1,8 @@
 use acacia_core::RectInt;
+use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
+use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, PixelsPerUnit};
 use acacia_tilemap::{TileCell2D, TileData2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
@@ -25,7 +27,6 @@ struct Request {
 #[serde(rename_all = "camelCase")]
 struct GridParams {
     tile_size: [u32; 2],
-    pixels_per_unit: f32,
     projection: String,
     stagger_axis: String,
     stagger_index: String,
@@ -87,9 +88,10 @@ enum Operation {
     },
 }
 
-pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
-        execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
+        execute(services, &text)
+            .map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });
     match result {
         Ok(value) => EditorHostResponse::success(Some(value.to_string().into())),
@@ -97,22 +99,22 @@ pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
     }
 }
 
-fn execute(text: &str) -> Result<Value, String> {
+fn execute(services: Option<&dyn LiveRouteServices>, text: &str) -> Result<Value, String> {
     let request: Request = serde_json::from_str(text).map_err(|error| error.to_string())?;
     match request.operation {
         Operation::CellAt { local, grid } => {
             if !local[0].is_finite() || !local[1].is_finite() {
                 return Err("Cell query coordinates must be finite".into());
             }
-            let layout = grid_layout(&grid)?;
+            let layout = grid_layout(&grid, world_pixels_per_unit(services))?;
             Ok(json!(layout.cell_at(Vec2::from(local)).to_array()))
         }
         Operation::CellOutline { cell, grid } => {
-            let layout = grid_layout(&grid)?;
+            let layout = grid_layout(&grid, world_pixels_per_unit(services))?;
             Ok(json!(outline_array(&layout, IVec2::from(cell))))
         }
         Operation::CellsPreview { cells, grid } => {
-            let layout = grid_layout(&grid)?;
+            let layout = grid_layout(&grid, world_pixels_per_unit(services))?;
             let polygons = if cells.len() <= MAX_DETAILED_PREVIEW_CELLS {
                 cells
                     .into_iter()
@@ -124,7 +126,7 @@ fn execute(text: &str) -> Result<Value, String> {
             Ok(json!({ "polygons": polygons }))
         }
         Operation::BoxPreview { position, size, grid } => {
-            let layout = grid_layout(&grid)?;
+            let layout = grid_layout(&grid, world_pixels_per_unit(services))?;
             let area = rect(position, size)?;
             let polygons = if area.is_empty() {
                 Vec::new()
@@ -138,6 +140,21 @@ fn execute(text: &str) -> Result<Value, String> {
             Ok(json!({ "polygons": polygons }))
         }
         operation => execute_tile_data(request.bytes, operation),
+    }
+}
+
+fn world_pixels_per_unit(services: Option<&dyn LiveRouteServices>) -> f32 {
+    let mut ppu = None;
+    if let Some(services) = services {
+        services.with_viewport_world(&mut |world| {
+            ppu = world.get_resource::<PixelsPerUnit>().map(|ppu| *ppu);
+        });
+    }
+    let ppu = ppu.unwrap_or_default().0;
+    if ppu.is_finite() && ppu > 0.0 {
+        ppu
+    } else {
+        DEFAULT_PIXELS_PER_UNIT
     }
 }
 
@@ -266,12 +283,9 @@ fn cell_value(cell: TileCell2D) -> Result<Value, String> {
     Ok(json!({ "tile": tile, "flips": flips, "tint": cell.tint() }))
 }
 
-fn grid_layout(params: &GridParams) -> Result<GridLayout, String> {
+fn grid_layout(params: &GridParams, pixels_per_unit: f32) -> Result<GridLayout, String> {
     if params.tile_size[0] == 0 || params.tile_size[1] == 0 {
         return Err("Tile size must be positive on both axes".into());
-    }
-    if !params.pixels_per_unit.is_finite() || params.pixels_per_unit <= 0.0 {
-        return Err("Pixels per unit must be finite and greater than zero".into());
     }
     let axis = match params.stagger_axis.as_str() {
         "X" => TilemapStaggerAxis::X,
@@ -295,8 +309,8 @@ fn grid_layout(params: &GridParams) -> Result<GridLayout, String> {
             ));
         }
     };
-    let size = UVec2::from(params.tile_size).as_vec2() / params.pixels_per_unit;
-    let side = params.hex_side_length as f32 / params.pixels_per_unit;
+    let size = UVec2::from(params.tile_size).as_vec2() / pixels_per_unit;
+    let side = params.hex_side_length as f32 / pixels_per_unit;
     Ok(GridLayout::new(kind, size, side))
 }
 

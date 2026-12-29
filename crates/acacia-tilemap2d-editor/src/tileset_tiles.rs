@@ -6,7 +6,7 @@ use acacia_core::AssetId;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_loader::loader::{AssetLoader, LoadContext};
-use acacia_render2d::{DEFAULT_PIXELS_PER_UNIT, StoredAtlasEntry, StoredTextureAtlas, decode_stored};
+use acacia_render2d::{StoredAtlasEntry, StoredTextureAtlas, decode_stored};
 use acacia_tilemap::Tileset2DLoader;
 use serde_json::json;
 
@@ -96,7 +96,6 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
     Ok(json!({
         "tiles": tiles,
         "tileSize": [tile_size.x, tile_size.y],
-        "pixelsPerUnit": DEFAULT_PIXELS_PER_UNIT,
     })
     .to_string())
 }

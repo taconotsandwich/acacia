@@ -35,12 +35,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
 
     public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap2DPaintTool>();
 
-    protected override bool CanInteract =>
-        _data is not null
-        && _grid.TileWidth > 0
-        && _grid.TileHeight > 0
-        && float.IsFinite(_grid.PixelsPerUnit)
-        && _grid.PixelsPerUnit > 0f;
+    protected override bool CanInteract => _data is not null && _grid.TileWidth > 0 && _grid.TileHeight > 0;
 
     protected override bool HasTile(int tileId) => _tiles.Any(tile => tile.Id == tileId);
 

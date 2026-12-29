@@ -810,6 +810,78 @@ fn create_tilemap2d_makes_node_and_empty_tile_data_in_one_undo_step_and_refuses_
     assert!(!tools.services.session().borrow().snapshot().can_undo);
 }
 
+#[test]
+fn world_pixels_per_unit_controls_2d_paint_targeting() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools2D::new(true);
+
+    let empty_world = acacia_node::NodeFile {
+        header: acacia_node::NodeHeader {
+            id: Default::default(),
+            name: "World".into(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: Default::default(),
+            name: "World".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("2d".into()),
+            transform_3d: None,
+            transform_2d: Some(TransformData2D::default()),
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+    tools
+        .services
+        .render()
+        .with_viewport(|view| {
+            view.reload_world(&empty_world).unwrap();
+            view.world_mut()
+                .expect("viewport world loaded")
+                .insert_resource(acacia_render2d::PixelsPerUnit(16.0));
+        })
+        .expect("viewport present");
+
+    // 32 px tiles at 16 pixels per world unit are 2x2 world units each:
+    // cell (2, 1) spans [4, 6] x [2, 4] with centre (5, 3).
+    let target_cell = IVec2::new(2, 1);
+    let center = Vec2::new(5.0, 3.0);
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, center.x, center.y, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Up, center.x, center.y, ToolPointerButton::Primary);
+    let data = tools.data();
+    assert_eq!(
+        data.get_tile(target_cell).tile_id(),
+        Some(0),
+        "expected cell (2, 1) painted at 16 PPU, bounds={:?}",
+        data.cell_bounds()
+    );
+    assert!(
+        data.get_tile(IVec2::new(15, 9)).is_empty(),
+        "cell (15, 9) would only be painted at hardcoded 100 PPU"
+    );
+
+    let tiles_response = dispatch(
+        &mut tools.services.session().borrow_mut(),
+        acacia_tilemap_editor::routes::api::EDITOR_SESSION_TILESET_GET_TILES,
+        json!({"dimension": "2d", "id": tools.tileset_id}),
+    );
+    let tiles_payload: Value = serde_json::from_str(tiles_response.value.unwrap().as_str().unwrap()).unwrap();
+    assert!(
+        tiles_payload.get("pixelsPerUnit").is_none(),
+        "pixelsPerUnit belongs to the world, not the tileset payload: {tiles_payload}"
+    );
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(WORLD_TRANSFORM_2D);
 }

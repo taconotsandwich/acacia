@@ -41,9 +41,11 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Invariants and decisions
 
 1. Picking and paint targeting place a tilemap at its transform position
-   only, ignoring rotation and scale, and map local points through
+   only, ignoring rotation and scale, map local points through
    `GridLayout::cell_at` / `Tilemap2D::local_to_tile` for every projection
-   (Orthogonal, Isometric, Staggered, Hexagonal).
+   (Orthogonal, Isometric, Staggered, Hexagonal), and read `PixelsPerUnit`
+   from the live Viewport's ECS world (falling back to
+   `DEFAULT_PIXELS_PER_UNIT` when headless or unset).
 2. Box and stroke preview queries return individual cell outlines up to 64
    cells and switch to a single O(1) bounding polygon past 64 cells without
    enumerating cells.
@@ -54,7 +56,7 @@ Package: `acacia-tilemap`. Zone: tooling.
    falling back to `Tile {id}` and `AssetId::NIL` when absent. Undecodable
    tileset or atlas outputs report a `FailedLoad` for reimport and fail
    with an asset error.
-5. `host` depends only on `acacia-tilemap/tilemap2d` and
+5. `host` depends only on `acacia-tilemap/tilemap2d`, `acacia-ecs/std` and
    `acacia-render2d/asset-data` (no GPU or renderer crates).
 6. Picking hits order by `encode_tilemap_sort_key` with atlas index 0; the
    grid overlay skips views holding more than `MAX_GRID_CELLS` cells.
@@ -63,10 +65,11 @@ Package: `acacia-tilemap`. Zone: tooling.
 
 - `acacia-editor-protocol` always; `acacia-tilemap-editor` (`plugin` or
   `host`), `acacia-tilemap`, `acacia-tilemap-core`, `acacia-render2d`,
-  `acacia-asset`, `acacia-core`, `acacia-editor`, `acacia-loader`, `base64`,
-  `glam`, `serde`, `serde_json`, `thiserror` behind `plugin`/`host`; plus
-  `acacia-app`, `acacia-ecs`, `acacia-editor-host`, `acacia-editor-theme`,
-  `acacia-gpu` behind `world-view`.
+  `acacia-asset`, `acacia-core`, `acacia-ecs`, `acacia-editor`,
+  `acacia-loader`, `base64`, `glam`, `serde`, `serde_json`, `thiserror`
+  behind `plugin`/`host`; plus `acacia-app`, `acacia-ecs/dimension-2d`,
+  `acacia-editor-host`, `acacia-editor-theme`, `acacia-gpu` behind
+  `world-view`.
 - Dependents: `acacia-editor-app` (`host`, `world-view`), `acacia-editor-cli`
   (`host`), `acacia-editor-cdylib` (`host`), `acacia-editor-integration`,
   `acacia-world-view-integration`.

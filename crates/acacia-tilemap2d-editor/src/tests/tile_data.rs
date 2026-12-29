@@ -1,4 +1,9 @@
-use acacia_editor_protocol::EditorHostRequest;
+use acacia_ecs::World;
+use acacia_editor::host::NavBakeRequest;
+use acacia_editor::host::package_routes::{LiveRouteServices, ManagedToolQueryError};
+use acacia_editor::session::EditorJobId;
+use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+use acacia_render2d::PixelsPerUnit;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec2, Vec2};
@@ -6,20 +11,57 @@ use serde_json::{Value, json};
 
 use super::answer;
 
-fn call(payload: Value) -> Value {
+struct WorldServices {
+    world: Option<World>,
+}
+
+impl LiveRouteServices for WorldServices {
+    fn start_nav_mesh_bake(&self, _bake: NavBakeRequest) -> Option<EditorJobId> {
+        None
+    }
+
+    fn managed_tool_query(
+        &self,
+        _callback: &str,
+        _request: &EditorHostRequest,
+    ) -> Result<EditorHostValue, ManagedToolQueryError> {
+        Err(ManagedToolQueryError::QueryReplyMessage("unused".into()))
+    }
+
+    fn request_viewport_frame(&self) {}
+
+    fn raise_event(&self, _kind: &str) -> bool {
+        false
+    }
+
+    fn with_viewport_world(&self, visit: &mut dyn FnMut(&World)) -> bool {
+        if let Some(world) = &self.world {
+            visit(world);
+            true
+        } else {
+            false
+        }
+    }
+}
+
+fn call_with(services: Option<&dyn LiveRouteServices>, payload: Value) -> Value {
     let request = EditorHostRequest::new("Acacia.Editor.Session.TileData.Query")
         .with_argument("dimension", "2d".into())
         .with_argument("request", payload.to_string().into());
-    let response = answer(&request);
+    let response = answer(services, &request);
     assert!(response.is_success(), "expected success, got {response:?}");
     serde_json::from_str(response.value.unwrap().as_str().unwrap()).unwrap()
+}
+
+fn call(payload: Value) -> Value {
+    call_with(None, payload)
 }
 
 fn call_err(payload: Value) -> acacia_editor_protocol::EditorHostResponse {
     let request = EditorHostRequest::new("Acacia.Editor.Session.TileData.Query")
         .with_argument("dimension", "2d".into())
         .with_argument("request", payload.to_string().into());
-    let response = answer(&request);
+    let response = answer(None, &request);
     assert!(!response.is_success(), "expected failure, got {response:?}");
     response
 }
@@ -147,7 +189,6 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
                 "kind": "cellAt",
                 "local": [center.x, center.y],
                 "tileSize": [32, 32],
-                "pixelsPerUnit": 100.0,
                 "projection": projection,
                 "staggerAxis": stagger_axis,
                 "staggerIndex": stagger_index,
@@ -166,7 +207,6 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
                 "kind": "cellOutline",
                 "cell": [2, -3],
                 "tileSize": [32, 32],
-                "pixelsPerUnit": 100.0,
                 "projection": projection,
                 "staggerAxis": stagger_axis,
                 "staggerIndex": stagger_index,
@@ -183,7 +223,6 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
             "position": [0, 0],
             "size": [8, 8],
             "tileSize": [32, 32],
-            "pixelsPerUnit": 100.0,
             "projection": "Hexagonal",
             "staggerAxis": "Y",
             "staggerIndex": "Odd",
@@ -200,7 +239,6 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
             "position": [0, 0],
             "size": [100001, 100001],
             "tileSize": [32, 32],
-            "pixelsPerUnit": 100.0,
             "projection": "Orthogonal",
             "staggerAxis": "Y",
             "staggerIndex": "Odd",
@@ -209,4 +247,63 @@ fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_larg
     }));
     assert_eq!(large["polygons"].as_array().unwrap().len(), 1);
     assert_eq!(large["polygons"][0].as_array().unwrap().len(), 4);
+}
+
+#[test]
+fn grid_queries_read_world_pixels_per_unit_from_live_viewport() {
+    let mut world = World::new();
+    world.insert_resource(PixelsPerUnit(16.0));
+    let services = WorldServices { world: Some(world) };
+
+    let cell = call_with(
+        Some(&services),
+        json!({
+            "bytes": null,
+            "operation": {
+                "kind": "cellAt",
+                "local": [5.0, 3.0],
+                "tileSize": [32, 32],
+                "projection": "Orthogonal",
+                "staggerAxis": "Y",
+                "staggerIndex": "Odd",
+                "hexSideLength": 0,
+            }
+        }),
+    );
+    assert_eq!(cell, json!([2, 1]));
+
+    let outline = call_with(
+        Some(&services),
+        json!({
+            "bytes": null,
+            "operation": {
+                "kind": "cellOutline",
+                "cell": [2, 1],
+                "tileSize": [32, 32],
+                "projection": "Orthogonal",
+                "staggerAxis": "Y",
+                "staggerIndex": "Odd",
+                "hexSideLength": 0,
+            }
+        }),
+    );
+    assert_eq!(outline, json!([[4.0, 2.0], [6.0, 2.0], [6.0, 4.0], [4.0, 4.0]]));
+
+    let no_world = WorldServices { world: None };
+    let default_cell = call_with(
+        Some(&no_world),
+        json!({
+            "bytes": null,
+            "operation": {
+                "kind": "cellAt",
+                "local": [5.0, 3.0],
+                "tileSize": [32, 32],
+                "projection": "Orthogonal",
+                "staggerAxis": "Y",
+                "staggerIndex": "Odd",
+                "hexSideLength": 0,
+            }
+        }),
+    );
+    assert_eq!(default_cell, json!([15, 9]));
 }

@@ -254,12 +254,7 @@ public sealed class Tilemap2DToolTests
                 case RouteIds.EDITOR_SESSION_TILESET_GET_TILES:
                     return Success(
                         JsonSerializer.Serialize(
-                            new
-                            {
-                                tiles = new[] { Tile(0, "Grass"), Tile(1, "Stone") },
-                                tileSize = new[] { 32, 32 },
-                                pixelsPerUnit = 100.0f,
-                            }
+                            new { tiles = new[] { Tile(0, "Grass"), Tile(1, "Stone") }, tileSize = new[] { 32, 32 } }
                         )
                     );
                 case RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_CHANGED:

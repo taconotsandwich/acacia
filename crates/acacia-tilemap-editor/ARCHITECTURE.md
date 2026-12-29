@@ -13,8 +13,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
   parameterized by `dimension` (`"2d"` or `"3d"`).
 - Routes `TileData.Query`, `Tilemap.ResolveTileDataPath` and
   `Tileset.GetTiles` to registered `TilemapDimensionHandler` entries in
-  `EditorRegistry`, and forwards brush routes to the managed
-  `InvokeTilemapBrush` callback.
+  `EditorRegistry` (passing `LiveRouteServices` to live `TileData.Query`
+  calls), and forwards brush routes to the managed `InvokeTilemapBrush`
+  callback.
 - Provides `TilemapPaintMode`, `TilemapBrush`, `TilemapBrushState` and
   `TilemapBrushTransform` for Rust editor plugins.
 - Compiles and embeds the shared `Palette.html` / `Palette.css` document.

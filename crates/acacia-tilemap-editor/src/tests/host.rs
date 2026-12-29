@@ -12,13 +12,14 @@ use acacia_editor_protocol::{
     routes::{PackageRoute, Route, route_spec},
 };
 
-fn fake_query(request: &EditorHostRequest) -> EditorHostResponse {
+fn fake_query(services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
     let payload = request
         .arguments
         .get("request")
         .and_then(EditorHostValue::as_str)
         .unwrap_or_default();
-    EditorHostResponse::success(Some(format!("d2:{payload}").into()))
+    let mode = if services.is_some() { "live" } else { "bare" };
+    EditorHostResponse::success(Some(format!("d2:{mode}:{payload}").into()))
 }
 
 fn fake_tileset(
@@ -162,8 +163,12 @@ fn tile_data_and_tileset_routes_dispatch_by_dimension_and_reject_unregistered_or
         .with_argument("dimension", "2d".into())
         .with_argument("request", "ping".into());
     let answered = dispatch(&mut session, data_route, &d2_request);
-    assert_eq!(answered.value, Some("d2:ping".into()));
+    assert_eq!(answered.value, Some("d2:bare:ping".into()));
     assert_eq!(query(&session.snapshot(), data_route, &d2_request), Some(answered));
+
+    let editor = Editor::new(Err("unused".into()));
+    let live_answered = dispatch_live(&editor, data_route, &d2_request).unwrap();
+    assert_eq!(live_answered.value, Some("d2:live:ping".into()));
 
     let d3_request = EditorHostRequest::new(api::EDITOR_SESSION_TILE_DATA_QUERY)
         .with_argument("dimension", "3d".into())

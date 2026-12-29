@@ -46,15 +46,7 @@ internal static class Tilemap2DValues
         };
         int width = tileset.TileSize.Length >= 2 ? tileset.TileSize[0] : 0;
         int height = tileset.TileSize.Length >= 2 ? tileset.TileSize[1] : 0;
-        return new Tilemap2DGridSettings(
-            width,
-            height,
-            tileset.PixelsPerUnit,
-            projection,
-            staggerAxis,
-            staggerIndex,
-            hexSideLength
-        );
+        return new Tilemap2DGridSettings(width, height, projection, staggerAxis, staggerIndex, hexSideLength);
     }
 
     internal static Vector2 WorldOrigin(NodeRef node)
@@ -75,7 +67,6 @@ internal static class Tilemap2DValues
                 "cellAt",
                 [local.X, local.Y],
                 [grid.TileWidth, grid.TileHeight],
-                grid.PixelsPerUnit,
                 grid.Projection,
                 grid.StaggerAxis,
                 grid.StaggerIndex,
@@ -92,7 +83,6 @@ internal static class Tilemap2DValues
                 "cellOutline",
                 [cell.X, cell.Y],
                 [grid.TileWidth, grid.TileHeight],
-                grid.PixelsPerUnit,
                 grid.Projection,
                 grid.StaggerAxis,
                 grid.StaggerIndex,
@@ -107,7 +97,6 @@ internal static class Tilemap2DValues
                 "cellsPreview",
                 cells.Select(cell => new[] { cell.X, cell.Y }).ToArray(),
                 [grid.TileWidth, grid.TileHeight],
-                grid.PixelsPerUnit,
                 grid.Projection,
                 grid.StaggerAxis,
                 grid.StaggerIndex,
@@ -123,7 +112,6 @@ internal static class Tilemap2DValues
                 [area.Position.X, area.Position.Y],
                 [area.Size.X, area.Size.Y],
                 [grid.TileWidth, grid.TileHeight],
-                grid.PixelsPerUnit,
                 grid.Projection,
                 grid.StaggerAxis,
                 grid.StaggerIndex,
@@ -162,7 +150,6 @@ internal static class Tilemap2DValues
         string Kind,
         float[] Local,
         int[] TileSize,
-        float PixelsPerUnit,
         string Projection,
         string StaggerAxis,
         string StaggerIndex,
@@ -173,7 +160,6 @@ internal static class Tilemap2DValues
         string Kind,
         int[] Cell,
         int[] TileSize,
-        float PixelsPerUnit,
         string Projection,
         string StaggerAxis,
         string StaggerIndex,
@@ -184,7 +170,6 @@ internal static class Tilemap2DValues
         string Kind,
         int[][] Cells,
         int[] TileSize,
-        float PixelsPerUnit,
         string Projection,
         string StaggerAxis,
         string StaggerIndex,
@@ -196,7 +181,6 @@ internal static class Tilemap2DValues
         int[] Position,
         int[] Size,
         int[] TileSize,
-        float PixelsPerUnit,
         string Projection,
         string StaggerAxis,
         string StaggerIndex,

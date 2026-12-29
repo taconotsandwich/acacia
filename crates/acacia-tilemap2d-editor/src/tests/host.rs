@@ -190,7 +190,7 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
     assert!(tiles_response.is_success(), "{tiles_response:?}");
     let payload: Value = serde_json::from_str(tiles_response.value.unwrap().as_str().unwrap()).unwrap();
     assert_eq!(payload["tileSize"], json!([16, 16]));
-    assert_eq!(payload["pixelsPerUnit"], json!(100.0));
+    assert!(payload.get("pixelsPerUnit").is_none());
     let tiles = payload["tiles"].as_array().unwrap();
     assert_eq!(tiles.len(), 2);
     assert_eq!(tiles[0]["id"], json!(0));

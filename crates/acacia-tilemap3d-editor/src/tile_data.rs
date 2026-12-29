@@ -1,4 +1,5 @@
 use acacia_core::BoundsInt;
+use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
@@ -56,7 +57,7 @@ enum Operation {
     },
 }
 
-pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(_services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
         execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });

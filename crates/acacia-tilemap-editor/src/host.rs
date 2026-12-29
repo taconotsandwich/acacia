@@ -18,7 +18,7 @@ pub struct TilemapDimensionHandler {
     pub dimension: TilemapDimension,
     pub component_key: &'static str,
     pub tile_data_extension: &'static str,
-    pub query_tile_data: fn(&EditorHostRequest) -> EditorHostResponse,
+    pub query_tile_data: fn(Option<&dyn LiveRouteServices>, &EditorHostRequest) -> EditorHostResponse,
     pub tileset_tiles: fn(&str, &EditorHostRequest, &mut dyn FnMut(FailedLoad)) -> EditorHostResponse,
 }
 
@@ -76,7 +76,7 @@ fn query(
 ) -> Option<EditorHostResponse> {
     match TilemapRoute::from_operation(route.operation)? {
         TilemapRoute::TileDataQuery => Some(match dimension_arg(request).and_then(handler_for) {
-            Ok(handler) => (handler.query_tile_data)(request),
+            Ok(handler) => (handler.query_tile_data)(None, request),
             Err(response) => response,
         }),
         TilemapRoute::AssetsTilesetGetTiles => Some(match dimension_arg(request).and_then(handler_for) {
@@ -96,7 +96,7 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
     };
     match operation {
         TilemapRoute::TileDataQuery => match dimension_arg(request).and_then(handler_for) {
-            Ok(handler) => (handler.query_tile_data)(request),
+            Ok(handler) => (handler.query_tile_data)(None, request),
             Err(response) => response,
         },
         TilemapRoute::ResolveTileDataPath => {
@@ -134,8 +134,8 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
     }
 }
 
-/// The brush routes reach the managed brush; the others go to the session
-/// handler, as in a bare session.
+/// The brush and tile-data routes reach the live host services; the others
+/// go to the session handler, as in a bare session.
 fn dispatch_live(
     services: &dyn LiveRouteServices,
     route: PackageRoute,
@@ -143,11 +143,15 @@ fn dispatch_live(
 ) -> Option<EditorHostResponse> {
     let operation = TilemapRoute::from_operation(route.operation)?;
     match operation {
+        TilemapRoute::TileDataQuery => Some(match dimension_arg(request).and_then(handler_for) {
+            Ok(handler) => (handler.query_tile_data)(Some(services), request),
+            Err(response) => response,
+        }),
         TilemapRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),
         TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => {
             Some(services.query_managed_tool(BRUSH, request, operation == TilemapRoute::BrushSetState))
         }
-        TilemapRoute::TileDataQuery | TilemapRoute::ResolveTileDataPath | TilemapRoute::AssetsTilesetGetTiles => None,
+        TilemapRoute::ResolveTileDataPath | TilemapRoute::AssetsTilesetGetTiles => None,
     }
 }
 
