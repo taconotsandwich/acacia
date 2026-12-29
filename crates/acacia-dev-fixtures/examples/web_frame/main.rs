@@ -9,8 +9,6 @@
 //! whether all of it together keeps up with the display. A web game takes no
 //! Rust scripts, so nothing in these worlds moves.
 
-mod games;
-
 use std::{
     fs,
     path::{Path, PathBuf},
@@ -20,6 +18,7 @@ use std::{
 
 use acacia_benchmark_support::{record_context, record_measurement, set_case};
 use acacia_browser_test_support::{Browser, Launch, chrome_for_testing};
+use acacia_dev_fixtures::bench_games::{Exporter, Game, Objects};
 use acacia_web_bundle_server::{WebBundleServer, WebBundleServerOptions};
 use serde::Deserialize;
 
@@ -31,36 +30,36 @@ const GAME: Duration = Duration::from_secs(120);
 
 pub(crate) struct Case {
     id: &'static str,
-    game: games::Game,
+    game: Game,
 }
 
 const CASES: [Case; 4] = [
     Case {
         id: "web.frame.2d.empty",
-        game: games::Game {
+        game: Game {
             sample: "sample-2d-minimal",
             objects: None,
         },
     },
     Case {
         id: "web.frame.2d.sprites-1000",
-        game: games::Game {
+        game: Game {
             sample: "sample-2d-minimal",
-            objects: Some(games::Objects::Sprites),
+            objects: Some(Objects::Sprites),
         },
     },
     Case {
         id: "web.frame.3d.empty",
-        game: games::Game {
+        game: Game {
             sample: "sample-3d-minimal",
             objects: None,
         },
     },
     Case {
         id: "web.frame.3d.meshes-1000",
-        game: games::Game {
+        game: Game {
             sample: "sample-3d-minimal",
-            objects: Some(games::Objects::Meshes),
+            objects: Some(Objects::Meshes),
         },
     },
 ];
@@ -90,9 +89,9 @@ fn prepare(root: &Path, destination: &Path) -> Result<(), String> {
     if std::env::var_os("ACACIA_BENCH_RUN").is_some() {
         return Err("web games are exported before a measurement, never during one".to_owned());
     }
-    let exporter = games::Exporter::build(root)?;
+    let exporter = Exporter::build(root)?;
     for case in &CASES {
-        exporter.export(&case.game, &site(destination, case))?;
+        exporter.export_web(&case.game, &site(destination, case))?;
     }
     Ok(())
 }
