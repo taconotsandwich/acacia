@@ -19,7 +19,7 @@ use acacia_render::material::{MaterialBlendMode, MaterialCullMode, MaterialPass,
 use acacia_render::{AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     Camera3D, CameraLens, DrawIndexedIndirectArgs, InstanceData, InstanceRange, InstanceTable, LodCrossfade, LodIndex,
-    MaterialId, MeshFilter, MeshRenderer, MeshVertexOverrideStore, ProjectionType, RenderPlugin3D, StaticInstanceBatch,
+    MaterialId, MeshRenderer, MeshVertexOverrideStore, ProjectionType, RenderPlugin3D, StaticInstanceBatch,
     StaticInstanceBatches, StaticInstanceOwner, VisibilityBitset3D,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages, TextureUsages};

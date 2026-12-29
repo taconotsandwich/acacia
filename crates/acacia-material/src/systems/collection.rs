@@ -11,6 +11,7 @@ pub(super) struct CollectionResources<'a> {
     pub textures: &'a mut TextureStore,
     pub samplers: &'a mut SamplerCache,
     pub mesh_gpu_store: &'a mut MeshGpuStore,
+    pub runtime_meshes: Option<&'a acacia_render3d::RuntimeMeshRegistry>,
     pub material_bind_groups: &'a mut MaterialBindGroupStore,
     pub default_materials: &'a DefaultMaterialBindGroups,
     pub material_store: Option<&'a MaterialStore>,
@@ -330,28 +331,49 @@ pub(super) fn collect_mesh_entity(
     // morphs, cloth), so an entity with one draws the primary mesh's indices
     // at every level and never draws another level over them.
     let vertex_buffer_override = res.vertex_overrides.and_then(|o| o.get(input.entity));
-    let primary = acacia_render3d::engine::mesh_filter_handle(input.mesh_filter);
-    let selected_mesh = match vertex_buffer_override {
-        Some(_) => primary,
-        None => acacia_render3d::engine::mesh_filter_lod_mesh(input.mesh_filter, lod.level),
-    };
-    let bounds_mesh = selected_mesh.get().or_else(|| primary.get());
-    let Some(bounds_mesh) = bounds_mesh else {
-        table.clear_crossfade(input.entity);
-        return;
-    };
+    let (bounds_mesh, gpu_mesh, is_runtime) =
+        if let Some(runtime_handle) = acacia_render3d::engine::mesh_filter_runtime_handle(input.mesh_filter) {
+            let Some(registry) = res.runtime_meshes else {
+                table.clear_crossfade(input.entity);
+                return;
+            };
+            let Some(bounds_mesh) = registry.get(runtime_handle).map(|entry| Arc::clone(entry.mesh())) else {
+                table.clear_crossfade(input.entity);
+                return;
+            };
+            let Some(gpu_mesh) = res
+                .mesh_gpu_store
+                .get_or_upload_runtime(runtime_handle, registry, res.gpu, res.buffers)
+                .cloned()
+            else {
+                table.clear_crossfade(input.entity);
+                return;
+            };
+            (bounds_mesh, gpu_mesh, true)
+        } else {
+            let primary = acacia_render3d::engine::mesh_filter_handle(input.mesh_filter);
+            let selected_mesh = match vertex_buffer_override {
+                Some(_) => primary,
+                None => acacia_render3d::engine::mesh_filter_lod_mesh(input.mesh_filter, lod.level),
+            };
+            let Some(bounds_mesh) = selected_mesh.get().or_else(|| primary.get()) else {
+                table.clear_crossfade(input.entity);
+                return;
+            };
+            let gpu_mesh = match vertex_buffer_override {
+                Some(_) => res
+                    .mesh_gpu_store
+                    .get_or_upload(selected_mesh, res.gpu, res.buffers)
+                    .cloned(),
+                None => resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers),
+            };
+            let Some(gpu_mesh) = gpu_mesh else {
+                table.clear_crossfade(input.entity);
+                return;
+            };
+            (bounds_mesh, gpu_mesh, false)
+        };
     let (bounds_center, bounds_radius) = bounding_sphere(&bounds_mesh.bounds(), input.transform);
-    let gpu_mesh = match vertex_buffer_override {
-        Some(_) => res
-            .mesh_gpu_store
-            .get_or_upload(selected_mesh, res.gpu, res.buffers)
-            .cloned(),
-        None => resolve_lod_gpu_mesh(input.mesh_filter, lod.level, res.mesh_gpu_store, res.gpu, res.buffers),
-    };
-    let Some(gpu_mesh) = gpu_mesh else {
-        table.clear_crossfade(input.entity);
-        return;
-    };
     let model_matrix = Mat4::from_scale_rotation_translation(
         input.transform.scale(),
         input.transform.rotation(),
@@ -359,7 +381,7 @@ pub(super) fn collect_mesh_entity(
     );
     let moving = table.is_moving(slot);
     res.live_materials.insert(input.renderer.material());
-    let incoming = if input.visible && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
+    let incoming = if input.visible && !is_runtime && vertex_buffer_override.is_none() && dithers_lod(&prepared) {
         incoming_lod(res, input.mesh_filter, input.transform, lod).and_then(|incoming| {
             table
                 .set_crossfade(input.entity, incoming.crossfade)
@@ -427,12 +449,27 @@ pub(super) fn collect_skinned_entity(
         return;
     };
 
-    let Some(base) = acacia_render3d::engine::mesh_filter_handle(input.mesh_filter).get() else {
+    let runtime_handle = acacia_render3d::engine::mesh_filter_runtime_handle(input.mesh_filter);
+    let Some(base) = acacia_render3d::engine::mesh_filter_resolve_mesh(input.mesh_filter, res.runtime_meshes) else {
         return;
     };
     let (bounds_center, bounds_radius) =
         render_bounding_sphere(&base.bounds(), input.transform, Some(skinned_renderer));
-    let Some(level) = skinned_level(res, input.mesh_filter, skinned_renderer, &base, lod_level) else {
+    let Some(level) = (if let Some(handle) = runtime_handle {
+        res.runtime_meshes
+            .and_then(|registry| {
+                res.mesh_gpu_store
+                    .get_or_upload_runtime(handle, registry, res.gpu, res.buffers)
+                    .cloned()
+            })
+            .map(|gpu_mesh| SkinnedLevel {
+                mesh: Arc::clone(&base),
+                source_vertices: None,
+                gpu_mesh,
+            })
+    } else {
+        skinned_level(res, input.mesh_filter, skinned_renderer, &base, lod_level)
+    }) else {
         return;
     };
     let skinned_vertex_buffer = if let Some(prepared) = skinned_gpu_store.get_current(

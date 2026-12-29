@@ -18,7 +18,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, CameraLens, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId,
-    MeshFilter, MeshRenderer, ProjectionType,
+    MeshRenderer, ProjectionType,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};

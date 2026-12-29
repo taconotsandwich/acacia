@@ -22,6 +22,7 @@ pub(super) type CollectDrawSceneResources<'a> = (
     Option<Res<'a, MeshVertexOverrideStore>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
     Option<Res<'a, acacia_render3d::StaticInstanceBatches>>,
+    Option<Res<'a, acacia_render3d::RuntimeMeshRegistry>>,
 );
 
 #[derive(Clone, Copy)]

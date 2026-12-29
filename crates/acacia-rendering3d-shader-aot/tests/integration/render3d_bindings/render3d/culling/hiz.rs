@@ -15,7 +15,7 @@ use acacia_render::{
     AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize, engine::RhiRenderGraph, hiz_mip_dims,
 };
 use acacia_render3d::{
-    Camera3D, CameraLens, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
+    Camera3D, CameraLens, DrawIndexedIndirectArgs, MaterialId, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,

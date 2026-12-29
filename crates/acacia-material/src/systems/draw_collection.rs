@@ -106,6 +106,7 @@ pub fn collect_draw_lists(
         vertex_overrides,
         skinned_gpu_store,
         static_batches,
+        runtime_meshes,
     ) = scene_resources;
     let (
         Some(gpu),
@@ -144,6 +145,7 @@ pub fn collect_draw_lists(
         textures: &mut textures,
         samplers: &mut samplers,
         mesh_gpu_store: &mut mesh_gpu_store,
+        runtime_meshes: runtime_meshes.as_deref(),
         material_bind_groups: &mut material_bind_groups,
         default_materials: &default_materials,
         material_store: material_store.as_deref(),
