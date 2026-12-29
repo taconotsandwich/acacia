@@ -237,3 +237,163 @@ public sealed class ReloadWindow : EditorWindow
     services.shutdown_with_host();
     assert!(!marker.exists(), "editor shutdown is not a user window close either");
 }
+
+#[test]
+fn runtime_title_and_unsaved_state_reach_dock_and_survive_reload() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_fixture, services, assembly) = window_fixture(
+        r#"
+using System.Numerics;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty", Title = "Static Title", Dock = DockArea.Right)]
+public sealed class RuntimePropsWindow : EditorWindow
+{
+    [MenuItem("Tests/Update Props")]
+    public static void UpdateProps()
+    {
+        var window = EditorWindows.Open<RuntimePropsWindow>();
+        window.Apply();
+    }
+
+    private void Apply()
+    {
+        Title = "Updated Title";
+        MinSize = new Vector2(420.0f, 260.0f);
+        MaxSize = new Vector2(640.0f, 480.0f);
+        HasUnsavedChanges = true;
+    }
+}
+"#,
+    );
+    assert_eq!(services.dock().borrow().title_for("dirty"), "Static Title");
+    services.execute_extension_command("menu:Tests/Update Props").unwrap();
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Updated Title",
+        "runtime Title must override the static declaration title in the dock"
+    );
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([420.0, 260.0]));
+    assert_eq!(
+        services.dock().borrow().panel_max_size("dirty"),
+        Some([Some(640.0), Some(480.0)])
+    );
+    let declarations = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            declarations,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services.sync_extension_windows();
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Updated Title",
+        "runtime Title must survive reload"
+    );
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([420.0, 260.0]));
+    assert_eq!(
+        services.dock().borrow().panel_max_size("dirty"),
+        Some([Some(640.0), Some(480.0)])
+    );
+    assert!(services.request_extension_window_close("dirty").unwrap());
+    let prompts = services.take_window_close_prompts();
+    assert_eq!(prompts.len(), 1, "HasUnsavedChanges must survive reload");
+    assert_eq!(prompts[0].title, "Updated Title");
+    services
+        .complete_window_close(&prompts[0], SaveDecision::Discard)
+        .unwrap();
+    services.shutdown_with_host();
+}
+
+#[test]
+fn constructor_base_properties_follow_recompiled_assembly_while_runtime_edits_survive() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let source = |title: &str, min_w: f32, min_h: f32| {
+        format!(
+            r#"
+using System.Numerics;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty", Title = "Declared Title", Dock = DockArea.Right)]
+public sealed class CtorPropsWindow : EditorWindow
+{{
+    public CtorPropsWindow()
+    {{
+        Title = "{title}";
+        MinSize = new Vector2({min_w}f, {min_h}f);
+    }}
+
+    [MenuItem("Tests/Set Runtime Title")]
+    public static void SetRuntimeTitle()
+    {{
+        var window = EditorWindows.Open<CtorPropsWindow>();
+        window.Title = "Runtime Title";
+    }}
+}}
+"#
+        )
+    };
+    let (fixture, services, _) = window_fixture(&source("V1 Title", 300.0, 200.0));
+    assert_eq!(services.dock().borrow().title_for("dirty"), "V1 Title");
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([300.0, 200.0]));
+
+    let reload_with = |title: &str, min_w: f32, min_h: f32| {
+        let v = source(title, min_w, min_h);
+        let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("DirtyWindow.cs", &v)]);
+        let declarations = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                declarations,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+        services.sync_extension_windows();
+    };
+
+    reload_with("V2 Title", 400.0, 300.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "V2 Title",
+        "unchanged constructor Title must follow the reloaded assembly"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([400.0, 300.0]),
+        "unchanged constructor MinSize must follow the reloaded assembly"
+    );
+
+    services
+        .execute_extension_command("menu:Tests/Set Runtime Title")
+        .unwrap();
+    assert_eq!(services.dock().borrow().title_for("dirty"), "Runtime Title");
+
+    reload_with("V3 Title", 450.0, 320.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Runtime Title",
+        "runtime-edited Title must survive first reload"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([450.0, 320.0]),
+        "unchanged constructor MinSize must still follow the reloaded assembly"
+    );
+
+    reload_with("V4 Title", 480.0, 360.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Runtime Title",
+        "runtime-edited Title must survive second reload too"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([480.0, 360.0]),
+        "unchanged constructor MinSize must keep following the reloaded assembly"
+    );
+    services.shutdown_with_host();
+}

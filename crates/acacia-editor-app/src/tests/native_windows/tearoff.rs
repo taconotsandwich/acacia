@@ -6,7 +6,7 @@ fn secondary_first_present_has_content_fitted_to_its_window() {
     for (panel, title) in [("log", "Log"), ("inspector", "Inspector")] {
         for scale in [1.0, 2.0] {
             let (mut app, thread, _) = driver::service_fixture();
-            let (window, canvas) = super::super::create_canvas_window(&mut app.world, title).unwrap();
+            let (window, canvas) = super::super::create_canvas_window(&mut app.world, title, None, None).unwrap();
             let mut windows = app.world.resource_mut::<Windows>();
             let native = windows.get_mut(window).unwrap();
             native.scale_factor = scale;

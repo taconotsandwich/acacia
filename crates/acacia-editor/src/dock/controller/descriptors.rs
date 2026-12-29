@@ -11,6 +11,8 @@ pub(super) struct PanelDescriptorView<'a> {
     pub(super) role: PanelRole,
     pub(super) default_region: Region,
     pub(super) default_floating: bool,
+    pub(super) min_size: Option<[f32; 2]>,
+    pub(super) max_size: Option<[Option<f32>; 2]>,
 }
 
 impl DockState {
@@ -28,6 +30,8 @@ impl DockState {
                 role: descriptor.role,
                 default_region: descriptor.region.into(),
                 default_floating: false,
+                min_size: None,
+                max_size: None,
             })
             .or_else(|| {
                 self.managed_panels
@@ -40,6 +44,8 @@ impl DockState {
                         role: descriptor.role,
                         default_region: descriptor.default_region,
                         default_floating: descriptor.default_floating,
+                        min_size: descriptor.min_size,
+                        max_size: descriptor.max_size,
                     })
             })
     }
@@ -66,6 +72,8 @@ impl DockState {
                 role: descriptor.role,
                 default_region: descriptor.region.into(),
                 default_floating: false,
+                min_size: None,
+                max_size: None,
             })
             .collect::<Vec<_>>();
         let mut managed = self
@@ -78,6 +86,8 @@ impl DockState {
                 role: descriptor.role,
                 default_region: descriptor.default_region,
                 default_floating: descriptor.default_floating,
+                min_size: descriptor.min_size,
+                max_size: descriptor.max_size,
             })
             .collect::<Vec<_>>();
         managed.sort_by(|a, b| a.title.cmp(b.title).then_with(|| a.id.cmp(b.id)));

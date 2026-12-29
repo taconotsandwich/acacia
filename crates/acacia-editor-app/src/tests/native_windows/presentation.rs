@@ -78,7 +78,7 @@ fn dock_sync_completes_frames_while_the_session_is_busy() {
 #[test]
 fn a_new_canvas_paints_within_four_frames_while_the_session_is_busy() {
     let (mut app, thread, _) = driver::service_fixture();
-    let (window, canvas) = super::super::create_canvas_window(&mut app.world, "Inspector").unwrap();
+    let (window, canvas) = super::super::create_canvas_window(&mut app.world, "Inspector", None, None).unwrap();
     app.world.resource_mut::<WindowCommands>().queue.clear();
     let mut frame = app.world.resource::<EditorDock>().frames[&0].clone();
     frame.owner = acacia_editor::dock::controller::DockWindow::Floating("inspector".into());

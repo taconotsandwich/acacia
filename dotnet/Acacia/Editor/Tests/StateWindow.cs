@@ -40,6 +40,27 @@ public sealed class StateWindow : EditorWindow
         Transient = 9;
     }
 
+    public void ConfigureProperties()
+    {
+        Title = "Custom Runtime Title";
+        MinSize = new System.Numerics.Vector2(420.0f, 260.0f);
+        MaxSize = new System.Numerics.Vector2(640.0f, float.PositiveInfinity);
+        HasUnsavedChanges = true;
+        UpdateInterval = TimeSpan.FromMilliseconds(25);
+    }
+
+    public string DescribeProperties() =>
+        string.Join(
+            "|",
+            Title,
+            MinSize.X.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MinSize.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            float.IsFinite(MaxSize.X) ? MaxSize.X.ToString(System.Globalization.CultureInfo.InvariantCulture) : "inf",
+            float.IsFinite(MaxSize.Y) ? MaxSize.Y.ToString(System.Globalization.CultureInfo.InvariantCulture) : "inf",
+            HasUnsavedChanges,
+            UpdateInterval.TotalMilliseconds.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        );
+
     public string Describe() =>
         string.Join(
             "|",
@@ -60,5 +81,46 @@ public sealed class StateWindow : EditorWindow
     private static void Register() =>
         EditorWindowRegistry.Register(new EditorWindowDescriptor(Id, "Tree state", "Tests", DockArea.Right), () =>
             new StateWindow()
+        );
+}
+
+public sealed class ConstructorPropsWindow : EditorWindow
+{
+    public const string Id = "acacia.tests.constructor-props.window";
+    public const string ConfigEnv = "ACACIA_TEST_CTOR_PROPS_FILE";
+
+    public ConstructorPropsWindow()
+    {
+        string? configFile = Environment.GetEnvironmentVariable(ConfigEnv);
+        if (string.IsNullOrEmpty(configFile) || !File.Exists(configFile))
+        {
+            Title = "V1 Title";
+            MinSize = new System.Numerics.Vector2(300.0f, 200.0f);
+            return;
+        }
+
+        string[] parts = File.ReadAllText(configFile).Split('|');
+        Title = parts[0];
+        MinSize = new System.Numerics.Vector2(
+            float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture),
+            float.Parse(parts[2], System.Globalization.CultureInfo.InvariantCulture)
+        );
+    }
+
+    public void SetRuntimeTitle(string title) => Title = title;
+
+    public string DescribeProperties() =>
+        string.Join(
+            "|",
+            Title,
+            MinSize.X.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            MinSize.Y.ToString(System.Globalization.CultureInfo.InvariantCulture)
+        );
+
+    [OnCodeInitializing]
+    private static void Register() =>
+        EditorWindowRegistry.Register(
+            new EditorWindowDescriptor(Id, "Constructor props", "Tests", DockArea.Right),
+            () => new ConstructorPropsWindow()
         );
 }

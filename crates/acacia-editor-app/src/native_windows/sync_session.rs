@@ -1,11 +1,19 @@
 use super::*;
 
-pub(super) type DockProjection = (
-    DockSnapshot,
-    acacia_editor::dock::model::DockTree,
-    DockFrame,
-    Vec<(String, String)>,
-);
+pub(super) struct FloatingPanelInfo {
+    pub panel: String,
+    pub title: String,
+    pub min_size: Option<[f32; 2]>,
+    pub max_size: Option<[Option<f32>; 2]>,
+}
+
+pub(super) struct DockProjection {
+    pub snapshot: DockSnapshot,
+    pub tree: acacia_editor::dock::model::DockTree,
+    pub main_min_sizes: BTreeMap<String, [f32; 2]>,
+    pub main: DockFrame,
+    pub floating: Vec<FloatingPanelInfo>,
+}
 
 pub(super) struct SyncInput {
     pub previous: Option<DockSnapshot>,
@@ -126,11 +134,19 @@ impl SyncInput {
         let floating = dock
             .floating_panels()
             .into_iter()
-            .map(|panel| {
-                let title = dock.title_for(&panel);
-                (panel, title)
+            .map(|panel| FloatingPanelInfo {
+                title: dock.title_for(&panel),
+                min_size: dock.panel_min_size(&panel),
+                max_size: dock.panel_max_size(&panel),
+                panel,
             })
             .collect::<Vec<_>>();
-        (DockSnapshot::capture(&dock), dock.tree().clone(), main, floating)
+        DockProjection {
+            snapshot: DockSnapshot::capture(&dock),
+            tree: dock.tree().clone(),
+            main_min_sizes: dock.managed_min_sizes(),
+            main,
+            floating,
+        }
     }
 }

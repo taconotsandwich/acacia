@@ -368,6 +368,9 @@ pub struct WindowState {
     /// The smallest client area the user can resize the window to, in
     /// physical pixels, or `None` when the window has no minimum.
     pub min_size: Option<[u32; 2]>,
+    /// The largest client area the user can resize the window to, in
+    /// physical pixels, or `None` when the window has no maximum.
+    pub max_size: Option<[u32; 2]>,
     /// Seconds the oldest outstanding render request has waited for a frame
     /// to be submitted for presentation. Zero when idle or just presented;
     /// this is not a display scan-out timestamp or an OS overview detector.
@@ -440,6 +443,7 @@ impl Default for WindowState {
             minimized: false,
             maximized: false,
             min_size: None,
+            max_size: None,
             presentation_wait_seconds: 0.0,
             close_requested: false,
             resized: false,

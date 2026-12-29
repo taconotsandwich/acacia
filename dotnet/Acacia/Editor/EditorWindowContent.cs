@@ -1,4 +1,12 @@
 namespace Acacia.Editor;
 
-/// <summary>The document an open editor window presents, and the number of repaints it requested.</summary>
-internal sealed record EditorWindowContent(string DeclarationId, string? Document, ulong Repaints, ulong Instance);
+/// <summary>What an open editor window presents, its repaint count and its runtime title and size bounds.</summary>
+internal sealed record EditorWindowContent(
+    string DeclarationId,
+    string? Document,
+    ulong Repaints,
+    ulong Instance,
+    string Title,
+    float[]? MinSize,
+    float?[]? MaxSize
+);

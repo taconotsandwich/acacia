@@ -14,7 +14,11 @@ fn min_size(id: WindowId, size: [u32; 2]) -> WindowCommand {
 }
 
 fn only_min(min: [u32; 2]) -> LogicalSizes {
-    LogicalSizes { min, opening: None }
+    LogicalSizes {
+        min,
+        max: None,
+        opening: None,
+    }
 }
 
 #[test]
@@ -38,6 +42,7 @@ fn the_primary_window_opens_at_its_projects_default_size() {
         LogicalSizes::of_primary(&world, [1100, 720]),
         LogicalSizes {
             min: [1100, 720],
+            max: None,
             opening: Some([1280, 800]),
         }
     );
@@ -81,6 +86,7 @@ fn an_opening_size_is_asked_for_once_when_the_window_is_first_restored() {
     });
     let sizes = LogicalSizes {
         min: [960, 600],
+        max: None,
         opening: Some([1120, 720]),
     };
     track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
@@ -134,6 +140,7 @@ fn an_opening_size_is_asked_for_only_by_a_smaller_window() {
         });
         let sizes = LogicalSizes {
             min: [960, 600],
+            max: None,
             opening: Some([1120, 720]),
         };
         track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
@@ -172,6 +179,7 @@ fn world_with_created_window(min: [u32; 2], opening: [u32; 2]) -> World {
     });
     let sizes = LogicalSizes {
         min,
+        max: None,
         opening: Some(opening),
     };
     track_logical_sizes(&mut world, PRIMARY_WINDOW_ID, sizes);
@@ -341,5 +349,71 @@ fn tracked_sizes_wait_for_the_window_states() {
     assert_eq!(
         world.resource::<WindowCommands>().queue,
         [min_size(PRIMARY_WINDOW_ID, [1100, 720])]
+    );
+}
+
+#[test]
+fn a_windows_maximum_size_follows_scale_updates_and_clears() {
+    let mut world = world_with_main_window(WindowState {
+        scale_factor: 2.0,
+        ..WindowState::default()
+    });
+    let panel = world.resource_mut::<Windows>().create(&WindowDescriptor::default());
+    world.resource_mut::<Windows>().get_mut(panel).unwrap().scale_factor = 2.0;
+    track_logical_sizes(
+        &mut world,
+        panel,
+        LogicalSizes {
+            min: [240, 120],
+            max: Some([640, 480]),
+            opening: None,
+        },
+    );
+
+    keep_logical_sizes(&mut world);
+    keep_logical_sizes(&mut world);
+    world.resource_mut::<Windows>().get_mut(panel).unwrap().scale_factor = 1.5;
+    keep_logical_sizes(&mut world);
+    track_logical_sizes(
+        &mut world,
+        panel,
+        LogicalSizes {
+            min: [240, 120],
+            max: Some([800, 600]),
+            opening: None,
+        },
+    );
+    keep_logical_sizes(&mut world);
+    track_logical_sizes(
+        &mut world,
+        panel,
+        LogicalSizes {
+            min: [240, 120],
+            max: None,
+            opening: None,
+        },
+    );
+    keep_logical_sizes(&mut world);
+    keep_logical_sizes(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [
+            min_size(panel, [480, 240]),
+            WindowCommand::SetMaxSize {
+                id: panel,
+                size: Some([1280, 960]),
+            },
+            min_size(panel, [360, 180]),
+            WindowCommand::SetMaxSize {
+                id: panel,
+                size: Some([960, 720]),
+            },
+            WindowCommand::SetMaxSize {
+                id: panel,
+                size: Some([1200, 900]),
+            },
+            WindowCommand::SetMaxSize { id: panel, size: None },
+        ]
     );
 }

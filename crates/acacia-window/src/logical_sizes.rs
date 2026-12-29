@@ -15,6 +15,8 @@ use crate::{WindowCommands, WindowId, WindowState, Windows};
 pub struct LogicalSizes {
     /// The smallest the window can be made.
     pub min: [u32; 2],
+    /// The largest the window can be made, or `None` when unbounded.
+    pub max: Option<[u32; 2]>,
     /// The size a window that opened smaller takes the first time it is
     /// neither maximized, fullscreen nor minimized. The primary window opens
     /// at its project's default size in physical pixels, before its scale
@@ -39,7 +41,11 @@ impl LogicalSizes {
         let opening = world
             .get_resource::<PlayerSettings>()
             .map(|player| [player.default_width, player.default_height]);
-        Self { min, opening }
+        Self {
+            min,
+            max: None,
+            opening,
+        }
     }
 }
 
@@ -48,6 +54,9 @@ struct Kept {
     sizes: LogicalSizes,
     /// The window's scale factor when its minimum size was last set.
     min_scale: Option<f64>,
+    /// The logical maximum size and scale factor last sent as `SetMaxSize`,
+    /// or `None` when no maximum is applied.
+    max_sent: Option<([u32; 2], f64)>,
     /// The size and scale factor the window had when its opening size was
     /// last asked for, if it has stayed restored since.
     asked_at: Option<([u32; 2], f64)>,
@@ -59,6 +68,7 @@ impl Kept {
     fn is_settled(&self, window: &WindowState) -> bool {
         let mut seen = *self;
         seen.take_min(window);
+        seen.take_max(window);
         seen.due_opening(window);
         seen == *self
     }
@@ -69,6 +79,22 @@ impl Kept {
         let scale = window.scale_factor;
         let last = self.min_scale.replace(scale);
         (last != Some(scale)).then(|| physical_size(self.sizes.min, scale))
+    }
+
+    /// The maximum size command to issue for `window` in physical pixels:
+    /// `Some(Some(size))` when bounded and unset or its scale changed,
+    /// `Some(None)` when a previously set bound was cleared, and `None` when
+    /// already applied or never bounded.
+    fn take_max(&mut self, window: &WindowState) -> Option<Option<[u32; 2]>> {
+        let scale = window.scale_factor;
+        match self.sizes.max {
+            Some(max) if self.max_sent != Some((max, scale)) => {
+                self.max_sent = Some((max, scale));
+                Some(Some(physical_size(max, scale)))
+            }
+            None if self.max_sent.take().is_some() => Some(None),
+            _ => None,
+        }
     }
 
     /// The opening size to ask for in physical pixels, when `window` is
@@ -108,12 +134,26 @@ pub fn track_logical_sizes(world: &mut World, id: WindowId, sizes: LogicalSizes)
     if world.get_resource::<WindowSizes>().is_none() {
         world.insert_resource(WindowSizes::default());
     }
-    let kept = Kept {
-        sizes,
-        min_scale: None,
-        asked_at: None,
+    let mut tracked = world.resource_mut::<WindowSizes>();
+    let kept = match tracked.0.get(&id).copied() {
+        Some(previous) => Kept {
+            sizes,
+            min_scale: (previous.sizes.min == sizes.min)
+                .then_some(previous.min_scale)
+                .flatten(),
+            max_sent: previous.max_sent,
+            asked_at: (previous.sizes.opening == sizes.opening)
+                .then_some(previous.asked_at)
+                .flatten(),
+        },
+        None => Kept {
+            sizes,
+            min_scale: None,
+            max_sent: None,
+            asked_at: None,
+        },
     };
-    world.resource_mut::<WindowSizes>().0.insert(id, kept);
+    tracked.0.insert(id, kept);
 }
 
 /// `logical` in physical pixels at `scale_factor`.
@@ -121,11 +161,11 @@ pub fn physical_size(logical: [u32; 2], scale_factor: f64) -> [u32; 2] {
     logical.map(|side| (f64::from(side) * scale_factor).round() as u32)
 }
 
-/// Set each tracked window's minimum size again whenever its scale factor
-/// changes, a move to another monitor included, and ask for its opening size
-/// while it is owed. A window that is gone is forgotten. A tool that names
-/// logical sizes runs it in `LateUpdate`, after the systems that open its
-/// windows. A frame in which nothing is due writes no resource.
+/// Set each tracked window's minimum and maximum size again whenever its scale
+/// factor or bounds change, a move to another monitor included, and ask for
+/// its opening size while it is owed. A window that is gone is forgotten. A
+/// tool that names logical sizes runs it in `LateUpdate`, after the systems
+/// that open its windows. A frame in which nothing is due writes no resource.
 pub fn keep_logical_sizes(world: &mut World) {
     world.resource_scope::<WindowSizes, _>(|world, mut tracked| {
         let settled = world.get_resource::<Windows>().is_none_or(|windows| {
@@ -141,12 +181,15 @@ pub fn keep_logical_sizes(world: &mut World) {
             let due = world
                 .resource::<Windows>()
                 .get(id)
-                .map(|window| (kept.take_min(window), kept.due_opening(window)));
-            let Some((min, opening)) = due else {
+                .map(|window| (kept.take_min(window), kept.take_max(window), kept.due_opening(window)));
+            let Some((min, max, opening)) = due else {
                 return false;
             };
             if min.is_some() {
                 world.resource_mut::<WindowCommands>().set_min_size_for(id, min);
+            }
+            if let Some(max) = max {
+                world.resource_mut::<WindowCommands>().set_max_size_for(id, max);
             }
             if let Some([width, height]) = opening {
                 world.resource_mut::<WindowCommands>().set_size_for(id, width, height);

@@ -29,6 +29,11 @@ pub enum WindowCommand {
         id: WindowId,
         size: Option<[u32; 2]>,
     },
+    /// Maximum client area in physical pixels; `None` clears the constraint.
+    SetMaxSize {
+        id: WindowId,
+        size: Option<[u32; 2]>,
+    },
     /// Move the window so its client area's top-left corner sits at
     /// `position`, in desktop physical pixels.
     SetPosition {
@@ -143,6 +148,7 @@ impl WindowCommand {
             | Self::SetTitle { id, .. }
             | Self::SetSize { id, .. }
             | Self::SetMinSize { id, .. }
+            | Self::SetMaxSize { id, .. }
             | Self::SetPosition { id, .. }
             | Self::SetMaximized { id, .. }
             | Self::SetDocumentEdited { id, .. }
@@ -202,6 +208,10 @@ impl WindowCommands {
 
     pub fn set_min_size_for(&mut self, id: WindowId, size: Option<[u32; 2]>) {
         self.queue.push(WindowCommand::SetMinSize { id, size });
+    }
+
+    pub fn set_max_size_for(&mut self, id: WindowId, size: Option<[u32; 2]>) {
+        self.queue.push(WindowCommand::SetMaxSize { id, size });
     }
 
     pub fn set_maximized_for(&mut self, id: WindowId, maximized: bool) {

@@ -163,6 +163,8 @@ pub fn managed_window_panels(declarations: &ManagedEditorDeclarations) -> Vec<Ma
                 role: acacia_editor::dock::registry::role_for_region(default_region),
                 default_region,
                 default_floating,
+                min_size: None,
+                max_size: None,
             }
         })
         .collect::<Vec<_>>();

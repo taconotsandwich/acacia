@@ -23,6 +23,7 @@ struct FloatingWindow {
     panel: String,
     canvas: Entity,
     confirmed: bool,
+    sizes: LogicalSizes,
 }
 
 #[derive(Default)]
@@ -153,12 +154,18 @@ fn sync(world: &mut World) {
 }
 
 fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, result: sync_session::DockProjection) {
-    let (snapshot, tree, main, floating) = result;
+    let sync_session::DockProjection {
+        snapshot,
+        tree,
+        main_min_sizes,
+        main,
+        floating,
+    } = result;
     state.previous = Some(snapshot);
     let removed: Vec<_> = state
         .floating
         .iter()
-        .filter(|(_, window)| !floating.iter().any(|(panel, _)| panel == &window.panel))
+        .filter(|(_, window)| !floating.iter().any(|info| info.panel == window.panel))
         .map(|(id, _)| *id)
         .collect();
     for id in removed {
@@ -168,18 +175,20 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
         world.resource_mut::<WindowCommands>().request_close_for(id);
         world.resource_mut::<EditorDock>().bounds.remove(&id.0);
     }
-    for (panel, title) in &floating {
-        if state.floating.values().any(|window| &window.panel == panel) {
+    for info in &floating {
+        if state.floating.values().any(|window| window.panel == info.panel) {
             continue;
         }
-        if let Some((id, canvas)) = create_canvas_window(world, title) {
+        let sizes = floating_logical_sizes(info.min_size, info.max_size);
+        if let Some((id, canvas)) = create_canvas_window(world, &info.title, info.min_size, info.max_size) {
             world.resource_mut::<WindowCloseRequests>().defer(id);
             state.floating.insert(
                 id,
                 FloatingWindow {
-                    panel: panel.clone(),
+                    panel: info.panel.clone(),
                     canvas,
                     confirmed: false,
+                    sizes,
                 },
             );
         }
@@ -187,10 +196,10 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
     // A panel whose window could not open yet is tried again next frame.
     let opened = floating
         .iter()
-        .all(|(panel, _)| state.floating.values().any(|window| &window.panel == panel));
+        .all(|info| state.floating.values().any(|window| window.panel == info.panel));
     state.synced = opened.then_some(inputs);
     let mut frames = BTreeMap::from([(0, main.clone())]);
-    for (id, window) in &state.floating {
+    for (id, window) in &mut state.floating {
         let Some(native) = world.resource::<Windows>().get(*id).cloned() else {
             continue;
         };
@@ -200,13 +209,28 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
             native.width as f32 / native.scale_factor as f32,
             native.height as f32 / native.scale_factor as f32,
         ]);
-        let title = floating
-            .iter()
-            .find(|(panel, _)| panel == &window.panel)
-            .map(|(_, title)| title.clone())
-            .unwrap_or_default();
+        let info = floating.iter().find(|info| info.panel == window.panel);
+        let title = info.map(|info| info.title.clone()).unwrap_or_default();
         if native.title != title {
             world.resource_mut::<WindowCommands>().set_title_for(*id, title.clone());
+        }
+        if let Some(info) = info {
+            let next_sizes = floating_logical_sizes(info.min_size, info.max_size);
+            if window.sizes != next_sizes {
+                window.sizes = next_sizes;
+                track_logical_sizes(world, *id, next_sizes);
+                let min_phys = physical_size(next_sizes.min, native.scale_factor);
+                let mut width = native.width.max(min_phys[0]);
+                let mut height = native.height.max(min_phys[1]);
+                if let Some(max) = next_sizes.max {
+                    let max_phys = physical_size(max, native.scale_factor);
+                    width = width.min(max_phys[0]);
+                    height = height.min(max_phys[1]);
+                }
+                if width != native.width || height != native.height {
+                    world.resource_mut::<WindowCommands>().set_size_for(*id, width, height);
+                }
+            }
         }
         frames.insert(
             id.0,
@@ -238,6 +262,7 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
     // here, after it ran, asks for that frame.
     let mut dock = world.resource_mut::<EditorDock>();
     dock.main_tree = Some(tree);
+    dock.main_min_sizes = main_min_sizes;
     if dock.frames != frames {
         dock.frames = frames;
         dock.bounds.clear();
@@ -249,18 +274,74 @@ fn apply_projection(world: &mut World, state: &mut DockWindows, inputs: u64, res
 /// can be made.
 const FLOATING_SIZE: [u32; 2] = [520, 620];
 const FLOATING_MIN_SIZE: [u32; 2] = [320, 240];
+/// Cap applied to the unbounded axis when only one axis of `MaxSize` is finite.
+const UNBOUNDED_AXIS_MAX_PX: u32 = 16_384;
 /// How far a floating panel window opens from the main window, in logical
 /// pixels on each axis.
 const FLOATING_OFFSET: f64 = 72.0;
 
+fn floating_logical_sizes(min_size: Option<[f32; 2]>, max_size: Option<[Option<f32>; 2]>) -> LogicalSizes {
+    let min = match min_size {
+        Some([w, h]) => [
+            if w.is_finite() && w > 0.0 {
+                (w.round() as u32).max(1)
+            } else {
+                FLOATING_MIN_SIZE[0]
+            },
+            if h.is_finite() && h > 0.0 {
+                (h.round() as u32).max(1)
+            } else {
+                FLOATING_MIN_SIZE[1]
+            },
+        ],
+        None => FLOATING_MIN_SIZE,
+    };
+    let max = max_size.and_then(|[w, h]| {
+        let w = w
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| (v.round() as u32).max(1));
+        let h = h
+            .filter(|v| v.is_finite() && *v > 0.0)
+            .map(|v| (v.round() as u32).max(1));
+        match (w, h) {
+            (None, None) => None,
+            (Some(w), Some(h)) => Some([w.max(min[0]), h.max(min[1])]),
+            (Some(w), None) => Some([w.max(min[0]), UNBOUNDED_AXIS_MAX_PX.max(min[1])]),
+            (None, Some(h)) => Some([UNBOUNDED_AXIS_MAX_PX.max(min[0]), h.max(min[1])]),
+        }
+    });
+    LogicalSizes {
+        min,
+        max,
+        opening: None,
+    }
+}
+
+fn floating_opening_size(sizes: LogicalSizes) -> [u32; 2] {
+    let mut width = FLOATING_SIZE[0].max(sizes.min[0]);
+    let mut height = FLOATING_SIZE[1].max(sizes.min[1]);
+    if let Some([max_w, max_h]) = sizes.max {
+        width = width.min(max_w);
+        height = height.min(max_h);
+    }
+    [width, height]
+}
+
 /// Opens the native window of a floating panel: at the panel's opening size
 /// and a little below and right of the main window, both at the scale of the
-/// main window, the one the panel opens beside, and no smaller than its
-/// minimum at whatever scale the panel's own window has.
-fn open_floating_window(world: &mut World, title: &str) -> WindowId {
+/// main window, the one the panel opens beside, and clamped to its minimum and
+/// maximum at whatever scale the panel's own window has.
+fn open_floating_window(
+    world: &mut World,
+    title: &str,
+    min_size: Option<[f32; 2]>,
+    max_size: Option<[Option<f32>; 2]>,
+) -> WindowId {
+    let sizes = floating_logical_sizes(min_size, max_size);
+    let opening = floating_opening_size(sizes);
     let mut windows = world.resource_mut::<Windows>();
     let scale = windows.primary().map_or(1.0, |main| main.scale_factor);
-    let [width, height] = physical_size(FLOATING_SIZE, scale);
+    let [width, height] = physical_size(opening, scale);
     let descriptor = WindowDescriptor {
         title: title.to_string(),
         width,
@@ -280,20 +361,22 @@ fn open_floating_window(world: &mut World, title: &str) -> WindowId {
         state.scale_factor = scale;
     }
     world.resource_mut::<WindowCommands>().create_for(id, descriptor);
-    let sizes = LogicalSizes {
-        min: FLOATING_MIN_SIZE,
-        opening: None,
-    };
     track_logical_sizes(world, id, sizes);
     id
 }
 
-pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(WindowId, Entity)> {
+pub(crate) fn create_canvas_window(
+    world: &mut World,
+    title: &str,
+    min_size: Option<[f32; 2]>,
+    max_size: Option<[Option<f32>; 2]>,
+) -> Option<(WindowId, Entity)> {
     let document = world.resource::<UIDocumentStore>().iter().find_map(|(entity, _)| {
         let canvas = world.get_component::<UICanvas>(*entity)?;
         (canvas.target_window() == PRIMARY_WINDOW_ID).then(|| canvas.document_id().clone())
     })?;
-    let id = open_floating_window(world, title);
+    let opening = floating_opening_size(floating_logical_sizes(min_size, max_size));
+    let id = open_floating_window(world, title, min_size, max_size);
     let entity = world.spawn();
     world.add_component(
         entity,
@@ -304,7 +387,7 @@ pub(crate) fn create_canvas_window(world: &mut World, title: &str) -> Option<(Wi
             .with_target_window(id)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_reference_resolution(FLOATING_SIZE.map(|side| side as f32))
+            .with_reference_resolution(opening.map(|side| side as f32))
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)
             .with_pixels_per_unit(100.0)

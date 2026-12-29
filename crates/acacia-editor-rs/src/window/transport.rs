@@ -29,15 +29,45 @@ impl Windows {
                 let mut open = serde_json::Map::new();
                 let mut close_prompts = vec![];
                 for entry in self.entries() {
-                    open.insert(entry.handle.id().into(), json!({"declarationId": entry.declaration, "instance": entry.handle.instance(), "document": *entry.gui.document.borrow(), "repaints": entry.handle.0.repaints.get()}));
+                    let properties = entry.handle.properties().ok();
+                    let title = properties
+                        .as_ref()
+                        .map(|properties| properties.title.clone())
+                        .unwrap_or_default();
+                    let min_size = properties.as_ref().and_then(|properties| {
+                        let [w, h] = properties.min_size;
+                        (w.is_finite() && h.is_finite() && (w > 0.0 || h > 0.0)).then_some([w.max(0.0), h.max(0.0)])
+                    });
+                    let max_size = properties.as_ref().and_then(|properties| {
+                        let w = properties.max_size[0];
+                        let h = properties.max_size[1];
+                        let w = (w.is_finite() && w > 0.0).then_some(w);
+                        let h = (h.is_finite() && h > 0.0).then_some(h);
+                        (w.is_some() || h.is_some()).then_some([w, h])
+                    });
+                    open.insert(
+                        entry.handle.id().into(),
+                        json!({
+                            "declarationId": entry.declaration,
+                            "instance": entry.handle.instance(),
+                            "document": *entry.gui.document.borrow(),
+                            "repaints": entry.handle.0.repaints.get(),
+                            "title": title,
+                            "minSize": min_size,
+                            "maxSize": max_size,
+                        }),
+                    );
                     if let Some(prompt) = entry.pending_close.borrow().clone() {
                         close_prompts.push(prompt);
                     }
                 }
                 close_prompts.sort_by_key(|prompt| prompt["request"].as_u64());
-                Ok(
-                    json!({"registered": self.registered(), "open": open, "closePrompts": close_prompts, "failures": std::mem::take(&mut *self.failures.borrow_mut())}),
-                )
+                Ok(json!({
+                    "registered": self.registered(),
+                    "open": open,
+                    "closePrompts": close_prompts,
+                    "failures": std::mem::take(&mut *self.failures.borrow_mut()),
+                }))
             }
             "windowOpen" => {
                 self.open(id()?, false)?;

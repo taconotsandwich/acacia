@@ -153,6 +153,10 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
             id,
             size: Some([320, 240]),
         },
+        WindowCommand::SetMaxSize {
+            id,
+            size: Some([800, 600]),
+        },
         WindowCommand::SetPosition {
             id,
             position: [-40, 120],
@@ -166,6 +170,7 @@ fn applying_a_write_records_what_it_changes_in_the_windows_state() {
     assert_eq!(state.title, "Lighthouse");
     assert_eq!((state.width, state.height), (800, 600));
     assert_eq!(state.min_size, Some([320, 240]));
+    assert_eq!(state.max_size, Some([800, 600]));
     assert_eq!(state.desktop_origin, Some([-40, 120]));
     assert!(state.maximized);
     assert!(state.resized);
@@ -181,11 +186,13 @@ fn clearing_the_minimum_size_or_restoring_the_window_records_it() {
     let id = PRIMARY_WINDOW_ID;
     let mut state = WindowState {
         min_size: Some([320, 240]),
+        max_size: Some([800, 600]),
         maximized: true,
         ..WindowState::default()
     };
 
     apply_window_command_state(&mut state, &checked(WindowCommand::SetMinSize { id, size: None }));
+    apply_window_command_state(&mut state, &checked(WindowCommand::SetMaxSize { id, size: None }));
     apply_window_command_state(
         &mut state,
         &checked(WindowCommand::SetMaximized { id, maximized: false }),
@@ -351,6 +358,17 @@ fn the_values_of_a_write_or_a_window_to_open_are_judged_without_a_window() {
     );
     assert_eq!(check_window_command_values(&min_size(Some([320, 240]))), Ok(()));
     assert_eq!(check_window_command_values(&min_size(None)), Ok(()));
+    let max_size = |size| WindowCommand::SetMaxSize { id: gone, size };
+    assert_eq!(
+        check_window_command_values(&max_size(Some([640, 0]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(
+        check_window_command_values(&max_size(Some([0, 480]))),
+        Err(WindowError::EmptySize)
+    );
+    assert_eq!(check_window_command_values(&max_size(Some([640, 480]))), Ok(()));
+    assert_eq!(check_window_command_values(&max_size(None)), Ok(()));
     assert_eq!(
         check_window_command_values(&WindowCommand::RequestClose { id: gone }),
         Ok(())

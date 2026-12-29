@@ -62,7 +62,17 @@ fn split_drag_dock_and_undock_sequences_round_trip_unchanged() {
             let total: f32 = children.iter().map(|child| child.weight).sum();
             let pair = children[gutter].weight + children[gutter + 1].weight;
             let minimum = 0.01 * pair / total;
-            tree.set_split_boundary(&path, gutter, fraction, minimum, minimum);
+            tree.set_split_boundary(
+                &path,
+                gutter,
+                fraction,
+                crate::dock::model::SplitBounds {
+                    min_before: minimum,
+                    min_after: minimum,
+                    max_before: None,
+                    max_after: None,
+                },
+            );
             assert_roundtrip(&project, &tree, &[]);
         }
         tree.close_panel(panels::GAME_VIEW);

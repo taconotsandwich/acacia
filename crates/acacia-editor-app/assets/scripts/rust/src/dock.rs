@@ -72,6 +72,7 @@ pub struct DockRequest {
 pub struct EditorDock {
     pub frames: BTreeMap<u64, DockFrame>,
     pub main_tree: Option<acacia_editor::dock::model::DockTree>,
+    pub main_min_sizes: BTreeMap<String, [f32; 2]>,
     pub bounds: BTreeMap<u64, [f32; 4]>,
     pub requests: Vec<DockRequest>,
 }
@@ -88,9 +89,10 @@ impl EditorDock {
             match &frame.owner {
                 DockWindow::Main => {
                     if let Some(tree) = &self.main_tree {
-                        let layout = acacia_editor::dock::solve::solve(
+                        let layout = acacia_editor::dock::solve::solve_with_min(
                             tree,
                             acacia_editor::dock::solve::Size { w: width, h: height },
+                            |panel| self.main_min_sizes.get(panel).copied(),
                         );
                         for (leaf, solved) in frame.leaves.iter_mut().zip(layout.leaves) {
                             leaf.x = solved.rect.x;

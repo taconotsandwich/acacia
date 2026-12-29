@@ -1,4 +1,7 @@
-use std::{collections::HashMap, path::PathBuf};
+use std::{
+    collections::{BTreeMap, HashMap},
+    path::PathBuf,
+};
 
 use crate::panels::{ASSET_PREVIEW, GAME_VIEW, PROFILER, PanelAvailability, PanelRole, VIEWPORT, WORLD_HIERARCHY};
 use acacia_paths::AcaciaPaths;
@@ -60,7 +63,7 @@ pub struct DockState {
     user_paths: Option<AcaciaPaths>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct ManagedPanelDescriptor {
     pub id: String,
     pub title: String,
@@ -68,6 +71,8 @@ pub struct ManagedPanelDescriptor {
     pub role: PanelRole,
     pub default_region: Region,
     pub default_floating: bool,
+    pub min_size: Option<[f32; 2]>,
+    pub max_size: Option<[Option<f32>; 2]>,
 }
 
 impl Default for DockState {
@@ -166,7 +171,7 @@ impl DockState {
 
     pub fn resolve(&mut self) {
         self.resolve_default_geometry();
-        self.layout = super::solve::solve(&self.tree, self.area);
+        self.layout = super::solve::solve_with_min(&self.tree, self.area, |panel| self.panel_min_size(panel));
     }
 
     fn resolve_default_geometry(&mut self) {
@@ -177,6 +182,13 @@ impl DockState {
         if self.area.w < 1.0 || self.area.h < 1.0 {
             return;
         }
+        let managed_panels = &self.managed_panels;
+        let panel_min_size = |id: &str| {
+            managed_panels
+                .iter()
+                .find(|panel| panel.id == id)
+                .and_then(|panel| panel.min_size)
+        };
         if self.auto_horizontal
             && let DockNode::Split {
                 orientation: Orientation::Horizontal,
@@ -188,6 +200,12 @@ impl DockState {
             let mut fixed_targets = vec![None; children.len()];
             for (index, child) in children.iter().enumerate() {
                 if let DockNode::Leaf { tabs, .. } = &child.node {
+                    let min_width = tabs
+                        .iter()
+                        .filter_map(|id| panel_min_size(id))
+                        .map(|min| min[0])
+                        .filter(|value| value.is_finite() && *value > 0.0)
+                        .fold(0.0_f32, f32::max);
                     let is_left = tabs.iter().any(|id| {
                         crate::panels::descriptor(id).is_some_and(|d| d.region == crate::panels::PanelRegion::Left)
                     });
@@ -195,9 +213,9 @@ impl DockState {
                         crate::panels::descriptor(id).is_some_and(|d| d.region == crate::panels::PanelRegion::Right)
                     });
                     if index == 0 && is_left && !is_right {
-                        fixed_targets[index] = Some(registry::DEFAULT_LEFT_WIDTH);
+                        fixed_targets[index] = Some(registry::DEFAULT_LEFT_WIDTH.max(min_width));
                     } else if index == children.len() - 1 && is_right && !is_left {
-                        fixed_targets[index] = Some(registry::DEFAULT_RIGHT_WIDTH);
+                        fixed_targets[index] = Some(registry::DEFAULT_RIGHT_WIDTH.max(min_width));
                     }
                 }
             }
@@ -245,11 +263,18 @@ impl DockState {
                 && let DockNode::Leaf { tabs, selected } = &children[1].node
             {
                 let selected_panel = tabs.get(*selected).map(String::as_str).unwrap_or("");
+                let min_height = tabs
+                    .iter()
+                    .filter_map(|id| panel_min_size(id))
+                    .map(|min| min[1])
+                    .filter(|value| value.is_finite() && *value > 0.0)
+                    .fold(0.0_f32, f32::max);
                 let desired_bottom = if registry::is_tall_bottom_panel(selected_panel) {
                     registry::TALL_BOTTOM_HEIGHT
                 } else {
                     registry::DEFAULT_BOTTOM_HEIGHT
-                };
+                }
+                .max(min_height);
                 let available = (self.area.h - SPLITTER_THICKNESS).max(0.0);
                 if available > 1.0 {
                     let min_top = (available * 0.25).max(MIN_CENTER_PX.min(available * 0.5));
@@ -313,6 +338,21 @@ impl DockState {
         } else {
             self.title_for(panel)
         }
+    }
+
+    pub fn panel_min_size(&self, panel: &str) -> Option<[f32; 2]> {
+        self.descriptor_for(panel).and_then(|descriptor| descriptor.min_size)
+    }
+
+    pub fn panel_max_size(&self, panel: &str) -> Option<[Option<f32>; 2]> {
+        self.descriptor_for(panel).and_then(|descriptor| descriptor.max_size)
+    }
+
+    pub fn managed_min_sizes(&self) -> BTreeMap<String, [f32; 2]> {
+        self.managed_panels
+            .iter()
+            .filter_map(|panel| panel.min_size.map(|min| (panel.id.clone(), min)))
+            .collect()
     }
 }
 

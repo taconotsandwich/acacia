@@ -16,6 +16,8 @@ fn registered_managed_panels_round_trip_without_requiring_closed_panels() {
                 role: PanelRole::Tool,
                 default_region: Region::Right,
                 default_floating: false,
+                min_size: None,
+                max_size: None,
             })
             .collect()
     };

@@ -12,9 +12,9 @@ Package: `acacia-editor`. Zone: tooling.
 - Reads and writes the shell document's elements and each panel's own
   elements through `acacia_ui_mount::dom::Document` and `UICollectionRows`,
   and receives DOM `UIEvent`s through root capture listeners.
-- Lays out the dock: reflows each window's tree to its bounds, handles tab
-  drags and floating windows through `EditorDock`. Tabs mark the focused
-  panel and whether Play runs.
+- Lays out the dock: reflows each window's tree to its bounds while
+  honoring managed minimum sizes, handles tab drags and floating windows
+  through `EditorDock`. Tabs mark the focused panel and whether Play runs.
 - Presents the hierarchy, inspector, asset browser and preview, activity
   log, build, profiler, notifications, menus and project panels. The
   hierarchy's role switch dims what a server or a client would not load.

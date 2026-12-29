@@ -60,9 +60,14 @@ impl DockState {
             }
             let fraction = ((cursor - sp.axis_origin) / sp.axis_available).clamp(0.0, 1.0);
             let fallback_min = (min_size::FALLBACK_MIN_LEAF_PX / sp.axis_available).clamp(0.0, 0.49);
-            let (min_before, min_after) = self
-                .splitter_min_fractions(sp.split_path.as_slice(), sp.gutter, sp.vertical)
-                .unwrap_or((fallback_min, fallback_min));
+            let bounds = self
+                .splitter_bounds(sp.split_path.as_slice(), sp.gutter, sp.vertical)
+                .unwrap_or(crate::dock::model::SplitBounds {
+                    min_before: fallback_min,
+                    min_after: fallback_min,
+                    max_before: None,
+                    max_after: None,
+                });
             let split_path = sp.split_path.clone();
             let gutter = sp.gutter;
             let vertical = sp.vertical;
@@ -71,14 +76,24 @@ impl DockState {
             } else {
                 self.auto_vertical = false;
             }
-            self.tree
-                .set_split_boundary(&split_path, gutter, fraction, min_before, min_after);
+            self.tree.set_split_boundary(&split_path, gutter, fraction, bounds);
         }
     }
 
-    fn splitter_min_fractions(&self, split_path: &[usize], gutter: usize, vertical: bool) -> Option<(f32, f32)> {
-        min_size::splitter_min_fractions(&self.tree, &self.layout, split_path, gutter, vertical, |panel| {
-            self.descriptor_for(panel).map(|descriptor| descriptor.role)
+    fn splitter_bounds(
+        &self,
+        split_path: &[usize],
+        gutter: usize,
+        vertical: bool,
+    ) -> Option<crate::dock::model::SplitBounds> {
+        min_size::splitter_bounds(&self.tree, &self.layout, split_path, gutter, vertical, |panel| {
+            self.descriptor_for(panel)
+                .map(|descriptor| min_size::PanelSizeBounds {
+                    role: Some(descriptor.role),
+                    min_size: descriptor.min_size,
+                    max_size: descriptor.max_size,
+                })
+                .unwrap_or_default()
         })
     }
 }

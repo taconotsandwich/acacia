@@ -113,6 +113,8 @@ fn leaf_slots_mark_registered_panels_known_and_managed_panels_unknown() {
         role: PanelRole::Inspector,
         default_region: Region::Right,
         default_floating: false,
+        min_size: None,
+        max_size: None,
     }]);
     assert!(state.open_or_select_panel("acacia.tests.plugin.window"));
     state.resolve();

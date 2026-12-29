@@ -115,6 +115,171 @@ public sealed class EditorWindowTreeStateTests
         Assert.Equal((1, 2), (window.Kept, window.Spoiled));
     }
 
+    [Fact]
+    public void Window_base_properties_survive_reload_and_restart()
+    {
+        const string expected = "Custom Runtime Title|420|260|640|inf|True|25";
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "acacia-window-props-state-" + Guid.NewGuid().ToString("N")
+        );
+        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
+        var paths = new[] { typeof(StateWindow).Assembly.Location };
+        try
+        {
+            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths))
+            {
+                first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+                Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
+                using var reloaded = EditorPluginBootstrap.ReloadForTesting(first, paths);
+                Assert.Equal(
+                    expected,
+                    Call(reloaded.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
+                );
+            }
+
+            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            {
+                first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+                Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
+            }
+
+            using (var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            {
+                Assert.Equal(
+                    expected,
+                    Call(restarted.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
+                );
+            }
+        }
+        finally
+        {
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Unchanged_constructor_base_properties_follow_new_constructor_on_reload()
+    {
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "acacia-window-ctor-unchanged-" + Guid.NewGuid().ToString("N")
+        );
+        string configFile = Path.Combine(directory, "ctor.txt");
+        var paths = new[] { typeof(ConstructorPropsWindow).Assembly.Location };
+        string? previousEnv = Environment.GetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(configFile, "V1 Title|300|200");
+            Environment.SetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv, configFile);
+
+            using var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths);
+            first.Invoke(() => first.Windows.OpenById(ConstructorPropsWindow.Id));
+            Assert.Equal(
+                "V1 Title|300|200",
+                Call(
+                    first.Windows.OpenWindow(ConstructorPropsWindow.Id)!,
+                    nameof(ConstructorPropsWindow.DescribeProperties)
+                )
+            );
+
+            File.WriteAllText(configFile, "V2 Title|400|300");
+            using var reloaded = EditorPluginBootstrap.ReloadForTesting(first, paths);
+            Assert.Equal(
+                "V2 Title|400|300",
+                Call(
+                    reloaded.Windows.OpenWindow(ConstructorPropsWindow.Id)!,
+                    nameof(ConstructorPropsWindow.DescribeProperties)
+                )
+            );
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv, previousEnv);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Runtime_changed_base_property_survives_two_reloads_and_restart_while_others_follow_constructor()
+    {
+        string directory = Path.Combine(
+            Path.GetTempPath(),
+            "acacia-window-ctor-partial-" + Guid.NewGuid().ToString("N")
+        );
+        string configFile = Path.Combine(directory, "ctor.txt");
+        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
+        var paths = new[] { typeof(ConstructorPropsWindow).Assembly.Location };
+        string? previousEnv = Environment.GetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv);
+        try
+        {
+            Directory.CreateDirectory(directory);
+            File.WriteAllText(configFile, "V1 Title|300|200");
+            Environment.SetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv, configFile);
+
+            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            {
+                first.Invoke(() => first.Windows.OpenById(ConstructorPropsWindow.Id));
+                EditorWindow initial = first.Windows.OpenWindow(ConstructorPropsWindow.Id)!;
+                initial
+                    .GetType()
+                    .GetMethod(nameof(ConstructorPropsWindow.SetRuntimeTitle))!
+                    .Invoke(initial, new object[] { "Runtime Title" });
+
+                File.WriteAllText(configFile, "V2 Title|400|300");
+                using var reloadOne = EditorPluginBootstrap.ReloadForTesting(first, paths, state: location);
+                Assert.Equal(
+                    "Runtime Title|400|300",
+                    Call(
+                        reloadOne.Windows.OpenWindow(ConstructorPropsWindow.Id)!,
+                        nameof(ConstructorPropsWindow.DescribeProperties)
+                    )
+                );
+
+                File.WriteAllText(configFile, "V3 Title|450|320");
+                using var reloadTwo = EditorPluginBootstrap.ReloadForTesting(reloadOne, paths, state: location);
+                Assert.Equal(
+                    "Runtime Title|450|320",
+                    Call(
+                        reloadTwo.Windows.OpenWindow(ConstructorPropsWindow.Id)!,
+                        nameof(ConstructorPropsWindow.DescribeProperties)
+                    )
+                );
+            }
+
+            var saved = Assert.Single(new EditorWindowStateStore(location).Read(), state =>
+                state.Id == ConstructorPropsWindow.Id
+            );
+            Assert.NotNull(saved.Properties);
+            Assert.Equal("Runtime Title", saved.Properties!.Title);
+            Assert.Null(saved.Properties.MinSize);
+            Assert.Null(saved.Properties.MaxSize);
+            Assert.Null(saved.Properties.HasUnsavedChanges);
+            Assert.Null(saved.Properties.UpdateIntervalTicks);
+
+            File.WriteAllText(configFile, "V4 Title|480|360");
+            using (var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            {
+                Assert.Equal(
+                    "Runtime Title|480|360",
+                    Call(
+                        restarted.Windows.OpenWindow(ConstructorPropsWindow.Id)!,
+                        nameof(ConstructorPropsWindow.DescribeProperties)
+                    )
+                );
+            }
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv, previousEnv);
+            if (Directory.Exists(directory))
+                Directory.Delete(directory, recursive: true);
+        }
+    }
+
     // The tag byte after the one table key `key` in an AVAL payload: u32 key length, the key, the tag.
     private static byte[] Retag(byte[] payload, string key, byte from, byte to)
     {

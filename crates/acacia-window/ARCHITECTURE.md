@@ -34,7 +34,7 @@ Package: `acacia-window`. Zone: runtime.
 | `menu`, `src/menu/context.rs` | `WindowMenus`: menu bars, shortcuts, context menus (`WindowContextMenuError`) and the actions they activate |
 | `file_dialog` | `WindowFileDialogs`: the file dialogs a window is asked to show (`WindowFileDialogRequest`) and their answers (`WindowFileDialogResult`, `WindowFileDialogError`) |
 | `close`, `preparation`, `system_preferences` | `WindowCloseRequests`; `WindowPreparation`, the readiness checks a window waits on before it shows; `SystemPreferences`, the reader's system-wide text scale and reduced motion as the backend reads them (`None`: not reported) |
-| `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor; the opening size is owed until the window has it or is resized, since a window manager that maximizes late ignores a size asked for before |
+| `coordinates`, `logical_sizes` | `WindowState::point_to`, a point from one window into another; `LogicalSizes`, the minimum, maximum and opening size a tool names in logical pixels, which `keep_logical_sizes` holds each tracked window to at its own scale factor; the opening size is owed until the window has it or is resized, since a window manager that maximizes late ignores a size asked for before |
 | `player` | The window a project's `PlayerSettings` describe: `player_window_descriptor`; `apply_player_settings`, which every host calls once the settings are loaded, so a game reads the same window whether or not one opens for it; `reset_player_cursor`; `record_primary_pointer` |
 | `monitors`, `monitor_writes` | `Monitors`: the `MonitorInfo` list a backend reports through `report_monitors`, each with the `VideoMode`s it can switch to; `MonitorsChangedEvent`, sent with the engine event `MONITORS_CHANGED` when the list changes. `monitor_writes`: what `check_window_command` asks of the list for `SetMonitor`, `SetVideoMode` and exclusive `SetFullscreen`, which before the first report is nothing, so a choice made while the startup world attaches is queued for the backend to settle; and the request as `WindowState` records it until the backend writes what the platform did |
 | `native`, `open_files` | `NativeWindow`, `NativeWindowHandle`, `NativeWindowHandles`; `PendingOpenFiles` FIFO queue of OS open-file requests |
@@ -49,7 +49,7 @@ Package: `acacia-window`. Zone: runtime.
   `WindowId::PRIMARY` is 0. `WindowState` is also kept as its own
   resource for the primary window; `sync_primary_state` copies it in.
 - `WindowCommands`: what the game asks of a window (create, title, size,
-  minimum size, position, maximize, theme, fullscreen, present mode, cursor,
+  minimum/maximum size, position, maximize, theme, fullscreen, present mode, cursor,
   text input, clipboard, attention, focus, close); the backend applies it.
 - `WindowEvents`: what the backend reports; drained at the frame
   boundary into `WindowInputFrames`.
@@ -75,7 +75,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 ## Invariants and decisions
 
-1. Positions, sizes and minimum sizes are physical pixels, as the
+1. Positions, sizes and size bounds are physical pixels, as the
    platform reports them; a consumer that knows the window's scale
    converts them, and `logical_sizes` does so for a tool's own sizes.
 2. An event folds only into its own window's frame. Resize, minimize

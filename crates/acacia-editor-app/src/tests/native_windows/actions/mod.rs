@@ -125,6 +125,8 @@ fn docking_back_a_panel_that_only_lives_in_its_own_window_closes_it() {
             role: PanelRole::Render,
             default_region: Region::Center,
             default_floating: true,
+            min_size: None,
+            max_size: None,
         }]);
         dock.toggle_panel(panel);
         assert!(dock.is_floating(panel));

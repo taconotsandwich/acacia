@@ -197,6 +197,13 @@ impl AcaciaApp {
                     }
                     self.update_window_state(id, |state| state.min_size = size);
                 }
+                WindowCommand::SetMaxSize { id, size } => {
+                    let size = size.map(|[width, height]| [width.max(1), height.max(1)]);
+                    if let Some(window) = self.windows.get(&id) {
+                        window.set_max_inner_size(size.map(|[width, height]| PhysicalSize::new(width, height)));
+                    }
+                    self.update_window_state(id, |state| state.max_size = size);
+                }
                 WindowCommand::SetPosition { id, position } => {
                     // winit places a window by its frame, and the position
                     // names its client area, so the frame moves by how far

@@ -86,20 +86,39 @@ internal sealed partial class ManagedEditorWindowHost
                 or RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
     }
 
-    /// <summary>What each open window presents: its document and how many repaints it asked for.</summary>
+    /// <summary>What each open window presents: document, repaint count, title and size bounds.</summary>
     public IReadOnlyDictionary<string, EditorWindowContent> GetOpenWindowContents() =>
         _openWindows
             .OrderBy(entry => entry.Key, StringComparer.Ordinal)
             .ToDictionary(
                 entry => entry.Key,
-                entry => new EditorWindowContent(
-                    entry.Value.DeclarationId,
-                    entry.Value.Gui.DocumentPath,
-                    entry.Value.Repaints,
-                    entry.Value.Instance
-                ),
+                entry =>
+                {
+                    EditorWindow window = entry.Value.Window;
+                    return new EditorWindowContent(
+                        entry.Value.DeclarationId,
+                        entry.Value.Gui.DocumentPath,
+                        entry.Value.Repaints,
+                        entry.Value.Instance,
+                        window.Title,
+                        SanitizeMinSize(window.MinSize),
+                        SanitizeMaxSize(window.MaxSize)
+                    );
+                },
                 StringComparer.Ordinal
             );
+
+    private static float[]? SanitizeMinSize(System.Numerics.Vector2 minSize) =>
+        float.IsFinite(minSize.X) && float.IsFinite(minSize.Y) && (minSize.X > 0.0f || minSize.Y > 0.0f)
+            ? new[] { MathF.Max(0.0f, minSize.X), MathF.Max(0.0f, minSize.Y) }
+            : null;
+
+    private static float?[]? SanitizeMaxSize(System.Numerics.Vector2 maxSize)
+    {
+        float? width = float.IsFinite(maxSize.X) && maxSize.X > 0.0f ? maxSize.X : null;
+        float? height = float.IsFinite(maxSize.Y) && maxSize.Y > 0.0f ? maxSize.Y : null;
+        return width is null && height is null ? null : new[] { width, height };
+    }
 
     internal EditorWindowSnapshot Snapshot(ulong declarationRevision = 0) =>
         new(
@@ -299,6 +318,7 @@ internal sealed partial class ManagedEditorWindowHost
         _focusedWindow = null;
         foreach (var (id, _, window) in closed)
         {
+            window.BindWriteNotification(null);
             if (!enabled.Contains(window))
                 continue;
             using var callback = EditorSessionContext.Running(CallbackName(window));
@@ -413,6 +433,7 @@ internal sealed partial class ManagedEditorWindowHost
     // failure closes it again and is reported to the caller.
     private void Show(string id, string declarationId, EditorWindow window)
     {
+        window.BindWriteNotification(_onWrite);
         var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()), _onWrite);
         _openWindows[id] = open;
         _onWrite();
@@ -436,6 +457,7 @@ internal sealed partial class ManagedEditorWindowHost
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
             {
                 _openWindows.Remove(id);
+                window.BindWriteNotification(null);
                 try
                 {
                     window.OnDisable();
@@ -555,6 +577,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!_openWindows.Remove(id, out var open))
             return;
+        open.Window.BindWriteNotification(null);
         _onWrite();
         if (_retiring)
             _retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
@@ -603,6 +626,7 @@ internal sealed partial class ManagedEditorWindowHost
         }
         if (value is EditorWindow window && registration.WindowType.IsInstanceOfType(window))
         {
+            window.RecordConstructedBaseline();
             return window;
         }
 
@@ -712,6 +736,7 @@ internal sealed partial class ManagedEditorWindowHost
             )
             {
                 _openWindows.Remove(instanceId);
+                open.Window.BindWriteNotification(null);
                 continue;
             }
             retained = true;
@@ -733,7 +758,10 @@ internal sealed partial class ManagedEditorWindowHost
                 .Select(entry => entry.Key)
                 .ToArray()
         )
-            _openWindows.Remove(id);
+        {
+            if (_openWindows.Remove(id, out var orphaned))
+                orphaned.Window.BindWriteNotification(null);
+        }
         var opening = _openWindows
             .OrderBy(entry =>
             {
