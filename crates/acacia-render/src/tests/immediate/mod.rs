@@ -15,7 +15,9 @@ use crate::plugin::RenderCorePlugin;
 use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
-use super::feature::{depth_batches_for_camera, overlay_batch_for_camera, world_view_projection};
+use super::feature::{
+    depth_batches_for_camera, overlay_batch_for_camera, overlay_labels_for_camera, world_view_projection,
+};
 use super::{AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature};
 
 fn world_view(space: RenderViewSpace) -> CurrentRenderView {
@@ -262,6 +264,7 @@ fn render_core_clears_immediate_primitives_after_frame() {
         g3.line(Vec3::ZERO, Vec3::X, CoreColor::WHITE);
         g3.with_depth_mode(GizmoDepthMode::Overlay)
             .triangle(Vec3::ZERO, Vec3::X, Vec3::Y, CoreColor::WHITE);
+        g3.label(Vec3::ZERO, "Tag", CoreColor::WHITE, 12.0);
     }
 
     app.update();
@@ -269,4 +272,107 @@ fn render_core_clears_immediate_primitives_after_frame() {
     let collected = collect_frame(&app.world.resource::<Gizmos2D>(), &app.world.resource::<Gizmos3D>());
     assert!(collected.is_empty());
     assert!(app.world.resource::<GizmoRenderFrame>().is_empty());
+}
+
+#[test]
+fn gizmo_labels_filter_by_space_and_layer_mask_and_draw_on_top_in_every_view() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: 0b0010,
+    });
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
+        s.label(Vec2::ZERO, "2d-visible", CoreColor::WHITE, 12.0);
+    }
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0001));
+        s.label(Vec2::ZERO, "2d-masked", CoreColor::WHITE, 12.0);
+    }
+
+    let mut g3 = Gizmos3D::new();
+    {
+        let mut s = g3.with_layer_mask(RenderLayerMask::new(0b0010));
+        s.label(Vec3::ZERO, "3d-depth", CoreColor::WHITE, 12.0);
+        s.with_depth_mode(GizmoDepthMode::Occluded(0.25))
+            .label(Vec3::X, "3d-occluded", CoreColor::WHITE, 12.0);
+        s.with_depth_mode(GizmoDepthMode::Overlay)
+            .label(Vec3::Y, "3d-overlay", CoreColor::WHITE, 12.0);
+    }
+    {
+        let mut s = g3.with_layer_mask(RenderLayerMask::new(0b0001));
+        s.label(Vec3::Z, "3d-masked", CoreColor::WHITE, 12.0);
+    }
+    app.world.insert_resource(collect_frame(&g2, &g3));
+    crate::world_text::world_text_prepare_system(&mut app.world);
+
+    let labels_3d = overlay_labels_for_camera(&app.world, RenderViewSpace::World3D);
+    assert_eq!(
+        labels_3d.len(),
+        3,
+        "3D overlay must draw DepthTested, Occluded and Overlay 3D labels matching the culling mask"
+    );
+
+    let labels_2d = overlay_labels_for_camera(&app.world, RenderViewSpace::World2D);
+    assert_eq!(
+        labels_2d.len(),
+        2,
+        "2D overlay must draw 2D labels plus Overlay-tagged 3D labels matching the culling mask"
+    );
+}
+
+#[test]
+fn label_only_gizmo_frame_schedules_immediate_overlay_pass() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(world_view(RenderViewSpace::World3D));
+    let mut g3 = Gizmos3D::new();
+    g3.label(Vec3::ZERO, "Origin", CoreColor::WHITE, 14.0);
+    app.world.insert_resource(collect_frame(&Gizmos2D::new(), &g3));
+    crate::world_text::world_text_prepare_system(&mut app.world);
+
+    let mut graph = RhiRenderGraph::new(64, 64);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
+    let pass_count = graph.pass_count();
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &app.world);
+    assert_eq!(
+        graph.pass_count(),
+        pass_count + 1,
+        "a label-only gizmo frame must schedule the immediate_overlay pass"
+    );
+}
+
+#[test]
+fn gizmo_label_matrix_projects_on_screen_and_rejects_behind_camera() {
+    let viewport = crate::CameraViewportPixels {
+        x: 0,
+        y: 0,
+        width: 100,
+        height: 80,
+    };
+    let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -5.0));
+    let proj = glam::camera::rh::proj::directx::perspective(std::f32::consts::FRAC_PI_2, 100.0 / 80.0, 0.1, 50.0);
+    let vp = proj * view;
+
+    let matrix = crate::world_text::gizmo_label_matrix(Vec3::ZERO, [20.0, 10.0], vp, viewport)
+        .expect("in-front anchor must project");
+    // Local box center (10, 5) maps to screen center (0, 0) in NDC.
+    let center = matrix * glam::Vec4::new(10.0, 5.0, 0.0, 1.0);
+    assert!(center.x.abs() < 1e-4, "center x={}", center.x);
+    assert!(center.y.abs() < 1e-4, "center y={}", center.y);
+
+    assert!(
+        crate::world_text::gizmo_label_matrix(Vec3::new(0.0, 0.0, 10.0), [20.0, 10.0], vp, viewport).is_none(),
+        "anchor behind the camera must not project"
+    );
+    assert!(
+        crate::world_text::gizmo_label_matrix(Vec3::new(0.0, 0.0, -100.0), [20.0, 10.0], vp, viewport).is_none(),
+        "anchor beyond the far plane must not project"
+    );
 }

@@ -133,6 +133,9 @@ impl Plugin for RenderCorePlugin {
         );
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "PrepareWorldText");
+        #[cfg(all(feature = "immediate", not(feature = "server")))]
+        app.schedule
+            .configure_set_order(Phase::PreRender, acacia_gizmos::COLLECT_GIZMOS_SET, "PrepareWorldText");
         if app.world.get_resource::<crate::RenderOutputPreparers>().is_none() {
             app.add_resource(crate::RenderOutputPreparers::default());
         }
@@ -141,6 +144,8 @@ impl Plugin for RenderCorePlugin {
                 crate::world_text::WORLD_TEXT_FEATURE_ID,
                 "acacia::sprites",
                 "acacia::ui_world_space",
+                #[cfg(feature = "immediate")]
+                crate::immediate::IMMEDIATE_OVERLAY_FEATURE_ID,
             ],
             crate::world_text::world_text_gpu_upload_system,
         );

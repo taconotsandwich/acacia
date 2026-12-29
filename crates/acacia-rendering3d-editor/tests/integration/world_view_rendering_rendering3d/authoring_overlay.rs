@@ -265,3 +265,86 @@ fn filled_gizmo_box_with_negative_size_is_visible() {
         "a filled gizmo box with negative size must not be culled (got {green} green pixels)"
     );
 }
+
+#[test]
+fn gizmo_drawer_labels_draw_on_top_of_3d_geometry() {
+    crate::initialize_editor_registry();
+    let mut r = ViewportRenderer::new(64, 64);
+    if !acacia_rendering_editor::viewport::gpu_ready_or_skip(r.gpu_ready()) {
+        return;
+    }
+    let material = acacia_render3d::components::MaterialId(acacia_core::AssetId::new());
+    r.app
+        .world
+        .get_resource_mut::<acacia_material::MaterialStore>()
+        .expect("editor viewport registers a MaterialStore")
+        .insert(
+            material,
+            acacia_material::UnlitMaterial::default().with_base_color(acacia_core::Color::new(1.0, 0.0, 0.0, 1.0)),
+        );
+    let mesh = acacia_loader::Handle::<acacia_mesh::Mesh>::new(acacia_core::AssetId::new());
+    acacia_loader::engine::handle_set_loading(&mesh);
+    acacia_loader::engine::handle_set_loaded(&mesh, acacia_mesh::cube_mesh());
+    let cube = r.app.world.spawn();
+    r.app
+        .world
+        .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
+    r.app.world.add_component(
+        cube,
+        acacia_render3d::components::MeshRenderer::default().with_material(material),
+    );
+    r.app.world.add_component(
+        cube,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::ZERO)
+            .with_local_rotation(glam::Quat::IDENTITY)
+            .with_local_scale(Vec3::splat(1.0))
+            .to_world(),
+    );
+    let count_yellow = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] > 180 && px[1] > 120 && px[2] < 80)
+            .count()
+    };
+    let yellow = [1.0, 1.0, 0.0, 1.0];
+
+    // Default editor camera sits at (1, 1, 1) looking at the origin; this anchor
+    // sits behind the cube and must still draw on top.
+    r.set_extension_gizmos(vec![GizmoShape::Label {
+        position: [-0.55, -0.55, -0.55],
+        text: "HI".into(),
+        color: yellow,
+    }]);
+    let behind_cube = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let yellow_pixels = count_yellow(&behind_cube);
+    assert!(
+        yellow_pixels > 10,
+        "a gizmo label behind 3D geometry must still draw on top (got {yellow_pixels} yellow pixels)"
+    );
+
+    // An anchor behind the camera must draw nothing.
+    r.set_extension_gizmos(vec![GizmoShape::Label {
+        position: [5.0, 5.0, 5.0],
+        text: "HI".into(),
+        color: yellow,
+    }]);
+    let behind_camera = r
+        .capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::EditorWorld,
+            acacia_editor_test_support::world_view::TEST_CAPTURE_TIMEOUT,
+        )
+        .unwrap();
+    let behind_camera_yellow = count_yellow(&behind_camera);
+    assert_eq!(
+        behind_camera_yellow, 0,
+        "a gizmo label behind the 3D camera must draw nothing (got {behind_camera_yellow} yellow pixels)"
+    );
+}

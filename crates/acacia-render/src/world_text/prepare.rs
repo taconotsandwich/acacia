@@ -10,6 +10,9 @@ use crate::{CurrentRenderView, RenderViewSpace, ScreenSize};
 
 use super::TextRenderer;
 
+#[cfg(feature = "immediate")]
+const MAX_GIZMO_LABEL_FONT_PX: f32 = 512.0;
+
 /// GPU instance for one glyph quad in a world-space [`TextRenderer`].
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -37,6 +40,21 @@ pub struct WorldTextDrawEntry {
     pub raster_mode: acacia_text::GlyphRasterMode,
 }
 
+/// One prepared [`acacia_gizmos::GizmoTextLabel`] in [`WorldTextDrawList`].
+#[cfg(feature = "immediate")]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GizmoLabelDrawEntry {
+    pub position: Vec3,
+    pub layout_size: [f32; 2],
+    pub depth_mode: acacia_gizmos::GizmoDepthMode,
+    pub layer_mask: u32,
+    pub is_2d: bool,
+    pub instance_start: u32,
+    pub instance_count: u32,
+    pub view_slot: usize,
+    pub raster_mode: acacia_text::GlyphRasterMode,
+}
+
 /// Prepared world-space text draws for the current frame, sorted by `(sort_layer, sort_order)`.
 #[derive(Clone, Debug, Default)]
 pub struct WorldTextDrawList {
@@ -44,9 +62,30 @@ pub struct WorldTextDrawList {
     pub instances: Vec<WorldTextGpuInstance>,
     pub(crate) glyph_keys: Vec<GlyphKey>,
     pub(crate) atlas_revision: u64,
+    #[cfg(feature = "immediate")]
+    pub(crate) gizmo_labels: Vec<GizmoLabelDrawEntry>,
 }
 
 impl WorldTextDrawList {
+    pub(crate) fn has_draws(&self) -> bool {
+        #[cfg(feature = "immediate")]
+        if !self.gizmo_labels.is_empty() {
+            return true;
+        }
+        !self.entries.is_empty()
+    }
+
+    pub(crate) fn view_slot_count(&self) -> usize {
+        #[cfg(feature = "immediate")]
+        {
+            self.entries.len() + self.gizmo_labels.len()
+        }
+        #[cfg(not(feature = "immediate"))]
+        {
+            self.entries.len()
+        }
+    }
+
     /// Recomputes instance UVs from `atlas` if the shared glyph atlas grew or
     /// repacked after [`world_text_prepare_system`] ran.
     pub(crate) fn refresh_uvs(&mut self, atlas: &GlyphAtlas) {
@@ -81,6 +120,50 @@ struct PreparedWorldText {
     shaped: ShapedText,
     scale: f32,
     color: [f32; 4],
+}
+
+#[cfg(feature = "immediate")]
+struct PreparedGizmoLabel {
+    position: Vec3,
+    layout_size: [f32; 2],
+    depth_mode: acacia_gizmos::GizmoDepthMode,
+    layer_mask: u32,
+    is_2d: bool,
+    shaped: ShapedText,
+    color: [f32; 4],
+}
+
+#[cfg(feature = "immediate")]
+pub(crate) fn gizmo_label_matrix(
+    position: Vec3,
+    layout_size: [f32; 2],
+    view_projection: Mat4,
+    viewport: crate::CameraViewportPixels,
+) -> Option<Mat4> {
+    if viewport.width == 0 || viewport.height == 0 || !position.is_finite() {
+        return None;
+    }
+    let clip = view_projection * position.extend(1.0);
+    if !clip.is_finite() || clip.w <= 1e-5 || clip.z < 0.0 || clip.z > clip.w {
+        return None;
+    }
+    let ndc = clip.truncate() / clip.w;
+    if !ndc.x.is_finite() || !ndc.y.is_finite() {
+        return None;
+    }
+    let width = viewport.width as f32;
+    let height = viewport.height as f32;
+    let anchor_x = (ndc.x + 1.0) * 0.5 * width;
+    let anchor_y = (1.0 - ndc.y) * 0.5 * height;
+    let origin_x = (anchor_x - layout_size[0] * 0.5).round();
+    let origin_y = (anchor_y - layout_size[1] * 0.5).round();
+    let sx = 2.0 / width;
+    let sy = -2.0 / height;
+    let tx = origin_x * sx - 1.0;
+    let ty = 1.0 + origin_y * sy;
+    Some(Mat4::from_cols_array(&[
+        sx, 0.0, 0.0, 0.0, 0.0, sy, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, tx, ty, 0.0, 1.0,
+    ]))
 }
 
 #[cfg(feature = "dimension-3d")]
@@ -223,9 +306,12 @@ fn world_text_raster_scale(world: &World, entity: Entity, ppu: f32, world_size: 
     (scale.is_finite() && scale > 0.0).then_some(scale.max(0.0001))
 }
 
-/// Shapes active [`TextRenderer`] components, populates [`GlyphAtlas`], and writes [`WorldTextDrawList`].
+/// Shapes active [`TextRenderer`] components and gizmo text labels, populates
+/// [`GlyphAtlas`], and writes [`WorldTextDrawList`].
 pub fn world_text_prepare_system(world: &mut World) {
     let mut prepared = Vec::new();
+    #[cfg(feature = "immediate")]
+    let mut prepared_labels = Vec::new();
     {
         let resources = world.resources();
         let (Some(mut fonts), Some(mut atlas)) = (
@@ -292,8 +378,49 @@ pub fn world_text_prepare_system(world: &mut World) {
                 color: [renderer.color.r, renderer.color.g, renderer.color.b, renderer.color.a],
             });
         });
+        #[cfg(feature = "immediate")]
+        if let Some(frame) = resources.borrow::<acacia_gizmos::GizmoRenderFrame>() {
+            for label in frame.batch_2d.labels.iter().chain(&frame.batch_3d.labels) {
+                if label.text.is_empty()
+                    || !label.position.is_finite()
+                    || !label.font_size_px.is_finite()
+                    || label.font_size_px <= 0.0
+                    || !label.color.r.is_finite()
+                    || !label.color.g.is_finite()
+                    || !label.color.b.is_finite()
+                    || !label.color.a.is_finite()
+                    || label.color.a <= 0.0
+                {
+                    continue;
+                }
+                let font_size_px = label.font_size_px.clamp(6.0, MAX_GIZMO_LABEL_FONT_PX);
+                let mut shaper = TextShaper::new(&mut fonts, font_size_px, font_size_px * 1.2);
+                let mut shaped = shaper.shape(
+                    &mut fonts,
+                    &PreparedText::verbatim(&label.text),
+                    Default::default(),
+                    f32::INFINITY,
+                );
+                shaped.raster_mode = acacia_text::GlyphRasterMode::Smooth;
+                let layout_size = [shaped.width.max(1.0), shaped.height.max(1.0)];
+                acacia_text::populate_glyph_atlas(&shaped, &mut fonts, &mut atlas, 1.0);
+                prepared_labels.push(PreparedGizmoLabel {
+                    position: label.position,
+                    layout_size,
+                    depth_mode: label.depth_mode,
+                    layer_mask: label.layer_mask,
+                    is_2d: label.is_2d,
+                    shaped,
+                    color: [label.color.r, label.color.g, label.color.b, label.color.a],
+                });
+            }
+        }
         for text in &mut prepared {
             acacia_text::refresh_glyph_uvs(&mut text.shaped, &atlas, text.scale);
+        }
+        #[cfg(feature = "immediate")]
+        for label in &mut prepared_labels {
+            acacia_text::refresh_glyph_uvs(&mut label.shaped, &atlas, 1.0);
         }
     }
 
@@ -307,7 +434,7 @@ pub fn world_text_prepare_system(world: &mut World) {
         atlas_revision,
         ..Default::default()
     };
-    for (view_slot, text) in prepared.into_iter().enumerate() {
+    for text in prepared {
         let raster_mode = text.shaped.raster_mode;
         let instance_start = list.instances.len() as u32;
         for line in &text.shaped.lines {
@@ -331,6 +458,7 @@ pub fn world_text_prepare_system(world: &mut World) {
         if instance_count == 0 {
             continue;
         }
+        let view_slot = list.entries.len();
         list.entries.push(WorldTextDrawEntry {
             entity: text.entity,
             sort_layer: text.sort_layer,
@@ -338,6 +466,45 @@ pub fn world_text_prepare_system(world: &mut World) {
             pixels_per_unit: text.pixels_per_unit,
             layout_size: text.layout_size,
             world_size: text.world_size,
+            instance_start,
+            instance_count,
+            view_slot,
+            raster_mode,
+        });
+    }
+
+    #[cfg(feature = "immediate")]
+    for label in prepared_labels {
+        let raster_mode = label.shaped.raster_mode;
+        let instance_start = list.instances.len() as u32;
+        for line in &label.shaped.lines {
+            for glyph in &line.glyphs {
+                if glyph.width <= 0.0 || glyph.height <= 0.0 {
+                    continue;
+                }
+                let (glyph_key, _) = glyph.raster_keys_with_mode(1.0, raster_mode);
+                list.glyph_keys.push(glyph_key);
+                list.instances.push(WorldTextGpuInstance {
+                    position: line.glyph_quad_position(glyph, raster_mode),
+                    size: [glyph.width, glyph.height],
+                    uv_min: glyph.uv_min,
+                    uv_max: glyph.uv_max,
+                    color: label.color,
+                    sdf_params: [glyph.sdf_px_range, 0.0, 0.0, 0.0],
+                });
+            }
+        }
+        let instance_count = list.instances.len() as u32 - instance_start;
+        if instance_count == 0 {
+            continue;
+        }
+        let view_slot = list.view_slot_count();
+        list.gizmo_labels.push(GizmoLabelDrawEntry {
+            position: label.position,
+            layout_size: label.layout_size,
+            depth_mode: label.depth_mode,
+            layer_mask: label.layer_mask,
+            is_2d: label.is_2d,
             instance_start,
             instance_count,
             view_slot,
