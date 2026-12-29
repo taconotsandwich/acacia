@@ -10,7 +10,8 @@ pub(super) fn stage_project(workspace: &Path, project: &Path, variant: &str) {
     copy_dir_recursive(&fixture_root("backend-conformance"), project);
     let native = variant != "coreclr";
     let managed = variant != "rust";
-    let manifest_path = project.join("test-project.acaprj");
+    let manifest_path =
+        acacia_project::manifest::find_project_manifest(project).expect("find staged server image project manifest");
     let mut manifest = read_toml(&manifest_path);
     let mut packages = vec![
         "acacia-networking",
@@ -162,7 +163,8 @@ importer_id = "node"
 
 pub(super) fn stage_browser(workspace: &Path, project: &Path) {
     stage_project(workspace, project, "coreclr");
-    let manifest_path = project.join("test-project.acaprj");
+    let manifest_path =
+        acacia_project::manifest::find_project_manifest(project).expect("find staged browser project manifest");
     let mut manifest = read_toml(&manifest_path);
     manifest["engine"]["packages"]["enabled"] = Value::Array(
         [

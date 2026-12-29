@@ -143,11 +143,7 @@ pub(super) fn stage_project_with(
 ) -> (PathBuf, Vec<ImportedAsset>) {
     let project = root.join("project");
     std::fs::create_dir_all(&project).expect("create project");
-    std::fs::write(
-        project.join("test-project.acaprj"),
-        project_manifest("player-parity", packages),
-    )
-    .expect("write manifest");
+    std::fs::write(project.join("test-project.acaprj"), project_manifest(packages)).expect("write manifest");
     publish(&project, &assets);
     (project, assets)
 }

@@ -61,6 +61,12 @@ fn server_image_projects_stage_with_resolvable_native_dependencies() {
             );
         }
     }
+    let browser = staged.path().join("browser");
+    staging::stage_browser(&workspace, &browser);
+    let browser_manifest =
+        acacia_project::manifest::find_project_manifest(&browser).expect("staged browser project manifest");
+    let manifest_text = fs::read_to_string(browser_manifest).unwrap();
+    assert!(manifest_text.contains("acacia-platform-web"));
 }
 
 #[test]

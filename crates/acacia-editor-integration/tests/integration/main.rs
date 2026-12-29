@@ -164,3 +164,14 @@ fn initialize_editor_registry() {
         acacia_editor_app::register(_registry);
     });
 }
+
+/// Authored `[graphics] software_adapter` value matching `ACACIA_GPU_TEST_ADAPTER`.
+#[cfg(feature = "acacia-rendering")]
+#[allow(dead_code)]
+pub(crate) fn manifest_software_adapter() -> &'static str {
+    match acacia_gpu::test_helpers::gpu_test_adapter_policy() {
+        acacia_core::SoftwareAdapterPolicy::Require => "require",
+        // No authored allow exists; a test-support build replaces forbid with the env policy.
+        acacia_core::SoftwareAdapterPolicy::Forbid | acacia_core::SoftwareAdapterPolicy::Allow => "forbid",
+    }
+}

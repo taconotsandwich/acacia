@@ -80,10 +80,7 @@ fn the_first_player_frame_has_its_external_stylesheet_and_sprite_atlas() {
     std::fs::create_dir_all(&project).unwrap();
     std::fs::write(
         project.join("test-project.acaprj"),
-        project_manifest(
-            "scene-readiness",
-            &["acacia-core", "acacia-window", "acacia-rendering2d", "acacia-ui"],
-        ),
+        project_manifest(&["acacia-core", "acacia-window", "acacia-rendering2d", "acacia-ui"]),
     )
     .unwrap();
     let data = temp.path().join("data");

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use acacia_editor_play::frame_ring::{FrameRing, FrameStorage};
 use acacia_editor_play::{FrameDescriptor, PlayModeBackend, PresentTarget};
 use acacia_editor_runtime::RuntimePlayBackend;
-use acacia_gpu::test_helpers::{GpuRequirement, gpu_requirement, gpu_test_adapter_policy};
+use acacia_gpu::test_helpers::{GpuRequirement, gpu_requirement};
 use acacia_paths::AcaciaPaths;
 
 use super::{enter, output_turn, write_manifest};
@@ -17,12 +17,7 @@ use super::{enter, output_turn, write_manifest};
 fn presenting_project(root: &Path, packages: &[&str]) -> std::path::PathBuf {
     let project = root.join("project");
     std::fs::create_dir_all(&project).unwrap();
-    let software_adapter = match gpu_test_adapter_policy() {
-        acacia_core::SoftwareAdapterPolicy::Forbid => "forbid",
-        acacia_core::SoftwareAdapterPolicy::Require => "require",
-        // No authored allow exists; a test build replaces forbid with the env policy.
-        acacia_core::SoftwareAdapterPolicy::Allow => "forbid",
-    };
+    let software_adapter = crate::manifest_software_adapter();
     write_manifest(
         &project,
         packages,
