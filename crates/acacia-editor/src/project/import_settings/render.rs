@@ -19,28 +19,41 @@ pub(super) fn render_import_settings(binding: &ResolvedImportSettings<'_>) -> Re
 fn render_schema(schema: &ImporterSettingsSchema, settings: &ImporterSettings) -> Result<Vec<InspectorField>, String> {
     let mut rows = Vec::new();
     for (key, field) in schema.editable_fields() {
+        if field.is_hidden() {
+            continue;
+        }
         let value = settings
             .get(key)
             .or_else(|| field.setting_type().optional_default())
             .ok_or_else(|| format!("complete importer settings are missing '/{key}'"))?;
+        let root_label = field.label().map(str::to_owned).unwrap_or_else(|| humanize(key));
+        let labels = vec![root_label];
         let path = vec![key.as_str()];
-        render_setting(&mut rows, &path, &json_pointer(&path), field.setting_type(), value)?;
+        render_setting(
+            &mut rows,
+            &labels,
+            &json_pointer(&path),
+            field.setting_type(),
+            value,
+            field.tooltip(),
+        )?;
     }
     Ok(rows)
 }
 
 fn render_setting(
     rows: &mut Vec<InspectorField>,
-    label_path: &[&str],
+    labels: &[String],
     pointer: &str,
     setting_type: &ImporterSettingType,
     value: &acacia_binary::Value,
+    tooltip: Option<&str>,
 ) -> Result<(), String> {
     if let ImporterSettingType::Optional {
         value: setting_type, ..
     } = setting_type
     {
-        return render_setting(rows, label_path, pointer, setting_type, value);
+        return render_setting(rows, labels, pointer, setting_type, value, tooltip);
     }
     if let ImporterSettingType::Object { fields } = setting_type {
         let acacia_binary::Value::Table(values) = value else {
@@ -51,10 +64,17 @@ fn render_setting(
                 .get(key)
                 .or_else(|| nested_type.optional_default())
                 .ok_or_else(|| format!("complete importer settings are missing '{pointer}/{key}'"))?;
-            let mut nested_label_path = label_path.to_vec();
-            nested_label_path.push(key);
+            let mut nested_labels = labels.to_vec();
+            nested_labels.push(humanize(key));
             let nested_pointer = format!("{pointer}/{}", escape_pointer_segment(key));
-            render_setting(rows, &nested_label_path, &nested_pointer, nested_type, nested_value)?;
+            render_setting(
+                rows,
+                &nested_labels,
+                &nested_pointer,
+                nested_type,
+                nested_value,
+                tooltip,
+            )?;
         }
         return Ok(());
     }
@@ -62,17 +82,16 @@ fn render_setting(
     let (editor_kind, enum_variants) = editor_contract(setting_type);
     let mut row = InspectorField::new(
         IMPORT_GROUP,
-        label_path
-            .iter()
-            .map(|segment| humanize(segment))
-            .collect::<Vec<_>>()
-            .join(" / "),
+        labels.join(" / "),
         format_editor_value(setting_type, value)?,
     );
     row.editable = true;
     row.field_key = pointer.to_string();
     row.editor_kind = editor_kind.to_string();
     row.enum_variants = enum_variants;
+    if let Some(tooltip) = tooltip {
+        row.hints.tooltip = tooltip.to_string();
+    }
     rows.push(row);
     Ok(())
 }

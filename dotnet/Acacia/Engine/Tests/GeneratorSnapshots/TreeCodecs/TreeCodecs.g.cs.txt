@@ -538,16 +538,16 @@ namespace Acacia.Generated
                 return global::Acacia.Engine.CompilerServices.TreeWriter.Null();
             long id;
             if (w.TryGetId(value, out id))
-                return global::Acacia.Engine.CompilerServices.TreeWriter.Reference(id);
+                return w.Reference(id);
             if (value.GetType() == typeof(global::SnapshotTree.Burn))
             {
                 id = w.AddId(value);
-                return global::Acacia.Engine.CompilerServices.TreeWriter.Identify(W_0((global::SnapshotTree.Burn)value, w), id, "SnapshotTree.Burn");
+                return w.Identify(W_0((global::SnapshotTree.Burn)value, w), id, "SnapshotTree.Burn");
             }
             if (value.GetType() == typeof(global::SnapshotTree.Freeze))
             {
                 id = w.AddId(value);
-                return global::Acacia.Engine.CompilerServices.TreeWriter.Identify(W_1((global::SnapshotTree.Freeze)value, w), id, "SnapshotTree.Freeze");
+                return w.Identify(W_1((global::SnapshotTree.Freeze)value, w), id, "SnapshotTree.Freeze");
             }
             throw global::Acacia.Engine.CompilerServices.TreeWriter.UnknownImplementation(value, "SnapshotTree.IEffect");
         }

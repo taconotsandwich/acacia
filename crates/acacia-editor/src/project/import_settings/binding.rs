@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use acacia_asset::{
     ImporterBinding, ImporterCatalog, ImporterCatalogEntry, ImporterSettings, ImporterSettingsSchema, RegistryEntry,
     error::AssetRegistryError,
@@ -7,7 +9,7 @@ pub(in crate::project) struct ResolvedImporterBinding<'a> {
     pub(in crate::project) importer_id: &'a str,
     pub(in crate::project) catalog_entry: &'a ImporterCatalogEntry,
     pub(in crate::project) schema: &'a ImporterSettingsSchema,
-    pub(in crate::project) settings: &'a ImporterSettings,
+    pub(in crate::project) settings: Cow<'a, ImporterSettings>,
 }
 
 pub(super) struct ResolvedImportSettings<'a> {
@@ -17,11 +19,11 @@ pub(super) struct ResolvedImportSettings<'a> {
 }
 
 impl<'a> ResolvedImporterBinding<'a> {
-    pub(super) fn import_settings(&self) -> ResolvedImportSettings<'a> {
+    pub(super) fn import_settings(&self) -> ResolvedImportSettings<'_> {
         ResolvedImportSettings {
             importer_id: self.importer_id,
             schema: self.schema,
-            settings: self.settings,
+            settings: self.settings.as_ref(),
         }
     }
 }
@@ -74,11 +76,22 @@ fn catalog_entry_for<'a>(catalog: &'a ImporterCatalog, importer_id: &str) -> Opt
 }
 
 fn resolved<'a>(binding: &'a ImporterBinding, catalog_entry: &'a ImporterCatalogEntry) -> ResolvedImporterBinding<'a> {
+    let schema = catalog_entry.settings_schema();
+    let settings = if catalog_entry.is_managed() {
+        let reconciled = schema.reconcile_managed_settings(binding.settings());
+        if reconciled.settings == *binding.settings() {
+            Cow::Borrowed(binding.settings())
+        } else {
+            Cow::Owned(reconciled.settings)
+        }
+    } else {
+        Cow::Borrowed(binding.settings())
+    };
     ResolvedImporterBinding {
         importer_id: binding.importer_id(),
         catalog_entry,
-        schema: catalog_entry.settings_schema(),
-        settings: binding.settings(),
+        schema,
+        settings,
     }
 }
 

@@ -3285,6 +3285,7 @@ dependencies = [
  "acacia-tilemap2d-import",
  "acacia-tilemap3d",
  "acacia-tilemap3d-import",
+ "acacia-tracing-test-support",
  "acacia-ui",
  "acacia-ui-core",
  "acacia-ui-import",

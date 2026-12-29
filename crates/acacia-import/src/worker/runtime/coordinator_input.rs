@@ -21,7 +21,10 @@ pub(super) struct CoordinatorInput {
 }
 
 impl CoordinatorInput {
-    pub(super) fn start(reader: impl Read + Send + 'static) -> Result<Self, std::io::Error> {
+    pub(super) fn start(
+        reader: impl Read + Send + 'static,
+        on_cancel: Option<Arc<dyn Fn() + Send + Sync>>,
+    ) -> Result<Self, std::io::Error> {
         let state = Arc::new(InvocationState::default());
         let reader_state = Arc::clone(&state);
         let (sender, events) = mpsc::channel();
@@ -31,7 +34,7 @@ impl CoordinatorInput {
         // operation.
         std::thread::Builder::new()
             .name("acacia-import-coordinator-input".to_string())
-            .spawn(move || read_frames(reader, &reader_state, &sender))?;
+            .spawn(move || read_frames(reader, &reader_state, &sender, on_cancel.as_deref()))?;
         Ok(Self { events, state })
     }
 
@@ -44,7 +47,12 @@ impl CoordinatorInput {
     }
 }
 
-fn read_frames(mut reader: impl Read, state: &InvocationState, sender: &mpsc::Sender<CoordinatorInputEvent>) {
+fn read_frames(
+    mut reader: impl Read,
+    state: &InvocationState,
+    sender: &mpsc::Sender<CoordinatorInputEvent>,
+    on_cancel: Option<&(dyn Fn() + Send + Sync)>,
+) {
     loop {
         let frame = match read_coordinator_frame(&mut reader) {
             Ok(frame) => frame,
@@ -77,7 +85,11 @@ fn read_frames(mut reader: impl Read, state: &InvocationState, sender: &mpsc::Se
                 }
             }
             CoordinatorFrame::Cancel { request_id } => match state.cancel(request_id) {
-                CancelResult::Accepted => {}
+                CancelResult::Accepted { notify_active } => {
+                    if notify_active && let Some(on_cancel) = on_cancel {
+                        on_cancel();
+                    }
+                }
                 CancelResult::ActiveViolation => return,
                 CancelResult::IdleViolation(message) => {
                     let _ = sender.send(CoordinatorInputEvent::ProtocolViolation(message));
@@ -110,7 +122,7 @@ struct ActiveInvocation {
 }
 
 enum CancelResult {
-    Accepted,
+    Accepted { notify_active: bool },
     ActiveViolation,
     IdleViolation(String),
 }
@@ -145,7 +157,7 @@ impl InvocationState {
         if let Some(active) = state.active.as_mut() {
             if active.request_id == request_id {
                 active.cancellation.store(true, Ordering::Release);
-                return CancelResult::Accepted;
+                return CancelResult::Accepted { notify_active: true };
             }
             let message = format!(
                 "cancel named request {request_id} while request {} was active",
@@ -160,7 +172,7 @@ impl InvocationState {
         // completion on stdout and receiving cancellation on stdin. Any other
         // idle id cannot name work the coordinator just observed as active.
         match state.last_completed {
-            Some(last_completed) if last_completed == request_id => CancelResult::Accepted,
+            Some(last_completed) if last_completed == request_id => CancelResult::Accepted { notify_active: false },
             Some(last_completed) => CancelResult::IdleViolation(format!(
                 "cancel named request {request_id} while request {last_completed} had completed and no request was active"
             )),

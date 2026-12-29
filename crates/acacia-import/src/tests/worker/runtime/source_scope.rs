@@ -48,6 +48,7 @@ fn scoped_runtime(script_crates: Vec<AssetKey>) -> WorkerRuntime {
         importer_indices: HashMap::new(),
         typed_data: TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
+        managed_cancel_hook: None,
     };
     for importer in [
         ScopedImporter {

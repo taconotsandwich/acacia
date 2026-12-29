@@ -68,9 +68,11 @@ namespace Acacia.SourceGenerator
 
         internal sealed partial class Emitter
         {
-            /// <summary>The create function of a codec: none for a window, which its host creates.</summary>
+            /// <summary>
+            /// The create function of a codec: none for a window or asset importer, which its host creates.
+            /// </summary>
             private static string Create(ObjectModel model) =>
-                IsWindow(model.Symbol) ? "null" : "static () => new " + model.Code + "()";
+                IsWindow(model.Symbol) || IsImporter(model.Symbol) ? "null" : "static () => new " + model.Code + "()";
         }
     }
 }

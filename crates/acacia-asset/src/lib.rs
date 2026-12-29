@@ -53,13 +53,14 @@ pub use import_action::{
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer::{
-    ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, Importer, ImporterCatalog,
-    ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata, normalize_importer_extension,
-    validate_engine_identity,
+    DroppedAssetImporterSetting, ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, Importer,
+    ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata,
+    normalize_importer_extension, validate_engine_identity,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer_settings::{
-    ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
+    DroppedImporterSetting, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError,
+    ImporterSettingsSchema, ReconciledImporterSettings,
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use kind::{asset_kind_for_extension, asset_type_for_path, model_source_extensions};

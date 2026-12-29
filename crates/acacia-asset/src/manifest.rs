@@ -333,7 +333,7 @@ impl ImportManifest {
 
     pub fn matches_action(&self, action: &ImportActionIdentity) -> bool {
         self.get(action.primary().source_key())
-            .is_some_and(|record| record.action == *action)
+            .is_some_and(|record| record.action.satisfies(action))
     }
 
     pub fn record_for_output(&self, asset_id: AssetId) -> Option<&ImportRecord> {

@@ -30,6 +30,21 @@ public static class TreeSerializer
     }
 
     /// <summary>
+    /// The value tree of the data asset <paramref name="value"/>, written by its runtime type's
+    /// codec in data-asset mode: <c>[Reference]</c> objects carry <c>type</c> and shared objects
+    /// fail naming the field.
+    /// </summary>
+    [EditorBrowsable(EditorBrowsableState.Never)]
+    public static Dictionary<string, object> WriteDataAsset(AcaciaDataAsset value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        Dictionary<string, object> table = ForRuntimeType(value.GetType())
+            .WriteObject(value, new TreeWriter(dataAsset: true));
+        RequireDepth(table, 0);
+        return table;
+    }
+
+    /// <summary>
     /// A new <typeparamref name="T"/>, its initializers overwritten by the fields <paramref name="bytes"/> holds.
     /// </summary>
     public static T Read<T>(ReadOnlySpan<byte> bytes, TreeLoadMode mode)
@@ -141,13 +156,18 @@ public static class TreeSerializer
 
     private static Codec<T> For<T>()
     {
+        return (Codec<T>)ForRuntimeType(typeof(T));
+    }
+
+    private static Codec ForRuntimeType(Type type)
+    {
         lock (Gate)
         {
-            if (Codecs.TryGetValue(typeof(T), out Codec? codec))
-                return (Codec<T>)codec;
+            if (Codecs.TryGetValue(type, out Codec? codec))
+                return codec;
         }
         throw new InvalidOperationException(
-            $"No tree codec is registered for '{typeof(T).FullName}'. Mark it [Serializable] and check the build for "
+            $"No tree codec is registered for '{type.FullName}'. Mark it [Serializable] and check the build for "
                 + "diagnostics on its fields."
         );
     }
@@ -179,6 +199,7 @@ public static class TreeSerializer
     {
         public bool Owned { get; } = owned;
         public AssemblyLoadContext? Owner { get; } = owner;
+        public abstract Dictionary<string, object> WriteObject(object value, TreeWriter writer);
     }
 
     private sealed class Codec<T>(
@@ -192,5 +213,8 @@ public static class TreeSerializer
         public TreeWrite<T> Write { get; } = write;
         public TreeRead<T> Read { get; } = read;
         public Func<T>? Create { get; } = create;
+
+        public override Dictionary<string, object> WriteObject(object value, TreeWriter writer) =>
+            Write((T)value, writer);
     }
 }

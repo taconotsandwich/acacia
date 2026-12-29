@@ -10,7 +10,9 @@ use crate::import_action::{
     ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportValidateSettingsRequest,
     ImporterImplementation,
 };
-use crate::importer_settings::{ImporterSettings, ImporterSettingsSchema};
+use crate::importer_settings::{
+    ImporterSettings, ImporterSettingsError, ImporterSettingsSchema, ReconciledImporterSettings,
+};
 use crate::registry::{AssetRegistry, RegistryEntry};
 
 #[path = "importer_source_scope.rs"]
@@ -180,6 +182,31 @@ impl ImporterCatalogEntry {
     pub fn engine_identity(&self) -> &str {
         &self.engine_identity
     }
+
+    pub fn is_managed(&self) -> bool {
+        matches!(self.implementation, ImporterImplementation::Managed { .. })
+    }
+
+    /// Reconciles stored settings against this importer's schema.
+    ///
+    /// Managed importers fill missing fields from defaults and drop stored
+    /// fields that were removed or changed type; built-in importers stay
+    /// strict and only materialize declared optional defaults.
+    pub fn reconcile_settings(
+        &self,
+        settings: &ImporterSettings,
+    ) -> Result<ReconciledImporterSettings, ImporterSettingsError> {
+        if self.is_managed() {
+            Ok(self.settings_schema().reconcile_managed_settings(settings))
+        } else {
+            self.settings_schema()
+                .materialize_optional_defaults(settings)
+                .map(|settings| ReconciledImporterSettings {
+                    settings,
+                    dropped: Vec::new(),
+                })
+        }
+    }
 }
 
 impl TryFrom<ImporterCatalogEntryFields> for ImporterCatalogEntry {
@@ -297,7 +324,16 @@ impl ImporterCatalog {
     }
 
     pub fn materialize_registry_defaults(&self, registry: &mut AssetRegistry) -> Result<usize, AssetRegistryError> {
+        self.materialize_registry_defaults_reporting(registry)
+            .map(|(count, _)| count)
+    }
+
+    pub fn materialize_registry_defaults_reporting(
+        &self,
+        registry: &mut AssetRegistry,
+    ) -> Result<(usize, Vec<DroppedAssetImporterSetting>), AssetRegistryError> {
         let mut updates = Vec::new();
+        let mut dropped = Vec::new();
         for entry in registry.all_entries() {
             if entry.key.scheme() != "project" || entry.key.fragment().is_some() {
                 continue;
@@ -311,25 +347,30 @@ impl ImporterCatalog {
             if owner.metadata().id != binding.importer_id() {
                 continue;
             }
-            let settings = owner
-                .settings_schema()
-                .materialize_optional_defaults(binding.settings())
-                .map_err(|error| {
-                    AssetRegistryError::Import(format!(
-                        "asset '{}' has invalid settings for importer '{}': {error}",
-                        entry.path,
-                        binding.importer_id()
-                    ))
-                })?;
-            if &settings != binding.settings() {
-                updates.push((entry.id(), binding.importer_id().to_owned(), settings));
+            let reconciled = owner.reconcile_settings(binding.settings()).map_err(|error| {
+                AssetRegistryError::Import(format!(
+                    "asset '{}' has invalid settings for importer '{}': {error}",
+                    entry.path,
+                    binding.importer_id()
+                ))
+            })?;
+            for item in reconciled.dropped {
+                dropped.push(DroppedAssetImporterSetting {
+                    asset_path: entry.path.clone(),
+                    importer_id: binding.importer_id().to_owned(),
+                    field: item.field,
+                    reason: item.reason,
+                });
+            }
+            if &reconciled.settings != binding.settings() {
+                updates.push((entry.id(), binding.importer_id().to_owned(), reconciled.settings));
             }
         }
         let count = updates.len();
         for (id, importer_id, settings) in updates {
             registry.replace_validated_importer_settings(id, &importer_id, settings)?;
         }
-        Ok(count)
+        Ok((count, dropped))
     }
 
     pub fn validate_registry_tolerating_unbound(
@@ -397,16 +438,13 @@ impl ImporterCatalog {
                         metadata.id
                     )));
                 }
-                owner
-                    .settings_schema()
-                    .materialize_optional_defaults(binding.settings())
-                    .map_err(|error| {
-                        AssetRegistryError::Import(format!(
-                            "asset '{}' has invalid settings for importer '{}': {error}",
-                            entry.path,
-                            binding.importer_id()
-                        ))
-                    })?;
+                owner.reconcile_settings(binding.settings()).map_err(|error| {
+                    AssetRegistryError::Import(format!(
+                        "asset '{}' has invalid settings for importer '{}': {error}",
+                        entry.path,
+                        binding.importer_id()
+                    ))
+                })?;
                 Ok(RegistryEntryValidation::Valid)
             }
             (Some(_), None) => Ok(RegistryEntryValidation::UnboundImporter),
@@ -490,6 +528,16 @@ impl ImporterCatalog {
             .iter()
             .find(|entry| entry.metadata().extensions.contains(&extension))
     }
+}
+
+/// One stored setting field dropped while reconciling a project asset's
+/// managed importer settings against the importer's current schema.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DroppedAssetImporterSetting {
+    pub asset_path: String,
+    pub importer_id: String,
+    pub field: String,
+    pub reason: String,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

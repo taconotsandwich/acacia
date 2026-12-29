@@ -260,8 +260,29 @@ public sealed class EditorDeclarationTable
     public void Tool(EditorToolDescriptor descriptor, Func<EditorTool> create) =>
         _tools.Add(new EditorToolEntry(descriptor with { Engine = _engine }, create));
 
-    public void Importer(AssetImporterDescriptor descriptor, Func<AssetImporter> create) =>
-        _importers.Add(new AssetImporterEntry(descriptor, create));
+    /// <summary>
+    /// An <see cref="AssetImporter"/> subclass declared with <see cref="AssetImporterAttribute"/>,
+    /// its settings schema JSON (when it declares setting fields) and its tree codec delegates.
+    /// </summary>
+    public void Importer<TImporter>(
+        AssetImporterDescriptor descriptor,
+        Func<TImporter> create,
+        string? settingsSchemaJson = null
+    )
+        where TImporter : AssetImporter =>
+        _importers.Add(
+            new AssetImporterEntry(
+                descriptor,
+                create,
+                settingsSchemaJson,
+                static importer => TreeSerializer.WriteTable((TImporter)importer),
+                static (importer, table) =>
+                {
+                    var target = (TImporter)importer;
+                    TreeSerializer.ReadInto(ref target, table, TreeLoadMode.Strict);
+                }
+            )
+        );
 
     /// <summary>
     /// The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.

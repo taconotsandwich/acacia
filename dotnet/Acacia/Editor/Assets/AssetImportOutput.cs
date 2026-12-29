@@ -1,3 +1,3 @@
 namespace Acacia.Editor.Assets;
 
-internal sealed record AssetImportOutput(string? Name, bool IsText, byte[] Data);
+internal sealed record AssetImportOutput(string? Name, string Kind, string? TypeName, byte[] Data);

@@ -221,6 +221,20 @@ pub enum ImporterImplementation {
     Managed { assembly_sha256: Sha256Digest },
 }
 
+impl ImporterImplementation {
+    /// Whether a recorded import produced by `self` satisfies a current
+    /// import with `current` without reimporting. Built-in matches built-in;
+    /// managed matches any managed assembly digest so rebuilding code at the
+    /// same `Version` leaves existing imports current while keeping cache
+    /// keys exact.
+    pub fn satisfies(&self, current: &Self) -> bool {
+        matches!(
+            (self, current),
+            (Self::BuiltIn, Self::BuiltIn) | (Self::Managed { .. }, Self::Managed { .. })
+        )
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "ImporterActionIdentityFields", into = "ImporterActionIdentityFields")]
 pub struct ImporterActionIdentity {
@@ -290,6 +304,15 @@ impl ImporterActionIdentity {
 
     pub fn implementation(&self) -> &ImporterImplementation {
         &self.implementation
+    }
+
+    pub fn satisfies(&self, current: &Self) -> bool {
+        self.importer_id == current.importer_id
+            && self.algorithm_version == current.algorithm_version
+            && self.action_variant == current.action_variant
+            && self.package_identity == current.package_identity
+            && self.engine_identity == current.engine_identity
+            && self.implementation.satisfies(&current.implementation)
     }
 }
 
@@ -420,6 +443,20 @@ impl ImportActionIdentity {
 
     pub fn importer(&self) -> &ImporterActionIdentity {
         &self.importer
+    }
+
+    /// Whether a recorded import with identity `self` is still up to date for
+    /// `current`. Unlike `==` and `sha256()`, which stay exact so shared cache
+    /// entries never collide, a managed importer's recorded action remains
+    /// current across assembly rebuilds that keep `Version` and every other
+    /// input unchanged.
+    pub fn satisfies(&self, current: &Self) -> bool {
+        self.primary == current.primary
+            && self.source_inputs == current.source_inputs
+            && self.asset_dependencies == current.asset_dependencies
+            && self.settings == current.settings
+            && self.target == current.target
+            && self.importer.satisfies(&current.importer)
     }
 
     pub fn resolve_asset_reference(&self, reference: &str) -> Option<AssetId> {

@@ -190,6 +190,11 @@ impl ImportPipeline {
     }
 
     #[cfg(all(test, feature = "import-worker-fixtures"))]
+    pub(crate) fn worker_spawn_count(&self) -> u64 {
+        self.importer_registry.worker_spawn_count()
+    }
+
+    #[cfg(all(test, feature = "import-worker-fixtures"))]
     pub(crate) fn with_importer_registry(
         project_root: impl Into<PathBuf>,
         importer_registry: ImporterRegistry,

@@ -175,3 +175,157 @@ fn action_identity_rejects_duplicates_self_dependencies_and_shared_references() 
         Err(ImportActionIdentityError::SelfDependency { .. })
     ));
 }
+
+#[test]
+fn satisfies_ignores_only_managed_assembly_digest() {
+    let primary = primary();
+    let base_target = target();
+    let managed = |id: &str, version: &str, variant: &str, pkg: &str, engine: &str, asm: &[u8]| {
+        ImporterActionIdentity::new(
+            id,
+            version,
+            variant,
+            pkg,
+            engine,
+            ImporterImplementation::Managed {
+                assembly_sha256: hash_bytes(asm),
+            },
+        )
+        .unwrap()
+    };
+    let build = |primary: ImportPrimaryInput,
+                 source_inputs: Vec<ImportSourceInput>,
+                 deps: Vec<ImportAssetDependency>,
+                 settings: ImporterSettings,
+                 target: ImportTarget,
+                 importer: ImporterActionIdentity| {
+        ImportActionIdentity::new(primary, source_inputs, deps, settings, target, importer).unwrap()
+    };
+
+    let base_importer = managed("acme.csv", "1", "1", "acme-pkg", "engine-1", b"asm-a");
+    let base = build(
+        primary.clone(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        base_target.clone(),
+        base_importer.clone(),
+    );
+
+    let rebuilt = build(
+        primary.clone(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        base_target.clone(),
+        managed("acme.csv", "1", "1", "acme-pkg", "engine-1", b"asm-b"),
+    );
+    assert!(base.satisfies(&rebuilt));
+    assert_ne!(base, rebuilt);
+    assert_ne!(base.sha256(), rebuilt.sha256());
+
+    let builtin = build(
+        primary.clone(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        base_target.clone(),
+        ImporterActionIdentity::new(
+            "acme.csv",
+            "1",
+            "1",
+            "acme-pkg",
+            "engine-1",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    );
+    assert!(!base.satisfies(&builtin));
+    assert!(!builtin.satisfies(&base));
+
+    let changed_cases = [
+        build(
+            ImportPrimaryInput::new(primary.asset_id(), primary.source_key().clone(), hash_bytes(b"other")).unwrap(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            base_importer.clone(),
+        ),
+        build(
+            primary.clone(),
+            vec![ImportSourceInput::new(AssetKey::project("extra.bin").unwrap(), None, false).unwrap()],
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            base_importer.clone(),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            vec![ImportAssetDependency::new(AssetId::new(), None, Vec::new()).unwrap()],
+            ImporterSettings::empty(),
+            base_target.clone(),
+            base_importer.clone(),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::new([("flag", acacia_binary::Value::Boolean(true))]).unwrap(),
+            base_target.clone(),
+            base_importer.clone(),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            ImportTarget::standard("linux", ImportRole::Server).unwrap(),
+            base_importer,
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            managed("acme.other", "1", "1", "acme-pkg", "engine-1", b"asm-a"),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            managed("acme.csv", "2", "1", "acme-pkg", "engine-1", b"asm-a"),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            managed("acme.csv", "1", "2", "acme-pkg", "engine-1", b"asm-a"),
+        ),
+        build(
+            primary.clone(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target.clone(),
+            managed("acme.csv", "1", "1", "other-pkg", "engine-1", b"asm-a"),
+        ),
+        build(
+            primary,
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            base_target,
+            managed("acme.csv", "1", "1", "acme-pkg", "engine-2", b"asm-a"),
+        ),
+    ];
+    for changed in changed_cases {
+        assert!(!base.satisfies(&changed), "must invalidate on {changed:?}");
+    }
+}

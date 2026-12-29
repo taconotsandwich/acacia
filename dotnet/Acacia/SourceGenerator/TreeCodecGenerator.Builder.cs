@@ -49,6 +49,8 @@ namespace Acacia.SourceGenerator
                         continue;
                     if (AddWindowRoot(type, roots))
                         continue;
+                    if (AddImporterRoot(type, roots))
+                        continue;
                     bool dataAsset =
                         type.TypeKind == TypeKind.Class && GeneratorTypes.InheritsFrom(type, "AcaciaDataAsset");
                     if (
@@ -201,7 +203,7 @@ namespace Acacia.SourceGenerator
                 INamedTypeSymbol type = model.Symbol;
                 Func<INamedTypeSymbol, bool>? stopAt = model.DataAsset
                     ? current => GeneratorTypes.IsExactEngineType(current, "AcaciaDataAsset")
-                    : WindowStop(type);
+                    : WindowStop(type) ?? ImporterStop(type);
                 List<IFieldSymbol> fields = GeneratorFields.Collect(type, _compilation.Assembly, stopAt);
                 fields.Sort((left, right) => CompareUtf8(FieldModel.KeyOf(left.Name), FieldModel.KeyOf(right.Name)));
                 foreach (IFieldSymbol field in fields)
@@ -276,6 +278,8 @@ namespace Acacia.SourceGenerator
                     return Unsupported(type, "an asset or component is stored by reference, not by value");
                 if (IsWindow(named))
                     return WindowValue(type);
+                if (IsImporter(named))
+                    return ImporterValue(type);
                 return Cached(Shape.ForObject(Object(named, dataAsset: false)));
             }
 

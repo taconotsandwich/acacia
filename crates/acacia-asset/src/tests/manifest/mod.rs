@@ -155,6 +155,59 @@ fn exact_action_equality_controls_manifest_reuse() {
 }
 
 #[test]
+fn managed_importer_rebuild_at_same_version_stays_current() {
+    let target = ImportTarget::default();
+    let id = AssetId::new();
+    let make = |version: &str, assembly: &[u8]| {
+        ImportActionIdentity::new(
+            ImportPrimaryInput::new(id, AssetKey::project("data/table.csv").unwrap(), hash_bytes(b"rows")).unwrap(),
+            Vec::new(),
+            Vec::new(),
+            ImporterSettings::empty(),
+            target.clone(),
+            ImporterActionIdentity::new(
+                "acme.csv",
+                version,
+                version,
+                "acme-editor",
+                "test-engine",
+                ImporterImplementation::Managed {
+                    assembly_sha256: hash_bytes(assembly),
+                },
+            )
+            .unwrap(),
+        )
+        .unwrap()
+    };
+
+    let original = make("1", b"assembly-v1-a");
+    let rebuilt_same_version = make("1", b"assembly-v1-b");
+    let raised_version = make("2", b"assembly-v2");
+    assert_ne!(
+        original.sha256(),
+        rebuilt_same_version.sha256(),
+        "cache key stays exact and includes assembly digest"
+    );
+
+    let mut manifest = ImportManifest::new(target);
+    manifest
+        .upsert(ImportRecord {
+            action: original,
+            outputs: vec![output(id, Vec::new())],
+        })
+        .unwrap();
+
+    assert!(
+        manifest.matches_action(&rebuilt_same_version),
+        "rebuilding managed importer code at the same Version must keep recorded imports current"
+    );
+    assert!(
+        !manifest.matches_action(&raised_version),
+        "raising Version must invalidate recorded imports"
+    );
+}
+
+#[test]
 fn manifest_rejects_action_for_another_exact_target() {
     let client = ImportTarget::standard("linux", ImportRole::Client).unwrap();
     let server = ImportTarget::standard("linux", ImportRole::Server).unwrap();

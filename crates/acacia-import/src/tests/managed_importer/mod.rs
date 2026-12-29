@@ -3,15 +3,22 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation, Sha256Digest, hash_file};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ManagedImporterAssembly, ManagedImporterRuntime, WorkerInitialization};
 
+use crate::action_cache::ActionCacheTransport;
 use crate::pipeline::ImportPipeline;
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
+
+mod analyze;
+mod data_assets;
+mod identity;
+mod progress_cancel;
+mod settings;
 
 /// The assembly the fixture importer is built as. Its lowercase name is the
 /// importer's package.
@@ -128,14 +135,14 @@ fn importer_version_change_reimports() {
 }
 
 /// A project holding one CSV table.
-struct Project {
+pub(super) struct Project {
     _root: tempfile::TempDir,
-    root: PathBuf,
-    source: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) source: PathBuf,
 }
 
 impl Project {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = tempfile::tempdir().expect("create the project directory");
         let path = root.path().canonicalize().expect("canonical project directory");
         let assets = path.join("assets");
@@ -149,12 +156,16 @@ impl Project {
         }
     }
 
-    fn source_key(&self) -> AssetKey {
+    pub(super) fn source_key(&self) -> AssetKey {
         AssetKey::project("assets/table.csv").expect("the table's source key")
     }
 
     /// A pipeline whose worker hosts `importer` beside the built-in importers.
-    fn pipeline(&self, importer: &ImporterFixture) -> ImportPipeline {
+    pub(super) fn pipeline(&self, importer: &ImporterFixture) -> ImportPipeline {
+        self.pipeline_with_cache(importer, None)
+    }
+
+    pub(super) fn initialization(&self, importer: &ImporterFixture, extra_packages: &[&str]) -> WorkerInitialization {
         let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("the pinned .NET SDK must be available to host the managed importer");
         let hostfxr = sdk.hostfxr_path().expect("locate the pinned SDK's hostfxr");
@@ -167,39 +178,71 @@ impl Project {
             ],
         )
         .expect("the managed importer runtime");
-        let initialization = WorkerInitialization::new(
-            "acacia-test-engine",
-            ImportTarget::default(),
-            vec!["acacia-core".to_string()],
-        )
-        .expect("the worker initialization")
-        .with_managed_importers(runtime);
-        let registry = ImporterRegistry::start_worker(
+        let mut packages = vec!["acacia-core".to_string()];
+        packages.extend(extra_packages.iter().map(|package| (*package).to_string()));
+        WorkerInitialization::new("acacia-test-engine", ImportTarget::default(), packages)
+            .expect("the worker initialization")
+            .with_managed_importers(runtime)
+    }
+
+    pub(super) fn registry(&self, importer: &ImporterFixture) -> ImporterRegistry {
+        let initialization = self.initialization(importer, &[]);
+        ImporterRegistry::start_worker(
             &fixture_worker_path(),
             &initialization,
             crate::ImportPreparationControl::default(),
         )
-        .expect("start the import worker with the managed importer");
-        ImportPipeline::with_importer_registry(&self.root, registry, None)
+        .expect("start the import worker with the managed importer")
+    }
+
+    pub(super) fn single_worker_registry(
+        &self,
+        importer: &ImporterFixture,
+        extra_packages: &[&str],
+    ) -> ImporterRegistry {
+        let initialization = self.initialization(importer, extra_packages);
+        let config = crate::worker::WorkerPoolConfig::new(
+            std::num::NonZeroUsize::MIN,
+            std::time::Duration::from_secs(30),
+            std::time::Duration::from_secs(30),
+            std::time::Duration::from_secs(60),
+            std::time::Duration::from_secs(5),
+        )
+        .expect("valid single-worker pool config");
+        ImporterRegistry::start_worker_with_config(
+            &fixture_worker_path(),
+            &initialization,
+            config,
+            crate::ImportPreparationControl::default(),
+        )
+        .expect("start single-worker import worker with managed importer")
+    }
+
+    pub(super) fn pipeline_with_cache(
+        &self,
+        importer: &ImporterFixture,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    ) -> ImportPipeline {
+        ImportPipeline::with_importer_registry(&self.root, self.registry(importer), action_cache)
     }
 }
 
 /// The fixture importer built at one version, with the digest the worker is
 /// told to expect.
-struct ImporterFixture {
-    _dir: tempfile::TempDir,
-    path: PathBuf,
-    sha256: Sha256Digest,
+pub(super) struct ImporterFixture {
+    pub(super) _dir: tempfile::TempDir,
+    pub(super) path: PathBuf,
+    pub(super) sha256: Sha256Digest,
 }
 
 impl ImporterFixture {
     /// The project lives outside the workspace so the workspace's
     /// `Directory.Build.props` does not apply to it.
-    fn build(version: u32) -> Self {
+    pub(super) fn build(version: u32) -> Self {
         Self::build_source(version, IMPORTER_SOURCE)
     }
 
-    fn build_source(version: u32, source: &str) -> Self {
+    pub(super) fn build_source(version: u32, source: &str) -> Self {
         let dir = tempfile::tempdir().expect("create the C# fixture project directory");
         let project = dir.path().join("fixture.csproj");
         write(&project, &fixture_project(&managed_editor_dir()));
@@ -229,7 +272,7 @@ impl ImporterFixture {
 
 /// The managed editor build the worker hosts, rebuilt once per test run so it
 /// carries this tree's bootstrap.
-fn managed_editor_dir() -> PathBuf {
+pub(super) fn managed_editor_dir() -> PathBuf {
     static DIR: OnceLock<PathBuf> = OnceLock::new();
     DIR.get_or_init(|| {
         let workspace = workspace_root();
@@ -295,7 +338,7 @@ fn fixture_project(editor_dir: &Path) -> String {
 
 /// The source generator, built once per test run so the fixture lists its
 /// importer through the generator this tree has.
-fn source_generator_dll() -> PathBuf {
+pub(super) fn source_generator_dll() -> PathBuf {
     static DLL: OnceLock<PathBuf> = OnceLock::new();
     DLL.get_or_init(|| {
         let workspace = workspace_root();
@@ -316,7 +359,7 @@ fn source_generator_dll() -> PathBuf {
     .clone()
 }
 
-fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
+pub(super) fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
         .expect("the pinned .NET SDK must be available to build the C# fixture");
     let output = sdk
@@ -339,7 +382,7 @@ fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     );
 }
 
-fn read_output(pipeline: &ImportPipeline, asset_id: AssetId) -> String {
+pub(super) fn read_output(pipeline: &ImportPipeline, asset_id: AssetId) -> String {
     let path = pipeline
         .output_path(asset_id)
         .expect("resolve the import output")
@@ -361,7 +404,7 @@ fn utf8(path: &Path) -> String {
         .to_string()
 }
 
-fn write(path: &Path, contents: &str) {
+pub(super) fn write(path: &Path, contents: &str) {
     fs::write(path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
 

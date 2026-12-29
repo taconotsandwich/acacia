@@ -129,4 +129,174 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("'acme.zero' version -2147483648 must be non-negative"));
         Assert.Contains(messages, message => message.Contains("id 'acme.twice' is already declared in this assembly"));
     }
+
+    [Fact]
+    public void AssetImporter_SettingsSchemaCoversSupportedTypesAndInspectorAttributes()
+    {
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+            using Acacia.Editor.Assets;
+            using Acacia.Engine;
+
+            namespace Studio
+            {
+                public enum TableMode { Fast, HighQuality }
+
+                [Serializable]
+                public struct ColumnRule
+                {
+                    public string Name;
+                    [Range(1, 64)]
+                    public int MaxWidth;
+                }
+
+                [AssetImporter("acme.rich-csv", Version = 1, Extensions = new[] { ".rcsv" })]
+                public sealed class RichCsvImporter : AssetImporter
+                {
+                    [InspectorName("Trim Cells")]
+                    [Tooltip("Remove leading and trailing spaces.")]
+                    public bool TrimCells = true;
+
+                    [Range(0.5f, 4.0f)]
+                    public float Scale = 1.0f;
+
+                    public TableMode Mode = TableMode.Fast;
+                    public List<string> Tags = new();
+                    public Dictionary<string, int> Limits = new();
+                    public ColumnRule Primary = new() { Name = "id", MaxWidth = 16 };
+
+                    [SerializeField]
+                    [HideInInspector]
+                    private byte _internalFlags = 1;
+
+                    [NonSerialized]
+                    public object? IgnoredRuntimeCache;
+
+                    public override void Import(AssetImportContext context) { }
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            string schemaLine = Assert.Single(declared.Entries, entry => entry.StartsWith("importerSchema "));
+            Assert.Contains("\"key\":\"trim_cells\"", schemaLine);
+            Assert.Contains("\"label\":\"Trim Cells\"", schemaLine);
+            Assert.Contains("\"tooltip\":\"Remove leading and trailing spaces.\"", schemaLine);
+            Assert.Contains(
+                "\"key\":\"scale\",\"type\":{\"type\":\"float\",\"minimum\":0.5,\"maximum\":4.0}",
+                schemaLine
+            );
+            Assert.Contains(
+                "\"key\":\"mode\",\"type\":{\"type\":\"choice\",\"values\":[\"Fast\",\"HighQuality\"]}",
+                schemaLine
+            );
+            Assert.Contains(
+                "\"key\":\"tags\",\"type\":{\"type\":\"array\",\"element\":{\"type\":\"string\"}}",
+                schemaLine
+            );
+            Assert.Contains(
+                "\"key\":\"limits\",\"type\":{\"type\":\"map\",\"value\":{\"type\":\"integer\","
+                    + "\"minimum\":-2147483648,\"maximum\":2147483647}}",
+                schemaLine
+            );
+            Assert.Contains(
+                "\"key\":\"primary\",\"type\":{\"type\":\"object\",\"fields\":{"
+                    + "\"max_width\":{\"type\":\"integer\",\"minimum\":1,\"maximum\":64},"
+                    + "\"name\":{\"type\":\"string\"}}}",
+                schemaLine
+            );
+            Assert.Contains(
+                "\"key\":\"internal_flags\",\"type\":{\"type\":\"integer\",\"minimum\":0,\"maximum\":255},"
+                    + "\"hidden\":true",
+                schemaLine
+            );
+            Assert.DoesNotContain("ignored_runtime_cache", schemaLine);
+        });
+    }
+
+    [Fact]
+    public void AssetImporter_UnsupportedFieldTypesAndNoOpAttributesAreCompileErrors()
+    {
+        const string source = """
+            using System;
+            using System.Collections.Generic;
+            using System.Numerics;
+            using Acacia.Editor.Assets;
+            using Acacia.Engine;
+
+            namespace Studio
+            {
+                [Flags]
+                public enum BadFlags { None = 0, One = 1 }
+
+                public sealed class NotSerializable { public int X; }
+
+                [Serializable]
+                public sealed class CyclicNode { public CyclicNode? Next; }
+
+                [Serializable]
+                public struct NestedWithTooltip
+                {
+                    [Tooltip("Cannot show on nested field")]
+                    public int Value;
+                }
+
+                [Version(1)]
+                [AssetImporter("acme.bad-settings", Extensions = new[] { ".bad" })]
+                public sealed class BadSettingsImporter : AssetImporter
+                {
+                    public Vector3 Position;
+                    public ulong BigBits;
+                    public int? OptionalCount;
+                    public BadFlags Flags;
+                    public Dictionary<int, string> IntMap = new();
+                    public NotSerializable Plain = new();
+                    public CyclicNode Cycle = new();
+                    public NestedWithTooltip Nested;
+
+                    [Range(0, 10)]
+                    public string BadRange = "";
+
+                    [Group("Unsupported")]
+                    public int Grouped = 1;
+
+                    [FormerlyNamed("old_name")]
+                    public int Renamed = 2;
+
+                    public int SettingsVersion = 0;
+
+                    public override void Import(AssetImportContext context) { }
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        Assert.Contains(messages, message => message.Contains("'[Version]' is not supported on asset importer"));
+        Assert.Contains(messages, message => message.Contains("'Position' has unsupported type"));
+        Assert.Contains(messages, message => message.Contains("'BigBits' has unsupported type"));
+        Assert.Contains(messages, message => message.Contains("'OptionalCount' has unsupported type"));
+        Assert.Contains(messages, message => message.Contains("[Flags] enum"));
+        Assert.Contains(messages, message => message.Contains("importer setting maps must use string keys"));
+        Assert.Contains(messages, message => message.Contains("'Plain' has unsupported type"));
+        Assert.Contains(messages, message => message.Contains("cyclic type"));
+        Assert.Contains(messages, message => message.Contains("[Tooltip] on nested setting field"));
+        Assert.Contains(messages, message =>
+            message.Contains("[Range] on setting field 'BadRange' is only supported on numeric")
+        );
+        Assert.Contains(messages, message => message.Contains("'[Group]' is not supported on asset importer setting"));
+        Assert.Contains(messages, message =>
+            message.Contains("'[FormerlyNamed]' is not supported on asset importer setting")
+        );
+        Assert.Contains(messages, message => message.Contains("reserved key 'settings_version'"));
+    }
 }

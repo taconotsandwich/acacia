@@ -35,19 +35,28 @@ public sealed class TreeWriter
     private const int MaxObjectDepth = BinaryValueReader.MaxDepth;
 
     private readonly Dictionary<object, long> _ids;
+    private readonly bool _dataAsset;
     private int _depth;
 
-    internal TreeWriter()
+    internal TreeWriter(bool dataAsset = false)
     {
         _ids = new Dictionary<object, long>(ReferenceEqualityComparer.Instance);
+        _dataAsset = dataAsset;
     }
 
-    /// <summary>A write that starts where <paramref name="current"/> stands: same ids, same depth.</summary>
+    /// <summary>A write that starts where <paramref name="current"/> stands: same ids, same mode, same depth.</summary>
     private TreeWriter(TreeWriter current)
     {
         _ids = new Dictionary<object, long>(current._ids, ReferenceEqualityComparer.Instance);
+        _dataAsset = current._dataAsset;
         _depth = current._depth;
     }
+
+    /// <summary>
+    /// A data-asset write: a <c>[Reference]</c> object carries <c>type</c> instead of <c>$id</c>
+    /// and <c>$type</c>, and a shared <c>[Reference]</c> object is an error.
+    /// </summary>
+    public bool DataAsset => _dataAsset;
 
     /// <summary>
     /// Runs <see cref="ISerializationCallbacks.OnBeforeSave"/> on the value about to be written, in place.
@@ -84,17 +93,33 @@ public sealed class TreeWriter
     }
 
     /// <summary>
-    /// The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and <c>$type</c>.
+    /// The first occurrence of a <c>[Reference]</c> object: its fields plus <c>$id</c> and
+    /// <c>$type</c>, or <c>type</c> in data-asset mode.
     /// </summary>
-    public static Dictionary<string, object> Identify(Dictionary<string, object> fields, long id, string typeName)
+    public Dictionary<string, object> Identify(Dictionary<string, object> fields, long id, string typeName)
     {
+        if (_dataAsset)
+        {
+            fields.Add(TreeReader.DataTypeKey, typeName);
+            return fields;
+        }
+
         fields.Add(IdKey, id);
         fields.Add(TypeKey, typeName);
         return fields;
     }
 
-    /// <summary>A later occurrence of a <c>[Reference]</c> object.</summary>
-    public static Dictionary<string, object> Reference(long id) => new(1) { [RefKey] = id };
+    /// <summary>
+    /// A later occurrence of a <c>[Reference]</c> object: <c>{"$ref": id}</c>, or an error in
+    /// data-asset mode because data assets hold trees rather than shared graphs.
+    /// </summary>
+    public Dictionary<string, object> Reference(long id) =>
+        _dataAsset
+            ? throw new FormatException(
+                "A data asset holds a tree and cannot share a [Reference] object: make the object its own asset "
+                    + "and refer to it with AssetRef<T>."
+            )
+            : new(1) { [RefKey] = id };
 
     /// <summary>Null, for a reference, a string, a collection or a <see cref="Nullable{T}"/>.</summary>
     public static Dictionary<string, object> Null() => new(1) { [NullKey] = true };

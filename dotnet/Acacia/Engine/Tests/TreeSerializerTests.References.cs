@@ -245,4 +245,43 @@ public partial class TreeSerializerTests
     private static Dictionary<string, object> Object(long id, string type) => new() { ["$id"] = id, ["$type"] = type };
 
     private static Dictionary<string, object> Ref(long id) => new() { ["$ref"] = id };
+
+    [Fact]
+    public void WriteDataAsset_WritesTypeKeyAndPicksRuntimeTypeCodec()
+    {
+        AcaciaDataAsset baseTyped = new TreeSpellBook
+        {
+            spell = new TreeFlameBolt { power = 9 },
+            backup = new TreeFlameBolt { power = 4 },
+        };
+
+        Dictionary<string, object> table = TreeSerializer.WriteDataAsset(baseTyped);
+
+        Assert.Equal(
+            new Dictionary<string, object> { ["type"] = "Acacia.Engine.Tests.TreeFlameBolt", ["power"] = 9L },
+            table["spell"]
+        );
+        Assert.Equal(
+            new Dictionary<string, object> { ["type"] = "Acacia.Engine.Tests.TreeFlameBolt", ["power"] = 4L },
+            table["backup"]
+        );
+
+        TreeSpellBook roundTripped = null!;
+        TreeSerializer.ReadDataAsset(ref roundTripped, table);
+        Assert.Equal(9, Assert.IsType<TreeFlameBolt>(roundTripped.spell).power);
+        Assert.Equal(4, Assert.IsType<TreeFlameBolt>(roundTripped.backup).power);
+    }
+
+    [Fact]
+    public void WriteDataAsset_RefusesSharedReferenceAndNamesField()
+    {
+        var shared = new TreeFlameBolt { power = 7 };
+        AcaciaDataAsset baseTyped = new TreeSpellBook { backup = shared, spell = shared };
+
+        var error = Assert.Throws<TreeValueException>(() => TreeSerializer.WriteDataAsset(baseTyped));
+
+        // Fields write in key order (`backup`, then `spell`), so `spell` is the shared occurrence.
+        Assert.Equal("spell", error.Path);
+        Assert.Contains("tree", error.Detail, StringComparison.OrdinalIgnoreCase);
+    }
 }

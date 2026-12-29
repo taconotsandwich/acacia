@@ -3,8 +3,8 @@ use alloc::collections::{BTreeMap, BTreeSet};
 use acacia_binary::{Table, Value};
 
 use super::{
-    INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError,
-    SETTINGS_VERSION_FIELD,
+    DroppedImporterSetting, INITIAL_SETTINGS_VERSION, ImporterSettingField, ImporterSettingType, ImporterSettings,
+    ImporterSettingsError, SETTINGS_VERSION_FIELD,
 };
 
 pub(super) fn collect_schema_fields<I, K>(
@@ -303,6 +303,65 @@ fn materialize_object(
         materialized.insert(key.clone(), value);
     }
     Ok(materialized)
+}
+
+pub(super) fn reconcile_value(
+    value: &Value,
+    setting_type: &ImporterSettingType,
+    default: &Value,
+    path: &str,
+    dropped: &mut Vec<DroppedImporterSetting>,
+) -> Value {
+    if let ImporterSettingType::Optional { value: inner, .. } = setting_type {
+        return reconcile_value(value, inner, default, path, dropped);
+    }
+    if let (ImporterSettingType::Object { fields }, Value::Table(stored), Value::Table(defaults)) =
+        (setting_type, value, default)
+    {
+        return Value::Table(reconcile_object(stored, fields, defaults, path, dropped));
+    }
+    let schema_path = format!("$.{path}");
+    match materialize_value(value, setting_type, &schema_path) {
+        Ok(valid) => valid,
+        Err(error) => {
+            dropped.push(DroppedImporterSetting {
+                field: path.to_owned(),
+                reason: error.to_string(),
+            });
+            default.clone()
+        }
+    }
+}
+
+fn reconcile_object(
+    stored: &BTreeMap<String, Value>,
+    fields: &BTreeMap<String, ImporterSettingType>,
+    defaults: &BTreeMap<String, Value>,
+    path: &str,
+    dropped: &mut Vec<DroppedImporterSetting>,
+) -> Table {
+    for key in stored.keys() {
+        if !fields.contains_key(key) {
+            dropped.push(DroppedImporterSetting {
+                field: field_path(path, key),
+                reason: "field is no longer declared".to_owned(),
+            });
+        }
+    }
+    let mut reconciled = Table::new();
+    for (key, field_type) in fields {
+        let child_path = field_path(path, key);
+        let child_default = defaults
+            .get(key)
+            .or_else(|| field_type.optional_default())
+            .expect("validated object default must provide every required field");
+        let value = match stored.get(key) {
+            Some(child_stored) => reconcile_value(child_stored, field_type, child_default, &child_path, dropped),
+            None => child_default.clone(),
+        };
+        reconciled.insert(key.clone(), value);
+    }
+    reconciled
 }
 
 fn validate_object(

@@ -18,10 +18,29 @@ pub fn write_typed_acaciadata(
     type_name: String,
     value: acacia_binary::Value,
 ) -> Result<ImportResult, AssetRegistryError> {
+    let dependencies = ctx
+        .asset_dependencies()
+        .iter()
+        .map(acacia_asset::ImportAssetDependency::asset_id)
+        .collect();
+    let output = write_typed_acaciadata_output(ctx, ctx.asset_id(), None, type_name, value, dependencies)?;
+    Ok(ImportResult { outputs: vec![output] })
+}
+
+/// Validates that `value` contains only finite numbers, encodes it as `AVAL`
+/// bytes and writes it for `asset_id` through [`write_output`].
+pub fn write_typed_acaciadata_output(
+    ctx: &ImportExecuteRequest,
+    asset_id: acacia_core::AssetId,
+    subasset: Option<String>,
+    type_name: String,
+    value: acacia_binary::Value,
+    dependencies: Vec<acacia_core::AssetId>,
+) -> Result<acacia_asset::ImportOutput, AssetRegistryError> {
     require_finite_numbers(&value, "", ctx.source_path())?;
     let bytes = acacia_binary::binary_value::encode(&value)
         .map_err(|error| AssetRegistryError::Import(format!("{}: {error}", ctx.source_path())))?;
-    write_payload(ctx, type_name, &bytes)
+    write_output(ctx, asset_id, subasset, type_name, &bytes, dependencies)
 }
 
 /// TOML spells `nan` and `inf`, which no runtime reader accepts; reject them

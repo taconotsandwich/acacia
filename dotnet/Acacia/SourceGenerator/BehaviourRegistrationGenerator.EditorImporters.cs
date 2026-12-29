@@ -19,13 +19,21 @@ namespace Acacia.SourceGenerator
 
         private sealed class EditorImporterModel : EditorDeclarationModel
         {
-            public EditorImporterModel(string id, int version, string package, string[] extensions, string codeName)
+            public EditorImporterModel(
+                string id,
+                int version,
+                string package,
+                string[] extensions,
+                string codeName,
+                string? settingsSchemaJson
+            )
             {
                 Id = id;
                 Version = version;
                 Package = package;
                 Extensions = extensions;
                 CodeName = codeName;
+                SettingsSchemaJson = settingsSchemaJson;
             }
 
             public string Id { get; }
@@ -33,6 +41,7 @@ namespace Acacia.SourceGenerator
             public string Package { get; }
             public string[] Extensions { get; }
             public string CodeName { get; }
+            public string? SettingsSchemaJson { get; }
         }
 
         private static void AddEditorImporter(
@@ -69,11 +78,12 @@ namespace Acacia.SourceGenerator
                 error = $"Asset importer '{name}' must have a public or internal parameterless constructor.";
 
             EditorImporterModel? model = error is null
-                ? ReadEditorImporter(compilation, attribute, type, importerIds, out error)
+                ? ReadEditorImporter(compilation, scan, attribute, type, importerBase!, importerIds, out error)
                 : null;
             if (model is null)
             {
-                ReportEditorDeclaration(scan, type, error!);
+                if (error is not null)
+                    ReportEditorDeclaration(scan, type, error);
                 return;
             }
 
@@ -85,8 +95,10 @@ namespace Acacia.SourceGenerator
         // data cannot declare one.
         private static EditorImporterModel? ReadEditorImporter(
             Compilation compilation,
+            EditorDeclarationScan scan,
             AttributeData attribute,
             INamedTypeSymbol type,
+            INamedTypeSymbol importerBase,
             HashSet<string> importerIds,
             out string? error
         )
@@ -142,12 +154,15 @@ namespace Acacia.SourceGenerator
             }
 
             normalized.Sort(StringComparer.Ordinal);
+            if (!TryBuildImporterSettingsSchema(compilation, scan, type, importerBase, out string? settingsSchemaJson))
+                return null;
             return new EditorImporterModel(
                 id!,
                 version,
                 package,
                 normalized.ToArray(),
-                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+                type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
+                settingsSchemaJson
             );
         }
 
@@ -165,7 +180,9 @@ namespace Acacia.SourceGenerator
                     importer.Extensions.Select(extension => SymbolDisplay.FormatLiteral(extension, true))
                 );
                 sb.Append(TableCall(importer))
-                    .Append("Importer(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
+                    .Append("Importer<")
+                    .Append(importer.CodeName)
+                    .Append(">(new global::Acacia.Editor.Assets.AssetImporterDescriptor(")
                     .Append(SymbolDisplay.FormatLiteral(importer.Id, true))
                     .Append(", ")
                     .Append(
@@ -182,7 +199,10 @@ namespace Acacia.SourceGenerator
                     .Append(" }), ")
                     .Append("static () => new ")
                     .Append(importer.CodeName)
-                    .AppendLine("());");
+                    .Append("()");
+                if (importer.SettingsSchemaJson is not null)
+                    sb.Append(", ").Append(SymbolDisplay.FormatLiteral(importer.SettingsSchemaJson, true));
+                sb.AppendLine(");");
             }
         }
     }

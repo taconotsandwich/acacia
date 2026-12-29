@@ -1,9 +1,11 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
 use acacia_asset::{
-    AssetRegistry, AssetRegistryError, ImportActionIdentity, ImportAnalysis, ImportAnalyzeRequest,
-    ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportResult, ImportTarget, ImporterCatalog,
-    ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
+    AssetRegistry, AssetRegistryError, DroppedAssetImporterSetting, ImportActionIdentity, ImportAnalysis,
+    ImportAnalyzeRequest, ImportExecuteRequest, ImportManifest, ImportProgressSink, ImportResult, ImportTarget,
+    ImporterCatalog, ImporterCatalogEntry, ImporterRequest, ImporterResponse, ImporterSettings, RegistryEntry,
     normalize_importer_extension,
 };
 use acacia_core::AssetId;
@@ -32,6 +34,7 @@ pub struct ImporterRegistry {
     engine_packages: Vec<String>,
     catalog: ImporterCatalog,
     worker: WorkerSupervisor,
+    warned_dropped_settings: Mutex<HashSet<(String, String, String)>>,
 }
 
 impl ImporterRegistry {
@@ -60,6 +63,7 @@ impl ImporterRegistry {
             engine_packages: initialization.engine_packages().to_vec(),
             catalog,
             worker,
+            warned_dropped_settings: Mutex::new(HashSet::new()),
         })
     }
 
@@ -135,7 +139,69 @@ impl ImporterRegistry {
     }
 
     pub fn materialize_registry_defaults(&self, registry: &mut AssetRegistry) -> Result<usize, AssetRegistryError> {
-        self.catalog.materialize_registry_defaults(registry)
+        let (count, dropped) = self.catalog.materialize_registry_defaults_reporting(registry)?;
+        self.warn_dropped_settings(&dropped);
+        Ok(count)
+    }
+
+    pub(crate) fn effective_entry_settings(
+        &self,
+        entry: &RegistryEntry,
+    ) -> Result<Option<ImporterSettings>, AssetRegistryError> {
+        let Some(binding) = entry.importer() else {
+            return Ok(None);
+        };
+        let Some(owner) = self.catalog.entry_for_source(Path::new(entry.path())) else {
+            return Ok(Some(binding.settings().clone()));
+        };
+        if owner.metadata().id != binding.importer_id() {
+            return Ok(Some(binding.settings().clone()));
+        }
+        let reconciled = owner.reconcile_settings(binding.settings()).map_err(|error| {
+            AssetRegistryError::Import(format!(
+                "asset '{}' has invalid settings for importer '{}': {error}",
+                entry.path(),
+                binding.importer_id()
+            ))
+        })?;
+        let dropped: Vec<DroppedAssetImporterSetting> = reconciled
+            .dropped
+            .into_iter()
+            .map(|item| DroppedAssetImporterSetting {
+                asset_path: entry.path().to_owned(),
+                importer_id: binding.importer_id().to_owned(),
+                field: item.field,
+                reason: item.reason,
+            })
+            .collect();
+        self.warn_dropped_settings(&dropped);
+        Ok(Some(reconciled.settings))
+    }
+
+    fn warn_dropped_settings(&self, dropped: &[DroppedAssetImporterSetting]) {
+        if dropped.is_empty() {
+            return;
+        }
+        let mut warned = self
+            .warned_dropped_settings
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
+        for item in dropped {
+            let key = (item.asset_path.clone(), item.importer_id.clone(), item.field.clone());
+            if warned.insert(key) {
+                tracing::warn!(
+                    target: "acacia::import",
+                    asset = %item.asset_path,
+                    importer = %item.importer_id,
+                    field = %item.field,
+                    "dropped stored setting '{}' on '{}' for importer '{}' ({}); using default",
+                    item.field,
+                    item.asset_path,
+                    item.importer_id,
+                    item.reason
+                );
+            }
+        }
     }
 
     pub fn validate_registry_entry(&self, entry: &RegistryEntry) -> Result<(), AssetRegistryError> {

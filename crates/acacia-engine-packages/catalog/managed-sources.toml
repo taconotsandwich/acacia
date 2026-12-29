@@ -2591,6 +2591,7 @@ files = [
   "EditorPluginBootstrap.Routes.cs",
   "Assets/AssetImporterAttribute.cs",
   "Assets/AssetImporter.cs",
+  "Assets/AssetImportAnalysisContext.cs",
   "Assets/AssetImportContext.cs",
   "Assets/AssetImportOutput.cs",
   "Assets/AssetImporterEntry.cs",

@@ -139,12 +139,18 @@ public partial class SourceGeneratorTests
                         $"tool {tool.Id}|{tool.DisplayName}|{tool.Dimensions}|{tool.Icon}|{tool.Order}|"
                         + $"{tool.ComponentTarget ?? "none"} {create().GetType().FullName}");
 
-                public void Importer(
+                public void Importer<TImporter>(
                     Acacia.Editor.Assets.AssetImporterDescriptor descriptor,
-                    Func<Acacia.Editor.Assets.AssetImporter> create) =>
+                    Func<TImporter> create,
+                    string? settingsSchemaJson = null)
+                    where TImporter : Acacia.Editor.Assets.AssetImporter
+                {
                     Entries.Add(
                         $"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} "
                         + $"{string.Join(",", descriptor.Extensions)} {create().GetType().FullName}");
+                    if (settingsSchemaJson is not null)
+                        Entries.Add($"importerSchema {descriptor.Id} {settingsSchemaJson}");
+                }
 
                 public void ComponentEditor(
                     string componentType,
@@ -358,10 +364,19 @@ public partial class SourceGeneratorTests
                 public string[] Extensions { get; set; } = Array.Empty<string>();
             }
 
+            public sealed class AssetImportAnalysisContext
+            {
+                public string SourcePath => "";
+                public string AssetPath => "";
+                public void AddSourceInput(string path) { }
+                public void AddDependency(string assetPath) { }
+            }
+
             public sealed class AssetImportContext { }
 
             public abstract class AssetImporter
             {
+                public virtual void Analyze(AssetImportAnalysisContext context) { }
                 public abstract void Import(AssetImportContext context);
             }
 

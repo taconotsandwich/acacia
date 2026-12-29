@@ -38,7 +38,7 @@ pub(in crate::project) fn set_project_importer_setting_journaled(
         (
             source_path_from_registry_path(entry.path()),
             binding.importer_id.to_owned(),
-            binding.settings.clone(),
+            binding.settings.into_owned(),
             binding.schema.clone(),
         )
     };
