@@ -501,7 +501,7 @@ impl EditorSession {
                 PlayLogLevel::Error => ConsoleLevel::Error,
             };
             contains_error |= level == ConsoleLevel::Error;
-            let frame = if log.frame != 0 { log.frame } else { instance_frame };
+            let frame = log.frame.unwrap_or(instance_frame);
             let mut entry = ConsoleEntry::new(level, log.message, log.source)
                 .with_frame(frame)
                 .with_stack_trace(log.stack_trace);

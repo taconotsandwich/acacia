@@ -404,6 +404,7 @@ fn play_logs_carry_frame_and_stack_trace_to_console_entries() {
     play.change(0, |game| {
         game.logs = vec![
             PlayLog::new(PlayLogLevel::Warn, "implicit frame", "play"),
+            PlayLog::new(PlayLogLevel::Info, "boot frame zero", "scripts").with_frame(0),
             PlayLog::new(PlayLogLevel::Error, "explicit frame", "scripts")
                 .with_frame(42)
                 .with_stack_trace(Some("at Tick() in Game.cs:9".into())),
@@ -417,11 +418,13 @@ fn play_logs_carry_frame_and_stack_trace_to_console_entries() {
         .iter()
         .filter(|entry| entry.instance.as_deref() == Some("client"))
         .collect();
-    assert_eq!(from_client.len(), 2);
+    assert_eq!(from_client.len(), 3);
     assert_eq!(from_client[0].message, "implicit frame");
-    assert_eq!(from_client[0].frame, 3);
+    assert_eq!(from_client[0].frame, Some(3));
     assert_eq!(from_client[0].stack_trace, None);
-    assert_eq!(from_client[1].message, "explicit frame");
-    assert_eq!(from_client[1].frame, 42);
-    assert_eq!(from_client[1].stack_trace.as_deref(), Some("at Tick() in Game.cs:9"));
+    assert_eq!(from_client[1].message, "boot frame zero");
+    assert_eq!(from_client[1].frame, Some(0));
+    assert_eq!(from_client[2].message, "explicit frame");
+    assert_eq!(from_client[2].frame, Some(42));
+    assert_eq!(from_client[2].stack_trace.as_deref(), Some("at Tick() in Game.cs:9"));
 }

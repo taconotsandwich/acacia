@@ -533,6 +533,18 @@ impl EditorSession {
         self.workspace.state.advance_console_frame();
     }
 
+    pub fn begin_console_event_suppression(&mut self) {
+        self.workspace.state.begin_console_event_suppression();
+    }
+
+    pub fn end_console_event_suppression(&mut self) {
+        self.workspace.state.end_console_event_suppression();
+    }
+
+    pub fn is_suppressing_console_events(&self) -> bool {
+        self.workspace.state.is_suppressing_console_events()
+    }
+
     /// The sequence number the next pushed console entry will receive.
     pub fn console_next_sequence(&self) -> u64 {
         self.workspace.state.console_next_sequence()

@@ -39,7 +39,7 @@ Package: `acacia-editor`. Zone: tooling.
 
 | Module | Responsibility |
 |---|---|
-| crate root | `PlaySessionState`, `PlayViewport`, `PresentTarget`, `PlayRunMode`, `PlayStepResult`, `PlayProgress`, `PlayLog` (carrying `frame` and optional `stack_trace`), `PlayFailedLoad`, `RenderedFrame`, `LiveNodeEdit`, `PlayError` |
+| crate root | `PlaySessionState`, `PlayViewport`, `PresentTarget`, `PlayRunMode`, `PlayStepResult`, `PlayProgress`, `PlayLog` (carrying optional `frame` and optional `stack_trace`), `PlayFailedLoad`, `RenderedFrame`, `LiveNodeEdit`, `PlayError` |
 | `backend` | `PlayModeBackend` |
 | `backend_contract` | Conformance cases over the trait alone; `src/backend_contract/transcript.rs` |
 | `ipc` | `Request`, `Response`, the envelopes, `encode` and `decode` |

@@ -19,7 +19,14 @@ fn same_key_reported_many_times_produces_one_console_entry() {
             entry.frame,
             entry.stack_trace.as_deref(),
         ),
-        (ConsoleLevel::Error, "Manifest is missing.", "assets", None, 0, None)
+        (
+            ConsoleLevel::Error,
+            "Manifest is missing.",
+            "assets",
+            None,
+            Some(0),
+            None
+        )
     );
 }
 
@@ -56,8 +63,11 @@ fn console_entry_records_timestamp_frame_stack_trace_and_event_levels() {
         .with_stack_trace(Some("at Update()".into()));
     let after = std::time::SystemTime::now();
     assert!(entry.timestamp >= before && entry.timestamp <= after);
-    assert_eq!(entry.frame, 12);
+    assert_eq!(entry.frame, Some(12));
     assert_eq!(entry.stack_trace.as_deref(), Some("at Update()"));
+
+    let unstamped = ConsoleEntry::info("pending stamp", "editor");
+    assert_eq!(unstamped.frame, None);
 
     let empty_stack = ConsoleEntry::error("no trace", "engine").with_stack_trace(Some(String::new()));
     assert_eq!(empty_stack.stack_trace, None);
@@ -75,9 +85,9 @@ fn console_entries_from_tracks_frame_and_monotonic_sequences_across_clear_and_tr
     let batch = state.console_entries_from(1);
     assert_eq!(batch.len(), 2);
     assert_eq!(batch[0].0, 1);
-    assert_eq!(batch[0].1.frame, 5);
+    assert_eq!(batch[0].1.frame, Some(5));
     assert_eq!(batch[1].0, 2);
-    assert_eq!(batch[1].1.frame, 99);
+    assert_eq!(batch[1].1.frame, Some(99));
     assert!(state.console_entries_from(3).is_empty());
 
     state.clear_console();
@@ -89,7 +99,7 @@ fn console_entries_from_tracks_frame_and_monotonic_sequences_across_clear_and_tr
     let after_clear = state.console_entries_from(3);
     assert_eq!(after_clear.len(), 1);
     assert_eq!(after_clear[0].0, 3);
-    assert_eq!(after_clear[0].1.frame, 6);
+    assert_eq!(after_clear[0].1.frame, Some(6));
 
     for index in 0..2_005 {
         state.report_info(format!("line {index}"), "test");
@@ -101,4 +111,46 @@ fn console_entries_from_tracks_frame_and_monotonic_sequences_across_clear_and_tr
         trimmed[0].0 > 4,
         "trimmed entries keep their monotonic sequence numbers"
     );
+}
+
+#[test]
+fn frame_zero_is_preserved_as_real_frame_while_unstamped_entry_uses_editor_frame() {
+    let mut state = EditorState::default();
+    state.set_console_frame(9);
+    state.push_console_entry(ConsoleEntry::info("boot frame zero", "game").with_frame(0));
+    state.push_console_entry(ConsoleEntry::info("unstamped editor", "editor"));
+    let entries = state.console_entries_from(1);
+    assert_eq!(entries.len(), 2);
+    assert_eq!(
+        entries[0].1.frame,
+        Some(0),
+        "explicit frame 0 must not be overwritten by editor frame"
+    );
+    assert_eq!(entries[1].1.frame, Some(9));
+}
+
+#[test]
+fn suppressed_console_entries_stay_in_console_and_skip_event_stream() {
+    let mut state = EditorState::default();
+    state.report_info("before", "editor");
+    state.begin_console_event_suppression();
+    assert!(state.is_suppressing_console_events());
+    state.report_error("during handler", "editor extensions");
+    state.end_console_event_suppression();
+    assert!(!state.is_suppressing_console_events());
+    state.report_info("after", "editor");
+
+    let all: Vec<&str> = state
+        .console_entries
+        .iter()
+        .map(|entry| entry.message.as_str())
+        .collect();
+    assert_eq!(all, ["before", "during handler", "after"]);
+
+    let entries = state.console_entries_from(1);
+    let stream: Vec<(u64, &str)> = entries
+        .iter()
+        .map(|(seq, entry)| (*seq, entry.message.as_str()))
+        .collect();
+    assert_eq!(stream, [(1, "before"), (3, "after")]);
 }

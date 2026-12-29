@@ -40,10 +40,14 @@ pub struct ConsoleEntry {
     /// The name of the game of Play that said it, and `None` for what did not
     /// come from a game.
     pub instance: Option<String>,
-    /// UTC wall-clock time recorded when the entry was created.
+    /// UTC wall-clock time when the entry was recorded in the editor. For game
+    /// and engine log entries arriving over IPC or log channels (whose origin
+    /// timestamps are relative to an unknown clock start), this is the time of
+    /// arrival in the editor.
     pub timestamp: SystemTime,
-    /// Frame number recorded when the entry was created.
-    pub frame: u64,
+    /// Frame number recorded for the entry, or `None` until stamped by
+    /// `EditorState::push_console_entry`.
+    pub frame: Option<u64>,
     /// Stack trace captured at the log's origin, if any.
     pub stack_trace: Option<String>,
 }
@@ -56,7 +60,7 @@ impl ConsoleEntry {
             source: source.into(),
             instance: None,
             timestamp: SystemTime::now(),
-            frame: 0,
+            frame: None,
             stack_trace: None,
         }
     }
@@ -74,7 +78,7 @@ impl ConsoleEntry {
     }
 
     pub fn with_frame(mut self, frame: u64) -> Self {
-        self.frame = frame;
+        self.frame = Some(frame);
         self
     }
 
@@ -93,6 +97,7 @@ impl EditorState {
     pub fn clear_console(&mut self) {
         self.console_first_sequence += self.console_entries.len() as u64;
         self.console_entries = Revised::default();
+        self.console_suppressed_sequences.clear();
         self.clear_reported_errors();
     }
 
@@ -108,14 +113,27 @@ impl EditorState {
         self.console_frame = self.console_frame.saturating_add(1);
     }
 
+    pub fn begin_console_event_suppression(&mut self) {
+        self.console_event_suppression = self.console_event_suppression.saturating_add(1);
+    }
+
+    pub fn end_console_event_suppression(&mut self) {
+        self.console_event_suppression = self.console_event_suppression.saturating_sub(1);
+    }
+
+    pub fn is_suppressing_console_events(&self) -> bool {
+        self.console_event_suppression > 0
+    }
+
     /// The sequence number the next pushed console entry will receive.
     pub fn console_next_sequence(&self) -> u64 {
         self.console_first_sequence + self.console_entries.len() as u64
     }
 
-    /// Logged console entries from `from_sequence` onward, paired with their
-    /// monotonic sequence numbers. Returns empty when no entry has reached
-    /// `from_sequence`.
+    /// Logged console entries from `from_sequence` onward that should be raised
+    /// to `ConsoleEntryReceived` subscribers, paired with their monotonic
+    /// sequence numbers. Entries pushed while running `ConsoleEntryReceived`
+    /// handlers remain in the Console and are excluded here.
     pub fn console_entries_from(&self, from_sequence: u64) -> Vec<(u64, ConsoleEntry)> {
         let next = self.console_next_sequence();
         if from_sequence >= next {
@@ -126,15 +144,22 @@ impl EditorState {
         self.console_entries[start_index..]
             .iter()
             .enumerate()
-            .map(|(offset, entry)| (start_sequence + offset as u64, entry.clone()))
+            .filter_map(|(offset, entry)| {
+                let sequence = start_sequence + offset as u64;
+                (!self.console_suppressed_sequences.contains(&sequence)).then(|| (sequence, entry.clone()))
+            })
             .collect()
     }
 
     /// Append a console entry. Used to surface play-session logs to the editor
     /// console so an agent observes runtime output alongside editor messages.
     pub fn push_console_entry(&mut self, mut entry: ConsoleEntry) {
-        if entry.frame == 0 {
-            entry.frame = self.console_frame;
+        if entry.frame.is_none() {
+            entry.frame = Some(self.console_frame);
+        }
+        let sequence = self.console_first_sequence + self.console_entries.len() as u64;
+        if self.console_event_suppression > 0 {
+            self.console_suppressed_sequences.insert(sequence);
         }
         self.console_entries.push(entry);
         // Bound the console so a long session (or a chatty engine log stream
@@ -147,6 +172,8 @@ impl EditorState {
             let excess = self.console_entries.len() - CONSOLE_TRIM_TO;
             self.console_entries.drain(0..excess);
             self.console_first_sequence += excess as u64;
+            let first = self.console_first_sequence;
+            self.console_suppressed_sequences.retain(|&seq| seq >= first);
         }
     }
 

@@ -15,7 +15,7 @@ use acacia_node::{NODE_FILE_FORMAT, NodeFile};
 use acacia_node::{NodeError, NodeInstanceResolver};
 #[cfg(test)]
 use acacia_node::{NodeHeader, NodeSettings, TransformData3D};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 const MAX_NODE_NAME_LEN: usize = acacia_node::name::MAX_BYTES;
 pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
@@ -248,6 +248,12 @@ pub struct EditorState {
     /// Editor frame number stamped onto console entries created without a
     /// frame of their own.
     console_frame: u64,
+    /// Sequence numbers of console entries pushed while running
+    /// `ConsoleEntryReceived` handlers; shown in the Console and skipped by
+    /// `console_entries_from`.
+    console_suppressed_sequences: BTreeSet<u64>,
+    /// Nesting depth while `ConsoleEntryReceived` handlers are running.
+    console_event_suppression: usize,
     asset_import_diagnostics: BTreeMap<String, EditorDiagnostic>,
     selected_node_id: String,
     /// The full multi-selection set (the active `selected_node_id` is its
@@ -322,6 +328,8 @@ impl Default for EditorState {
             console_entries: Revised::default(),
             console_first_sequence: 1,
             console_frame: 0,
+            console_suppressed_sequences: BTreeSet::new(),
+            console_event_suppression: 0,
             asset_import_diagnostics: BTreeMap::new(),
             selected_node_id: String::new(),
             selected_node_ids: Vec::new(),

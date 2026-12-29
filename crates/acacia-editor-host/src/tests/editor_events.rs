@@ -519,7 +519,7 @@ fn log_entry_to_console_preserves_frame_and_stack_trace() {
         context_entity: None,
     };
     let converted = crate::logs::log_entry_to_console(&entry);
-    assert_eq!(converted.frame, 31);
+    assert_eq!(converted.frame, Some(31));
     assert_eq!(converted.stack_trace.as_deref(), Some("stack frame 0"));
     assert_eq!(converted.source, "acacia::render");
     assert_eq!(converted.message, "device lost");

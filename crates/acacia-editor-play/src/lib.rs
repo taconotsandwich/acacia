@@ -163,9 +163,7 @@ pub struct PlayLog {
     pub level: PlayLogLevel,
     pub message: String,
     pub source: String,
-    #[serde(default)]
-    pub frame: u64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub frame: Option<u64>,
     pub stack_trace: Option<String>,
 }
 
@@ -175,13 +173,13 @@ impl PlayLog {
             level,
             message: message.into(),
             source: source.into(),
-            frame: 0,
+            frame: None,
             stack_trace: None,
         }
     }
 
     pub fn with_frame(mut self, frame: u64) -> Self {
-        self.frame = frame;
+        self.frame = Some(frame);
         self
     }
 
