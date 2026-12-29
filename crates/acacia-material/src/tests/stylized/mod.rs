@@ -30,8 +30,8 @@ fn rim_and_outline_masks_default_to_full_effect() {
     let source = StylizedMaterial::shader_source();
     assert!(source.contains("var rim_mask = 1.0;"));
     assert!(source.contains("var outline_mask = 1.0;"));
-    assert!(source.contains("material.rim_color.a * rim_mask"));
-    assert!(source.contains("material.outline_color.a * outline_mask"));
+    assert!(source.contains("mat.rim_color.a * rim_mask"));
+    assert!(source.contains("mat.outline_color.a * outline_mask"));
 }
 
 #[test]

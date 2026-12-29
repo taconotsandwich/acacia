@@ -65,6 +65,13 @@ impl Plugin for UnlitPlugin {
         app.add_resource(crate::shadow_feature::ShadowCasters::default());
         app.add_resource(MaterialBindGroupStore::new());
         app.add_resource(ObjectMaterialStore::default());
+        if app
+            .world
+            .get_resource::<acacia_render3d::ObjectUniformTable>()
+            .is_none()
+        {
+            app.add_resource(acacia_render3d::ObjectUniformTable::new());
+        }
         app.add_resource(PublishedMaterials::default());
         app.add_resource(VisibilityBitset3D::new());
         app.add_resource(InstanceBuffer::new());
@@ -242,6 +249,8 @@ impl Plugin for UnlitPlugin {
             .configure_set_order(Phase::PreRender, "PublishMaterialLayouts", "BindMaterialOverrides");
         app.schedule
             .add_exclusive_system_to_set(Phase::PreRender, "PrepareObjectMaterials", prepare_object_materials);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncInstanceTable", "PrepareObjectMaterials");
         app.schedule
             .configure_set_order(Phase::PreRender, "BindMaterialOverrides", "PrepareObjectMaterials");
         app.schedule

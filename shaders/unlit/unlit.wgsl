@@ -49,16 +49,35 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
 @group(3) @binding(1) var albedo_texture: texture_2d<f32>;
 @group(3) @binding(2) var albedo_sampler: sampler;
 
+fn resolve_unlit_material(override_slot: u32) -> MaterialUniforms {
+    if (override_slot == 0u) {
+        return material;
+    }
+    let v0 = object_material_uniforms[override_slot + 0u];
+    let v1 = object_material_uniforms[override_slot + 1u];
+    let v2 = object_material_uniforms[override_slot + 2u];
+    return MaterialUniforms(
+        bitcast<vec4<f32>>(v0),
+        bitcast<vec2<f32>>(v1.xy),
+        bitcast<vec2<f32>>(v1.zw),
+        bitcast<f32>(v2.x),
+        material.has_texture,
+        bitcast<f32>(v2.z),
+        0.0,
+    );
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    var color = material.base_color;
-    if (material.has_texture != 0u) {
-        let uv = transform_uv(in.uv, material.tiling, material.offset, material.uv_rotation);
+    let mat = resolve_unlit_material(in.override_slot);
+    var color = mat.base_color;
+    if (mat.has_texture != 0u) {
+        let uv = transform_uv(in.uv, mat.tiling, mat.offset, mat.uv_rotation);
         color = color * textureSample(albedo_texture, albedo_sampler, uv);
     }
     color = color * in.color;
-    if (material.alpha_cutoff > 0.0) {
-        if (color.a < material.alpha_cutoff) {
+    if (mat.alpha_cutoff > 0.0) {
+        if (color.a < mat.alpha_cutoff) {
             discard;
         }
     }

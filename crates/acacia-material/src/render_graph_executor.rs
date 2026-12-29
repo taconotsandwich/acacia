@@ -27,7 +27,10 @@ use acacia_render::{
     CullingResults, PrimitiveTopology, RenderGraphError, RenderSortCriteria, RenderStateBlock, RenderTargetSettings,
     RendererListDesc,
 };
-use acacia_render3d::{InstanceData, InstanceTable, MaterialId, MeshGpuStore};
+use acacia_render3d::{
+    InstanceData, InstanceTable, MaterialId, MeshGpuStore, ObjectUniformTable, instance_low_flags,
+    instance_override_slot,
+};
 use acacia_rhi::{
     BlendState, BufferUsages, ColorTargetState, ColorWrites, DepthBiasState, DepthStencilState, Face, GraphicsLimits,
     IndexFormat, MultisampleState, PrimitiveState, PrimitiveTopology as RhiPrimitiveTopology, StencilState,

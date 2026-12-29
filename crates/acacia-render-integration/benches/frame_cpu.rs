@@ -13,6 +13,7 @@ use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_material::{DrawLists, prepare_lights};
 use acacia_render::{FrameTarget, FrameTargetDescriptor};
+use acacia_render3d::ObjectUniformTable;
 use criterion::measurement::Measurement;
 use criterion::{Bencher, Criterion};
 use glam::{Quat, Vec2, Vec3};
@@ -172,7 +173,16 @@ fn count_objects(b: &mut Bencher<'_, Instructions>, gpu: &GpuDevice, overridden:
                 .map(|draw| draw.material_bind_groups.gbuffer.expect("a bound material"))
                 .collect();
             assert_eq!(lists.gbuffer.len(), OBJECTS, "every object is drawn");
-            assert_eq!(materials.len(), if overridden { OBJECTS } else { 1 });
+            assert_eq!(
+                materials.len(),
+                1,
+                "uniform-only overrides share one material bind group"
+            );
+            assert_eq!(
+                app.world.resource::<ObjectUniformTable>().len(),
+                if overridden { OBJECTS } else { 0 },
+                "every overridden object holds a slot in the shared override table"
+            );
         }
         assert_eq!(pipelines_built(gpu), built, "a counted frame built a pipeline");
         Duration::ZERO

@@ -7,7 +7,9 @@ use acacia_gpu::api::{
 };
 use acacia_gpu::{GpuBindGroupId, GpuBufferId, GpuError};
 use acacia_render::{PassBuilder, RenderResources, VirtualResourceId};
-use acacia_render3d::{INDIRECT_ARGS_STRIDE, InstanceData, RenderPassDispatcher, dispatch_indirect_draws};
+use acacia_render3d::{
+    INDIRECT_ARGS_STRIDE, InstanceData, ObjectUniformTable, RenderPassDispatcher, dispatch_indirect_draws,
+};
 
 use super::compact::fallback_model_layout;
 use super::{
@@ -182,6 +184,7 @@ struct RenderPassOpaqueTarget<'a, 'encoder, F> {
     res: &'a RenderResources<'a>,
     indirect_buf: &'a Buffer,
     compacted_buf: &'a Buffer,
+    override_buf: &'a Buffer,
     model_layout: &'a BindGroupLayout,
     multi_draw: bool,
     resolve_pipeline: F,
@@ -198,10 +201,16 @@ where
             lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("opaque_compacted_instances_bg"),
             layout: self.model_layout,
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: self.compacted_buf.as_entire_binding(),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: self.override_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: self.compacted_buf.as_entire_binding(),
+                },
+            ],
         }) else {
             return false;
         };
@@ -257,14 +266,20 @@ where
             lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("opaque_compacted_slice_bg"),
             layout: self.model_layout,
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Buffer(BufferBinding {
-                    buffer: self.compacted_buf,
-                    offset: byte_offset,
-                    size: Some(byte_size),
-                }),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: self.override_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Buffer(BufferBinding {
+                        buffer: self.compacted_buf,
+                        offset: byte_offset,
+                        size: Some(byte_size),
+                    }),
+                },
+            ],
         }) else {
             return false;
         };
@@ -273,6 +288,20 @@ where
             .draw_indexed_indirect(self.indirect_buf, u64::from(batch_idx) * INDIRECT_ARGS_STRIDE);
         true
     }
+}
+
+/// Resolve the GPU override uniform buffer for `@group(2) @binding(0)`,
+/// falling back to `fallback` when no uniform overrides have been uploaded.
+pub(crate) fn object_override_buffer<'a>(
+    world: &World,
+    res: &'a RenderResources<'a>,
+    fallback: &'a Buffer,
+) -> &'a Buffer {
+    world
+        .get_resource::<ObjectUniformTable>()
+        .and_then(|table| table.gpu_buffer())
+        .and_then(|id| res.buffers.get(id).ok())
+        .unwrap_or(fallback)
 }
 
 /// Draw `buckets` from compacted [`OpaqueBatches`] when present in both world and graph.
@@ -313,11 +342,13 @@ where
         }
     };
 
+    let override_buf = object_override_buffer(world, res, compacted_buf);
     let mut target = RenderPassOpaqueTarget {
         pass,
         res,
         indirect_buf,
         compacted_buf,
+        override_buf,
         model_layout,
         multi_draw: res.gpu.supports_multi_draw_indirect(),
         resolve_pipeline,
@@ -414,10 +445,16 @@ where
             lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("object_motion_compacted_instances_bg"),
             layout: self.model_layout,
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: self.compacted_buf.as_entire_binding(),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: self.compacted_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: self.compacted_buf.as_entire_binding(),
+                },
+            ],
         }) else {
             return false;
         };
@@ -468,14 +505,20 @@ where
             lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("object_motion_compacted_slice_bg"),
             layout: self.model_layout,
-            entries: &[BindGroupEntry {
-                binding: 1,
-                resource: BindingResource::Buffer(BufferBinding {
-                    buffer: self.compacted_buf,
-                    offset: byte_offset,
-                    size: Some(byte_size),
-                }),
-            }],
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: self.compacted_buf.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: BindingResource::Buffer(BufferBinding {
+                        buffer: self.compacted_buf,
+                        offset: byte_offset,
+                        size: Some(byte_size),
+                    }),
+                },
+            ],
         }) else {
             return false;
         };

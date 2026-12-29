@@ -393,16 +393,141 @@ pub(super) fn create_draw_mesh_instance_group(
         lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("render_graph_draw_mesh_instance_bg"),
         layout: model_layout,
-        entries: &[BindGroupEntry {
-            binding: 1,
-            resource: BindingResource::Buffer(BufferBinding {
-                buffer: &buffer,
-                offset: 0,
-                size: None,
-            }),
-        }],
+        entries: &[
+            BindGroupEntry {
+                binding: 0,
+                resource: BindingResource::Buffer(BufferBinding {
+                    buffer: &buffer,
+                    offset: 0,
+                    size: None,
+                }),
+            },
+            BindGroupEntry {
+                binding: 1,
+                resource: BindingResource::Buffer(BufferBinding {
+                    buffer: &buffer,
+                    offset: 0,
+                    size: None,
+                }),
+            },
+        ],
     })
     .ok()
+}
+
+/// Group-2 binding for a renderer list drawn with a replacing built-in
+/// material. When any candidate carries a per-object override slot, copies
+/// only the drawn records with their override slots cleared so the replacing
+/// material is not shadowed by entries packed for another material.
+pub(super) enum OverrideInstanceBinding<'a> {
+    Live(&'a BindGroup),
+    Stripped {
+        bind_group: BindGroup,
+        ranges: Vec<std::ops::Range<u32>>,
+    },
+}
+
+pub(super) fn resolve_override_instance_binding<'a>(
+    world: &World,
+    res: &RenderResources<'_>,
+    candidates: &[GeometryCandidate],
+    model_layout: &acacia_gpu::api::BindGroupLayout,
+    table_bg: &'a BindGroup,
+) -> Option<OverrideInstanceBinding<'a>> {
+    if world
+        .get_resource::<ObjectUniformTable>()
+        .is_none_or(|table| table.is_empty())
+    {
+        return Some(OverrideInstanceBinding::Live(table_bg));
+    }
+    let Some(table) = world.get_resource::<InstanceTable>() else {
+        return Some(OverrideInstanceBinding::Live(table_bg));
+    };
+    let source = table.records();
+    let any_overridden = candidates.iter().any(|geom| {
+        let start = geom.instance_range.start as usize;
+        let end = geom.instance_range.end as usize;
+        source
+            .get(start..end)
+            .is_some_and(|slice| slice.iter().any(|rec| instance_override_slot(rec.flags) != 0))
+    });
+    if !any_overridden {
+        return Some(OverrideInstanceBinding::Live(table_bg));
+    }
+
+    let mut total: usize = 0;
+    for geom in candidates {
+        let len = geom.instance_range.end.saturating_sub(geom.instance_range.start) as usize;
+        total = total.checked_add(len)?;
+    }
+    if total == 0 {
+        return Some(OverrideInstanceBinding::Live(table_bg));
+    }
+    let max_records = (res.gpu.limits().max_storage_buffer_binding_size / size_of::<InstanceData>() as u64) as usize;
+    if total > max_records {
+        tracing::warn!(
+            total,
+            max_records,
+            "override_material: drawn instances exceed max_storage_buffer_binding_size"
+        );
+        return None;
+    }
+
+    let mut records = Vec::new();
+    if records.try_reserve_exact(total).is_err() {
+        tracing::warn!(
+            total,
+            "override_material: stripped instance records could not be allocated"
+        );
+        return None;
+    }
+    let mut ranges = Vec::with_capacity(candidates.len());
+    for geom in candidates {
+        let start = geom.instance_range.start as usize;
+        let end = geom.instance_range.end as usize;
+        let Some(slice) = source.get(start..end) else {
+            ranges.push(0..0);
+            continue;
+        };
+        let first = records.len() as u32;
+        for &record in slice {
+            let mut stripped = record;
+            stripped.flags = instance_low_flags(record.flags);
+            records.push(stripped);
+        }
+        ranges.push(first..records.len() as u32);
+    }
+    if records.is_empty() {
+        return Some(OverrideInstanceBinding::Live(table_bg));
+    }
+
+    let buffer = res
+        .gpu
+        .create_buffer_init(&BufferInitDescriptor {
+            label: Some("render_graph_override_instances"),
+            contents: bytemuck::cast_slice(&records),
+            usage: BufferUsages::STORAGE,
+        })
+        .ok()?;
+    let bind_group = res
+        .gpu
+        .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
+            label: Some("render_graph_override_instances_bg"),
+            layout: model_layout,
+            entries: &[
+                BindGroupEntry {
+                    binding: 0,
+                    resource: buffer.as_entire_binding(),
+                },
+                BindGroupEntry {
+                    binding: 1,
+                    resource: buffer.as_entire_binding(),
+                },
+            ],
+        })
+        .ok()?;
+    Some(OverrideInstanceBinding::Stripped { bind_group, ranges })
 }
 
 pub(super) fn resolve_builtin_bind_group(

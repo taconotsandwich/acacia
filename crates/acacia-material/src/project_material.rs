@@ -112,6 +112,7 @@ impl AuthoredMaterialAsset {
 
 pub struct AuthoredMaterialStore {
     entries: HashMap<MaterialId, AuthoredMaterialAsset>,
+    revision: u64,
 }
 
 impl Resource for AuthoredMaterialStore {}
@@ -120,7 +121,13 @@ impl AuthoredMaterialStore {
     pub fn new() -> Self {
         Self {
             entries: HashMap::new(),
+            revision: 0,
         }
+    }
+
+    /// Monotonic revision bumped whenever stored authored materials change.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     pub fn insert(&mut self, id: MaterialId, asset: AuthoredMaterialAsset) -> bool {
@@ -131,6 +138,7 @@ impl AuthoredMaterialStore {
         {
             return false;
         }
+        self.revision = self.revision.wrapping_add(1);
         self.entries.insert(id, asset);
         true
     }
@@ -140,7 +148,9 @@ impl AuthoredMaterialStore {
     }
 
     pub fn get_mut(&mut self, id: MaterialId) -> Option<&mut AuthoredMaterialAsset> {
-        self.entries.get_mut(&id)
+        let entry = self.entries.get_mut(&id)?;
+        self.revision = self.revision.wrapping_add(1);
+        Some(entry)
     }
 
     pub fn contains(&self, id: MaterialId) -> bool {
@@ -152,7 +162,11 @@ impl AuthoredMaterialStore {
     }
 
     pub fn retain(&mut self, mut retain: impl FnMut(MaterialId) -> bool) {
+        let before = self.entries.len();
         self.entries.retain(|id, _| retain(*id));
+        if self.entries.len() != before {
+            self.revision = self.revision.wrapping_add(1);
+        }
     }
 }
 

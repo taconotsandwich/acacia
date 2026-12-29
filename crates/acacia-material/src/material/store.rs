@@ -7,6 +7,7 @@ use super::*;
 pub struct MaterialStore {
     materials: HashMap<MaterialId, MaterialEntry>,
     reported_unhydratable: HashSet<MaterialId>,
+    revision: u64,
 }
 
 struct MaterialEntry {
@@ -32,10 +33,18 @@ impl MaterialStore {
         Self {
             materials: HashMap::new(),
             reported_unhydratable: HashSet::new(),
+            revision: 0,
         }
     }
 
+    /// Monotonic revision bumped on every material insert, mutable access, or
+    /// removal.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
     pub fn insert<M: Material>(&mut self, id: MaterialId, material: M) {
+        self.revision = self.revision.wrapping_add(1);
         self.materials.insert(
             id,
             MaterialEntry {
@@ -59,11 +68,16 @@ impl MaterialStore {
         let entry = self.materials.get_mut(&id)?;
         let value = entry.value.as_any_mut().downcast_mut::<M>()?;
         entry.identity = MaterialIdentity(Arc::new(()));
+        self.revision = self.revision.wrapping_add(1);
         Some(value)
     }
 
     pub fn remove(&mut self, id: MaterialId) -> bool {
-        self.materials.remove(&id).is_some()
+        let removed = self.materials.remove(&id).is_some();
+        if removed {
+            self.revision = self.revision.wrapping_add(1);
+        }
+        removed
     }
 
     pub fn contains(&self, id: MaterialId) -> bool {

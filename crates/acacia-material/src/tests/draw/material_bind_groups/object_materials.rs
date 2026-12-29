@@ -8,20 +8,21 @@ use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, ImageLoader};
 use acacia_render::material::{MaterialBindingLayout, MaterialPropertyKind};
 use acacia_render3d::engine::{
-    apply_clear, apply_set, bind_material_overrides, check_set_texture, check_set_uniform, install_material_overrides,
-    property_check,
+    MaterialBindingLayouts, MaterialOverridesState, apply_clear, apply_set, bind_material_overrides, check_set_texture,
+    check_set_uniform, install_material_overrides, property_check, world_renderer_material,
 };
 use acacia_render3d::{
-    BillboardRenderer, MeshRenderer, pbr_material_keys, stylized_material_keys, unlit_material_keys,
+    BillboardRenderer, Decal, InstanceTable, MaterialOverrides, MeshRenderer, ObjectUniformTable, pbr_material_keys,
+    stylized_material_keys, unlit_material_keys,
 };
 use acacia_rhi::GraphicsLimits;
 
 use super::*;
-use crate::ShadingModel;
 use crate::engine::MaterialEngine;
 use crate::material::{MATERIAL_FLAG_CLEARCOAT, MATERIAL_FLAG_SPECULAR, MATERIAL_FLAG_TRANSMISSION};
 use crate::project_material::tests::keyed_asset;
 use crate::systems::{PublishedMaterials, publish_material_layouts};
+use crate::{ShadingModel, StylizedMaterialUniforms};
 
 /// A 1x1 RGBA8 ATEX image of `value` gray.
 fn atex(value: u8) -> Vec<u8> {
@@ -75,6 +76,8 @@ fn scene() -> Option<Scene> {
     world.insert_resource(server);
     world.insert_resource(PublishedMaterials::default());
     world.insert_resource(ObjectMaterialStore::default());
+    world.insert_resource(ObjectUniformTable::new());
+    world.insert_resource(InstanceTable::new());
     Some(Scene { world })
 }
 
@@ -142,11 +145,22 @@ impl Scene {
             .bind_group(entity, material)
     }
 
+    fn override_slot(&self, entity: Entity) -> Option<u32> {
+        self.world.resource::<ObjectUniformTable>().slot_of(entity)
+    }
+
+    fn instance_override_slot(&self, entity: Entity) -> u32 {
+        self.world.resource::<InstanceTable>().override_slot_of(entity)
+    }
+
     fn read<T>(&self, entity: Entity, read: impl FnOnce(&ObjectMaterial) -> T) -> T {
         read(&self.world.resource::<ObjectMaterialStore>().entries[&entity])
     }
 
     fn uniforms(&self, entity: Entity) -> Vec<u8> {
+        if let Some(bytes) = self.world.resource::<ObjectUniformTable>().bytes(entity) {
+            return bytes.to_vec();
+        }
         self.read(entity, |object| object.gpu.as_ref().unwrap().uniforms.clone())
     }
 
@@ -258,26 +272,31 @@ fn a_value_change_writes_the_uniform_in_place_and_clearing_frees_the_bindings() 
     scene.set_color(tinted, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     scene.frame();
 
-    let first = scene.bind_group(tinted, material).unwrap();
-    assert!(scene.bind_group(plain, material).is_none());
-    assert!(scene.bind_group(tinted, MaterialId(AssetId::new())).is_none());
+    // Uniform-only built-in overrides live in ObjectUniformTable and keep the
+    // material's shared bind group.
+    assert!(scene.bind_group(tinted, material).is_none());
+    let first = scene.override_slot(tinted).unwrap();
+    assert_ne!(first, 0);
+    assert_eq!(scene.instance_override_slot(tinted), first);
+    assert!(scene.override_slot(plain).is_none());
+    assert_eq!(scene.instance_override_slot(plain), 0);
     let red = scene.uniforms(tinted);
 
     scene.frame();
-    assert_eq!(scene.bind_group(tinted, material), Some(first));
+    assert_eq!(scene.override_slot(tinted), Some(first));
     assert_eq!(scene.uniforms(tinted), red);
 
     scene.set_color(tinted, unlit_material_keys::BASE_COLOR, [0.0, 0.0, 1.0, 1.0]);
     scene.frame();
-    assert_eq!(scene.bind_group(tinted, material), Some(first));
+    assert_eq!(scene.override_slot(tinted), Some(first));
+    assert_eq!(scene.instance_override_slot(tinted), first);
     assert_ne!(scene.uniforms(tinted), red);
 
-    let buffer = scene.read(tinted, |object| object.gpu.as_ref().unwrap().buffer.unwrap());
     scene.clear(tinted, unlit_material_keys::BASE_COLOR);
     scene.frame();
     assert!(scene.world.resource::<ObjectMaterialStore>().entries.is_empty());
-    assert!(scene.world.resource::<BindGroupStore>().get_group(first).is_err());
-    assert!(scene.world.resource::<BufferStore>().get(buffer).is_err());
+    assert!(scene.world.resource::<ObjectUniformTable>().is_empty());
+    assert_eq!(scene.instance_override_slot(tinted), 0);
 }
 
 /// Which of the resources the preparation draws from a system that runs after
@@ -329,12 +348,18 @@ fn a_frame_without_overrides_marks_nothing_and_the_last_override_is_still_cleane
 
     scene.set_color(entity, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     frame(&mut scene);
-    let group = scene.bind_group(entity, material).unwrap();
+    assert!(scene.override_slot(entity).is_some());
+    assert!(scene.bind_group(entity, material).is_none());
+
+    // An unchanged frame with uniform-only overrides touches none of the GPU
+    // or object stores.
+    assert_eq!(frame(&mut scene), [false; 7]);
 
     scene.clear(entity, unlit_material_keys::BASE_COLOR);
     frame(&mut scene);
     assert!(scene.world.resource::<ObjectMaterialStore>().entries.is_empty());
-    assert!(scene.world.resource::<BindGroupStore>().get_group(group).is_err());
+    assert!(scene.world.resource::<ObjectUniformTable>().is_empty());
+    assert_eq!(scene.instance_override_slot(entity), 0);
     assert_eq!(frame(&mut scene), [false; 7]);
 }
 
@@ -349,17 +374,20 @@ fn a_dead_entity_and_a_gone_material_leave_no_bindings() {
         scene.set_color(entity, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     }
     scene.frame();
-    let groups = entities.map(|entity| scene.bind_group(entity, material).unwrap());
-    assert_ne!(groups[0], groups[1]);
+    let slots = entities.map(|entity| scene.override_slot(entity).unwrap());
+    assert_ne!(slots[0], slots[1]);
 
     scene.world.despawn(entities[0]);
     scene.frame();
-    assert!(scene.world.resource::<BindGroupStore>().get_group(groups[0]).is_err());
-    assert_eq!(scene.bind_group(entities[1], material), Some(groups[1]));
+    assert!(scene.override_slot(entities[0]).is_none());
+    assert_eq!(scene.instance_override_slot(entities[0]), 0);
+    assert_eq!(scene.override_slot(entities[1]), Some(slots[1]));
 
     scene.world.resource_mut::<MaterialStore>().remove(material);
     scene.frame();
     assert!(scene.world.resource::<ObjectMaterialStore>().entries.is_empty());
+    assert!(scene.world.resource::<ObjectUniformTable>().is_empty());
+    assert_eq!(scene.instance_override_slot(entities[1]), 0);
 }
 
 #[test]
@@ -371,7 +399,8 @@ fn a_changed_material_shows_through_the_properties_that_are_not_overridden() {
     let entity = scene.mesh(material);
     scene.set_float(entity, pbr_material_keys::ROUGHNESS, 0.125);
     scene.frame();
-    let group = scene.bind_group(entity, material);
+    let slot = scene.override_slot(entity);
+    assert!(slot.is_some());
 
     let replacement = PbrMaterial {
         metallic: 0.75,
@@ -391,7 +420,7 @@ fn a_changed_material_shows_through_the_properties_that_are_not_overridden() {
         scene.uniforms(entity),
         bytemuck::bytes_of(&expected.to_uniforms_with_texture_flags(0))
     );
-    assert_eq!(scene.bind_group(entity, material), group);
+    assert_eq!(scene.override_slot(entity), slot);
 
     scene
         .world
@@ -419,19 +448,23 @@ fn a_material_of_another_kind_under_the_same_id_drops_the_old_overrides() {
     let entity = scene.mesh(material);
     scene.set_color(entity, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     scene.frame();
-    let unlit = scene.bind_group(entity, material).unwrap();
+    assert!(scene.override_slot(entity).is_some());
 
     scene
         .world
         .resource_mut::<MaterialStore>()
         .insert(material, StylizedMaterial::default());
     scene.frame();
-    assert!(scene.bind_group(entity, material).is_none());
+    assert!(scene.override_slot(entity).is_none());
+    assert_eq!(scene.instance_override_slot(entity), 0);
 
     scene.set_color(entity, stylized_material_keys::BASE_COLOR, [0.0, 1.0, 0.0, 1.0]);
     scene.frame();
-    assert_ne!(scene.bind_group(entity, material), Some(unlit));
-    assert!(scene.bind_group(entity, material).is_some());
+    assert!(scene.override_slot(entity).is_some());
+    assert_eq!(
+        scene.uniforms(entity).len(),
+        std::mem::size_of::<StylizedMaterialUniforms>()
+    );
 }
 
 #[test]
@@ -450,7 +483,9 @@ fn billboards_draw_their_overrides_and_decals_keep_no_bindings() {
         scene.set_color(entity, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
     }
     scene.frame();
-    assert!(scene.bind_group(billboard, material).is_some());
+    assert!(scene.override_slot(billboard).is_some());
+    assert!(scene.bind_group(billboard, material).is_none());
+    assert!(scene.override_slot(decal).is_none());
     assert!(scene.bind_group(decal, material).is_none());
 }
 
@@ -555,14 +590,15 @@ fn an_imported_texture_fills_its_slot_and_stays_in_the_cache_while_it_is_set() {
         .load_from_bytes::<Texture>(image, &atex(80));
     scene.set_float(entity, pbr_material_keys::ROUGHNESS, 0.5);
     scene.frame();
-    let plain = scene.bind_group(entity, material).unwrap();
-    assert_eq!(scene.bound(entity, 1), (scene.white(), false));
+    assert!(scene.bind_group(entity, material).is_none());
+    let plain_slot = scene.override_slot(entity).unwrap();
+    assert_eq!(scene.instance_override_slot(entity), plain_slot);
 
     scene.set_texture(entity, pbr_material_keys::NORMAL_TEXTURE, TextureRefParts::Asset(image));
     scene.frame();
+    assert!(scene.override_slot(entity).is_none());
+    assert_eq!(scene.instance_override_slot(entity), 0);
     let textured = scene.bind_group(entity, material).unwrap();
-    assert_ne!(textured, plain);
-    assert!(scene.world.resource::<BindGroupStore>().get_group(plain).is_err());
     let (normal, ready) = scene.bound(entity, 1);
     assert!(ready);
     assert_ne!(normal, scene.white());
@@ -578,9 +614,17 @@ fn an_imported_texture_fills_its_slot_and_stays_in_the_cache_while_it_is_set() {
     scene.frame();
     assert_eq!(scene.bind_group(entity, material), Some(textured));
 
+    // Clearing the texture override returns the entity to the shared table and
+    // destroys its per-object bind group.
     scene.clear(entity, pbr_material_keys::NORMAL_TEXTURE);
     scene.frame();
-    assert_eq!(scene.bound(entity, 1), (scene.white(), false));
+    assert!(scene.bind_group(entity, material).is_none());
+    assert!(scene.world.resource::<BindGroupStore>().get_group(textured).is_err());
+    assert!(scene.override_slot(entity).is_some());
+    assert_eq!(
+        scene.instance_override_slot(entity),
+        scene.override_slot(entity).unwrap()
+    );
     cleanup(&mut scene.world);
     assert!(scene.world.resource::<TextureStore>().view(normal).is_err());
 }
@@ -728,4 +772,50 @@ fn runtime_and_render_textures_bind_what_their_registry_holds_now() {
     scene.frame();
     assert_eq!(scene.bound(entity, 0), (scene.white(), false));
     assert_eq!(scene.reported(entity), 1);
+}
+
+#[test]
+fn table_capacity_overflow_falls_back_to_a_per_object_bind_group() {
+    let Some(mut scene) = scene() else {
+        return;
+    };
+    let material = scene.material(UnlitMaterial::default());
+    let first = scene.mesh(material);
+    let second = scene.mesh(material);
+    scene.frame();
+    scene.set_color(first, unlit_material_keys::BASE_COLOR, [1.0, 0.0, 0.0, 1.0]);
+    scene.set_color(second, unlit_material_keys::BASE_COLOR, [0.0, 0.0, 1.0, 1.0]);
+    bind_material_overrides(&mut scene.world);
+
+    // 64 bytes fits reserved block 0 (16 B) plus one Unlit uniform block (48 B).
+    let mut store = scene.world.remove_resource::<ObjectMaterialStore>().unwrap();
+    let mut uniform_table = scene.world.remove_resource::<ObjectUniformTable>().unwrap();
+    let mut instance_table = scene.world.remove_resource::<InstanceTable>().unwrap();
+    let route_first = prepare::update_single_entity(
+        &scene.world,
+        first,
+        64,
+        &mut store,
+        Some(&mut uniform_table),
+        Some(&mut instance_table),
+    );
+    let route_second = prepare::update_single_entity(
+        &scene.world,
+        second,
+        64,
+        &mut store,
+        Some(&mut uniform_table),
+        Some(&mut instance_table),
+    );
+    assert_eq!(route_first, prepare::EntityRoute::Table);
+    assert_eq!(route_second, prepare::EntityRoute::Object);
+    assert_eq!(uniform_table.slot_of(first), Some(1));
+    assert_eq!(uniform_table.slot_of(second), None);
+    assert_eq!(instance_table.override_slot_of(first), 1);
+    assert_eq!(instance_table.override_slot_of(second), 0);
+    assert!(!store.entries.contains_key(&first));
+    assert!(store.entries.contains_key(&second));
+    scene.world.insert_resource(store);
+    scene.world.insert_resource(uniform_table);
+    scene.world.insert_resource(instance_table);
 }

@@ -247,14 +247,18 @@ pub(crate) fn build_bindless_pipeline(
     Ok((Some(pipeline), Some(bindless_textures_bgl)))
 }
 
-/// The culled instance records (binding 1) and the `visible_indices` a
-/// GPU-driven draw reads them through (binding 2), whose dynamic offset
-/// selects a batch's segment where `first_instance` cannot; see
-/// [`acacia_render3d::CulledDraws`].
-pub(crate) fn gpu_driven_instance_entries() -> [acacia_rhi::BindGroupLayoutEntry; 2] {
-    [1, 2].map(|binding| acacia_rhi::BindGroupLayoutEntry {
+/// The shared object material uniform table (binding 0), the culled instance
+/// records (binding 1), and the `visible_indices` a GPU-driven draw reads them
+/// through (binding 2), whose dynamic offset selects a batch's segment where
+/// `first_instance` cannot; see [`acacia_render3d::CulledDraws`].
+pub(crate) fn gpu_driven_instance_entries() -> [acacia_rhi::BindGroupLayoutEntry; 3] {
+    [0, 1, 2].map(|binding| acacia_rhi::BindGroupLayoutEntry {
         binding,
-        visibility: acacia_rhi::ShaderStages::VERTEX,
+        visibility: if binding == 0 {
+            acacia_rhi::ShaderStages::FRAGMENT
+        } else {
+            acacia_rhi::ShaderStages::VERTEX
+        },
         ty: acacia_rhi::BindingType::Buffer {
             ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
             has_dynamic_offset: binding == 2,
