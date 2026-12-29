@@ -349,6 +349,8 @@ fn validate_feature_tree(tree: &str) -> Result<(), String> {
         "acacia-app feature \"native-plugin-dylib\"",
         "acacia-app feature \"hot-reload\"",
         "acacia-winit feature \"frame-capture\"",
+        "acacia-winit feature \"frame-timing\"",
+        "acacia-runtime feature \"frame-timing\"",
         "acacia-dylib feature \"loader\"",
         "acacia-dylib feature \"hot-reload\"",
         "feature \"content-lz4\"",

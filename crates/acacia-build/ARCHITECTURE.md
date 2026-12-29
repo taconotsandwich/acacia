@@ -18,8 +18,8 @@ Package: none. Zone: tooling.
   project, an iOS Xcode project, a Web bundle, a bare-metal host.
 - Owns `validate_dlc` (a DLC catalog against its base). App-host project tests
   compile scripts into the editor's script output directory.
-- Reads no user override from the environment: the binary entry point reads
-  `EnvOverrides` (`ACACIA_CODESIGN_IDENTITY`, `ACACIA_NOTARIZE_PROFILE`).
+- Reads no user override from the environment: entry points read `EnvOverrides`
+  (`ACACIA_CODESIGN_IDENTITY`, `ACACIA_NOTARIZE_PROFILE`, `ACACIA_BUILD_FRAME_TIMING`).
 
 ## Layout
 

@@ -11,6 +11,7 @@ pub(super) fn apply(ctx: &mut BuildContext, options: &BuildOptions) -> Result<Op
     }
     ctx.import_cache_retry = options.import_cache_retry;
     ctx.process_cancellation = options.cancellation.clone();
+    ctx.frame_timing = options.overrides.frame_timing;
     if let Some(path) = &options.bundle_dir {
         let dir = if path.is_absolute() {
             path.clone()

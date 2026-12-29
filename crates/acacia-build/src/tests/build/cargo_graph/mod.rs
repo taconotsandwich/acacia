@@ -106,6 +106,7 @@ fn policy(
         host_kind,
         project_kind,
         plugins,
+        frame_timing: false,
     }
 }
 
@@ -706,5 +707,30 @@ fn std_graph_rules_are_unchanged() {
             ),
             "unexpected error: {error:?}"
         );
+    }
+}
+
+#[test]
+fn frame_timing_feature_is_forbidden_unless_opted_in() {
+    for crate_name in ["acacia-runtime", "acacia-winit"] {
+        let graph = graph_from_metadata(
+            &[("host", "acacia-runtime-host"), ("target", crate_name)],
+            &[("host", &[], &[]), ("target", &[], &["frame-timing"])],
+        );
+        let plugins = DylibPluginMode::new(false, BuildProfile::Release, false);
+        let denied = policy(
+            BuildProfile::Release,
+            TargetPlatform::Android,
+            BuildHostKind::Std,
+            ProjectKind::Runtime,
+            plugins,
+        );
+        assert!(validate_host_graph(&graph, &denied).is_err());
+
+        let allowed = GeneratedHostPolicy {
+            frame_timing: true,
+            ..denied
+        };
+        validate_host_graph(&graph, &allowed).unwrap();
     }
 }

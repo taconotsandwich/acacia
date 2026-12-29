@@ -173,6 +173,9 @@ fn write_host_crate(
     if ctx.uses_audio_worklet() {
         features.push("audio-web-worklet".to_string());
     }
+    if ctx.frame_timing && !ctx.role.is_server() {
+        features.push("frame-timing".to_string());
+    }
     if let Some(feature) = node_reference_cargo_feature(ctx.manifest.build.features.node_references, node_capabilities)?
     {
         features.push(feature);

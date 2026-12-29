@@ -20,14 +20,26 @@ pub fn assemble_mobile_application(
     let (mut command, artifact) = match target {
         TargetPlatform::Android => {
             let mut command = Command::new(project.join(super::GRADLE_WRAPPER));
-            command
-                .arg("-p")
-                .arg(&project)
-                .args(["assembleDebug", "--no-daemon", "--console=plain"]);
+            command.arg("-p").arg(&project);
+            let artifact = match profile {
+                BuildProfile::Dev => {
+                    command.args(["assembleDebug", "--no-daemon", "--console=plain"]);
+                    project.join("app/build/outputs/apk/debug/app-debug.apk")
+                }
+                BuildProfile::Release => {
+                    command.args([
+                        "assembleRelease",
+                        "-PacaciaDebugSignRelease",
+                        "--no-daemon",
+                        "--console=plain",
+                    ]);
+                    project.join("app/build/outputs/apk/release/app-release.apk")
+                }
+            };
             if let Some(java_home) = resolve_java_home(deadline, canceled)? {
                 command.env("JAVA_HOME", java_home);
             }
-            (command, project.join("app/build/outputs/apk/debug/app-debug.apk"))
+            (command, artifact)
         }
         TargetPlatform::Ios | TargetPlatform::IosSimulator => {
             let xcodebuild =

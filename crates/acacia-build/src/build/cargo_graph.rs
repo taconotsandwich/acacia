@@ -21,6 +21,7 @@ struct GeneratedHostPolicy {
     host_kind: BuildHostKind,
     project_kind: ProjectKind,
     plugins: DylibPluginMode,
+    frame_timing: bool,
 }
 
 impl GeneratedHostPolicy {
@@ -33,6 +34,7 @@ impl GeneratedHostPolicy {
             host_kind: ctx.host_kind(),
             project_kind: ctx.manifest.project.kind,
             plugins: DylibPluginMode::for_build(ctx),
+            frame_timing: ctx.frame_timing,
         }
     }
 }
@@ -215,6 +217,7 @@ fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Resul
         host_kind,
         project_kind,
         plugins,
+        frame_timing,
     } = *policy;
     if project_kind == ProjectKind::Tool
         && (host_kind.is_no_std()
@@ -257,7 +260,10 @@ fn validate_host_graph(graph: &HostGraph, policy: &GeneratedHostPolicy) -> Resul
                 || (package_name == "acacia-dylib" && feature == "loader" && !managed_loader && !loads_libraries)
                 || (matches!(package_name.as_str(), "acacia-app" | "acacia-runtime")
                     && feature == "native-plugin-dylib"
-                    && !loads_libraries);
+                    && !loads_libraries)
+                || (matches!(package_name.as_str(), "acacia-runtime" | "acacia-winit")
+                    && feature == "frame-timing"
+                    && !frame_timing);
             if forbidden {
                 return host_graph_error(profile, &format!("feature '{package_name}::{feature}'"));
             }
