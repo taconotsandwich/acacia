@@ -6,9 +6,7 @@ namespace Acacia.Engine.Tests;
 
 public sealed class ComputeShaderTextureBindingTests
 {
-    private static readonly AssetId TextureAssetId = AssetId.FromUuid(
-        new Guid("52b1c2d3-4e5f-4a6b-8c7d-9e0f1a2b3c4d")
-    );
+    private static readonly AssetId TextureAssetId = AssetId.FromUuid(new Guid("52b1c2d3-4e5f-4a6b-8c7d-9e0f1a2b3c4d"));
 
     [Fact]
     public void SetTexture_And_SetStorageTexture_ValidateManagedArgumentsBeforeNativeCall()

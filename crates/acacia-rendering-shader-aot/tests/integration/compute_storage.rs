@@ -92,14 +92,15 @@ fn compute_shader_reads_runtime_and_render_textures_and_writes_storage_texture()
     const READ_WRITE: &str = "
 @group(0) @binding(0) var runtime_tex: texture_2d<f32>;
 @group(0) @binding(1) var render_tex: texture_2d<f32>;
-@group(0) @binding(2) var output_tex: texture_storage_2d<rgba8unorm, write>;
+@group(0) @binding(2) var output_tex: texture_storage_2d<r32float, write>;
 
 @compute @workgroup_size(4, 4, 1)
 fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let coord = vec2<i32>(id.xy);
     let a = textureLoad(runtime_tex, coord, 0);
     let b = textureLoad(render_tex, coord, 0);
-    textureStore(output_tex, coord, vec4<f32>(a.r, b.g, a.b, 1.0));
+    let packed = round(a.r * 255.0) + round(b.r) * 256.0 + round(a.b * 255.0) * 65536.0;
+    textureStore(output_tex, coord, vec4<f32>(packed, 0.0, 0.0, 1.0));
 }
 ";
 
@@ -122,12 +123,12 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     assert!(runtime_textures.set_pixels(runtime_tex, &runtime_pixels));
 
     let render_tex = render_textures
-        .create_with_gpu(SIDE, SIDE, TextureFormat::Rgba8Unorm, &gpu, &mut texture_store)
+        .create_with_gpu(SIDE, SIDE, TextureFormat::R32Float, &gpu, &mut texture_store)
         .unwrap();
     let render_gpu = RenderTextureState::of(render_textures.get(render_tex).unwrap())
         .color_texture
         .unwrap();
-    let render_pixels = [0u8, 150, 0, 255].repeat((SIDE * SIDE) as usize);
+    let render_pixels = 150.0f32.to_le_bytes().repeat((SIDE * SIDE) as usize);
     texture_store
         .write(
             &gpu,
@@ -146,7 +147,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         )
         .unwrap();
 
-    let output_tex = render_textures.create(SIDE, SIDE, TextureFormat::Rgba8Unorm).unwrap();
+    let output_tex = render_textures.create(SIDE, SIDE, TextureFormat::R32Float).unwrap();
 
     assert_eq!(
         shaders.set_texture_binding(
@@ -165,7 +166,7 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
         Ok(())
     );
     assert_eq!(
-        shaders.set_storage_texture_binding(shader, "output_tex", output_tex, TextureFormat::Rgba8Unorm, 1),
+        shaders.set_storage_texture_binding(shader, "output_tex", output_tex, TextureFormat::R32Float, 1),
         Ok(())
     );
 
@@ -201,11 +202,6 @@ fn main(@builtin(global_invocation_id) id: vec3<u32>) {
     let color = RenderTextureState::of(render_textures.get(output_tex).unwrap())
         .color_texture
         .unwrap();
-    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(
-        &gpu,
-        texture_store.texture(color).unwrap(),
-        SIDE,
-        SIDE,
-    ));
-    assert_eq!(pixels, [200u8, 150, 50, 255].repeat((SIDE * SIDE) as usize));
+    let expected = vec![200.0 + 150.0 * 256.0 + 50.0 * 65536.0; (SIDE * SIDE) as usize];
+    assert_eq!(texels(&gpu, &texture_store, color), expected);
 }
