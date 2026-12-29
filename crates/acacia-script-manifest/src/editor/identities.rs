@@ -61,13 +61,13 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("menu item", entry.path.as_str())),
         )
+        .map(|(kind, id)| (kind, Cow::Borrowed(id)))
         .chain(
             declarations
                 .shortcuts
                 .iter()
-                .map(|entry| ("shortcut command", entry.command_id.as_str())),
+                .map(|entry| ("shortcut command", command_identity(entry))),
         )
-        .map(|(kind, id)| (kind, Cow::Borrowed(id)))
         .chain(
             declarations
                 .shortcuts
@@ -140,6 +140,15 @@ fn declaration_identities(
                 .iter()
                 .map(|entry| ("graph node preview provider", Cow::Borrowed(entry.domain.as_str()))),
         )
+}
+
+/// One command may bind a shortcut in each window context, and at most once
+/// globally or per window.
+fn command_identity(declaration: &ShortcutDeclaration) -> Cow<'_, str> {
+    match &declaration.context {
+        Some(window) => Cow::Owned(format!("{} in {window}", declaration.command_id)),
+        None => Cow::Borrowed(declaration.command_id.as_str()),
+    }
 }
 
 /// Two spellings of one chord are one chord, and the same chord in two

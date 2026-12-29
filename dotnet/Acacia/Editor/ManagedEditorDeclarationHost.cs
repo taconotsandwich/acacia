@@ -58,7 +58,7 @@ internal sealed partial class ManagedEditorDeclarationHost
     private readonly Action _onWrite;
     private readonly Dictionary<string, CommandRegistration> _commands = new(StringComparer.Ordinal);
     private readonly Dictionary<string, MenuItemDescriptor> _menuItemsByPath = new(StringComparer.Ordinal);
-    private readonly Dictionary<string, ShortcutBinding> _shortcutsByCommand = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string CommandId, string? Context), ShortcutBinding> _shortcutsByCommand = new();
 
     // Keyed by window context and chord: one chord may mean one command
     // anywhere and another inside one window.
@@ -225,9 +225,12 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        if (_shortcutsByCommand.ContainsKey(shortcut.CommandId))
+        if (_shortcutsByCommand.ContainsKey((shortcut.CommandId, shortcut.Context)))
         {
-            throw Duplicate("shortcut command", shortcut.CommandId);
+            throw Duplicate(
+                "shortcut command",
+                shortcut.Context is null ? shortcut.CommandId : $"{shortcut.CommandId} in {shortcut.Context}"
+            );
         }
 
         if (_shortcutsByChord.ContainsKey((shortcut.Context, shortcut.Shortcut)))
@@ -238,13 +241,16 @@ internal sealed partial class ManagedEditorDeclarationHost
             );
         }
 
-        _shortcutsByCommand[shortcut.CommandId] = shortcut;
+        _shortcutsByCommand[(shortcut.CommandId, shortcut.Context)] = shortcut;
         _shortcutsByChord[(shortcut.Context, shortcut.Shortcut)] = shortcut;
         _onWrite();
     }
 
     private IReadOnlyList<ShortcutBinding> Shortcuts() =>
-        _shortcutsByCommand.Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal).ToArray();
+        _shortcutsByCommand
+            .Values.OrderBy(shortcut => shortcut.CommandId, StringComparer.Ordinal)
+            .ThenBy(shortcut => shortcut.Context, StringComparer.Ordinal)
+            .ToArray();
 
     internal void RegisterCreateEntry(NodeCreationDescriptor descriptor)
     {

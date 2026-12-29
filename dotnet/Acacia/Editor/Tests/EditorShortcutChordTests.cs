@@ -3,6 +3,7 @@ using Xunit;
 
 namespace Acacia.Editor.Tests;
 
+[Collection(EditorReportsCollection.Name)]
 public sealed class EditorShortcutChordTests
 {
     [Theory]
@@ -26,6 +27,46 @@ public sealed class EditorShortcutChordTests
         EditorCommands.RegisterShortcut(new ShortcutBinding("test.chord", chord));
 
         Assert.Equal(chord, Assert.Single(EditorCommands.GetRegisteredShortcuts()).Shortcut);
+    }
+
+    [Fact]
+    public void Runtime_registration_allows_one_command_across_multiple_window_contexts()
+    {
+        using var bridge = EditorApi.InstallBridge(
+            new EditorHostBridge(new NativeEditorHost(new NoTransport(), () => { }))
+        );
+        EditorCommands.Register(new CommandDescriptor("test.multi", "Test", "Tests", ""), _ => { });
+
+        EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.first"));
+        EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+K", "win.second"));
+
+        var registered = EditorCommands.GetRegisteredShortcuts();
+        Assert.Equal(2, registered.Count);
+        Assert.Contains(new ShortcutBinding("test.multi", "Ctrl+K", "win.first"), registered);
+        Assert.Contains(new ShortcutBinding("test.multi", "Ctrl+K", "win.second"), registered);
+
+        Assert.Throws<ArgumentException>(() =>
+            EditorCommands.RegisterShortcut(new ShortcutBinding("test.multi", "Ctrl+L", "win.first"))
+        );
+    }
+
+    [Fact]
+    public void Window_type_shortcut_binds_to_every_registered_window_id_without_error()
+    {
+        using var reports = new EditorReportCapture();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting([
+            typeof(DeclaredMenuRoots).Assembly.Location,
+        ]);
+
+        Assert.Empty(reports.Errors);
+        Assert.Contains(
+            new ShortcutDeclaration(DeclaredMenuRoots.DualShortcutId, "F10", DeclaredMenuRoots.DualWindowFirstId),
+            session.Declarations.Shortcuts
+        );
+        Assert.Contains(
+            new ShortcutDeclaration(DeclaredMenuRoots.DualShortcutId, "F10", DeclaredMenuRoots.DualWindowSecondId),
+            session.Declarations.Shortcuts
+        );
     }
 
     [Theory]

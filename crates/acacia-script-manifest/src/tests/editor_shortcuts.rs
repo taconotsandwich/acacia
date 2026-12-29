@@ -126,3 +126,34 @@ fn one_chord_spelled_two_ways_conflicts_but_not_across_windows() {
     .unwrap();
     assert_eq!(declarations.shortcuts[1].context.as_deref(), Some("acme.palette"));
 }
+
+#[test]
+fn one_command_can_bind_a_shortcut_in_each_window_context() {
+    let document = |shortcuts: serde_json::Value| json!({ "shortcuts": shortcuts }).to_string();
+
+    let declarations = parse_declarations(&document(json!([
+        {"commandId": "acme.next", "shortcut": "Ctrl+K", "context": "acme.winA"},
+        {"commandId": "acme.next", "shortcut": "Ctrl+K", "context": "acme.winB"},
+    ])))
+    .unwrap();
+    assert_eq!(declarations.shortcuts.len(), 2);
+    assert_eq!(declarations.shortcuts[0].context.as_deref(), Some("acme.winA"));
+    assert_eq!(declarations.shortcuts[1].context.as_deref(), Some("acme.winB"));
+
+    let error = parse_declarations(&document(json!([
+        {"commandId": "acme.next", "shortcut": "Ctrl+K", "context": "acme.winA"},
+        {"commandId": "acme.next", "shortcut": "Ctrl+L", "context": "acme.winA"},
+    ])))
+    .unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            DeclarationError::DuplicateIdentity {
+                kind: "shortcut command",
+                id,
+                ..
+            } if id == "acme.next in acme.winA"
+        ),
+        "{error}"
+    );
+}
