@@ -4,18 +4,64 @@
 use acacia_core::{Asset, AssetRef, Resource};
 use acacia_image::Texture;
 use acacia_shader::{
-    ShaderGraphValue, ShaderSubgraphDefault, ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortType,
+    ShaderGraphValue, ShaderSubgraphInterface, ShaderSubgraphPort,
+    ShaderSubgraphPortDefault as SourceSubgraphPortDefault, ShaderSubgraphValueType as SourceSubgraphValueType,
 };
 use serde::{Deserialize, Serialize};
 
+/// Supported schema version of published `ShaderSubgraph` assets.
+pub const SHADER_SUBGRAPH_SCHEMA: u32 = 0;
+
+fn shader_subgraph_schema() -> u32 {
+    SHADER_SUBGRAPH_SCHEMA
+}
+
+/// Failure decoding a published `ShaderSubgraph` asset payload.
+#[derive(Debug, thiserror::Error)]
+pub enum ShaderSubgraphDecodeError {
+    #[error("invalid ShaderSubgraph binary payload: {0}")]
+    Binary(#[from] acacia_binary::BinaryError),
+    #[error("invalid ShaderSubgraph value: {0}")]
+    Value(#[from] acacia_binary::ValueError),
+    #[error("unsupported ShaderSubgraph schema version {version}; expected {expected}")]
+    UnsupportedSchema { version: u32, expected: u32 },
+}
+
 /// A Shader Subgraph's inputs and outputs, in the order a Subgraph node
 /// shows them.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ShaderSubgraph {
+    #[serde(default = "shader_subgraph_schema")]
+    pub schema: u32,
     #[serde(default)]
     pub inputs: Vec<ShaderSubgraphPortDescriptor>,
     #[serde(default)]
     pub outputs: Vec<ShaderSubgraphPortDescriptor>,
+}
+
+impl Default for ShaderSubgraph {
+    fn default() -> Self {
+        Self {
+            schema: SHADER_SUBGRAPH_SCHEMA,
+            inputs: Vec::new(),
+            outputs: Vec::new(),
+        }
+    }
+}
+
+impl ShaderSubgraph {
+    /// Decodes a published `ShaderSubgraph` binary payload and verifies its schema version.
+    pub fn decode(bytes: &[u8]) -> Result<Self, ShaderSubgraphDecodeError> {
+        let value = acacia_binary::binary_value::decode(bytes)?;
+        let subgraph: Self = acacia_binary::from_value(value)?;
+        if subgraph.schema != SHADER_SUBGRAPH_SCHEMA {
+            return Err(ShaderSubgraphDecodeError::UnsupportedSchema {
+                version: subgraph.schema,
+                expected: SHADER_SUBGRAPH_SCHEMA,
+            });
+        }
+        Ok(subgraph)
+    }
 }
 
 impl Resource for ShaderSubgraph {}
@@ -78,8 +124,8 @@ pub enum ShaderSubgraphPortDefault {
         value: bool,
     },
     /// The mesh's first UV set.
-    #[serde(rename = "mesh_uv0")]
-    MeshUV0,
+    #[serde(rename = "vertex_uv0")]
+    VertexUV0,
     #[serde(rename = "texture2d")]
     Texture2D {
         texture: AssetRef<Texture>,
@@ -99,29 +145,30 @@ impl From<ShaderSubgraphInterface> for ShaderSubgraph {
                 .collect()
         };
         Self {
+            schema: SHADER_SUBGRAPH_SCHEMA,
             inputs: ports(interface.inputs),
             outputs: ports(interface.outputs),
         }
     }
 }
 
-fn value_type(value_type: ShaderSubgraphPortType) -> ShaderSubgraphValueType {
+fn value_type(value_type: SourceSubgraphValueType) -> ShaderSubgraphValueType {
     match value_type {
-        ShaderSubgraphPortType::Float => ShaderSubgraphValueType::Float,
-        ShaderSubgraphPortType::Vec2 => ShaderSubgraphValueType::Vec2,
-        ShaderSubgraphPortType::Vec3 => ShaderSubgraphValueType::Vec3,
-        ShaderSubgraphPortType::Vec4 => ShaderSubgraphValueType::Vec4,
-        ShaderSubgraphPortType::Color => ShaderSubgraphValueType::Color,
-        ShaderSubgraphPortType::Int => ShaderSubgraphValueType::Int,
-        ShaderSubgraphPortType::UInt => ShaderSubgraphValueType::UInt,
-        ShaderSubgraphPortType::Bool => ShaderSubgraphValueType::Bool,
-        ShaderSubgraphPortType::Texture2D => ShaderSubgraphValueType::Texture2D,
+        SourceSubgraphValueType::Float => ShaderSubgraphValueType::Float,
+        SourceSubgraphValueType::Vec2 => ShaderSubgraphValueType::Vec2,
+        SourceSubgraphValueType::Vec3 => ShaderSubgraphValueType::Vec3,
+        SourceSubgraphValueType::Vec4 => ShaderSubgraphValueType::Vec4,
+        SourceSubgraphValueType::Color => ShaderSubgraphValueType::Color,
+        SourceSubgraphValueType::Int => ShaderSubgraphValueType::Int,
+        SourceSubgraphValueType::UInt => ShaderSubgraphValueType::UInt,
+        SourceSubgraphValueType::Bool => ShaderSubgraphValueType::Bool,
+        SourceSubgraphValueType::Texture2D => ShaderSubgraphValueType::Texture2D,
     }
 }
 
-fn port_default(default: ShaderSubgraphDefault) -> ShaderSubgraphPortDefault {
+fn port_default(default: SourceSubgraphPortDefault) -> ShaderSubgraphPortDefault {
     match default {
-        ShaderSubgraphDefault::Value(value) => match value {
+        SourceSubgraphPortDefault::Value(value) => match value {
             ShaderGraphValue::Float(value) => ShaderSubgraphPortDefault::Float { value },
             ShaderGraphValue::Vec2(value) => ShaderSubgraphPortDefault::Vec2 { value },
             ShaderGraphValue::Vec3(value) => ShaderSubgraphPortDefault::Vec3 { value },
@@ -131,8 +178,8 @@ fn port_default(default: ShaderSubgraphDefault) -> ShaderSubgraphPortDefault {
             ShaderGraphValue::UInt(value) => ShaderSubgraphPortDefault::UInt { value },
             ShaderGraphValue::Bool(value) => ShaderSubgraphPortDefault::Bool { value },
         },
-        ShaderSubgraphDefault::VertexUV0 => ShaderSubgraphPortDefault::MeshUV0,
-        ShaderSubgraphDefault::Texture2D(texture) => ShaderSubgraphPortDefault::Texture2D {
+        SourceSubgraphPortDefault::VertexUV0 => ShaderSubgraphPortDefault::VertexUV0,
+        SourceSubgraphPortDefault::Texture2D(texture) => ShaderSubgraphPortDefault::Texture2D {
             texture: AssetRef::new(texture),
         },
     }

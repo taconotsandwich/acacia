@@ -1,4 +1,4 @@
-use super::super::{ShaderSubgraphDefault, ShaderSubgraphPort, ShaderSubgraphPortType, shader_graph_is_subgraph};
+use super::super::{ShaderSubgraphPort, ShaderSubgraphPortDefault, ShaderSubgraphValueType, shader_graph_is_subgraph};
 use super::*;
 use crate::ShaderGraphValue;
 
@@ -49,27 +49,27 @@ fn a_subgraph_publishes_its_interface() {
             inputs: vec![
                 port(
                     "Scale",
-                    ShaderSubgraphPortType::Float,
-                    Some(ShaderSubgraphDefault::Value(ShaderGraphValue::Float(0.25))),
+                    ShaderSubgraphValueType::Float,
+                    Some(ShaderSubgraphPortDefault::Value(ShaderGraphValue::Float(0.25))),
                 ),
                 port(
                     "UV",
-                    ShaderSubgraphPortType::Vec2,
-                    Some(ShaderSubgraphDefault::VertexUV0),
+                    ShaderSubgraphValueType::Vec2,
+                    Some(ShaderSubgraphPortDefault::VertexUV0),
                 ),
                 port(
                     "Albedo",
-                    ShaderSubgraphPortType::Texture2D,
-                    Some(ShaderSubgraphDefault::Texture2D(texture)),
+                    ShaderSubgraphValueType::Texture2D,
+                    Some(ShaderSubgraphPortDefault::Texture2D(texture)),
                 ),
-                port("Count", ShaderSubgraphPortType::Int, None),
+                port("Count", ShaderSubgraphValueType::Int, None),
             ],
             outputs: vec![
-                port("Color", ShaderSubgraphPortType::Color, None),
+                port("Color", ShaderSubgraphValueType::Color, None),
                 port(
                     "Mask",
-                    ShaderSubgraphPortType::Bool,
-                    Some(ShaderSubgraphDefault::Value(ShaderGraphValue::Bool(true))),
+                    ShaderSubgraphValueType::Bool,
+                    Some(ShaderSubgraphPortDefault::Value(ShaderGraphValue::Bool(true))),
                 ),
             ],
         }

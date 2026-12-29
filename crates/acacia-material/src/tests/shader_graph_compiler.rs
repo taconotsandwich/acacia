@@ -10,7 +10,10 @@ use acacia_graph::{
 use acacia_graph::{GraphVariable, VariableId};
 use acacia_shader::{SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys};
 
-use crate::{ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor, ShaderSubgraphValueType};
+use crate::{
+    SHADER_SUBGRAPH_SCHEMA, ShaderSubgraphDecodeError, ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor,
+    ShaderSubgraphValueType,
+};
 
 struct AnyAsset;
 
@@ -479,15 +482,18 @@ fn a_shader_subgraph_publishes_its_interface_and_no_material() {
 
     assert_eq!(output.type_name, "acacia.material.shadersubgraph");
     assert!(output.auxiliary_outputs.is_empty());
+    let decoded = ShaderSubgraph::decode(&output.bytes).unwrap();
     let value = acacia_binary::binary_value::decode(&output.bytes).unwrap();
+    assert_eq!(value.get("schema").and_then(acacia_binary::Value::as_integer), Some(0));
     let port = |name: &str, value_type, default| ShaderSubgraphPortDescriptor {
         name: name.into(),
         value_type,
         default,
     };
     assert_eq!(
-        acacia_binary::from_value::<ShaderSubgraph>(value).unwrap(),
+        decoded,
         ShaderSubgraph {
+            schema: SHADER_SUBGRAPH_SCHEMA,
             inputs: vec![
                 port(
                     "Count",
@@ -497,7 +503,7 @@ fn a_shader_subgraph_publishes_its_interface_and_no_material() {
                 port(
                     "UV",
                     ShaderSubgraphValueType::Vec2,
-                    Some(ShaderSubgraphPortDefault::MeshUV0),
+                    Some(ShaderSubgraphPortDefault::VertexUV0),
                 ),
                 port(
                     "Map",
@@ -509,5 +515,26 @@ fn a_shader_subgraph_publishes_its_interface_and_no_material() {
             ],
             outputs: vec![port("Out", ShaderSubgraphValueType::Float, None)],
         }
+    );
+}
+
+#[test]
+fn shader_subgraph_decode_rejects_unsupported_schema_versions() {
+    let future = ShaderSubgraph {
+        schema: SHADER_SUBGRAPH_SCHEMA + 1,
+        ..ShaderSubgraph::default()
+    };
+    let bytes = encode(&future).unwrap();
+    assert!(matches!(
+        ShaderSubgraph::decode(&bytes),
+        Err(ShaderSubgraphDecodeError::UnsupportedSchema {
+            version: 1,
+            expected: 0
+        })
+    ));
+    let uv0 = acacia_binary::to_value(&ShaderSubgraphPortDefault::VertexUV0).unwrap();
+    assert_eq!(
+        uv0.get("kind").and_then(acacia_binary::Value::as_str),
+        Some("vertex_uv0")
     );
 }

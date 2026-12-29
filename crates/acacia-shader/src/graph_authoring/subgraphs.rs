@@ -32,7 +32,7 @@ pub(super) use standalone::standalone_graph;
 
 /// The value an interface port carries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum ShaderSubgraphPortType {
+pub enum ShaderSubgraphValueType {
     Float,
     Vec2,
     Vec3,
@@ -46,7 +46,7 @@ pub enum ShaderSubgraphPortType {
 
 /// What an interface port reads when nothing connects to it.
 #[derive(Clone, Debug, PartialEq)]
-pub enum ShaderSubgraphDefault {
+pub enum ShaderSubgraphPortDefault {
     Value(ShaderGraphValue),
     /// The mesh's first UV set.
     VertexUV0,
@@ -56,8 +56,8 @@ pub enum ShaderSubgraphDefault {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShaderSubgraphPort {
     pub name: String,
-    pub value_type: ShaderSubgraphPortType,
-    pub default: Option<ShaderSubgraphDefault>,
+    pub value_type: ShaderSubgraphValueType,
+    pub default: Option<ShaderSubgraphPortDefault>,
 }
 
 /// The ports a Subgraph node using a subgraph shows, in order.
@@ -402,12 +402,12 @@ pub(super) fn is_vertex_uv0(value: &GraphValue, ty: PortType) -> bool {
     ty == PortType::Vec2 && matches!(value, GraphValue::Enum(key) if key.as_str() == Keys::DEFAULT_UV0)
 }
 
-fn public_default(value: &GraphValue, ty: PortType) -> Option<ShaderSubgraphDefault> {
+fn public_default(value: &GraphValue, ty: PortType) -> Option<ShaderSubgraphPortDefault> {
     if let GraphValue::Asset(asset) = value {
-        return (ty == PortType::Texture2D).then_some(ShaderSubgraphDefault::Texture2D(asset.asset));
+        return (ty == PortType::Texture2D).then_some(ShaderSubgraphPortDefault::Texture2D(asset.asset));
     }
     if is_vertex_uv0(value, ty) {
-        return Some(ShaderSubgraphDefault::VertexUV0);
+        return Some(ShaderSubgraphPortDefault::VertexUV0);
     }
     let value = match checked_default(value, ty).ok()? {
         PropertyDefault::Float(value) => ShaderGraphValue::Float(value),
@@ -420,20 +420,20 @@ fn public_default(value: &GraphValue, ty: PortType) -> Option<ShaderSubgraphDefa
         PropertyDefault::Bool(value) => ShaderGraphValue::Bool(value),
         PropertyDefault::Texture2D(_) => return None,
     };
-    Some(ShaderSubgraphDefault::Value(value))
+    Some(ShaderSubgraphPortDefault::Value(value))
 }
 
-fn public_type(ty: PortType) -> ShaderSubgraphPortType {
+fn public_type(ty: PortType) -> ShaderSubgraphValueType {
     match ty {
-        PortType::Float => ShaderSubgraphPortType::Float,
-        PortType::Vec2 => ShaderSubgraphPortType::Vec2,
-        PortType::Vec3 => ShaderSubgraphPortType::Vec3,
-        PortType::Vec4 => ShaderSubgraphPortType::Vec4,
-        PortType::Color => ShaderSubgraphPortType::Color,
-        PortType::Int => ShaderSubgraphPortType::Int,
-        PortType::UInt => ShaderSubgraphPortType::UInt,
-        PortType::Bool => ShaderSubgraphPortType::Bool,
-        PortType::Texture2D => ShaderSubgraphPortType::Texture2D,
+        PortType::Float => ShaderSubgraphValueType::Float,
+        PortType::Vec2 => ShaderSubgraphValueType::Vec2,
+        PortType::Vec3 => ShaderSubgraphValueType::Vec3,
+        PortType::Vec4 => ShaderSubgraphValueType::Vec4,
+        PortType::Color => ShaderSubgraphValueType::Color,
+        PortType::Int => ShaderSubgraphValueType::Int,
+        PortType::UInt => ShaderSubgraphValueType::UInt,
+        PortType::Bool => ShaderSubgraphValueType::Bool,
+        PortType::Texture2D => ShaderSubgraphValueType::Texture2D,
         _ => unreachable!("interface ports carry Shader Graph types"),
     }
 }

@@ -117,7 +117,8 @@ pub use shader_graph_compiler::ShaderGraphCompiler;
 pub use shader_registry::SHADER_VARIANT_SETS;
 #[cfg(feature = "graph-authoring")]
 pub use shader_subgraph::{
-    ShaderSubgraph, ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor, ShaderSubgraphValueType,
+    SHADER_SUBGRAPH_SCHEMA, ShaderSubgraph, ShaderSubgraphDecodeError, ShaderSubgraphPortDefault,
+    ShaderSubgraphPortDescriptor, ShaderSubgraphValueType,
 };
 pub use shadow_feature::{AcaciaShadowFeature, ShadowDepthPipelineRes, point_cube_resolution, spot_array_resolution};
 pub use sky_feature::{AcaciaSkyFeature, CloudQuality, SkyboxParams, SkyboxPipelineRes};

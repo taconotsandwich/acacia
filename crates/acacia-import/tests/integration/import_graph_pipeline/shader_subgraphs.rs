@@ -10,7 +10,8 @@ use acacia_graph::{
     GraphSourceDocument, GraphValue, GraphVariable, NodeId, PortId, VariableId, descriptor,
 };
 use acacia_material::{
-    ShaderSubgraph, ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor, ShaderSubgraphValueType,
+    SHADER_SUBGRAPH_SCHEMA, ShaderSubgraph, ShaderSubgraphPortDefault, ShaderSubgraphPortDescriptor,
+    ShaderSubgraphValueType,
 };
 use acacia_shader::{
     SHADER_GRAPH_DOMAIN_VERSION, ShaderGraphDescriptorKeys as Keys, shader_graph_domain, shader_graph_node_kinds,
@@ -193,11 +194,11 @@ fn a_subgraph_imports_as_its_interface_and_its_edits_import_the_graphs_using_it_
     );
     drop(transaction);
     let interface = output_bytes(project.path(), subgraph);
-    let interface: ShaderSubgraph =
-        acacia_binary::from_value(acacia_binary::binary_value::decode(&interface).unwrap()).unwrap();
+    let interface = ShaderSubgraph::decode(&interface).unwrap();
     assert_eq!(
         interface,
         ShaderSubgraph {
+            schema: SHADER_SUBGRAPH_SCHEMA,
             inputs: vec![ShaderSubgraphPortDescriptor {
                 name: "In".to_owned(),
                 value_type: ShaderSubgraphValueType::Float,

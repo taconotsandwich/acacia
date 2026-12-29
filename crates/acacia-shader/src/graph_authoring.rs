@@ -11,7 +11,7 @@ use acacia_graph::{DescriptorRef, GraphCompileError, GraphDiagnostic, GraphDiagn
 pub use compiler::{CompiledShaderGraph, compile_shader_graph, compile_shader_subgraph};
 pub use domain::{shader_graph_node_is_polymorphic, shader_graph_node_kinds, shader_graph_port_is_polymorphic};
 pub use subgraphs::{
-    ShaderSubgraphDefault, ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortType,
+    ShaderSubgraphInterface, ShaderSubgraphPort, ShaderSubgraphPortDefault, ShaderSubgraphValueType,
     shader_graph_is_subgraph,
 };
 
