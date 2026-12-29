@@ -86,6 +86,39 @@ fn a_script_brings_and_takes_the_reference_types_of_its_fields() {
 }
 
 #[test]
+fn a_script_whose_layout_changed_may_add_or_remove_reference_fields() {
+    let base = fixture_metadata();
+    let mut added = two_script_metadata();
+    // Move OTHER_SCRIPT's Effect field onto the first script (whose layout then changes).
+    let added_field = FieldEntry {
+        former_names: Vec::new(),
+        replication: Default::default(),
+        type_tag: FIELD_TAG_REFERENCE_RID,
+        ecs_offset: 8,
+        name: "ExtraEffect".to_owned(),
+    };
+    added.script_types[0].blob_size = 16;
+    added.script_types[0].default_blob.resize(16, 0);
+    added.script_types[0].fields.push(added_field);
+    added.script_types.pop();
+    added
+        .reference_bindings
+        .retain(|binding| binding.owner_type_id != OTHER_SCRIPT);
+    let script_type_id = added.script_types[0].type_id;
+    added.reference_bindings.push(ReferenceBinding {
+        owner_kind: SerializedTypeOwnerKind::Script,
+        owner_type_id: script_type_id,
+        field_name: "ExtraEffect".to_owned(),
+        role: ReferenceFieldRole::Fixed,
+        contract_id: ReferenceContractId(0),
+    });
+    let added = seal(added);
+
+    assert!(reloads(&base, &added));
+    assert!(reloads(&added, &base));
+}
+
+#[test]
 fn a_change_to_what_both_scripts_share_is_refused() {
     let one = fixture_metadata();
     let both = two_script_metadata();
@@ -209,10 +242,12 @@ fn a_row_is_never_read_with_another_layout() {
     let changed = schema_of(&seal(changed));
 
     let error = ScriptReferenceTable::after_reload(&world, &changed).unwrap_err();
+    assert!(error.to_string().contains("Game.EffectC"), "{error}");
     assert_eq!(
         error,
         ReferenceTableError::ReferenceLayoutChanged {
             concrete_type_id: TYPE_C,
+            full_name: "Game.EffectC".to_owned(),
             previous: schema_of(&two_script_metadata()).reference_layout_id(TYPE_C).unwrap(),
             next: changed.reference_layout_id(TYPE_C).unwrap(),
         }

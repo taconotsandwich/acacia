@@ -46,10 +46,15 @@ pub enum FieldMapMetadataError {
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub enum FieldMapLookupError {
     #[error(
-        "reference type {type_id:#018x} changed its woven layout fingerprint during live reload \
+        "reference type {full_name:?} ({type_id:#018x}) changed its woven layout fingerprint during live reload \
          ({previous:#018x} to {next:#018x})"
     )]
-    ReferenceLayoutFingerprintChanged { type_id: u64, previous: u64, next: u64 },
+    ReferenceLayoutFingerprintChanged {
+        type_id: u64,
+        full_name: String,
+        previous: u64,
+        next: u64,
+    },
     #[error("reference schema changed during live reload while existing reference tables retain the active schema")]
     ReferenceSchemaChangedDuringReload,
     #[error("unknown script type {type_id:#018x}")]
@@ -84,6 +89,7 @@ impl FieldMapResource {
             {
                 return Err(FieldMapLookupError::ReferenceLayoutFingerprintChanged {
                     type_id: *type_id,
+                    full_name: active.full_name.clone(),
                     previous: active.field_blob.layout_fingerprint,
                     next: reloaded.field_blob.layout_fingerprint,
                 });

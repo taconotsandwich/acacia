@@ -176,18 +176,19 @@ public static partial class ScriptRuntime
 #endif
     }
 
-    public static bool LoadFieldMap(string path) => LoadFieldMapStatus(path) == StatusCode.Ok;
+    public static bool LoadFieldMap(string path) => LoadFieldMapStatus(path, out _) == StatusCode.Ok;
 
     private static void LoadFieldMapOrThrow(string path, string operation)
     {
-        var status = LoadFieldMapStatus(path);
+        var status = LoadFieldMapStatus(path, out string? detail);
         if (status != StatusCode.Ok)
-            throw new InvalidOperationException(NativeErrors.Describe(operation, status));
+            throw new InvalidOperationException(NativeErrors.Describe(operation, status, detail));
     }
 
     private static void CommitBrowserRegistrationOrThrow()
     {
         var status = NativeMethods.acacia_script_registration_commit();
+        string? detail = status == StatusCode.Ok ? null : NativeErrors.TakeLastError();
         if (status == StatusCode.Ok)
             ZoneDeclarations.Complete(committedByHost: true);
         else
@@ -196,12 +197,12 @@ public static partial class ScriptRuntime
         if (status != StatusCode.Ok)
         {
             throw new InvalidOperationException(
-                NativeErrors.Describe("Failed to commit browser ECS script registrations", status)
+                NativeErrors.Describe("Failed to commit browser ECS script registrations", status, detail)
             );
         }
     }
 
-    private static StatusCode LoadFieldMapStatus(string path)
+    private static StatusCode LoadFieldMapStatus(string path, out string? detail)
     {
         byte[] bytes = Encoding.UTF8.GetBytes(path);
         unsafe
@@ -209,6 +210,7 @@ public static partial class ScriptRuntime
             fixed (byte* ptr = bytes)
             {
                 var status = NativeMethods.acacia_script_field_map_load((IntPtr)ptr, bytes.Length);
+                detail = status == StatusCode.Ok ? null : NativeErrors.TakeLastError();
                 if (status == StatusCode.Ok)
                     ZoneDeclarations.Complete(committedByHost: true);
                 else

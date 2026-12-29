@@ -5,6 +5,7 @@ fn reference_reload_requires_the_exact_active_schema() {
     let exact = FieldMapResource::from_metadata(metadata.clone());
     assert!(active.validate_reference_reload_compatibility(&exact).is_ok());
 
+    let full_name = metadata.reference_types[0].full_name.clone();
     let type_id = metadata.reference_types[0].field_blob.type_id;
     let previous = metadata.reference_types[0].field_blob.layout_fingerprint;
     let mut changed_metadata = metadata;
@@ -15,10 +16,12 @@ fn reference_reload_requires_the_exact_active_schema() {
     let next = changed_metadata.reference_types[0].field_blob.layout_fingerprint;
     let changed = FieldMapResource::from_metadata(changed_metadata);
     let error = active.validate_reference_reload_compatibility(&changed).unwrap_err();
+    assert!(error.to_string().contains(&full_name), "{error}");
     assert_eq!(
         error,
         crate::FieldMapLookupError::ReferenceLayoutFingerprintChanged {
             type_id,
+            full_name,
             previous,
             next,
         }
