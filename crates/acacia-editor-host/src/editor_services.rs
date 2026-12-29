@@ -120,7 +120,7 @@ pub struct EditorServices {
 }
 
 impl EditorServices {
-    pub fn take_notifications(&self) -> Vec<crate::notifications::EditorNotification> {
+    pub(crate) fn take_notifications(&self) -> Vec<crate::notifications::EditorNotification> {
         std::mem::take(&mut *self.notifications.borrow_mut())
     }
 

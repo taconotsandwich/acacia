@@ -56,17 +56,17 @@ fn linked_editor_declarations(linked: &LinkedDeclarations) -> LoadedEditorDeclar
 
 /// Lifecycle hooks run while loading or reloading project declarations.
 pub struct ReloadHooks<'a> {
+    /// Runs after candidate validation succeeds and before the previous managed session stops.
     pub before_stop: &'a dyn Fn(),
+    /// Runs once the previous managed session has stopped, to retire linked package editors.
     pub retire_rust: &'a dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    /// Runs once between stopping old code and starting new code, returning the reloaded native plugins.
     pub replace_native_plugins: &'a dyn Fn() -> super::producer::NativeLibraries,
 }
 
 /// Load one complete startup set: the managed declarations and those of the
 /// `linked` package editor plugins. Callers install the result only on
-/// success. `hooks.before_stop` releases previews once the managed candidate
-/// validates, `hooks.retire_rust` stops the running package editors once the
-/// managed session has stopped, and `hooks.replace_native_plugins` runs once
-/// between the old code stopping and the new code starting.
+/// success; `hooks` sequences teardown and plugin replacement around the swap.
 pub fn load_project_startup_declarations(
     project_root: &Path,
     managed: Option<&dyn DeclarationProducer>,

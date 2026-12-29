@@ -171,8 +171,8 @@ impl EditorServices {
         })
     }
 
-    /// [`Self::reload_extensions`] with explicit `managed` producer and
-    /// `linked` declarations, matching [`Self::initialize_extensions_with`].
+    /// Reloads project extensions using `managed` to load and swap the C#
+    /// session and `linked` to supply the linked package editor declarations.
     pub(crate) fn reload_extensions_with(
         self: &Rc<Self>,
         assembly: Option<&std::path::Path>,
@@ -187,42 +187,48 @@ impl EditorServices {
             return Ok(None);
         }
         self.pending_extension_reload.borrow_mut().take();
-        let manifest = match self.session.borrow().component_manifest().cloned() {
-            Some(manifest) => manifest,
-            None => acacia_editor_manifest::build_builtin_manifest()
-                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
-        };
-        let project = self
-            .project_root()
-            .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
-        let _host = self.extension_scope();
-        let user_paths = self.dock.borrow().user_paths().cloned();
-        let linked = linked()?;
         let stop_started = Cell::new(false);
-        let declarations = crate::managed_editor::load_project_startup_declarations(
-            &project,
-            Some(managed),
-            assembly,
-            user_paths.as_ref(),
-            &linked,
-            crate::managed_editor::ReloadHooks {
-                before_stop: &|| {
-                    stop_started.set(true);
-                    self.retire_asset_previews();
+        let result = (|| -> Result<acacia_api_manifest::DescriptorManifest, ManagedEditorLoadError> {
+            let manifest = match self.session.borrow().component_manifest().cloned() {
+                Some(manifest) => manifest,
+                None => acacia_editor_manifest::build_builtin_manifest()
+                    .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
+            };
+            let project = self
+                .project_root()
+                .ok_or_else(|| ManagedEditorLoadError::Project("No project is open".into()))?;
+            let _host = self.extension_scope();
+            let user_paths = self.dock.borrow().user_paths().cloned();
+            let linked = linked()?;
+            let declarations = crate::managed_editor::load_project_startup_declarations(
+                &project,
+                Some(managed),
+                assembly,
+                user_paths.as_ref(),
+                &linked,
+                crate::managed_editor::ReloadHooks {
+                    before_stop: &|| {
+                        stop_started.set(true);
+                        self.retire_asset_previews();
+                    },
+                    retire_rust: &|| self.retire_rust_editor_for_reload(),
+                    replace_native_plugins: &|| self.replace_native_plugins(),
                 },
-                retire_rust: &|| self.retire_rust_editor_for_reload(),
-                replace_native_plugins: &|| self.replace_native_plugins(),
-            },
-        )
-        .and_then(|declarations| {
+            )?;
             self.install_extensions(declarations)
-                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))
-        });
-        match declarations {
-            Ok(()) => Ok(Some(manifest)),
+                .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?;
+            Ok(manifest)
+        })();
+        match result {
+            Ok(manifest) => Ok(Some(manifest)),
             Err(error) => {
                 if stop_started.get() {
                     self.fall_back_to_builtin_extensions(&error);
+                } else {
+                    self.session.borrow_mut().push_console_entry(ConsoleEntry::warn(
+                        format!("Reloading editor plugins failed: {error}. Previously loaded code keeps running."),
+                        "editor extensions",
+                    ));
                 }
                 Err(error)
             }

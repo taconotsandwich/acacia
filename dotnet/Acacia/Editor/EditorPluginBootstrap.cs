@@ -97,6 +97,7 @@ internal static partial class EditorPluginBootstrap
     private static System.Runtime.InteropServices.GCHandle _buildFailuresHandle;
     private static System.Runtime.InteropServices.GCHandle _assetFailuresHandle;
     private static System.Runtime.InteropServices.GCHandle _assetPreviewHandle;
+
     internal sealed record StoppedWindows(
         bool NoStateStore,
         string? ProjectIdentity,

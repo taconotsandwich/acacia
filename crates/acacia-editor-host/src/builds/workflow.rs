@@ -277,12 +277,8 @@ impl BuildUpdate {
                 self.extend_hints(&[EditorRefreshHint::Inspector]);
             }
             Ok(None) => {}
-            Err(error) => {
-                services.session().borrow_mut().push_console_entry(ConsoleEntry::warn(
-                    format!("Reloading editor plugins failed: {error}"),
-                    "editor extensions",
-                ));
-                self.extend_hints(&[EditorRefreshHint::Console]);
+            Err(_) => {
+                self.extend_hints(&[EditorRefreshHint::Console, EditorRefreshHint::Inspector]);
             }
         }
     }

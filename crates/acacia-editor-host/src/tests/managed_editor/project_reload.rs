@@ -671,6 +671,7 @@ fn validation_failure_keeps_old_declarations_and_linked_editors_without_notifica
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let (_project, services, linked_fixture) = linked_reload_fixture("validate-failure");
     let before = services.managed_editor().borrow().clone();
+    let before_console = services.session().borrow().snapshot().console_entries.len();
 
     struct ValidateFailsProducer;
     impl DeclarationProducer for ValidateFailsProducer {
@@ -696,6 +697,15 @@ fn validation_failure_keeps_old_declarations_and_linked_editors_without_notifica
     assert_eq!(services.rust_providers(), [ExtensionProvider::Linked]);
     assert_eq!(*services.managed_editor().borrow(), before);
     assert!(services.take_notifications().is_empty());
+    let snapshot = services.session().borrow().snapshot();
+    let warnings: Vec<_> = snapshot.console_entries[before_console..]
+        .iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .collect();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert_eq!(warnings[0].level, acacia_editor::state::ConsoleLevel::Warn);
+    assert!(warnings[0].message.contains("Reloading editor plugins failed:"));
+    assert!(warnings[0].message.contains("Previously loaded code keeps running."));
     services.shutdown_with_host();
 }
 
