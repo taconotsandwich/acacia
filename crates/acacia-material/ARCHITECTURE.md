@@ -76,9 +76,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    the transmissive pass, keeping depth and shadows: it is not blending. An
    object's overrides change uniforms and textures, never lobes or passes.
 3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match `shaders/pbr/gbuffer.wgsl`
-   (which packs 1-based `receiver_slot` into `albedo.zw` so `pbr/lighting.wgsl` resolves
-   `gi_index` and `layer_mask` from `InstanceTable`); `GpuLight3D` matches
-   `shaders/light/data.wgsl` and `shaders/public/render/lighting.wgsl`; `CameraUniforms` matches WGSL.
+   (which packs the 31-bit 1-based `receiver_slot` and bit-31 `GBUFFER_RECEIVER_NO_LIGHTMAP`
+   flag into `albedo.zw` so `pbr/lighting.wgsl` resolves `gi_index` and `layer_mask` from
+   `InstanceTable`, or reads inline layers when `model.r` selects `SHADING_MODEL_INLINE_LAYERS`);
+   `GpuLight3D` matches `shaders/light/data.wgsl` and `shaders/public/render/lighting.wgsl`;
+   `CameraUniforms` matches WGSL.
 4. Pipelines come from baked packages in the `ShaderVariantCache`
    library; `UnlitPlugin` panics when a package is rejected. WGSL sources
    compile in only with `shader-authoring`, from the minified copies

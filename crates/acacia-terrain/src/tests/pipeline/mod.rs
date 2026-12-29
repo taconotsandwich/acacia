@@ -1,10 +1,11 @@
 use super::*;
-use std::mem::size_of;
+use std::mem::{offset_of, size_of};
 
 #[test]
 fn terrain_frame_uniform_size_matches_wgsl_layout() {
     assert_eq!(size_of::<TerrainFrameUniform>(), 80);
     assert_eq!(size_of::<TerrainFrameUniform>() % 16, 0);
+    assert_eq!(offset_of!(TerrainFrameUniform, layer_mask), 72);
 }
 
 #[test]

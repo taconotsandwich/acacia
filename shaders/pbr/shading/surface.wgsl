@@ -73,6 +73,7 @@ fn pbr_surface_base(
     occlusion: f32,
     emissive: vec3<f32>,
     dielectric_f0: f32,
+    layer_mask: u32,
 ) -> PbrSurface {
     return PbrSurface(
         base_color,
@@ -101,7 +102,7 @@ fn pbr_surface_base(
         0.0,
         0u,
         vec2<f32>(0.0),
-        1u,
+        layer_mask,
     );
 }
 

@@ -127,10 +127,13 @@ pub struct TerrainFrameUniform {
     /// Only the forward pass reads it; deferred terrain is exposed by
     /// the lighting pass that resolves the G-buffer.
     pub pre_exposure: f32,
+    /// Render layers the terrain belongs to (`RenderLayers` bits), used by
+    /// forward and deferred direct lighting to filter 3D lights.
+    pub layer_mask: u32,
     /// Explicit padding to round the struct up to 80 bytes
     /// (multiple of 16) for std140 / WGSL uniform-buffer alignment
     /// compliance.
-    pub _frame_pad_2: [u32; 2],
+    pub _frame_pad_2: u32,
 }
 
 /// Mirrors `RingPushConstants` in `terrain_common.wgsl`. One per draw

@@ -132,7 +132,15 @@ pub(crate) fn draw_terrain_passes(
         // "everything off, threshold 0.5, sharpness 4.0" so the
         // GBuffer fragment shader keeps the planar XZ sample path
         // unless the resource flips a flag on.
-        let frame = build_frame_uniform(&terrain, &terrain_data, &storage, render_settings, pre_exposure);
+        let layer_mask = terrain_layer_mask(world, terrain_entity);
+        let frame = build_frame_uniform(
+            &terrain,
+            &terrain_data,
+            &storage,
+            render_settings,
+            pre_exposure,
+            layer_mask,
+        );
         let frame_bytes = bytemuck::bytes_of(&frame);
         let frame_buffer = match stream_uniform(context, gpu, &uniforms.frame, uniform_index, frame_bytes) {
             Ok(buffer) => buffer,

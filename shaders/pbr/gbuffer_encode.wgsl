@@ -5,8 +5,9 @@
 //
 // The model target (Rgba8Uint) holds the header in r (the model in bits 0-1,
 // the extension in bits 2-3, the profile in bits 4-7) and the extension's
-// E0-E2 in g, b and a. Terrain writes the same values from literals in its
-// own fragment shader.
+// E0-E2 in g, b and a. Terrain writes `SHADING_MODEL_INLINE_LAYERS` (model 3)
+// so deferred lighting reads its 32-bit render-layer mask directly from
+// `albedo.zw` instead of an `InstanceTable` slot.
 //
 // A Hair surface (model 1) carries no extension: its slab holds the strand
 // specular in E0, the scatter in E1 and the shift in T, and the normal

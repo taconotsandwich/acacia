@@ -379,3 +379,161 @@ fn lightmaps_keep_direction_coverage_exposure_and_per_instance_selection() {
         check_lightmaps(&gpu, "portable");
     }
 }
+
+#[test]
+fn deferred_lod_crossfade_keeps_non_uv1_level_out_of_lightmap() {
+    use acacia_render3d::{Camera3D, LodCrossfade, LodIndex, ProjectionType};
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = shader_library(&gpu);
+    let config = crate::lighting::direct::scene::Config {
+        path: RenderingPath::Deferred,
+        samples: 1,
+        scale: 1.0,
+        clustered: true,
+    };
+    let mut scene = LitScene::new(&gpu, &shaders, config);
+    scene.without_temporal_accumulation();
+    scene.paint(PbrMaterial::default());
+
+    // Orthographic camera keeps explicit LodIndex/LodCrossfade untouched by lod_select_system.
+    let mut camera = None;
+    scene
+        .world_mut()
+        .query_each::<(acacia_ecs::Entity, &Camera3D), acacia_ecs::Active, ()>(|(e, _)| {
+            camera = Some(e);
+        });
+    let camera = camera.expect("camera exists");
+    let perspective = scene
+        .world_mut()
+        .get_component::<Camera3D>(camera)
+        .unwrap()
+        .projection_type();
+    scene
+        .world_mut()
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_projection_type(ProjectionType::Orthographic {
+            left: -1.5,
+            right: 1.5,
+            bottom: -1.5,
+            top: 1.5,
+        });
+
+    let wall = scene.wall_entity();
+    let mut lod0 = cube_mesh();
+    let count = lod0.vertex_count();
+    let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut lod0);
+    uv_sets.resize_with(2, Vec::new);
+    uv_sets[1] = vec![UV; count];
+    let lod1_no_uv1 = cube_mesh();
+    let filter = acacia_render3d::engine::mesh_filter_with_lod_meshes(
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(lod0)),
+        vec![loaded(lod1_no_uv1)],
+    );
+    scene.world_mut().insert(wall, filter);
+    acacia_render3d::engine::set_mesh_renderer_global_illumination(
+        &mut scene.world_mut().get_component_mut::<MeshRenderer>(wall).unwrap(),
+        GlobalIllumination::Lightmap,
+    );
+
+    let source_path = "project://assets/lightmap-lod-blend.acacianode";
+    let node = "133bc101-4553-4f56-a6bc-cb4dd3497ed9".parse().unwrap();
+    let key = LightmapData::baked_path(Path::new(source_path), node)
+        .to_string_lossy()
+        .into_owned();
+    let data = acacia_light3d::engine::lightmap_data_from_samples([2, 2], &samples()).unwrap();
+    let _ = super::reflection_assets::packed_assets::<LightmapData>(
+        &mut scene,
+        source_path,
+        &[key],
+        &[data.encode().unwrap()],
+        23,
+    );
+    NodeInstanceSource::register(scene.world_mut());
+    scene.world_mut().add_component(
+        wall,
+        NodeInstanceSource {
+            asset_id: None,
+            source_path: source_path.into(),
+            source_node: node,
+            instance_root: wall,
+        },
+    );
+
+    // Frame 1: steady LOD0 with UV1 writes the entity's lightmap row into InstanceTable.
+    let steady = scene.render();
+    close(
+        steady.pixel(steady.width / 2, steady.height / 2),
+        expected(Vec3::Z),
+        steady.pre_exposure,
+        "steady LOD0 with UV1",
+    );
+
+    // Frame 2: blend 50% between LOD0 (with UV1) and LOD1 (without UV1).
+    scene.world_mut().insert(wall, LodIndex(0));
+    scene.world_mut().insert(wall, LodCrossfade(0.5));
+
+    let check_blend = |frame: &crate::lighting::direct::probe::Frame, label: &str| {
+        let want_lit = expected(Vec3::Z) * (0.96 * frame.pre_exposure);
+        let mut lit_count = 0usize;
+        let mut dark_count = 0usize;
+        for y in 16..48 {
+            for x in 16..48 {
+                let p = frame.pixel(x, y);
+                if p.max_element() < 1e-4 {
+                    dark_count += 1;
+                } else {
+                    assert!(
+                        (p - want_lit).abs().max_element() < 0.012,
+                        "{label}: pixel ({x},{y}) = {p:?} is neither dark nor LOD0 ({want_lit:?})"
+                    );
+                    lit_count += 1;
+                }
+            }
+        }
+        assert!(
+            lit_count > 100 && dark_count > 100,
+            "{label}: expected both LOD0 ({lit_count}) and dark LOD1 ({dark_count}) pixels"
+        );
+    };
+
+    // Camera path runs PreRender and renders the blending entity.
+    let blended = scene.render();
+    check_blend(&blended, "deferred camera LOD crossfade");
+
+    // Exercise the retained path where the crossfade slot in InstanceTable
+    // carries the entity's lightmap row while opaque_compact.wgsl zeroes
+    // gi_index for the non-UV1 LOD1 draw.
+    let crossfade_slot = scene
+        .world_mut()
+        .resource::<acacia_render3d::InstanceTable>()
+        .crossfade_slot_of(wall)
+        .expect("wall crossfade slot");
+    scene
+        .world_mut()
+        .resource_mut::<acacia_render3d::InstanceTable>()
+        .set_gi(crossfade_slot, 1);
+    acacia_render3d::upload_static_instance_batches_system(scene.world_mut());
+    let mut uploads = scene
+        .world_mut()
+        .remove_resource::<acacia_gpu::FrameUploadBatch>()
+        .unwrap();
+    {
+        let gpu_res = scene.world_mut().resource::<GpuDevice>();
+        uploads.submit(&gpu_res).unwrap();
+    }
+    scene.world_mut().insert_resource(uploads);
+    scene
+        .world_mut()
+        .get_component_mut::<Camera3D>(camera)
+        .unwrap()
+        .set_projection_type(perspective);
+    let (retained, _) = scene.render_retained_default();
+    check_blend(
+        &retained,
+        "deferred retained LOD crossfade with non-zero table gi_index",
+    );
+}

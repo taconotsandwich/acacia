@@ -17,6 +17,7 @@ fn fs_forward_main(in: VertexOutput) -> @location(0) vec4<f32> {
         sampled.normal.a,
         vec3<f32>(0.0),
         0.04,
+        frame.layer_mask,
     );
     let view_dir = normalize(camera.camera_position - in.world_position);
     let light = add_pbr_lighting(

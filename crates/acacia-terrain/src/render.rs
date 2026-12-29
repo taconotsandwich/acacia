@@ -261,7 +261,7 @@ mod features;
 mod uniforms;
 
 pub use features::{AcaciaTerrainDebugLodFeature, AcaciaTerrainShadowFeature};
-use uniforms::{align_dynamic_offset, build_frame_uniform, camera_xz};
+use uniforms::{align_dynamic_offset, build_frame_uniform, camera_xz, terrain_layer_mask};
 
 // ---------------------------------------------------------------------------
 // Tests
