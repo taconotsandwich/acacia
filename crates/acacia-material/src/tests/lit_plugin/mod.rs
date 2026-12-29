@@ -175,6 +175,7 @@ fn gpu_light_from_point() {
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
+        extra: GpuLight3D::DEFAULT_EXTRA,
     };
     assert_eq!(gpu_light.position_range, [5.0, 10.0, 15.0, 20.0]);
     assert_eq!(gpu_light.direction_type[3], 1.0);
@@ -200,6 +201,7 @@ fn gpu_light_from_spot() {
         spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
         shape: [0.0; 4],
         params: [0; 4],
+        extra: GpuLight3D::DEFAULT_EXTRA,
     };
     assert_eq!(gpu_light.direction_type[3], 2.0);
     assert!((gpu_light.spot_angles[0] - 0.436_f32.cos()).abs() < 1e-6);
@@ -371,7 +373,61 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
     );
     for (light, bit) in lights.iter().zip([0, LIGHT_PARAM_NONE, 1]) {
         assert_eq!(light.params[1], bit);
-        assert_eq!(light.params[3], LIGHT_PARAM_NONE, "no light has a cookie");
+        assert_eq!(light.params[3], 0, "params[3] is reserved");
+        assert_eq!(light.extra[0], crate::light_buffer::LIGHT_LAYER_MASK_ALL);
+        assert_eq!(light.extra[1], LIGHT_PARAM_NONE, "no light has a cookie");
+        assert_eq!(light.extra[2], LIGHT_PARAM_NONE, "no light has an IES profile");
+        assert_eq!(light.extra[3], 1.0_f32.to_bits(), "default volumetric intensity is 1.0");
+    }
+}
+
+#[test]
+fn prepare_lights_uploads_layer_mask_for_all_five_light_kinds() {
+    use acacia_app::RenderLayerMask;
+
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let dir = world.spawn();
+    world.add_component(
+        dir,
+        DirectionalLight3D::default().with_layer_mask(RenderLayerMask::new(0b00001)),
+    );
+    world.add_component(dir, WorldTransform3D::identity());
+    let point = world.spawn();
+    world.add_component(
+        point,
+        PointLight3D::default().with_layer_mask(RenderLayerMask::new(0b00010)),
+    );
+    world.add_component(point, WorldTransform3D::identity());
+    let spot = world.spawn();
+    world.add_component(
+        spot,
+        SpotLight3D::default().with_layer_mask(RenderLayerMask::new(0b00100)),
+    );
+    world.add_component(spot, WorldTransform3D::identity());
+    let rect = world.spawn();
+    world.add_component(
+        rect,
+        RectLight::default().with_layer_mask(RenderLayerMask::new(0b01000)),
+    );
+    world.add_component(rect, WorldTransform3D::identity());
+    let disc = world.spawn();
+    world.add_component(
+        disc,
+        DiscLight::default().with_layer_mask(RenderLayerMask::new(0b10000)),
+    );
+    world.add_component(disc, WorldTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+    assert_eq!(lights.len(), 5);
+    for (index, expected_mask) in [0b00001, 0b00010, 0b00100, 0b01000, 0b10000].into_iter().enumerate() {
+        assert_eq!(lights[index].direction_type[3], index as f32);
+        assert_eq!(
+            lights[index].extra,
+            [expected_mask, LIGHT_PARAM_NONE, LIGHT_PARAM_NONE, 1.0_f32.to_bits()],
+            "light kind {index} uploaded wrong extra lane"
+        );
     }
 }
 

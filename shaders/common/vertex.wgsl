@@ -26,6 +26,8 @@ struct VertexOutput {
     @location(8) media_transmittance: vec3<f32>,
     @location(9) lightmap_uv: vec2<f32>,
     @location(10) @interpolate(flat) gi_index: u32,
+    @location(11) @interpolate(flat) layer_mask: u32,
+    @location(12) @interpolate(flat) receiver_slot: u32,
 #ifdef BINDLESS
     // Per-instance material slot into the bindless `binding_array` of albedo
     // textures. Flat-interpolated (an integer index, never blended across the
@@ -103,6 +105,12 @@ fn transform_vertex(
     out.color = in.color;
     out.crossfade_factor = instance.crossfade_factor;
     out.gi_index = instance.gi_index;
+    out.layer_mask = instance.layer_mask;
+#ifdef GPU_DRIVEN_INSTANCING
+    out.receiver_slot = visible_indices[instance_index] + 1u;
+#else
+    out.receiver_slot = select(instance_index + 1u, instance.mesh_id, instance.mesh_id != 0u);
+#endif
     out.lightmap_uv = in.lightmap_uv;
 #ifdef BINDLESS
     // Carry this instance's material slot to the fragment stage so it can pick

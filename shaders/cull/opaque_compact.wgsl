@@ -289,6 +289,7 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if gi_override != KEEP_GI {
         inst.gi_index = gi_override;
     }
+    inst.mesh_id = table_slot + 1u;
     compacted_instances[batch_compact_offset + local_idx] = inst;
 }
 

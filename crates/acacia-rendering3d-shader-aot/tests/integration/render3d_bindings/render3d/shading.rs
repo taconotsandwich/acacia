@@ -168,6 +168,7 @@ fn three_lights() -> [GpuLight3D; 3] {
             spot_angles,
             shape: [0.0; 4],
             params: [0; 4],
+            extra: GpuLight3D::DEFAULT_EXTRA,
         }
         .without_shadow()
     };

@@ -8,6 +8,7 @@ mod clusters;
 mod compare;
 mod cone;
 mod lamps;
+mod layers;
 mod lookup;
 pub(super) mod probe;
 mod reference;

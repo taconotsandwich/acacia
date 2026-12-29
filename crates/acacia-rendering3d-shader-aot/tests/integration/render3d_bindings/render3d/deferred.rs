@@ -116,6 +116,14 @@ fn gbuffer_group_model(
         binding: 6,
         resource: api::BindingResource::TextureView(&model),
     });
+    entries.push(api::BindGroupEntry {
+        binding: 7,
+        resource: fixture
+            .init
+            .deferred_lighting_pipeline
+            .placeholder_instances
+            .as_entire_binding(),
+    });
     fixture
         .gpu
         .create_bind_group(&api::BindGroupDescriptor {

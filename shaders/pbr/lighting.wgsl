@@ -3,6 +3,7 @@
 // PBR does.
 #import "../common/math.wgsl"
 #import "../common/uniforms.wgsl"
+#import "../common/instance.wgsl"
 #import "../common/screen_uv.wgsl"
 #import "../light/types.wgsl"
 #import "brdf.wgsl"
@@ -21,6 +22,9 @@
 // The shading model header and extension slab, under multisampling the
 // value of each pixel's nearest sample.
 @group(2) @binding(6) var gbuffer_model: texture_2d<u32>;
+// Persistent instance table supplying each pixel's GI row, render layers,
+// and per-receiver flags through the 1-based slot packed in `albedo.zw`.
+@group(2) @binding(7) var<storage, read> deferred_instances: array<InstanceData>;
 
 
 #import "shading/direct.wgsl"
@@ -65,7 +69,12 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
         decode_dielectric_f0(albedo.a),
     );
     var surface = decode_gbuffer_slab(base, model, emissive_sample.a);
-    surface.gi_index = gbuffer_gi(packed_albedo);
+    let receiver_slot = gbuffer_gi(packed_albedo);
+    if receiver_slot > 0u && (receiver_slot - 1u) < arrayLength(&deferred_instances) {
+        let receiver = deferred_instances[receiver_slot - 1u];
+        surface.gi_index = receiver.gi_index;
+        surface.layer_mask = receiver.layer_mask;
+    }
     surface.lightmap_uv = gbuffer_lightmap_uv(packed_normal);
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);

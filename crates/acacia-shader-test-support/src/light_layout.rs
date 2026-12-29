@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use acacia_shader::{ShaderVariantSet, validate_variant_set};
 
-pub const LIGHT_RECORD_SIZE: u32 = 96;
+pub const LIGHT_RECORD_SIZE: u32 = 112;
 
 /// `(member name, byte offset)` of `GpuLight3D`.
 const LIGHT_MEMBERS: &[(&str, u32)] = &[
@@ -12,6 +12,7 @@ const LIGHT_MEMBERS: &[(&str, u32)] = &[
     ("spot_angles", 48),
     ("shape", 64),
     ("params", 80),
+    ("extra", 96),
 ];
 
 fn light_struct_layouts(wgsl: &str) -> Vec<(u32, Vec<(String, u32)>)> {

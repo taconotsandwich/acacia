@@ -4,7 +4,7 @@ const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1u;
 const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 2u;
 const LIGHT_PARAM_NONE: u32 = 0xffffffffu;
 
-// Lighting ABI (96 bytes). Types: 0 directional, 1 point,
+// Lighting ABI (112 bytes). Types: 0 directional, 1 point,
 // 2 spot, 3 rect, 4 disc. Rect and disc lights face direction_type.xyz,
 // reach as far as their power lights a surface with 0.1 lux, and carry
 // luminance (nits) in color_intensity.w.
@@ -18,10 +18,18 @@ struct GpuLight3D {
     // the area light's local +X axis scaled by its half width or radius.
     shape:           vec4<f32>,
     // x = LIGHT_FLAG_* bits, y = contact shadow mask bit, z = atmosphere
-    // role (0 none, 1 primary, 2 secondary), w = cookie; LIGHT_PARAM_NONE
-    // when unset.
+    // role (0 none, 1 primary, 2 secondary), w = reserved (0); y is
+    // LIGHT_PARAM_NONE when unset.
     params:          vec4<u32>,
+    // x = layer_mask (RenderLayerMask bits), y = cookie index, z = IES
+    // profile index, w = volumetric intensity (f32 bits); y and z are
+    // LIGHT_PARAM_NONE when unset.
+    extra:           vec4<u32>,
 };
+
+fn light_affects_layers(light: GpuLight3D, receiver_layers: u32) -> bool {
+    return (light.extra.x & receiver_layers) != 0u;
+}
 
 struct LightBuffer3D {
     count: u32,

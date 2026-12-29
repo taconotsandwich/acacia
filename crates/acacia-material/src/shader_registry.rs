@@ -175,6 +175,7 @@ pub const PBR_DEFERRED_LIGHTING: ShaderVariantSet = ShaderVariantSet {
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/common/screen_uv.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
+        include_pair!("shaders/common/instance.wgsl"),
         include_pair!("shaders/light/types.wgsl"),
         include_pair!("shaders/public/render/environment.wgsl"),
         include_pair!("shaders/light/data.wgsl"),

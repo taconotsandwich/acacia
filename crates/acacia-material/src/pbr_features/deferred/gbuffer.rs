@@ -1,5 +1,5 @@
 use acacia_core::FilterMode;
-use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource};
+use acacia_gpu::api::{BindGroup, BindGroupDescriptor, BindGroupEntry, BindGroupLayout, BindingResource, Buffer};
 use acacia_render::{RenderResources, VirtualResourceId};
 use acacia_rhi::SamplerDescriptor;
 
@@ -13,7 +13,12 @@ pub(super) struct GBufferIds {
     pub(super) depth: VirtualResourceId,
 }
 
-pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout, ids: GBufferIds) -> Option<BindGroup> {
+pub(super) fn bind(
+    resources: &RenderResources<'_>,
+    layout: &BindGroupLayout,
+    ids: GBufferIds,
+    instances: &Buffer,
+) -> Option<BindGroup> {
     let texture = |id: VirtualResourceId| {
         let handle = resources.allocations.texture_handle(id)?;
         resources.textures.view(handle).ok()
@@ -72,6 +77,10 @@ pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout, id
                 BindGroupEntry {
                     binding: 6,
                     resource: BindingResource::TextureView(model),
+                },
+                BindGroupEntry {
+                    binding: 7,
+                    resource: instances.as_entire_binding(),
                 },
             ],
         })

@@ -322,6 +322,7 @@ pub fn all_lobe_textures_match_scalar_reference(fixture: &mut Fixture) {
             spot_angles: [0.0; 4],
             shape: [0.0; 4],
             params: [0; 4],
+            extra: acacia_material::GpuLight3D::DEFAULT_EXTRA,
         }
         .without_shadow()],
     );

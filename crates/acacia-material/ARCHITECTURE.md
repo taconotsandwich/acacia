@@ -1,8 +1,7 @@
 # acacia-material
 
-The 3D scene renderer above the mesh layer: material types and their
-loaders, draw collection and routing, the lighting, shadow, sky and
-reflection passes, and the `Render` system that draws every 3D camera.
+The 3D scene renderer above the mesh layer: material types and loaders, draw collection and routing,
+lighting, shadow, sky and reflection passes, and the `Render` system that draws every 3D camera.
 
 Package: `acacia-rendering3d`. Zone: runtime.
 
@@ -29,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `systems` | PreRender systems (material sync for mesh, instanced, billboard and decal renderers and static batches, the binding layout and values of each loaded material published to `MaterialBindingLayouts`, camera uniforms, draw collection resolving asset and `RuntimeMeshRegistry` meshes, static instance draws for opaque/cutoff built-in and authored opaque/custom passes); the `Camera3D` kind cameras, which clear to the linear light of their sRGB color, and their frame steps (`src/systems/frame_plan.rs`), and probe-face capture |
 | `features`, `pbr_features`, `render_graph_executor` | `AcaciaOpaqueFeature` (authored on public `RenderGraph` verbs via `draw_renderer_list`), `AcaciaTransparentFeature` (GPU cull, `KeyedSort` sort, compaction); `MaterialRenderGraphExecutor` (`RenderGraphMaterialExecutor` backend for renderer lists with `CullingResults` filtering, the linear pass globals and blit tint over each object's overrides, `draw_mesh`, and material blits); `AcaciaGBufferFeature`, phase-1/2, `AcaciaDeferredLightingFeature`, depth-normal, forward opaque/HiZ/transmissive PBR |
 | `opaque_batches`, `bindless` | `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`, transparent cull/sort planning, per-view HiZ history and two-phase HiZ culling, indirect multi-draw helpers, and the bindless texture array |
-| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D`, clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again, and removes the world's `ShadowConfig` once the Camera3D pipeline draws no shadow pass, so no light takes a shadow slot; `apply_shadow_options` (`EarlyUpdate`), the world's configuration built again once `acacia-light3d`'s `Shadows` options change; `output_shadow_config`, an output's configuration with its camera's overrides of the per-output settings laid over the renderer's and the options (`src/shadow_feature/settings.rs`) |
+| `light_buffer`, `light_clusters`, `lighting_group`, `shadow_feature` | `LightBuffer3D` and `GpuLight3D` (with `extra` holding `layer_mask`, cookie/IES slots and volumetric intensity), clustered light lists, bind group 1 of every lit pass, shadow maps and casters; the shadow settings schema and the Camera3D settings hook that makes an enabled shadow entry's configuration the world's and builds the material pipelines again, and removes the world's `ShadowConfig` once the Camera3D pipeline draws no shadow pass, so no light takes a shadow slot; `apply_shadow_options` (`EarlyUpdate`), the world's configuration built again once `acacia-light3d`'s `Shadows` options change; `output_shadow_config`, an output's configuration with its camera's overrides of the per-output settings laid over the renderer's and the options (`src/shadow_feature/settings.rs`) |
 | `sky_feature`, `skybox_load`, `reflections`, `baked_indirect` | Sky pass, cubemap sky, baked and realtime reflection probes, lightmaps and probe volumes |
 | `decal_feature`, `contact_shadows`, `subsurface`, `diffusion_profile`, `scene_color`, `object_motion` | Screen-space and per-surface effects, decals with the linear light of their sRGB base color; the scene-color pyramid the transmissive pass samples; motion vectors |
 | `camera_uniforms`, `binding_layouts`, `vertex_media`, `gpu_init`, `retarget`, `warmup` | Camera uniforms, shared layouts, `init_gpu_pipeline_resources`, pipelines that follow the target settings, `warm_scene`, `SceneWarmupError` |
@@ -76,10 +75,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    (`MATERIAL_SLAB_LOBE_FLAGS`), then forward opaque; transmission goes to
    the transmissive pass, keeping depth and shadows: it is not blending. An
    object's overrides change uniforms and textures, never lobes or passes.
-3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match
-   `shaders/pbr/gbuffer.wgsl`; `GpuLight3D` matches
-   `shaders/light/types.wgsl` and `shaders/public/render/lighting.wgsl`;
-   `CameraUniforms` matches its WGSL struct. Change both sides together.
+3. GPU layouts are mirrored by hand: `MATERIAL_FLAG_*` match `shaders/pbr/gbuffer.wgsl`
+   (which packs 1-based `receiver_slot` into `albedo.zw` so `pbr/lighting.wgsl` resolves
+   `gi_index` and `layer_mask` from `InstanceTable`); `GpuLight3D` matches
+   `shaders/light/data.wgsl` and `shaders/public/render/lighting.wgsl`; `CameraUniforms` matches WGSL.
 4. Pipelines come from baked packages in the `ShaderVariantCache`
    library; `UnlitPlugin` panics when a package is rejected. WGSL sources
    compile in only with `shader-authoring`, from the minified copies
@@ -126,11 +125,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Features
 
-- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`,
-  `RENDER3D_VARIANT_SETS`) and the `shader_source` helpers; on in the
-  `-shader-aot` crates and dev-dependency edges.
-- `profiler-gpu` turns on `acacia-render/profiler-gpu` (on through the
-  rendering editors).
+- `shader-authoring`: compiles `shader_registry` (`SHADER_VARIANT_SETS`, `RENDER3D_VARIANT_SETS`)
+  and `shader_source` helpers; on in `-shader-aot` crates and dev-dependency edges.
+- `profiler-gpu`: turns on `acacia-render/profiler-gpu` (on through rendering editors).
 
 ## Testing
 

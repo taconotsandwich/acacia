@@ -45,6 +45,8 @@ struct SurfaceUniforms {
     // Half the size of a lake along world X and Z, m, about the origin; the
     // largest float for an ocean.
     half_footprint: vec2<f32>,
+    layer_mask: u32,
+    _padding0: u32,
     previous_origin: vec3<f32>,
 };
 
@@ -295,6 +297,9 @@ fn in_scatter(start: vec3<f32>, dir: vec3<f32>, along_ray: f32) -> vec3<f32> {
     let count = min(light_buffer.count, 256u);
     for (var index = 0u; index < count; index = index + 1u) {
         let light = light_buffer.lights[index];
+        if (!light_affects_layers(light, surface.layer_mask)) {
+            continue;
+        }
         let n_dot_l = -normalize(light.direction_type.xyz).y;
         if (light.direction_type.w >= 0.5 || n_dot_l <= 0.0) {
             continue;
@@ -491,6 +496,9 @@ fn fs_main(in: VertexOutput) -> SurfaceOutput {
     let count = min(light_buffer.count, 256u);
     for (var index = 0u; index < count; index = index + 1u) {
         let light = light_buffer.lights[index];
+        if (!light_affects_layers(light, surface.layer_mask)) {
+            continue;
+        }
         // Rect and disc lights (types 3 and 4) carry luminance over an
         // area, which this point-light loop cannot shade.
         if (light.direction_type.w > 2.5) {

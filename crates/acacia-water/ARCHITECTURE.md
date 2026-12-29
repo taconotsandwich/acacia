@@ -74,7 +74,8 @@ Package: `acacia-water`. Zone: runtime.
    order 200, and is active only while there is water to draw, so the
    pipeline's feature list does not change from frame to frame.
 4. The water pass copies the scene's colour and depth, then draws the
-   surfaces into both, with underwater fog for a view below a surface.
+   surfaces into both, filtering direct lights by each surface's
+   `RenderLayers` (defaulting to layer 0), with underwater fog below.
 
 ## Invariants and decisions
 

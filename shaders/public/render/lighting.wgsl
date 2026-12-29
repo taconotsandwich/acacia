@@ -7,7 +7,8 @@ const ACACIA_LIGHTING_ABI_REVISION: u32 = 0u;
 const ACACIA_MAX_FORWARD_LIGHTS: u32 = 256u;
 
 // `shape` stores the source size and area-light axis; `params` holds shadow
-// flags, the contact mask bit, the atmosphere role, and the cookie.
+// flags, the contact mask bit, and the atmosphere role; `extra` holds the
+// layer mask, cookie index, IES index, and volumetric intensity bits.
 // Types: 0 directional, 1 point, 2 spot, 3 rect, 4 disc.
 struct AcaciaGpuLight {
     position_range: vec4<f32>,
@@ -16,6 +17,7 @@ struct AcaciaGpuLight {
     spot_angles: vec4<f32>,
     shape: vec4<f32>,
     params: vec4<u32>,
+    extra: vec4<u32>,
 };
 
 struct AcaciaLightBuffer {

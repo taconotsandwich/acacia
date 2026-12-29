@@ -166,3 +166,37 @@ fn deferred_frame_graph_pass_order() {
     let names = compiled_pass_names(&graph, &compiled);
     assert_eq!(names, vec!["gbuffer", "deferred_lighting", "tonemap", "composite"]);
 }
+
+#[test]
+fn deferred_receiver_instances_uses_instance_table_or_placeholder() {
+    use acacia_gpu::{BindGroupStore, BufferStore};
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut buffers = BufferStore::new();
+    let mut bind_groups = BindGroupStore::new();
+    let placeholder_record: [acacia_render3d::InstanceData; 1] = [bytemuck::Zeroable::zeroed()];
+    let placeholder = gpu
+        .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("test_deferred_placeholder_instances"),
+            contents: bytemuck::bytes_of(&placeholder_record),
+            usage: acacia_rhi::BufferUsages::STORAGE,
+        })
+        .unwrap();
+
+    let mut world = World::new();
+    let missing = deferred::receiver_instances(&world, &buffers, &placeholder);
+    assert!(std::ptr::eq(missing, &placeholder));
+
+    let layout = acacia_render3d::create_instance_table_layout(&gpu, &mut bind_groups);
+    let mut table = InstanceTable::new();
+    table
+        .initialize_gpu(&gpu, &mut buffers, &mut bind_groups, layout)
+        .unwrap();
+    let table_buffer_id = table.buffer().unwrap();
+    world.insert_resource(table);
+
+    let bound = deferred::receiver_instances(&world, &buffers, &placeholder);
+    let expected = buffers.get(table_buffer_id).unwrap();
+    assert!(std::ptr::eq(bound, expected));
+}

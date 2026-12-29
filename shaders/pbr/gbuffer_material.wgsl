@@ -393,6 +393,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
         saturate(subsurface_mask),
         in.gi_index,
         in.lightmap_uv,
+        in.layer_mask,
     );
 }
 

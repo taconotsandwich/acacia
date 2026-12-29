@@ -13,9 +13,11 @@ pub const SHADOW_SLOT_DISABLED: f32 = -1.0;
 pub const LIGHT_FLAG_CASTS_SHADOWS: u32 = 1 << 0;
 /// `GpuLight3D::params[0]` bit: the light is authored to cast contact shadows.
 pub const LIGHT_FLAG_CONTACT_SHADOWS: u32 = 1 << 1;
-/// `GpuLight3D::params[1]` (contact mask bit) and `params[3]` (cookie) when
-/// the light has none.
+/// `GpuLight3D::params[1]` (contact mask bit), `extra[1]` (cookie) and
+/// `extra[2]` (IES) when the light has none.
 pub const LIGHT_PARAM_NONE: u32 = u32::MAX;
+/// `GpuLight3D::extra[0]` bitmask for a light that affects all render layers.
+pub const LIGHT_LAYER_MASK_ALL: u32 = u32::MAX;
 
 /// Buffer size: 16-byte header + MAX_LIGHTS_3D lights.
 pub(crate) const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<GpuLight3D>()) as u64;
@@ -39,9 +41,13 @@ pub(crate) const BUFFER_SIZE: u64 = 16 + (MAX_LIGHTS_3D * std::mem::size_of::<Gp
 ///   radius in metres for point, spot and disc, half height in metres for
 ///   rect); xyz = the light's local +X axis scaled by the half width (rect)
 ///   or radius (disc), zero otherwise
-/// - `params`: x = `LIGHT_FLAG_*` bits, y = contact shadow mask bit,
-///   z = atmosphere role (0 none, 1 primary, 2 secondary), w = cookie;
-///   y and w are `LIGHT_PARAM_NONE` when the light has none
+/// - `params`: x = `LIGHT_FLAG_*` bits, y = contact shadow mask bit
+///   (`LIGHT_PARAM_NONE` when none), z = atmosphere role (0 none,
+///   1 primary, 2 secondary), w = reserved (0)
+/// - `extra`: x = `layer_mask` (`LIGHT_LAYER_MASK_ALL` for all layers),
+///   y = cookie slot (`LIGHT_PARAM_NONE` when none), z = IES slot
+///   (`LIGHT_PARAM_NONE` when none), w = volumetric intensity (`f32::to_bits`,
+///   default `1.0`)
 #[repr(C)]
 #[derive(Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight3D {
@@ -51,9 +57,19 @@ pub struct GpuLight3D {
     pub spot_angles: [f32; 4],
     pub shape: [f32; 4],
     pub params: [u32; 4],
+    pub extra: [u32; 4],
 }
 
 impl GpuLight3D {
+    /// Default `extra` lane: all render layers, no cookie or IES slot, and
+    /// unit volumetric intensity (`1.0`).
+    pub const DEFAULT_EXTRA: [u32; 4] = [
+        LIGHT_LAYER_MASK_ALL,
+        LIGHT_PARAM_NONE,
+        LIGHT_PARAM_NONE,
+        1.0_f32.to_bits(),
+    ];
+
     pub fn with_shadow_slot(mut self, slot_start: u32, slot_count: u32) -> Self {
         self.spot_angles[2] = slot_start as f32;
         self.spot_angles[3] = slot_count as f32;
@@ -190,7 +206,7 @@ impl LightBuffer3D {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight3D>() == 96);
+const _: () = assert!(std::mem::size_of::<GpuLight3D>() == 112);
 
 #[cfg(test)]
 #[path = "tests/light_buffer/mod.rs"]

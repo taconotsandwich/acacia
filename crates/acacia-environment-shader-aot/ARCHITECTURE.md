@@ -46,7 +46,8 @@ Package: `acacia-environment3d`. Zone: tooling.
 - `tests/integration/main.rs`: every variant bakes for wgpu and ash and
   emits MSL and SPIR-V; light records match the uploaded layout.
 - `lighting::direct`: rect, disc and sized point, spot and directional
-  lights on the forward and deferred paths against CPU integration; light
+  lights on the forward and deferred paths against CPU integration;
+  direct light layer-mask filtering across paths and light kinds; light
   clusters; cloud shadows on the sun.
 - `lighting::indirect`: lightmaps, the probe-volume atlas, baked and
   realtime reflection probes, SSR misses and sky spherical harmonics.
