@@ -35,7 +35,7 @@ Package: none. Zone: tooling.
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `PresentationOperation`: what a linked session asks of the editor; `EditorDomOp`, `SavedWindow` |
-| `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
+| `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorJobStart` and `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas`, `graphs` | Embedded package assets; graph schemas, live adapters, preview providers, and `GraphEditor`/`GraphSessionHandle` session API behind `graph` |
 | `src/engine.rs` | Engine-only helpers (`editor_event_data`, `new_editor_event`, `replace_element_draw_list`) and sealed inspector value traits (`InspectorValueSeal`, `InspectorWriteValueSeal`) |
 

@@ -259,6 +259,83 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
 }
 
 #[test]
+fn editor_lighting_decodes_editor_job_start_and_rejects_malformed_answers() {
+    use std::{cell::RefCell, rc::Rc};
+
+    use crate::{EditorJobStart, EditorLighting, EditorLightingError};
+    use acacia_editor_protocol::routes::api;
+    use serde_json::json;
+
+    let calls = Rc::new(RefCell::new(Vec::<(String, serde_json::Value)>::new()));
+    let replies = Rc::new(RefCell::new(std::collections::VecDeque::from([
+        json!({"jobId": "session-1:4", "message": "Baking reflection probes."}),
+        json!({"jobId": null, "message": "Baked scene lighting."}),
+        json!({"jobId": "session-1:5", "message": "Baking scene lighting."}),
+        json!({"message": "missing jobId"}),
+        json!({"jobId": 7, "message": "wrong type"}),
+        json!({"jobId": "session-1:6", "message": "extra", "unexpected": true}),
+    ])));
+    let calls_cb = Rc::clone(&calls);
+    let replies_cb = Rc::clone(&replies);
+    let ctx = EditorContext::scoped(
+        Rc::new(move |request| {
+            let crate::native::HostRequest::Editor { api, arguments } = request else {
+                panic!("unexpected host request");
+            };
+            calls_cb.borrow_mut().push((api, arguments));
+            Ok(replies_cb.borrow_mut().pop_front().unwrap())
+        }),
+        Default::default(),
+        None,
+    );
+
+    ctx.with(|| {
+        assert_eq!(
+            EditorLighting::bake_reflections().unwrap(),
+            EditorJobStart {
+                job_id: Some("session-1:4".into()),
+                message: "Baking reflection probes.".into(),
+            }
+        );
+        assert_eq!(
+            EditorLighting::bake_scene(None).unwrap(),
+            EditorJobStart {
+                job_id: None,
+                message: "Baked scene lighting.".into(),
+            }
+        );
+        assert_eq!(
+            EditorLighting::bake_scene(Some("assets/lighting/high.acaciadata")).unwrap(),
+            EditorJobStart {
+                job_id: Some("session-1:5".into()),
+                message: "Baking scene lighting.".into(),
+            }
+        );
+        for _ in 0..3 {
+            let error = EditorLighting::bake_reflections().unwrap_err();
+            assert!(
+                matches!(error, EditorLightingError::DecodeResponse(_)),
+                "expected DecodeResponse, got {error:?}"
+            );
+        }
+    });
+
+    let recorded = calls.borrow();
+    assert_eq!(
+        recorded[0],
+        (api::EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS.into(), json!({}))
+    );
+    assert_eq!(recorded[1], (api::PROJECT_LIGHTING_BAKE.into(), json!({})));
+    assert_eq!(
+        recorded[2],
+        (
+            api::PROJECT_LIGHTING_BAKE.into(),
+            json!({"profile": "assets/lighting/high.acaciadata"})
+        )
+    );
+}
+
+#[test]
 fn misused_hooks_gizmos_overlays_and_settings_pages_fail_to_compile() {
     let cases = trybuild::TestCases::new();
     cases.compile_fail("tests/fixtures/editor_draw_gizmo_arguments.rs");

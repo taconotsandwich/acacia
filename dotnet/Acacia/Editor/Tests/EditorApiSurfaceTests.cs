@@ -296,6 +296,55 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void NativeEditorHost_EditorLightingReturnsEditorJobStart()
+    {
+        Assert.Equal("Acacia.Editor", typeof(EditorJobStart).Namespace);
+
+        var transport = new RecordingTransport();
+        transport.ResponseJson = HostSuccessJobStart("\"session-1:4\"", "Baking reflection probes.");
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Assert.Equal(
+                new EditorJobStart("session-1:4", "Baking reflection probes."),
+                EditorLighting.BakeReflections()
+            );
+
+            transport.ResponseJson = HostSuccessJobStart("null", "Baked scene lighting.");
+            Assert.Equal(new EditorJobStart(null, "Baked scene lighting."), EditorLighting.BakeScene());
+
+            transport.ResponseJson = HostSuccessJobStart("\"session-1:5\"", "Baking scene lighting.");
+            Assert.Equal(
+                new EditorJobStart("session-1:5", "Baking scene lighting."),
+                EditorLighting.BakeScene("assets/lighting/high.acaciadata")
+            );
+        }
+
+        Assert.Equal(3, transport.RequestJsons.Count);
+        using (var reflections = JsonDocument.Parse(transport.RequestJsons[0]))
+        {
+            Assert.Equal(
+                RouteIds.EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
+                reflections.RootElement.GetProperty("api").GetString()
+            );
+            Assert.Empty(reflections.RootElement.GetProperty("arguments").EnumerateObject());
+        }
+        using (var defaultScene = JsonDocument.Parse(transport.RequestJsons[1]))
+        {
+            Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, defaultScene.RootElement.GetProperty("api").GetString());
+            Assert.Empty(defaultScene.RootElement.GetProperty("arguments").EnumerateObject());
+        }
+        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[2]))
+        {
+            Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, profiledScene.RootElement.GetProperty("api").GetString());
+            Assert.Equal(
+                "assets/lighting/high.acaciadata",
+                profiledScene.RootElement.GetProperty("arguments").GetProperty("profile").GetString()
+            );
+        }
+    }
+
+    [Fact]
     public void NativeEditorHost_SerializesAssetRefreshOptionsForRustHost()
     {
         var transport = new RecordingTransport

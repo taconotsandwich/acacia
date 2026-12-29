@@ -75,6 +75,7 @@
     <Compile Include="EditorHostResponse.cs" />
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />
+    <Compile Include="EditorJobStart.cs" />
     <Compile Include="EditorLighting.cs" />
     <Compile Include="LightingBakeProfileAsset.cs" />
     <Compile Include="EditorReports.cs" />
@@ -197,7 +198,6 @@
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
     <Compile Include="Assets/EditorAssets.cs" />
-    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
     <Compile Include="OnCodeUnloadingAttribute.cs" />

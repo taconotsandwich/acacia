@@ -1,6 +1,6 @@
 mod build;
 mod lighting;
-pub use lighting::{EditorLighting, EditorLightingError};
+pub use lighting::{EditorJobStart, EditorLighting, EditorLightingError};
 mod persistence;
 #[cfg(feature = "plugin")]
 pub use persistence::{OptionsProjectSettings, SaveBrowser};
