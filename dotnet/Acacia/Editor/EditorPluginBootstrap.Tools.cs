@@ -73,6 +73,25 @@ internal static partial class EditorPluginBootstrap
     }
 
     /// <summary>
+    /// Deliver a declarative handle event serialized as UTF-8 JSON to the active tool. Returns 0 on success.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(HandleStartupTool))]
+    public static unsafe int HandleStartupTool(byte* request, int length)
+    {
+        if (request is null || length <= 0)
+        {
+            return ToolFailed(new ArgumentException("Managed editor tool handle received an invalid event."));
+        }
+
+        var eventJson = new ReadOnlySpan<byte>(request, length).ToArray();
+        return InvokeStartupTool(null, 0, (tools, _) =>
+        {
+            tools.Handle(eventJson);
+            return 0;
+        });
+    }
+
+    /// <summary>
     /// Offer the key <paramref name="namePtr"/> names to the active tool. Returns the <see cref="ToolResponse"/>.
     /// </summary>
     [UnmanagedCallersOnly(EntryPoint = nameof(KeyStartupTool))]

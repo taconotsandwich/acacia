@@ -1,7 +1,9 @@
 //! Calls into the C# editor tools of the running startup session: which one
 //! is active, and its pointer, key and draw callbacks.
 
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolResponse, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{
+    ToolDrawOutput, ToolHandleEvent, ToolModifiers, ToolPointerEvent, ToolResponse, ToolView,
+};
 
 use super::{EditorBinding, ManagedEditorInvokeError};
 
@@ -76,8 +78,23 @@ pub fn tool_key(key: &str, pressed: bool, modifiers: ToolModifiers) -> Result<To
     ToolResponse::from_code(code).ok_or_else(|| editor.failed(code))
 }
 
-/// Run the active tool's draw callback for `view` and return the shapes it
-/// drew.
-pub fn draw_tool(view: &ToolView) -> Result<Vec<ToolShape>, ManagedEditorInvokeError> {
+/// Deliver a declarative handle event to the active tool.
+pub fn tool_handle(event: &ToolHandleEvent) -> Result<(), ManagedEditorInvokeError> {
+    let editor = EditorBinding::bind()?;
+    let bytes = serde_json::to_vec(event).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let length = i32::try_from(bytes.len()).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    // SAFETY: `EditorPluginBootstrap.HandleStartupTool` takes a UTF-8 JSON buffer
+    // of length `length` and returns 0 on success or a negative error code.
+    let send: unsafe extern "C" fn(*const u8, i32) -> i32 = unsafe { editor.fn_ptr("HandleStartupTool") }?;
+    // SAFETY: `bytes` is live for `length` bytes.
+    match unsafe { send(bytes.as_ptr(), length) } {
+        0 => Ok(()),
+        code => Err(editor.failed(code)),
+    }
+}
+
+/// Run the active tool's draw callback for `view` and return the shapes and
+/// declarative handles it emitted.
+pub fn draw_tool(view: &ToolView) -> Result<ToolDrawOutput, ManagedEditorInvokeError> {
     EditorBinding::bind()?.exchange_json("DrawStartupTool", "managed tool drawing", view)
 }

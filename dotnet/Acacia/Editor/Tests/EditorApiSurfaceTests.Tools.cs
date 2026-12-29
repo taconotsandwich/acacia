@@ -64,14 +64,14 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Throws<ArgumentException>(() => draw.Mesh(default, Matrix4x4.Identity, Color.Red));
 
         Assert.Equal(
-            "["
+            """{"shapes":["""
                 + """{"kind":"triangle","a":[0,0,0],"b":[1,0,0],"c":[0,1,0],"color":[1,0,0,1],"overlay":false},"""
                 + """{"kind":"wireBox","center":[0,0,0],"size":[1,1,1],"color":[1,0,0,1],"overlay":true},"""
                 + """{"kind":"mesh","mesh":"00000000-0000-0000-0000-00000000000"""
                 + """7","world":[1,0,0,0,0,1,0,0,0,0,1,0,1,2,3,1],"tint":[1,0,0,1]},"""
                 + """{"kind":"screenSquare","at":[0,0,0],"pixels":8,"color":[1,0,0,1]},"""
                 + """{"kind":"screenDisc","at":[0,0,0],"pixels":6,"color":[1,0,0,1]}"""
-                + "]",
+                + """],"handles":[]}""",
             Encoding.UTF8.GetString(draw.ToBytes())
         );
     }
@@ -160,13 +160,17 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal(ToolResponse.Ignored, tools.Key("1", true, ToolModifiers.None));
         Assert.Equal(ToolResponse.Ignored, tools.Key("9999", true, ToolModifiers.None));
         Assert.Equal(
-            """[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}]""",
+            """{"shapes":[{"kind":"line","from":[0,0,0],"to":[1,2,3],"color":[1,0,0,1],"overlay":true}],"""
+                + "\"handles\":[]}",
             Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One))
         );
 
         Assert.False(tools.Activate("b"));
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));
-        Assert.Equal("[]", Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One)));
+        Assert.Equal(
+            """{"shapes":[],"handles":[]}""",
+            Encoding.UTF8.GetString(tools.Draw(Matrix4x4.Identity, Vector2.One))
+        );
         Assert.Throws<InvalidOperationException>(() => tools.Activate("broken"));
         Assert.Throws<InvalidOperationException>(() => tools.Activate("throws"));
         Assert.Equal(ToolResponse.Ignored, tools.Pointer(down));

@@ -3,6 +3,7 @@ mod anchor;
 mod box_select;
 mod extension;
 mod games;
+mod handles;
 mod light_handles;
 mod play;
 mod tools;

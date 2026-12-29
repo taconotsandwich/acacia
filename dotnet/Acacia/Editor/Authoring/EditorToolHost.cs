@@ -1,7 +1,9 @@
 using System.Numerics;
+using System.Text.Json;
 using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
+using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Authoring;
 
@@ -100,6 +102,95 @@ internal sealed class EditorToolHost
     public bool IsAvailable(string id) => _tools.TryGetValue(id, out var tool) && tool.IsAvailable();
 
     public ToolResponse Pointer(in ToolPointerEvent e) => _active?.Pointer(e) ?? ToolResponse.Ignored;
+
+    /// <summary>Deliver a declarative handle event serialized by the native editor to the active tool.</summary>
+    public void Handle(byte[] eventJson)
+    {
+        if (_active is null)
+        {
+            return;
+        }
+
+        var e = DecodeHandleEvent(eventJson);
+        _active.Handle(e);
+    }
+
+    internal static ToolHandleEvent DecodeHandleEvent(byte[] eventJson)
+    {
+        using var document = JsonDocument.Parse(eventJson);
+        var root = document.RootElement;
+        var id = root.GetProperty("id").GetUInt64();
+        var phase = ParsePhase(root.GetProperty("phase").GetString());
+        var value = ParseValue(root.GetProperty("value"));
+        var modifiers = root.TryGetProperty("modifiers", out var mods) ? ParseModifiers(mods) : ToolModifiers.None;
+        return new ToolHandleEvent(id, phase, value, modifiers);
+    }
+
+    private static ToolHandlePhase ParsePhase(string? phase) =>
+        phase switch
+        {
+            "started" => ToolHandlePhase.Started,
+            "changed" => ToolHandlePhase.Changed,
+            "ended" => ToolHandlePhase.Ended,
+            "clicked" => ToolHandlePhase.Clicked,
+            "cancelled" => ToolHandlePhase.Cancelled,
+            _ => throw new ArgumentException($"Unknown tool handle phase '{phase}'."),
+        };
+
+    private static ToolHandleValue ParseValue(JsonElement element)
+    {
+        var kind = element.GetProperty("kind").GetString();
+        return kind switch
+        {
+            "position2D" => new ToolHandleValue.Position2D(ReadVector2(element.GetProperty("value"))),
+            "position3D" => new ToolHandleValue.Position3D(ReadVector3(element.GetProperty("value"))),
+            "rotation" => new ToolHandleValue.Rotation(ReadQuaternion(element.GetProperty("value"))),
+            "scale" => new ToolHandleValue.Scale(ReadVector3(element.GetProperty("value"))),
+            "scalar" => new ToolHandleValue.Scalar(element.GetProperty("value").GetSingle()),
+            "bounds2D" => new ToolHandleValue.Bounds2D(
+                Rect.FromMinMax(ReadVector2(element.GetProperty("min")), ReadVector2(element.GetProperty("max")))
+            ),
+            "bounds3D" => new ToolHandleValue.Bounds3D(
+                new Aabb3D(ReadVector3(element.GetProperty("min")), ReadVector3(element.GetProperty("max")))
+            ),
+            "button" => new ToolHandleValue.Button(),
+            _ => throw new ArgumentException($"Unknown tool handle value kind '{kind}'."),
+        };
+    }
+
+    private static ToolModifiers ParseModifiers(JsonElement element)
+    {
+        var modifiers = ToolModifiers.None;
+        if (element.TryGetProperty("shift", out var shift) && shift.GetBoolean())
+        {
+            modifiers |= ToolModifiers.Shift;
+        }
+
+        if (element.TryGetProperty("control", out var control) && control.GetBoolean())
+        {
+            modifiers |= ToolModifiers.Control;
+        }
+
+        if (element.TryGetProperty("alt", out var alt) && alt.GetBoolean())
+        {
+            modifiers |= ToolModifiers.Alt;
+        }
+
+        if (element.TryGetProperty("meta", out var meta) && meta.GetBoolean())
+        {
+            modifiers |= ToolModifiers.Meta;
+        }
+
+        return modifiers;
+    }
+
+    private static Vector2 ReadVector2(JsonElement array) => new(array[0].GetSingle(), array[1].GetSingle());
+
+    private static Vector3 ReadVector3(JsonElement array) =>
+        new(array[0].GetSingle(), array[1].GetSingle(), array[2].GetSingle());
+
+    private static Quaternion ReadQuaternion(JsonElement array) =>
+        new(array[0].GetSingle(), array[1].GetSingle(), array[2].GetSingle(), array[3].GetSingle());
 
     /// <summary>
     /// Offer the key named <paramref name="name"/>, an <see cref="Acacia.Engine.Input.Key"/> name, to the active tool.

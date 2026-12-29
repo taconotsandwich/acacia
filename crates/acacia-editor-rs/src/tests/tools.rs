@@ -23,7 +23,10 @@ fn inactive_tools_ignore_input_and_draw_nothing() {
             .unwrap(),
         "ignored"
     );
-    assert_eq!(session.call("drawTool", &json!(null)).unwrap(), json!([]));
+    assert_eq!(
+        session.call("drawTool", &json!(null)).unwrap(),
+        json!({"shapes": [], "handles": []})
+    );
 }
 
 use crate::{
@@ -165,15 +168,21 @@ fn tool_instances_run_lifecycle_pointer_key_draw_and_availability() {
     ));
     assert_eq!(
         session.call("drawTool", &view()).unwrap(),
-        json!([{
-            "kind": "line", "from": [1.0, 0.0, 0.0], "to": [2.0, 3.0, 4.0],
-            "color": [0.25, 0.5, 1.0, 1.0], "overlay": true
-        }])
+        json!({
+            "shapes": [{
+                "kind": "line", "from": [1.0, 0.0, 0.0], "to": [2.0, 3.0, 4.0],
+                "color": [0.25, 0.5, 1.0, 1.0], "overlay": true
+            }],
+            "handles": []
+        })
     );
     available.set(false);
     assert_eq!(session.call("toolAvailable", &json!("fixture.paint")).unwrap(), false);
     assert_eq!(session.call("activateTool", &json!("fixture.paint")).unwrap(), false);
-    assert_eq!(session.call("drawTool", &json!(null)).unwrap(), json!([]));
+    assert_eq!(
+        session.call("drawTool", &json!(null)).unwrap(),
+        json!({"shapes": [], "handles": []})
+    );
     assert!(session.shutdown().is_empty());
     assert!(session.shutdown().is_empty());
     assert_eq!(
@@ -237,13 +246,16 @@ fn tool_drawing_writes_each_shape_and_measures_pixels() {
     world[12] = 1.0;
     assert_eq!(
         draw.finish(),
-        json!([
-            {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "overlay": false},
-            {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "overlay": true},
-            {"kind": "mesh", "mesh": "00000000-0000-0000-0000-000000000007", "world": world, "tint": red},
-            {"kind": "screenSquare", "at": [0.0, 0.0, 0.0], "pixels": 8.0, "color": red},
-            {"kind": "screenDisc", "at": [0.0, 0.0, 0.0], "pixels": 6.0, "color": red},
-        ])
+        json!({
+            "shapes": [
+                {"kind": "triangle", "a": [0.0, 0.0, 0.0], "b": [1.0, 0.0, 0.0], "c": [0.0, 1.0, 0.0], "color": red, "overlay": false},
+                {"kind": "wireBox", "center": [0.0, 0.0, 0.0], "size": [2.0, 2.0, 2.0], "color": red, "overlay": true},
+                {"kind": "mesh", "mesh": "00000000-0000-0000-0000-000000000007", "world": world, "tint": red},
+                {"kind": "screenSquare", "at": [0.0, 0.0, 0.0], "pixels": 8.0, "color": red},
+                {"kind": "screenDisc", "at": [0.0, 0.0, 0.0], "pixels": 6.0, "color": red},
+            ],
+            "handles": []
+        })
     );
 }
 

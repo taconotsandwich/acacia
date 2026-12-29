@@ -12,8 +12,11 @@ use glam::Vec3;
 
 use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use crate::world_view::light_handles::LightEdit;
-use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
-use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
+use crate::world_view::{
+    FrameOverride, OrientationHit, ToolHandleOverlayVisual, ViewAxis, WorldView, WorldViewConfiguration,
+};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::GizmoCameraView;
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
@@ -118,6 +121,10 @@ pub struct TestWorldView {
     pub(crate) drop_position: [f32; 3],
     /// Last pixel `(x, y)` passed to `drop_position_at`, shared with tests.
     pub(crate) last_drop_point: Rc<Cell<Option<[f32; 2]>>>,
+    /// Last declarative tool handles and visual state set on the test view.
+    pub(crate) tool_handles: Vec<ToolHandle>,
+    pub(crate) tool_handle_visual: ToolHandleOverlayVisual,
+    pub(crate) camera_view: Option<GizmoCameraView>,
 }
 
 impl TestWorldView {
@@ -158,6 +165,9 @@ impl TestWorldView {
             render_pipeline_diagnostics: Rc::default(),
             drop_position: [0.0; 3],
             last_drop_point: Rc::default(),
+            tool_handles: Vec::new(),
+            tool_handle_visual: ToolHandleOverlayVisual::default(),
+            camera_view: None,
         }
     }
 
@@ -519,6 +529,35 @@ impl WorldView for TestWorldView {
     }
 
     fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
+
+    fn set_tool_handles(&mut self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual) {
+        self.tool_handles = handles;
+        self.tool_handle_visual = visual;
+    }
+
+    fn tool_camera_view(&self) -> GizmoCameraView {
+        if let Some(camera) = self.camera_view {
+            return camera;
+        }
+        let size = glam::Vec2::new(self.width as f32, self.height as f32);
+        let cam = match self.mode {
+            ViewportViewMode::D2 => GizmoCameraView::orthographic_2d(glam::Vec2::ZERO, 10.0, size),
+            ViewportViewMode::D3 => GizmoCameraView::perspective(
+                Vec3::new(0.0, 0.0, 10.0),
+                Vec3::ZERO,
+                Vec3::Y,
+                core::f32::consts::FRAC_PI_3,
+                size,
+                0.1,
+                200.0,
+            ),
+        };
+        cam.with_scale_factor(self.scale as f32)
+    }
+
+    fn pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
+        (enabled && self.mode == ViewportViewMode::D2).then_some(0.01)
+    }
 
     fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
 

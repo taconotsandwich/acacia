@@ -217,6 +217,7 @@ impl ViewportRenderer {
                 // tick, so transform propagation leaves overlay transforms intact.
                 if self.frame_override.is_none() {
                     self.update_gizmo();
+                    self.queue_tool_handles();
                 }
                 self.publish_selection_outline(true);
                 self.queue_tool_shapes();

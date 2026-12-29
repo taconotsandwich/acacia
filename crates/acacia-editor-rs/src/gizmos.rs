@@ -1,13 +1,12 @@
 use std::cell::{Cell, RefCell};
 
-use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoMarkerShape, GizmoShape};
 use acacia_script_host::{
     editor::{EDITOR_GIZMO_CALLBACKS, EditorDeclarationKind, GizmoInput, GizmoType},
     export::{self, AuthoredFieldError, AuthoredScriptFields, Table, encode_table},
 };
 use serde_json::Value;
 
-pub use acacia_editor_protocol::viewport::GizmoMarkerShape;
 pub use acacia_script_host::editor::GizmoTarget;
 
 /// Why an [`EditorGizmos`] draw call was rejected.
@@ -318,9 +317,8 @@ fn non_zero<const N: usize>(values: [f32; N], field: &'static str) -> Result<(),
     }
 }
 
-/// The color a shape takes when it names none: the editor theme's text
-/// color, the same a dragged handle takes.
-pub(crate) const DEFAULT_COLOR: [f32; 4] = crate::handles::ACTIVE_COLOR;
+/// The color a shape takes when it names none: the editor theme's text color (`#ececf2`).
+pub(crate) const DEFAULT_COLOR: [f32; 4] = [0xec as f32 / 255.0, 0xec as f32 / 255.0, 0xf2 as f32 / 255.0, 1.0];
 
 fn color_or_default(color: Option<[f32; 4]>) -> Result<[f32; 4], GizmoDrawError> {
     let color = color.unwrap_or(DEFAULT_COLOR);

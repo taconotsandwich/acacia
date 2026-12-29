@@ -35,7 +35,7 @@ use acacia_editor_host::{
     viewport_input::{WorldPointer, WorldPointerPhase},
     world_view::geometry::tool_shape_wireframe,
 };
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolShape};
+use acacia_editor_protocol::viewport::{ToolDrawOutput, ToolModifiers, ToolShape};
 use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
 use serde_json::{Value, json};
 
@@ -127,11 +127,12 @@ impl LinkedEditors for AimedEditors {
         }
         let result = self.linked.call(operation, arguments)?;
         if operation == "drawTool" {
-            let shapes: Vec<ToolShape> = serde_json::from_value(result.clone()).map_err(|error| {
+            let output: ToolDrawOutput = serde_json::from_value(result.clone()).map_err(|error| {
                 acacia_editor_rs::LinkedEditorError::EditorSession(
                     acacia_editor_rs::EditorSessionError::DecodeArguments(error),
                 )
             })?;
+            let shapes = output.shapes;
             let mut lines = Vec::new();
             for shape in &shapes {
                 let color = match *shape {

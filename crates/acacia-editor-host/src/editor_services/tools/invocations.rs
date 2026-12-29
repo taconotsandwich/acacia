@@ -1,4 +1,6 @@
-use acacia_editor_protocol::viewport::{ToolModifiers, ToolPointerEvent, ToolResponse, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{
+    ToolDrawOutput, ToolHandleEvent, ToolModifiers, ToolPointerEvent, ToolResponse, ToolView,
+};
 use serde_json::{Value, json};
 
 use super::{EditorServices, ExtensionProvider, managed_editor};
@@ -87,7 +89,19 @@ impl EditorServices {
         }
     }
 
-    pub(super) fn invoke_tool_draw(&self, id: &str, view: &ToolView) -> Result<Vec<ToolShape>, String> {
+    pub(super) fn invoke_tool_handle(&self, id: &str, event: &ToolHandleEvent) -> Result<(), ExtensionServiceError> {
+        let provider = self.extension_invocations.borrow().tool(id)?;
+        match provider {
+            ExtensionProvider::CoreClr => Ok(managed_editor::tool_handle(event)?),
+            provider => {
+                let payload = serde_json::to_value(event)?;
+                let _ = self.call_rust_editor_typed(provider, "toolHandle", payload)?;
+                Ok(())
+            }
+        }
+    }
+
+    pub(super) fn invoke_tool_draw(&self, id: &str, view: &ToolView) -> Result<ToolDrawOutput, String> {
         let provider = self
             .extension_invocations
             .borrow()

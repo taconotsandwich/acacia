@@ -11,8 +11,6 @@ mod curve;
 #[cfg(feature = "plugin")]
 mod gui;
 #[cfg(feature = "plugin")]
-mod handles;
-#[cfg(feature = "plugin")]
 mod inspectors;
 #[cfg(feature = "plugin")]
 mod panels;
@@ -67,9 +65,7 @@ pub use build::{
     BuildReport, BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
-pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoMarkerShape, GizmoTarget};
-#[cfg(feature = "plugin")]
-pub use handles::{EditorHandles, HandleChange, HandleInteraction};
+pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};
 #[cfg(feature = "plugin")]
 mod assets;
 #[cfg(feature = "plugin")]
@@ -105,7 +101,8 @@ pub use serde_json::{Value, json};
 #[cfg(feature = "plugin")]
 pub use tool::{DeclaredEditorTool, EditorTools};
 pub use tool::{
-    EditorTool, ToolDrawContext, ToolDrawError, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
+    EditorTool, GizmoMarkerShape, ToolDrawContext, ToolDrawError, ToolDrawOutput, ToolHandle, ToolHandleEvent,
+    ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolKeyEvent, ToolModifiers, ToolPointerButton, ToolPointerEvent,
     ToolPointerPhase, ToolResponse,
 };
 pub use viewport::SnapSettings;

@@ -548,3 +548,181 @@ fn extension_gizmos_skip_queueing_during_frame_override() {
         "extension gizmos must not queue during a frame override"
     );
 }
+
+#[cfg(test)]
+fn collect_gizmo_batch_2d(renderer: &mut ViewportRenderer) -> acacia_gizmos::GizmoPrimitiveBatch {
+    let mut batch = acacia_gizmos::GizmoPrimitiveBatch::default();
+    let config = acacia_gizmos::GizmoConfigStore::default();
+    if let Some(gizmos) = renderer.app.world.get_resource::<acacia_gizmos::Gizmos2D>() {
+        acacia_gizmos::engine::collect_gizmos_2d(&gizmos, &config, &mut batch);
+    }
+    batch
+}
+
+#[test]
+fn tool_handles_queue_onto_matching_2d_or_3d_gizmos_with_theme_palette() {
+    use acacia_editor_host::viewport_contract::ViewportViewMode;
+    use acacia_editor_host::world_view::ToolHandleOverlayVisual;
+    use acacia_editor_protocol::viewport::{GizmoMarkerShape as ProtocolMarkerShape, ToolHandle};
+
+    let handles = vec![
+        ToolHandle::free_move_2d(1, [0.0, 0.0])
+            .with_size_px(10.0)
+            .with_shape(ProtocolMarkerShape::Square),
+        ToolHandle::radius_2d(2, [1.0, 0.0], 0.5),
+        ToolHandle::free_move_3d(3, [0.0, 0.0, 0.0])
+            .with_size_px(10.0)
+            .with_shape(ProtocolMarkerShape::Diamond),
+        ToolHandle::axis_slider(4, [0.0, 0.0, 0.0], [1.0, 0.0, 0.0]),
+    ];
+
+    // 3D view queues only 3D handles onto Gizmos3D and ignores 2D handles.
+    let mut renderer_3d = ViewportRenderer::new_without_gpu(64, 64);
+    renderer_3d.app.add_plugin(acacia_gizmos::GizmosPlugin);
+    renderer_3d.set_view_mode(ViewportViewMode::D3);
+    renderer_3d.set_tool_handles(handles.clone(), ToolHandleOverlayVisual::default());
+    renderer_3d.queue_tool_handles();
+    let base_batch3 = collect_gizmo_batch(&mut renderer_3d);
+    let base_batch3_2d = collect_gizmo_batch_2d(&mut renderer_3d);
+    assert!(base_batch3_2d.markers.is_empty() && base_batch3_2d.segments.is_empty());
+    assert!(!base_batch3.markers.is_empty(), "expected 3D FreeMove3D marker");
+    assert!(!base_batch3.segments.is_empty(), "expected 3D AxisSlider segments");
+    let palette = super::super::gizmo::transform_gizmo_palette(&renderer_3d.palette());
+    assert_eq!(base_batch3.markers[0].color, palette.rect_border.to_linear().to_array());
+
+    // Hovering handle 3 brightens its theme color toward white.
+    renderer_3d
+        .app
+        .world
+        .get_resource_mut::<acacia_gizmos::Gizmos3D>()
+        .unwrap()
+        .clear();
+    renderer_3d.set_tool_handles(
+        handles.clone(),
+        ToolHandleOverlayVisual {
+            hovered: Some(3),
+            ..ToolHandleOverlayVisual::default()
+        },
+    );
+    renderer_3d.queue_tool_handles();
+    let hovered_batch3 = collect_gizmo_batch(&mut renderer_3d);
+    assert_ne!(
+        hovered_batch3.markers[0].color, base_batch3.markers[0].color,
+        "hovered handle must brighten its editor theme color"
+    );
+
+    // 2D view queues only 2D handles onto Gizmos2D and ignores 3D handles.
+    let mut renderer_2d = ViewportRenderer::new_without_gpu(64, 64);
+    renderer_2d.app.add_plugin(acacia_gizmos::GizmosPlugin);
+    renderer_2d.set_view_mode(ViewportViewMode::D2);
+    renderer_2d.set_tool_handles(
+        handles,
+        ToolHandleOverlayVisual {
+            active: Some(1),
+            hovered: Some(1),
+            ..ToolHandleOverlayVisual::default()
+        },
+    );
+    renderer_2d.queue_tool_handles();
+    let batch2 = collect_gizmo_batch_2d(&mut renderer_2d);
+    let batch2_3d = collect_gizmo_batch(&mut renderer_2d);
+    assert!(batch2_3d.markers.is_empty() && batch2_3d.segments.is_empty());
+    assert!(!batch2.markers.is_empty(), "expected 2D FreeMove2D/Radius2D markers");
+    assert!(!batch2.segments.is_empty(), "expected 2D Radius2D segments");
+    assert_eq!(
+        batch2.markers[0].color,
+        palette.active.to_linear().to_array(),
+        "active handle must use editor theme active color"
+    );
+}
+
+#[test]
+fn pixel_snap_2d_step_follows_enabled_argument_even_when_cached_flag_is_true() {
+    use acacia_editor_host::viewport_contract::ViewportViewMode;
+    use acacia_editor_host::world_view::WorldView;
+    use acacia_editor_host::world_view::view2d::WorldView2d;
+
+    struct SnapView2d {
+        camera: Entity,
+    }
+
+    impl WorldView2d for SnapView2d {
+        fn camera(&self) -> Entity {
+            self.camera
+        }
+        fn active(&self, _world: &acacia_ecs::World) -> bool {
+            true
+        }
+        fn configure(&mut self, _world: &mut acacia_ecs::World, _size: [u32; 2]) {}
+        fn disable(&mut self, _world: &mut acacia_ecs::World) {}
+        fn bounds(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Option<acacia_core::Rect> {
+            Some(acacia_core::Rect::from_min_max(Vec2::splat(-4.0), Vec2::splat(4.0)))
+        }
+        fn pan(&mut self, _world: &acacia_ecs::World, _dx: f32, _dy: f32, _size: [u32; 2]) {}
+        fn zoom(&mut self, _world: &acacia_ecs::World, _factor: f32, _size: [u32; 2]) {}
+        fn fly(&mut self, _world: &acacia_ecs::World, _direction: Vec3, _dt: f32, _size: [u32; 2]) {}
+        fn frame(&mut self, _world: &acacia_ecs::World, _size: [u32; 2], _center: Vec2, _height: Option<f32>) {}
+        fn screen_to_world(&self, _world: &acacia_ecs::World, _size: [u32; 2], _point: Vec2) -> Option<Vec2> {
+            None
+        }
+        fn render_alone(&self, _world: &mut acacia_ecs::World, _alone: bool) {}
+        fn runtime_background(&self, _world: &acacia_ecs::World) -> Option<[f32; 4]> {
+            None
+        }
+        fn tone_mapped(&self, _world: &acacia_ecs::World) -> bool {
+            false
+        }
+        fn runtime_camera_status(&self, _world: &acacia_ecs::World, _output: &str) -> Option<String> {
+            None
+        }
+        fn runtime_camera_count(&self, _world: &acacia_ecs::World) -> usize {
+            0
+        }
+        fn runtime_camera_bounds(
+            &self,
+            _world: &acacia_ecs::World,
+            _size: [u32; 2],
+        ) -> Option<(Entity, acacia_core::Rect)> {
+            None
+        }
+        fn camera_bounds(
+            &self,
+            _world: &acacia_ecs::World,
+            _entity: Entity,
+            _size: [u32; 2],
+        ) -> Option<acacia_core::Rect> {
+            None
+        }
+        fn camera_guides(&self, _world: &acacia_ecs::World, _size: [u32; 2]) -> Vec<(Entity, acacia_core::Rect)> {
+            Vec::new()
+        }
+        fn select_composition(&self, _world: &mut acacia_ecs::World, _enabled: bool) -> bool {
+            false
+        }
+        fn has_surface(&self, _world: &acacia_ecs::World) -> bool {
+            false
+        }
+        fn pixels_per_unit(&self, _world: &acacia_ecs::World) -> Option<f32> {
+            Some(50.0)
+        }
+        fn position(&self) -> Vec2 {
+            Vec2::ZERO
+        }
+        fn world_height(&self) -> Option<f32> {
+            Some(8.0)
+        }
+    }
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    let cam = renderer.app.world.spawn();
+    renderer.view_2d = Some(Box::new(SnapView2d { camera: cam }));
+    renderer.set_view_mode(ViewportViewMode::D2);
+    renderer.set_pixel_snap_2d(true);
+
+    assert_eq!(
+        WorldView::pixel_snap_2d_step(&renderer, false),
+        None,
+        "disabling pixel_snap_2d in session must not stay stuck on cached flag"
+    );
+    assert_eq!(WorldView::pixel_snap_2d_step(&renderer, true), Some(1.0 / 50.0));
+}

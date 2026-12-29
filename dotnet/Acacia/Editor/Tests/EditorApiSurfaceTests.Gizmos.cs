@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
@@ -344,43 +345,70 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
-    public void EditorHandles_PositionRadiusAndButtonInteractCleanly()
+    public void ToolHandle_FactoriesValidateAndSerializeDeclarativeHandlesAndDecodeEvents()
     {
-        var view = Matrix4x4.CreateLookAt(new Vector3(0, 0, 6), Vector3.Zero, Vector3.UnitY);
-        var proj = Matrix4x4.CreatePerspectiveFieldOfView(MathF.PI / 3f, 800f / 600f, 0.1f, 100f);
-        var vp = view * proj;
-        var vs = new Vector2(800, 600);
-        Matrix4x4.Invert(vp, out var inv);
+        var draw = new ToolDrawContext(Matrix4x4.Identity, new Vector2(800, 600));
+        draw.Handle(ToolHandle.Position(1, new Vector3(1, 2, 3), Quaternion.Identity, label: "Move"));
+        draw.Handle(ToolHandle.Rotation(2, Vector3.Zero, Quaternion.Identity));
+        draw.Handle(ToolHandle.Scale(3, Vector3.Zero, Quaternion.Identity, Vector3.One));
+        draw.Handle(ToolHandle.AxisSlider(4, Vector3.Zero, Vector3.UnitX, Color.Red, snap: false));
+        draw.Handle(ToolHandle.FreeMove2D(5, new Vector2(1, 2), sizePx: 8f, shape: GizmoMarkerShape.Square));
+        draw.Handle(ToolHandle.FreeMove3D(6, new Vector3(1, 2, 3), sizePx: 10f, shape: GizmoMarkerShape.Diamond));
+        draw.Handle(ToolHandle.Radius2D(7, Vector2.Zero, 2.5f));
+        draw.Handle(ToolHandle.Radius3D(8, Vector3.Zero, 3f, Vector3.UnitY));
+        draw.Handle(ToolHandle.RotationDisc(9, Vector3.Zero, Vector3.UnitY, Quaternion.Identity));
+        draw.Handle(ToolHandle.Bounds2D(10, Rect.FromMinMax(new Vector2(-1, -2), new Vector2(1, 2))));
+        draw.Handle(ToolHandle.Bounds3D(11, new Aabb3D(new Vector3(-1), new Vector3(1))));
+        draw.Handle(ToolHandle.Button2D(12, new Vector2(0.5f, 0.5f), 12f, GizmoMarkerShape.Dot));
+        draw.Handle(ToolHandle.Button3D(13, new Vector3(0.5f, 0.5f, 0.5f), 14f, GizmoMarkerShape.Ring));
 
-        ToolPointerEvent EventAt(ToolPointerPhase phase, Vector3 world)
-        {
-            var clip = Vector4.Transform(new Vector4(world, 1f), vp);
-            var ndc = new Vector3(clip.X, clip.Y, clip.Z) / clip.W;
-            var px = new Vector2((ndc.X + 1f) * 0.5f * vs.X, (1f - ndc.Y) * 0.5f * vs.Y);
-            var near4 = Vector4.Transform(new Vector4(ndc.X, ndc.Y, 0f, 1f), inv);
-            var far4 = Vector4.Transform(new Vector4(ndc.X, ndc.Y, 1f, 1f), inv);
-            var near = new Vector3(near4.X, near4.Y, near4.Z) / near4.W;
-            var far = new Vector3(far4.X, far4.Y, far4.Z) / far4.W;
-            var ray = new Ray(near, Vector3.Normalize(far - near));
-            return new ToolPointerEvent(phase, ToolPointerButton.Primary, ToolModifiers.None, px, ray, vp, vs);
-        }
+        // Duplicate id in one draw throws naming the id.
+        var duplicate = Assert.Throws<ArgumentException>(() => draw.Handle(ToolHandle.Button2D(5, Vector2.Zero)));
+        Assert.Contains("5", duplicate.Message);
 
-        var handles = new EditorHandles();
-        var pos = Vector3.Zero;
-        var draw = new Acacia.Editor.Authoring.ToolDrawContext(vp, vs);
-        var down = EventAt(ToolPointerPhase.Down, new Vector3(0.3f, 0, 0));
-        var start = handles.PositionHandle(1, ref pos, Quaternion.Identity, down, draw);
-        Assert.Equal(HandleChange.Started, start.Change);
-        Assert.True(start.Active);
+        // Non-finite, zero, negative, and inverted bounds are rejected.
+        Assert.Throws<ArgumentException>(() => ToolHandle.FreeMove2D(99, new Vector2(float.NaN, 0f)));
+        Assert.Throws<ArgumentException>(() => ToolHandle.AxisSlider(99, Vector3.Zero, Vector3.Zero));
+        Assert.Throws<ArgumentException>(() => ToolHandle.Rotation(99, Vector3.Zero, default));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ToolHandle.Radius2D(99, Vector2.Zero, -1f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => ToolHandle.Button3D(99, Vector3.Zero, -2f));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            ToolHandle.FreeMove2D(99, Vector2.Zero, shape: (GizmoMarkerShape)99)
+        );
+        Assert.Throws<ArgumentException>(() =>
+            ToolHandle.Bounds3D(99, new Aabb3D(new Vector3(2, 0, 0), new Vector3(1, 1, 1)))
+        );
 
-        var dragEvent = EventAt(ToolPointerPhase.Drag, new Vector3(1.5f, 0.4f, 0));
-        var drag = handles.PositionHandle(1, ref pos, Quaternion.Identity, dragEvent);
-        Assert.True(drag.IsChanged);
-        Assert.True(MathF.Abs(pos.X - 1.2f) < 0.05f);
-        Assert.True(MathF.Abs(pos.Y) < 1e-4f);
-        Assert.NotEmpty(draw.ToBytes());
+        using var document = JsonDocument.Parse(draw.ToBytes());
+        var handles = document.RootElement.GetProperty("handles").EnumerateArray().ToArray();
+        Assert.Equal(13, handles.Length);
+        Assert.Equal("Move", handles[0].GetProperty("label").GetString());
+        Assert.True(handles[0].GetProperty("snap").GetBoolean());
+        Assert.False(handles[3].GetProperty("snap").GetBoolean());
+        Assert.Equal("position", handles[0].GetProperty("spec").GetProperty("kind").GetString());
+        Assert.Equal("freeMove2D", handles[4].GetProperty("spec").GetProperty("kind").GetString());
+        Assert.Equal("button3D", handles[12].GetProperty("spec").GetProperty("kind").GetString());
 
-        Assert.True(handles.Button(2, Vector3.Zero, 14f, EventAt(ToolPointerPhase.Down, Vector3.Zero)));
+        // Event decoding covers every phase (including Cancelled) and value kind.
+        var cancelledJson = Encoding.UTF8.GetBytes(
+            """{"id":5,"phase":"cancelled","value":{"kind":"position2D","value":[1.5,-2.0]},"""
+                + """ "modifiers":{"shift":true}}"""
+        );
+        var decoded = EditorToolHost.DecodeHandleEvent(cancelledJson);
+        Assert.Equal(5UL, decoded.Id);
+        Assert.Equal(ToolHandlePhase.Cancelled, decoded.Phase);
+        Assert.Equal(new ToolHandleValue.Position2D(new Vector2(1.5f, -2.0f)), decoded.Value);
+        Assert.Equal(ToolModifiers.Shift, decoded.Modifiers);
+
+        var boundsJson = Encoding.UTF8.GetBytes(
+            """{"id":10,"phase":"changed","value":{"kind":"bounds2D","min":[-1,-2],"max":[3,4]},"""
+                + """ "modifiers":{}}"""
+        );
+        var boundsEvent = EditorToolHost.DecodeHandleEvent(boundsJson);
+        Assert.Equal(
+            new ToolHandleValue.Bounds2D(Rect.FromMinMax(new Vector2(-1, -2), new Vector2(3, 4))),
+            boundsEvent.Value
+        );
     }
 
     private static object Target(string node, bool selected, float[] position, object fields) =>

@@ -70,6 +70,12 @@ impl ViewportRenderer {
         &self.tool_shapes
     }
 
+    /// The declarative handles the active editor tool last handed the view to draw.
+    #[doc(hidden)]
+    pub fn tool_handles(&self) -> &[acacia_editor_protocol::viewport::ToolHandle] {
+        &self.tool_handles
+    }
+
     pub fn probe(&mut self) -> WorldViewProbe {
         self.probe.get_or_insert_with(WorldViewProbe::default).clone()
     }

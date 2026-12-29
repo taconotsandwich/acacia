@@ -142,6 +142,8 @@ impl ViewportRenderer {
             painted_overlay: Default::default(),
             extension_gizmos: Vec::new(),
             tool_shapes: Vec::new(),
+            tool_handles: Vec::new(),
+            tool_handle_visual: Default::default(),
             tool_meshes: HashMap::new(),
             presentation: None,
             published: PublishedFrames::default(),

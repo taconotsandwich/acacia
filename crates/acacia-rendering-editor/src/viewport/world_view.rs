@@ -15,9 +15,11 @@ use super::ViewportRenderer;
 use acacia_editor_host::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use acacia_editor_host::world_view::extensions::{WorldViewPointer, WorldViewPointerOutcome};
 use acacia_editor_host::world_view::light_handles::LightEdit;
-use acacia_editor_host::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewError};
-use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
-use acacia_gizmos::GizmoSnapSpec;
+use acacia_editor_host::world_view::{
+    FrameOverride, OrientationHit, ToolHandleOverlayVisual, ViewAxis, WorldView, WorldViewError,
+};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::{GizmoCameraView, GizmoSnapSpec};
 
 macro_rules! drive_world_view {
     ($view:expr, $body:expr) => {{
@@ -349,6 +351,27 @@ impl WorldView for ViewportRenderer {
 
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
         drive_world_view!(self, { ViewportRenderer::set_tool_shapes(self, shapes) })
+    }
+
+    fn set_tool_handles(&mut self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual) {
+        drive_world_view!(self, { ViewportRenderer::set_tool_handles(self, handles, visual) })
+    }
+
+    fn tool_camera_view(&self) -> GizmoCameraView {
+        ViewportRenderer::gizmo_camera_view(self)
+    }
+
+    fn pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
+        if !enabled || self.editor_2d_view_rect().is_none() {
+            return None;
+        }
+        let ppu = self
+            .view_2d
+            .as_ref()
+            .and_then(|view| view.pixels_per_unit(&self.app.world))
+            .unwrap_or(100.0)
+            .max(f32::EPSILON);
+        Some(1.0 / ppu)
     }
 
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>) {

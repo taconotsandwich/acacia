@@ -15,7 +15,8 @@ use glam::Vec3;
 
 use crate::render_coordinator::VisibleRenderers;
 use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
-use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::{GizmoCameraView, TransformGizmoPart};
 use light_handles::LightEdit;
 
 pub mod canonicalize;
@@ -146,6 +147,12 @@ pub trait WorldView {
     /// by the gizmo pivot mode. An empty selection hides the gizmo.
     fn set_selection(&mut self, nodes: &[String]);
     fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>);
+    fn set_tool_handles(&mut self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual);
+    fn tool_camera_view(&self) -> GizmoCameraView;
+    fn pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
+        let _ = enabled;
+        None
+    }
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>);
     fn set_view_mode(&mut self, mode: ViewportViewMode);
     /// Stand `markers` in the world the view shows, framing their bounds
@@ -211,6 +218,19 @@ pub trait WorldView {
     /// Draw the box selection marquee over `rect`, in buffer pixels, or
     /// none.
     fn set_marquee(&mut self, rect: Option<Rect>);
+}
+
+/// Hover, active and drag-guide visual state mirrored to the viewport when drawing declarative tool handles.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct ToolHandleOverlayVisual {
+    pub hovered: Option<u64>,
+    pub active: Option<u64>,
+    pub hovered_part: TransformGizmoPart,
+    pub active_part: TransformGizmoPart,
+    pub hovered_face: Option<u8>,
+    pub active_face: Option<u8>,
+    pub drag_start_pose: Option<NodePose3D>,
+    pub drag_delta_angle: f32,
 }
 
 /// One of the six directions along the world axes a view can look down.

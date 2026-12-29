@@ -295,6 +295,7 @@ impl EditorServices {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
         self.add_native_commands(&mut loaded);
+        self.abort_active_handle_drag_without_delivery();
         self.session
             .borrow_mut()
             .close_operation_scopes(0, "the editor extension code reloaded");
@@ -556,6 +557,7 @@ impl EditorServices {
     }
 
     pub(super) fn shutdown_extensions(&self) {
+        self.abort_active_handle_drag_without_delivery();
         let metrics = crate::render_coordinator::tick::EditorSurfaceMetrics {
             world: None,
             asset_preview: None,

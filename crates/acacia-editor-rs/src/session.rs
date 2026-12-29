@@ -259,6 +259,7 @@ impl EditorPluginSession {
                     .ok_or(EditorSessionError::MissingArgument { name: "tool id" })?
             )?)),
             "toolPointer" => self.tools.pointer(arguments),
+            "toolHandle" => self.tools.handle(arguments),
             "toolKey" => self.tools.key(arguments),
             "drawTool" => self.tools.draw(arguments),
             "buildProcessors" => self.build_processors(arguments),
