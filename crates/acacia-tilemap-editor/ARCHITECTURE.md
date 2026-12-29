@@ -1,8 +1,8 @@
 # acacia-tilemap-editor
 
-Shared tilemap editor core for 2D and 3D tilemaps: the dimension-neutral
-stroke state machine, paint modes, session brush facade, palette UI page,
-and dimension-parameterized editor routes and host router.
+Shared tilemap editor core for 2D and 3D tilemaps: paint modes, the session
+brush facade, palette UI page, and dimension-parameterized editor routes and
+host router.
 
 Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
 
@@ -15,8 +15,7 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
   `Tileset.GetTiles` to registered `TilemapDimensionHandler` entries in
   `EditorRegistry`, and forwards brush routes to the managed
   `InvokeTilemapBrush` callback.
-- Provides the generic `TilemapStroke` accumulator and `TilemapTargeting`
-  trait, `TilemapPaintMode`, `TilemapBrush`, `TilemapBrushState` and
+- Provides `TilemapPaintMode`, `TilemapBrush`, `TilemapBrushState` and
   `TilemapBrushTransform` for Rust editor plugins.
 - Compiles and embeds the shared `Palette.html` / `Palette.css` document.
 - Names neither `acacia-tilemap` nor `acacia-tilemap3d` and carries no
@@ -29,7 +28,6 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
 |---|---|
 | `dimension` | `TilemapDimension` (`D2`, `D3`) wire parsing and formatting |
 | `brush` | `TilemapPaintMode`, `TilemapBrush`, `TilemapBrushState`, `TilemapBrushTransform`, `TilemapBrushError` |
-| `stroke` | `TilemapTargeting`, `TilemapStroke`, `TilemapStrokeSnapshot`, `TilemapStrokePreview` |
 | `routes` | `TilemapRoute`: five authoring routes at order 25 and the tileset route at order 75 |
 | `host` | `TilemapDimensionHandler`, session `PackageRouteHandler` and live `PackageLiveRouteHandler` |
 | `build.rs`, `editor-assets/` | Compiles `Palette.html` and `Palette.css` into embedded `package://acacia-tilemap-editor/Palette.html` |
@@ -37,13 +35,10 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
 ## Key types
 
 - `TilemapDimension`: canonical `"2d"` / `"3d"` route and registry selector.
-- `TilemapPaintMode`: `Paint`, `Erase`, `Pick`, `BoxFill`, `BoxErase` and
-  `AutoTile`.
+- `TilemapPaintMode`: `Paint`, `Erase`, `Pick`, `BoxFill` and `BoxErase`.
 - `TilemapBrush`: session brush facade in an editor callback; reads and sets
   shared state with optional typed `TilemapBrushTransform` state and
   subscribes to `TilemapBrushChanged`.
-- `TilemapStroke`: generic drag, box and committed-preview accumulator over
-  `BTreeSet` for deterministic cell order.
 - `TilemapDimensionHandler`: registry hook that `acacia-tilemap2d-editor`
   and `acacia-tilemap3d-editor` register for their dimension.
 
@@ -57,8 +52,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
    no handler is registered for the requested dimension, and
    `EditorHostErrorKind::InvalidArguments` for any unknown dimension string.
 3. One session brush serves both 2D and 3D paint tools, the palette and both
-   language facades. Tile, auto-tile set and auto-tile terrain indices must
-   be at least -1. Brush changes raise `tilemapBrushChanged`.
+   language facades. Tile ids must be at least -1. Brush changes raise
+   `tilemapBrushChanged`.
 4. `plugin` runs in the editor's script runtime; `acacia-editor-cli` and
    `acacia-editor-cdylib` link only `host` with default features off.
 
@@ -83,9 +78,9 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
 
 ## Testing
 
-- `src/tests/stroke.rs`, `src/tests/brush.rs`, `src/tests/host.rs`: generic
-  stroke collection, box bounds, secondary erase, brush facade validation,
-  transform round-trip, and dimension-parameterized host routing.
+- `src/tests/brush.rs`, `src/tests/host.rs`: brush facade validation,
+  transform round-trip, refused brush edit error/redraw behavior, and
+  dimension-parameterized host routing.
 - Steps: `breadth.acacia-tilemap-editor` (`host`),
   `coreclr.editor-tilemap-palette`, `replay.route-inventory-snapshot`.
 

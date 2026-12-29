@@ -74,21 +74,6 @@ internal static class Tilemap3DValues
             Json
         )!;
 
-    internal static string NewDataPath(string name)
-    {
-        string stem = string.Concat(
-                name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')
-            )
-            .Trim('-');
-        if (stem.Length == 0)
-            stem = "Tilemap";
-        return EditorApi.Invoke<string>(
-            RouteIds.EDITOR_SESSION_TILEMAP_RESOLVE_TILE_DATA_PATH,
-            EditorApi.Arg("dimension", "3d"),
-            EditorApi.Arg("stem", stem)
-        );
-    }
-
     private sealed record TileData3DRequest(string? Bytes, object Operation);
 
     private sealed record KindOperation(string Kind);

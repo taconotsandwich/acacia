@@ -72,21 +72,6 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
 
     protected void Retarget() => Cursor = _lastRay is { } ray && CanInteract ? TryTarget(ray, Brush.Mode) : null;
 
-    protected static string ResolveNewDataPath(string dimension, string name)
-    {
-        string stem = string.Concat(
-                name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')
-            )
-            .Trim('-');
-        if (stem.Length == 0)
-            stem = "Tilemap";
-        return EditorApi.Invoke<string>(
-            RouteIds.EDITOR_SESSION_TILEMAP_RESOLVE_TILE_DATA_PATH,
-            EditorApi.Arg("dimension", dimension),
-            EditorApi.Arg("stem", stem)
-        );
-    }
-
     protected override ToolResponse OnPointer(in ToolPointerEvent e)
     {
         if (!CanInteract)
@@ -105,22 +90,12 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
                 PickCell(Cursor.Value);
                 return ToolResponse.Handled;
             }
-            if (mode == TilemapPaintMode.AutoTile)
-                return ToolResponse.Handled;
             if (!TilemapStroke.IsErase(mode) && !HasTile(Brush.TileId))
                 return ToolResponse.Handled;
             TBounds? initialBox = TilemapStroke.IsBox(mode) ? BeginBoxBounds(Cursor.Value) : null;
             if (TilemapStroke.IsBox(mode) && initialBox is null)
                 return ToolResponse.Ignored;
-            Stroke.Begin(
-                mode,
-                Brush.TileId,
-                Brush.AutoTileSet,
-                Brush.AutoTileTerrain,
-                CaptureTransform(),
-                Cursor.Value,
-                initialBox
-            );
+            Stroke.Begin(mode, Brush.TileId, CaptureTransform(), Cursor.Value, initialBox);
             return ToolResponse.Captured;
         }
         if (!Stroke.IsActive)
@@ -154,9 +129,6 @@ internal abstract class TilemapPaintTool<TCell, TBounds, TTransform> : EditorToo
                 return ToolResponse.Handled;
             case Acacia.Engine.Input.Key.Digit5:
                 Brush.Mode = TilemapPaintMode.BoxErase;
-                return ToolResponse.Handled;
-            case Acacia.Engine.Input.Key.Digit6:
-                Brush.Mode = TilemapPaintMode.AutoTile;
                 return ToolResponse.Handled;
             case Acacia.Engine.Input.Key.Escape:
                 Stroke.Cancel();

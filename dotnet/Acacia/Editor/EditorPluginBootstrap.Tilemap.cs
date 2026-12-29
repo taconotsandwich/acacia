@@ -34,21 +34,12 @@ internal static partial class EditorPluginBootstrap
                     var state = arguments["state"].AsObject();
                     int tileId = checked((int)state["tileId"].AsI64());
                     int mode = checked((int)state["mode"].AsI64());
-                    int autoTileSet =
-                        state.TryGetValue("autoTileSet", out var setVal) && setVal.Kind != EditorHostWireValueKind.Null
-                            ? checked((int)setVal.AsI64())
-                            : brush.AutoTileSet;
-                    int autoTileTerrain =
-                        state.TryGetValue("autoTileTerrain", out var terrainVal)
-                        && terrainVal.Kind != EditorHostWireValueKind.Null
-                            ? checked((int)terrainVal.AsI64())
-                            : brush.AutoTileTerrain;
                     IReadOnlyDictionary<string, EditorHostWireValue>? transform =
                         state.TryGetValue("transform", out var transformVal)
                         && transformVal.Kind != EditorHostWireValueKind.Null
                             ? transformVal.AsObject()
                             : null;
-                    brush.Apply(tileId, mode, autoTileSet, autoTileTerrain, dimension, transform);
+                    brush.Apply(tileId, mode, dimension, transform);
                 }
                 else if (api != RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE)
                     throw new ArgumentException("Unknown tilemap brush operation.");

@@ -148,7 +148,7 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
         if (bytes.AsSpan().SequenceEqual(before))
             return false;
         string path = DataId.IsEmpty
-            ? ResolveNewDataPath("2d", WorldNodes.GetNode(target).Name)
+            ? TilemapPaintToolHost.ResolveNewDataPath("2d", WorldNodes.GetNode(target).Name)
             : EditorAssets.GetPath(DataId);
         using var scope = EditorUndo.BeginOperationScope("Paint tiles");
         var written = EditorAssets.WriteTileData2D(path, next, "Paint tiles");

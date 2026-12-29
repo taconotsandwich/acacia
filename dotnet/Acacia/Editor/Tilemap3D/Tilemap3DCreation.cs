@@ -1,6 +1,7 @@
 using Acacia.Editor.Assets;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
@@ -43,7 +44,7 @@ internal static class Tilemap3DCreation
             throw new InvalidOperationException("Exit play mode before creating a tilemap.");
         if (!EnginePackages.GetPackages().Enabled.Contains("acacia-tilemap3d"))
             throw new InvalidOperationException("Enable the Tilemap 3D package before creating a tilemap.");
-        string path = Tilemap3DValues.NewDataPath("Tilemap 3D");
+        string path = TilemapPaintToolHost.ResolveNewDataPath("3d", "Tilemap 3D");
         using var data = new TileData3D();
         byte[] bytes = Tilemap3DValues.EncodeSource(data);
         using var scope = EditorUndo.BeginOperationScope("Create tilemap 3D");

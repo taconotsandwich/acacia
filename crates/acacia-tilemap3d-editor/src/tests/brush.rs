@@ -45,8 +45,6 @@ fn brush_facade_uses_the_host_state_and_session_owned_change_notifications() {
             serde_json::json!({
                 "tileId": 7,
                 "mode": 0,
-                "autoTileSet": -1,
-                "autoTileTerrain": -1,
                 "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
             })
         } else {

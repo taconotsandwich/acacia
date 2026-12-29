@@ -34,4 +34,19 @@ internal static class TilemapPaintToolHost
     }
 
     internal static void NotifyContentChanged() => ContentChanged?.Invoke();
+
+    internal static string ResolveNewDataPath(string dimension, string name)
+    {
+        string stem = string.Concat(
+                name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')
+            )
+            .Trim('-');
+        if (stem.Length == 0)
+            stem = "Tilemap";
+        return EditorApi.Invoke<string>(
+            RouteIds.EDITOR_SESSION_TILEMAP_RESOLVE_TILE_DATA_PATH,
+            EditorApi.Arg("dimension", dimension),
+            EditorApi.Arg("stem", stem)
+        );
+    }
 }

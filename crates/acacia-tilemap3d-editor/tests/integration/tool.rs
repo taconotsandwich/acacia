@@ -78,8 +78,6 @@ public static class TilemapToolFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
-        brush.AutoTileSet = -1;
-        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -425,8 +423,6 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
     let state = json!({
         "tileId": 7,
         "mode": 1,
-        "autoTileSet": -1,
-        "autoTileTerrain": -1,
         "transform": {"orientation": 17, "floorAxis": 4, "floorLevel": -3}
     });
     let changed = route(

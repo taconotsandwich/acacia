@@ -43,8 +43,6 @@ public static class PaletteFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
-        brush.AutoTileSet = -1;
-        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -248,7 +246,6 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         "mode-pick",
         "mode-boxfill",
         "mode-boxerase",
-        "mode-autotile",
         "floor-PositiveX",
         "floor-PositiveY",
         "floor-PositiveZ",
@@ -281,8 +278,6 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     assert_eq!(brush(&thread)["mode"], 3);
     click(&mut app, "mode-boxerase");
     assert_eq!(brush(&thread)["mode"], 4);
-    click(&mut app, "mode-autotile");
-    assert_eq!(brush(&thread)["mode"], 5);
     click(&mut app, "mode-paint");
     assert_eq!(brush(&thread)["mode"], 0);
     assert_no_history(&thread, "after mode controls");

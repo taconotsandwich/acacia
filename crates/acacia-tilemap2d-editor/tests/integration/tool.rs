@@ -79,8 +79,6 @@ public static class Tilemap2DToolFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 0;
         brush.Mode = TilemapPaintMode.Paint;
-        brush.AutoTileSet = -1;
-        brush.AutoTileTerrain = -1;
         var transform = Tilemap2DTransform.Current;
         transform.FlipHorizontal = false;
         transform.FlipVertical = false;
@@ -479,8 +477,6 @@ fn brush_routes_share_2d_transform_state_and_emit_only_real_change_notifications
     let state = json!({
         "tileId": 1,
         "mode": 1,
-        "autoTileSet": -1,
-        "autoTileTerrain": -1,
         "transform": {"flipHorizontal": true, "flipVertical": true, "flipDiagonal": false, "tint": 33}
     });
     let changed = route(

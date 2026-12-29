@@ -17,9 +17,10 @@ Package: `acacia-tilemap3d`. Zone: tooling.
   Rust editor plugins using `acacia-tilemap-editor::brush::TilemapBrush`.
 - Adds the 3D tilemap plugins, tile asset status and ray picking to the
   World View.
-- Holds no shared brush, palette or stroke logic: those live in
-  `acacia-tilemap-editor` and `dotnet/Acacia/Editor/Tilemap`, while the 3D
-  targeting, transform, preview and creation menu live in
+- Holds no shared brush, palette or stroke logic: shared brush, routes and
+  palette assets live in `acacia-tilemap-editor`, and the shared managed
+  tool, brush, stroke and palette live in `dotnet/Acacia/Editor/Tilemap`,
+  while the 3D targeting, transform, preview and creation menu live in
   `dotnet/Acacia/Editor/Tilemap3D`.
 
 ## Layout

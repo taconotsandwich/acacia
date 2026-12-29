@@ -7,5 +7,4 @@ public enum TilemapPaintMode
     Pick,
     BoxFill,
     BoxErase,
-    AutoTile,
 }

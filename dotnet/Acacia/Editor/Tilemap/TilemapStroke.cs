@@ -26,8 +26,6 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
     internal bool IsActive { get; private set; }
     internal TilemapPaintMode Mode { get; private set; }
     internal int TileId { get; private set; } = -1;
-    internal int AutoTileSet { get; private set; } = -1;
-    internal int AutoTileTerrain { get; private set; } = -1;
     internal TTransform Transform { get; private set; } = default!;
     internal IReadOnlySet<TCell> Cells => _cells;
     internal TCell BoxOrigin { get; private set; } = default!;
@@ -41,22 +39,12 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
     internal TTransform CommittedTransform { get; private set; } = default!;
     internal TilemapPaintMode CommittedMode { get; private set; }
 
-    internal void Begin(
-        TilemapPaintMode mode,
-        int tileId,
-        int autoTileSet,
-        int autoTileTerrain,
-        TTransform transform,
-        TCell cell,
-        TBounds? initialBoxBounds
-    )
+    internal void Begin(TilemapPaintMode mode, int tileId, TTransform transform, TCell cell, TBounds? initialBoxBounds)
     {
         Cancel();
         IsActive = true;
         Mode = mode;
         TileId = TilemapStroke.IsErase(mode) ? -1 : tileId;
-        AutoTileSet = autoTileSet;
-        AutoTileTerrain = autoTileTerrain;
         Transform = transform;
         if (TilemapStroke.IsBox(mode))
         {

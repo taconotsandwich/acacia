@@ -69,8 +69,6 @@ public sealed class Tilemap2DToolTests
         Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
         fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
-        fixture.Tool.Key(new(Key.Digit6, true, ToolModifiers.None));
-        Assert.Equal(TilemapPaintMode.AutoTile, brush.Mode);
     }
 
     [Fact]
@@ -182,8 +180,6 @@ public sealed class Tilemap2DToolTests
             var brush = TilemapBrush.Current;
             brush.TileId = 0;
             brush.Mode = TilemapPaintMode.Paint;
-            brush.AutoTileSet = -1;
-            brush.AutoTileTerrain = -1;
             var transform = Tilemap2DTransform.Current;
             transform.FlipHorizontal = false;
             transform.FlipVertical = false;

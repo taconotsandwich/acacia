@@ -51,7 +51,9 @@ Package: `acacia-tilemap`. Zone: tooling.
    cells; box fill grows bounds once before writing.
 4. `tileset_tiles` resolves each tile's palette thumbnail and name from the
    imported `StoredTextureAtlas`'s matching `StoredAtlasEntry` sprite id,
-   falling back to `Tile {id}` and `AssetId::NIL` when absent.
+   falling back to `Tile {id}` and `AssetId::NIL` when absent. Undecodable
+   tileset or atlas outputs report a `FailedLoad` for reimport and fail
+   with an asset error.
 5. `host` depends only on `acacia-tilemap/tilemap2d` and
    `acacia-render2d/asset-data` (no GPU or renderer crates).
 6. Picking hits order by `encode_tilemap_sort_key` with atlas index 0; the

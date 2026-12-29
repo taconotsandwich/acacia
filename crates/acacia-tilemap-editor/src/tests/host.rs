@@ -130,6 +130,18 @@ fn brush_routes_reach_managed_tool_and_redraw_after_set() {
 }
 
 #[test]
+fn a_refused_brush_edit_is_a_state_error_and_draws_nothing() {
+    crate::initialize_editor_registry();
+    let editor = Editor::new(Err("tile -2".into()));
+    let api = api::EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE;
+    let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
+    let error = response.error.unwrap();
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert_eq!(error.message, "tile -2");
+    assert_eq!(*editor.frames.borrow(), 0);
+}
+
+#[test]
 fn brush_change_raises_shared_event_and_redraws() {
     crate::initialize_editor_registry();
     let editor = Editor::new(Err("unused".into()));

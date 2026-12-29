@@ -53,8 +53,14 @@ fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedL
         .map_err(|error| error.to_string())?
     {
         decode_stored::<StoredTextureAtlas>(&atlas_bytes)
-            .map(|atlas| atlas.sprites)
-            .unwrap_or_default()
+            .map_err(|error| {
+                let message = error.to_string();
+                if let Some(failed) = store.failed_load(&target, atlas_id, message.as_str()) {
+                    report_failed_load(failed);
+                }
+                message
+            })?
+            .sprites
     } else {
         Vec::new()
     };

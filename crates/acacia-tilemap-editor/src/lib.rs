@@ -1,6 +1,6 @@
-//! Shared tilemap editor core: the dimension-neutral stroke model, paint
-//! modes, session brush facade, palette page, and dimension-parameterized
-//! editor routes shared by the 2D and 3D tilemap packages.
+//! Shared tilemap editor core: paint modes, the session brush facade,
+//! palette page, and dimension-parameterized editor routes shared by the
+//! 2D and 3D tilemap packages.
 
 #![forbid(unsafe_code)]
 
@@ -9,7 +9,6 @@ pub mod dimension;
 #[cfg(feature = "host")]
 pub mod host;
 pub mod routes;
-pub mod stroke;
 
 #[cfg(feature = "plugin")]
 acacia_editor_rs::package_asset!("Palette.html");

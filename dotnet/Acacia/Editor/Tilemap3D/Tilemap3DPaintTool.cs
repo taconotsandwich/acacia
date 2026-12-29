@@ -163,7 +163,7 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
         if (bytes.AsSpan().SequenceEqual(_data.ToBytes()))
             return false;
         string path = DataId.IsEmpty
-            ? ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)
+            ? TilemapPaintToolHost.ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)
             : EditorAssets.GetPath(DataId);
         using var scope = EditorUndo.BeginOperationScope("Paint tiles");
         var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");

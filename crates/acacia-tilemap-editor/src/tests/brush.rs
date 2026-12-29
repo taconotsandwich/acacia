@@ -54,30 +54,17 @@ thread_local! {
 fn set_shared_and_transform() {
     let brush = TilemapBrush::current().unwrap();
     let mut state = brush.state().unwrap();
-    state.auto_tile_set = 2;
-    state.auto_tile_terrain = 3;
     for mode in [
         TilemapPaintMode::Erase,
         TilemapPaintMode::BoxFill,
         TilemapPaintMode::BoxErase,
-        TilemapPaintMode::AutoTile,
     ] {
         state.mode = mode;
         assert_eq!(brush.set(state).unwrap(), state);
     }
     assert!(matches!(
-        brush.set(TilemapBrushState {
-            auto_tile_set: -2,
-            ..state
-        }),
-        Err(TilemapBrushError::InvalidAutoTileSet { auto_tile_set: -2 })
-    ));
-    assert!(matches!(
-        brush.set(TilemapBrushState {
-            auto_tile_terrain: -2,
-            ..state
-        }),
-        Err(TilemapBrushError::InvalidAutoTileTerrain { auto_tile_terrain: -2 })
+        brush.set(TilemapBrushState { tile_id: -2, ..state }),
+        Err(TilemapBrushError::InvalidTileId { tile_id: -2 })
     ));
     let (read_state, read_transform) = brush.state_with_transform::<FakeTransform>().unwrap();
     assert_eq!(read_state.tile_id, 7);
@@ -103,16 +90,12 @@ fn brush_facade_uses_shared_state_dimension_transforms_and_change_events() {
                 serde_json::json!({
                     "tileId": 7,
                     "mode": 0,
-                    "autoTileSet": -1,
-                    "autoTileTerrain": -1,
                     "transform": {"step": 4}
                 })
             } else {
                 serde_json::json!({
                     "tileId": 7,
-                    "mode": 0,
-                    "autoTileSet": -1,
-                    "autoTileTerrain": -1
+                    "mode": 0
                 })
             }
         } else {
@@ -126,9 +109,9 @@ fn brush_facade_uses_shared_state_dimension_transforms_and_change_events() {
         )
         .unwrap();
     let (brush, subscription) = BRUSH.take().unwrap();
-    assert_eq!(calls.borrow().len(), 7);
+    assert_eq!(calls.borrow().len(), 6);
+    assert_eq!(calls.borrow()[4].1["dimension"], "2d");
     assert_eq!(calls.borrow()[5].1["dimension"], "2d");
-    assert_eq!(calls.borrow()[6].1["dimension"], "2d");
     let event = serde_json::json!({"kind": "tilemapBrushChanged"});
     assert_eq!(session.call("event", &event).unwrap(), serde_json::json!([]));
     assert_eq!(BRUSH_CHANGES.get(), 1);

@@ -62,7 +62,7 @@ acacia_editor_protocol::route_group! {
                 "state",
                 "object",
                 true,
-                "Typed tile, mode, auto-tile set, terrain and optional transform state."
+                "Typed tile, mode and optional transform state."
             ),
             ("dimension", "\"2d\" | \"3d\"", false, "Optional dimension whose transform state is updated."),
         ],

@@ -201,3 +201,52 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
     assert_eq!(tiles[1]["name"], json!("stone"));
     assert_eq!(tiles[1]["preview"], json!(stone_sprite.to_string()));
 }
+
+#[test]
+fn undecodable_atlas_reports_failed_load_and_returns_asset_error() {
+    register_both();
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let atlas_id = publish_primary(
+        &project,
+        "assets/broken.atlas",
+        "acacia.render2d.textureatlas",
+        b"corrupted atlas bytes",
+    );
+    let tileset = StoredTileset2D {
+        atlas: atlas_id,
+        normal_atlas: None,
+        tile_size: [16, 16],
+        tiles: vec![StoredTileDef2D {
+            sprite_rect: Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
+            anchor: None,
+            collision: None,
+            navigation: None,
+            properties: Default::default(),
+            animation: Vec::new(),
+        }],
+    };
+    let tileset_id = publish_primary(
+        &project,
+        "assets/broken.tileset",
+        "acacia.tilemap.tileset",
+        &encode_aval(&tileset),
+    );
+
+    let tiles_request = EditorHostRequest::new(api::EDITOR_SESSION_TILESET_GET_TILES)
+        .with_argument("dimension", "2d".into())
+        .with_argument("id", tileset_id.to_string().into());
+    let mut failed_loads = Vec::new();
+    let response = crate::tileset_tiles::answer(&project.to_string_lossy(), &tiles_request, &mut |failed| {
+        failed_loads.push(failed)
+    });
+    assert!(
+        !response.is_success(),
+        "undecodable atlas must fail instead of returning empty previews: {response:?}"
+    );
+    let error = response.error.unwrap();
+    assert_eq!(error.kind, EditorHostErrorKind::Asset);
+    assert_eq!(failed_loads.len(), 1, "expected one failed load for the broken atlas");
+    assert_eq!(failed_loads[0].asset_id, atlas_id);
+}
