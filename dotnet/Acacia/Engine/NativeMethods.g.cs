@@ -26822,25 +26822,25 @@ internal static partial class NativeMethods
         }
     }
 
-    /// <summary>Set a custom cursor texture. Pass texture_handle = 0 to restore the default OS cursor.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set_custom")]
+    /// <summary>Set a custom cursor texture from a TextureRef. Pass the empty reference to restore the default OS cursor.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_cursor_set")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_cursor_set_custom_native(ulong texture_handle, float hotspot_x, float hotspot_y, byte mode);
+    private static partial StatusCode acacia_cursor_set_native(IntPtr texture, float hotspot_x, float hotspot_y, byte mode);
 
-    internal static StatusCode acacia_cursor_set_custom(ulong texture_handle, float hotspot_x, float hotspot_y, byte mode)
+    internal static StatusCode acacia_cursor_set(IntPtr texture, float hotspot_x, float hotspot_y, byte mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_cursor_set_custom_native(texture_handle, hotspot_x, hotspot_y, mode);
+            return acacia_cursor_set_native(texture, hotspot_x, hotspot_y, mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_cursor_set_custom_native(texture_handle, hotspot_x, hotspot_y, mode);
+            return acacia_cursor_set_native(texture, hotspot_x, hotspot_y, mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set_custom", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_cursor_set", __ffiStart);
         }
     }
 

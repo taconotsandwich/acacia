@@ -1,14 +1,21 @@
+using System.Numerics;
+using Acacia.Engine.Rendering;
+using Acacia.Engine.Serialization;
 using Acacia.Engine.Window;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
 /// <summary>
-/// <see cref="Cursor.SetIcon"/> over the C ABI, and <see cref="CursorIcon"/>
+/// <see cref="Cursor.SetCursor"/> and <see cref="Cursor.SetIcon"/> over the C ABI, and <see cref="CursorIcon"/>
 /// held against the native list of shapes it is the twin of.
 /// </summary>
 public sealed class CursorTests
 {
+    private static readonly AssetId SampleTextureId = AssetId.FromUuid(
+        new Guid("4d7c12a8-19be-43f0-9b36-2a8e41c7f502")
+    );
+
     [Fact]
     public void CursorIconMatchesTheNativeShapes()
     {
@@ -67,6 +74,79 @@ public sealed class CursorTests
     public void SetIcon_RejectsAnUndefinedShapeBeforeTheNativeCall()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => Cursor.SetIcon((CursorIcon)byte.MaxValue));
+    }
+
+    [Fact]
+    public void SetCursor_RejectsAnUndefinedModeBeforeTheNativeCall()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Cursor.SetCursor(TextureRef.Empty, Vector2.Zero, (CursorMode)byte.MaxValue)
+        );
+    }
+
+    [Fact]
+    public void SetCursor_AcceptsEmptyAndRefusesInvalidOrUnsupportedValues()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "cursor-picture",
+                "acacia_input_test_world_install",
+                "acacia_input_test_world_uninstall",
+                "acacia_cursor_set",
+                "acacia_error_get_last",
+                "acacia_error_clear"
+            )
+        )
+            return;
+
+        ulong world = NativeMethods.acacia_input_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            Cursor.SetCursor(TextureRef.Empty, Vector2.Zero);
+            Cursor.SetCursor((RuntimeTexture?)null, Vector2.Zero);
+
+            var nanError = Assert.Throws<InvalidOperationException>(() =>
+                Cursor.SetCursor(TextureRef.Empty, new Vector2(float.NaN, 0f))
+            );
+            Assert.Contains("finite", nanError.Message, StringComparison.Ordinal);
+
+            var infError = Assert.Throws<InvalidOperationException>(() =>
+                Cursor.SetCursor(TextureRef.Empty, new Vector2(0f, float.PositiveInfinity))
+            );
+            Assert.Contains("finite", infError.Message, StringComparison.Ordinal);
+
+            var softwareError = Assert.Throws<PlatformNotSupportedException>(() =>
+                Cursor.SetCursor(TextureRef.Empty, Vector2.Zero, CursorMode.ForceSoftware)
+            );
+            Assert.Contains("software", softwareError.Message, StringComparison.Ordinal);
+
+            using var renderTexture = RenderTexture.WrapBorrowed(1);
+            var renderError = Assert.Throws<InvalidOperationException>(() =>
+                Cursor.SetCursor(renderTexture, Vector2.Zero)
+            );
+            Assert.Contains("CPU pixels", renderError.Message, StringComparison.Ordinal);
+
+            var renderAssetError = Assert.Throws<InvalidOperationException>(() =>
+                Cursor.SetCursor(AssetRef<RenderTextureAsset>.From(SampleTextureId), Vector2.Zero)
+            );
+            Assert.Contains("CPU pixels", renderAssetError.Message, StringComparison.Ordinal);
+
+            using var runtimeTexture = RuntimeTexture.WrapBorrowed(1);
+            var runtimeUnsupported = Assert.Throws<PlatformNotSupportedException>(() =>
+                Cursor.SetCursor(runtimeTexture, Vector2.Zero)
+            );
+            Assert.Contains("custom cursor", runtimeUnsupported.Message, StringComparison.Ordinal);
+
+            var assetUnsupported = Assert.Throws<PlatformNotSupportedException>(() =>
+                Cursor.SetCursor(AssetRef<TextureAsset>.From(SampleTextureId), Vector2.Zero)
+            );
+            Assert.Contains("custom cursor", assetUnsupported.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeMethods.acacia_input_test_world_uninstall(world));
+        }
     }
 
     private static unsafe string? NativeShapeName(int index)

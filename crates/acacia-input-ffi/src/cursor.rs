@@ -1,11 +1,15 @@
-use acacia_core::TextureRef;
-use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
-use acacia_ffi_abi::{copy_truncating, query_out_slice};
-use acacia_input::cursor::{CursorIcon, CursorMode, CursorRequest};
-use acacia_input::engine::{apply_set_cursor_icon_input, apply_set_cursor_icon_state, check_set_cursor_icon};
-use acacia_input::pointer::{PointerCapabilities, PointerOperation, UnsupportedPointerOperation};
+use acacia_ffi_abi::{In, copy_truncating, query_out_slice};
+use acacia_input::CursorError;
+use acacia_input::cursor::{CursorIcon, CursorMode};
+use acacia_input::engine::{
+    apply_clear_cursor_request, apply_set_cursor_icon_input, apply_set_cursor_icon_state, apply_set_cursor_state,
+    check_set_cursor, check_set_cursor_icon, check_set_cursor_values,
+};
+use acacia_input::pointer::{PointerCapabilities, UnsupportedPointerOperation};
+use acacia_scripting_core::conversions::texture_ref;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{StatusCode, report};
 
 fn pointer_capabilities(world: &acacia_ecs::World) -> PointerCapabilities {
@@ -21,11 +25,15 @@ fn unsupported(error: UnsupportedPointerOperation) -> StatusCode {
     StatusCode::Unsupported
 }
 
-fn check_pointer(world: &acacia_ecs::World, operation: PointerOperation) -> Result<(), StatusCode> {
-    pointer_capabilities(world)
-        .action(operation)
-        .map(|_| ())
-        .map_err(unsupported)
+/// Map a [`CursorError`] to the C ABI status code and record its message.
+fn cursor_error_status(error: CursorError) -> StatusCode {
+    set_last_error(&error.to_string());
+    match error {
+        CursorError::NonFiniteHotspot | CursorError::NoCpuPixels(_) => StatusCode::InvalidArgument,
+        CursorError::SoftwareCursorUnsupported | CursorError::CustomImagesUnsupported => StatusCode::Unsupported,
+        CursorError::MissingResource(_) => StatusCode::InternalError,
+        _ => StatusCode::InvalidArgument,
+    }
 }
 
 /// The window a script's cursor request is for: the primary one.
@@ -42,6 +50,15 @@ fn cursor_icon_from_u8(value: u8) -> Option<CursorIcon> {
     CursorIcon::ALL.iter().copied().find(|icon| *icon as u8 == value)
 }
 
+/// The cursor rendering mode numbered `value`, or `None` for an unknown number.
+fn cursor_mode_from_u8(value: u8) -> Option<CursorMode> {
+    match value {
+        0 => Some(CursorMode::Auto),
+        1 => Some(CursorMode::ForceSoftware),
+        _ => None,
+    }
+}
+
 /// Ensure `CursorState` resource exists, inserting a default if absent.
 fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> acacia_ecs::MutRef<'_, acacia_input::CursorState> {
     if world.get_resource::<acacia_input::CursorState>().is_none() {
@@ -50,94 +67,56 @@ fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> acacia_ecs::MutR
     world.resource_mut::<acacia_input::CursorState>()
 }
 
-/// The cursor mode that asks the engine to draw the cursor itself.
-const FORCE_SOFTWARE: u8 = 1;
-
-/// Set a custom cursor texture. Pass `texture_handle = 0` to restore the
-/// default OS cursor.
+/// Set a custom cursor picture from `texture`, which may name a texture asset
+/// or a runtime texture. Pass the empty reference to restore the default OS
+/// cursor at once.
 ///
-/// The texture is a CPU-readable RGBA8 `Texture2D` of at most 256x256, and its
-/// pixels as they are now become the primary window's pointer: a later edit to
-/// the texture does not reach a cursor already set. The engine draws no cursor
-/// of its own, so `ForceSoftware` is unsupported.
+/// The host resolves the reference into a cursor picture before window cursors
+/// are weighed. Render texture kinds hold no CPU pixels and are refused with
+/// `InvalidArgument`; `ForceSoftware` and a pointer that draws no pictures are
+/// `Unsupported`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_cursor_set_custom(
-    texture_handle: u64,
+pub extern "C" fn acacia_cursor_set(
+    texture: In<'_, FfiTextureRef>,
     hotspot_x: f32,
     hotspot_y: f32,
     mode: u8,
 ) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if mode > FORCE_SOFTWARE || !hotspot_x.is_finite() || !hotspot_y.is_finite() {
-            set_last_error("invalid cursor mode or hotspot");
+        let texture = match texture_ref("texture", texture) {
+            Ok(texture) => texture,
+            Err(status) => return status,
+        };
+        let Some(cursor_mode) = cursor_mode_from_u8(mode) else {
+            set_last_error("invalid cursor mode");
             return StatusCode::InvalidArgument;
-        }
-        if mode == FORCE_SOFTWARE {
-            set_last_error("the engine has no software cursor; use CursorMode.Auto");
-            return StatusCode::Unsupported;
+        };
+        if let Err(error) = check_set_cursor_values(texture, [hotspot_x, hotspot_y], cursor_mode) {
+            return cursor_error_status(error);
         }
         match with_world_mut(|world| {
-            if let Err(status) = check_pointer(
-                world,
-                PointerOperation::CustomImage {
-                    reset: texture_handle == 0,
-                },
+            let checked = match check_set_cursor(
+                pointer_capabilities(world),
+                texture,
+                [hotspot_x, hotspot_y],
+                cursor_mode,
             ) {
-                return status;
-            }
+                Ok(checked) => checked,
+                Err(error) => return cursor_error_status(error),
+            };
             let primary_window = primary_window();
-
-            let custom_images = world
-                .get_resource::<PointerCapabilities>()
-                .is_some_and(|caps| caps.custom_images);
-
-            #[cfg(feature = "window")]
-            let request = if texture_handle == 0 {
-                None
-            } else {
-                match cursor_picture(world, texture_handle, [hotspot_x, hotspot_y]) {
-                    Ok(image) => Some(CursorRequest::Image {
-                        image,
-                        fallback: CursorIcon::Default,
-                    }),
-                    Err(status) => return status,
-                }
-            };
-
-            #[cfg(not(feature = "window"))]
-            let request: Option<CursorRequest> = None;
-
-            if let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() {
-                acacia_input::engine::InputState::of_mut(&mut input)
-                    .set_script_cursor_request(primary_window, request.clone());
-            } else if request.is_some() {
-                let mut input = acacia_input::engine::InputState::new();
-                input.set_script_cursor_request(primary_window, request.clone());
-                world.insert_resource(input.into_input());
+            let is_clear = checked.is_clear();
+            {
+                let mut cursor = ensure_cursor_state(world);
+                apply_set_cursor_state(&mut cursor, primary_window, checked);
             }
-
-            let texture_ref = if texture_handle == 0 {
-                TextureRef::nil()
-            } else {
-                texture_ref_from_parts(TextureRefParts::Runtime(texture_handle))
-            };
-            let cursor_mode = if mode == FORCE_SOFTWARE {
-                CursorMode::ForceSoftware
-            } else {
-                CursorMode::Auto
-            };
-            let mut cursor = ensure_cursor_state(world);
-            cursor.set_custom_for_window(primary_window, texture_ref, hotspot_x, hotspot_y, cursor_mode);
-            cursor.finish_pending_picture();
-            if texture_handle == 0 {
-                cursor.reset_window_appearance(primary_window);
-            } else {
-                cursor.set_window_appearance(primary_window, request.as_ref(), custom_images);
+            if is_clear && let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() {
+                apply_clear_cursor_request(&mut input, primary_window);
             }
             StatusCode::Ok
         }) {
-            Some(s) => s,
+            Some(status) => status,
             None => {
                 set_last_error("no world pointer set");
                 StatusCode::InternalError
@@ -216,55 +195,6 @@ pub unsafe extern "C" fn acacia_input_test_cursor_icon_name(index: i32, out_ptr:
                 copy_truncating(out, format!("{icon:?}").as_bytes()).required as i32
             })
     })
-}
-
-/// The pointer picture a runtime texture holds. A hotspot off the picture
-/// moves to its nearest edge, as the window does with any picture.
-#[cfg(feature = "window")]
-fn cursor_picture(
-    world: &acacia_ecs::World,
-    texture_handle: u64,
-    hotspot: [f32; 2],
-) -> Result<acacia_input::cursor::WindowCursorImage, StatusCode> {
-    use acacia_gpu::TextureFormat;
-    use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
-    use acacia_input::cursor::WindowCursorImage;
-    use acacia_rhi::Handle;
-
-    let invalid = |message: &str| {
-        set_last_error(message);
-        StatusCode::InvalidArgument
-    };
-    let registry = world.get_resource::<RuntimeTextureRegistry>();
-    let texture = registry
-        .as_deref()
-        .and_then(|registry| {
-            Handle::<RuntimeTextureEntry>::from_bits(texture_handle).and_then(|handle| registry.get(handle))
-        })
-        .ok_or_else(|| invalid("cursor texture is not a live Texture2D"))?;
-    if !matches!(
-        texture.format,
-        TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb
-    ) {
-        return Err(invalid("cursor texture must be RGBA8"));
-    }
-    let max = u32::from(WindowCursorImage::MAX_SIZE);
-    if texture.width > max || texture.height > max {
-        return Err(invalid("cursor texture must be at most 256x256"));
-    }
-    // Both sides fit a u16 now. A float hotspot saturates into the pixel
-    // range: below zero is the first pixel, and the picture clamps the far
-    // edge.
-    WindowCursorImage::new(
-        acacia_gpu::engine::RuntimeTextureState::of(texture)
-            .cpu_buffer
-            .as_slice()
-            .into(),
-        texture.width as u16,
-        texture.height as u16,
-        [hotspot[0] as u16, hotspot[1] as u16],
-    )
-    .ok_or_else(|| invalid("cursor texture holds no CPU pixels"))
 }
 
 #[cfg(test)]

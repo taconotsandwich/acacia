@@ -571,7 +571,9 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.PresentMode = (PresentMode)4);
         Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.CursorLockMode = (CursorLockMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => Window.Window.Main.Theme = (WindowTheme)3);
-        Assert.Throws<ArgumentOutOfRangeException>(() => Cursor.SetCursor(null, Vector2.Zero, (CursorMode)255));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            Cursor.SetCursor(TextureRef.Empty, Vector2.Zero, (CursorMode)255)
+        );
     }
 
     [Fact]
