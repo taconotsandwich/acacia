@@ -798,3 +798,55 @@ fn initialize_gpu_rebinds_changed_layout_and_propagates_errors() {
     let err = table.initialize_gpu(&gpu, &mut buffers, &mut bind_groups, GpuBindGroupLayoutId::PLACEHOLDER);
     assert!(err.is_err());
 }
+
+#[test]
+fn override_slot_persists_across_sync_billboard_crossfade_and_activation() {
+    use crate::instance_buffer::{INSTANCE_FLAG_BILLBOARD, instance_low_flags, instance_override_slot};
+
+    let mut world = world();
+    let entity = spawn_mesh(&mut world, at(Vec3::ZERO));
+    frame(&mut world);
+
+    world.resource_mut::<InstanceTable>().set_override_slot(entity, 13);
+    let slot = table(&world).slot_of(entity).unwrap();
+    assert_eq!(instance_override_slot(table(&world).record(slot).flags), 13);
+    assert_eq!(instance_low_flags(table(&world).record(slot).flags), 0);
+
+    // Moving the entity rebuilds its record and preserves the override slot.
+    *world.get_component_mut::<WorldTransform3D>(entity).unwrap() = at(Vec3::X);
+    frame(&mut world);
+    assert_eq!(instance_override_slot(table(&world).record(slot).flags), 13);
+
+    // Crossfade secondary slot receives the same override slot and updates with it.
+    let crossfade_slot = world
+        .resource_mut::<InstanceTable>()
+        .set_crossfade(entity, 0.4)
+        .unwrap();
+    assert_eq!(instance_override_slot(table(&world).record(crossfade_slot).flags), 13);
+    world.resource_mut::<InstanceTable>().set_override_slot(entity, 21);
+    assert_eq!(instance_override_slot(table(&world).record(slot).flags), 21);
+    assert_eq!(instance_override_slot(table(&world).record(crossfade_slot).flags), 21);
+
+    // Switching to a billboard preserves both the billboard bit and override slot.
+    world.remove_component::<MeshRenderer>(entity);
+    world.insert(entity, BillboardRenderer::default());
+    frame(&mut world);
+    let flags = table(&world).record(slot).flags;
+    assert_eq!(instance_low_flags(flags), INSTANCE_FLAG_BILLBOARD);
+    assert_eq!(instance_override_slot(flags), 21);
+
+    // Clearing removes the slot from the record.
+    world.resource_mut::<InstanceTable>().set_override_slot(entity, 0);
+    let flags = table(&world).record(slot).flags;
+    assert_eq!(instance_low_flags(flags), INSTANCE_FLAG_BILLBOARD);
+    assert_eq!(instance_override_slot(flags), 0);
+
+    // Setting an override slot before the entity has a live record applies once synced.
+    let late = world.spawn();
+    world.resource_mut::<InstanceTable>().set_override_slot(late, 7);
+    world.insert(late, MeshRenderer::default());
+    world.insert(late, at(Vec3::Y));
+    frame(&mut world);
+    let late_slot = table(&world).slot_of(late).unwrap();
+    assert_eq!(instance_override_slot(table(&world).record(late_slot).flags), 7);
+}

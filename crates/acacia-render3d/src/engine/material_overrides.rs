@@ -447,6 +447,7 @@ impl Resource for MaterialOverrideRemovals {}
 pub struct MaterialOverrideIndex {
     entities: Vec<Entity>,
     reader: ChangeReader,
+    revision: u64,
 }
 
 impl Resource for MaterialOverrideIndex {}
@@ -455,6 +456,12 @@ impl MaterialOverrideIndex {
     /// The entities with a non-empty set after the last bind, in entity order.
     pub fn entities(&self) -> &[Entity] {
         &self.entities
+    }
+
+    /// Monotonic revision bumped whenever [`bind_material_overrides`] adds,
+    /// drops, or rebinds any entity in the index.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 }
 
@@ -518,13 +525,23 @@ pub fn bind_material_overrides(world: &mut World) {
     world.resource_scope::<MaterialOverrideIndex, _>(|world, mut index| {
         let read = world.change_read(&index.reader);
         let joined = join_changed_sets(world, &mut index, read);
+        let mut changed = joined;
         world.resource_scope::<MaterialBindingLayouts, _>(|world, layouts| {
-            let mut bind = |entity: &Entity| bind_entity(world, &layouts, *entity);
+            let mut bind = |entity: &Entity| {
+                let (keep, mutated) = bind_entity(world, &layouts, *entity);
+                if !keep || mutated {
+                    changed = true;
+                }
+                keep
+            };
             if let Some(first) = index.entities.iter().position(|entity| !bind(entity)) {
                 let rest = index.entities.split_off(first);
                 index.entities.extend(rest.into_iter().skip(1).filter(bind));
             }
         });
+        if changed {
+            index.revision = index.revision.wrapping_add(1);
+        }
         // Past what the bind wrote itself, so the next one does not visit it.
         let through = world.change_cursor();
         if joined || through != read.through() {
@@ -562,35 +579,35 @@ fn join_changed_sets(world: &mut World, index: &mut MutRef<'_, MaterialOverrideI
     joined
 }
 
-/// Bind one entity's set; whether it is left non-empty.
-fn bind_entity(world: &mut World, layouts: &MaterialBindingLayouts, entity: Entity) -> bool {
+/// Bind one entity's set; returns `(kept, mutated)`.
+fn bind_entity(world: &mut World, layouts: &MaterialBindingLayouts, entity: Entity) -> (bool, bool) {
     if !world.is_alive(entity) {
-        return false;
+        return (false, false);
     }
     let material = match world_renderer_material(world, entity) {
         Ok(material) => Some(material),
         Err(MaterialOverrideError::MissingRenderer) => {
             world.remove_component::<MaterialOverrides>(entity);
-            return false;
+            return (false, true);
         }
         Err(_) => None,
     };
     let Some(overrides) = world.read_component::<MaterialOverrides>(entity) else {
-        return false;
+        return (false, false);
     };
     let state = &overrides.state;
     if state.entries.is_empty() {
-        return false;
+        return (false, false);
     }
     let Some(layout) = material.and_then(|material| layouts.layout(material)) else {
-        return true;
+        return (true, false);
     };
     let signature = Some(layout.signature());
     if state.entries.iter().all(|entry| entry.signature == signature) {
-        return true;
+        return (true, false);
     }
     let Some(mut overrides) = world.get_component_mut::<MaterialOverrides>(entity) else {
-        return false;
+        return (false, false);
     };
     let entries = &mut overrides.state.entries;
     entries.retain_mut(|entry| {
@@ -604,5 +621,5 @@ fn bind_entity(world: &mut World, layouts: &MaterialBindingLayouts, entity: Enti
             })
             .is_ok()
     });
-    !entries.is_empty()
+    (!entries.is_empty(), true)
 }

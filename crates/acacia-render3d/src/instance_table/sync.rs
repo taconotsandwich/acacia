@@ -20,8 +20,10 @@ use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::gpu_mesh::{MeshVertexOverrideStore, stale_asset};
 use crate::instance_buffer::{
     INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
+    pack_instance_flags,
 };
 use crate::lod::{LodCrossfade, LodIndex};
+use crate::object_uniforms::ObjectUniformTable;
 use crate::skinned_mesh::SkinnedMeshRenderer;
 use crate::static_instances::StaticInstanceBatches;
 use crate::visibility::{bounding_sphere, render_bounding_sphere};
@@ -51,6 +53,9 @@ fn tracked_components() -> [ComponentTypeId; 8] {
 
 /// Insert the instance table and the hooks that report removals to it.
 pub fn install_instance_table(world: &mut World) {
+    if world.get_resource::<ObjectUniformTable>().is_none() {
+        world.insert_resource(ObjectUniformTable::new());
+    }
     if world.get_resource::<InstanceTable>().is_some() {
         return;
     }
@@ -153,14 +158,33 @@ pub fn upload_instance_table(world: &mut World) {
     let mut buffers = world.remove_resource::<BufferStore>().unwrap();
     let mut uploads = world.remove_resource::<FrameUploadBatch>().unwrap();
     let mut bind_groups = world.remove_resource::<BindGroupStore>().unwrap();
-    table
-        .upload(
-            &world.resource::<GpuDevice>(),
-            &mut buffers,
-            &mut uploads,
-            &mut bind_groups,
-        )
-        .expect("failed to upload the instance table");
+    let needs_uniform_upload = world
+        .get_resource::<ObjectUniformTable>()
+        .is_some_and(|table| table.has_pending_uploads());
+    let mut uniform_table = if needs_uniform_upload {
+        world.remove_resource::<ObjectUniformTable>()
+    } else {
+        let existing = world
+            .get_resource::<ObjectUniformTable>()
+            .and_then(|table| table.gpu_buffer());
+        table.set_override_buffer(existing);
+        None
+    };
+    {
+        let gpu = world.resource::<GpuDevice>();
+        if let Some(uniforms) = uniform_table.as_mut() {
+            let override_buf = uniforms
+                .upload(&gpu, &mut buffers, &mut uploads)
+                .expect("failed to upload the object material uniform table");
+            table.set_override_buffer(override_buf);
+        }
+        table
+            .upload(&gpu, &mut buffers, &mut uploads, &mut bind_groups)
+            .expect("failed to upload the instance table");
+    }
+    if let Some(uniforms) = uniform_table {
+        world.insert_resource(uniforms);
+    }
     world.insert_resource(buffers);
     world.insert_resource(uploads);
     world.insert_resource(bind_groups);
@@ -327,11 +351,12 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
     if bounds.awaits_mesh {
         table.unloaded.push(entity);
     }
+    let override_slot = table.override_slot_of(entity);
     let model = if let Some((_, size)) = billboard {
-        record.flags = INSTANCE_FLAG_BILLBOARD;
+        record.flags = pack_instance_flags(INSTANCE_FLAG_BILLBOARD, override_slot);
         billboard_instance_matrix(transform.position(), billboard_extents(size, transform.scale())).to_cols_array_2d()
     } else {
-        record.flags = 0;
+        record.flags = pack_instance_flags(0, override_slot);
         Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
             .to_cols_array_2d()
     };
