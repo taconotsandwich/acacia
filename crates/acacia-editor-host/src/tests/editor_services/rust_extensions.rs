@@ -154,3 +154,46 @@ fn a_package_editor_runs_its_hooks_and_events_and_restarts_on_reload() {
     services.shutdown_with_host();
     assert_eq!(&fixture.calls()[9..], ["second:deinitializing", "second:unloading"]);
 }
+
+#[test]
+fn failing_menu_validator_does_not_loop_across_deliveries() {
+    for subscribed_console in [false, true] {
+        let session = Rc::new(RefCell::new(acacia_editor::session::EditorSession::new()));
+        let managed = Rc::new(crate::test_support::editor_events::Recorder::with_failures(
+            &session, true,
+        ));
+        if !subscribed_console {
+            managed.unsubscribe_all();
+        }
+        let events = crate::editor_events::EditorEvents::default();
+        let code = ExtensionEditorCode {
+            managed: Some(managed.clone()),
+            rust: Vec::new(),
+            invocations: Default::default(),
+            native: Default::default(),
+            session: Rc::downgrade(&session),
+        };
+        events.connect(Rc::new(code), &session.borrow());
+        events.deliver(&session);
+        assert_eq!(managed.menu_reads.get(), 1);
+
+        // Subsequent deliveries with no authoring change must not re-run the failing validator.
+        for _ in 0..4 {
+            events.deliver(&session);
+        }
+        assert_eq!(
+            managed.menu_reads.get(),
+            1,
+            "failing validator error must not re-run validators (subscribed_console={subscribed_console})"
+        );
+        let errors: Vec<_> = session
+            .borrow()
+            .snapshot()
+            .console_entries
+            .iter()
+            .filter(|entry| entry.message.contains("Editor menu validators could not be read"))
+            .map(|entry| entry.message.clone())
+            .collect();
+        assert_eq!(errors.len(), 1, "expected 1 validator error, got {errors:?}");
+    }
+}

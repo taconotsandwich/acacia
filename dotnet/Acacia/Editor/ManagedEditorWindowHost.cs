@@ -11,17 +11,35 @@ internal sealed partial class ManagedEditorWindowHost
     private static long _nextCloseRequest;
     private readonly Action _onWrite;
     private readonly Action _onDeclarationChanged;
+    private readonly Action? _onWindowPresenceChanged;
     private readonly Dictionary<string, ManagedWindowRegistration> _registrations = new(StringComparer.Ordinal);
     private readonly Dictionary<string, OpenWindowState> _openWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ClosedEditorWindow> _retirementWindows = new(StringComparer.Ordinal);
     private readonly Dictionary<Type, bool> _updateOverrides = new();
     private string? _focusedWindow;
+    private bool _hadOpenWindows;
     private bool _retiring;
 
-    internal ManagedEditorWindowHost(Action onWrite, Action? onDeclarationChanged = null)
+    internal ManagedEditorWindowHost(
+        Action onWrite,
+        Action? onDeclarationChanged = null,
+        Action? onWindowPresenceChanged = null
+    )
     {
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         _onDeclarationChanged = onDeclarationChanged ?? _onWrite;
+        _onWindowPresenceChanged = onWindowPresenceChanged;
+    }
+
+    internal bool HasOpenWindows => _openWindows.Count > 0;
+
+    private void NotifyWindowPresenceChanged()
+    {
+        var hasOpen = _openWindows.Count > 0;
+        if (hasOpen == _hadOpenWindows)
+            return;
+        _hadOpenWindows = hasOpen;
+        _onWindowPresenceChanged?.Invoke();
     }
 
     internal void BeginRetirement()
@@ -295,6 +313,7 @@ internal sealed partial class ManagedEditorWindowHost
             .Select(open => open.Window)
             .ToHashSet(ReferenceEqualityComparer.Instance);
         _openWindows.Clear();
+        NotifyWindowPresenceChanged();
         _updateOverrides.Clear();
         _focusedWindow = null;
         foreach (var (id, _, window) in closed)
@@ -415,6 +434,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         var open = new OpenWindowState(declarationId, window, OverridesUpdate(window.GetType()), _onWrite);
         _openWindows[id] = open;
+        NotifyWindowPresenceChanged();
         _onWrite();
         if (!_initializing)
             Enable(id, open);
@@ -436,6 +456,7 @@ internal sealed partial class ManagedEditorWindowHost
             if (_openWindows.TryGetValue(id, out var current) && ReferenceEquals(current, open))
             {
                 _openWindows.Remove(id);
+                NotifyWindowPresenceChanged();
                 try
                 {
                     window.OnDisable();
@@ -555,6 +576,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         if (!_openWindows.Remove(id, out var open))
             return;
+        NotifyWindowPresenceChanged();
         _onWrite();
         if (_retiring)
             _retirementWindows[id] = new ClosedEditorWindow(id, open.DeclarationId, open.Window);
@@ -721,6 +743,7 @@ internal sealed partial class ManagedEditorWindowHost
                 _openWindows[id] = open;
             }
         }
+        NotifyWindowPresenceChanged();
     }
 
     internal void CompleteInitialization()
@@ -734,6 +757,7 @@ internal sealed partial class ManagedEditorWindowHost
                 .ToArray()
         )
             _openWindows.Remove(id);
+        NotifyWindowPresenceChanged();
         var opening = _openWindows
             .OrderBy(entry =>
             {

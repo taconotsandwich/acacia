@@ -57,6 +57,27 @@ impl EditorEventKind {
         }
     }
 
+    /// Bitmask covering every canonical editor event kind.
+    pub const ALL_MASK: u32 = (1 << Self::ALL.len()) - 1;
+
+    /// Unique bit position for this editor event kind in subscription bitmasks.
+    pub const fn bit(self) -> u32 {
+        match self {
+            Self::PlayModeChanged => 1 << 0,
+            Self::SelectionChanged => 1 << 1,
+            Self::HierarchyChanged => 1 << 2,
+            Self::WorldChanged => 1 << 3,
+            Self::UndoChanged => 1 << 4,
+            Self::Terrain2DPointSelectionChanged => 1 << 5,
+            Self::Tilemap3DBrushChanged => 1 << 6,
+            Self::BuildStarted => 1 << 7,
+            Self::BuildFinished => 1 << 8,
+            Self::AssetsChanged => 1 << 9,
+            Self::ConsoleEntryReceived => 1 << 10,
+            Self::ProfilerFrameReceived => 1 << 11,
+        }
+    }
+
     /// Parses a wire name into its [`EditorEventKind`].
     pub fn from_wire(value: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|kind| kind.as_str() == value)

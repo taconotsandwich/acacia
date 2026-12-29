@@ -71,12 +71,25 @@ public static class EditorEvents
         remove => Unsubscribe(EditorEventKind.AssetsChanged, value);
     }
 
+    /// <summary>
+    /// A console entry was pushed to the editor Console. Entries written while
+    /// running <see cref="ConsoleEntryReceived"/> handlers (whether a handler
+    /// writes to the Console or throws) still appear in the Console, but are
+    /// not raised back to <see cref="ConsoleEntryReceived"/> handlers. Entries
+    /// other code writes in the same tick are still raised.
+    /// </summary>
     public static event Action<ConsoleLogEntry>? ConsoleEntryReceived
     {
         add => Subscribe(EditorEventKind.ConsoleEntryReceived, value);
         remove => Unsubscribe(EditorEventKind.ConsoleEntryReceived, value);
     }
 
+    /// <summary>
+    /// A completed profiler frame was recorded for the active profiler target
+    /// (Editor viewport, Play mode or Remote), even while the Profiler panel
+    /// is closed. Subscribing delivers new frames recorded after subscribing,
+    /// not the buffered backlog.
+    /// </summary>
     public static event Action<ProfilerFrame>? ProfilerFrameReceived
     {
         add => Subscribe(EditorEventKind.ProfilerFrameReceived, value);

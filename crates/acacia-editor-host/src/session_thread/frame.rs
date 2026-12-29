@@ -267,6 +267,7 @@ impl SessionState {
         changed |= services.sync_asset_preview(published);
         // What the devices did reaches the game before Play steps this tick.
         services.forward_play_input();
+        services.sync_profiler_subscription();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,

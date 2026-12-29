@@ -30,6 +30,12 @@ pub trait LinkedEditors {
 
     fn is_running(&self) -> bool;
 
+    /// Bitmask of [`acacia_editor_protocol::events::EditorEventKind`] bits
+    /// the running session currently listens to (handlers or open windows).
+    fn subscribed_events(&self) -> u32 {
+        acacia_editor_protocol::events::EditorEventKind::ALL_MASK
+    }
+
     /// Performs one operation of the running session.
     fn call(&self, operation: &str, arguments: &Value) -> Result<Value, LinkedEditorError>;
 

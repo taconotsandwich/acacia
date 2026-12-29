@@ -110,6 +110,14 @@ impl EditorEvent {
         self.event_kind().as_str()
     }
 
+    /// Whether this event reflects an authoring/session state change that
+    /// invalidates menu validators and refreshes managed surfaces. High-rate
+    /// diagnostic streams (`ConsoleEntryReceived`, `ProfilerFrameReceived`)
+    /// do not trigger whole-editor refreshes on their own.
+    pub fn affects_menus_and_windows(&self) -> bool {
+        !matches!(self, Self::ConsoleEntryReceived { .. } | Self::ProfilerFrameReceived(_))
+    }
+
     pub fn to_json(&self) -> String {
         let kind = self.kind();
         match self {
@@ -167,7 +175,7 @@ fn console_entry_event_json(id: u64, entry: &ConsoleEntry) -> serde_json::Value 
     serde_json::json!({
         "id": id,
         "timestamp": format_utc_rfc3339(entry.timestamp),
-        "frame": entry.frame,
+        "frame": entry.frame.unwrap_or(0),
         "level": entry.level.event_label(),
         "category": entry.source,
         "message": entry.message,
@@ -251,6 +259,10 @@ pub enum BuildPreprocessError {
 /// The loaded editor code that hooks run in and events go to.
 pub trait EditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError>;
+    /// Whether any handler or open window in this code subscribes to `kind`.
+    fn has_subscribers(&self, _kind: EditorEventKind) -> bool {
+        true
+    }
     fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError>;
     /// The commands whose validators say they cannot run now.
     fn disabled_commands(&self) -> Result<Vec<String>, EditorCodeError>;
@@ -268,6 +280,10 @@ pub struct ManagedEditorCode;
 impl EditorCode for ManagedEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError> {
         Ok(crate::managed_editor::run_play_mode_hooks(hook.name())?)
+    }
+
+    fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+        crate::managed_editor::live_host::managed_event_subscribed(kind)
     }
 
     fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError> {
@@ -332,7 +348,7 @@ impl Observed {
         }
     }
 
-    fn changes(&self, next: &Self, session: &EditorSession) -> Vec<EditorEvent> {
+    fn changes(&self, next: &Self, session: &EditorSession, observe_console: bool) -> Vec<EditorEvent> {
         let mut events = Vec::new();
         if self.play_mode != next.play_mode {
             events.push(EditorEvent::PlayModeChanged(next.play_mode));
@@ -352,7 +368,7 @@ impl Observed {
         if self.history != next.history {
             events.push(EditorEvent::UndoChanged);
         }
-        if next.console_next_sequence != self.console_next_sequence {
+        if observe_console && next.console_next_sequence != self.console_next_sequence {
             let from_sequence = if next.console_next_sequence < self.console_next_sequence {
                 1
             } else {
@@ -402,6 +418,7 @@ pub struct EditorEvents {
     /// Events the editor raised rather than observed, in order.
     pending: RefCell<Vec<EditorEvent>>,
     profiler: RefCell<ProfilerCursor>,
+    profiler_subscribed: Cell<bool>,
     building: Cell<bool>,
 }
 
@@ -413,6 +430,7 @@ impl EditorEvents {
         self.disabled.borrow_mut().clear();
         self.pending.borrow_mut().clear();
         *self.profiler.borrow_mut() = ProfilerCursor::default();
+        self.profiler_subscribed.set(false);
         self.menu_stale.set(true);
     }
 
@@ -421,6 +439,7 @@ impl EditorEvents {
         self.disabled.borrow_mut().clear();
         self.pending.borrow_mut().clear();
         *self.profiler.borrow_mut() = ProfilerCursor::default();
+        self.profiler_subscribed.set(false);
         self.menu_stale.set(false);
     }
 
@@ -429,18 +448,88 @@ impl EditorEvents {
         self.connected.borrow().is_some()
     }
 
-    /// Record the viewport's latest profiler frame on connect so pre-existing
-    /// buffered frames are not replayed as newly captured events.
-    pub fn seed_profiler_viewport(&self, latest: Option<u64>) {
-        if self.is_connected() {
-            self.profiler.borrow_mut().viewport_last = latest;
+    /// Whether any connected editor code currently subscribes to `kind`.
+    pub fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+        self.connected
+            .borrow()
+            .as_ref()
+            .is_some_and(|(code, _)| code.has_subscribers(kind))
+    }
+
+    /// Advance the observed console sequence to `session`'s current tip so
+    /// entries logged before a new `ConsoleEntryReceived` subscription are not
+    /// replayed as backlog.
+    pub fn seed_console_sequence(&self, session: &EditorSession) {
+        if let Some((_, observed)) = self.connected.borrow_mut().as_mut() {
+            observed.console_next_sequence = session.console_next_sequence();
         }
+    }
+
+    /// Whether profiler frame observation cursors have been seeded for the
+    /// current `ProfilerFrameReceived` subscription span.
+    pub fn profiler_subscription_active(&self) -> bool {
+        self.profiler_subscribed.get()
+    }
+
+    /// Stop observing profiler frames and discard any queued profiler events.
+    pub fn clear_profiler_subscription(&self) {
+        if self.profiler_subscribed.replace(false) {
+            *self.profiler.borrow_mut() = ProfilerCursor::default();
+        }
+        self.pending
+            .borrow_mut()
+            .retain(|event| !matches!(event, EditorEvent::ProfilerFrameReceived(_)));
+    }
+
+    /// Record the viewport's latest profiler frame on connect or subscription
+    /// so pre-existing buffered frames are not replayed as newly captured events.
+    pub fn seed_profiler_viewport(&self, latest: Option<u64>) {
+        if self.has_subscribers(EditorEventKind::ProfilerFrameReceived) {
+            self.profiler.borrow_mut().viewport_last = latest;
+            self.profiler_subscribed.set(true);
+        } else {
+            self.clear_profiler_subscription();
+        }
+    }
+
+    /// Seed the cursor for an inspected `PlayMode` or `Remote` target when
+    /// `ProfilerFrameReceived` gains a subscriber so buffered frames are not
+    /// replayed as backlog.
+    pub fn seed_profiler_inspected(&self, session: &RefCell<EditorSession>, target: ProfilerTarget) {
+        if !self.has_subscribers(EditorEventKind::ProfilerFrameReceived) || target == ProfilerTarget::EditorViewport {
+            return;
+        }
+        let Ok(session_key) = session
+            .try_borrow()
+            .map(|session| session.profiler_inspection_session_key(target))
+        else {
+            return;
+        };
+        let Some(session_key) = session_key else {
+            if let Some(slot) = self.profiler.borrow_mut().inspected_mut(target) {
+                slot.session = None;
+                slot.last_frame = None;
+            }
+            self.profiler_subscribed.set(true);
+            return;
+        };
+        let newest = session
+            .try_borrow_mut()
+            .ok()
+            .and_then(|mut session| session.inspect_profiler_snapshot(target, None, 1).ok())
+            .and_then(|(_, snapshot)| snapshot.summaries.last().map(|summary| summary.frame_number));
+        if let Some(slot) = self.profiler.borrow_mut().inspected_mut(target) {
+            slot.session = Some(session_key);
+            slot.last_frame = newest;
+        }
+        self.profiler_subscribed.set(true);
     }
 
     /// Queue `ProfilerFrameReceived` for any new viewport frames since the
     /// last observation.
     pub fn observe_viewport_profiler(&self, render: &crate::render_coordinator::RenderCoordinator) {
-        if !self.is_connected() {
+        if !self.has_subscribers(EditorEventKind::ProfilerFrameReceived) {
+            self.clear_profiler_subscription();
             return;
         }
         let last_seen = self.profiler.borrow().viewport_last;
@@ -460,7 +549,10 @@ impl EditorEvents {
         target: ProfilerTarget,
         panel_snapshot: Option<&ProfilerSnapshot>,
     ) {
-        if !self.is_connected() || target == ProfilerTarget::EditorViewport {
+        if !self.has_subscribers(EditorEventKind::ProfilerFrameReceived) || target == ProfilerTarget::EditorViewport {
+            if !self.has_subscribers(EditorEventKind::ProfilerFrameReceived) {
+                self.clear_profiler_subscription();
+            }
             return;
         }
         let session_key = session.borrow().profiler_inspection_session_key(target);
@@ -673,23 +765,30 @@ impl EditorEvents {
     /// play mode, world, hierarchy, selection, undo, console entries, then
     /// build, asset, package and profiler events raised since. Handlers call
     /// back into the editor, so no session borrow may be held. A change a
-    /// handler makes is told on the next delivery. Returns whether handlers
-    /// or validators ran.
+    /// handler makes is told on the next delivery. Returns whether authoring
+    /// state or menu validity changed and managed surfaces should refresh.
     pub fn deliver(&self, session: &RefCell<EditorSession>) -> bool {
         let (code, events) = {
             let mut connected = self.connected.borrow_mut();
             let Some((code, observed)) = connected.as_mut() else {
                 return false;
             };
+            let observe_console = code.has_subscribers(EditorEventKind::ConsoleEntryReceived);
             let session_ref = session.borrow();
             let next = Observed::of(&session_ref);
-            let mut events = observed.changes(&next, &session_ref);
+            let mut events = observed.changes(&next, &session_ref, observe_console);
             events.append(&mut self.pending.borrow_mut());
             *observed = next;
             (Rc::clone(code), events)
         };
-        let menu_stale = self.menu_stale.replace(false) || !events.is_empty();
+        let state_changed = events.iter().any(EditorEvent::affects_menus_and_windows);
+        let menu_stale = self.menu_stale.replace(false) || state_changed;
         for event in events {
+            if !code.has_subscribers(event.event_kind()) {
+                continue;
+            }
+            let _suppress = matches!(event, EditorEvent::ConsoleEntryReceived { .. })
+                .then(|| ConsoleEventSuppressionGuard::enter(session));
             if let Err(error) = code.raise(&event) {
                 self.report_delivery_failure(
                     session,
@@ -714,18 +813,34 @@ impl EditorEvents {
         }
     }
 
-    // Advance the observed console sequence past the host's own delivery
-    // failure entry so a broken extension session cannot loop on its own error.
+    // Suppress the host's own delivery failure entry from `ConsoleEntryReceived`
+    // while keeping it visible in Console, without swallowing unrelated entries
+    // pushed by other code in the same tick.
     fn report_delivery_failure(&self, session: &RefCell<EditorSession>, message: String) {
         let mut session = session.borrow_mut();
+        session.begin_console_event_suppression();
         session.push_console_entry(ConsoleEntry::error(message, "editor extensions"));
-        if let Some((_, observed)) = self.connected.borrow_mut().as_mut() {
-            observed.console_next_sequence = session.console_next_sequence();
-        }
+        session.end_console_event_suppression();
+        session.publish_snapshot();
     }
 
     fn code(&self) -> Option<Rc<dyn EditorCode>> {
         self.connected.borrow().as_ref().map(|(code, _)| Rc::clone(code))
+    }
+}
+
+struct ConsoleEventSuppressionGuard<'a>(&'a RefCell<EditorSession>);
+
+impl<'a> ConsoleEventSuppressionGuard<'a> {
+    fn enter(session: &'a RefCell<EditorSession>) -> Self {
+        session.borrow_mut().begin_console_event_suppression();
+        Self(session)
+    }
+}
+
+impl Drop for ConsoleEventSuppressionGuard<'_> {
+    fn drop(&mut self) {
+        self.0.borrow_mut().end_console_event_suppression();
     }
 }
 

@@ -5,6 +5,7 @@ mod component_editor_structs;
 mod declared_menu_items;
 mod descriptor_targets;
 mod editor_events;
+mod editor_events_gating;
 mod graph_extensions;
 mod live_lifecycle;
 mod live_registrations;

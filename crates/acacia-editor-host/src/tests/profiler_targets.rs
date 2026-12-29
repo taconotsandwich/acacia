@@ -25,6 +25,7 @@ struct InspectedTarget {
     app: App,
     active: bool,
     session: Option<PlaySessionId>,
+    captures: std::sync::atomic::AtomicUsize,
 }
 
 impl InspectedTarget {
@@ -49,7 +50,12 @@ impl InspectedTarget {
             app,
             active: false,
             session: Some(PlaySessionId::fresh()),
+            captures: std::sync::atomic::AtomicUsize::new(0),
         }
+    }
+
+    fn capture_count(&self) -> usize {
+        self.captures.load(std::sync::atomic::Ordering::Acquire)
     }
 }
 
@@ -102,6 +108,7 @@ impl PlayModeBackend for PlayBackend {
 
     fn inspect(&mut self, request: InspectionRequest) -> InspectionReply {
         let guard = self.0.lock().unwrap();
+        guard.captures.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         guard
             .registry
             .answer_capture(guard.session, 1, request, &guard.app.world)
@@ -114,6 +121,7 @@ impl PlayModeBackend for PlayBackend {
             app,
             active: _,
             session,
+            captures: _,
         } = &mut *guard;
         registry.answer_command(*session, 1, request, &mut app.world)
     }
@@ -128,6 +136,7 @@ impl InspectionTransport for RemoteTransport {
 
     fn capture(&mut self, request: InspectionRequest) -> InspectionReply {
         let guard = self.0.lock().unwrap();
+        guard.captures.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
         guard
             .registry
             .answer_capture(guard.session, 1, request, &guard.app.world)
@@ -140,6 +149,7 @@ impl InspectionTransport for RemoteTransport {
             app,
             active: _,
             session,
+            captures: _,
         } = &mut *guard;
         registry.answer_command(*session, 1, request, &mut app.world)
     }
@@ -620,5 +630,104 @@ fn profiler_frame_received_streams_across_viewport_play_and_remote_without_profi
 
     services.session().borrow_mut().disconnect_remote_inspection();
     assert!(!services.observes_remote_profiler());
+    services.shutdown();
+}
+
+#[test]
+fn profiler_subscription_gates_inspections_and_skips_backlog_across_subscribe_unsubscribe() {
+    use acacia_editor_protocol::events::EditorEventKind;
+
+    crate::initialize_editor_registry();
+    let play_world = Arc::new(Mutex::new(InspectedTarget::new(77)));
+    let remote_world = Arc::new(Mutex::new(InspectedTarget::new(333)));
+
+    let mut session = acacia_editor::test_play_backend::session(PlayBackend(Arc::clone(&play_world)));
+    session.connect_remote_inspection_transport("127.0.0.1:46000", RemoteTransport(Arc::clone(&remote_world)));
+
+    let services = Rc::new(services_with(session, viewport_with_profiler(11)));
+    let code = crate::test_support::editor_events::Recorder::new(services.session());
+    code.unsubscribe_all();
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+    services.deliver_editor_events();
+    assert_eq!(code.menu_reads.get(), 1);
+    let initial_refreshes = services.managed_window_refreshes();
+
+    // Without a ProfilerFrameReceived subscriber: Play and Remote targets run zero
+    // inspections, raise zero events, run zero validators, refresh zero windows,
+    // and Remote polling stays asleep.
+    {
+        let mut session = services.session().borrow_mut();
+        session
+            .install_play_backend(PlayBackend(Arc::clone(&play_world)))
+            .unwrap();
+        session.enter_play_mode().unwrap();
+        session.sync_profiler_target_with_play();
+    }
+    for frame in 78..=80 {
+        push_inspected_frame(&play_world, frame);
+        services.observe_profiler_events(None);
+        services.deliver_editor_events();
+    }
+    assert_eq!(play_world.lock().unwrap().capture_count(), 0);
+    assert_eq!(code.raised_events.get(), 0);
+
+    services.set_profiler_target(ProfilerTarget::Remote);
+    assert!(!services.observes_remote_profiler());
+    for frame in 334..=335 {
+        push_inspected_frame(&remote_world, frame);
+        services.observe_profiler_events(None);
+        services.deliver_editor_events();
+    }
+    assert_eq!(remote_world.lock().unwrap().capture_count(), 0);
+    assert_eq!(code.raised_events.get(), 0);
+    let reads_before_sub = code.menu_reads.get();
+    let refreshes_before_sub = services.managed_window_refreshes();
+
+    // Subscribe dynamically while Remote already holds frames 333..=335: the
+    // backlog is skipped and only frames recorded after subscribing arrive.
+    code.subscribe(EditorEventKind::ProfilerFrameReceived);
+    assert!(services.observes_remote_profiler());
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), Vec::<u64>::new());
+    assert_eq!(code.raised_events.get(), 0);
+    assert_eq!(code.menu_reads.get(), reads_before_sub);
+    assert_eq!(services.managed_window_refreshes(), refreshes_before_sub);
+
+    push_inspected_frame(&remote_world, 336);
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [336]);
+    assert_eq!(code.raised_events.get(), 1);
+    assert_eq!(code.menu_reads.get(), reads_before_sub);
+    assert_eq!(services.managed_window_refreshes(), refreshes_before_sub);
+
+    // Unsubscribing stops remote inspections and puts remote polling back to sleep.
+    code.unsubscribe(EditorEventKind::ProfilerFrameReceived);
+    assert!(!services.observes_remote_profiler());
+    let captures_after_unsub = remote_world.lock().unwrap().capture_count();
+    for frame in 337..=339 {
+        push_inspected_frame(&remote_world, frame);
+        services.observe_profiler_events(None);
+        services.deliver_editor_events();
+    }
+    assert_eq!(remote_world.lock().unwrap().capture_count(), captures_after_unsub);
+    assert_eq!(code.raised_events.get(), 1);
+
+    // Re-subscribing skips frames 337..=339 and delivers only the new frame 340.
+    code.subscribe(EditorEventKind::ProfilerFrameReceived);
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), Vec::<u64>::new());
+    push_inspected_frame(&remote_world, 340);
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [340]);
+    assert_eq!(code.menu_reads.get(), reads_before_sub);
+    assert_eq!(services.managed_window_refreshes(), refreshes_before_sub);
+    assert!(refreshes_before_sub >= initial_refreshes);
+
     services.shutdown();
 }

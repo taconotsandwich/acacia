@@ -17,7 +17,8 @@ Package: none. Zone: tooling.
   root re-exports from `acacia-script-rs-derive` and registered in a
   linkme slice.
 - Runs those extensions in an `EditorPluginSession`: lifecycle hooks,
-  events, commands, previews, processors, tools and route calls, with host
+  events (reporting subscribed event kinds via `subscribed_events`),
+  commands, previews, processors, tools and route calls, with host
   requests going back through a callback.
 - Runs the linked package editors in process (`LinkedEditorSession`,
   `LinkedEditors`).

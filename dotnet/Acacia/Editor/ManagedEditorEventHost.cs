@@ -13,7 +13,10 @@ namespace Acacia.Editor;
 /// session closes it before its load context unloads, which drops every
 /// handler, so none runs after a reload or keeps the old code loaded.
 /// </summary>
-internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer = null)
+internal sealed class ManagedEditorEventHost(
+    Action<EditorEventKind>? observer = null,
+    Action? onSubscriptionsChanged = null
+)
 {
     private static readonly JsonSerializerOptions DiagnosticJson = new()
     {
@@ -28,11 +31,35 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
 
     internal int Count => _subscriptions.Count;
 
+    internal uint SubscriptionMask { get; private set; }
+
+    /// <summary>
+    /// Bit position matching <c>acacia_editor_protocol::events::EditorEventKind::bit</c>.
+    /// </summary>
+    internal static uint KindBit(EditorEventKind kind) =>
+        kind switch
+        {
+            EditorEventKind.PlayModeChanged => 1u << 0,
+            EditorEventKind.SelectionChanged => 1u << 1,
+            EditorEventKind.HierarchyChanged => 1u << 2,
+            EditorEventKind.WorldChanged => 1u << 3,
+            EditorEventKind.UndoChanged => 1u << 4,
+            EditorEventKind.Terrain2DPointSelectionChanged => 1u << 5,
+            EditorEventKind.Tilemap3DBrushChanged => 1u << 6,
+            EditorEventKind.BuildStarted => 1u << 7,
+            EditorEventKind.BuildFinished => 1u << 8,
+            EditorEventKind.AssetsChanged => 1u << 9,
+            EditorEventKind.ConsoleEntryReceived => 1u << 10,
+            EditorEventKind.ProfilerFrameReceived => 1u << 11,
+            _ => 0u,
+        };
+
     /// <summary>Drop every subscription and refuse new ones.</summary>
     public void Close()
     {
         _closed = true;
         _subscriptions.Clear();
+        UpdateSubscriptionMask();
     }
 
     /// <summary>
@@ -106,6 +133,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         }
 
         _subscriptions.Add((kind, handler));
+        UpdateSubscriptionMask();
     }
 
     /// <summary>Remove the latest equal subscription, as a multicast delegate does.</summary>
@@ -118,7 +146,25 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
         if (index >= 0)
         {
             _subscriptions.RemoveAt(index);
+            UpdateSubscriptionMask();
         }
+    }
+
+    private void UpdateSubscriptionMask()
+    {
+        uint mask = 0u;
+        foreach (var (kind, _) in _subscriptions)
+        {
+            mask |= KindBit(kind);
+        }
+
+        if (mask == SubscriptionMask)
+        {
+            return;
+        }
+
+        SubscriptionMask = mask;
+        onSubscriptionsChanged?.Invoke();
     }
 
     private static void RequireHandler(EditorEventKind kind, Delegate handler)

@@ -4,6 +4,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use acacia_editor::session::EditorSession;
+use acacia_editor_protocol::events::EditorEventKind;
 
 use crate::builds::BuildStage;
 use crate::editor_events::{EditorCode, EditorEvent, PlayModeHook, asset_changes_json};
@@ -21,6 +22,8 @@ pub struct Recorder {
     heard: RefCell<Vec<String>>,
     disabled: RefCell<Vec<String>>,
     pub(crate) menu_reads: Cell<usize>,
+    pub(crate) raised_events: Cell<usize>,
+    subscribed: Cell<u32>,
     build_failures: RefCell<Vec<String>>,
     asset_failures: RefCell<Vec<String>>,
     fail: bool,
@@ -37,6 +40,8 @@ impl Recorder {
             heard: RefCell::default(),
             disabled: RefCell::default(),
             menu_reads: Cell::new(0),
+            raised_events: Cell::new(0),
+            subscribed: Cell::new(EditorEventKind::ALL_MASK),
             build_failures: RefCell::default(),
             asset_failures: RefCell::default(),
             fail,
@@ -45,6 +50,21 @@ impl Recorder {
 
     pub fn take(&self) -> Vec<String> {
         self.heard.take()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn subscribe(&self, kind: EditorEventKind) {
+        self.subscribed.set(self.subscribed.get() | kind.bit());
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unsubscribe(&self, kind: EditorEventKind) {
+        self.subscribed.set(self.subscribed.get() & !kind.bit());
+    }
+
+    #[cfg(test)]
+    pub(crate) fn unsubscribe_all(&self) {
+        self.subscribed.set(0);
     }
 
     #[cfg(test)]
@@ -81,7 +101,12 @@ impl EditorCode for Recorder {
         Ok(())
     }
 
+    fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+        (self.subscribed.get() & kind.bit()) != 0
+    }
+
     fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
+        self.raised_events.set(self.raised_events.get() + 1);
         self.heard.borrow_mut().push(event.to_json());
         if self.fail {
             return Err(crate::editor_events::EditorCodeError::ExtensionMessage(

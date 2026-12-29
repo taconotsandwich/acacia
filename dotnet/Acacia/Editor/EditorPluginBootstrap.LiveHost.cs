@@ -47,6 +47,9 @@ internal static partial class EditorPluginBootstrap
     [ThreadStatic]
     private static ulong _startupSessionToken;
 
+    [ThreadStatic]
+    private static unsafe delegate* unmanaged[Cdecl]<ulong, uint, void> _startupEventSubscriptions;
+
     /// <summary>
     /// Bind the calls that wake and mark the session thread <paramref name="session"/>
     /// names. The session this thread loads next calls <paramref name="wake"/>
@@ -64,6 +67,15 @@ internal static partial class EditorPluginBootstrap
         _startupRefresh = refresh;
         _startupSessionToken = session;
     }
+
+    /// <summary>
+    /// Bind the callback the active startup session invokes whenever its
+    /// subscribed editor event kind bitmask changes.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupEventSubscriptions))]
+    public static unsafe void BindStartupEventSubscriptions(
+        delegate* unmanaged[Cdecl]<ulong, uint, void> setSubscriptions
+    ) => _startupEventSubscriptions = setSubscriptions;
 
     [UnmanagedCallersOnly(EntryPoint = nameof(BindStartupReports))]
     public static unsafe void BindStartupReports(delegate* unmanaged[Cdecl]<int, byte*, int, void> callback) =>

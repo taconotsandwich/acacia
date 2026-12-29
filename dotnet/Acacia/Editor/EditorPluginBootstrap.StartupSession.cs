@@ -47,6 +47,7 @@ internal static partial class EditorPluginBootstrap
         private Assembly[] _assemblies = Array.Empty<Assembly>();
         private readonly TimeSpan _cancelGrace;
         private readonly unsafe delegate* unmanaged[Cdecl]<ulong, void> _refresh;
+        private readonly unsafe delegate* unmanaged[Cdecl]<ulong, uint, void> _setEventSubscriptions;
         private readonly ulong _session;
         private bool _started;
         private volatile bool _notifyWrites;
@@ -55,6 +56,7 @@ internal static partial class EditorPluginBootstrap
         {
             _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
             _refresh = _startupRefresh;
+            _setEventSubscriptions = _startupEventSubscriptions;
             _session = _startupSessionToken;
             _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
             _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
@@ -63,7 +65,8 @@ internal static partial class EditorPluginBootstrap
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
                 NotifyManagedWrite,
-                context: new EditorSessionContext(_startupWake, _startupSessionToken)
+                context: new EditorSessionContext(_startupWake, _startupSessionToken),
+                onEventSubscriptionsChanged: NotifyEventSubscriptions
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
@@ -74,6 +77,12 @@ internal static partial class EditorPluginBootstrap
         {
             if (_notifyWrites && _refresh is not null)
                 _refresh(_session);
+        }
+
+        private unsafe void NotifyEventSubscriptions(uint mask)
+        {
+            if (_started && _setEventSubscriptions is not null)
+                _setEventSubscriptions(_session, mask);
         }
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
@@ -254,6 +263,7 @@ internal static partial class EditorPluginBootstrap
             Invoke(() =>
             {
                 _started = true;
+                NotifyEventSubscriptions(_host.EventSubscriptionMask);
                 _host.Windows.BeginInitialization();
                 RunHooks(EditorHook.CodeLoaded);
                 previous ??= ReadWindowState();
@@ -278,6 +288,7 @@ internal static partial class EditorPluginBootstrap
                 }
 
                 _host.Windows.CompleteInitialization();
+                NotifyEventSubscriptions(_host.EventSubscriptionMask);
                 _notifyWrites = true;
 
                 CurrentDeclarations();
@@ -390,6 +401,8 @@ internal static partial class EditorPluginBootstrap
                 // Before the unload: no handler may run once the code is
                 // going, and none may keep the load context alive.
                 _host.Events.Close();
+                if (_started)
+                    NotifyEventSubscriptions(0u);
                 cutOff = _host.Context.Close();
                 _bridge?.Retire();
                 _bridge = null;

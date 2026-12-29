@@ -5,7 +5,7 @@ use std::{
     rc::{Rc, Weak},
     sync::{
         Arc, Mutex, MutexGuard, PoisonError,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
     },
     task::Waker,
 };
@@ -111,11 +111,12 @@ impl Drop for DetachedHostScope {
     }
 }
 
-/// Per-session-thread waker and refresh flag, keyed by the token each thread
-/// hands the C# editor code it loads.
+/// Per-session-thread waker, refresh flag and subscribed event bitmask, keyed
+/// by the token each thread hands the C# editor code it loads.
 struct SessionChannel {
     waker: Option<Waker>,
     refresh_due: Arc<AtomicBool>,
+    event_subscriptions: Arc<AtomicU32>,
 }
 
 static SESSION_CHANNELS: Mutex<BTreeMap<u64, SessionChannel>> = Mutex::new(BTreeMap::new());
@@ -125,10 +126,12 @@ fn session_channels() -> MutexGuard<'static, BTreeMap<u64, SessionChannel>> {
 }
 
 /// The number that names this thread to the C# editor code it loads, paired
-/// with its refresh flag. Both go with the thread when it ends.
+/// with its refresh flag and event subscription bitmask. All go with the
+/// thread when it ends.
 struct SessionToken {
     id: u64,
     refresh_due: Arc<AtomicBool>,
+    event_subscriptions: Arc<AtomicU32>,
 }
 
 impl SessionToken {
@@ -136,15 +139,21 @@ impl SessionToken {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         let id = NEXT.fetch_add(1, Ordering::Relaxed);
         let refresh_due = Arc::new(AtomicBool::new(false));
+        let event_subscriptions = Arc::new(AtomicU32::new(0));
         let replaced = session_channels().insert(
             id,
             SessionChannel {
                 waker: None,
                 refresh_due: Arc::clone(&refresh_due),
+                event_subscriptions: Arc::clone(&event_subscriptions),
             },
         );
         drop(replaced);
-        Self { id, refresh_due }
+        Self {
+            id,
+            refresh_due,
+            event_subscriptions,
+        }
     }
 }
 
@@ -168,6 +177,12 @@ fn session_token() -> u64 {
 /// itself since the last call, clearing the flag.
 pub(crate) fn take_managed_refresh() -> bool {
     SESSION_TOKEN.with(|token| token.refresh_due.swap(false, Ordering::AcqRel))
+}
+
+/// Whether the active C# editor session on this thread currently has any
+/// subscriber or open window listening for `kind`.
+pub(crate) fn managed_event_subscribed(kind: acacia_editor_protocol::events::EditorEventKind) -> bool {
+    SESSION_TOKEN.with(|token| (token.event_subscriptions.load(Ordering::Acquire) & kind.bit()) != 0)
 }
 
 /// Have C# editor code this thread loads wake `waker` when it queues work
@@ -209,6 +224,35 @@ extern "C" fn refresh_session(session: u64) {
     }
 }
 
+/// The call C# editor code makes when its subscribed editor event bitmask
+/// changes (a handler subscribed/unsubscribed, an editor window opened/closed,
+/// or the session started/retired).
+extern "C" fn set_event_subscriptions(session: u64, mask: u32) {
+    let target = session_channels()
+        .get(&session)
+        .map(|channel| (Arc::clone(&channel.event_subscriptions), channel.waker.clone()));
+    let Some((subscriptions, waker)) = target else {
+        return;
+    };
+    let previous = subscriptions.swap(mask, Ordering::AcqRel);
+    let added = mask & !previous;
+    if added != 0
+        && let Some(waker) = waker
+    {
+        waker.wake();
+    }
+    if session == session_token()
+        && let Ok((services, _)) = entered()
+    {
+        if (added & acacia_editor_protocol::events::EditorEventKind::ConsoleEntryReceived.bit()) != 0 {
+            services.seed_console_event_sequence();
+        }
+        if ((previous ^ mask) & acacia_editor_protocol::events::EditorEventKind::ProfilerFrameReceived.bit()) != 0 {
+            services.sync_profiler_subscription();
+        }
+    }
+}
+
 /// The host dispatch callback the managed editor host calls.
 type HostDispatchFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
 /// The report callback the managed editor reports call.
@@ -219,6 +263,8 @@ type PluginLastErrorFn = extern "C" fn() -> *const u8;
 type PluginCheckExportFn = unsafe extern "C" fn(*const u8, usize, *const u8, usize, *const u8, usize) -> i32;
 /// The call the managed session makes to wake or mark its session thread.
 type SessionSignalFn = extern "C" fn(u64);
+/// The call the managed session makes when its event subscription bitmask changes.
+type SessionEventSubscriptionsFn = extern "C" fn(u64, u32);
 
 pub(super) fn bind(
     runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
@@ -240,6 +286,12 @@ pub(super) fn bind(
     // SAFETY: `wake_session` and `refresh_session` match the signature the
     // binding declares; each takes any session token.
     unsafe { bind_wake(wake_session, refresh_session, session_token()) };
+    // SAFETY: `EditorPluginBootstrap.BindStartupEventSubscriptions` takes the
+    // subscription mask callback as a `delegate* unmanaged[Cdecl]` of this signature.
+    let bind_subscriptions: unsafe extern "C" fn(SessionEventSubscriptionsFn) =
+        unsafe { runtime.get_function_pointer(assembly, bootstrap, "BindStartupEventSubscriptions") }?;
+    // SAFETY: `set_event_subscriptions` matches the signature the binding declares.
+    unsafe { bind_subscriptions(set_event_subscriptions) };
     // SAFETY: `EditorPluginBootstrap.BindStartupReports` takes the report
     // callback as a `delegate* unmanaged[Cdecl]` of exactly this signature.
     let bind_reports: unsafe extern "C" fn(HostReportFn) =
@@ -290,6 +342,18 @@ unsafe extern "C" fn report(level: i32, message: *const u8, length: i32) {
         // `fixed`-pinned UTF-8 array with its `Length`); they are copied out before returning.
         String::from_utf8_lossy(unsafe { std::slice::from_raw_parts(message, length) })
     };
+    if let Ok((services, _)) = entered()
+        && let Ok(mut session) = services.session().try_borrow_mut()
+    {
+        let entry = if level == REPORT_WARNING {
+            acacia_editor::state::ConsoleEntry::warn(text.into_owned(), "editor extensions")
+        } else {
+            acacia_editor::state::ConsoleEntry::error(text.into_owned(), "editor extensions")
+        };
+        session.push_console_entry(entry);
+        session.publish_snapshot();
+        return;
+    }
     if level == REPORT_WARNING {
         tracing::warn!(target: "editor extensions", "{text}");
     } else {

@@ -259,6 +259,40 @@ fn nested_contexts_restore_after_panics_and_are_unavailable_on_other_threads() {
 }
 
 #[test]
+fn subscribed_mask_tracks_dynamic_subscribe_unsubscribe_and_session_shutdown() {
+    let events = crate::EditorEvents::new();
+    assert_eq!(events.subscribed_mask(), 0);
+
+    let first = events.subscribe(EditorEventKind::ConsoleEntryReceived, |_| {}).unwrap();
+    let second = events.subscribe(EditorEventKind::ConsoleEntryReceived, |_| {}).unwrap();
+    let third = events
+        .subscribe(EditorEventKind::ProfilerFrameReceived, |_| {})
+        .unwrap();
+    assert_eq!(
+        events.subscribed_mask(),
+        EditorEventKind::ConsoleEntryReceived.bit() | EditorEventKind::ProfilerFrameReceived.bit()
+    );
+
+    events.unsubscribe(first);
+    assert_eq!(
+        events.subscribed_mask(),
+        EditorEventKind::ConsoleEntryReceived.bit() | EditorEventKind::ProfilerFrameReceived.bit(),
+        "removing one of two subscribers for a kind keeps that kind subscribed"
+    );
+
+    events.unsubscribe(second);
+    assert_eq!(events.subscribed_mask(), EditorEventKind::ProfilerFrameReceived.bit());
+
+    events.unsubscribe(third);
+    assert_eq!(events.subscribed_mask(), 0);
+
+    let _ = events.subscribe(EditorEventKind::UndoChanged, |_| {}).unwrap();
+    assert_eq!(events.subscribed_mask(), EditorEventKind::UndoChanged.bit());
+    assert!(events.clear().is_empty());
+    assert_eq!(events.subscribed_mask(), 0);
+}
+
+#[test]
 fn misused_hooks_gizmos_overlays_and_settings_pages_fail_to_compile() {
     let cases = trybuild::TestCases::new();
     cases.compile_fail("tests/fixtures/editor_draw_gizmo_arguments.rs");

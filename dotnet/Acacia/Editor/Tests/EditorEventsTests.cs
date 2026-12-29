@@ -176,6 +176,50 @@ public sealed class EditorEventsTests
         Assert.Equal(1, heard);
     }
 
+    [Fact]
+    public void Subscription_mask_tracks_subscribe_unsubscribe_and_close()
+    {
+        var notifications = new List<uint>();
+        ManagedEditorEventHost? events = null;
+        events = new ManagedEditorEventHost(onSubscriptionsChanged: () => notifications.Add(events!.SubscriptionMask));
+        Assert.Equal(0u, events.SubscriptionMask);
+
+        Action<ConsoleLogEntry> first = _ => { };
+        Action<ConsoleLogEntry> second = _ => { };
+        Action<ProfilerFrame> profiler = _ => { };
+        var consoleBit = ManagedEditorEventHost.KindBit(EditorEventKind.ConsoleEntryReceived);
+        var profilerBit = ManagedEditorEventHost.KindBit(EditorEventKind.ProfilerFrameReceived);
+
+        events.Subscribe(EditorEventKind.ConsoleEntryReceived, first);
+        events.Subscribe(EditorEventKind.ConsoleEntryReceived, second);
+        events.Subscribe(EditorEventKind.ProfilerFrameReceived, profiler);
+        Assert.Equal(consoleBit | profilerBit, events.SubscriptionMask);
+
+        events.Unsubscribe(EditorEventKind.ConsoleEntryReceived, first);
+        Assert.Equal(consoleBit | profilerBit, events.SubscriptionMask);
+
+        events.Unsubscribe(EditorEventKind.ConsoleEntryReceived, second);
+        Assert.Equal(profilerBit, events.SubscriptionMask);
+
+        events.Close();
+        Assert.Equal(0u, events.SubscriptionMask);
+        Assert.Equal(new[] { consoleBit, consoleBit | profilerBit, profilerBit, 0u }, notifications);
+    }
+
+    [Fact]
+    public void Event_kind_bits_are_unique_single_bits_for_every_kind()
+    {
+        uint combined = 0u;
+        foreach (var kind in Enum.GetValues<EditorEventKind>())
+        {
+            uint bit = ManagedEditorEventHost.KindBit(kind);
+            Assert.NotEqual(0u, bit);
+            Assert.Equal(0u, bit & (bit - 1u));
+            Assert.Equal(0u, combined & bit);
+            combined |= bit;
+        }
+    }
+
     // The old session is dropped, as a reload drops it, and only a weak
     // reference to the load context it ran the subscriber in comes back.
     [MethodImpl(MethodImplOptions.NoInlining)]

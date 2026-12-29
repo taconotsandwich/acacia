@@ -278,6 +278,21 @@ impl EditorPluginSession {
         }
         self.context.with(|| self.tools.enable(self.context.plugins()))
     }
+
+    /// Bitmask of [`EditorEventKind`] bits this session listens to through
+    /// registered handlers or open editor windows.
+    pub fn subscribed_events(&self) -> u32 {
+        if !self.active.get() || self.stopping.get() {
+            return 0;
+        }
+        let mut mask = self.context.events.subscribed_mask();
+        if self.windows.has_open_windows() {
+            mask |= EditorEventKind::SelectionChanged.bit()
+                | EditorEventKind::HierarchyChanged.bit()
+                | EditorEventKind::AssetsChanged.bit();
+        }
+        mask
+    }
 }
 
 fn reported(result: Result<Value, EditorSessionError>) -> Vec<String> {

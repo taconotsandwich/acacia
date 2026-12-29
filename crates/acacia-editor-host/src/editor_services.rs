@@ -119,6 +119,8 @@ pub struct EditorServices {
     /// Editor code ran from a delivery that could not refresh the managed
     /// windows; the next full delivery refreshes them.
     window_refresh_due: Cell<bool>,
+    #[cfg(test)]
+    managed_window_refreshes: Cell<usize>,
     /// The devices read for Play each frame.
     play_input: RefCell<Vec<Box<dyn crate::play_input::PlayInputPump>>>,
     /// Keeps headless tracing events flowing into this session's console until drop.
@@ -253,6 +255,8 @@ impl EditorServices {
             route_dispatches: Cell::new(0),
             build_request: Cell::new(false),
             window_refresh_due: Cell::new(false),
+            #[cfg(test)]
+            managed_window_refreshes: Cell::new(0),
             play_input: RefCell::default(),
             _log_subscription: None,
             notifications: RefCell::default(),
@@ -272,6 +276,45 @@ impl EditorServices {
 
     pub fn session(&self) -> &Rc<RefCell<EditorSession>> {
         &self.session
+    }
+
+    #[cfg(test)]
+    pub(crate) fn managed_window_refreshes(&self) -> usize {
+        self.managed_window_refreshes.get()
+    }
+
+    /// Advance the observed console sequence to the session's current tip when
+    /// a new `ConsoleEntryReceived` subscriber attaches so backlog entries are
+    /// not replayed.
+    pub(crate) fn seed_console_event_sequence(&self) {
+        if let Ok(session) = self.session.try_borrow() {
+            self.editor_events.seed_console_sequence(&session);
+        }
+    }
+
+    /// Reconcile profiler observation cursors with current `ProfilerFrameReceived`
+    /// subscriptions. Returns `true` when observation just activated and seeded
+    /// the active target's cursor so buffered frames are not replayed.
+    pub(crate) fn sync_profiler_subscription(&self) -> bool {
+        if !self
+            .editor_events
+            .has_subscribers(acacia_editor_protocol::events::EditorEventKind::ProfilerFrameReceived)
+        {
+            self.editor_events.clear_profiler_subscription();
+            return false;
+        }
+        if self.editor_events.profiler_subscription_active() {
+            return false;
+        }
+        let Ok(target) = self.session.try_borrow().map(|session| session.profiler_target()) else {
+            return false;
+        };
+        self.editor_events
+            .seed_profiler_viewport(self.render.latest_profiler_frame_number());
+        if target != acacia_profiler::ProfilerTarget::EditorViewport {
+            self.editor_events.seed_profiler_inspected(&self.session, target);
+        }
+        true
     }
 
     /// Drain the session-level refresh flag set by writes C# editor code served
@@ -299,6 +342,7 @@ impl EditorServices {
             self.refresh_viewport_overlays();
             self.refresh_settings_page();
         }
+        self.sync_profiler_subscription();
         self.sync_settings_page();
         self.agentic_board.sample(&self.published());
     }
@@ -319,10 +363,18 @@ impl EditorServices {
 
     /// Observe newly recorded profiler frames for the active target so
     /// subscribers receive `ProfilerFrameReceived` even when the Profiler panel
-    /// is closed. Reuses `panel_update` when it already polled the same target
-    /// cleanly on this tick.
+    /// is closed. Does nothing when no code subscribes to `ProfilerFrameReceived`.
+    /// Reuses `panel_update` when it already polled the same target cleanly on
+    /// this tick.
     pub fn observe_profiler_events(&self, panel_update: Option<&crate::render_coordinator::tick::ProfilerPanelUpdate>) {
-        if !self.editor_events.is_connected() {
+        if !self
+            .editor_events
+            .has_subscribers(acacia_editor_protocol::events::EditorEventKind::ProfilerFrameReceived)
+        {
+            self.editor_events.clear_profiler_subscription();
+            return;
+        }
+        if self.sync_profiler_subscription() {
             return;
         }
         let target = self.session.borrow().profiler_target();
@@ -343,7 +395,10 @@ impl EditorServices {
     /// Whether connected editor code needs remote profiler polling even while
     /// the Profiler panel is closed.
     pub(crate) fn observes_remote_profiler(&self) -> bool {
-        if !self.editor_events.is_connected() {
+        if !self
+            .editor_events
+            .has_subscribers(acacia_editor_protocol::events::EditorEventKind::ProfilerFrameReceived)
+        {
             return false;
         }
         let session = self.session.borrow();
@@ -421,7 +476,10 @@ impl EditorServices {
         )
         .entered();
         self.route_dispatches.set(self.route_dispatches.get() + 1);
-        self.background.drain_logs(&mut self.session.borrow_mut());
+        let suppressing_console = self.session.borrow().is_suppressing_console_events();
+        if !suppressing_console {
+            self.background.drain_logs(&mut self.session.borrow_mut());
+        }
         let version = self.snapshots.version();
         let dispatch = || crate::live_routes::dispatch_request(host, self, metrics, request, caller);
         // An invocation's steps are timed and named by the invocation.
@@ -430,7 +488,11 @@ impl EditorServices {
         } else {
             self.agentic_board.timed(None, &request.api, dispatch)
         };
-        let drained = self.background.drain_logs(&mut self.session.borrow_mut());
+        let drained = if suppressing_console || self.session.borrow().is_suppressing_console_events() {
+            0
+        } else {
+            self.background.drain_logs(&mut self.session.borrow_mut())
+        };
         let hints = acacia_editor::protocol::refresh_hints(&outcome.response);
         // A query writes nothing and is answered from a snapshot the session
         // publishes for it. With no log drained since, that snapshot shows the

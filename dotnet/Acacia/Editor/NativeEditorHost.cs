@@ -4,8 +4,14 @@ namespace Acacia.Editor;
 
 internal sealed class NativeEditorHost : IEditorHost
 {
+    private static readonly uint WindowEventMask =
+        ManagedEditorEventHost.KindBit(EditorEventKind.SelectionChanged)
+        | ManagedEditorEventHost.KindBit(EditorEventKind.HierarchyChanged)
+        | ManagedEditorEventHost.KindBit(EditorEventKind.AssetsChanged);
+
     private readonly IEditorHostTransport _transport;
     private readonly Action _onWrite;
+    private readonly Action<uint>? _onEventSubscriptionsChanged;
     private readonly ManagedEditorEventHost _events;
     private readonly ManagedEditorDeclarationHost _editorDeclarations;
     private readonly ManagedEditorWindowHost _editorWindows;
@@ -14,22 +20,37 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly EditorSessionContext _context;
     private readonly bool _presentWindows;
     private long _declarationRevision;
+    private uint _reportedEventMask;
 
     public NativeEditorHost(
         IEditorHostTransport transport,
         Action onWrite,
         bool presentWindows = true,
-        EditorSessionContext? context = null
+        EditorSessionContext? context = null,
+        Action<uint>? onEventSubscriptionsChanged = null
     )
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         _presentWindows = presentWindows;
         _context = context ?? new EditorSessionContext();
+        _onEventSubscriptionsChanged = onEventSubscriptionsChanged;
         _editorDeclarations = new ManagedEditorDeclarationHost(OnDeclarationChanged);
-        _editorWindows = new ManagedEditorWindowHost(onWrite, OnDeclarationChanged);
+        _editorWindows = new ManagedEditorWindowHost(onWrite, OnDeclarationChanged, OnEventSubscriptionsChanged);
         _editorOverlays = new ManagedEditorOverlayHost(onWrite, OnDeclarationChanged);
-        _events = new ManagedEditorEventHost(_editorWindows.OnEditorEvent);
+        _events = new ManagedEditorEventHost(_editorWindows.OnEditorEvent, OnEventSubscriptionsChanged);
+    }
+
+    internal uint EventSubscriptionMask =>
+        _events.SubscriptionMask | (_editorWindows.HasOpenWindows ? WindowEventMask : 0u);
+
+    private void OnEventSubscriptionsChanged()
+    {
+        var mask = EventSubscriptionMask;
+        if (mask == _reportedEventMask)
+            return;
+        _reportedEventMask = mask;
+        _onEventSubscriptionsChanged?.Invoke(mask);
     }
 
     internal ulong DeclarationRevision => (ulong)Volatile.Read(ref _declarationRevision);

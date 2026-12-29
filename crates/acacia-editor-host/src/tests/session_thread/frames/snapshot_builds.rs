@@ -341,3 +341,60 @@ fn a_tick_delivers_profiler_frames_without_the_profiler_panel_open() {
         .collect();
     assert_eq!(frames, [25]);
 }
+
+#[test]
+fn remote_profiler_keeps_session_thread_awake_only_while_subscribed() {
+    use acacia_editor_protocol::events::EditorEventKind;
+
+    let mut state = window_state();
+    let services = state.services().unwrap().clone();
+    let game = Connection::default();
+    game.set(Some(PlaySessionId::fresh()));
+    {
+        let mut session = services.session().borrow_mut();
+        session.connect_remote_inspection_transport("127.0.0.1:46000", game.clone());
+        session.set_profiler_target(acacia_profiler::ProfilerTarget::Remote);
+    }
+    let code = crate::test_support::editor_events::Recorder::new(services.session());
+    code.unsubscribe_all();
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+
+    let snapshots = services.session().borrow().snapshot_handle();
+    let start = Instant::now();
+    let mut step = |millis| {
+        let published = snapshots.read().snapshot;
+        let _host = state.managed_scope();
+        state
+            .tick_at(&published, start + Duration::from_millis(millis))
+            .unwrap()
+    };
+    // Settle initial startup ticks.
+    step(0);
+    step(1);
+
+    let unsubscribed = step(2);
+    assert!(!services.observes_remote_profiler());
+    assert_eq!(
+        unsubscribed.due, None,
+        "remote target must not keep the session thread awake without a ProfilerFrameReceived subscriber"
+    );
+
+    code.subscribe(EditorEventKind::ProfilerFrameReceived);
+    let subscribed = step(3);
+    assert!(services.observes_remote_profiler());
+    assert_eq!(
+        subscribed.due,
+        Some(start + Duration::from_millis(3)),
+        "subscribing to ProfilerFrameReceived wakes polling for a connected Remote target"
+    );
+
+    code.unsubscribe(EditorEventKind::ProfilerFrameReceived);
+    let unsubscribed_again = step(4);
+    assert!(!services.observes_remote_profiler());
+    assert_eq!(
+        unsubscribed_again.due, None,
+        "unsubscribing from ProfilerFrameReceived lets the session thread rest again"
+    );
+}

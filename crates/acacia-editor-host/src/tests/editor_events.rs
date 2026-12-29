@@ -747,3 +747,85 @@ fn profiler_frames_raise_profiler_frame_received_even_with_profiler_panel_closed
     assert_eq!(encoded["frame"]["gauges"][0]["value"], 0.0);
     render.shutdown();
 }
+
+#[test]
+fn console_and_profiler_events_gate_observation_and_skip_validators_and_refreshes() {
+    let session = editor();
+    let render = viewport_render_with_profiler();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    code.unsubscribe_all();
+    events.connect(code.clone(), &session.borrow());
+    events.seed_profiler_viewport(render.latest_profiler_frame_number());
+    // Initial connect runs validators once.
+    assert!(events.deliver(&session));
+    assert_eq!(code.menu_reads.get(), 1);
+    assert_eq!(code.raised_events.get(), 0);
+
+    // Without subscribers: console entries and profiler frames over several ticks
+    // raise nothing, run no validators, and request no window refresh.
+    for frame in 1..=4 {
+        session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::info(format!("ignored {frame}"), "test"));
+        push_viewport_frame(&render, sample_profiler_frame(frame));
+        events.observe_viewport_profiler(&render);
+        assert!(!events.deliver(&session));
+    }
+    assert_eq!(code.raised_events.get(), 0);
+    assert_eq!(code.menu_reads.get(), 1);
+    assert!(code.take().is_empty());
+
+    // Subscribe to both diagnostic streams and seed viewport cursor: backlog is skipped.
+    code.subscribe(EditorEventKind::ConsoleEntryReceived);
+    code.subscribe(EditorEventKind::ProfilerFrameReceived);
+    events.seed_profiler_viewport(render.latest_profiler_frame_number());
+    events.observe_viewport_profiler(&render);
+    assert!(!events.deliver(&session));
+    assert_eq!(code.raised_events.get(), 0);
+
+    // New console entries and profiler frames reach subscribers without running
+    // menu validators or returning true (refresh) from deliver().
+    for frame in 5..=7 {
+        session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::info(format!("live {frame}"), "test"));
+        push_viewport_frame(&render, sample_profiler_frame(frame));
+        events.observe_viewport_profiler(&render);
+        assert!(!events.deliver(&session));
+    }
+    assert_eq!(code.raised_events.get(), 6);
+    assert_eq!(code.menu_reads.get(), 1, "diagnostic streams must not run validators");
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    let messages: Vec<&str> = heard
+        .iter()
+        .filter(|event| event["kind"] == "consoleEntryReceived")
+        .map(|event| event["entry"]["message"].as_str().unwrap())
+        .collect();
+    let frames: Vec<u64> = heard
+        .iter()
+        .filter(|event| event["kind"] == "profilerFrameReceived")
+        .map(|event| event["frame"]["frameNumber"].as_u64().unwrap())
+        .collect();
+    assert_eq!(messages, ["live 5", "live 6", "live 7"]);
+    assert_eq!(frames, [5, 6, 7]);
+
+    // Unsubscribing stops both streams again.
+    code.unsubscribe(EditorEventKind::ConsoleEntryReceived);
+    code.unsubscribe(EditorEventKind::ProfilerFrameReceived);
+    for frame in 8..=10 {
+        session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::info(format!("after unsub {frame}"), "test"));
+        push_viewport_frame(&render, sample_profiler_frame(frame));
+        events.observe_viewport_profiler(&render);
+        assert!(!events.deliver(&session));
+    }
+    assert_eq!(code.raised_events.get(), 6);
+    assert_eq!(code.menu_reads.get(), 1);
+    render.shutdown();
+}
