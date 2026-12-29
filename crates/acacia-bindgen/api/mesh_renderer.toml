@@ -5,7 +5,7 @@ generate_ffi = true
 rust_module = "rendering3d"
 csharp_name = "FfiMeshFilter"
 fields = [
-    { name = "mesh", type = "AssetRef<Mesh>" },
+    { name = "mesh", type = "MeshRef" },
 ]
 
 [[types]]

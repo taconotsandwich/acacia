@@ -96,7 +96,12 @@ fn overlay_decal_record_get_round_trips() {
 #[test]
 fn overlay_mesh_filter_record_get_round_trips() {
     let entity = Entity::new(45, 1);
-    let mesh = [9; 16];
+    let mesh = crate::ffi_types::FfiMeshRef {
+        kind: 1,
+        _pad: [0; 7],
+        handle: 0,
+        asset_id: [9; 16],
+    };
     begin_script_overlay();
     assert!(overlay_get_mesh_filter(entity).is_none());
     overlay_record_mesh_filter(entity, mesh);

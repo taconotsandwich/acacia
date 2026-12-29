@@ -98,11 +98,11 @@ pub fn overlay_get_billboard_renderer(entity: Entity) -> Option<PendingBillboard
     overlay_get_value(entity, "acacia.billboard_renderer")
 }
 
-pub fn overlay_record_mesh_filter(entity: Entity, value: [u8; 16]) {
+pub fn overlay_record_mesh_filter(entity: Entity, value: crate::ffi_types::FfiMeshRef) {
     overlay_record_value(entity, "acacia.mesh_filter", value);
 }
 
-pub fn overlay_get_mesh_filter(entity: Entity) -> Option<[u8; 16]> {
+pub fn overlay_get_mesh_filter(entity: Entity) -> Option<crate::ffi_types::FfiMeshRef> {
     overlay_get_value(entity, "acacia.mesh_filter")
 }
 

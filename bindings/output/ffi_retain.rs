@@ -2590,21 +2590,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_asset_vertex_count();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_mesh_create_from_data();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_create_primitive();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_filter_get();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_filter_set();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_mesh_release();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_renderer_get();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_renderer_set();
-        #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_mesh_update_from_data();
         fn acacia_native_script_invoke_method();
         fn acacia_native_script_method_lookup();
         #[cfg(feature = "acacia-navigation2d")]
@@ -3416,6 +3410,16 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_rigidbody3d_sleep();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_rigidbody3d_wake_up();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_runtime_mesh_create();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_runtime_mesh_destroy();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_runtime_mesh_generate_normals();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_runtime_mesh_get_info();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_runtime_mesh_update();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_runtime_texture_apply();
         #[cfg(feature = "acacia-rendering")]
@@ -7413,21 +7417,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_mesh_create_from_data as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_create_primitive as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_filter_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_filter_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_mesh_release as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_renderer_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_renderer_set as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_mesh_update_from_data as *const () as usize);
     black_box(acacia_native_script_invoke_method as *const () as usize);
     black_box(acacia_native_script_method_lookup as *const () as usize);
     #[cfg(feature = "acacia-navigation2d")]
@@ -8239,6 +8237,16 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_rigidbody3d_sleep as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_rigidbody3d_wake_up as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_runtime_mesh_create as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_runtime_mesh_destroy as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_runtime_mesh_generate_normals as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_runtime_mesh_get_info as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_runtime_mesh_update as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_runtime_texture_apply as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

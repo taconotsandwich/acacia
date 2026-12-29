@@ -11,22 +11,17 @@ public sealed partial class MeshFilter : Component3D
         Transform3D = Transform3D.For(entity);
     }
 
-    /// <summary>The mesh asset used for rendering.</summary>
-    public AssetRef<MeshAsset> Mesh
+    /// <summary>The mesh used for rendering: an imported mesh asset or a <see cref="RuntimeMesh"/>.</summary>
+    public MeshRef Mesh
     {
-        get => AssetRef<MeshAsset>.From(ReadData().Mesh.ToGuid());
-        set
-        {
-            FfiMeshFilter data = ReadData();
-            data.Mesh = FfiAssetRef.FromGuid(value.Id.Value);
-            WriteData(data);
-        }
+        get => MeshRef.FromFfi(ReadData().Mesh);
+        set => WriteData(new FfiMeshFilter { Mesh = value.ToFfi() });
     }
 
     /// <summary>Add or replace the mesh filter component on an entity.</summary>
-    internal static MeshFilter Add(Entity entity, AssetRef<MeshAsset> mesh)
+    internal static MeshFilter Add(Entity entity, MeshRef mesh)
     {
-        var data = new FfiMeshFilter { Mesh = FfiAssetRef.FromGuid(mesh.Id.Value) };
+        var data = new FfiMeshFilter { Mesh = mesh.ToFfi() };
 
         unsafe
         {
