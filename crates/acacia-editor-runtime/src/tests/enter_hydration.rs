@@ -146,7 +146,7 @@ fn enter_describes_the_games_window_from_the_projects_settings() {
         .app
         .world
         .resource::<acacia_window::WindowState>();
-    assert_eq!(state.title, "harbour");
+    assert_eq!(state.title, "test-project");
     assert_eq!(state.fullscreen, acacia_app::WindowMode::Borderless);
     assert_eq!(state.present_mode, acacia_app::PresentMode::Mailbox);
     assert_eq!((state.width, state.height), (640, 360));

@@ -229,7 +229,7 @@ fn a_headless_game_sees_the_window_its_project_asks_for() {
 
     let headless = project_enabling(&["acacia-window"]);
     enter_view(&mut backend, &world, headless.path(), "headless").unwrap();
-    let asked_for = ("harbour".to_owned(), 1280, 720, 1.0, true);
+    let asked_for = ("test-project".to_owned(), 1280, 720, 1.0, true);
     assert_eq!(seen(&backend), asked_for);
     backend.set_viewport(game_view).unwrap();
     backend.step(1).unwrap();
@@ -239,7 +239,7 @@ fn a_headless_game_sees_the_window_its_project_asks_for() {
     // A client with a view has a window without the package too.
     let viewed = project_enabling(&[]);
     enter_view(&mut backend, &world, viewed.path(), "window").unwrap();
-    assert_eq!(seen(&backend), ("harbour".to_owned(), 640, 360, 2.0, false));
+    assert_eq!(seen(&backend), ("test-project".to_owned(), 640, 360, 2.0, false));
     backend.exit().unwrap();
 }
 
