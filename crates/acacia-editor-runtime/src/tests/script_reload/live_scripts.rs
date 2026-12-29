@@ -198,8 +198,13 @@ fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptR
         .expect("the game has a script");
     app.world.resource_mut::<ManagedScriptStore>().remove(entity, live);
     acacia_scripting_core::managed_component::remove(&mut app.world, entity, live);
+    let field_types = app
+        .world
+        .resource::<FieldMapResource>()
+        .live_field_types_for_script_name(LIVE)
+        .expect("live script field types");
     let mut pending = PendingScriptFields::default();
-    pending.insert_live_fields_with_enabled(LIVE.to_owned(), speed_fields(7), true);
+    pending.insert_live_fields_with_enabled(LIVE.to_owned(), speed_fields(7), true, field_types);
     app.world.add_component(entity, pending);
     Err("the new assembly does not load".to_owned())
 }

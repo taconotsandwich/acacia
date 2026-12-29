@@ -271,9 +271,13 @@ pub enum ReferenceTableError {
     InvalidSchema(String),
     #[error("unknown concrete type ID {0:#018x}")]
     UnknownConcreteType(u64),
-    #[error("reference type {concrete_type_id:#018x} has the layout {next:?}, but a stored row of it has {previous:?}")]
+    #[error(
+        "reference type {full_name:?} ({concrete_type_id:#018x}) has the layout {next:?}, \
+         but a stored row of it has {previous:?}"
+    )]
     ReferenceLayoutChanged {
         concrete_type_id: u64,
+        full_name: String,
         previous: ReferenceLayoutId,
         next: ReferenceLayoutId,
     },

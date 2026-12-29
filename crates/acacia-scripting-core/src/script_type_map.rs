@@ -300,14 +300,22 @@ impl ScriptTypeMap {
         debug_assert_ne!(layout_fingerprint, 0);
         if let Some(staged) = self.staged.as_mut() {
             if let Some(existing) = staged.type_map.get_mut(&script_type_id) {
+                if existing.layout_fingerprint != layout_fingerprint {
+                    existing.field_blob_size = 0;
+                    existing.field_blob_alignment = 1;
+                    existing.user_field_size = 0;
+                }
                 existing.name = name;
                 existing.layout_fingerprint = layout_fingerprint;
                 existing.callback_mask = callback_mask;
                 return;
             }
 
-            let (field_blob_size, field_blob_alignment, user_field_size) =
-                self.type_map.get(&script_type_id).map_or((0, 1, 0), |existing| {
+            let (field_blob_size, field_blob_alignment, user_field_size) = self
+                .type_map
+                .get(&script_type_id)
+                .filter(|existing| existing.layout_fingerprint == layout_fingerprint)
+                .map_or((0, 1, 0), |existing| {
                     (
                         existing.field_blob_size,
                         existing.field_blob_alignment,

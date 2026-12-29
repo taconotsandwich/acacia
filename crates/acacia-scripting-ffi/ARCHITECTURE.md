@@ -107,8 +107,8 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
     A zone export that panics keeps the handles already given out: both hosts run in `resource_scope`.
 17. A node spawn applies the world's `NodeLoadPolicy` at the call, so Play refuses what a build does.
 18. The harness runs the game's lifecycle nodes with its world unbound, as a player's frame does, so access holds as in a game; no player carries it.
-19. A registration set that commits without the type of a script that holds no instance, or with that type refused, drops its
-    storage and leaves it waiting with its fields by name, read under the field map the storage was made with.
+19. A registration set that drops, refuses or changes the layout of a neutralized script's type drops its storage and keeps its
+    fields and old types by name; reattaching converts what fits and warns once per script and field on initializer fallback.
 
 ## Dependencies
 

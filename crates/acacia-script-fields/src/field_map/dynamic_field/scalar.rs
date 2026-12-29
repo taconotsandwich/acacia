@@ -172,7 +172,7 @@ fn read_dynamic_float_vector(cursor: &mut Cursor<&[u8]>, component_count: usize)
 /// Write one 16-byte world/asset reference element: the raw UUID bytes, or all
 /// zero for an empty string or explicit null marker. Other values and
 /// malformed UUID strings are rejected, matching strict fixed-blob hydration.
-fn write_dynamic_ref(out: &mut Vec<u8>, value: &acacia_binary::Value) -> Option<()> {
+pub(in super::super) fn write_dynamic_ref(out: &mut Vec<u8>, value: &acacia_binary::Value) -> Option<()> {
     let mut bytes = [0u8; 16];
     if !is_null_value(value) {
         let text = value.as_str()?;
@@ -196,7 +196,7 @@ fn read_dynamic_ref(cursor: &mut Cursor<&[u8]>) -> Option<acacia_binary::Value> 
     }
 }
 
-fn write_dynamic_string(out: &mut Vec<u8>, value: &str) {
+pub(in super::super) fn write_dynamic_string(out: &mut Vec<u8>, value: &str) {
     let bytes = value.as_bytes();
     write_i32(out, i32::try_from(bytes.len()).unwrap_or(i32::MAX));
     out.extend_from_slice(bytes);

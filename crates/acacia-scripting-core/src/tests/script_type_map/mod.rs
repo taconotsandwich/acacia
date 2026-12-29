@@ -257,6 +257,36 @@ fn staged_registration_revisions_are_atomic_and_projected() {
 }
 
 #[test]
+fn staged_register_inherits_blob_layout_only_when_fingerprint_matches() {
+    let mut map = ScriptTypeMap::new();
+    let id = make_id(1);
+    register(&mut map, 1, "Hero");
+    map.register_field_blob(id, 16, 8, 12);
+
+    map.begin_registration_set();
+    map.register(id, "Hero".to_owned(), LAYOUT_FINGERPRINT, CallbackMask::ALL);
+    let same = map.registration_info(id).unwrap();
+    assert_eq!(
+        (same.field_blob_size, same.field_blob_alignment, same.user_field_size),
+        (16, 8, 12)
+    );
+    map.abort_registration_set();
+
+    map.begin_registration_set();
+    map.register(id, "Hero".to_owned(), LAYOUT_FINGERPRINT + 1, CallbackMask::ALL);
+    let changed = map.registration_info(id).unwrap();
+    assert_eq!(
+        (
+            changed.field_blob_size,
+            changed.field_blob_alignment,
+            changed.user_field_size
+        ),
+        (0, 1, 0)
+    );
+    map.abort_registration_set();
+}
+
+#[test]
 fn len_and_is_empty() {
     let mut map = ScriptTypeMap::new();
     assert!(map.is_empty());

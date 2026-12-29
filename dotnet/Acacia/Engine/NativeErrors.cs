@@ -10,11 +10,10 @@ internal static class NativeErrors
             throw new InvalidOperationException(Describe(message, status));
     }
 
-    internal static string Describe(string message, StatusCode status)
-    {
-        var detail = TakeLastError();
-        return string.IsNullOrEmpty(detail) ? $"{message}: {status}" : $"{message}: {status} ({detail})";
-    }
+    internal static string Describe(string message, StatusCode status) => Describe(message, status, TakeLastError());
+
+    internal static string Describe(string message, StatusCode status, string? detail) =>
+        string.IsNullOrEmpty(detail) ? $"{message}: {status}" : $"{message}: {status} ({detail})";
 
     internal static string Describe(string message)
     {

@@ -25,6 +25,9 @@ public interface IAura
 public sealed class Glow : IAura
 {
     public int Strength;
+#if GLOW_LAYOUT_CHANGED
+    public int Radius = 2;
+#endif
 }
 
 #if !AURA_SCRIPT_REMOVED

@@ -292,6 +292,128 @@ fn registration_set_rejects_live_type_removal_without_partial_cleanup() {
 }
 
 #[test]
+fn a_changed_layout_replaces_neutralized_storage_with_live_fields_and_types() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let name = "Game.ChangedLayoutScript";
+        let (entry, entity) = stored_script(scope, name);
+        let mut pending = PendingScriptFields::default();
+        pending.insert_existing_native(name.to_owned());
+        pending.set_enabled(name, false);
+        scope.with_mut(|world| world.add_component(entity, pending));
+
+        let changed = acacia_script_fields::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+            type_id: entry.type_id,
+            layout_fingerprint: 0,
+            network_schema_id: 0,
+            blob_size: 8,
+            blob_alignment: 8,
+            fields: vec![FieldEntry {
+                former_names: Vec::new(),
+                replication: Default::default(),
+                type_tag: acacia_script_fields::field_map::DYNAMIC_TAG_F64,
+                ecs_offset: 0,
+                name: "Value".to_owned(),
+            }],
+            dynamic_fields: Vec::new(),
+            default_blob: vec![0; 8],
+            dynamic_defaults: Vec::new(),
+        })
+        .unwrap();
+        assert_ne!(changed.layout_fingerprint, entry.layout_fingerprint);
+
+        assert_eq!(
+            load_staged_registration_set(std::slice::from_ref(&changed), &[name]),
+            StatusCode::Ok
+        );
+
+        scope.with_mut(|world| {
+            let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+            let script_types = world.resource::<ScriptTypeMap>();
+            let info = script_types.get(type_id).expect("updated registration");
+            assert_eq!(info.layout_fingerprint, changed.layout_fingerprint);
+            assert_eq!(
+                (info.field_blob_size, info.field_blob_alignment, info.user_field_size),
+                (8, 8, 8)
+            );
+            drop(script_types);
+            assert_waits_by_field_name(world, entity, name, &entry);
+            let pending = world.get_component::<PendingScriptFields>(entity).unwrap();
+            let old_types = pending.live_field_types(name).expect("old field types recorded");
+            assert_eq!(
+                old_types.get("Value"),
+                Some(&acacia_script_fields::LiveFieldType::scalar(
+                    acacia_script_fields::field_map::DYNAMIC_TAG_I32
+                ))
+            );
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn authored_records_stay_strict_while_live_records_keep_initializers_on_mismatch() {
+    let mut world = setup_world();
+    enter_world(&mut world, |scope| {
+        let name = "Game.StrictVsLive";
+        let mut entry = fixed_i32_field_map_entry(name, "Count");
+        entry.default_blob = 55i32.to_le_bytes().to_vec();
+        assert_eq!(
+            load_staged_registration_set(std::slice::from_ref(&entry), &[name]),
+            StatusCode::Ok
+        );
+        let type_id = ScriptTypeId::from_raw_unchecked(entry.type_id);
+        let (authored_entity, live_entity) = scope.with_mut(|world| {
+            PendingScriptFields::register(world);
+            let authored_entity = world.spawn();
+            let mut authored = PendingScriptFields::default();
+            authored.insert_authored_fields(name.to_owned(), authored_fields("Count = \"text\""));
+            world.add_component(authored_entity, authored);
+
+            let live_entity = world.spawn();
+            let mut live = PendingScriptFields::default();
+            live.insert_live_fields_with_enabled(
+                name.to_owned(),
+                authored_fields("Count = \"text\""),
+                true,
+                acacia_script_fields::LiveScriptFieldTypes::from_iter_fields([(
+                    "Count".to_owned(),
+                    acacia_script_fields::LiveFieldType::scalar(acacia_script_fields::field_map::DYNAMIC_TAG_STRING),
+                )]),
+            );
+            world.add_component(live_entity, live);
+            (authored_entity, live_entity)
+        });
+
+        assert_eq!(
+            acacia_script_attach(
+                FfiEntity::from(authored_entity),
+                FfiScriptTypeId(entry.type_id),
+                FfiGCHandle(101),
+            ),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_script_attach(
+                FfiEntity::from(live_entity),
+                FfiScriptTypeId(entry.type_id),
+                FfiGCHandle(102),
+            ),
+            StatusCode::Ok
+        );
+        scope.with_mut(|world| {
+            let store = world.resource::<ManagedScriptStore>();
+            let fixed = store
+                .get(live_entity, type_id)
+                .expect("live script attached with initializer")
+                .fixed_fields();
+            assert_eq!(i32::from_le_bytes(fixed.try_into().unwrap()), 55);
+        });
+    })
+    .expect("no world is bound");
+}
+
+#[test]
 fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
     let mut world = setup_world();
     enter_world(&mut world, |scope| {
@@ -302,6 +424,7 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
             StatusCode::Ok
         );
         let active_type_id = ScriptTypeId::from_raw_unchecked(active.type_id);
+        let live_entity = scope.with_mut(|world| insert_registration_test_script(world, active_type_id, 77));
         let active_info = scope.with_mut(|world| {
             world
                 .resource::<ScriptTypeMap>()
@@ -331,6 +454,15 @@ fn failed_registration_sets_preserve_active_metadata_and_native_registry() {
                 .expect("previous field map remains active");
             assert_eq!(retained.layout_fingerprint, active.layout_fingerprint);
             assert_eq!(retained.fields[0].name, "Value");
+            assert_eq!(
+                world
+                    .resource::<ManagedScriptStore>()
+                    .get(live_entity, active_type_id)
+                    .expect("live storage remains")
+                    .slot()
+                    .gc_handle,
+                77
+            );
         });
     })
     .expect("no world is bound");

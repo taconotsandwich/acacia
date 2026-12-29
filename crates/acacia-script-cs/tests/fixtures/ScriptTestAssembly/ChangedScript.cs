@@ -5,12 +5,25 @@ namespace ScriptTestAssembly;
 
 /// <summary>
 /// A script whose type the reload tests edit. <c>CHANGED_SCRIPT_REMOVED</c> leaves it out of the
-/// assembly, and <c>CHANGED_SCRIPT_FIELDS</c> gives it <c>Armor</c> in place of <c>Speed</c>. The
-/// first Awake changes fields of each kind, so a value the tests find after a reload is one from
-/// play. No scene can hold the infinite one.
+/// assembly, <c>CHANGED_SCRIPT_FIELDS</c> gives it <c>Armor</c> in place of <c>Speed</c>, and
+/// <c>CHANGED_SCRIPT_TYPES</c> retypes <c>Health</c>, <c>Label</c> and <c>Nearest</c>. The first
+/// Awake changes fields of each kind, so a value the tests find after a reload is one from play.
+/// No scene can hold the infinite one.
 /// </summary>
 public partial class ChangedScript : AcaciaScript, IAwake
 {
+#if CHANGED_SCRIPT_TYPES
+    public double Health = 5.0;
+    public int Label = 99;
+    public int Nearest = 77;
+    public int AwakeCount;
+    public int Armor = 12;
+
+    public void Awake()
+    {
+        AwakeCount++;
+    }
+#else
     public int Health = 5;
     public string Label = "declared";
     public float Nearest = 100f;
@@ -30,5 +43,6 @@ public partial class ChangedScript : AcaciaScript, IAwake
         Label += ", played";
         Nearest = float.PositiveInfinity;
     }
+#endif
 }
 #endif

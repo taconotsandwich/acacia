@@ -36,14 +36,25 @@ impl ReferenceSchema {
     }
 
     /// Whether `other` binds each field here to the same contract, for the
-    /// owners that both know.
+    /// owners that both know. A script whose layout changed gets new storage
+    /// on attach, so its bindings do not count.
     fn binds_as(&self, other: &Self) -> bool {
         self.bindings.iter().all(|(key, contract)| {
-            !other.owner_layouts.contains_key(&(key.owner_kind, key.owner_type_id))
-                || other
-                    .bindings
-                    .get(key)
-                    .is_some_and(|bound| self.contracts.get(*contract) == other.contracts.get(*bound))
+            let Some(other_layout) = other.owner_layouts.get(&(key.owner_kind, key.owner_type_id)) else {
+                return true;
+            };
+            if key.owner_kind == SerializedTypeOwnerKind::Script
+                && self
+                    .owner_layouts
+                    .get(&(key.owner_kind, key.owner_type_id))
+                    .is_some_and(|layout| layout.layout_fingerprint != other_layout.layout_fingerprint)
+            {
+                return true;
+            }
+            other
+                .bindings
+                .get(key)
+                .is_some_and(|bound| self.contracts.get(*contract) == other.contracts.get(*bound))
         })
     }
 
@@ -111,8 +122,13 @@ impl ScriptReferenceTable {
                 .reference_layout_id(entry.concrete_type_id)
                 .ok_or(ReferenceTableError::UnknownConcreteType(entry.concrete_type_id))?;
             if layout != entry.layout_id {
+                let full_name = schema
+                    .reference_type_name(entry.concrete_type_id)
+                    .unwrap_or("")
+                    .to_owned();
                 return Err(ReferenceTableError::ReferenceLayoutChanged {
                     concrete_type_id: entry.concrete_type_id,
+                    full_name,
                     previous: entry.layout_id,
                     next: layout,
                 });

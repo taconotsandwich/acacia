@@ -12,6 +12,7 @@ use crate::lifecycle_graph::{
     dispatch_lifecycle_transition,
 };
 
+use super::super::fields::report_field_reload_fallbacks;
 use super::{AttachDispatch, AttachedStorageKind, attach_script_storage, validate_attach_context};
 
 #[cfg(test)]
@@ -40,6 +41,7 @@ pub(super) fn attach_script_requests(
         validate_attach_context(world).map_err(|status| (0, status))?;
     }
     let mut staged = Vec::with_capacity(requests.len());
+    let mut fallbacks = Vec::new();
     let mut completed = vec![false; requests.len()];
     while staged.len() < requests.len() {
         let Some(index) = next_ready_request(world, requests, &completed) else {
@@ -53,9 +55,10 @@ pub(super) fn attach_script_requests(
         };
         let (entity, type_id, gc_handle) = requests[index];
         match attach_script_storage(world, entity, type_id, gc_handle) {
-            Ok(dispatch) => {
+            Ok((dispatch, script_fallbacks)) => {
                 completed[index] = true;
                 staged.push(dispatch);
+                fallbacks.extend(script_fallbacks);
             }
             Err(status) => {
                 rollback_attached_storage(world, &staged);
@@ -64,7 +67,9 @@ pub(super) fn attach_script_requests(
         }
     }
 
-    finish_staged_attachments(world, staged, panic_cleanup).map_err(|status| (0, status))
+    finish_staged_attachments(world, staged, panic_cleanup).map_err(|status| (0, status))?;
+    report_field_reload_fallbacks(fallbacks);
+    Ok(())
 }
 
 pub(super) fn finish_staged_attachments(

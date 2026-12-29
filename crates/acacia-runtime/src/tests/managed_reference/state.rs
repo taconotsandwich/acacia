@@ -192,6 +192,8 @@ mod foreign;
 mod generic;
 mod lifecycle;
 #[cfg(not(target_arch = "wasm32"))]
+mod reload_changed_fields;
+#[cfg(not(target_arch = "wasm32"))]
 mod reload_edits;
 #[cfg(not(target_arch = "wasm32"))]
 mod reload_removed_types;

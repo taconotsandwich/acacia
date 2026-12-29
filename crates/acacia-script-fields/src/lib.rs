@@ -44,7 +44,7 @@ pub use field_map::QuarantinedScript;
 #[cfg(feature = "managed-data")]
 pub use field_map::{
     AuthoredNormalizationError, DictionaryUpsertOutcome, FieldMapLayoutError, FieldMapLookupError, FixedBlobApplyError,
-    HashCollectionError,
+    HashCollectionError, LiveAggregateLeafType, LiveFieldFallback, LiveFieldType, LiveRoleType, LiveScriptFieldTypes,
 };
 pub use native_script_fields::ScriptFieldAccessError;
 #[cfg(feature = "managed-data")]

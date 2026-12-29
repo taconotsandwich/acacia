@@ -3,6 +3,8 @@ use alloc::borrow::ToOwned;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+#[cfg(feature = "managed-data")]
+use crate::field_map::LiveScriptFieldTypes;
 use acacia_core::ComponentTypeId;
 use acacia_ecs::world::World;
 
@@ -21,7 +23,7 @@ pub struct PendingScriptFields {
     #[cfg(feature = "managed-data")]
     existing_native_scripts: HashSet<String>,
     #[cfg(feature = "managed-data")]
-    live_field_scripts: HashSet<String>,
+    live_field_scripts: HashMap<String, LiveScriptFieldTypes>,
     disabled_scripts: HashSet<String>,
 }
 
@@ -64,12 +66,19 @@ impl PendingScriptFields {
     }
 
     /// Records the fields a running script held, by field name, as authored
-    /// fields are. A number in them may be infinite or NaN, which an authored
-    /// one may not be.
+    /// fields are, together with each field's previous type in memory only.
+    /// A number in them may be infinite or NaN, which an authored record may
+    /// not hold.
     #[cfg(feature = "managed-data")]
-    pub fn insert_live_fields_with_enabled(&mut self, name: String, bytes: Vec<u8>, enabled: bool) {
+    pub fn insert_live_fields_with_enabled(
+        &mut self,
+        name: String,
+        bytes: Vec<u8>,
+        enabled: bool,
+        field_types: LiveScriptFieldTypes,
+    ) {
         self.insert_authored_fields_with_enabled(name.clone(), bytes, enabled);
-        self.live_field_scripts.insert(name);
+        self.live_field_scripts.insert(name, field_types);
     }
 
     #[cfg(feature = "managed-data")]
@@ -132,7 +141,14 @@ impl PendingScriptFields {
     /// Whether the record of `name` holds the fields of a running script.
     #[cfg(feature = "managed-data")]
     pub fn holds_live_fields(&self, name: &str) -> bool {
-        self.live_field_scripts.contains(name)
+        self.live_field_scripts.contains_key(name)
+    }
+
+    /// The old field types of the running script `name`, when its record holds
+    /// live fields.
+    #[cfg(feature = "managed-data")]
+    pub fn live_field_types(&self, name: &str) -> Option<&LiveScriptFieldTypes> {
+        self.live_field_scripts.get(name)
     }
 
     pub fn remove(&mut self, name: &str) -> Option<Vec<u8>> {
