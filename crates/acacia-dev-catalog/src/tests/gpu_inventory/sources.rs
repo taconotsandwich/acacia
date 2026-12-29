@@ -76,6 +76,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-material/src/tests/lit_plugin/mod.rs",
     "crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs",
     "crates/acacia-material/src/tests/pbr_features/mod.rs",
+    "crates/acacia-material/src/tests/reflections/prepare.rs",
     "crates/acacia-material/src/tests/skybox_load/gpu.rs",
     "crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs",
     "crates/acacia-material/src/tests/systems/lod_crossfade.rs",

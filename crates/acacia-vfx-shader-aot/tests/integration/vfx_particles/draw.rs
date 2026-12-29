@@ -2,10 +2,11 @@
 
 use acacia_app::Time;
 use acacia_binary::binary_value::encode as encode_binary_value;
-use acacia_core::{AssetId, AssetRef};
+use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldTransform3D;
 use acacia_gpu::GpuDevice;
-use acacia_loader::AssetServer;
+use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
+use acacia_loader::{AssetServer, TomlCatalog};
 use acacia_mesh::{Mesh, MeshLoader, encode_mesh};
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D, ParticleEmitParams3D};
 use acacia_vfx::{
@@ -24,12 +25,36 @@ fn load_effect(app: &mut acacia_app::App, effect: &ParticleEffect) -> AssetId {
     id
 }
 
+/// Load a cube the way a project holds one: with a catalog entry, which an
+/// effect needs to resolve its mesh dependency.
 fn load_cube_mesh(app: &mut acacia_app::App) -> AssetId {
     let id = AssetId::new();
     let mesh = acacia_mesh::primitives::cube_mesh();
     let bytes = encode_mesh(&mesh).expect("the mesh encodes");
+    let catalog = format!(
+        r#"
+schema = {TOML_CATALOG_SCHEMA}
+
+[[groups]]
+id = 1
+file = "group.bin"
+compression = "none"
+
+[[entries]]
+asset_id = "{id}"
+type_name = "{type_name}"
+content_group = 1
+offset = 0
+compressed_size = {length}
+uncompressed_size = {length}
+keys = ["project://assets/cube.acaciadata"]
+"#,
+        type_name = <Mesh as Asset>::TYPE_NAME,
+        length = bytes.len(),
+    );
     let mut server = app.world.resource_mut::<AssetServer>();
     server.register_loader(MeshLoader);
+    server.add_catalog(TomlCatalog::from_toml(&catalog).expect("the catalog parses"));
     server.load_from_bytes::<Mesh>(id, &bytes);
     id
 }
@@ -51,6 +76,7 @@ fn spawn_draw_app(
         acacia_vfx::engine::effect::render_mut(&mut effect).mesh = MeshRef::new(mesh);
     }
     let id = load_effect(&mut app, &effect);
+    app.world.resource_mut::<AssetServer>().process_dependencies();
     let emitter = app.world.spawn();
     match backend {
         ParticleBackend::Cpu => {

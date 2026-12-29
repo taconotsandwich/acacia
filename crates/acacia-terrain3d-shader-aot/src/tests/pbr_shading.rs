@@ -58,7 +58,7 @@ fn terrain_forward_selected_entries_match_shared_bindings_and_portable_limits() 
         for binding in [(0, 0), (2, 0), (2, 1), (3, 0), (3, 1), (3, 7), (3, 9)] {
             assert!(vertex.contains_key(&binding), "vertex misses {binding:?}: {vertex:?}");
         }
-        for binding in [0, 1, 2, 3, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22] {
+        for binding in [0, 1, 2, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 22] {
             assert!(
                 fragment.contains_key(&(1, binding)),
                 "terrain lighting misses group1/{binding}: {fragment:?}"

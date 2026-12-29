@@ -141,7 +141,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,
   `breadth.acacia-material.shader`, `gpu.material-texture-lifetime`, `gpu.material-object-groups`,
   `gpu.material-camera-renderer`, `gpu.material-lod-mesh`, `gpu.material-sky-cubemap`,
-  `gpu.material-light-upload`. Pixel tests run in `acacia-rendering3d-shader-aot`.
+  `gpu.material-light-upload`, `gpu.material-reflection-table`. Pixel tests run in `acacia-rendering3d-shader-aot`.
 
 ## Entry points
 

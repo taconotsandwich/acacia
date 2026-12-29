@@ -123,6 +123,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-material/src/tests/lit_plugin/mod.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/lit_plugin/cloud_cookie.rs", &["gpu.material-light-upload"]),
     ("crates/acacia-material/src/tests/pbr_features/mod.rs", &["gpu.material-lod-mesh"]),
+    ("crates/acacia-material/src/tests/reflections/prepare.rs", &["gpu.material-reflection-table"]),
     ("crates/acacia-material/src/tests/skybox_load/gpu.rs", &["gpu.material-sky-cubemap"]),
     ("crates/acacia-material/src/tests/systems/camera_renderer_tests/mod.rs", &["gpu.material-camera-renderer"]),
     ("crates/acacia-material/src/tests/systems/lod_crossfade.rs", &["gpu.material-lod-mesh"]),

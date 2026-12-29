@@ -43,6 +43,15 @@ gpu-material-object-groups:
 gpu-material-sky-cubemap:
     cargo test -p acacia-material --lib skybox_load::tests::gpu:: --locked
 
+# Check that the reflection probe table empties with its last probe.
+[private, group("gpu")]
+[metadata("id=gpu.material-reflection-table", "timeout=300", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
+[env("ACACIA_REQUIRE_GPU", "1")]
+[env("ACACIA_GPU_TEST_ADAPTER", "any")]
+[env("LP_NUM_THREADS", "0")]
+gpu-material-reflection-table:
+    cargo test -p acacia-material --lib reflections::prepare::tests:: --locked
+
 # cloud noise volume upload contract
 [private, group("gpu")]
 [metadata("id=gpu.environment-cloud-noise", "timeout=900", "host=dev-only-host", "probe=gpu-adapter-any", "resource=gpu", "kind=libtest")]
