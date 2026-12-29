@@ -7,7 +7,7 @@ use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::WorldAccess;
 use acacia_loader::{AssetLoaderPlugin, AssetServer, MemoryProvider, Text, TextLoader, catalog::TomlCatalog};
 use acacia_script_host::ctx::ScriptSeams;
-use acacia_script_rs::script::{Awake, ScriptCtx, Start, Update, script};
+use acacia_script_rs::script::{Assets, Awake, ScriptCtx, Start, Update, script};
 
 #[script]
 #[derive(Clone, Default)]
@@ -19,9 +19,7 @@ struct SceneAssetProbe {
 
 impl SceneAssetProbe {
     fn observe(&mut self, cx: &ScriptCtx<'_>, phase: &'static str) {
-        let ready = cx
-            .load_asset_by_id::<Text>(self.text.id())
-            .is_ok_and(|handle| handle.is_loaded());
+        let ready = Assets::load(cx, self.text).is_ok_and(|handle| handle.is_loaded());
         self.observations.push((phase, ready));
     }
 }

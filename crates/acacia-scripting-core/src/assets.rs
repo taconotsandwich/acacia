@@ -33,7 +33,7 @@ pub use group::{
     group_loaded_count, group_total_count, load_group, load_label, preload_label,
 };
 pub use handles::{handle_asset_id, handle_error_message, handle_progress, handle_state};
-pub use loading::{load_by_id, load_by_key, reload_from_bytes};
+pub use loading::{get_loaded_by_id, load_by_id, load_by_key, reload_from_bytes};
 pub use payload::{binary_asset, binary_asset_len, text_asset};
 pub use registry::{
     AssetHandleEntry, add_asset_ref, alloc_asset_handle, asset_handles, loaded_asset, release_asset_handle,

@@ -199,9 +199,10 @@ mod with_the_asset_stack {
         let mut scope = DeferredWorldScope::enter(&mut world);
         let root = {
             let mut ctx = exclusive_ctx(scope.world(), &seams);
-            let asset = ctx.load_asset_by_id::<crate::ctx::NodeAsset>(id).unwrap();
+            let asset = Assets::load(&ctx, AssetRef::<crate::ctx::NodeAsset>::new(id)).unwrap();
             assert_eq!(asset.asset_ref(), AssetRef::<crate::ctx::NodeAsset>::new(id));
-            let by_key = ctx.load_asset::<crate::ctx::NodeAsset>("project://actor").unwrap();
+            let resolved = Assets::resolve::<crate::ctx::NodeAsset>(&ctx, "project://actor").unwrap();
+            let by_key = Assets::load(&ctx, resolved).unwrap();
             assert_eq!(by_key.asset_ref(), AssetRef::<crate::ctx::NodeAsset>::new(id));
             drop(by_key);
             crate::ctx::World::spawn(&mut ctx, &asset, crate::ctx::SpawnOptions::default()).unwrap()
@@ -241,7 +242,8 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the catalog files the key");
+        let asset_ref = Assets::resolve::<Text>(&ctx, TEXT_KEY).expect("the catalog files the key");
+        let handle = Assets::load(&ctx, asset_ref).expect("the catalog files the key");
 
         assert_eq!(handle.asset_ref(), AssetRef::<Text>::new(fixture.text));
         assert_eq!(handle.state(), AssetState::Loaded);
@@ -256,7 +258,14 @@ mod with_the_asset_stack {
         let seams = ScriptSeams::default().with_assets(AssetSeam::unavailable());
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        assert!(matches!(ctx.load_asset::<Text>(TEXT_KEY), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::resolve::<Text>(&ctx, TEXT_KEY),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            Assets::load(&ctx, AssetRef::<Text>::new(fixture.text)),
+            Err(AssetError::Unavailable)
+        ));
         assert!(matches!(
             Assets::get_path(&ctx, fixture.text),
             Err(AssetError::Unavailable)
@@ -273,8 +282,12 @@ mod with_the_asset_stack {
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
         assert!(matches!(
-            ctx.load_asset::<Text>("project://assets/texts/nowhere.txt"),
-            Err(AssetError::LoadFailed)
+            Assets::resolve::<Text>(&ctx, "project://assets/texts/nowhere.txt"),
+            Err(AssetError::AssetIdNotFound)
+        ));
+        assert!(matches!(
+            Assets::resolve::<Bytes>(&ctx, TEXT_KEY),
+            Err(AssetError::WrongType)
         ));
     }
 
@@ -288,16 +301,156 @@ mod with_the_asset_stack {
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
         assert!(matches!(
-            ctx.load_asset_by_id::<Bytes>(fixture.text),
+            Assets::load(&ctx, AssetRef::<Bytes>::new(fixture.text)),
             Err(AssetError::WrongType)
+        ));
+        assert!(matches!(
+            Assets::load(&ctx, AssetRef::<Text>::nil()),
+            Err(AssetError::AssetIdNotFound)
         ));
         assert_eq!(tabled(fixture.text), 0, "a refused claim must not take a reference");
 
-        let handle = ctx
-            .load_asset_by_id::<Text>(fixture.text)
+        let handle = Assets::load(&ctx, AssetRef::<Text>::new(fixture.text))
             .expect("the claim matches what the catalog recorded");
         assert_eq!(handle.asset_ref(), AssetRef::<Text>::new(fixture.text));
         assert_eq!(handle.text().unwrap(), "hello");
+    }
+
+    #[test]
+    fn get_loaded_returns_resident_assets_without_starting_a_load_and_checks_type() {
+        let unloaded = AssetId::new();
+        let anonymous = AssetId::new();
+        let mut fixture = fixture();
+        {
+            let mut server = fixture.world.resource_mut::<AssetServer>();
+            server.add_catalog(TestCatalog::new().with_entry(
+                unloaded,
+                "project://assets/texts/unloaded.txt",
+                Text::TYPE_NAME,
+            ));
+            assert_eq!(
+                server.load_from_bytes::<Bytes>(anonymous, &[9, 8, 7]).state(),
+                AssetState::Loaded
+            );
+        }
+        let seams = seams();
+        let ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert!(Assets::get_loaded(&ctx, AssetRef::<Text>::nil()).unwrap().is_none());
+        assert!(
+            Assets::get_loaded(&ctx, AssetRef::<Text>::new(unloaded))
+                .unwrap()
+                .is_none()
+        );
+        let broken_ref = Assets::resolve::<Text>(&ctx, BROKEN_KEY).unwrap();
+        assert!(Assets::get_loaded(&ctx, broken_ref).unwrap().is_none());
+        assert!(
+            Assets::get_loaded(&ctx, AssetRef::<Bytes>::new(fixture.text))
+                .unwrap()
+                .is_none()
+        );
+
+        let loaded = Assets::get_loaded(&ctx, AssetRef::<Text>::new(fixture.text))
+            .unwrap()
+            .expect("loaded text handle");
+        assert_eq!(loaded.text().unwrap(), "hello");
+        drop(loaded);
+
+        let anon = Assets::get_loaded(&ctx, AssetRef::<Bytes>::new(anonymous))
+            .unwrap()
+            .expect("loaded anonymous bytes handle");
+        assert_eq!(anon.bytes().unwrap(), vec![9, 8, 7]);
+        drop(anon);
+        drop(ctx);
+
+        assert!(
+            fixture
+                .world
+                .resource::<AssetServer>()
+                .get_untyped_handle(unloaded)
+                .is_none(),
+            "get_loaded must never start a load for an unloaded asset"
+        );
+    }
+
+    #[test]
+    fn compatibility_resident_count_reload_and_add_catalog_work_through_assets() {
+        use acacia_binary::binary_io::{write_str, write_u16, write_u32, write_u64};
+
+        let mut fixture = fixture();
+        let seams = seams();
+        let mut ctx = exclusive_ctx(&mut fixture.world, &seams);
+
+        assert!(!Assets::is_compatible(&ctx, AssetRef::<Text>::nil()).unwrap());
+        assert!(Assets::is_compatible(&ctx, AssetRef::<Text>::new(fixture.text)).unwrap());
+        assert!(!Assets::is_compatible(&ctx, AssetRef::<Bytes>::new(fixture.text)).unwrap());
+        assert_eq!(
+            Assets::is_compatible(&ctx, AssetRef::<Text>::new(AssetId::new())),
+            Err(AssetError::AssetIdNotFound)
+        );
+
+        assert_eq!(Assets::resident_count::<Text>(&ctx).unwrap(), 2);
+        assert_eq!(Assets::resident_count::<Bytes>(&ctx).unwrap(), 1);
+
+        Assets::reload(&ctx, AssetRef::<Text>::new(fixture.text), b"reloaded").unwrap();
+        let reloaded = Assets::get_loaded(&ctx, AssetRef::<Text>::new(fixture.text))
+            .unwrap()
+            .unwrap();
+        assert_eq!(reloaded.text().unwrap(), "reloaded");
+        drop(reloaded);
+        assert_eq!(
+            Assets::reload(&ctx, AssetRef::<Text>::nil(), b"x"),
+            Err(AssetError::AssetIdNotFound)
+        );
+
+        assert_eq!(Assets::add_catalog(&mut ctx, &[]), Err(AssetError::InvalidCatalog));
+        assert_eq!(Assets::add_catalog(&mut ctx, b"bogus"), Err(AssetError::InvalidCatalog));
+
+        let dlc_id = AssetId::new();
+        let dlc_key = "project://dlc/extra.txt";
+        let mut dlc_bytes = Vec::new();
+        dlc_bytes.extend_from_slice(b"ACAT");
+        write_u32(&mut dlc_bytes, 0);
+        write_u32(&mut dlc_bytes, 1);
+        dlc_bytes.extend_from_slice(dlc_id.value().as_bytes());
+        write_str(&mut dlc_bytes, Text::TYPE_NAME).unwrap();
+        write_u32(&mut dlc_bytes, 9);
+        write_u64(&mut dlc_bytes, 0);
+        write_u32(&mut dlc_bytes, 0);
+        write_u32(&mut dlc_bytes, 0);
+        write_u16(&mut dlc_bytes, 0);
+        write_u16(&mut dlc_bytes, 1);
+        write_str(&mut dlc_bytes, dlc_key).unwrap();
+        write_u16(&mut dlc_bytes, 0);
+        write_u32(&mut dlc_bytes, 1);
+        write_u32(&mut dlc_bytes, 9);
+        write_str(&mut dlc_bytes, "dlc.bin").unwrap();
+        dlc_bytes.push(PackCompression::None.to_tag());
+        dlc_bytes.push(0);
+        Assets::add_catalog(&mut ctx, &dlc_bytes).unwrap();
+        assert_eq!(Assets::resolve::<Text>(&ctx, dlc_key).unwrap(), AssetRef::new(dlc_id));
+    }
+
+    #[test]
+    #[should_panic(expected = "Assets::add_catalog")]
+    fn declared_script_cannot_add_catalog() {
+        let mut fixture = fixture();
+        let seams = seams();
+        let entity = fixture.world.spawn();
+        let access = Access::new();
+        let cell = WorldAccess::from_world(&mut fixture.world);
+        let mut ctx = ScriptCtx::new_declared(
+            entity,
+            0.0,
+            0.0,
+            0.0,
+            cell,
+            &access,
+            &seams,
+            "test_game::Reader",
+            Callback::Update,
+        );
+        let _ = Assets::add_catalog(&mut ctx, b"data");
     }
 
     /// What the catalog knows about an id, asked without loading it.
@@ -407,7 +560,8 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        let asset_ref = Assets::resolve::<Text>(&ctx, TEXT_KEY).expect("the key resolves");
+        let handle = Assets::load(&ctx, asset_ref).expect("the key resolves");
         assert_eq!(tabled(fixture.text), 1);
 
         let clone = handle.clone();
@@ -428,7 +582,8 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        let asset_ref = Assets::resolve::<Text>(&ctx, TEXT_KEY).expect("the key resolves");
+        let handle = Assets::load(&ctx, asset_ref).expect("the key resolves");
         assert_eq!(tabled(fixture.text), 1);
 
         drop(handle);
@@ -436,18 +591,16 @@ mod with_the_asset_stack {
         assert_eq!(tabled(fixture.text), 0, "the last reference went back");
     }
 
-    /// `T` is only a claim on a load by key, and this is where a wrong one
-    /// surfaces: the payload accessors answer for the asset the host really
-    /// holds, so asking a text asset for bytes fails instead of reinterpreting
-    /// it.
+    /// The payload accessors answer for the asset the host really holds, so
+    /// asking a text asset for bytes fails instead of reinterpreting it.
     #[test]
     fn a_payload_of_the_wrong_kind_fails_rather_than_answering() {
         let mut fixture = fixture();
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let text = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
-        let binary = ctx.load_asset::<Bytes>(BINARY_KEY).expect("the key resolves");
+        let text = Assets::load(&ctx, Assets::resolve::<Text>(&ctx, TEXT_KEY).unwrap()).unwrap();
+        let binary = Assets::load(&ctx, Assets::resolve::<Bytes>(&ctx, BINARY_KEY).unwrap()).unwrap();
 
         assert_eq!(text.text().unwrap(), "hello");
         assert!(matches!(text.bytes(), Err(AssetError::NotLoaded)));
@@ -464,11 +617,11 @@ mod with_the_asset_stack {
         let seams = seams();
         let ctx = exclusive_ctx(&mut fixture.world, &seams);
 
-        let healthy = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        let healthy = Assets::load(&ctx, Assets::resolve::<Text>(&ctx, TEXT_KEY).unwrap()).unwrap();
         assert_eq!(healthy.state(), AssetState::Loaded);
         assert_eq!(healthy.error(), None);
 
-        let broken = ctx.load_asset::<Text>(BROKEN_KEY).expect("the key resolves");
+        let broken = Assets::load(&ctx, Assets::resolve::<Text>(&ctx, BROKEN_KEY).unwrap()).unwrap();
         assert_eq!(broken.state(), AssetState::Failed);
         let message = broken.error().expect("a failed load carries its message");
         assert!(
@@ -503,7 +656,7 @@ mod with_the_asset_stack {
             Callback::Update,
         );
 
-        let handle = ctx.load_asset::<Text>(TEXT_KEY).expect("the key resolves");
+        let handle = Assets::load(&ctx, Assets::resolve::<Text>(&ctx, TEXT_KEY).unwrap()).unwrap();
         assert_eq!(handle.text().unwrap(), "hello");
         assert_eq!(Assets::get_path(&ctx, fixture.text).unwrap(), TEXT_KEY);
     }
@@ -519,7 +672,7 @@ mod data;
 /// other half on, because no load can hand one out.
 #[cfg(not(feature = "assets"))]
 mod without_the_asset_stack {
-    use acacia_core::AssetId;
+    use acacia_core::{AssetId, AssetRef};
     use acacia_ecs::{World, WorldAccess};
     use acacia_loader::Text;
 
@@ -530,14 +683,32 @@ mod without_the_asset_stack {
         let mut world = World::new();
         let entity = world.spawn();
         let seams = ScriptSeams::default();
-        let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        let mut ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
         let id = AssetId::new();
+        let asset = AssetRef::<Text>::new(id);
 
         assert!(matches!(
-            ctx.load_asset::<Text>("project://assets/texts/story.txt"),
+            Assets::resolve::<Text>(&ctx, "project://assets/texts/story.txt"),
             Err(AssetError::Unavailable)
         ));
-        assert!(matches!(ctx.load_asset_by_id::<Text>(id), Err(AssetError::Unavailable)));
+        assert!(matches!(Assets::load(&ctx, asset), Err(AssetError::Unavailable)));
+        assert!(matches!(Assets::get_loaded(&ctx, asset), Err(AssetError::Unavailable)));
+        assert!(matches!(
+            Assets::is_compatible(&ctx, asset),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            Assets::reload(&ctx, asset, b"next"),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            Assets::resident_count::<Text>(&ctx),
+            Err(AssetError::Unavailable)
+        ));
+        assert!(matches!(
+            Assets::add_catalog(&mut ctx, &[1]),
+            Err(AssetError::Unavailable)
+        ));
         assert!(matches!(
             Assets::get_catalog_type(&ctx, id),
             Err(AssetError::Unavailable)

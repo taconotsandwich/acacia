@@ -49,7 +49,7 @@ Package: `acacia-compute`. Zone: runtime.
 
 ## Flow
 
-1. A script loads a `Shader` with `ScriptCtx::load_asset` and passes the
+1. A script loads a `Shader` with `Assets::load` and passes the
    handle to `ComputeShader::new`. The package is built inside
    `AssetHandle::asset`, which reads the payload through the asset seam.
 2. Parameter and binding calls write the registry entry. A dispatch is

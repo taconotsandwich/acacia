@@ -10,4 +10,8 @@ public static class DataAssetRegistration
     /// <summary>Bind a <c>[ProjectSettings]</c> data asset type to its settings key.</summary>
     public static void RegisterProjectSettings<T>(string name)
         where T : AcaciaDataAsset, new() => ProjectSettings.RegisterGenerated<T>(name);
+
+    /// <summary>Register a generated <see cref="AcaciaDataAsset"/> subtype with its catalog type name.</summary>
+    public static void RegisterDataAssetType<T>(string catalogTypeName)
+        where T : Asset => Assets.RegisterDataAssetType<T>(catalogTypeName);
 }

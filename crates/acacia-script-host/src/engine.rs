@@ -75,8 +75,8 @@ pub trait ResourceSetSeal {
 /// Bind the host's loader handle for `asset` into `slot`, an
 /// `acacia_loader::Handle<T>` inside a component a script call is writing.
 ///
-/// A domain crate resolves the asset id with
-/// [`ScriptCtx::load_asset_by_id`], which checks `T` against the catalog,
+/// A domain crate resolves the asset reference with
+/// [`Assets::load`](crate::ctx::Assets::load), which checks `T` against the catalog,
 /// and stores the result here. The loader handle is made, and the one `slot`
 /// held dropped, by the image that owns the asset table, so a Rust script
 /// plugin binds host handles without touching a `Handle<T>` itself. A slot of

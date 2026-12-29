@@ -16,7 +16,7 @@
 use acacia_core::playback::{PlaybackHandle, PlaybackOwner, PlaybackStop};
 use acacia_core::{AssetRef, Entity};
 use acacia_script_host::access::{CallAccess, layout_claim};
-use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::ctx::{AssetHandle, Assets, ScriptCtx};
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
 };
@@ -70,9 +70,7 @@ impl Animator3D {
         if graph.is_nil() {
             return Err(GraphInstanceError::EmptyGraph);
         }
-        let graph = ctx
-            .load_asset_by_id::<AnimationGraph3D>(graph.id())
-            .map_err(|_| GraphInstanceError::UnresolvedGraph)?;
+        let graph = Assets::load(ctx, graph).map_err(|_| GraphInstanceError::UnresolvedGraph)?;
         let animator = ctx
             .get_on_mut::<Self>(entity)
             .ok_or(GraphInstanceError::MissingAnimator)?;
@@ -182,9 +180,8 @@ impl Animator3D {
             .get_on::<Self>(entity)
             .and_then(|animator| engine::animator_active_montage_id(&animator, handle))
             .ok_or(MontageSectionError::NotActive)?;
-        let montage = ctx
-            .load_asset_by_id::<Montage3D>(montage_id)
-            .map_err(|_| MontageSectionError::NotActive)?;
+        let montage =
+            Assets::load(ctx, AssetRef::<Montage3D>::new(montage_id)).map_err(|_| MontageSectionError::NotActive)?;
         let animator = ctx.get_on_mut::<Self>(entity).ok_or(MontageSectionError::NotActive)?;
         montage
             .asset(|loaded| engine::animator_jump_to_montage_section(animator, handle, loaded, section))
@@ -233,7 +230,7 @@ fn root_motion(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<RootMotionDelta> {
 /// reads the loader handle's id, never its payload.
 fn skeleton(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skeleton3D>> {
     let id = ctx.get_on::<SkeletonRef>(entity)?.skeleton.id();
-    ctx.load_asset_by_id(id).ok()
+    Assets::load(ctx, AssetRef::new(id)).ok()
 }
 
 #[cfg(feature = "physics")]

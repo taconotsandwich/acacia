@@ -322,7 +322,8 @@ namespace Acacia.SourceGenerator
             foreach (DataAssetInfo d in dataAssets)
             {
                 sb.AppendLine(
-                    $"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\""
+                    "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
+                        + $".RegisterDataAssetType<{d.CodeQualifiedName}>(\""
                         + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                 );
                 if (d.IsAbstract)

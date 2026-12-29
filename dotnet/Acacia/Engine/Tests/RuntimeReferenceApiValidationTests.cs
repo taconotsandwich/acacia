@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Physics;
 using Acacia.Engine.Rendering;
@@ -174,8 +175,14 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void Assets_GroupAndCatalogApis_RejectInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => Assets.RegisterDataAssetType<TestAsset>(null!));
-        Assert.Throws<ArgumentException>(() => Assets.RegisterDataAssetType<TestAsset>(" "));
+        Assert.Null(
+            typeof(Assets).GetMethod(
+                "RegisterDataAssetType",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
+            )
+        );
+        Assert.Throws<ArgumentNullException>(() => DataAssetRegistration.RegisterDataAssetType<TestAsset>(null!));
+        Assert.Throws<ArgumentException>(() => DataAssetRegistration.RegisterDataAssetType<TestAsset>(" "));
         Assert.Throws<ArgumentException>(() => Assets.GetCatalogType(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetPath(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetDependencies(AssetId.Empty));

@@ -117,11 +117,12 @@ pub use catalog::{
     MATERIAL_REQUEST_TYPE_NAME, acacia_asset_add_catalog, acacia_asset_dependency_count_ref,
     acacia_asset_dependency_ref, acacia_asset_dependent_count_ref, acacia_asset_dependent_ref, acacia_asset_path_ref,
     acacia_asset_resident_count, acacia_asset_resolve_key, acacia_asset_type_compatible_ref,
-    acacia_asset_type_name_ref, acacia_asset_unload_label, register_material_request_matcher,
+    acacia_asset_type_name_ref, acacia_asset_unload_label, catalog_type_matches_type_name,
+    register_material_request_matcher,
 };
 
 mod loading;
-pub use loading::{acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_ref};
+pub use loading::{acacia_asset_get_loaded_ref, acacia_asset_load, acacia_asset_load_ref, acacia_asset_reload_ref};
 
 mod group;
 pub use group::{

@@ -14,7 +14,7 @@ use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::catalog::TOML_CATALOG_SCHEMA;
 use acacia_loader::{AssetServer, Handle, TomlCatalog};
 use acacia_script_host::test_harness::ScriptHarness;
-use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{Assets, ScriptCtx, Update, script};
 use glam::Vec2;
 
 use super::{make_skeleton, stored_test_skeleton};
@@ -197,7 +197,7 @@ fn script_ctx_animator2d_tracks_chaining_skins_overrides_and_queries() {
 
         // Evaluate initial pose so bounding box and point queries have world matrices.
         {
-            let skel_h = ctx.load_asset_by_id::<Skeleton2D>(skel_id).expect("skel");
+            let skel_h = Assets::load(ctx, AssetRef::<Skeleton2D>::new(skel_id)).expect("skel");
             skel_h
                 .asset(|skel| {
                     let anim = Animator2D::of(ctx, node).expect("animator");

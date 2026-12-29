@@ -316,6 +316,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_dependency_ref();
         fn acacia_asset_dependent_count_ref();
         fn acacia_asset_dependent_ref();
+        fn acacia_asset_get_loaded_ref();
         fn acacia_asset_group_dispose();
         fn acacia_asset_group_error_count();
         fn acacia_asset_group_error_id();
@@ -5166,6 +5167,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_dependency_ref as *const () as usize);
     black_box(acacia_asset_dependent_count_ref as *const () as usize);
     black_box(acacia_asset_dependent_ref as *const () as usize);
+    black_box(acacia_asset_get_loaded_ref as *const () as usize);
     black_box(acacia_asset_group_dispose as *const () as usize);
     black_box(acacia_asset_group_error_count as *const () as usize);
     black_box(acacia_asset_group_error_id as *const () as usize);

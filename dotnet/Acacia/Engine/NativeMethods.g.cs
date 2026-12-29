@@ -5778,6 +5778,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Return a handle for an already loaded asset of a compatible type without starting a load, or 0 via out_handle if not loaded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_get_loaded_ref")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_asset_get_loaded_ref_native(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_get_loaded_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_get_loaded_ref_native(asset_id_ptr, type_name_ptr, type_name_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_get_loaded_ref_native(asset_id_ptr, type_name_ptr, type_name_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_get_loaded_ref", __ffiStart);
+        }
+    }
+
     /// <summary>Resolve a catalog key to a 16-byte asset ID without loading its payload.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_resolve_key")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

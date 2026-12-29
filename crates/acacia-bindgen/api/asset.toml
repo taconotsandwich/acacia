@@ -27,6 +27,17 @@ params = [
 doc = "Load an asset by stable asset ID. Returns a handle via out_handle."
 
 [[functions]]
+name = "acacia_asset_get_loaded_ref"
+returns = "StatusCode"
+params = [
+    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "type_name_ptr", type = "*const u8" },
+    { name = "type_name_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64" },
+]
+doc = "Return a handle for an already loaded asset of a compatible type without starting a load, or 0 via out_handle if not loaded."
+
+[[functions]]
 name = "acacia_asset_resolve_key"
 returns = "StatusCode"
 params = [

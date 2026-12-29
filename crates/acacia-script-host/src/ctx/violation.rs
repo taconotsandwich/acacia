@@ -64,6 +64,13 @@ pub(super) const EVENT_SEND_GUIDANCE: &str = "`Events::send` writes an event que
     (`awake` / `on_enable` / `on_disable` / `on_destroy`, or any `on_application_*` \
     callback), or make this script exclusive by removing its `#[script(access(..))]`.";
 
+/// Guidance appended to the `Assets::add_catalog` structural violation.
+pub(super) const ADD_CATALOG_GUIDANCE: &str = "`Assets::add_catalog` mutates the world's \
+    `AssetServer` while other declared scripts may read it concurrently. Add catalogs from \
+    a world-exclusive lifecycle callback (`awake` / `on_enable` / `on_disable` / \
+    `on_destroy`, or any `on_application_*` callback), or make this script exclusive by \
+    removing its `#[script(access(..))]`.";
+
 /// Guidance appended to the `ui_document` structural violation.
 #[cfg(feature = "ui")]
 pub(super) const UI_DOCUMENT_GUIDANCE: &str = "`ui_document` reads mounted UI element \

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Serialization;
@@ -209,8 +210,7 @@ public static partial class Assets
         AssetSlot<T>.Loader = null;
     }
 
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public static void RegisterDataAssetType<T>(string catalogTypeName)
+    internal static void RegisterDataAssetType<T>(string catalogTypeName)
         where T : Asset
     {
         RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
@@ -271,20 +271,112 @@ public static partial class Assets
         );
     }
 
-    public static bool TryGetLoaded<T>(AssetRef<T> asset, out T? value)
+    /// <summary>
+    /// Return the cached managed data asset for <paramref name="asset"/> without
+    /// allocating an owning native handle.
+    /// </summary>
+    internal static bool TryGetLoadedDataAsset<T>(AssetRef<T> asset, [NotNullWhen(true)] out T? value)
         where T : Asset
     {
-        value = null;
-        if (asset.IsEmpty)
-            return false;
-
-        if (AssetSlot<T>.IsDataAsset && DataBridge.GetCached(asset.Id) is T data)
+        if (!asset.IsEmpty && AssetSlot<T>.IsDataAsset && DataBridge.GetCached(asset.Id) is T data)
         {
             value = data;
             return true;
         }
+        value = null;
+        return false;
+    }
+
+    /// <summary>
+    /// Return a handle for <paramref name="asset"/> if it is already loaded as
+    /// <typeparamref name="T"/>, without starting a load.
+    /// </summary>
+    /// <remarks>
+    /// Works for every asset type: cached data assets, loaded node assets, and loaded
+    /// AssetServer assets (including anonymous runtime assets). Returns <see langword="false"/>
+    /// when the reference is empty, not loaded, still loading, failed, missing, or loaded as
+    /// a different type.
+    /// </remarks>
+    public static bool TryGetLoaded<T>(AssetRef<T> asset, [NotNullWhen(true)] out AssetHandle<T>? handle)
+        where T : Asset
+    {
+        handle = null;
+        if (asset.IsEmpty)
+            return false;
+
+        if (AssetSlot<T>.IsDataAsset)
+        {
+            if (TryGetLoadedDataAsset(asset, out T? data))
+            {
+                handle = new AssetHandle<T>(
+                    asset,
+                    handle: 0,
+                    data,
+                    ownsHandle: false,
+                    state: () => AssetState.Loaded,
+                    progress: () => 1f
+                );
+                return true;
+            }
+            return false;
+        }
+
+        if (AssetSlot<T>.Loader != null)
+            return AssetSlot<T>.Loader.TryGetLoaded(asset, out handle);
+
+        if (AssetSlot<T>.AssetServer != null)
+            return TryGetLoadedAssetServer(asset, AssetSlot<T>.AssetServer, out handle);
+
+        if (AssetSlot<T>.CatalogTypeName is { } catalogTypeName)
+        {
+            if (!TryGetLoadedNativeHandle(asset.Id, catalogTypeName, out ulong rawHandle))
+                return false;
+            handle = new AssetHandle<T>(asset, rawHandle);
+            return true;
+        }
 
         return false;
+    }
+
+    internal static unsafe bool TryGetLoadedNativeHandle(AssetId id, string catalogTypeName, out ulong handle)
+    {
+        RuntimeReferenceGuards.RequireName(catalogTypeName, nameof(catalogTypeName));
+        byte* idBytes = stackalloc byte[16];
+        UuidConvert.ToBigEndian(id.Value, new Span<byte>(idBytes, 16));
+        byte[] typeBytes = RuntimeReferenceGuards.GetUtf8Bytes(catalogTypeName, nameof(catalogTypeName));
+        ulong rawHandle = 0;
+        fixed (byte* typePtr = typeBytes)
+        {
+            StatusCode status = NativeMethods.acacia_asset_get_loaded_ref(
+                (IntPtr)idBytes,
+                (IntPtr)typePtr,
+                typeBytes.Length,
+                (IntPtr)(&rawHandle)
+            );
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(
+                    NativeErrors.Describe($"Asset loaded lookup failed for '{id}'", status)
+                );
+        }
+        handle = rawHandle;
+        return rawHandle != 0;
+    }
+
+    private static bool TryGetLoadedAssetServer<T>(
+        AssetRef<T> asset,
+        AssetServerAssetRegistration<T> registration,
+        [NotNullWhen(true)] out AssetHandle<T>? handle
+    )
+        where T : Asset
+    {
+        if (!TryGetLoadedNativeHandle(asset.Id, registration.CatalogTypeName, out ulong rawHandle))
+        {
+            handle = null;
+            return false;
+        }
+        var value = registration.Factory(asset.Id, rawHandle);
+        handle = new AssetHandle<T>(asset, rawHandle, value);
+        return true;
     }
 
     /// <summary>Return the catalog type name for an asset ID, or null when it cannot be resolved.</summary>

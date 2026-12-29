@@ -563,8 +563,7 @@ fn resolve_clip(
     if clip.is_nil() {
         return Err(SpritePlayError::EmptyClip);
     }
-    ctx.load_asset_by_id::<SpriteAnimationClip>(clip.id())
-        .map_err(|_| SpritePlayError::UnresolvedClip)
+    acacia_script_host::ctx::Assets::load(ctx, clip).map_err(|_| SpritePlayError::UnresolvedClip)
 }
 
 /// The clip the animator of `entity` is bound to, as a host table handle, and
@@ -578,7 +577,10 @@ fn bound_clip(
         let animator = ctx.get_on::<SpriteAnimator>(entity)?;
         (animator.animation.id(), animator.time)
     };
-    Some((ctx.load_asset_by_id(id).ok()?, time))
+    Some((
+        acacia_script_host::ctx::Assets::load(ctx, acacia_core::AssetRef::new(id)).ok()?,
+        time,
+    ))
 }
 
 #[cfg(test)]

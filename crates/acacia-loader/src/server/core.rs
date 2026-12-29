@@ -369,6 +369,14 @@ impl AssetServer {
         Some(entry.type_name.clone())
     }
 
+    /// Look up the registered catalog type name of a currently resident handle,
+    /// including anonymous assets minted at runtime without a catalog entry.
+    pub fn resident_type_name(&self, id: AssetId) -> Option<String> {
+        self.load_records
+            .get(&id)
+            .map(|record| record.registered_type_name.to_owned())
+    }
+
     /// Count resident (tracked) assets with the registered catalog type name.
     /// Backs the script-facing `Assets.ResidentCount<T>()`
     /// diagnostic: it counts every resident asset of the type — authored assets

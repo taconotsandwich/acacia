@@ -5,7 +5,7 @@ use acacia::networking::{
     network_methods, ConnectionId, NetSession, NetworkInterest, NetworkScriptExt,
     NetworkVisibility, RpcContext, RpcPhase,
 };
-use acacia::script::{script, AssetHandle, NodeAsset, ScriptCtx, SpawnOptions, World};
+use acacia::script::{script, AssetHandle, Assets, NodeAsset, ScriptCtx, SpawnOptions, World};
 
 #[script(network_contract = "Acacia.Conformance.Actor")]
 #[derive(Clone, Default)]
@@ -107,10 +107,10 @@ impl Gameplay {
             self.actors.remove(&peer);
         }
         if self.asset.is_none() {
-            self.asset = Some(
-                cx.load_asset::<NodeAsset>("project://assets/nodes/actor.acacia")
-                    .expect("actor asset"),
-            );
+            let asset_ref =
+                Assets::resolve::<NodeAsset>(cx, "project://assets/nodes/actor.acacia")
+                    .expect("actor asset key");
+            self.asset = Some(Assets::load(cx, asset_ref).expect("actor asset"));
         }
         let asset = self.asset.as_ref().unwrap();
         if !asset.is_loaded() {

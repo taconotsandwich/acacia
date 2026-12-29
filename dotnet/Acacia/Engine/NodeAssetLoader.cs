@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace Acacia.Engine;
 
 internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
@@ -21,7 +23,23 @@ internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
             );
         }
 
-        return new AssetHandle<NodeAsset>(
+        return Wrap(asset, nodeAsset);
+    }
+
+    public bool TryGetLoaded(AssetRef<NodeAsset> asset, [NotNullWhen(true)] out AssetHandle<NodeAsset>? handle)
+    {
+        if (!NodeAsset.TryGetLoaded(asset, ownsHandle: false, out NodeAsset? nodeAsset))
+        {
+            handle = null;
+            return false;
+        }
+
+        handle = Wrap(asset, nodeAsset);
+        return true;
+    }
+
+    private static AssetHandle<NodeAsset> Wrap(AssetRef<NodeAsset> asset, NodeAsset nodeAsset) =>
+        new(
             asset,
             nodeAsset.Handle,
             nodeAsset,
@@ -30,5 +48,4 @@ internal sealed class NodeAssetLoader : IAssetLoader<NodeAsset>
             state: () => nodeAsset.State,
             progress: () => nodeAsset.Progress
         );
-    }
 }

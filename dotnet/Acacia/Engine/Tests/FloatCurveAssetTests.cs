@@ -1,3 +1,4 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Serialization;
 using Xunit;
@@ -58,8 +59,49 @@ public sealed class FloatCurveAssetTests
 
         WithTestWorld(() =>
         {
+            Assert.False(Assets.TryGetLoaded(AssetRef<FloatCurveAsset>.From(AssetId.New()), out _));
             using var loaded = Load(Document(saved));
             AssertReadsAs(expected, loaded.Asset.Curve);
+            Assert.True(Assets.TryGetLoaded(loaded.AssetRef, out var cached));
+            using (cached)
+            {
+                Assert.True(cached.IsLoaded);
+                AssertReadsAs(expected, cached.Asset.Curve);
+            }
+            Assert.False(Assets.TryGetLoaded(AssetRef<TextAsset>.From(loaded.AssetRef.Id), out _));
+        });
+    }
+
+    [Fact]
+    public void ScriptSerializerLoadedAsset_ReturnsNullForLoadedNativeAssetWithoutAllocatingHandle()
+    {
+        if (!NativeAvailable())
+            return;
+        var saved = new Dictionary<string, object> { ["keys"] = new object[] { Key(0.75f, 42.5f) } };
+
+        WithTestWorld(() =>
+        {
+            using var loaded = Load(Document(saved));
+            Assert.Equal(1, Assets.ResidentCount<FloatCurveAsset>());
+
+            Assert.True(Assets.TryGetLoaded(loaded.AssetRef, out AssetHandle<FloatCurveAsset>? before));
+            ulong beforeHandle = before.RawHandle;
+            before.Dispose();
+
+            FloatCurveAsset? resolved = ScriptSerializer.LoadedAsset<FloatCurveAsset>(TreeWriter.Of(loaded.AssetRef));
+            Assert.Null(resolved);
+            Assert.Equal(1, Assets.ResidentCount<FloatCurveAsset>());
+
+            Assert.True(Assets.TryGetLoaded(loaded.AssetRef, out AssetHandle<FloatCurveAsset>? after));
+            ulong afterHandle = after.RawHandle;
+            after.Dispose();
+
+            Assert.True(afterHandle > beforeHandle);
+            for (ulong candidate = beforeHandle + 1; candidate < afterHandle; candidate++)
+            {
+                var probe = new FloatCurveAsset(loaded.AssetRef.Id, candidate);
+                Assert.Throws<InvalidOperationException>(() => probe.Curve);
+            }
         });
     }
 
@@ -127,7 +169,9 @@ public sealed class FloatCurveAssetTests
             "acacia_test_world_install",
             "acacia_test_world_uninstall",
             "acacia_test_world_load_float_curve",
-            "acacia_float_curve_asset_curve"
+            "acacia_float_curve_asset_curve",
+            "acacia_asset_get_loaded_ref",
+            "acacia_asset_resident_count"
         );
 
     private static void WithTestWorld(Action action)

@@ -13,6 +13,7 @@ public sealed class AssetGroupHandle : IDisposable
         _handle = handle;
     }
 
+    [NoRustTwin("Rust AssetGroupHandle releases on Drop and cannot be observed after disposal.")]
     public bool IsDisposed => _handle == 0;
 
     public float Progress

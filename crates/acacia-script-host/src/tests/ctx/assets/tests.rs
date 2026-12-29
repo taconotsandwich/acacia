@@ -23,8 +23,13 @@ const SINK_ASSET_ID: AssetId =
 /// names operations at all.
 #[derive(Debug, PartialEq)]
 enum Asked {
-    LoadKey(String),
     LoadId(AssetId),
+    GetLoaded(AssetId, String),
+    ResolveKey(String),
+    TypeCompatible(AssetId, String),
+    Reload(AssetId, usize),
+    ResidentCount(String),
+    AddCatalog(usize),
     AssetId(u64),
     State(u64),
     Progress(u64),
@@ -80,13 +85,33 @@ fn sink_seam() -> AssetSeam {
             *slot = handle;
             Ok(())
         },
-        load_key: |_, key| {
-            record(Asked::LoadKey(key.to_string()));
-            Ok(7)
-        },
         load_id: |_, id| {
             record(Asked::LoadId(id));
             Ok(9)
+        },
+        get_loaded: |_, id, expected| {
+            record(Asked::GetLoaded(id, expected.to_string()));
+            Ok(Some(19))
+        },
+        resolve_key: |_, key| {
+            record(Asked::ResolveKey(key.to_string()));
+            Ok(SINK_ASSET_ID)
+        },
+        type_compatible: |_, id, expected| {
+            record(Asked::TypeCompatible(id, expected.to_string()));
+            Ok(true)
+        },
+        reload: |_, id, bytes| {
+            record(Asked::Reload(id, bytes.len()));
+            Ok(())
+        },
+        resident_count: |_, type_name| {
+            record(Asked::ResidentCount(type_name.to_string()));
+            Ok(3)
+        },
+        add_catalog: |_, data| {
+            record(Asked::AddCatalog(data.len()));
+            Ok(())
         },
         asset_id: |handle| {
             record(Asked::AssetId(handle));
@@ -215,8 +240,22 @@ fn an_unavailable_seam_fails_every_entry() {
     let mut text = String::from("caller's own");
     let mut bytes = vec![9_u8, 9, 9];
 
-    assert_eq!(seam.load_key(&world, "note"), Err(AssetError::Unavailable));
     assert_eq!(seam.load_id(&world, id), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.get_loaded(&world, id, "acacia.loader.text"),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(seam.resolve_key(&world, "note"), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.type_compatible(&world, id, "acacia.loader.text"),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(seam.reload(&world, id, b"next"), Err(AssetError::Unavailable));
+    assert_eq!(
+        seam.resident_count(&world, "acacia.loader.text"),
+        Err(AssetError::Unavailable)
+    );
+    assert_eq!(seam.add_catalog(&world, &[1, 2]), Err(AssetError::Unavailable));
     assert_eq!(seam.asset_id(1), Err(AssetError::Unavailable));
     assert_eq!(seam.state(1), Err(AssetError::Unavailable));
     assert_eq!(seam.progress(1), Err(AssetError::Unavailable));
@@ -342,8 +381,13 @@ fn every_entry_reaches_the_installed_seam() {
     let mut text = String::new();
     let mut bytes = Vec::new();
 
-    assert_eq!(seam.load_key(&world, "note"), Ok(7));
     assert_eq!(seam.load_id(&world, id), Ok(9));
+    assert_eq!(seam.get_loaded(&world, id, "acacia.loader.text"), Ok(Some(19)));
+    assert_eq!(seam.resolve_key(&world, "note"), Ok(SINK_ASSET_ID));
+    assert_eq!(seam.type_compatible(&world, id, "acacia.loader.text"), Ok(true));
+    assert_eq!(seam.reload(&world, id, b"next"), Ok(()));
+    assert_eq!(seam.resident_count(&world, "acacia.loader.text"), Ok(3));
+    assert_eq!(seam.add_catalog(&world, &[1, 2]), Ok(()));
     assert_eq!(seam.asset_id(10), Ok(SINK_ASSET_ID));
     assert_eq!(seam.state(11), Ok(AssetState::Loading));
     assert_eq!(seam.progress(12), Ok(0.25));
@@ -371,8 +415,13 @@ fn every_entry_reaches_the_installed_seam() {
     assert_eq!(
         drain_asked(),
         vec![
-            Asked::LoadKey("note".to_string()),
             Asked::LoadId(id),
+            Asked::GetLoaded(id, "acacia.loader.text".to_string()),
+            Asked::ResolveKey("note".to_string()),
+            Asked::TypeCompatible(id, "acacia.loader.text".to_string()),
+            Asked::Reload(id, 4),
+            Asked::ResidentCount("acacia.loader.text".to_string()),
+            Asked::AddCatalog(2),
             Asked::AssetId(10),
             Asked::State(11),
             Asked::Progress(12),
@@ -426,6 +475,7 @@ fn every_asset_error_has_its_own_message() {
             AssetError::WrongType,
             "the asset is of a different type than the one asked for",
         ),
+        (AssetError::InvalidCatalog, "the asset catalog data is invalid"),
     ];
 
     for (error, message) in messages {
@@ -497,8 +547,22 @@ mod local_seam {
             AssetError::AssetIdNotFound
         );
 
-        assert_eq!(seam.load_key(&world, "note"), Err(AssetError::NoAssetServer));
         assert_eq!(seam.load_id(&world, id), Err(AssetError::NoAssetServer));
+        assert_eq!(
+            seam.get_loaded(&world, id, "acacia.loader.text"),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(seam.resolve_key(&world, "note"), Err(AssetError::NoAssetServer));
+        assert_eq!(
+            seam.type_compatible(&world, id, "acacia.loader.text"),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(seam.reload(&world, id, b"next"), Err(AssetError::NoAssetServer));
+        assert_eq!(
+            seam.resident_count(&world, "acacia.loader.text"),
+            Err(AssetError::NoAssetServer)
+        );
+        assert_eq!(seam.add_catalog(&world, &[]), Err(AssetError::InvalidCatalog));
         assert_eq!(seam.type_name(&world, id, &mut text), Err(AssetError::NoAssetServer));
         assert_eq!(seam.path(&world, id, &mut text), Err(AssetError::NoAssetServer));
         assert_eq!(seam.raw_bytes(&world, id, &mut bytes), Err(AssetError::NoAssetServer));

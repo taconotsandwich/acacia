@@ -29,10 +29,11 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetRef};
 use acacia_ecs::World;
 
 use super::super::ScriptCtx;
+use super::super::violation::ADD_CATALOG_GUIDANCE;
 use super::{AssetError, AssetGroupHandle, AssetHandle, AssetSeam, Assets};
 
 impl ScriptCtx<'_> {
@@ -55,55 +56,103 @@ impl ScriptCtx<'_> {
     pub(super) fn with_world<R>(&self, operation: impl FnOnce(&World) -> R) -> R {
         operation(self.world_ref())
     }
-
-    /// Load the asset the catalog files under `key`, as a `T`.
-    ///
-    /// The returned [`AssetHandle`] holds the asset resident until the last
-    /// clone of it drops. Loading is asynchronous unless the asset is already
-    /// resident, so a fresh handle is usually still
-    /// [`AssetState::Loading`](acacia_core::AssetState::Loading); poll it with
-    /// [`is_loaded`](AssetHandle::is_loaded) and read the payload once it
-    /// arrives.
-    ///
-    /// # `T` is unchecked here
-    ///
-    /// A key names an asset the catalog may not have an entry for at all - the
-    /// host resolves it and answers with a handle - so there is nothing to
-    /// compare `T` against before the load. A wrong `T` therefore surfaces later,
-    /// at [`bytes`](AssetHandle::bytes) or [`text`](AssetHandle::text), as
-    /// [`AssetError::NotLoaded`]. Use
-    /// [`load_asset_by_id`](Self::load_asset_by_id) where the claim matters: an
-    /// id has a catalog type name to check it against.
-    pub fn load_asset<T: Asset>(&self, key: &str) -> Result<AssetHandle<T>, AssetError> {
-        let seam = self.asset_seam();
-        let raw = self.with_world(|world| seam.load_key(world, key))?;
-        match seam.asset_id(raw) {
-            Ok(id) => Ok(AssetHandle::adopt(raw, id, seam)),
-            Err(error) => {
-                let _ = seam.release(raw);
-                Err(error)
-            }
-        }
-    }
-
-    /// Load the asset with the stable id `id`, as a `T`, refusing the load when
-    /// the catalog says `id` is not a `T` at all.
-    ///
-    /// The check is the catalog's type name for `id` against
-    /// [`Asset::TYPE_NAME`], and a mismatch fails with
-    /// [`AssetError::WrongType`] without taking a reference to anything. That
-    /// makes this the entry to prefer wherever an id is available.
-    pub fn load_asset_by_id<T: Asset>(&self, id: AssetId) -> Result<AssetHandle<T>, AssetError> {
-        if Assets::get_catalog_type(self, id)? != T::TYPE_NAME {
-            return Err(AssetError::WrongType);
-        }
-        let seam = self.asset_seam();
-        let raw = self.with_world(|world| seam.load_id(world, id))?;
-        Ok(AssetHandle::adopt(raw, id, seam))
-    }
 }
 
 impl Assets {
+    /// Load `asset` as a `T`, refusing the load when the catalog says `asset`
+    /// is not compatible with `T`.
+    ///
+    /// The returned [`AssetHandle`] holds the asset resident until the last
+    /// clone of it drops. Loading is asynchronous unless the asset is already
+    /// resident; poll [`AssetHandle::is_loaded`] or await [`AssetHandle::ready`].
+    pub fn load<T: Asset>(ctx: &ScriptCtx<'_>, asset: AssetRef<T>) -> Result<AssetHandle<T>, AssetError> {
+        let seam = ctx.asset_seam();
+        if asset.is_nil() {
+            // Preserve `Unavailable` when no asset seam is installed.
+            let _ = ctx.with_world(|world| seam.type_compatible(world, AssetId::NIL, T::TYPE_NAME))?;
+            return Err(AssetError::AssetIdNotFound);
+        }
+        let id = asset.id();
+        if !ctx.with_world(|world| seam.type_compatible(world, id, T::TYPE_NAME))? {
+            return Err(AssetError::WrongType);
+        }
+        let raw = ctx.with_world(|world| seam.load_id(world, id))?;
+        Ok(AssetHandle::adopt(raw, id, seam))
+    }
+
+    /// Return a handle for `asset` if it is already loaded as `T`, without
+    /// starting a load.
+    ///
+    /// Twin of C# `Assets.TryGetLoaded<T>(AssetRef<T>, out AssetHandle<T>)`.
+    /// Answers `Ok(None)` when `asset` is nil, not resident, still loading,
+    /// failed, missing, or loaded as a different type.
+    pub fn get_loaded<T: Asset>(ctx: &ScriptCtx<'_>, asset: AssetRef<T>) -> Result<Option<AssetHandle<T>>, AssetError> {
+        let seam = ctx.asset_seam();
+        if asset.is_nil() {
+            return Ok(None);
+        }
+        let id = asset.id();
+        let raw = ctx.with_world(|world| seam.get_loaded(world, id, T::TYPE_NAME))?;
+        Ok(raw.map(|raw| AssetHandle::adopt(raw, id, seam)))
+    }
+
+    /// Resolve a runtime catalog key to a typed [`AssetRef`] without loading
+    /// its payload.
+    ///
+    /// Fails with [`AssetError::AssetIdNotFound`] when the key is blank or not
+    /// in the catalog, and [`AssetError::WrongType`] when its catalog type does
+    /// not match `T`.
+    pub fn resolve<T: Asset>(ctx: &ScriptCtx<'_>, key: &str) -> Result<AssetRef<T>, AssetError> {
+        let seam = ctx.asset_seam();
+        let id = ctx.with_world(|world| seam.resolve_key(world, key))?;
+        if !ctx.with_world(|world| seam.type_compatible(world, id, T::TYPE_NAME))? {
+            return Err(AssetError::WrongType);
+        }
+        Ok(AssetRef::new(id))
+    }
+
+    /// Whether `asset`'s catalog type is compatible with `T`.
+    ///
+    /// Answers `Ok(false)` for [`AssetRef::nil`] and for a catalog asset of a
+    /// different type; fails with [`AssetError::AssetIdNotFound`] when a
+    /// non-nil id is not in the catalog.
+    pub fn is_compatible<T: Asset>(ctx: &ScriptCtx<'_>, asset: AssetRef<T>) -> Result<bool, AssetError> {
+        if asset.is_nil() {
+            return Ok(false);
+        }
+        let seam = ctx.asset_seam();
+        ctx.with_world(|world| seam.type_compatible(world, asset.id(), T::TYPE_NAME))
+    }
+
+    /// Reload an already tracked asset from raw bytes using its registered
+    /// loader.
+    pub fn reload<T: Asset>(ctx: &ScriptCtx<'_>, asset: AssetRef<T>, bytes: &[u8]) -> Result<(), AssetError> {
+        let seam = ctx.asset_seam();
+        if asset.is_nil() {
+            return Err(AssetError::AssetIdNotFound);
+        }
+        ctx.with_world(|world| seam.reload(world, asset.id(), bytes))
+    }
+
+    /// Count assets of type `T` currently resident in the asset server,
+    /// including both catalog assets and runtime-created anonymous assets.
+    pub fn resident_count<T: Asset>(ctx: &ScriptCtx<'_>) -> Result<usize, AssetError> {
+        let seam = ctx.asset_seam();
+        ctx.with_world(|world| seam.resident_count(world, T::TYPE_NAME))
+    }
+
+    /// Add a binary DLC catalog to the world's asset server.
+    ///
+    /// Exclusive callbacks only: adding a catalog mutates the server while
+    /// parallel declared scripts may read it.
+    pub fn add_catalog(ctx: &mut ScriptCtx<'_>, data: &[u8]) -> Result<(), AssetError> {
+        if let Some(view) = ctx.declared_view() {
+            view.structural_violation("Assets::add_catalog", ADD_CATALOG_GUIDANCE);
+        }
+        let seam = ctx.asset_seam();
+        ctx.with_world(|world| seam.add_catalog(world, data))
+    }
+
     /// The catalog type name recorded for `id`, e.g. `acacia.loader.text`.
     ///
     /// This is the same name [`Asset::TYPE_NAME`] carries, so a script can ask
