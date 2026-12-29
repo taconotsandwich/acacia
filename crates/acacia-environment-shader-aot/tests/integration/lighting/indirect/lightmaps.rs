@@ -326,10 +326,14 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             records.to_vec(),
             vec![StaticInstanceBatch {
                 mesh: static_mesh,
+                runtime_mesh: None,
                 material: renderer.material(),
                 range: InstanceRange { first: 1, count: 2 },
                 bounds: Aabb3D::new(Vec3::new(-1.35, -2.0, -1.0), Vec3::new(1.35, 2.0, 0.0)),
                 casts_shadows: false,
+                sort_layer: Default::default(),
+                sort_order: Default::default(),
+                moving: false,
             }],
         );
         let static_frame = scene.render();

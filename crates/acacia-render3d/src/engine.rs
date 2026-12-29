@@ -12,12 +12,12 @@ use crate::camera3d::Camera3D;
 use crate::components::MeshFilter;
 use crate::environment_passes::CloudQuality;
 use crate::exposure::ExposureMetering;
+use crate::instanced_mesh::{self, InstancedMeshError, InstancedMeshRenderer};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::skinned_mesh::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
-pub use crate::mesh_ref::{
-    MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_parts, mesh_ref_to_wire,
-};
+pub use crate::instanced_mesh::{InstancedMeshHeader, MAX_INSTANCED_MESH_INSTANCES};
+pub use crate::mesh_ref::{MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_to_wire};
 
 /// Read the authored renderer asset id of `camera`.
 pub const fn camera_3d_renderer(camera: &Camera3D) -> AcaciaRenderer3DId {
@@ -172,6 +172,99 @@ pub const fn camera_3d_clear_color_offset() -> usize {
 /// Revision counter incremented whenever `renderer`'s morph inputs change.
 pub const fn skinned_mesh_morph_revision(renderer: &SkinnedMeshRenderer) -> u64 {
     renderer.morph_revision_internal()
+}
+
+/// Borrow `renderer`'s authored asset `Handle<Mesh>`.
+pub fn instanced_mesh_renderer_handle(renderer: &InstancedMeshRenderer) -> &Handle<Mesh> {
+    &renderer.mesh
+}
+
+/// Replace `renderer`'s authored asset `Handle<Mesh>`, clearing any runtime mesh.
+pub fn instanced_mesh_renderer_set_handle(renderer: &mut InstancedMeshRenderer, mesh: Handle<Mesh>) {
+    renderer.set_asset_handle(mesh);
+}
+
+/// Build an [`InstancedMeshRenderer`] bound to an asset `Handle<Mesh>`.
+pub fn instanced_mesh_renderer_from_handle(mesh: Handle<Mesh>) -> InstancedMeshRenderer {
+    let mut renderer = InstancedMeshRenderer::default();
+    renderer.set_asset_handle(mesh);
+    renderer
+}
+
+/// Stable FFI discriminant of an [`InstancedMeshError`].
+pub const fn instanced_mesh_error_code(error: InstancedMeshError) -> u8 {
+    error.code()
+}
+
+/// Pure validation for writing authored header fields on an
+/// [`InstancedMeshRenderer`].
+pub fn check_set_instanced_mesh_header(
+    current: InstancedMeshHeader,
+    next: InstancedMeshHeader,
+) -> Result<InstancedMeshHeader, InstancedMeshError> {
+    instanced_mesh::check_set_header(current, next)
+}
+
+/// Infallible apply for writing validated header fields onto `target`.
+pub fn apply_set_instanced_mesh_header(target: &mut InstancedMeshRenderer, header: InstancedMeshHeader) {
+    instanced_mesh::apply_set_header(target, header);
+}
+
+/// Pure validation for [`InstancedMeshRenderer::set_visible_count`].
+pub fn check_set_instanced_mesh_visible_count(count: usize, visible: usize) -> Result<usize, InstancedMeshError> {
+    instanced_mesh::check_set_visible_count(count, visible)
+}
+
+/// Infallible apply for [`InstancedMeshRenderer::set_visible_count`].
+pub fn apply_set_instanced_mesh_visible_count(target: &mut InstancedMeshRenderer, visible: usize) {
+    instanced_mesh::apply_set_visible_count(target, visible);
+}
+
+/// Pure validation for [`InstancedMeshRenderer::set_transforms`].
+pub fn check_set_instanced_mesh_transforms(transforms: &[glam::Mat4]) -> Result<(), InstancedMeshError> {
+    instanced_mesh::check_set_transforms(transforms)
+}
+
+/// Infallible apply for [`InstancedMeshRenderer::set_transforms`].
+pub fn apply_set_instanced_mesh_transforms(target: &mut InstancedMeshRenderer, transforms: Vec<glam::Mat4>) {
+    instanced_mesh::apply_set_transforms(target, transforms);
+}
+
+/// Pure validation for [`InstancedMeshRenderer::set_transforms_range`].
+pub fn check_set_instanced_mesh_transforms_range(
+    count: usize,
+    start: usize,
+    transforms: &[glam::Mat4],
+) -> Result<(), InstancedMeshError> {
+    instanced_mesh::check_set_transforms_range(count, start, transforms)
+}
+
+/// Infallible apply for [`InstancedMeshRenderer::set_transforms_range`].
+pub fn apply_set_instanced_mesh_transforms_range(
+    target: &mut InstancedMeshRenderer,
+    start: usize,
+    transforms: &[glam::Mat4],
+) {
+    instanced_mesh::apply_set_transforms_range(target, start, transforms);
+}
+
+/// Pure validation for [`InstancedMeshRenderer::set_transform`].
+pub fn check_set_instanced_mesh_transform(
+    count: usize,
+    index: usize,
+    transform: glam::Mat4,
+) -> Result<glam::Mat4, InstancedMeshError> {
+    instanced_mesh::check_set_transform(count, index, transform)
+}
+
+/// Infallible apply for [`InstancedMeshRenderer::set_transform`].
+pub fn apply_set_instanced_mesh_transform(target: &mut InstancedMeshRenderer, index: usize, transform: glam::Mat4) {
+    instanced_mesh::apply_set_transform(target, index, transform);
+}
+
+/// Infallible apply for [`InstancedMeshRenderer::clear`].
+pub fn apply_clear_instanced_mesh(target: &mut InstancedMeshRenderer) {
+    instanced_mesh::apply_clear(target);
 }
 
 mod material_overrides;

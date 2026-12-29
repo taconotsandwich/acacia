@@ -175,10 +175,14 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
         instances.to_vec(),
         vec![StaticInstanceBatch {
             mesh: scene.mesh.clone(),
+            runtime_mesh: None,
             material: scene.material,
             range: InstanceRange { first: 1, count: 3 },
             bounds: Aabb3D::new(Vec3::new(-1.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5)),
             casts_shadows: true,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     assert_colored_pixels(&scene.render(&gpu), &[32, 48, 64], 0);
@@ -417,10 +421,14 @@ fn static_batch_casts_a_shadow() {
             instances.to_vec(),
             vec![StaticInstanceBatch {
                 mesh: scene.mesh.clone(),
+                runtime_mesh: None,
                 material: scene.material,
                 range: InstanceRange { first: 1, count: 1 },
                 bounds: Aabb3D::new(Vec3::new(-2.5, -0.5, -0.5), Vec3::new(-1.5, 0.5, 0.5)),
                 casts_shadows,
+                sort_layer: Default::default(),
+                sort_order: Default::default(),
+                moving: false,
             }],
         );
         scene.render(&gpu)

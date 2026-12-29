@@ -508,10 +508,14 @@ fn insert_static_batch(world: &mut World, material: AssetId) {
         }],
         vec![StaticInstanceBatch {
             mesh: acacia_loader::Handle::<acacia_mesh::Mesh>::new(AssetId::new()),
+            runtime_mesh: None,
             material: MaterialId(material),
             range: InstanceRange { first: 0, count: 1 },
             bounds: acacia_core::Aabb3D::new(glam::Vec3::splat(-0.5), glam::Vec3::splat(0.5)),
             casts_shadows: true,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     world.insert_resource(batches);

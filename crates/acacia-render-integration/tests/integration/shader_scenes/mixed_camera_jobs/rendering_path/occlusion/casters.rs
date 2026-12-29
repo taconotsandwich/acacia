@@ -75,10 +75,14 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
             ],
             vec![StaticInstanceBatch {
                 mesh: loaded(cube_mesh()),
+                runtime_mesh: None,
                 material: id,
                 range: InstanceRange { first: 1, count: 1 },
                 bounds: acacia_core::Aabb3D::new(position - Vec3::splat(2.0), position + Vec3::splat(2.0)),
                 casts_shadows: true,
+                sort_layer: Default::default(),
+                sort_order: Default::default(),
+                moving: false,
             }],
         );
     } else {

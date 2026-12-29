@@ -79,10 +79,14 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
         vec![InstanceData::zeroed()],
         vec![StaticInstanceBatch {
             mesh: acacia_loader::Handle::new(AssetId::new()),
+            runtime_mesh: None,
             material: mat_batch,
             range: InstanceRange { first: 0, count: 1 },
             bounds: acacia_core::Aabb3D::ZERO,
             casts_shadows: false,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     let mut table = acacia_render3d::InstanceTable::new();

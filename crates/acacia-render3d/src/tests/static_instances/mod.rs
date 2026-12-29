@@ -22,10 +22,14 @@ fn instances(count: usize) -> Vec<InstanceData> {
 fn batch(first: u32, count: u32) -> StaticInstanceBatch {
     StaticInstanceBatch {
         mesh: Handle::<Mesh>::new(AssetId::new()),
+        runtime_mesh: None,
         material: MaterialId(AssetId::new()),
         range: InstanceRange { first, count },
         bounds: Aabb3D::new(Vec3::ZERO, Vec3::ONE),
         casts_shadows: true,
+        sort_layer: Default::default(),
+        sort_order: Default::default(),
+        moving: false,
     }
 }
 
@@ -226,22 +230,40 @@ fn replacement_with_different_instance_count_moves_to_new_range_and_system_uploa
         let table = world.resource::<InstanceTable>();
         assert_eq!(
             batches.draws().next().unwrap().instances(),
-            InstanceRange { first: 2, count: 4 }
+            InstanceRange { first: 0, count: 4 }
         );
-        assert!(table.records()[..2].iter().all(|r| r.layer_mask == 0));
+        assert_eq!(table.len(), 4);
     }
 
     world
         .resource_mut::<StaticInstanceBatches>()
         .insert(key, instances(1), vec![batch(0, 1)]);
     crate::static_instances::upload_static_instance_batches_system(&mut world);
+    {
+        let batches = world.resource::<StaticInstanceBatches>();
+        let table = world.resource::<InstanceTable>();
+        assert_eq!(
+            batches.draws().next().unwrap().instances(),
+            InstanceRange { first: 0, count: 1 }
+        );
+        assert!(table.records()[1..4].iter().all(|r| r.layer_mask == 0));
+    }
+
+    // When a live owner pins the slots after `key`, growing moves `key` past it and clears the old range.
+    let pin = StaticInstanceOwner { entity, key: 2 };
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(pin, instances(3), vec![batch(0, 3)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
+    world
+        .resource_mut::<StaticInstanceBatches>()
+        .insert(key, instances(2), vec![batch(0, 2)]);
+    crate::static_instances::upload_static_instance_batches_system(&mut world);
     let batches = world.resource::<StaticInstanceBatches>();
     let table = world.resource::<InstanceTable>();
-    assert_eq!(
-        batches.draws().next().unwrap().instances(),
-        InstanceRange { first: 0, count: 1 }
-    );
-    assert!(table.records()[2..6].iter().all(|r| r.layer_mask == 0));
+    let key_range = batches.draws().find(|draw| draw.owner == key).unwrap().instances();
+    assert_eq!(key_range, InstanceRange { first: 4, count: 2 });
+    assert!(table.records()[..1].iter().all(|r| r.layer_mask == 0));
 }
 
 #[test]
@@ -301,10 +323,14 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
 
     let unloaded_draw = StaticInstanceBatch {
         mesh: Handle::<Mesh>::new(AssetId::new()),
+        runtime_mesh: None,
         material: MaterialId(AssetId::new()),
         range: InstanceRange { first: 0, count: 1 },
         bounds: Aabb3D::new(Vec3::new(1.0, 2.0, 3.0), Vec3::new(3.0, 4.0, 5.0)),
         casts_shadows: false,
+        sort_layer: Default::default(),
+        sort_order: Default::default(),
+        moving: false,
     };
 
     batches.insert(owner(0), loaded_records, vec![loaded_draw]);
@@ -313,7 +339,7 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
 
     let rec0 = table.record(0);
     assert_eq!(rec0.bounds_center, [4.0, 5.0, 6.0]);
-    assert!((rec0.bounds_radius - Vec3::splat(1.0).length() * 3.0).abs() < 1e-5);
+    assert!((rec0.bounds_radius - Vec3::new(1.0, 2.0, 3.0).length()).abs() < 1e-5);
     assert_eq!(
         rec0.previous_model_matrix, rec0.model_matrix,
         "static instances with zeroed previous_model_matrix settle to model_matrix"
@@ -326,4 +352,98 @@ fn upload_populates_unset_static_instance_bounds_and_preserves_existing() {
     let rec2 = table.record(2);
     assert_eq!(rec2.bounds_center, [2.0, 3.0, 4.0]);
     assert!((rec2.bounds_radius - Vec3::splat(1.0).length()).abs() < 1e-5);
+}
+
+#[test]
+fn batch_exceeding_device_slot_limit_is_skipped_with_one_error_while_others_draw() {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static ERRORS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    struct CaptureErrors;
+    impl tracing::Subscriber for CaptureErrors {
+        fn enabled(&self, meta: &tracing::Metadata<'_>) -> bool {
+            *meta.level() == tracing::Level::ERROR
+        }
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+        fn event(&self, event: &tracing::Event<'_>) {
+            struct Fields(String);
+            impl tracing::field::Visit for Fields {
+                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                    use std::fmt::Write;
+                    let _ = write!(self.0, "{}={value:?} ", field.name());
+                }
+            }
+            let mut fields = Fields(String::new());
+            event.record(&mut fields);
+            ERRORS.with_borrow_mut(|list| list.push(fields.0));
+        }
+        fn enter(&self, _: &tracing::span::Id) {}
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    let mut table = InstanceTable::new();
+    table.set_max_slots(10);
+    let mut batches = StaticInstanceBatches::new();
+
+    let small_owner = owner(1);
+    let huge_owner = owner(2);
+    batches.insert(small_owner, instances(4), vec![batch(0, 4)]);
+    batches.insert(huge_owner, instances(12), vec![batch(0, 12)]);
+
+    ERRORS.with_borrow_mut(Vec::clear);
+    acacia_tracing_test_support::with_subscriber(CaptureErrors, || {
+        let uploaded = batches.upload(&mut table, |_| 1);
+        assert_eq!(uploaded, 1, "only the batch that fits uploads");
+
+        // Re-submitting the same overflowing count emits no second error.
+        batches.insert(huge_owner, instances(12), vec![batch(0, 12)]);
+        assert_eq!(batches.upload(&mut table, |_| 1), 0);
+    });
+
+    let error_events = ERRORS.with_borrow_mut(std::mem::take);
+    assert_eq!(
+        error_events.len(),
+        1,
+        "overflowing batch must log exactly one error, got {error_events:?}"
+    );
+    let text = &error_events[0];
+    assert!(
+        text.contains(&format!("{:?}", huge_owner.entity)),
+        "error must name node entity: {text}"
+    );
+    assert!(text.contains("count=12"), "error must name requested count: {text}");
+    assert!(text.contains("limit=10"), "error must name device limit: {text}");
+
+    let drawn: Vec<_> = batches.draws().collect();
+    assert_eq!(
+        drawn.len(),
+        1,
+        "smaller batch keeps drawing while overflowing batch is skipped"
+    );
+    assert_eq!(drawn[0].owner, small_owner);
+    assert_eq!(drawn[0].instances(), InstanceRange { first: 0, count: 4 });
+    assert_eq!(table.len(), 4);
+
+    // Shrinking the overflowing batch so it fits restores drawing cleanly.
+    batches.insert(huge_owner, instances(6), vec![batch(0, 6)]);
+    assert_eq!(batches.upload(&mut table, |_| 1), 1);
+    assert_eq!(batches.draws().count(), 2);
+    assert_eq!(table.len(), 10);
+
+    // A third batch that overflows while slots are full draws automatically once space is freed.
+    let third_owner = owner(3);
+    batches.insert(third_owner, instances(4), vec![batch(0, 4)]);
+    assert_eq!(batches.upload(&mut table, |_| 1), 0);
+    assert_eq!(batches.draws().count(), 2);
+    batches.remove(small_owner);
+    assert_eq!(batches.upload(&mut table, |_| 1), 1);
+    assert_eq!(batches.draws().count(), 2);
+    assert!(batches.draws().any(|draw| draw.owner == third_owner));
 }

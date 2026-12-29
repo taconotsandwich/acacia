@@ -49,10 +49,14 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
         instances.to_vec(),
         vec![StaticInstanceBatch {
             mesh: loaded(cube_mesh()),
+            runtime_mesh: None,
             material,
             range: InstanceRange { first: 1, count: 1 },
             bounds: Aabb3D::new(position - scale * 0.5, position + scale * 0.5),
             casts_shadows: false,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
 }

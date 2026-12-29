@@ -18,6 +18,10 @@ use crate::decal::Decal;
 use crate::gpu_mesh::MeshGpuStore;
 use crate::instance_buffer::InstanceBuffer;
 use crate::instance_table::{install_instance_table, sync_instance_table};
+use crate::instanced_mesh::{
+    InstancedMeshRenderer, install_instanced_mesh_sync, register_instanced_mesh_renderer_descriptor,
+    sync_instanced_mesh_renderers_system,
+};
 use crate::lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_select_system};
 use crate::mesh_filter_serde::register_mesh_filter_descriptor;
 use crate::mesh_pool::MeshPool;
@@ -86,6 +90,11 @@ impl Plugin for RenderPlugin3D {
             .add_exclusive_system_to_set(Phase::PreRender, "SyncInstanceTable", sync_instance_table);
         app.schedule.add_exclusive_system_to_set(
             Phase::PreRender,
+            "SyncInstancedMeshes",
+            sync_instanced_mesh_renderers_system,
+        );
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
             "UploadStaticInstances",
             upload_static_instance_batches_system,
         );
@@ -110,6 +119,14 @@ impl Plugin for RenderPlugin3D {
         // slots the sync leaves free.
         app.schedule
             .configure_set_order(Phase::PreRender, "LodSelect", "SyncInstanceTable");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncMeshAssets", "SyncInstancedMeshes");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PropagateTransforms", "SyncInstancedMeshes");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncInstanceTable", "SyncInstancedMeshes");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "SyncInstancedMeshes", "UploadStaticInstances");
         app.schedule
             .configure_set_order(Phase::PreRender, "SyncInstanceTable", "UploadStaticInstances");
         // Writes held for a material are judged once the stores hold it, and
@@ -191,6 +208,9 @@ fn install_render3d_domain(app: &mut App) {
     app.world.register_component::<Camera3D>("Camera3D");
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
+    app.world
+        .register_component::<InstancedMeshRenderer>("InstancedMeshRenderer");
+    install_instanced_mesh_sync(&mut app.world);
     app.world.register_component::<BillboardRenderer>("BillboardRenderer");
     app.world
         .register_component::<SkinnedMeshRenderer>("SkinnedMeshRenderer");
@@ -217,6 +237,7 @@ fn install_render3d_domain(app: &mut App) {
         register_camera_descriptor(&mut registry);
         register_mesh_filter_descriptor(&mut registry);
         register_mesh_renderer_descriptor(&mut registry);
+        register_instanced_mesh_renderer_descriptor(&mut registry);
         register_billboard_renderer_descriptor(&mut registry);
         register_skinned_mesh_renderer_descriptor(&mut registry);
         register_decal_descriptor(&mut registry);
@@ -275,6 +296,7 @@ fn evict_unreferenced_meshes(
     runtime_meshes: Option<Res<RuntimeMeshRegistry>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
     meshes: Query<&MeshFilter, IncludeInactive>,
+    instanced_meshes: Query<&InstancedMeshRenderer, IncludeInactive>,
     batches: Option<Res<StaticInstanceBatches>>,
 ) {
     let Some(mut tick) = tick else {
@@ -305,9 +327,31 @@ fn evict_unreferenced_meshes(
             tick.live_ids_scratch.insert(lod_mesh.id());
         }
     }
+    for (_, renderer) in instanced_meshes.iter() {
+        if let Some(handle) = renderer.runtime_mesh {
+            if runtime_meshes
+                .as_deref()
+                .is_none_or(|registry| registry.get(handle).is_some())
+            {
+                tick.live_runtime_scratch.insert(handle);
+            }
+            continue;
+        }
+        tick.live_ids_scratch.insert(renderer.mesh.id());
+    }
     if let Some(batches) = batches {
-        tick.live_ids_scratch
-            .extend(batches.batches().map(|batch| batch.mesh.id()));
+        for batch in batches.batches() {
+            if let Some(handle) = batch.runtime_mesh {
+                if runtime_meshes
+                    .as_deref()
+                    .is_none_or(|registry| registry.get(handle).is_some())
+                {
+                    tick.live_runtime_scratch.insert(handle);
+                }
+            } else {
+                tick.live_ids_scratch.insert(batch.mesh.id());
+            }
+        }
     }
     store.cleanup_stale_ids(&tick.live_ids_scratch, &mut buffers);
     store.cleanup_stale_runtime(&tick.live_runtime_scratch, &mut buffers);

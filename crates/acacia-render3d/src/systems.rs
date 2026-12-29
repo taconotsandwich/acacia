@@ -9,6 +9,7 @@ use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
 use crate::camera3d::Camera3D;
 use crate::components::{BillboardRenderer, MeshFilter};
 use crate::instance_buffer::billboard_bounding_radius;
+use crate::instanced_mesh::InstancedMeshRenderer;
 use crate::runtime_mesh::RuntimeMeshRegistry;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 
@@ -22,6 +23,7 @@ use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 pub fn sync_referenced_mesh_assets(
     server: Option<acacia_ecs::Res<'_, AssetServer>>,
     mut mesh_filters: Query<'_, &mut MeshFilter, Active>,
+    mut instanced_meshes: Query<'_, &mut InstancedMeshRenderer, Active>,
 ) {
     let Some(server) = server else {
         return;
@@ -39,6 +41,15 @@ pub fn sync_referenced_mesh_assets(
             if let Some(handle) = server_mesh_handle(&server, &filter.lod_meshes[level]) {
                 filter.lod_meshes[level] = handle;
             }
+        }
+    }
+
+    for mut renderer in instanced_meshes.iter_mut() {
+        if renderer.runtime_mesh.is_some() {
+            continue;
+        }
+        if let Some(handle) = server_mesh_handle(&server, &renderer.mesh) {
+            renderer.mesh = handle;
         }
     }
 }

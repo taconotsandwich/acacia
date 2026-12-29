@@ -208,10 +208,14 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
         static_records,
         vec![StaticInstanceBatch {
             mesh: cube.clone(),
+            runtime_mesh: None,
             material: yellow,
             range: InstanceRange { first: 0, count: 2 },
             bounds: Aabb3D::new(Vec3::new(1.5, -0.5, -0.5), Vec3::new(24.5, 0.5, 0.5)),
             casts_shadows: false,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
 
@@ -595,10 +599,14 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         }],
         vec![StaticInstanceBatch {
             mesh: shared_cube.clone(),
+            runtime_mesh: None,
             material,
             range: InstanceRange { first: 0, count: 1 },
             bounds: Aabb3D::new(static_pos - Vec3::ONE, static_pos + Vec3::ONE),
             casts_shadows: true,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
 

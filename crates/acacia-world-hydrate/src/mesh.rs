@@ -4,21 +4,31 @@ use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, World};
 use acacia_loader::{ArtifactReader, AssetLoader, Handle, LoadContext};
 use acacia_mesh::{Mesh, MeshLoader};
+use acacia_render3d::InstancedMeshRenderer;
 use acacia_render3d::components::MeshFilter;
 use acacia_render3d::engine::{
-    mesh_filter_handle, mesh_filter_lod_meshes, mesh_filter_lod_meshes_mut, mesh_filter_set_handle,
-    mesh_filter_set_lod_meshes,
+    instanced_mesh_renderer_handle, instanced_mesh_renderer_set_handle, mesh_filter_handle, mesh_filter_lod_meshes,
+    mesh_filter_lod_meshes_mut, mesh_filter_set_handle, mesh_filter_set_lod_meshes,
 };
 
-/// Load the mesh of each `MeshFilter` not loaded yet from what `artifacts`
-/// reads, with its LOD subassets, and answer how many loaded. A mesh that does
-/// not decode is handed back to `artifacts` and stays unloaded.
+/// Load the mesh of each `MeshFilter` and `InstancedMeshRenderer` not loaded yet
+/// from what `artifacts` reads, with LOD subassets on `MeshFilter`, and answer
+/// how many loaded. A mesh that does not decode is handed back to `artifacts`
+/// and stays unloaded.
 pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) -> usize {
     let mut pending = Vec::new();
     world.for_each_instance::<MeshFilter>(IncludeInactive, |entity, filter| {
         let id = mesh_filter_handle(filter).id();
         if id != AssetId::NIL && mesh_filter_handle(filter).get().is_none() {
             pending.push((entity, id));
+        }
+    });
+
+    let mut instanced_pending = Vec::new();
+    world.for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |entity, renderer| {
+        let id = instanced_mesh_renderer_handle(renderer).id();
+        if id != AssetId::NIL && instanced_mesh_renderer_handle(renderer).get().is_none() {
+            instanced_pending.push((entity, id));
         }
     });
 
@@ -33,6 +43,16 @@ pub fn hydrate_mesh_assets(world: &mut World, artifacts: &dyn ArtifactReader) ->
                 loaded += 1;
             }
             mesh_filter_set_lod_meshes(&mut filter, lod_meshes);
+        }
+    }
+    for (entity, asset_id) in instanced_pending {
+        let Some(mesh) = decode_mesh(asset_id, artifacts) else {
+            continue;
+        };
+        if let Some(mut renderer) = world.get_component_mut::<InstancedMeshRenderer>(entity)
+            && replace_instanced_mesh_handle(&mut renderer, asset_id, mesh)
+        {
+            loaded += 1;
         }
     }
     loaded
@@ -99,6 +119,30 @@ pub fn rehydrate_mesh_assets(world: &mut World, changed: &HashSet<AssetId>, arti
             loaded += 1;
         }
     }
+
+    let mut instanced_targets = Vec::new();
+    world.for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |entity, renderer| {
+        let id = instanced_mesh_renderer_handle(renderer).id();
+        if changed.contains(&id) {
+            instanced_targets.push((entity, id));
+        }
+    });
+    for (entity, asset_id) in instanced_targets {
+        let refreshed = decoded
+            .entry(asset_id)
+            .or_insert_with(|| decode_mesh(asset_id, artifacts))
+            .clone();
+        let Some(mut renderer) = world.get_component_mut::<InstancedMeshRenderer>(entity) else {
+            continue;
+        };
+        let Some(mesh) = refreshed else {
+            acacia_loader::engine::handle_set_missing(instanced_mesh_renderer_handle(&renderer));
+            continue;
+        };
+        if replace_instanced_mesh_handle(&mut renderer, asset_id, mesh) {
+            loaded += 1;
+        }
+    }
     loaded
 }
 
@@ -133,6 +177,18 @@ pub fn remove_mesh_assets(world: &mut World, removed: &HashSet<AssetId>) -> usiz
                     removed_handles += 1;
                 }
             }
+        }
+    }
+    let mut instanced_targets = Vec::new();
+    world.for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |entity, renderer| {
+        if removed.contains(&instanced_mesh_renderer_handle(renderer).id()) {
+            instanced_targets.push(entity);
+        }
+    });
+    for entity in instanced_targets {
+        if let Some(renderer) = world.get_component::<InstancedMeshRenderer>(entity) {
+            acacia_loader::engine::handle_set_missing(instanced_mesh_renderer_handle(&renderer));
+            removed_handles += 1;
         }
     }
     removed_handles
@@ -179,6 +235,18 @@ fn replace_mesh_handle(filter: &mut MeshFilter, asset_id: AssetId, mesh: Mesh) -
     let replacement = loaded_mesh_handle(asset_id, mesh);
     let loaded = replacement.get().is_some();
     mesh_filter_set_handle(filter, replacement);
+    loaded
+}
+
+fn replace_instanced_mesh_handle(renderer: &mut InstancedMeshRenderer, asset_id: AssetId, mesh: Mesh) -> bool {
+    if instanced_mesh_renderer_handle(renderer).id() == asset_id
+        && acacia_loader::engine::handle_reload_with(instanced_mesh_renderer_handle(renderer), mesh.clone())
+    {
+        return true;
+    }
+    let replacement = loaded_mesh_handle(asset_id, mesh);
+    let loaded = replacement.get().is_some();
+    instanced_mesh_renderer_set_handle(renderer, replacement);
     loaded
 }
 

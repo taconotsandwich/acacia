@@ -22,6 +22,7 @@ pub mod gpu_mesh;
 pub mod indirect;
 pub mod instance_buffer;
 pub mod instance_table;
+pub mod instanced_mesh;
 pub mod lod;
 pub mod material_overrides;
 pub mod mesh_filter_serde;
@@ -81,6 +82,10 @@ pub use instance_buffer::{
 pub use instance_table::{
     INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceTable, InstanceTableRemovals, create_instance_records_binding,
     create_instance_table_layout, install_instance_table, sync_instance_table, upload_instance_table,
+};
+pub use instanced_mesh::{
+    InstanceSpace, InstancedMeshError, InstancedMeshRenderer, MAX_INSTANCED_MESH_INSTANCES,
+    register_instanced_mesh_renderer_descriptor,
 };
 pub use lod::{LodConfig, LodCrossfade, LodIndex, lod_bridge_system, lod_screen_size, lod_select_system};
 pub use material_overrides::material_property_keys::{

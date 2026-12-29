@@ -142,6 +142,15 @@ fn a_billboard_hydrates_its_material() {
 }
 
 #[test]
+fn an_instanced_mesh_renderer_hydrates_its_material() {
+    assert_hydrates_its_material("InstancedMeshRenderer", |material_id| {
+        InstancedMeshRenderer::default()
+            .with_material(MaterialId(material_id))
+            .unwrap()
+    });
+}
+
+#[test]
 fn a_decal_hydrates_its_material() {
     assert_hydrates_its_material("Decal", decal);
 }
