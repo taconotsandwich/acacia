@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use crate::frontend;
 use crate::local_inputs::{load_gltf_inputs, resolve_gltf_dependencies};
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_model_import::{
@@ -97,7 +97,6 @@ impl Importer for GltfImporter {
             },
             "acacia-import-gltf",
             ["gltf", "glb"],
-            ImportStage::Aggregate,
         )
     }
 

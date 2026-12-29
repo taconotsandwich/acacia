@@ -13,8 +13,8 @@ use std::io::Cursor;
 use std::path::{Component, Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata, ImporterSettingField, ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata, ImporterSettingField, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_core::Asset;
 use acacia_import_core::canonical_source_input;
@@ -57,13 +57,7 @@ pub struct BmfontImporter;
 
 impl Importer for BmfontImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "bmfont",
-            BMFONT_IMPORTER_ALGORITHM,
-            "acacia-rendering",
-            ["fnt"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("bmfont", BMFONT_IMPORTER_ALGORITHM, "acacia-rendering", ["fnt"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

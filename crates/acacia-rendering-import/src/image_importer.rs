@@ -1,8 +1,8 @@
 use std::fs;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata,
 };
 use acacia_import_support::compression::{
     AtexBakeOptions, bake_atex_texture, baked_extent, resolve_texture_format, storable_texture_format,
@@ -58,7 +58,6 @@ impl Importer for ImageImporter {
             IMAGE_IMPORTER_ALGORITHM,
             "acacia-rendering",
             ["png", "jpg", "jpeg", "tga", "bmp", "hdr", "exr", "webp", "tif", "tiff"],
-            ImportStage::Source,
         )
     }
 

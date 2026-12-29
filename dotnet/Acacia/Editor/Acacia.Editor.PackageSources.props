@@ -183,7 +183,6 @@
     <Compile Include="Assets/AssetRefreshOptions.cs" />
     <Compile Include="Assets/AssetRefreshResult.cs" />
     <Compile Include="Assets/AssetFieldEdit.cs" />
-    <Compile Include="Assets/AssetImportStage.cs" />
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
     <Compile Include="Assets/EditorAssets.cs" />

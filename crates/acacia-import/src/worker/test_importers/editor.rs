@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 
 use super::{PACKAGE_EDITOR_DEPENDENCY, PACKAGE_EDITOR_LIFECYCLE, PACKAGE_SELECTION_GRAPH, source_metadata};
@@ -17,7 +17,6 @@ impl Importer for EditorDependencyImporter {
             "v1",
             PACKAGE_EDITOR_DEPENDENCY,
             ["watchmodel"],
-            ImportStage::Aggregate,
         )
     }
 

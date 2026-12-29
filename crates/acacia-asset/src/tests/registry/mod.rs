@@ -228,7 +228,7 @@ fn replacing_complete_settings_validates_and_persists() {
     let catalog = crate::ImporterCatalog::new(vec![
         crate::ImporterCatalogEntry::new(
             crate::ImporterDeclaration::new(
-                crate::ImporterMetadata::new("image", "test", "acacia-rendering", ["png"], crate::ImportStage::Source),
+                crate::ImporterMetadata::new("image", "test", "acacia-rendering", ["png"]),
                 schema,
             )
             .unwrap(),

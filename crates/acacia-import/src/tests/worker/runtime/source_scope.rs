@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
-    ImportStage, ImportTarget, Importer, ImporterCatalog, ImporterImplementation, ImporterMetadata, ImporterRequest,
+    ImportTarget, Importer, ImporterCatalog, ImporterImplementation, ImporterMetadata, ImporterRequest,
     ImporterSettingsSchema,
 };
 use acacia_core::AssetId;
@@ -21,13 +21,7 @@ struct ScopedImporter {
 
 impl Importer for ScopedImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            self.id,
-            "v1",
-            PACKAGE,
-            self.extensions.iter().copied(),
-            ImportStage::Source,
-        )
+        ImporterMetadata::new(self.id, "v1", PACKAGE, self.extensions.iter().copied())
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

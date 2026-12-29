@@ -2,8 +2,8 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterImplementation,
-    ImporterMetadata, ImporterRequest,
+    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterImplementation, ImporterMetadata,
+    ImporterRequest,
 };
 use acacia_core::AssetId;
 use acacia_dylib::FunctionRegistry;
@@ -19,13 +19,7 @@ struct RejectingSettingsImporter;
 
 impl Importer for RejectingSettingsImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            IMPORTER_ID,
-            "v1",
-            "acacia-test-import-rejecting-settings",
-            ["reject"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new(IMPORTER_ID, "v1", "acacia-test-import-rejecting-settings", ["reject"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

@@ -53,13 +53,7 @@ struct RefusingImporter;
 
 impl Importer for RefusingImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test.refusing",
-            "1",
-            "refusing-package",
-            ["Refuse"],
-            acacia_asset::ImportStage::Source,
-        )
+        ImporterMetadata::new("test.refusing", "1", "refusing-package", ["Refuse"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

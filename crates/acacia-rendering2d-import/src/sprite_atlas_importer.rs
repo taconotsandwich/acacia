@@ -28,8 +28,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata,
 };
 use acacia_core::{FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::sprite_settings::TextureCompression;
@@ -96,7 +96,6 @@ impl Importer for SpriteAtlasImporter {
             SPRITE_ATLAS_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["spriteatlas"],
-            ImportStage::Aggregate,
         )
     }
 

@@ -5,8 +5,8 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use acacia_asset::{
-    AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportExecuteRequest, ImportProgressSink, ImportProgressUpdate, ImportResult, Importer,
+    ImporterMetadata,
 };
 use acacia_video::{BackendRegistry, DecodeBackend, DecodeInterrupt, DecodeRequest, Unsupported};
 use acacia_video_ffmpeg::{SourceInspection, SourceVideoProfile, TranscodeOptions};
@@ -45,7 +45,6 @@ impl Importer for VideoImporter {
             ),
             "acacia-video",
             acacia_video::IMPORTABLE_VIDEO_EXTENSIONS,
-            ImportStage::Source,
         )
     }
 

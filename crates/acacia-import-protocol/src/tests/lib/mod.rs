@@ -1,8 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportAnalysis, ImportAnalyzeRequest, ImportStage, ImportValidateSettingsRequest, ImporterCatalogEntry,
-    ImporterDeclaration, ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
-    RuntimeRole,
+    ImportAnalysis, ImportAnalyzeRequest, ImportValidateSettingsRequest, ImporterCatalogEntry, ImporterDeclaration,
+    ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema, RuntimeRole,
 };
 
 fn token(byte: u8) -> SessionToken {
@@ -18,7 +17,7 @@ fn catalog_entry(
 ) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(
         ImporterDeclaration::new(
-            ImporterMetadata::new(id, "1", package, [extension], ImportStage::Source),
+            ImporterMetadata::new(id, "1", package, [extension]),
             ImporterSettingsSchema::empty(),
         )
         .unwrap(),

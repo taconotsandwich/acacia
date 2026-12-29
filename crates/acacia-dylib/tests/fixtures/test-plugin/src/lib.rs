@@ -2,8 +2,7 @@ use std::path::PathBuf;
 
 use acacia::editor::assets::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
-    ImporterSettingsSchema,
+    ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 use acacia::plugin::{export_plugin, set_last_error};
 // The fixture exports its importer manifest beside its own export table, which
@@ -34,13 +33,7 @@ struct FixtureImporter;
 
 impl Importer for FixtureImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "fixture-native",
-            "1",
-            "fixture-package",
-            ["fixture"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("fixture-native", "1", "fixture-package", ["fixture"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

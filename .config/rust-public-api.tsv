@@ -320,7 +320,6 @@ acacia-asset	Acacia.Engine	data_enum	ImporterResponse			script
 acacia-asset	Acacia.Engine	data_enum	ImporterSettingType			script
 acacia-asset	Acacia.Engine	data_enum	ImporterSettingsError			script
 acacia-asset	Acacia.Engine	enum	ImportRole			script
-acacia-asset	Acacia.Engine	enum	ImportStage			script
 acacia-asset	Acacia.Engine	enum	RuntimeRole			script
 acacia-asset	Acacia.Engine	enum	TextureFormatOverride			script
 acacia-asset	Acacia.Engine	field	ImportOutput	asset_id		script
@@ -337,7 +336,6 @@ acacia-asset	Acacia.Engine	field	ImporterMetadata	algorithm_version		script
 acacia-asset	Acacia.Engine	field	ImporterMetadata	extensions		script
 acacia-asset	Acacia.Engine	field	ImporterMetadata	id		script
 acacia-asset	Acacia.Engine	field	ImporterMetadata	package		script
-acacia-asset	Acacia.Engine	field	ImporterMetadata	stage		script
 acacia-asset	Acacia.Engine	fn		invoke_importer	mods=asset,import_action|fallible	script
 acacia-asset	Acacia.Engine	method	AssetKey	as_str	self	script
 acacia-asset	Acacia.Engine	method	AssetKey	builtin	assoc|fallible	script
@@ -490,7 +488,7 @@ acacia-asset	Acacia.Engine	struct	ImportSourceInput			script
 acacia-asset	Acacia.Engine	struct	ImportTarget			script
 acacia-asset	Acacia.Engine	struct	ImportValidateSettingsRequest		pub_fields=settings	script
 acacia-asset	Acacia.Engine	struct	ImporterActionIdentity			script
-acacia-asset	Acacia.Engine	struct	ImporterMetadata		pub_fields=id,algorithm_version,package,extensions,stage	script
+acacia-asset	Acacia.Engine	struct	ImporterMetadata		pub_fields=id,algorithm_version,package,extensions	script
 acacia-asset	Acacia.Engine	struct	ImporterSettingField			script
 acacia-asset	Acacia.Engine	struct	ImporterSettings			script
 acacia-asset	Acacia.Engine	struct	ImporterSettingsSchema			script
@@ -565,8 +563,6 @@ acacia-asset	Acacia.Engine	variant	ImportExecuteRequestError	UndeclaredOutputDep
 acacia-asset	Acacia.Engine	variant	ImportRole	Client	unit	script
 acacia-asset	Acacia.Engine	variant	ImportRole	Editor	unit	script
 acacia-asset	Acacia.Engine	variant	ImportRole	Server	unit	script
-acacia-asset	Acacia.Engine	variant	ImportStage	Aggregate	unit	script
-acacia-asset	Acacia.Engine	variant	ImportStage	Source	unit	script
 acacia-asset	Acacia.Engine	variant	ImporterImplementation	BuiltIn	unit	script
 acacia-asset	Acacia.Engine	variant	ImporterImplementation	Managed	data	script
 acacia-asset	Acacia.Engine	variant	ImporterImplementation	Native	data	script

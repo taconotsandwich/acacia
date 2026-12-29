@@ -243,7 +243,6 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal("v1", importer.AlgorithmVersion);
             Assert.Equal("acacia-core", importer.Package);
             Assert.Equal(new[] { "txt" }, importer.Extensions);
-            Assert.Equal(AssetImportStage.Source, importer.Stage);
         }
     }
 
@@ -262,20 +261,15 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Theory]
-    [InlineData(null, "acacia-core", "source", "missing string field 'algorithmVersion'")]
-    [InlineData("v1", null, "source", "missing string field 'package'")]
-    [InlineData("v1", "acacia-core", "later", "unsupported asset importer stage 'later'")]
+    [InlineData(null, "acacia-core", "missing string field 'algorithmVersion'")]
+    [InlineData("v1", null, "missing string field 'package'")]
     public void NativeEditorHost_RequiresExactNativeImporterDescriptorMetadata(
         string? algorithmVersion,
         string? package,
-        string? stage,
         string expectedMessage
     )
     {
-        var transport = new RecordingTransport
-        {
-            ResponseJson = HostSuccessImporterList(algorithmVersion, package, stage),
-        };
+        var transport = new RecordingTransport { ResponseJson = HostSuccessImporterList(algorithmVersion, package) };
 
         using (EditorApi.InstallNativeHost(transport))
         {

@@ -494,7 +494,7 @@ fn opening_a_project_whose_registry_names_a_disabled_package_importer_reports_it
     // and `acacia new` copies a template's registry verbatim, so a template in
     // that state would hand a user exactly this.
     let mut registry = AssetRegistry::new();
-    test_importer_catalog("image", "png", ImportStage::Source)
+    test_importer_catalog("image", "png")
         .register_imported_source(&mut registry, "assets/hero.png", "acacia.image.texture")
         .unwrap();
     write_test_registry(&project_dir, &registry);

@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportProgressSink,
-    ImportResult, ImportStage, Importer, ImporterMetadata, ImporterSettingsSchema, Sha256Digest, hash_bytes,
+    ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -76,7 +76,6 @@ pub(crate) fn load_managed_importers(
                         declaration.algorithm_version,
                         declaration.package,
                         declaration.extensions,
-                        declaration.stage,
                     ),
                     bootstrap: Arc::clone(&bootstrap),
                 },
@@ -267,7 +266,6 @@ struct ManagedImporterDeclaration {
     algorithm_version: String,
     package: String,
     extensions: Vec<String>,
-    stage: ImportStage,
 }
 
 #[derive(Deserialize)]

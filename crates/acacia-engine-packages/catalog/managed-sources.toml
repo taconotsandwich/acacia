@@ -2549,7 +2549,6 @@ files = [
   "Assets/AssetRefreshOptions.cs",
   "Assets/AssetRefreshResult.cs",
   "Assets/AssetFieldEdit.cs",
-  "Assets/AssetImportStage.cs",
   "Assets/AssetImporterDescriptor.cs",
   "Assets/AssetImporterRegistry.cs",
   "Assets/EditorAssets.cs",

@@ -15,7 +15,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 use acacia_core::{Asset, Color};
 use acacia_ui_core::{UI_VECTOR_IMAGE_SCHEMA_VERSION, UIVectorImage, UIVectorShape};
 use usvg::tiny_skia_path::{self, PathSegment, PathStroker};
@@ -29,7 +29,6 @@ impl Importer for VectorImageImporter {
             format!("usvg-0.50-solid-outlines/schema-{UI_VECTOR_IMAGE_SCHEMA_VERSION}"),
             "acacia-ui",
             ["svg"],
-            ImportStage::Source,
         )
     }
 

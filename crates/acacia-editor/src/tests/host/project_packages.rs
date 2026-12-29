@@ -367,7 +367,6 @@ fn host_lists_builtin_importer_descriptors() {
         "verbatim-typed-fonts-and-stylesheets"
     );
     assert_eq!(string_field(copy, "package"), "acacia-core");
-    assert_eq!(string_field(copy, "stage"), "source");
     assert!(list_field(copy, "extensions").iter().all(|extension| {
         extension
             .as_str()
@@ -379,5 +378,4 @@ fn host_lists_builtin_importer_descriptors() {
         .find(|value| string_field(value, "id") == "image")
         .expect("image importer descriptor");
     assert_eq!(string_field(image, "package"), "acacia-rendering");
-    assert_eq!(string_field(image, "stage"), "source");
 }

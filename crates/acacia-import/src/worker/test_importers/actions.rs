@@ -4,7 +4,7 @@ use std::sync::Mutex;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 
 use super::{
@@ -176,13 +176,7 @@ impl HandoverImporter {
 
 impl Importer for HandoverImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "handover",
-            "same-algorithm",
-            self.package,
-            ["handover"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("handover", "same-algorithm", self.package, ["handover"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

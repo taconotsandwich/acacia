@@ -134,10 +134,10 @@ pub mod editor {
             ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError,
             ImportAssetDependency, ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
             ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, ImportResult, ImportRole,
-            ImportSourceInput, ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer,
-            ImporterActionIdentity, ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse,
-            ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema,
-            RuntimeRole, Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
+            ImportSourceInput, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterActionIdentity,
+            ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse, ImporterSettingField,
+            ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema, RuntimeRole,
+            Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
         };
     }
 }

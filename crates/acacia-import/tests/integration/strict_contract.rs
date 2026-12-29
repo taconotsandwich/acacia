@@ -1,6 +1,6 @@
 use acacia_asset::{
-    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
-    ImporterMetadata, ImporterSettingsSchema,
+    ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterSettingsSchema,
 };
 use acacia_import::ImporterCatalogError;
 
@@ -9,7 +9,7 @@ use crate::support;
 fn catalog_entry(id: &str, extension: &str) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(
         ImporterDeclaration::new(
-            ImporterMetadata::new(id, "1", "acacia-core", [extension], ImportStage::Source),
+            ImporterMetadata::new(id, "1", "acacia-core", [extension]),
             ImporterSettingsSchema::empty(),
         )
         .unwrap(),

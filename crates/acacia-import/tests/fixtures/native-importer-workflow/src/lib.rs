@@ -3,8 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use acacia::editor::assets::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest,
-    ImportProgressSink, ImportResult, ImportStage, Importer, ImporterMetadata,
-    ImporterSettingsSchema,
+    ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 use acacia::plugin::asset_importer;
 
@@ -21,7 +20,6 @@ impl Importer for WorkflowImporter {
             "1",
             "native-importer-workflow",
             ["nwf"],
-            ImportStage::Source,
         )
     }
 

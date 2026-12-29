@@ -144,8 +144,7 @@ public partial class SourceGeneratorTests
                     Func<Acacia.Editor.Assets.AssetImporter> create) =>
                     Entries.Add(
                         $"importer {descriptor.Id} {descriptor.AlgorithmVersion} {descriptor.Package} "
-                        + $"{string.Join(",", descriptor.Extensions)} {descriptor.Stage} "
-                        + $"{create().GetType().FullName}");
+                        + $"{string.Join(",", descriptor.Extensions)} {create().GetType().FullName}");
 
                 public void ComponentEditor(
                     string componentType,
@@ -334,14 +333,11 @@ public partial class SourceGeneratorTests
                 public abstract void Import(AssetImportContext context);
             }
 
-            public enum AssetImportStage { Source, Aggregate }
-
             public sealed record AssetImporterDescriptor(
                 string Id,
                 string AlgorithmVersion,
                 string Package,
-                IReadOnlyList<string> Extensions,
-                AssetImportStage Stage);
+                IReadOnlyList<string> Extensions);
         }
 
         namespace Acacia.Editor.Inspection

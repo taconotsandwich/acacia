@@ -3,7 +3,7 @@ use std::path::Path;
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportProgressSink, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 
 use super::{PACKAGE_AGGREGATE_ORDER, PACKAGE_DEPENDENCY_CHAIN, PACKAGE_DEPENDENCY_CYCLE, source_metadata};
@@ -37,13 +37,7 @@ impl AggregateOrderImporter {
 
 impl Importer for AggregateOrderImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test-aggregate-order",
-            "v1",
-            PACKAGE_AGGREGATE_ORDER,
-            ["order"],
-            ImportStage::Aggregate,
-        )
+        ImporterMetadata::new("test-aggregate-order", "v1", PACKAGE_AGGREGATE_ORDER, ["order"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

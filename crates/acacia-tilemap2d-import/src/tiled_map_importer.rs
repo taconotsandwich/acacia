@@ -42,7 +42,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 use acacia_node::file::{NodeData, NodeFile, NodeHeader, NodeSettings, transforms::TransformData2D};
 use acacia_node::{DescriptorField, NodeDimension, stable_component_payload, stable_node_uuid};
@@ -73,7 +73,6 @@ impl Importer for TiledMapImporter {
             TILED_MAP_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["tmx", "tmj"],
-            ImportStage::Aggregate,
         )
     }
 

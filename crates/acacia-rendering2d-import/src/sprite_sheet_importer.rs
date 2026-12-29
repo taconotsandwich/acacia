@@ -30,8 +30,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata,
 };
 use acacia_core::Rect;
 use glam::Vec2;
@@ -79,7 +79,6 @@ impl Importer for SpriteSheetImporter {
             SPRITE_SHEET_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["spritesheet"],
-            ImportStage::Aggregate,
         )
     }
 

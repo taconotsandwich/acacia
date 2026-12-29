@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportValidateSettingsRequest, Importer, ImporterMetadata,
 };
 use acacia_import_core::canonical_source_input;
@@ -96,7 +96,6 @@ impl Importer for FbxImporter {
             },
             "acacia-import-fbx",
             ["fbx"],
-            ImportStage::Aggregate,
         )
     }
 

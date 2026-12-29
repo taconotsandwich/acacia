@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 use acacia_core::Asset;
 
 pub const COPY_IMPORTER_ALGORITHM: &str = "verbatim-typed-fonts-and-stylesheets";
@@ -90,13 +90,7 @@ impl Importer for CopyImporter {
             })
             .collect::<Vec<_>>();
         extensions.extend(self.extensions.extensions.iter().map(|extension| extension.extension));
-        ImporterMetadata::new(
-            "copy",
-            COPY_IMPORTER_ALGORITHM,
-            "acacia-core",
-            extensions,
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("copy", COPY_IMPORTER_ALGORITHM, "acacia-core", extensions)
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

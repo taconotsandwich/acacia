@@ -1,7 +1,7 @@
 #[cfg(test)]
 use acacia_asset::{
-    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
-    ImporterMetadata, ImporterSettingsSchema, registry::AssetRegistry,
+    ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterSettingsSchema, registry::AssetRegistry,
 };
 #[cfg(test)]
 use acacia_core::AssetId;
@@ -13,9 +13,9 @@ use acacia_project::{manifest::ProjectManifest, scaffold};
 use std::path::{Path, PathBuf};
 
 #[cfg(test)]
-fn test_importer_catalog(importer_id: &str, extension: &str, stage: ImportStage) -> ImporterCatalog {
+fn test_importer_catalog(importer_id: &str, extension: &str) -> ImporterCatalog {
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new(importer_id, "test-catalog", "acacia-core", [extension], stage),
+        ImporterMetadata::new(importer_id, "test-catalog", "acacia-core", [extension]),
         ImporterSettingsSchema::empty(),
     )
     .expect("construct test importer declaration");

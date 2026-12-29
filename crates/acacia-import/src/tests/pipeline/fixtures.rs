@@ -64,7 +64,6 @@ fn conflicting_text_catalog_entry() -> acacia_asset::ImporterCatalogEntry {
                 "catalog-test",
                 test_importers::PACKAGE_CONFLICTING_TEXT,
                 ["TXT"],
-                acacia_asset::ImportStage::Source,
             ),
             acacia_asset::ImporterSettingsSchema::empty(),
         )

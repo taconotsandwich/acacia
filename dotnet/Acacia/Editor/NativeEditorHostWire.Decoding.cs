@@ -568,13 +568,7 @@ internal static partial class NativeEditorHostWire
             RequiredString(fields, "id"),
             RequiredString(fields, "algorithmVersion"),
             RequiredString(fields, "package"),
-            RequiredList(fields, "extensions").Select(item => item.AsString()).ToArray(),
-            RequiredString(fields, "stage") switch
-            {
-                "source" => AssetImportStage.Source,
-                "aggregate" => AssetImportStage.Aggregate,
-                var stage => throw new InvalidOperationException($"unsupported asset importer stage '{stage}'"),
-            }
+            RequiredList(fields, "extensions").Select(item => item.AsString()).ToArray()
         );
     }
 

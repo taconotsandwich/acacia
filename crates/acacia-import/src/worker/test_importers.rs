@@ -1,4 +1,4 @@
-use acacia_asset::{ImportStage, ImporterMetadata};
+use acacia_asset::ImporterMetadata;
 
 use acacia_import_core::ImporterRegistry;
 
@@ -142,5 +142,5 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
 }
 
 fn source_metadata(id: &'static str, package: &'static str, extensions: &'static [&'static str]) -> ImporterMetadata {
-    ImporterMetadata::new(id, "v1", package, extensions.iter().copied(), ImportStage::Source)
+    ImporterMetadata::new(id, "v1", package, extensions.iter().copied())
 }

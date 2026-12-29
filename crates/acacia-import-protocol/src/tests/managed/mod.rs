@@ -1,7 +1,7 @@
 use super::*;
 use acacia_asset::{
-    ImportStage, ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
-    ImporterMetadata, ImporterSettingsSchema,
+    ImportTarget, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterSettingsSchema,
 };
 
 use crate::{WorkerCatalogProvenanceError, WorkerInitialization, WorkerReady};
@@ -21,7 +21,7 @@ fn initialization() -> WorkerInitialization {
 fn managed_ready(assembly_sha256: Sha256Digest) -> WorkerReady {
     let entry = ImporterCatalogEntry::new(
         ImporterDeclaration::new(
-            ImporterMetadata::new("acme.csv-table", "1", "acme", ["csv"], ImportStage::Source),
+            ImporterMetadata::new("acme.csv-table", "1", "acme", ["csv"]),
             ImporterSettingsSchema::empty(),
         )
         .unwrap(),

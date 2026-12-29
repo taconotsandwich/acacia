@@ -4,6 +4,5 @@ public sealed record AssetImporterDescriptor(
     string Id,
     string AlgorithmVersion,
     string Package,
-    IReadOnlyList<string> Extensions,
-    AssetImportStage Stage
+    IReadOnlyList<string> Extensions
 );

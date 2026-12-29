@@ -212,14 +212,7 @@ internal static class AssetImportWorkerBootstrap
     }
 
     private static WorkerImporterDeclaration ToDto(int handle, AssetImporterDescriptor descriptor) =>
-        new(
-            handle,
-            descriptor.Id,
-            descriptor.AlgorithmVersion,
-            descriptor.Package,
-            descriptor.Extensions,
-            descriptor.Stage == AssetImportStage.Source ? "source" : "aggregate"
-        );
+        new(handle, descriptor.Id, descriptor.AlgorithmVersion, descriptor.Package, descriptor.Extensions);
 
     private static void FreeResultHandle()
     {

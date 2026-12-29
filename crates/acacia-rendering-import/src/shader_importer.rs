@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 
 pub const SHADER_IMPORTER_ALGORITHM: &str = "wgsl-text-acaciadata";
 
@@ -14,13 +14,7 @@ pub struct ShaderImporter;
 
 impl Importer for ShaderImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "shader",
-            SHADER_IMPORTER_ALGORITHM,
-            "acacia-rendering",
-            ["wgsl"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("shader", SHADER_IMPORTER_ALGORITHM, "acacia-rendering", ["wgsl"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

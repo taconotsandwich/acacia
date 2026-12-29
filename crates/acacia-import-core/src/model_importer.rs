@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
     ImportValidateSettingsRequest, Importer, ImporterMetadata, ImporterSettingsSchema,
 };
 use acacia_model_import::{
@@ -62,7 +62,6 @@ impl<M: ModelFormatImporter> Importer for AtexModelImporter<M> {
             self.0.algorithm_version(),
             self.0.package(),
             self.0.extensions().iter().copied(),
-            ImportStage::Aggregate,
         )
     }
 
