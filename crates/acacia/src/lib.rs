@@ -209,7 +209,7 @@ pub mod rendering {
     };
     pub use acacia_rendering_script::script::{
         GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor, RenderTextureError,
-        RuntimeTexture, RuntimeTextureError,
+        RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }

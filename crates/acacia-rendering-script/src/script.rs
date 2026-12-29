@@ -7,3 +7,6 @@ pub use crate::RenderTextureDescriptor;
 pub use crate::RenderTextureError;
 pub use crate::RuntimeTexture;
 pub use crate::RuntimeTextureError;
+pub use crate::ScreenCapture;
+pub use crate::ScreenCaptureError;
+pub use crate::ScreenCaptureRequest;

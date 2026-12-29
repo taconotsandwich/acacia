@@ -96,9 +96,9 @@ Package: `acacia-rendering`. Zone: runtime.
     and the Rust twins in `acacia-compute` validate parameters and dispatches through these same functions.
 12. The script `GpuReadbackRequest` maps on a worker thread and frees its data when dropped; its bytes
     come as an iterator or, with `get_data_into`, in a vector the caller reuses.
-13. An owner that cannot reach the world when it drops pushes its handle on the registry's `DroppedHandles`:
-    `GpuComputePlugin` destroys compute objects in `ComputeRelease` after `ComputeDispatch`, and `GpuPlugin` destroys
-    runtime and render textures in `TextureRelease` in `Phase::PostRender`.
+13. Dropped script owners push handles onto their registry's `DroppedHandles`: `GpuComputePlugin` destroys compute
+    objects in `ComputeRelease`, `GpuPlugin` destroys textures in `TextureRelease`, and `RenderCorePlugin` drains
+    dropped readbacks before captures and in `PostRender`.
 14. Scripts choose texture sizes and `TextureStore::create` panics on a size the RHI refuses, so
     `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
     a byte size past `usize`, a side past the given `GraphicsLimits` or pixels the allocator refuses.

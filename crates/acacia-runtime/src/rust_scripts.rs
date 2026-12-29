@@ -467,6 +467,8 @@ mod wiring {
             resources.register::<acacia_gpu::GraphicsRuntimeInfo>();
             resources.register::<acacia_gpu::RuntimeTextureRegistry>();
             resources.register::<acacia_gpu::RenderTextureRegistry>();
+            resources.register::<acacia_gpu::ReadbackRegistry>();
+            resources.register::<acacia_render::ScreenCaptureRequests>();
         }
         // What a Rust script's `ComputeShader`, `ComputeBuffer` and
         // `AsyncGpuReadback` reach by name: the compute registries and

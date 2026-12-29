@@ -40,11 +40,17 @@ impl ScreenCaptureRequests {
     /// pending request of `readbacks`.
     pub fn request(&mut self, readbacks: &mut ReadbackRegistry) -> ReadbackHandle {
         let handle = readbacks.request_pending();
+        self.enqueue(handle);
+        handle
+    }
+
+    /// Queue a pending readback handle allocated from [`ReadbackRegistry`] to
+    /// be fulfilled by the next screen frame.
+    pub fn enqueue(&mut self, handle: ReadbackHandle) {
         self.waiting.push(WaitingCapture {
             handle,
             deferred: false,
         });
-        handle
     }
 
     /// Whether a capture waits for a frame, so a host should render one it
@@ -75,6 +81,7 @@ pub(crate) fn capture_screen(world: &mut World, target: &FrameTarget) {
         return;
     };
     if let Some(mut readbacks) = world.remove_resource::<ReadbackRegistry>() {
+        readbacks.drain_dropped();
         // Released and finished requests have nothing left to capture.
         requests
             .waiting
@@ -123,6 +130,19 @@ fn copy_source<'a>(target: &FrameTarget, textures: &'a TextureStore) -> Option<(
     };
     let size = textures.size(handle).ok()?;
     copyable.then_some((textures.texture(handle).ok()?, (size.width, size.height), bgra))
+}
+
+/// Release readbacks whose Rust script owners dropped without calling `release`.
+pub(crate) fn drain_dropped_readbacks_system(world: &mut World) {
+    let has_dropped = world
+        .get_resource::<ReadbackRegistry>()
+        .is_some_and(|readbacks| !readbacks.dropped_handles().is_empty());
+    if !has_dropped {
+        return;
+    }
+    if let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() {
+        readbacks.drain_dropped();
+    }
 }
 
 #[cfg(test)]

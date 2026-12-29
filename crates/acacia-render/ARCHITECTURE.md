@@ -66,7 +66,7 @@ Package: `acacia-rendering`. Zone: runtime.
    inserts it, `FontAssets`, `WorldTextDrawList`, `Graphics`, `ColorVision`), `TextRenderer` descriptor, scene font collector, and
    asset loaders (`FontLoader` among them), and requires an image loader. `EarlyUpdate` assembles renderers, rebuilds `RenderTargetSettings` once
    `Graphics` changes them and fits them to the device, and prepares depth resolve, filter and immediate GPU state; `LateUpdate` syncs font
-   assets; `PreRender` begins the frame target, prepares zones, and shapes `TextRenderer` and gizmo labels into `WorldTextDrawList` after `PropagateTransforms` and `COLLECT_GIZMOS_SET`.
+   assets; `PreRender` begins the frame target, prepares zones, and shapes `TextRenderer` and gizmo labels into `WorldTextDrawList` after `PropagateTransforms` and `COLLECT_GIZMOS_SET`; `PostRender` drains dropped `ReadbackRegistry` handles (`ReadbackRelease`).
 2. `render_pipeline_system` calls `drive_render_pipeline` (skips without `FrameTarget`; records missing device, graph, renderer or unassembled `CameraRenderers`). Prepare plans zones, `CameraRenderers::register_kind_cameras` cameras and frame steps. `begin` runs frame passes; when `RenderPipelineHost` is installed its `AcaciaRenderPipeline::render` drives `AcaciaRenderPipelineFrame` (falling back to `render_cameras` with a `RenderPipelineDiagnostics` record under `FallbackToDefault`), else `render_cameras` plans outputs, runs before-camera steps and renders each camera through its kind.
 3. Per output, `render_output` validates the renderer against the target,
    sets extents (scaled within the device's widest texture), sample count and clears, begins the view history (with
