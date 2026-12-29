@@ -24,8 +24,8 @@ Package: none. Zone: dev.
 | `test_artifacts` | `CargoArtifactSelector`, `ArtifactError`, `capture_cargo_artifacts` (reads cargo's JSON messages), `publish_executable`, `contained` |
 | `import_artifacts` | `IMPORT_FIXTURE_WORKER`, `ImportArtifactError`; copies it beside the CoreCLR libtest hosts (`CORECLR_LIBTEST_HOSTS`) and the `acacia-build` library test host; `worker_sibling` names the copy beside a host, which `acacia-dev-check` links into a mutation build |
 | `wasm_bindgen_cli` | `WasmBindgenError`; installs the `wasm-bindgen` CLI that `Cargo.lock` pins into `target/acacia-dev/wasm-bindgen`, building in `WASM_BINDGEN_BUILD` |
-| `bench_project` | `BenchProjectError`; clean copies of `samples/sample-core` for the benchmark examples |
-| `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages` (feature `benchmarks`) |
+| `bench_project` | `BenchProjectError`; clean copies of sample projects for the benchmark examples |
+| `examples/` | `bundle-size`, `ci-backends`, `import-project`, `cli-workloads`, `build-stages`, `web-frame` (feature `benchmarks`) |
 
 ## Key types
 
@@ -82,7 +82,8 @@ Package: none. Zone: dev.
   `thiserror`, `toml`. Feature `benchmarks` adds the engine crates the examples use, among them `acacia-build`,
   `acacia-import`, `acacia-paths`, `acacia-shader`, `acacia-project` and
   `acacia-benchmark-support`. In tests, `acacia-process-supervisor`
-  (`write_executable` for the fake tools they run).
+  (`write_executable` for the fake tools they run). For `web-frame`,
+  `acacia-browser-test-support` and `acacia-web-bundle-server`.
 - Dependents: `acacia-dev-catalog` (fixture paths and build folders),
   `acacia-dev-check` (`worker_sibling`), `acacia-dev-formal` (fixture build
   arguments), `acacia-dev-inspect` (builds `PLAY_CHILD` and `IMPORT_WORKER`).
@@ -98,6 +99,9 @@ Package: none. Zone: dev.
 - Unit tests in `src/tests/`, one folder per module; the examples
   mount their tests from `src/tests/bundle_size/`, `src/tests/ci.rs` and
   `src/tests/ci/` and are built with `test = true`.
+- The tests of `web-frame` cover its worlds and its arithmetic. Exporting
+  and playing its games takes the pinned browser and a GPU, so only
+  `just bench` does it.
 - The bundle-size fixture tests validate the scaffold manifest, script
   attachment to a single 2D camera, and the generated Rust plugin.
 - Steps: `fast.dev-tests-fixtures`. The crate is in
@@ -113,4 +117,4 @@ Package: none. Zone: dev.
 - The `acacia-dev-fixtures` binary: `fixture <name>`,
   `build-import-fixture`, `coreclr-import-fixture`, `wasm-bindgen`.
 - The library modules above, for the dev crates that consume them.
-- The five examples, run by `just bench` through `benchmarks.toml`.
+- The six examples, run by `just bench` through `benchmarks.toml`.

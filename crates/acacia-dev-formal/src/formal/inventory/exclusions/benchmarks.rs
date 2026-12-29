@@ -469,6 +469,18 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
     },
     ExclusionRow {
         package: "acacia-render-integration",
+        target: "game_memory",
+        target_kind: "example",
+        target_class: "example",
+        rationale: concat!(
+            "acacia-render-integration example `game_memory` is excluded from libtest correctness evidence ",
+            "because the benchmark registry owns its whole-game heap and allocation counts; Cargo test ",
+            "does not execute this example main and its measurement output has no qualifying libtest ",
+            "identity ledger.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-render-integration",
         target: "frame_cpu",
         target_kind: "bench",
         target_class: "benchmark",
@@ -611,6 +623,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: concat!(
             "acacia-rendering3d-shader-aot benchmark `transparent_billboard_prep` is excluded from ",
             "correctness evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-storage",
+        target: "save_games",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-storage benchmark `save_games` is excluded from correctness evidence ",
+            "because its save and options instruction counts have no qualifying correctness oracle.",
         ),
     },
     ExclusionRow {

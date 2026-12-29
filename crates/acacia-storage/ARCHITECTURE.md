@@ -72,9 +72,8 @@ Package: `acacia-persistence`. Zone: runtime.
    version is the game's, not the engine's: a newer one is refused by the
    tree read, through the type's `$version`. The byte layouts are pinned
    by golden fixtures shared with the C# suite.
-3. `FilesystemBackend::write` goes through
-   `acacia_paths::durable_fs::atomic_write`, so a crash leaves either the
-   prior save or the complete replacement.
+3. `FilesystemBackend::write` uses `acacia_paths::durable_fs::atomic_write`,
+   so a crash leaves either the prior save or the complete replacement.
 4. Options live in one document, read once when the store is built;
    reads come from that cache and never touch the backend or write, and a
    type never saved reads as its default. A failed read is kept: every
@@ -127,11 +126,9 @@ Package: `acacia-persistence`. Zone: runtime.
   `acacia-tree` (`TreeObject`, `LoadMode`). External: `aes-gcm`, `hmac`,
   `sha2`, `uuid` (nonces), `web-time`; `web-sys`, `js-sys` and `base64`
   on wasm32.
-- Dependents, each through its `acacia-persistence` feature unless
-  noted: `acacia-runtime`, the `acacia` facade (its `persistence` module
-  re-exports the `acacia-core` types, not this crate), `acacia-build`
-  (parses the protection names a build bakes in);
-  `acacia-persistence-ffi`; `acacia-persistence-editor` in tests.
+- Dependents (each via `acacia-persistence` unless noted): `acacia-runtime`,
+  `acacia` (re-exports `acacia-core` types only), `acacia-build`,
+  `acacia-persistence-ffi`, `acacia-persistence-editor` (tests).
 
 ## Testing
 
@@ -140,9 +137,10 @@ Package: `acacia-persistence`. Zone: runtime.
   `testdata/serialization/storage/`, whose payloads are the C#-written
   trees in `testdata/serialization/persistence/`;
   `ACACIA_UPDATE_SERIALIZATION_FIXTURES` rewrites them.
-- Steps: `breadth.acacia-storage`; `fast.runtime-persistence-tests`
-  runs Rust script saves and options against a real store;
-  `web.project-tests-managed-saves` writes C# ones in a headless browser.
+- Steps: `breadth.acacia-storage`, `fast.runtime-persistence-tests` (Rust
+  script saves/options), `web.project-tests-managed-saves` (C# in browser).
+- Bench: `benches/save_games.rs` (`save-games`) counts slot writes/reads
+  (protected or not), slot listing and per-frame options/auto-save calls.
 
 ## Entry points
 

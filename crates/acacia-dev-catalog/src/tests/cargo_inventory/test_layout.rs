@@ -17,6 +17,8 @@ const SEPARATE_BINARIES: &[(&str, &str)] = &[
     // CoreCLR libtest hosts: each starts the runtime once per process.
     ("acacia-audio-ffi", "managed_audio_processors"),
     ("acacia-behavior-ffi", "script_lifecycle"),
+    // Its global allocator counts for the whole process.
+    ("acacia-benchmark-support", "process_allocations"),
     // Linux x86_64 only; net_impairment re-executes itself with `--exact`
     // inside a user and network namespace.
     ("acacia-cli", "backend_conformance"),

@@ -7,52 +7,32 @@
 //! swapchain image, and no frame waits for the display. The CPU time holds
 //! what the profiler itself costs, which `profiler` reports.
 
-use std::path::{Path, PathBuf};
+use std::env;
+use std::path::Path;
 use std::sync::Arc;
 use std::time::Instant;
-use std::{env, fs};
 
-use acacia_app::{App, ControlledClock, DefaultPlugins, ProfilerConfigRes, ProfilerStateRes, profiler_frame_number};
+use acacia_app::{App, ProfilerConfigRes, ProfilerStateRes, profiler_frame_number};
 use acacia_benchmark_support::{record_context, record_measurement, set_case};
-use acacia_core::ShaderBackend;
 use acacia_gpu::GpuDevice;
 use acacia_gpu::test_helpers::GpuFacts;
 use acacia_profiler::{ProfilerDetailLevel, ProfilerFrame, SystemTiming};
-use acacia_render::{FrameTarget, FrameTargetDescriptor, GpuProfiler};
-use acacia_runtime::{OffscreenScreen, PlayerComposition, PlayerGraphics, PlayerOutput};
+use acacia_render::{FrameTarget, GpuProfiler};
 use acacia_shader::ShaderLibrary;
 
-#[path = "../tests/integration/package_shaders.rs"]
-mod package_shaders;
+#[path = "game_frame/player.rs"]
+mod player;
 #[path = "game_frame/worlds.rs"]
 mod worlds;
 
-const WIDTH: u32 = 1280;
-const HEIGHT: u32 = 720;
-const STEP: f32 = 1.0 / 60.0;
+use player::{PACKAGES_2D, PACKAGES_3D, PACKAGES_ANIMATED_3D};
+
 const WARM_UP_FRAMES: usize = 120;
 const MEASURED_FRAMES: usize = 240;
 /// The frames after which the profiler holds everything about the one before
 /// them: it stores a frame's CPU times in the next, and its GPU times, which
 /// that next frame reads back, in the one after.
 const SETTLING_FRAMES: usize = 2;
-
-const PACKAGES_2D: &[&str] = &["acacia-core", "acacia-window", "acacia-rendering", "acacia-rendering2d"];
-const PACKAGES_3D: &[&str] = &[
-    "acacia-core",
-    "acacia-window",
-    "acacia-rendering",
-    "acacia-post",
-    "acacia-rendering3d",
-];
-const PACKAGES_ANIMATED_3D: &[&str] = &[
-    "acacia-core",
-    "acacia-window",
-    "acacia-rendering",
-    "acacia-post",
-    "acacia-rendering3d",
-    "acacia-animation3d",
-];
 
 /// The stages that split the render system's time between them.
 const RENDER_STAGES: [&str; 5] = [
@@ -129,84 +109,33 @@ const CASES: [Case; 5] = [
 fn main() {
     let arguments: Vec<_> = env::args_os().skip(1).collect();
     match arguments.as_slice() {
-        [command, _, destination] if command == "prepare" => prepare(Path::new(destination)),
-        [command, directory] if command == "run" => run(&PathBuf::from(directory)),
+        [command, _, destination] if command == "prepare" => {
+            let packages = CASES.iter().flat_map(|case| case.packages).copied();
+            player::bake_shaders(packages, Path::new(destination));
+        }
+        [command, directory] if command == "run" => run(Path::new(directory)),
         _ => panic!("usage: game_frame prepare ROOT DEST | run DEST"),
     }
 }
 
-/// Bake the shaders a build of these games would pack.
-fn prepare(destination: &Path) {
-    let packages: Vec<_> = CASES.iter().flat_map(|case| case.packages).collect();
-    let registries = acacia_shader_aot::player_shader_registries(&package_shaders::registry().groups, &packages);
-    let backends = ShaderBackend::tool_backends_for_target_os(env::consts::OS);
-    let library = acacia_shader_aot::build_shader_library(&registries, &backends).expect("the engine shaders bake");
-    fs::create_dir_all(destination).expect("create the fixture directory");
-    fs::write(
-        destination.join("shaders.acsl"),
-        library.encode().expect("the shader library encodes"),
-    )
-    .expect("write the shader library");
-}
-
 fn run(directory: &Path) {
-    let library = fs::read(directory.join("shaders.acsl")).expect("read the prepared shader library");
-    let shaders = Arc::new(ShaderLibrary::decode(&library).expect("the prepared shader library decodes"));
-    let gpu = GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config())
-        .expect("open the benchmark's graphics device")
-        .with_pipeline_waiting(true);
+    let shaders = player::baked_shaders(directory);
+    let gpu = player::open_gpu();
     record_context("gpu-adapter", &GpuFacts::from_device(&gpu).evidence_line());
     for case in &CASES {
         measure(case, &gpu, &shaders);
     }
 }
 
-fn player(case: &Case, gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) -> App {
-    let composition = PlayerComposition::new(
-        case.packages.iter().map(|&package| package.to_owned()).collect(),
-        acacia_loader::RendererManifest::default(),
-        PlayerOutput::Offscreen(OffscreenScreen {
-            width: WIDTH,
-            height: HEIGHT,
-            scale_factor: 1.0,
-            focused: true,
-        }),
-    );
-    let mut app = App::new();
-    app.add_plugins(DefaultPlugins);
-    composition
-        .add_plugins(
-            &mut app,
-            PlayerGraphics::Device {
-                device: gpu.clone(),
-                shaders: shaders.clone(),
-            },
-        )
-        .expect("the player's plugins assemble");
-    composition.apply_window_settings(&mut app, case.id);
-    composition
-        .apply_renderers(&mut app)
-        .expect("the player's camera renderers assemble");
-
-    let target = FrameTargetDescriptor::game_view(WIDTH, HEIGHT)
-        .with_debug_readback()
-        .create(gpu, &mut app.world.resource_mut::<acacia_gpu::TextureStore>());
-    app.add_resource(target);
-
-    let mut profiler = app.world.resource_mut::<ProfilerConfigRes>();
-    profiler.0.enabled = true;
-    profiler.0.detail_level = ProfilerDetailLevel::Detailed;
-    app
-}
-
 fn measure(case: &Case, gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) {
-    let mut app = player(case, gpu, shaders);
+    let mut app = player::offscreen(case.id, case.packages, gpu, shaders);
+    {
+        let mut profiler = app.world.resource_mut::<ProfilerConfigRes>();
+        profiler.0.enabled = true;
+        profiler.0.detail_level = ProfilerDetailLevel::Detailed;
+    }
     (case.populate)(&mut app, gpu);
-    let clock = ControlledClock {
-        frame_delta: STEP,
-        fixed_delta: Some(STEP),
-    };
-    acacia_runtime::apply_controlled_clock(&mut app, clock).expect("the clock's step is valid");
+    let clock = player::step_evenly(&mut app);
 
     let mut frame = || {
         clock.advance(&mut app);
@@ -230,7 +159,7 @@ fn measure(case: &Case, gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) {
         frame();
     }
 
-    assert_drawn(case, gpu, &app);
+    player::assert_drawn(case.id, case.populated, gpu, &app);
     assert_eq!(
         app.world.resource::<GpuProfiler>().dropped_frames(),
         0,
@@ -248,36 +177,6 @@ fn measure(case: &Case, gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>) {
         report(case, &totals, &frames);
     }
     app.shutdown().expect("the player shuts down");
-}
-
-/// Refuse a picture the game did not draw. The background of every world is
-/// a colour of its own, so a target nothing wrote to differs from it.
-fn assert_drawn(case: &Case, gpu: &GpuDevice, app: &App) {
-    let target = app.world.resource::<FrameTarget>();
-    let textures = app.world.resource::<acacia_gpu::TextureStore>();
-    let texture = textures
-        .texture(target.texture)
-        .expect("the frame target has a texture");
-    let pixels = pollster::block_on(acacia_gpu::read_texture_rgba8(gpu, texture, WIDTH, HEIGHT));
-    let background = &pixels[..3];
-    assert!(
-        background[0] < background[1] && background[1] < background[2],
-        "{}: the camera's background is missing, found {background:?}",
-        case.id
-    );
-    let covered = pixels
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .filter(|pixel| pixel.iter().zip(background).any(|(a, b)| a.abs_diff(*b) > 16))
-        .count() as f64
-        / f64::from(WIDTH * HEIGHT);
-    let expected = if case.populated { 0.1..=0.9 } else { 0.0..=0.0 };
-    assert!(
-        expected.contains(&covered),
-        "{}: the world covers {covered} of the picture, expected {expected:?}",
-        case.id
-    );
 }
 
 fn report(case: &Case, totals: &[f64], frames: &[&ProfilerFrame]) {
