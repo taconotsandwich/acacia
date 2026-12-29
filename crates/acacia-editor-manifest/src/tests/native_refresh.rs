@@ -6,7 +6,7 @@ fn an_unbuilt_project_preserves_metadata_without_resolving_plugin_sources() {
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[engine.packages]\n[native_plugins]\ngame = { path = \"not-present-yet\", importers = false }\n",
+        "[engine.packages]\n[native_plugins]\ngame = { path = \"not-present-yet\" }\n",
     )
     .unwrap();
     let scripts = acacia_paths::editor_scripts_native_dir(project.path());
@@ -39,7 +39,7 @@ fn an_unbuilt_project_whose_plugins_name_no_script_api_reports_nothing_to_wait_f
     let project = tempfile::tempdir().unwrap();
     std::fs::write(
         project.path().join("acacia.toml"),
-        "[engine.packages]\n[native_plugins]\nprobe = { path = \"probe\", importers = false, editor = true }\n",
+        "[engine.packages]\n[native_plugins]\nprobe = { path = \"probe\", editor = true }\n",
     )
     .unwrap();
     let plugin = project.path().join("probe");

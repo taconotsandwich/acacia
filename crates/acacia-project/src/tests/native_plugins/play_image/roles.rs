@@ -316,7 +316,7 @@ fn a_server_build_makes_the_servers_libraries_and_image_and_no_editor_plugin() {
     let root = project.path().canonicalize().unwrap();
     write_project(
         &root,
-        "[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\n",
+        "[native_plugins]\nsample = { path = \"plugins/sample\", editor = true }\n",
     );
     crate::cargo_workspace::write_default(&root, &["plugins/*"]).unwrap();
     let plugin = root.join("plugins/sample");

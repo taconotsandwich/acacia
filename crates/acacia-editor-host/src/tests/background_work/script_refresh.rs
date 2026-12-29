@@ -92,7 +92,7 @@ impl Fixture {
         std::fs::write(root.join("assets/scripts/csharp/Game.cs"), "class Game {}\n").unwrap();
         if native {
             let editor = if editor { ", editor = true" } else { "" };
-            std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\", importers = false{editor} }}\n")).unwrap();
+            std::fs::write(root.join("acacia.toml"), format!("[project]\nname = \"refresh\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = [\"acacia-script-cs\", \"acacia-script-rs\"]\n[native_plugins]\ngame = {{ path = \"gameplay\"{editor} }}\n")).unwrap();
             std::fs::create_dir_all(root.join("gameplay/src")).unwrap();
             std::fs::write(
                 root.join("gameplay/Cargo.toml"),

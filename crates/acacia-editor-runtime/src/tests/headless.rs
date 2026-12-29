@@ -152,7 +152,7 @@ fn a_headless_session_installs_no_package_for_its_scripts() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
     let mut backend = RuntimePlayBackend::new(&[]);
     INSTALLS.take();

@@ -14,7 +14,7 @@ fn host_artifact_budget_precedes_project_access() {
     let project = tempfile::tempdir().unwrap();
     let absent = project.path().join("absent");
     write_importer_plugin(project.path(), "sample", "sample-plugin");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", editor = true }");
     let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
         .remove(0)
@@ -46,7 +46,7 @@ fn host_artifact_budget_precedes_project_access() {
 fn canceling_a_host_plugin_compiler_keeps_the_published_artifact_and_releases_its_lock() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-plugin");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", editor = true }");
     let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
         .remove(0)

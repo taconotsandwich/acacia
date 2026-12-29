@@ -147,7 +147,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = {}
 [native_plugins]
-game = {{ path = "scripts", importers = false }}
+game = {{ path = "scripts" }}
 [build]
 startup_world = "assets/worlds/startup.acacia"
 "#,

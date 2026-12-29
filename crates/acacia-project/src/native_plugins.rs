@@ -139,7 +139,6 @@ impl ResolvedNativePlugin {
 pub struct PrebuiltNativePlugin {
     pub key: String,
     pub path: PathBuf,
-    pub importers: bool,
     pub editor: bool,
 }
 
@@ -570,7 +569,6 @@ pub fn prebuilt_native_plugins(
             Ok(PrebuiltNativePlugin {
                 key: key.clone(),
                 path,
-                importers: plugin.importers,
                 editor: plugin.editor,
             })
         })

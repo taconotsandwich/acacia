@@ -200,7 +200,7 @@ fn a_server_never_falls_back_to_the_prebuilt_child() {
 
 #[test]
 fn an_unreadable_plugin_crate_does_not_ask_either_role_for_a_build() {
-    let project = scratch_project("[native_plugins]\nsample = { path = \"plugins/missing\", importers = false }\n");
+    let project = scratch_project("[native_plugins]\nsample = { path = \"plugins/missing\" }\n");
     for role in [RuntimeRole::Client, RuntimeRole::Server] {
         let error = project_executable(project.path(), role).expect_err("the plugin crate is missing");
         assert!(

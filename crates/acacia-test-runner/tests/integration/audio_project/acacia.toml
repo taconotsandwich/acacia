@@ -9,7 +9,7 @@ version = "0.1.0"
 enabled = ["acacia-script-rs", "acacia-audio"]
 
 [native_plugins]
-audio_acceptance = { path = "scripts", importers = false }
+audio_acceptance = { path = "scripts" }
 
 [build]
 startup_world = "assets/worlds/audio.acacia"

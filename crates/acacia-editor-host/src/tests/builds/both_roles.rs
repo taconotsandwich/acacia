@@ -576,7 +576,7 @@ fn plugin_build(tables: &str, roles: BuildRoles, cancel: BuildCancelHandle) -> N
 
 #[test]
 fn a_plugin_build_tells_which_role_failed_and_whether_the_clients_half_was_built() {
-    let missing = "[native_plugins]\ngame = { path = \"missing\", importers = false }\n";
+    let missing = "[native_plugins]\ngame = { path = \"missing\" }\n";
     for (roles, names_server) in [
         (BuildRoles::CLIENT, false),
         (BuildRoles::SERVER, true),

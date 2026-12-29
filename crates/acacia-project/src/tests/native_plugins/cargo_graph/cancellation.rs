@@ -7,7 +7,7 @@ use std::{
 };
 
 fn manifest() -> ProjectManifest {
-    ProjectManifest::from_toml("[project]\nname = \"controlled\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\", importers = false }\n").unwrap()
+    ProjectManifest::from_toml("[project]\nname = \"controlled\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\ngame = { path = \"plugin\" }\n").unwrap()
 }
 
 #[test]

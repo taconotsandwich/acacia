@@ -117,7 +117,7 @@ impl Fixture {
         std::fs::create_dir_all(project.join("plugins/sample")).unwrap();
         std::fs::write(
             project.join("acacia.toml"),
-            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true }\n",
+            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", editor = true }\n",
         )
         .unwrap();
         let project = project.canonicalize().unwrap();
@@ -280,7 +280,7 @@ fn an_image_of_other_plugins_is_reported_and_its_plugins_stop() {
 
     std::fs::write(
         project.join("acacia.toml"),
-        "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", importers = false, editor = true, default-features = false }\n",
+        "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nsample = { path = \"plugins/sample\", editor = true, default-features = false }\n",
     )
     .unwrap();
     services.replace_native_plugins();
@@ -475,7 +475,7 @@ fn a_built_library_runs_in_the_editor_until_it_is_replaced() {
     std::fs::write(
         project.join("acacia.toml"),
         format!(
-            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nnative-editor-plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file}\" }} }}\n"
+            "[project]\nname = \"native-plugins\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nnative-editor-plugin = {{ editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file}\" }} }}\n"
         ),
     )
     .unwrap();

@@ -39,7 +39,7 @@ fn library_entry(key: &str, editor: bool, libraries: &[(&str, &str)]) -> String 
         .map(|(target, path)| format!("{target} = \"{path}\""))
         .collect::<Vec<_>>()
         .join(", ");
-    format!("{key} = {{ importers = true, editor = {editor}, library = {{ {libraries} }} }}")
+    format!("{key} = {{ editor = {editor}, library = {{ {libraries} }} }}")
 }
 
 /// The project's `acacia.toml`, on disk for what reads it there.
@@ -78,7 +78,6 @@ fn a_built_library_resolves_for_its_target() {
         [PrebuiltNativePlugin {
             key: "c_plugin".to_owned(),
             path: project.path().canonicalize().unwrap().join(&library),
-            importers: true,
             editor: true,
         }]
     );
@@ -95,7 +94,7 @@ fn selection_and_crate_entries_leave_libraries_out() {
     let project = tempfile::tempdir().unwrap();
     let library = build_c_plugin(project.path(), "c_plugin");
     let manifest = importer_manifest(&format!(
-        "{}\nnoise = {{ path = \"plugins/noise\", importers = true, editor = true }}",
+        "{}\nnoise = {{ path = \"plugins/noise\", editor = true }}",
         library_entry("c_plugin", false, &[(TARGET_TRIPLE, &library)])
     ));
 

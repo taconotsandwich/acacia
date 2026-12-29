@@ -32,7 +32,7 @@ target = "web"
 
 /// A plugin whose crate is gone: a check passes over it, and a build of it
 /// fails before it starts a compiler.
-const LOST_PLUGIN: &str = "[native_plugins]\ngame = { path = \"missing\", importers = false }\n";
+const LOST_PLUGIN: &str = "[native_plugins]\ngame = { path = \"missing\" }\n";
 
 /// A built library for the editor that the project lacks: a client's build is
 /// missing, and making it fails before the server's half.
@@ -40,7 +40,7 @@ fn lost_library() -> String {
     let library = acacia_dylib::dylib_filename("game");
     format!(
         "[native_plugins]\n\
-         game = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{library}\" }} }}\n"
+         game = {{ editor = true, library = {{ {TARGET_TRIPLE} = \"plugins/{library}\" }} }}\n"
     )
 }
 

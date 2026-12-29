@@ -179,7 +179,7 @@ fn manifest_without_bundle_declarations_keeps_existing_defaults() {
 name = "existing-project"
 
 [native_plugins]
-probe = { path = "plugins/probe", importers = false }
+probe = { path = "plugins/probe" }
 "#,
     );
 

@@ -37,7 +37,7 @@ fn a_missing_library_file_is_an_error() {
     let project = tempfile::tempdir().unwrap();
     let file_name = prebuilt_library_file_name("c_plugin", TARGET_TRIPLE).unwrap();
     let manifest = importer_manifest(&format!(
-        "c_plugin = {{ importers = true, library = {{ {TARGET_TRIPLE} = \"plugins/{file_name}\" }} }}"
+        "c_plugin = {{ library = {{ {TARGET_TRIPLE} = \"plugins/{file_name}\" }} }}"
     ));
     let error = prebuilt_native_plugins(project.path(), &manifest, TARGET_TRIPLE, |_| true).unwrap_err();
 
@@ -102,7 +102,7 @@ fn resolves_plugins_in_manifest_key_order() {
     write_importer_plugin(project.path(), "zeta", "zeta-plugin");
     write_importer_plugin(project.path(), "alpha", "alpha-plugin");
     let manifest = importer_manifest(
-        "zeta = { path = \"plugins/zeta\", importers = true }\nalpha = { path = \"plugins/alpha\", importers = true }",
+        "zeta = { path = \"plugins/zeta\" }\nalpha = { path = \"plugins/alpha\" }",
     );
 
     let resolved = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
@@ -119,7 +119,7 @@ fn reserved_engine_import_keys_fail_before_plugin_path_access() {
     let project = tempfile::tempdir().unwrap();
     for key in ["acacia_ffi", "acacia_net", "acacia_http_server"] {
         let manifest = importer_manifest(&format!(
-            "{key} = {{ path = \"plugins/not-present\", importers = false }}"
+            "{key} = {{ path = \"plugins/not-present\" }}"
         ));
 
         let error = resolve_native_plugins_for_target(
@@ -145,7 +145,7 @@ fn reserved_engine_import_keys_fail_before_plugin_path_access() {
 fn host_plugin_build_rejects_a_tampered_snapshot() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-plugin");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", editor = true }");
     let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
         .remove(0)
@@ -198,7 +198,7 @@ fn relative_project_path_and_explicit_library_name_resolve_the_host_artifact() {
         Some("custom_plugin"),
         false,
     );
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", editor = true }");
     let relative_project = project.path().strip_prefix(&current_dir).unwrap();
 
     // Keep git status read-only so it never rewrites the worktree index that
@@ -258,7 +258,7 @@ fn runtime_plugin_build_writes_the_dylib_play_mode_loads() {
     write_importer_plugin(project.path(), "sample", "sample-runtime");
     // Runtime-only: play loads it, so the build must cover it even though the
     // importer host would skip it.
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\" }");
 
     let artifacts = build_runtime_plugins(project.path(), &manifest, RuntimeRole::Client, &|| false).unwrap();
 
@@ -281,7 +281,7 @@ fn a_plugin_library_is_built_for_the_role_that_loads_it() {
          #[cfg(not(feature = \"server\"))]\n#[unsafe(no_mangle)]\npub extern \"C\" fn loaded_by_the_client() {}\n",
     )
     .unwrap();
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\" }");
     let target = rustc_host_target(None, &|| false).unwrap();
     let build = |role: RuntimeRole| {
         let plugins =
@@ -308,7 +308,7 @@ fn a_plugin_library_is_built_for_the_role_that_loads_it() {
 fn a_plugin_library_build_stops_at_its_deadline() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-runtime");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\" }");
     let plugins = resolve_native_plugins(project.path(), &manifest, None, &|| false).unwrap();
 
     let error =
@@ -325,7 +325,7 @@ fn a_plugin_library_build_stops_at_its_deadline() {
 fn runtime_plugin_build_reports_cancellation() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin(project.path(), "sample", "sample-runtime");
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\" }");
 
     let error = build_runtime_plugins(project.path(), &manifest, RuntimeRole::Client, &|| true).unwrap_err();
 
@@ -340,7 +340,7 @@ fn runtime_plugin_build_reports_cancellation() {
 fn client_and_server_builds_keep_distinct_immutable_snapshots() {
     let project = tempfile::tempdir().unwrap();
     write_importer_plugin_with_options(project.path(), "sample", "sample-plugin", None, true);
-    let manifest = importer_manifest("sample = { path = \"plugins/sample\", importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = \"plugins/sample\", editor = true }");
     let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
         .remove(0)

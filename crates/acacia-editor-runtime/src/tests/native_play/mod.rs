@@ -96,7 +96,7 @@ fn a_built_library_plays_under_its_key() {
     write_project(
         project.path(),
         &format!(
-            "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"plugins/{}\" }} }}",
+            "c_plugin = {{ library = {{ {TARGET_TRIPLE} = \"plugins/{}\" }} }}",
             acacia_dylib::dylib_filename("c_plugin")
         ),
     );
@@ -127,7 +127,7 @@ fn a_library_missing_for_this_target_refuses_play_naming_the_plugin() {
     let project = tempfile::tempdir().unwrap();
     write_project(
         project.path(),
-        "c_plugin = { importers = false, library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }",
+        "c_plugin = { library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }",
     );
 
     let error = super::super::project_config::resolve_prebuilt_plugins(project.path())

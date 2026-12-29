@@ -65,7 +65,7 @@ fn accepted(project: &tempfile::TempDir, manifest: &ProjectManifest) {
 fn a_game_that_names_only_acacia_is_accepted() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -81,7 +81,7 @@ fn a_game_that_names_only_acacia_is_accepted() {
 fn an_internal_engine_crate_is_refused_with_its_facade_module() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -102,7 +102,7 @@ fn an_internal_engine_crate_is_refused_with_its_facade_module() {
 fn the_script_crate_is_refused_in_favour_of_acacia_script() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-script-rs = { path = \"x\" }\n")],
     );
@@ -119,7 +119,7 @@ fn the_script_crate_is_refused_in_favour_of_acacia_script() {
 fn the_first_refusal_follows_table_and_name_order() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -140,7 +140,7 @@ fn the_first_refusal_follows_table_and_name_order() {
 fn build_and_per_target_dependencies_are_checked() {
     let (build, build_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[build-dependencies]\nacacia-text = { path = \"x\" }\n")],
     );
@@ -153,7 +153,7 @@ fn build_and_per_target_dependencies_are_checked() {
 
     let (target, target_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -173,7 +173,7 @@ fn build_and_per_target_dependencies_are_checked() {
 fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
     let (renamed, renamed_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -189,7 +189,7 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
 
     let (inherited, inherited_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "[workspace.dependencies]\nstore = { package = \"acacia-storage\", path = \"x\" }\n",
         &[("game", "[dependencies]\nstore = { workspace = true }\n")],
     );
@@ -203,7 +203,7 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
 
     let (facade_renamed, facade_renamed_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-cloth = { path = \"x\" }\n")],
     );
@@ -219,7 +219,7 @@ fn a_renamed_or_inherited_dependency_is_checked_by_its_package() {
 fn a_crate_reached_through_a_game_crate_is_refused_at_that_crate() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "[workspace.dependencies]\nshared = { path = \"crates/shared\" }\n",
         &[
             (
@@ -248,7 +248,7 @@ fn a_crate_reached_through_a_game_crate_is_refused_at_that_crate() {
 fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
     let (only, only_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -261,7 +261,7 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
     for other in ["dep:acacia-test", "acacia-test", "acacia-test/fixtures", "acacia-tests"] {
         let (shared, shared_manifest) = project(
             "runtime",
-            ", importers = false",
+            "",
             "",
             &[(
                 "game",
@@ -277,7 +277,7 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
 
     let (weak, weak_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -290,7 +290,7 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
     for project_feature in ["acacia-tests", "acacia-test", "acacia-test/fixtures"] {
         let (selected, selected_manifest) = project(
             "runtime",
-            &format!(", importers = false, features = [\"{project_feature}\"]"),
+            &format!(", features = [\"{project_feature}\"]"),
             "",
             &[(
                 "game",
@@ -304,7 +304,7 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
 
     let (unnamed, unnamed_manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[(
             "game",
@@ -319,27 +319,27 @@ fn a_dependency_only_the_test_feature_turns_on_is_test_code() {
 fn importer_and_editor_plugins_name_only_acacia_too() {
     for (kind, dependency, replacement) in [
         (
-            ", importers = true",
+            "",
             "acacia-asset",
             "nothing of it is public, so no part of `acacia` replaces it",
         ),
         (
-            ", importers = true",
+            "",
             "acacia-dylib",
             "the public part of it is in `acacia::plugin`",
         ),
         (
-            ", importers = false, editor = true",
+            ", editor = true",
             "acacia-editor-rs",
             "nothing of it is public, so no part of `acacia` replaces it",
         ),
         (
-            ", importers = false, editor = true",
+            ", editor = true",
             "acacia-dylib",
             "the public part of it is in `acacia::plugin`",
         ),
         (
-            ", importers = false",
+            "",
             "acacia-dylib",
             "the public part of it is in `acacia::plugin`",
         ),
@@ -356,7 +356,7 @@ fn importer_and_editor_plugins_name_only_acacia_too() {
 
     let (project, manifest) = project(
         "runtime",
-        ", importers = true, editor = true",
+        ", editor = true",
         "",
         &[(
             "game",
@@ -370,7 +370,7 @@ fn importer_and_editor_plugins_name_only_acacia_too() {
 fn a_tool_project_names_any_engine_crate() {
     let (project, manifest) = project(
         "tool",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-editor = { path = \"x\" }\n")],
     );
@@ -381,7 +381,7 @@ fn a_tool_project_names_any_engine_crate() {
 fn a_crate_without_public_items_names_the_modules_of_its_package() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-compute-ffi = { path = \"x\" }\n")],
     );
@@ -397,7 +397,7 @@ fn a_crate_without_public_items_names_the_modules_of_its_package() {
 fn a_crate_the_facade_shares_out_is_never_said_to_be_replaced() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-app = { path = \"x\" }\n")],
     );
@@ -415,7 +415,7 @@ fn a_crate_the_facade_shares_out_is_never_said_to_be_replaced() {
 fn an_item_behind_a_second_feature_does_not_make_its_module_need_it() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-post = { path = \"x\" }\n")],
     );
@@ -432,7 +432,7 @@ fn an_item_behind_a_second_feature_does_not_make_its_module_need_it() {
 fn a_crate_the_facade_exposes_whole_names_its_module() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-ui = { path = \"x\" }\n")],
     );
@@ -448,7 +448,7 @@ fn a_crate_the_facade_exposes_whole_names_its_module() {
 fn a_module_behind_more_than_one_facade_feature_names_them_all() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-vfx = { path = \"x\" }\n")],
     );
@@ -463,7 +463,7 @@ fn a_module_behind_more_than_one_facade_feature_names_them_all() {
 fn a_crate_with_a_module_per_dimension_names_each() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nacacia-tilemap = { path = \"x\" }\n")],
     );
@@ -479,7 +479,7 @@ fn a_crate_with_a_module_per_dimension_names_each() {
 fn an_unreadable_game_crate_is_a_manifest_error() {
     let (project, manifest) = project(
         "runtime",
-        ", importers = false",
+        "",
         "",
         &[("game", "[dependencies]\nlocal = { path = \"../local\" }\n")],
     );

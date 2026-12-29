@@ -24,7 +24,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = ["acacia-script-rs", "acacia-script-cs", "acacia-input"]
 [native_plugins]
-program_probe = { path = "program_probe", importers = false }
+program_probe = { path = "program_probe" }
 [build]
 server_startup_world = "assets/worlds/server.acacia"
 [[plans.hosted.instance]]

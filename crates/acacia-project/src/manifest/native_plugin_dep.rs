@@ -14,7 +14,6 @@ use crate::native_plugin_features::NativePluginFeatures;
 #[serde(try_from = "RawNativePluginDep")]
 pub struct NativePluginDep {
     pub source: NativePluginSource,
-    pub importers: bool,
     /// Load this plugin in the editor process too. Off by default, since a
     /// plugin that crashes takes the editor down with it.
     pub editor: bool,
@@ -47,7 +46,6 @@ impl NativePluginDep {
 struct RawNativePluginDep {
     path: Option<String>,
     library: Option<BTreeMap<String, String>>,
-    importers: bool,
     #[serde(default)]
     editor: bool,
     #[serde(rename = "default-features")]
@@ -85,7 +83,6 @@ impl TryFrom<RawNativePluginDep> for NativePluginDep {
         };
         Ok(Self {
             source,
-            importers: raw.importers,
             editor: raw.editor,
         })
     }

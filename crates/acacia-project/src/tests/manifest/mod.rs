@@ -250,8 +250,8 @@ runtime = "coreclr"
 entry_assembly = "Acacia"
 
 [native_plugins]
-pathfinding = { path = "plugins/pathfinding", importers = true }
-noise = { path = "plugins/noise", importers = false, editor = true }
+pathfinding = { path = "plugins/pathfinding" }
+noise = { path = "plugins/noise", editor = true }
 "#;
     let manifest = parse_test_manifest(toml);
     assert_eq!(manifest.native_plugins.len(), 2);
@@ -259,10 +259,8 @@ noise = { path = "plugins/noise", importers = false, editor = true }
         manifest.native_plugins["pathfinding"].crate_path(),
         Some("plugins/pathfinding")
     );
-    assert!(manifest.native_plugins["pathfinding"].importers);
     assert!(!manifest.native_plugins["pathfinding"].editor);
     assert_eq!(manifest.native_plugins["noise"].crate_path(), Some("plugins/noise"));
-    assert!(!manifest.native_plugins["noise"].importers);
     assert!(manifest.native_plugins["noise"].editor);
 }
 
@@ -321,7 +319,7 @@ fn fixed_manifest_sections_reject_unknown_fields() {
         "[assets]\nunexpected = true\n",
         "[assets.memory]\nbudget_mb = 1\nunexpected = true\n",
         "[assets.content_groups.core]\nlabels = []\nunexpected = true\n",
-        "[native_plugins]\nprobe = { path = \"plugins/probe\", importers = false, unexpected = true }\n",
+        "[native_plugins]\nprobe = { path = \"plugins/probe\", unexpected = true }\n",
         "[registry]\nurl = \"https://example.invalid\"\nunexpected = true\n",
     ] {
         assert!(

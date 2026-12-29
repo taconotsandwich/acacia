@@ -31,7 +31,7 @@ fn write_plugin_project(project: &Path, manifest_modified: SystemTime) {
     write_at(
         &project.join("acacia.toml"),
         &format!(
-            "[project]\nname = \"native-plugin-freshness\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{PLUGIN_KEY} = {{ path = \"plugins/{PLUGIN_KEY}\", importers = false }}\n"
+            "[project]\nname = \"native-plugin-freshness\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\n{PLUGIN_KEY} = {{ path = \"plugins/{PLUGIN_KEY}\" }}\n"
         ),
         manifest_modified,
     );
@@ -234,7 +234,10 @@ fn a_plugin_in_the_editor_also_waits_for_its_editor_build() {
     let declaration = project.join("acacia.toml");
     let contents = std::fs::read_to_string(&declaration)
         .unwrap()
-        .replace("importers = false", "importers = false, editor = true");
+        .replace(
+            &format!("path = \"plugins/{PLUGIN_KEY}\""),
+            &format!("path = \"plugins/{PLUGIN_KEY}\", editor = true"),
+        );
     write_at(&declaration, &contents, epoch(10));
     write_plugin_artifact(&project, epoch(20));
     assert_eq!(
@@ -315,7 +318,7 @@ fn a_declared_plugin_whose_path_does_not_resolve_reports_no_plugins() {
     let project = temp.path();
     write_at(
         &project.join("acacia.toml"),
-        "[project]\nname = \"missing-plugin\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "[project]\nname = \"missing-plugin\"\n\n[engine]\nversion = \"0.1.0\"\n\n[engine.packages]\nenabled = []\n\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
         epoch(10),
     );
 
@@ -474,7 +477,7 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
         ProjectManifest::load(&project).unwrap()
     };
     let manifest = declare(&format!(
-        "c_plugin = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
+        "c_plugin = {{ editor = true, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
     assert_eq!(
         native_plugin_build_state(&project, RuntimeRole::Client),
@@ -503,7 +506,7 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
 
     // A map without this machine's target says so, not that all is well.
     declare(
-        "c_plugin = { importers = false, editor = true, library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }",
+        "c_plugin = { editor = true, library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }",
     );
     assert!(
         matches!(
@@ -517,7 +520,7 @@ fn a_built_library_in_the_editor_waits_only_for_its_snapshot() {
 
     // A library the editor does not load has nothing to build.
     declare(&format!(
-        "c_plugin = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
+        "c_plugin = {{ library = {{ {TARGET_TRIPLE} = \"{library}\" }} }}"
     ));
     assert_eq!(
         native_plugin_build_state(&project, RuntimeRole::Client),
@@ -571,7 +574,10 @@ fn a_plugin_library_is_measured_for_the_role_that_loads_it() {
     let declaration = project.join("acacia.toml");
     let contents = std::fs::read_to_string(&declaration)
         .unwrap()
-        .replace("importers = false", "importers = false, editor = true");
+        .replace(
+            &format!("path = \"plugins/{PLUGIN_KEY}\""),
+            &format!("path = \"plugins/{PLUGIN_KEY}\", editor = true"),
+        );
     write_at(&declaration, &contents, epoch(10));
     let server = || native_plugin_build_state(&project, RuntimeRole::Server);
     write_plugin_artifact(&project, epoch(20));
@@ -606,7 +612,7 @@ fn a_built_library_for_the_editor_asks_nothing_of_a_server() {
         &project.join("acacia.toml"),
         "[project]\nname = \"built-library\"\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
          [native_plugins]\n\
-         c_plugin = { importers = false, editor = true, \
+         c_plugin = { editor = true, \
          library = { x86_64-pc-windows-msvc = \"plugins/c_plugin.dll\" } }\n",
         epoch(10),
     );

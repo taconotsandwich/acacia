@@ -188,7 +188,7 @@ version = "0.1.0"
 enabled = []
 
 [native_plugins]
-game_logic = { path = "scripts/game_logic", importers = false }
+game_logic = { path = "scripts/game_logic" }
 "#,
         )
         .unwrap();

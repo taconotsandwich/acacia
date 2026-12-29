@@ -41,7 +41,7 @@ fn build_c_plugin(project: &Path) -> String {
 }
 
 fn library_entry(libraries: &str) -> String {
-    format!("c_plugin = {{ importers = false, library = {{ {libraries} }} }}")
+    format!("c_plugin = {{ library = {{ {libraries} }} }}")
 }
 
 #[cfg(any(target_os = "linux", target_os = "macos"))]
@@ -221,7 +221,7 @@ fn a_release_player_links_crates_and_ships_built_libraries() {
     write_project(
         dir.path(),
         &format!(
-            "gameplay = {{ path = 'gameplay', importers = false }}\n{}",
+            "gameplay = {{ path = 'gameplay' }}\n{}",
             library_entry(&format!("{TARGET_TRIPLE} = '{library}'"))
         ),
     );
@@ -273,7 +273,7 @@ fn dev_embedded_rust_script_project_does_not_stage_rust_scripts_manifest() {
     std::fs::write(
         dir.path().join("acacia.toml"),
         "[project]\nname = 'rust-scripts-embedded'\n[engine.packages]\nenabled = ['acacia-script-rs']\n\
-         [native_plugins]\ngameplay = { path = 'gameplay', importers = false }\n",
+         [native_plugins]\ngameplay = { path = 'gameplay' }\n",
     )
     .unwrap();
     let mut ctx = BuildContext::new(

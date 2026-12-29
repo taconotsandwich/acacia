@@ -41,7 +41,6 @@ fn template_rust_minimal_absolutizes_plugin_dependency_paths() {
     let manifest = crate::manifest::ProjectManifest::load(&project_path).unwrap();
     let plugin = &manifest.native_plugins["game-scripts"];
     assert_eq!(plugin.crate_path(), Some("assets/scripts/rust"));
-    assert!(!plugin.importers);
 
     assert!(
         !project_path.join("assets/scripts/rust/target").exists(),

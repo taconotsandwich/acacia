@@ -15,7 +15,7 @@ fn host_plugin_with_private_search_path_is_rejected_before_publication() {
         format!("fn main() {{ println!(\"cargo:rustc-link-arg=-Wl,-rpath,{LOADER_DIR}\"); }}\n"),
     )
     .unwrap();
-    let manifest = importer_manifest("sample = { path = 'plugins/sample', importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = 'plugins/sample', editor = true }");
     let error = editor_native::build(project.path(), &manifest, &|| false).unwrap_err();
     assert!(
         matches!(
@@ -47,7 +47,7 @@ fn only_an_editor_plugin_may_link_a_system_framework() {
         "#[link(name = \"CoreFoundation\", kind = \"framework\")]\nextern \"C\" {\n    fn CFAbsoluteTimeGetCurrent() -> f64;\n}\n\n#[unsafe(no_mangle)]\npub extern \"C\" fn sample_now() -> f64 {\n    unsafe { CFAbsoluteTimeGetCurrent() }\n}\n",
     )
     .unwrap();
-    let manifest = importer_manifest("sample = { path = 'plugins/sample', importers = false, editor = true }");
+    let manifest = importer_manifest("sample = { path = 'plugins/sample', editor = true }");
     let plugin = resolve_native_plugins(project.path(), &manifest, None, &|| false)
         .unwrap()
         .remove(0)

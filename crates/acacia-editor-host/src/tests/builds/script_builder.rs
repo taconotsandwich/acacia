@@ -4,7 +4,7 @@ use super::*;
 use std::path::Path;
 
 /// A plugin whose crate is gone, so its build fails before a compiler starts.
-const LOST_PLUGIN: &str = "[native_plugins]\ngame = { path = \"missing\", importers = false }\n";
+const LOST_PLUGIN: &str = "[native_plugins]\ngame = { path = \"missing\" }\n";
 
 /// Build the edited Rust scripts of `role` in the project with `tables`.
 fn build(

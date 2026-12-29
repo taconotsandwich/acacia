@@ -156,11 +156,11 @@ version = "acacia-test-engine"
 enabled = []
 
 [native_plugins]
-game = { path = ".", importers = false }
-ui = { path = "./assets/scripts/rust/", importers = false }
-tools = { path = "assets/tools", importers = false }
-shared = { path = "scripts", importers = false }
-missing = { path = "assets/missing", importers = false }
+game = { path = "." }
+ui = { path = "./assets/scripts/rust/" }
+tools = { path = "assets/tools" }
+shared = { path = "scripts" }
+missing = { path = "assets/missing" }
 "#,
     )
     .expect("write project manifest");
