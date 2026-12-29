@@ -10,7 +10,7 @@ use acacia_material::{
     UnlitMaterial,
 };
 use acacia_render::material::MaterialInstance;
-use acacia_render3d::{BillboardRenderer, Decal, MaterialId, MeshRenderer};
+use acacia_render3d::{BillboardRenderer, Decal, InstancedMeshRenderer, MaterialId, MeshRenderer};
 
 #[derive(Default)]
 struct DirectHydratedMaterialIds {
@@ -54,6 +54,8 @@ pub fn hydrate_material_assets(
 
     let mut pending = Vec::new();
     world.for_each_instance::<MeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
+    world
+        .for_each_instance::<InstancedMeshRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
     world.for_each_instance::<BillboardRenderer>(IncludeInactive, |_, renderer| pending.push(renderer.material().0));
     world.for_each_instance::<Decal>(IncludeInactive, |_, decal| pending.push(decal.material()));
 

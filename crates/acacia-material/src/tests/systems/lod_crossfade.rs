@@ -233,10 +233,14 @@ fn lod_world() -> Option<LodScene> {
         vec![InstanceData::zeroed(); 3],
         vec![StaticInstanceBatch {
             mesh: loaded_mesh_handle(9),
+            runtime_mesh: None,
             material: lit,
             range: InstanceRange { first: 1, count: 2 },
             bounds: Aabb3D::new(Vec3::new(-0.5, -0.5, 4.5), Vec3::new(0.5, 0.5, 5.5)),
             casts_shadows: true,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     install_instance_table(&mut world);

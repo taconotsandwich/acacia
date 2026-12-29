@@ -220,6 +220,9 @@ pub struct InstanceTable {
     overridden: HashSet<Entity>,
     /// Last observed [`crate::RuntimeMeshRegistry::change_revision`].
     runtime_mesh_revision: u64,
+    /// Maximum slots the active GPU device's storage buffer binding limit
+    /// allows (`u32::MAX` when no GPU device is attached).
+    max_slots: u32,
     reader: ChangeReader,
     gpu: Option<TableGpu>,
 }
@@ -248,9 +251,28 @@ impl InstanceTable {
             unloaded: Vec::new(),
             overridden: HashSet::new(),
             runtime_mesh_revision: 0,
+            max_slots: u32::MAX,
             reader: ChangeReader::from_start(),
             gpu: None,
         }
+    }
+
+    /// Maximum instance records a storage buffer can bind under the given
+    /// device limits.
+    pub(crate) fn max_slots_for_limits(max_storage_buffer_binding_size: u64, max_buffer_size: u64) -> u32 {
+        let max_bytes = max_storage_buffer_binding_size.min(max_buffer_size);
+        u32::try_from(max_bytes / INSTANCE_DATA_SIZE).unwrap_or(u32::MAX)
+    }
+
+    /// Maximum slots the active GPU device allows (`u32::MAX` without a GPU).
+    pub(crate) fn max_slots(&self) -> u32 {
+        self.max_slots
+    }
+
+    /// Record the active GPU device's slot ceiling for range allocation and
+    /// upload planning.
+    pub(crate) fn set_max_slots(&mut self, max_slots: u32) {
+        self.max_slots = max_slots;
     }
 
     /// Number of slots, free ones included.
@@ -446,30 +468,63 @@ impl InstanceTable {
         self.override_buffer = buffer;
     }
 
-    /// Reserve `count` contiguous slots for static instances.
-    pub fn allocate_range(&mut self, count: u32) -> InstanceRange {
+    /// Reserve `count` contiguous slots for static instances, returning `None`
+    /// without mutating the table when the allocation would exceed
+    /// [`Self::max_slots`].
+    pub(crate) fn try_allocate_range(&mut self, count: u32) -> Option<InstanceRange> {
         if count == 0 {
-            return InstanceRange::default();
+            return Some(InstanceRange::default());
         }
-        let first = match self.free_ranges.iter().position(|range| range.count >= count) {
+        let first = match self.free_ranges.iter().position(|range| {
+            range.count >= count && range.first.checked_add(count).is_some_and(|end| end <= self.max_slots)
+        }) {
             Some(index) => {
                 let range = &mut self.free_ranges[index];
                 let first = range.first;
                 range.first += count;
                 range.count -= count;
                 if range.count == 0 {
-                    self.free_ranges.swap_remove(index);
+                    self.free_ranges.remove(index);
                 }
                 first
             }
-            None => self.grow(count),
+            None => {
+                if let Some(tail) = self
+                    .free_ranges
+                    .last()
+                    .copied()
+                    .filter(|range| range.end() as usize == self.records.len())
+                {
+                    let extra = count - tail.count;
+                    let needed = self.records.len().checked_add(extra as usize)?;
+                    if needed > self.max_slots as usize {
+                        return None;
+                    }
+                    self.free_ranges.pop();
+                    self.grow(extra);
+                    tail.first
+                } else {
+                    let needed = self.records.len().checked_add(count as usize)?;
+                    if needed > self.max_slots as usize {
+                        return None;
+                    }
+                    self.grow(count)
+                }
+            }
         };
         let range = InstanceRange { first, count };
         self.kinds[first as usize..range.end() as usize].fill(SlotKind::Static);
-        range
+        Some(range)
     }
 
-    /// Return a static range's slots, cleared.
+    /// Reserve `count` contiguous slots for static instances.
+    pub fn allocate_range(&mut self, count: u32) -> InstanceRange {
+        self.try_allocate_range(count)
+            .expect("instance table exceeds max_slots")
+    }
+
+    /// Return a static range's slots, cleared, coalescing adjacent free ranges
+    /// so repeated resizes reuse space without leaking fragments.
     pub fn free_range(&mut self, range: InstanceRange) {
         if range.count == 0 {
             return;
@@ -478,7 +533,28 @@ impl InstanceTable {
             self.kinds[slot as usize] = SlotKind::Free;
             self.store(slot, InstanceData::zeroed());
         }
-        self.free_ranges.push(range);
+        let pos = self
+            .free_ranges
+            .partition_point(|existing| existing.first < range.first);
+        let merge_left = pos > 0 && self.free_ranges[pos - 1].end() == range.first;
+        let merge_right = pos < self.free_ranges.len() && range.end() == self.free_ranges[pos].first;
+        match (merge_left, merge_right) {
+            (true, true) => {
+                let right = self.free_ranges.remove(pos);
+                self.free_ranges[pos - 1].count += range.count + right.count;
+            }
+            (true, false) => {
+                self.free_ranges[pos - 1].count += range.count;
+            }
+            (false, true) => {
+                let next = &mut self.free_ranges[pos];
+                next.first = range.first;
+                next.count += range.count;
+            }
+            (false, false) => {
+                self.free_ranges.insert(pos, range);
+            }
+        }
     }
 
     /// Write consecutive records from `first`.
@@ -509,13 +585,17 @@ pub(crate) fn plan_gpu_init(
     current_layout: Option<GpuBindGroupLayoutId>,
     next_layout: GpuBindGroupLayoutId,
     record_count: usize,
+    max_slots: u32,
 ) -> GpuInitPlan {
     match current_layout {
         Some(existing) if existing == next_layout => GpuInitPlan::Keep,
         Some(_) => GpuInitPlan::Rebind,
-        None => GpuInitPlan::Create {
-            capacity: acacia_gpu::grow_capacity_pow2(0, record_count, MIN_CAPACITY as usize) as u32,
-        },
+        None => {
+            let cap_limit = max_slots.max(1);
+            let target = record_count.min(cap_limit as usize);
+            let capacity = (acacia_gpu::grow_capacity_pow2(0, target, MIN_CAPACITY as usize) as u32).min(cap_limit);
+            GpuInitPlan::Create { capacity }
+        }
     }
 }
 
@@ -541,27 +621,36 @@ pub(crate) enum TableUploadPlan {
 pub(crate) fn plan_table_upload(
     capacity: u32,
     record_count: usize,
+    max_slots: u32,
     take_runs: impl FnOnce() -> Vec<std::ops::Range<u32>>,
 ) -> TableUploadPlan {
-    let needed = record_count as u32;
+    let cap_limit = max_slots.max(1);
+    let capped_records = record_count.min(cap_limit as usize);
+    let needed = capped_records as u32;
     if needed > capacity {
-        let new_capacity =
-            acacia_gpu::grow_capacity_pow2(capacity as usize, needed as usize, MIN_CAPACITY as usize) as u32;
+        let new_capacity = (acacia_gpu::grow_capacity_pow2(capacity as usize, capped_records, MIN_CAPACITY as usize)
+            as u32)
+            .min(cap_limit);
         return TableUploadPlan::Grow {
             new_capacity,
-            record_count,
+            record_count: capped_records,
         };
     }
     let mut total_records = 0usize;
     let writes = take_runs()
         .into_iter()
-        .map(|run| {
-            total_records += run.len();
-            UploadWrite {
-                byte_offset: u64::from(run.start) * INSTANCE_DATA_SIZE,
-                start: run.start as usize,
-                end: run.end as usize,
+        .filter_map(|run| {
+            let start = run.start.min(capacity);
+            let end = run.end.min(capacity);
+            if start >= end {
+                return None;
             }
+            total_records += (end - start) as usize;
+            Some(UploadWrite {
+                byte_offset: u64::from(start) * INSTANCE_DATA_SIZE,
+                start: start as usize,
+                end: end as usize,
+            })
         })
         .collect();
     TableUploadPlan::Writes { writes, total_records }
@@ -578,7 +667,14 @@ impl InstanceTable {
         bind_groups: &mut BindGroupStore,
         layout: GpuBindGroupLayoutId,
     ) -> Result<(), GpuError> {
-        match plan_gpu_init(self.gpu.as_ref().map(|table| table.layout), layout, self.records.len()) {
+        let limits = gpu.limits();
+        self.max_slots = Self::max_slots_for_limits(limits.max_storage_buffer_binding_size, limits.max_buffer_size);
+        match plan_gpu_init(
+            self.gpu.as_ref().map(|table| table.layout),
+            layout,
+            self.records.len(),
+            self.max_slots,
+        ) {
             GpuInitPlan::Keep => Ok(()),
             GpuInitPlan::Rebind => {
                 let override_buffer = self.override_buffer;
@@ -610,8 +706,9 @@ impl InstanceTable {
     }
 
     /// Queue the records written since the last upload, in contiguous runs.
-    /// A table that outgrew its buffer moves to one twice the size, under the
-    /// same bind group handle. Returns the number of records queued.
+    /// A table that outgrew its buffer moves to a larger one (capped at the
+    /// device's storage binding limit), under the same bind group handle.
+    /// Returns the number of records queued.
     pub fn upload(
         &mut self,
         gpu: &GpuDevice,
@@ -619,13 +716,16 @@ impl InstanceTable {
         uploads: &mut FrameUploadBatch,
         bind_groups: &mut BindGroupStore,
     ) -> Result<usize, GpuError> {
+        let limits = gpu.limits();
+        self.max_slots = Self::max_slots_for_limits(limits.max_storage_buffer_binding_size, limits.max_buffer_size);
         let Some(table) = self.gpu.as_ref() else {
             return Ok(0);
         };
         let capacity = table.capacity;
         let records_len = self.records.len();
+        let max_slots = self.max_slots;
         let override_buffer = self.override_buffer;
-        match plan_table_upload(capacity, records_len, || self.take_dirty_runs()) {
+        match plan_table_upload(capacity, records_len, max_slots, || self.take_dirty_runs()) {
             TableUploadPlan::Grow {
                 new_capacity,
                 record_count,
@@ -639,7 +739,12 @@ impl InstanceTable {
                 replace_group(gpu, buffers, bind_groups, table)?;
                 // Earlier frames' command buffers may still reference the buffer.
                 buffers.release_handle(previous)?;
-                uploads.write(buffers, new_buffer, 0, bytemuck::cast_slice(&self.records))?;
+                uploads.write(
+                    buffers,
+                    new_buffer,
+                    0,
+                    bytemuck::cast_slice(&self.records[..record_count]),
+                )?;
                 self.mark_uploaded();
                 Ok(record_count)
             }

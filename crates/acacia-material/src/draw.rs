@@ -81,6 +81,8 @@ pub struct AuthoredDrawCommand {
     pub tag: MaterialPassTag,
     pub sort_key: SortKey,
     pub crossfade: bool,
+    /// A static batch's range in the instance table, drawn instead of `slot`.
+    pub instances: Option<InstanceRange>,
 }
 
 impl AuthoredDrawCommand {
@@ -89,7 +91,8 @@ impl AuthoredDrawCommand {
     }
 
     pub fn instance_range(&self) -> std::ops::Range<u32> {
-        self.slot..self.slot + 1
+        self.instances
+            .map_or(self.slot..self.slot + 1, |range| range.first..range.end())
     }
 }
 

@@ -279,6 +279,7 @@ fn build_chunk(
         let (min, max) = bounds.expect("a group holds at least one instance");
         batches.push(StaticInstanceBatch {
             mesh: mesh_handle,
+            runtime_mesh: None,
             material: MaterialId(part.material),
             range: InstanceRange {
                 first,
@@ -286,6 +287,9 @@ fn build_chunk(
             },
             bounds: Aabb3D::new(min, max),
             casts_shadows: placement.casts_shadows && tile.casts_shadows,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         });
     }
     Some((instances, batches))

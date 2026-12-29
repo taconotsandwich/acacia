@@ -181,6 +181,7 @@ fn custom_pass_tag_draws_route_to_authored_custom_and_respect_culling_and_sortin
         tag: outline.clone(),
         sort_key: SortKey::encode(0, 1, 0, 1),
         crossfade: false,
+        instances: None,
     });
     lists.unlit.push(DrawCommand {
         entity_index: 2,

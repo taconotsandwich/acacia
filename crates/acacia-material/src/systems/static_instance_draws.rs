@@ -1,6 +1,7 @@
 use super::*;
 use acacia_core::Frustum;
-use acacia_render3d::StaticInstanceBatches;
+use acacia_render::sort_key::bias_order;
+use acacia_render3d::{RuntimeMeshRegistry, StaticInstanceBatches};
 
 pub(super) struct ShadowCollection<'a> {
     pub owners: &'a HashSet<Entity>,
@@ -14,6 +15,7 @@ pub(super) struct StaticDrawResources<'a> {
     pub textures: &'a mut TextureStore,
     pub samplers: &'a mut SamplerCache,
     pub meshes: &'a mut MeshGpuStore,
+    pub runtime_meshes: Option<&'a RuntimeMeshRegistry>,
     pub materials: &'a mut MaterialBindGroupStore,
     pub material_store: Option<&'a MaterialStore>,
     pub profiles: Option<&'a crate::DiffusionProfileTable>,
@@ -63,29 +65,20 @@ pub(super) fn collect_static_instance_draws(
             .material_store
             .and_then(|store| store.material(batch.material));
         let info = material.map(|material| material.pass_info());
-        let authored = resources
+        let authored = resources.authored_materials.and_then(|store| store.get(batch.material));
+        let authored_has_custom = resources
             .authored_materials
-            .is_some_and(|store| store.get(batch.material).is_some());
-        let supported = !authored
-            && info.is_some_and(|info| {
-                matches!(
-                    info.pipeline,
-                    MaterialPipelineKind::Unlit | MaterialPipelineKind::Lit | MaterialPipelineKind::Pbr
-                ) && !matches!(info.alpha_mode, AlphaMode::Blend)
-                    && !info.passes.contains(MaterialPassMask::TRANSPARENT)
-                    && !info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
-            });
-        if !supported {
-            let known = info.is_some()
-                || resources
-                    .authored_materials
-                    .is_some_and(|store| store.get(batch.material).is_some());
-            if known && resources.materials.report_unsupported_static_material(batch.material) {
-                tracing::warn!(material = ?batch.material, "static instance batches require a supported opaque or alpha-cutoff material");
-            }
+            .is_some_and(|store| !store.custom_tags(batch.material).is_empty());
+        if !admit_static_material(
+            batch.material,
+            info,
+            authored.as_ref(),
+            authored_has_custom,
+            resources.materials,
+        ) {
             continue;
         }
-        let Some(PreparedRendererMaterial::Builtin(prepared)) = prepare_material_draw(
+        let Some(prepared) = prepare_material_draw(
             "static instances",
             draw.owner.entity,
             batch.material,
@@ -103,44 +96,134 @@ pub(super) fn collect_static_instance_draws(
         ) else {
             continue;
         };
-        let Some(gpu_mesh) = resources
-            .meshes
-            .get_or_upload(&batch.mesh, resources.gpu, resources.buffers)
-            .cloned()
-        else {
-            continue;
+        let gpu_mesh = if let Some(runtime_handle) = batch.runtime_mesh {
+            let Some(registry) = resources.runtime_meshes else {
+                continue;
+            };
+            let Some(mesh) = resources
+                .meshes
+                .get_or_upload_runtime(runtime_handle, registry, resources.gpu, resources.buffers)
+                .cloned()
+            else {
+                continue;
+            };
+            mesh
+        } else {
+            let Some(mesh) = resources
+                .meshes
+                .get_or_upload(&batch.mesh, resources.gpu, resources.buffers)
+                .cloned()
+            else {
+                continue;
+            };
+            mesh
         };
         live_materials.insert(batch.material);
-        let command = DrawCommand {
-            entity_index: draw.owner.entity.index(),
-            material_id: batch.material,
-            gpu_mesh,
-            vertex_buffer_override: None,
-            model_matrix: Mat4::IDENTITY,
-            bounds_center: center,
-            bounds_radius: radius,
-            material_bind_groups: prepared.material_bind_groups,
-            slot: draw.instances().first,
-            previous_vertex_buffer: None,
-            moving: false,
-            alpha_mode: prepared.alpha_mode,
-            pipeline_kind: prepared.pipeline_kind,
-            material_passes: prepared.material_passes,
-            casts_shadows: batch.casts_shadows,
-            sort_key: SortKey::encode(0, 0, 0, draw.owner.entity.index()),
-            crossfade: false,
-            double_sided: prepared.double_sided,
-            instances: Some(draw.instances()),
-            #[cfg(test)]
-            lod_fade: 0.0,
-        };
-        if shadow_owner {
-            resources.shadows.as_mut().unwrap().casters.capture(&command);
-        }
-        if visible {
-            push_draw_command(draw_lists, command, prepared.list);
+        let sort_key = SortKey::encode(
+            batch.sort_layer.index(),
+            bias_order(batch.sort_order),
+            0,
+            draw.owner.entity.index(),
+        );
+        match prepared {
+            PreparedRendererMaterial::Builtin(prepared) => {
+                let command = DrawCommand {
+                    entity_index: draw.owner.entity.index(),
+                    material_id: batch.material,
+                    gpu_mesh,
+                    vertex_buffer_override: None,
+                    model_matrix: Mat4::IDENTITY,
+                    bounds_center: center,
+                    bounds_radius: radius,
+                    material_bind_groups: prepared.material_bind_groups,
+                    slot: draw.instances().first,
+                    previous_vertex_buffer: None,
+                    moving: batch.moving,
+                    alpha_mode: prepared.alpha_mode,
+                    pipeline_kind: prepared.pipeline_kind,
+                    material_passes: prepared.material_passes,
+                    casts_shadows: batch.casts_shadows,
+                    sort_key,
+                    crossfade: false,
+                    double_sided: prepared.double_sided,
+                    instances: Some(draw.instances()),
+                    #[cfg(test)]
+                    lod_fade: 0.0,
+                };
+                if shadow_owner {
+                    resources.shadows.as_mut().unwrap().casters.capture(&command);
+                }
+                if visible {
+                    push_draw_command(draw_lists, command, prepared.list);
+                }
+            }
+            PreparedRendererMaterial::Authored(mut prepared) => {
+                if !visible {
+                    continue;
+                }
+                prepared.pipelines.transparent = Arc::from([]);
+                push_authored_draws(
+                    draw_lists,
+                    prepared,
+                    AuthoredDrawSource {
+                        entity: draw.owner.entity,
+                        material_id: batch.material,
+                        gpu_mesh,
+                        vertex_buffer_override: None,
+                        model_matrix: Mat4::IDENTITY,
+                        bounds_center: center,
+                        bounds_radius: radius,
+                        slot: draw.instances().first,
+                        sort_layer: batch.sort_layer.index(),
+                        sort_order: bias_order(batch.sort_order),
+                        crossfade: false,
+                        instances: Some(draw.instances()),
+                    },
+                );
+            }
         }
     }
+}
+
+pub(super) fn admit_static_material(
+    material_id: MaterialId,
+    info: Option<crate::MaterialPassInfo>,
+    authored: Option<&crate::AuthoredMaterialGpu>,
+    authored_has_custom: bool,
+    materials: &mut MaterialBindGroupStore,
+) -> bool {
+    let authored_has_transparent = authored.is_some_and(|material| !material.pipelines.transparent.is_empty());
+    let supported_authored =
+        authored.is_some_and(|material| !material.pipelines.opaque.is_empty() || authored_has_custom);
+    let supported_builtin = authored.is_none()
+        && info.is_some_and(|info| {
+            matches!(
+                info.pipeline,
+                MaterialPipelineKind::Unlit
+                    | MaterialPipelineKind::Lit
+                    | MaterialPipelineKind::Pbr
+                    | MaterialPipelineKind::Stylized
+            ) && !matches!(info.alpha_mode, AlphaMode::Blend)
+                && !info.passes.contains(MaterialPassMask::TRANSPARENT)
+                && !info.passes.contains(MaterialPassMask::FORWARD_TRANSMISSIVE)
+        });
+    if authored_has_transparent && materials.report_unsupported_static_material(material_id) {
+        tracing::warn!(
+            material = ?material_id,
+            "static instance batches do not support transparent passes; skipping transparent pass"
+        );
+    }
+    if !supported_authored && !supported_builtin {
+        let known = info.is_some() || authored.is_some();
+        if known && materials.report_unsupported_static_material(material_id) {
+            tracing::warn!(
+                material = ?material_id,
+                "static instance batches require a supported opaque or alpha-cutoff material"
+            );
+        }
+        return false;
+    }
+    true
 }
 
 /// Create the instance table's GPU buffer and bind group with the material

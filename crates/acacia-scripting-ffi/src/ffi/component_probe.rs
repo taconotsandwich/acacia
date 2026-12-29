@@ -6,10 +6,10 @@ pub fn managed_component_category_exists(category: u32) -> bool {
 
 pub fn managed_component_kind_in_category(kind: u32, category: u32) -> bool {
     match category {
-        0 => matches!(kind, 0..=3 | 10..=21 | 27..=43 | 48 | 53..=59 | 61..=82 | 84..=85),
-        1 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 32),
+        0 => matches!(kind, 0..=3 | 10..=21 | 27..=43 | 48 | 53..=59 | 61..=82 | 84..=85 | 97),
+        1 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 32 | 97),
         2 => matches!(kind, 32),
-        3 => matches!(kind, 16 | 17 | 18 | 29 | 30),
+        3 => matches!(kind, 16 | 17 | 18 | 29 | 30 | 97),
         4 => matches!(kind, 59 | 67),
         5 => matches!(kind, 31 | 66),
         _ => false,
@@ -110,7 +110,7 @@ pub fn managed_component_first(
     if !managed_component_category_exists(category) {
         return None;
     }
-    (0..=82).find(|kind| {
+    (0..=97).find(|kind| {
         managed_component_kind_in_category(*kind, category)
             && managed_component_exists(world, entity, *kind) == Some(true)
     })
@@ -125,7 +125,7 @@ pub fn managed_component_count(
         return None;
     }
     Some(
-        (0..=82)
+        (0..=97)
             .filter(|kind| {
                 managed_component_kind_in_category(*kind, category)
                     && managed_component_exists(world, entity, *kind) == Some(true)
@@ -143,7 +143,7 @@ pub fn managed_component_at(
     if !managed_component_category_exists(category) {
         return None;
     }
-    (0..=82)
+    (0..=97)
         .filter(|kind| {
             managed_component_kind_in_category(*kind, category)
                 && managed_component_exists(world, entity, *kind) == Some(true)

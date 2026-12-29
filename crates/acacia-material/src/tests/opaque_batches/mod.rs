@@ -671,6 +671,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
         tag: MaterialPassTag::OPAQUE,
         sort_key: SortKey::default(),
         crossfade: false,
+        instances: None,
     }];
     push_authored_bucket(&authored, &mut pool, &buffers, &mut out);
     assert_eq!(out.len(), 1);

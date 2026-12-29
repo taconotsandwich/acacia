@@ -84,3 +84,56 @@ fn a_mesh_that_does_not_decode_is_handed_back_and_stays_unloaded() {
     assert_eq!(rehydrate_mesh_assets(&mut world, &changed, &artifacts), 0);
     assert_eq!(artifacts.undecodable(), [mesh_id, mesh_id], "a reload hears it again");
 }
+
+#[test]
+fn hydrates_rehydrates_and_removes_instanced_mesh_renderer_assets() {
+    let mesh_id = AssetId::new();
+    let cube = cube_mesh();
+    let plane = plane_mesh();
+    let cache = RefCell::new(HashMap::from([(mesh_id, encode_mesh(&cube).unwrap())]));
+
+    let mut world = World::new();
+    world.register_component::<InstancedMeshRenderer>("InstancedMeshRenderer");
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        acacia_render3d::engine::instanced_mesh_renderer_from_handle(Handle::new(mesh_id)),
+    );
+
+    assert_eq!(
+        hydrate_mesh_assets(&mut world, &Artifacts::new(|id| cache.borrow().get(&id).cloned())),
+        1
+    );
+    assert_eq!(
+        instanced_mesh_renderer_handle(&world.get_component::<InstancedMeshRenderer>(entity).unwrap())
+            .get()
+            .unwrap()
+            .vertex_count(),
+        cube.vertex_count()
+    );
+
+    cache.borrow_mut().insert(mesh_id, encode_mesh(&plane).unwrap());
+    let changed = HashSet::from([mesh_id]);
+    assert_eq!(
+        rehydrate_mesh_assets(
+            &mut world,
+            &changed,
+            &Artifacts::new(|id| cache.borrow().get(&id).cloned())
+        ),
+        1
+    );
+    assert_eq!(
+        instanced_mesh_renderer_handle(&world.get_component::<InstancedMeshRenderer>(entity).unwrap())
+            .get()
+            .unwrap()
+            .vertex_count(),
+        plane.vertex_count()
+    );
+
+    assert_eq!(remove_mesh_assets(&mut world, &changed), 1);
+    assert!(
+        instanced_mesh_renderer_handle(&world.get_component::<InstancedMeshRenderer>(entity).unwrap())
+            .get()
+            .is_none()
+    );
+}

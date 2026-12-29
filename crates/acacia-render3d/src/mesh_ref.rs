@@ -112,12 +112,6 @@ pub enum MeshRefWireError {
     HandleWithAssetId,
 }
 
-/// Split a [`MeshRef`] into what it names.
-#[inline]
-pub const fn mesh_ref_parts(mesh: MeshRef) -> MeshRefParts {
-    mesh.parts()
-}
-
 /// Build the [`MeshRef`] that names `parts`.
 #[inline]
 pub const fn mesh_ref_from_parts(parts: MeshRefParts) -> MeshRef {

@@ -1940,6 +1940,9 @@
     <Compile Include="Rendering3D/Decal.cs" />
     <Compile Include="Rendering3D/DecalChannels.cs" />
     <Compile Include="Enablement/Decal.g.cs" />
+    <Compile Include="Rendering3D/InstancedMeshError.cs" />
+    <Compile Include="Rendering3D/InstancedMeshException.cs" />
+    <Compile Include="Rendering3D/InstancedMeshRenderer.cs" />
     <Compile Include="Rendering3D/LineAlignment.cs" />
     <Compile Include="Rendering3D/LineRenderer.cs" />
     <Compile Include="Rendering3D/TextureMode.cs" />

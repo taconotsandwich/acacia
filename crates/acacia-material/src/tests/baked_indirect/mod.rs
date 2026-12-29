@@ -26,10 +26,14 @@ fn set_static_gi_forwards_indices_to_static_instance_batches() {
         vec![record],
         vec![StaticInstanceBatch {
             mesh,
+            runtime_mesh: None,
             material: acacia_render3d::MaterialId(AssetId::NIL),
             range: InstanceRange { first: 0, count: 1 },
             bounds: Aabb3D::ZERO,
             casts_shadows: false,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     assert_eq!(batches.upload(&mut table, |_| 1), 1);

@@ -103,6 +103,7 @@ pub(super) struct AuthoredDrawSource {
     pub(super) sort_layer: u8,
     pub(super) sort_order: u16,
     pub(super) crossfade: bool,
+    pub(super) instances: Option<acacia_render3d::InstanceRange>,
 }
 
 impl AuthoredDrawSource {
@@ -127,6 +128,7 @@ impl AuthoredDrawSource {
             tag,
             sort_key,
             crossfade: self.crossfade,
+            instances: self.instances,
         }
     }
 }

@@ -528,6 +528,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         "crates/acacia-rendering3d-shader-aot/tests/integration/render3d_bindings/render3d/water.rs",
         &["gpu.render3d-lights"],
     ),
+    ("crates/acacia-rendering3d-shader-aot/tests/integration/render3d_instanced_mesh.rs", &["gpu.render3d-lights"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/render3d_lights.rs", &["gpu.render3d-lights"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/render3d_material_overrides.rs", &["gpu.render3d-lights"]),
     ("crates/acacia-rendering3d-shader-aot/tests/integration/render3d_opaque_batches.rs", &["gpu.render3d-lights"]),

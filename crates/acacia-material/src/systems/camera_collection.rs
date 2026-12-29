@@ -224,6 +224,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                     textures: res.textures,
                     samplers: res.samplers,
                     meshes: res.mesh_gpu_store,
+                    runtime_meshes: res.runtime_meshes,
                     materials: res.material_bind_groups,
                     material_store: res.material_store,
                     profiles: res.profiles,

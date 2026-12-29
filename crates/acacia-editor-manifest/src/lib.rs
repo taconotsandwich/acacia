@@ -246,6 +246,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         "Camera3D"
         | "MeshFilter"
         | "MeshRenderer"
+        | "InstancedMeshRenderer"
         | "SkinnedMeshRenderer"
         | "BillboardRenderer"
         | "Decal"

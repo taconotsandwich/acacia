@@ -539,11 +539,17 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
     let layout_a = GpuBindGroupLayoutId::from_parts(1, 1).unwrap();
     let layout_b = GpuBindGroupLayoutId::from_parts(2, 1).unwrap();
     assert_eq!(
-        plan_gpu_init(None, layout_a, 100),
+        plan_gpu_init(None, layout_a, 100, u32::MAX),
         GpuInitPlan::Create { capacity: 256 }
     );
-    assert_eq!(plan_gpu_init(Some(layout_a), layout_a, 100), GpuInitPlan::Keep);
-    assert_eq!(plan_gpu_init(Some(layout_a), layout_b, 100), GpuInitPlan::Rebind);
+    assert_eq!(
+        plan_gpu_init(Some(layout_a), layout_a, 100, u32::MAX),
+        GpuInitPlan::Keep
+    );
+    assert_eq!(
+        plan_gpu_init(Some(layout_a), layout_b, 100, u32::MAX),
+        GpuInitPlan::Rebind
+    );
 
     let mut table = InstanceTable::new();
     let _ = table.allocate_range(4);
@@ -560,7 +566,7 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
     table.set_gi(6, 13);
 
     assert_eq!(
-        plan_table_upload(256, 10, || table.take_dirty_runs()),
+        plan_table_upload(256, 10, u32::MAX, || table.take_dirty_runs()),
         TableUploadPlan::Writes {
             writes: vec![
                 UploadWrite {
@@ -578,7 +584,7 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
         }
     );
     assert_eq!(
-        plan_table_upload(256, 256, || std::iter::once(0..1).collect()),
+        plan_table_upload(256, 256, u32::MAX, || std::iter::once(0..1).collect()),
         TableUploadPlan::Writes {
             writes: vec![UploadWrite {
                 byte_offset: 0,
@@ -589,7 +595,7 @@ fn gpu_init_and_upload_planning_compute_growth_offsets_and_counts() {
         }
     );
     assert_eq!(
-        plan_table_upload(256, 257, || unreachable!("growth skips dirty runs")),
+        plan_table_upload(256, 257, u32::MAX, || unreachable!("growth skips dirty runs")),
         TableUploadPlan::Grow {
             new_capacity: 512,
             record_count: 257,
@@ -845,4 +851,119 @@ fn override_slot_persists_across_sync_billboard_crossfade_and_activation() {
     frame(&mut world);
     let late_slot = table(&world).slot_of(late).unwrap();
     assert_eq!(instance_override_slot(table(&world).record(late_slot).flags), 7);
+}
+
+#[test]
+fn static_ranges_coalesce_adjacent_frees_across_repeated_resizes() {
+    let mut table = InstanceTable::new();
+    let mut first = table.allocate_range(10);
+    let pin = table.allocate_range(4);
+    let second = table.allocate_range(10);
+    assert_eq!(pin, InstanceRange { first: 10, count: 4 });
+    assert_eq!(second, InstanceRange { first: 14, count: 10 });
+    assert_eq!(table.len(), 24);
+
+    // Alternating 10 / 5 / 10 / 5 with a live range pinned after it must
+    // reuse [0..10) every round instead of leaking fragments and growing.
+    for round in 0..20 {
+        table.free_range(first);
+        first = table.allocate_range(5);
+        assert_eq!(
+            first,
+            InstanceRange { first: 0, count: 5 },
+            "round {round} shrink must reuse [0..5)"
+        );
+        table.free_range(first);
+        first = table.allocate_range(10);
+        assert_eq!(
+            first,
+            InstanceRange { first: 0, count: 10 },
+            "round {round} regrow must coalesce [0..5)+[5..10) back to [0..10)"
+        );
+        assert_eq!(table.len(), 24, "table must stay bounded at round {round}");
+    }
+
+    // Three-way merge when freeing out of order (left, right, then middle).
+    table.free_range(first);
+    let a = table.allocate_range(3);
+    let b = table.allocate_range(4);
+    let c = table.allocate_range(3);
+    table.free_range(a);
+    table.free_range(c);
+    table.free_range(b);
+    assert_eq!(table.allocate_range(10), InstanceRange { first: 0, count: 10 });
+    assert_eq!(table.len(), 24);
+
+    // Growing 1, 2, ..., 16 across repeated rounds with a pinned range stays bounded.
+    let mut dynamic = table.allocate_range(1);
+    for _round in 0..20 {
+        for count in 1..=16u32 {
+            table.free_range(dynamic);
+            dynamic = table.allocate_range(count);
+        }
+    }
+    assert!(
+        table.len() <= 24 + 32,
+        "repeated 1..=16 resizes leaked slots: table len = {}",
+        table.len()
+    );
+}
+
+#[test]
+fn upload_plan_respects_128_mib_binding_limit_past_524288_slots() {
+    use super::{GpuInitPlan, INSTANCE_DATA_SIZE, TableUploadPlan, plan_gpu_init, plan_table_upload};
+    use acacia_gpu::GpuBindGroupLayoutId;
+
+    let limit_bytes: u64 = 128 << 20;
+    let max_slots = InstanceTable::max_slots_for_limits(limit_bytes, 256 << 20);
+    assert_eq!(max_slots, (limit_bytes / INSTANCE_DATA_SIZE) as u32);
+
+    let plan = plan_table_upload(524_288, 600_000, max_slots, || unreachable!("must grow"));
+    match plan {
+        TableUploadPlan::Grow {
+            new_capacity,
+            record_count,
+        } => {
+            assert_eq!(record_count, 600_000);
+            assert_eq!(new_capacity, max_slots);
+            assert!(
+                u64::from(new_capacity) * INSTANCE_DATA_SIZE <= limit_bytes,
+                "planned buffer {} bytes ({} slots) exceeds 128 MiB storage binding limit",
+                u64::from(new_capacity) * INSTANCE_DATA_SIZE,
+                new_capacity
+            );
+        }
+        other => panic!("expected Grow plan, got {other:?}"),
+    }
+
+    // Small device limit clamps both initial creation and growth without exceeding max_slots.
+    let layout = GpuBindGroupLayoutId::from_parts(1, 1).unwrap();
+    assert_eq!(
+        plan_gpu_init(None, layout, 20, 100),
+        GpuInitPlan::Create { capacity: 100 }
+    );
+    assert_eq!(
+        plan_table_upload(64, 90, 100, || unreachable!("must grow")),
+        TableUploadPlan::Grow {
+            new_capacity: 100,
+            record_count: 90,
+        }
+    );
+    // Requests past max_slots are refused cleanly by try_allocate_range without growing records.
+    let mut table = InstanceTable::new();
+    table.set_max_slots(100);
+    let r60 = table.try_allocate_range(60).unwrap();
+    assert_eq!(r60, InstanceRange { first: 0, count: 60 });
+    assert_eq!(table.try_allocate_range(50), None);
+    assert_eq!(table.len(), 60);
+    // Freeing a tail range and growing to 80 extends the tail rather than failing at 60 + 80 > 100.
+    table.free_range(r60);
+    let r80 = table.try_allocate_range(80).unwrap();
+    assert_eq!(r80, InstanceRange { first: 0, count: 80 });
+    assert_eq!(table.len(), 80);
+    assert_eq!(
+        table.try_allocate_range(20),
+        Some(InstanceRange { first: 80, count: 20 })
+    );
+    assert_eq!(table.len(), 100);
 }

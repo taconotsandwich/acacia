@@ -352,6 +352,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         || name.starts_with("acacia_decal")
         || name.starts_with("acacia_mesh_filter")
         || name.starts_with("acacia_mesh_renderer")
+        || name.starts_with("acacia_instanced_mesh_renderer")
         || name.starts_with("acacia_skinned_mesh_renderer")
     {
         return Some("acacia-rendering3d");

@@ -247,6 +247,7 @@ pub fn collect_draw_lists(
                 textures: &mut textures,
                 samplers: &mut samplers,
                 meshes: &mut mesh_gpu_store,
+                runtime_meshes: runtime_meshes.as_deref(),
                 materials: &mut material_bind_groups,
                 material_store: material_store.as_deref(),
                 profiles: profiles.as_deref(),

@@ -4,7 +4,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_ecs::IncludeInactive;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_loader::AssetServer;
-use acacia_render3d::{BillboardRenderer, Decal, MaterialId, MeshRenderer};
+use acacia_render3d::{BillboardRenderer, Decal, InstancedMeshRenderer, MaterialId, MeshRenderer};
 use acacia_shader::Shader;
 
 use crate::material::MaterialStore;
@@ -20,8 +20,10 @@ use acacia_render::material::{MaterialInstance, MaterialShader};
 /// Each material is handled once, however many renderers name it. Each store
 /// is borrowed mutably only where its contents change, so a frame with nothing
 /// new to store leaves both untouched.
+#[expect(clippy::too_many_arguments, reason = "ECS system parameters")]
 pub fn sync_referenced_material_assets(
     meshes: Query<'_, &MeshRenderer, IncludeInactive>,
+    instanced: Query<'_, &InstancedMeshRenderer, IncludeInactive>,
     billboards: Query<'_, &BillboardRenderer, IncludeInactive>,
     decals: Query<'_, &Decal, IncludeInactive>,
     server: Option<Res<'_, AssetServer>>,
@@ -44,6 +46,7 @@ pub fn sync_referenced_material_assets(
     for (material, on_decal) in meshes
         .iter()
         .map(|(_, renderer)| renderer.material())
+        .chain(instanced.iter().map(|(_, renderer)| renderer.material()))
         .chain(billboards.iter().map(|(_, renderer)| renderer.material()))
         .chain(static_materials)
         .map(|material| (material, false))

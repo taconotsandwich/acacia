@@ -9,9 +9,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `SkinnedMeshRenderer`,
-  `BillboardRenderer`, `Decal`, `Skybox`, LOD components, `RuntimeMesh`
-  (`RuntimeMeshRegistry`, `MeshRef`, `MeshData`) and `acacia.render3d.*` descriptors.
+- Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`,
+  `SkinnedMeshRenderer`, `BillboardRenderer`, `Decal`, `Skybox`, LOD
+  components, `RuntimeMesh` (`RuntimeMeshRegistry`, `MeshRef`, `MeshData`)
+  and `acacia.render3d.*` descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
@@ -27,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `plugin` | `RenderPlugin3D`: installs render core, `LightPlugin3D`, components, `RuntimeMeshRegistry`, resources, `ExposureOverride` zone schema, PreRender systems and PostRender `RuntimeMeshRelease` |
+| `plugin` | `RenderPlugin3D`: installs render core, `LightPlugin3D`, components, `RuntimeMeshRegistry`, `InstancedMeshSyncState`, resources, `ExposureOverride` zone schema, PreRender systems and PostRender `RuntimeMeshRelease` |
 | `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, the camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
@@ -36,48 +37,48 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `material_overrides`, `src/engine/material_overrides.rs` | `MaterialOverrides`, `MaterialPropertyKey`, the generated `*_material_keys` and built-in layout rows, `MaterialOverrideError`, the `ScriptCtx` calls (`native-scripts`); the `check_*`/`apply_*` writes, `MaterialBindingLayouts`, `MaterialOverrideIndex`, `bind_material_overrides` |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
 | `lod` | `LodIndex`, `LodCrossfade`, `LodConfig`, `lod_bridge_system`, `lod_select_system`, `lod_screen_size` |
-| `instance_table`, `instance_buffer`, `object_uniforms`, `static_instances` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer` (GPU-driven staging); `ObjectUniformTable` (group-2 binding 0 uniform override table); `StaticInstanceBatches` |
+| `instance_table`, `instance_buffer`, `object_uniforms`, `static_instances`, `instanced_mesh` | `InstanceTable` (`sync_instance_table`, `upload_instance_table`); `InstanceData` and `InstanceBuffer`; `ObjectUniformTable`; `StaticInstanceBatches`; `InstancedMeshRenderer` (`InstanceSpace`, `InstancedMeshError`, `sync_instanced_mesh_renderers_system`) |
 | `mesh_ref`, `runtime_mesh` | `MeshRef`, `MeshKind`, `MeshData` (`generate_normals`), `RuntimeMesh`, `RuntimeMeshError`, `RuntimeMeshRegistry`, `RuntimeMeshHandle`, `ScriptCtx` calls (`native-scripts`) |
 | `gpu_mesh`, `mesh_pool` | `GpuMesh`, `MeshGpuStore` (asset + revisioned runtime meshes), `MeshVertexOverrideStore`; `MeshPool` persistent vertex/index pool |
 | `gpu_cull`, `indirect` | `AcaciaGpuCullFeature` (`MultiBatchCull`, `TwoPhaseCull`); `AcaciaIndirectDrawFeature` (sized by its `max_draws` and `compact_draws` settings), `CulledDraws`, `dispatch_indirect_draws` |
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs` (each entity's input buffer: a start word per drawn vertex and one past the last, a joint and a weight word per skin influence, then morph weights and skin matrices; a skinned vertex without weight leaves the renderer undeformed), `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
-| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `MeshRef` wire, morph, exposure and cloud helpers |
+| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `InstancedMeshRenderer`, `MeshRef` wire, morph, exposure and cloud helpers |
 
 ## Key types
 
-- `Camera3D`: projection, viewport, target, priority, lens (field of view,
-  clip planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
-- `MeshFilter` and `MeshRenderer`: `MeshRef` (asset or runtime) with derived LODs;
-  material, sort layer/order, shadows, `GlobalIllumination`. `RuntimeMesh` and
-  `RuntimeMeshRegistry`: script-owned in-memory geometry in generational slots
-  (never in `AssetServer`), queued on `Drop` for `PostRender` release.
+- `Camera3D`: projection, viewport, target, priority, lens (FOV, clip
+  planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
+- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset
+  or runtime), LODs on `MeshFilter`; material, sort, shadows, GI;
+  `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms
+  into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned
+  in-memory geometry (never `AssetServer`), freed on `PostRender`.
 - `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
-  static batch). `MeshGpuStore`: GPU meshes uploaded on first use; `MeshPool`:
-  persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
+  static batch). `MeshGpuStore`: uploaded GPU meshes; `MeshPool`: persistent
+  vertex/index buffers fed on the GPU via `SpanAllocator`.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
-- `SkinnedMeshGpuStore`: persistent GPU output of skinned renderers (`prepare`,
-  levels `maps_level` accepts), static morphs (`prepare_static_morph`) and position
-  streams (`prepare_position_stream`), sharing deltas, adjacency, bind poses.
+- `SkinnedMeshGpuStore`: persistent GPU output of skinned renderers
+  (`prepare`, `maps_level`), static morphs and position streams.
 
 ## Flow
 
-1. PreRender: `SyncMeshAssets` resolves node-loaded mesh ids. After it,
-   `UpdateCameraAspect`, `PropagateTransforms` and `PrepareZones`, `FrustumCull`
-   fills `VisibilityBitset3D` (main camera).
-2. `LodBridge` fills `lod_meshes` from the loaded base mesh, `LodSelect` writes
-   `LodIndex` and `LodCrossfade`, then `SyncInstanceTable` rebuilds records on
-   component writes, mesh loads/asset events, runtime-mesh changes or vertex overrides.
-3. `UploadStaticInstances` writes static batches into `InstanceTable` and queues
-   uploads beside `EvictMeshGpu`; `BindMaterialOverrides` runs after `SyncMaterialAssets`,
-   before draw lists. With `navigation-3d`, `GenerateRender3DNavigation` runs after
-   `SyncMeshAssets` and before `CHECK_EMPTY_NAV_SURFACES_3D_SET` (skipping agents/obstacles,
-   `Tilemap3D`, other writers). PostRender: `RuntimeMeshRelease` drains dropped handles.
-4. Render: `AcaciaSkinnedMeshDeformFeature` takes queued dispatches.
-   `skinned_mesh_deform` morphs and skins; `mesh_surface_frame` then
-   rebuilds normals and tangents, writing `SKINNED_DEFORMATION_READY`.
+1. PreRender: `SyncMeshAssets` resolves mesh ids. After `UpdateCameraAspect`,
+   `PropagateTransforms` and `PrepareZones`, `FrustumCull` fills
+   `VisibilityBitset3D`. `LodBridge` fills `lod_meshes`, `LodSelect` writes
+   `LodIndex`/`LodCrossfade`, `SyncInstanceTable` rebuilds dirty records.
+2. `SyncInstancedMeshes` mirrors changed `InstancedMeshRenderer`s into
+   `StaticInstanceBatches` (keeping reserved ranges across `visible_count`
+   changes, settling `previous_model_matrix` after one frame).
+   `UploadStaticInstances` writes static batches into `InstanceTable` beside
+   `EvictMeshGpu`; `BindMaterialOverrides` runs between `SyncMaterialAssets`
+   and draw lists. With `navigation-3d`, `GenerateRender3DNavigation` runs
+   between `SyncMeshAssets` and `CHECK_EMPTY_NAV_SURFACES_3D_SET`.
+   PostRender: `RuntimeMeshRelease` drains dropped handles.
+3. Render: `AcaciaSkinnedMeshDeformFeature` runs `skinned_mesh_deform` and
+   `mesh_surface_frame`, writing `SKINNED_DEFORMATION_READY`.
 
 ## Invariants and decisions
 
@@ -98,10 +99,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    single-phase against prior-frame Hi-Z unless `TwoPhaseCull` is set;
    `CullParams` matches `shaders/cull/gpu_cull.wgsl`. Indirect draws use
    multi-draw when supported and fall back to per-batch
-   `draw_indexed_indirect`. Static batches allocate `InstanceTable` ranges,
-   billboards store world center, quad extents and `INSTANCE_FLAG_BILLBOARD`
-   for per-view vertex orientation, and every 3D material pipeline binds
-   `ObjectUniformTable` at group 2, binding 0 and the table at binding 1.
+   `draw_indexed_indirect`. Static batches allocate coalesced `InstanceTable` ranges capped at
+   the device storage binding limit (skipping an overflowing batch with one error while others
+   draw), billboards store center, extents and `INSTANCE_FLAG_BILLBOARD`, and 3D material
+   pipelines bind `ObjectUniformTable` at group 2 binding 0 and the table at binding 1.
 4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
    (`depend_on_skinned_deformation`). Deformation outputs persist across
    frames and dispatch only on input changes; a skinned LOD switch has no
@@ -123,11 +124,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Dependencies
 
-- `acacia-render`, `acacia-node`, `acacia-zone` (`dimension-3d`), `acacia-light3d`, `acacia-mesh`,
+- `acacia-render`, `acacia-node`, `acacia-zone`, `acacia-light3d`, `acacia-mesh`,
   `acacia-gpu`, `acacia-rhi`, `acacia-shader`, `acacia-loader`, `acacia-ecs`, `acacia-app`, `acacia-core`,
-  `acacia-binary`, `acacia-api-desc`, `acacia-derive`, `acacia-script-host` (`native-scripts`),
-  `acacia-navigation`/`acacia-navigation3d` (`navigation-3d`), `glam`, `bytemuck`, `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify`.
-- Dependents: `acacia-material`, `acacia-post` (`post3d`), `acacia-runtime`, `acacia`,
+  `acacia-binary`, `acacia-api-desc`, `acacia-derive`, `acacia-script-host`, `acacia-navigation`/`3d`, `glam`, `bytemuck`, `serde`, `thiserror`, `tracing`; `acacia-wgsl-minify`.
+- Dependents: `acacia-material`, `acacia-post`, `acacia-runtime`, `acacia`,
   `acacia-world-hydrate`, `acacia-lightbake`, `acacia-rendering3d-{ffi,editor}`,
   `acacia-rendering-editor`, `acacia-editor-manifest`, animation/cloth/particle/line/terrain/tilemap/environment/tween crates, `acacia-build`, 3D `-shader-aot` crates.
 
@@ -147,4 +147,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Entry points
 
 - `RenderPlugin3D` (`acacia-runtime`, `acacia-editor-manifest`, registering `cull_3d_entities` on `CameraRenderers`); `VARIANT_SETS` (`-shader-aot`).
-- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, decal and exposure types.
+- `script`: opt-in script surface re-exporting 3D camera, `ProjectionType`, `MaterialId`, `MaterialOverrides` and its keys, `RuntimeMesh`, `MeshData`, `MeshRef`, `MeshKind`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`, `InstanceSpace`, `InstancedMeshError`, decal and exposure types.

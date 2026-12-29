@@ -1,6 +1,7 @@
 pub mod camera;
 pub mod commands;
 mod component_probe;
+pub mod instanced_mesh;
 pub mod light;
 pub mod line_renderer;
 mod loaded_assets;
@@ -30,6 +31,14 @@ use camera::{
     acacia_camera3d_get_main, acacia_camera3d_get_overlay, acacia_camera3d_get_overlay_count,
     acacia_camera3d_remove_overlay, acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world,
     acacia_camera3d_set, acacia_camera3d_set_culling_mask, acacia_camera3d_world_to_screen,
+};
+use instanced_mesh::{
+    acacia_instanced_mesh_renderer_clear, acacia_instanced_mesh_renderer_get,
+    acacia_instanced_mesh_renderer_get_instance_count, acacia_instanced_mesh_renderer_get_transform,
+    acacia_instanced_mesh_renderer_get_visible_count, acacia_instanced_mesh_renderer_last_error,
+    acacia_instanced_mesh_renderer_set, acacia_instanced_mesh_renderer_set_transform,
+    acacia_instanced_mesh_renderer_set_transforms, acacia_instanced_mesh_renderer_set_transforms_range,
+    acacia_instanced_mesh_renderer_set_visible_count,
 };
 use light::{
     acacia_directional_light3d_get, acacia_directional_light3d_set, acacia_disc_light_get,
@@ -160,6 +169,17 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_mesh_filter_set,
         acacia_mesh_renderer_get,
         acacia_mesh_renderer_set,
+        acacia_instanced_mesh_renderer_get,
+        acacia_instanced_mesh_renderer_set,
+        acacia_instanced_mesh_renderer_set_transforms,
+        acacia_instanced_mesh_renderer_set_transforms_range,
+        acacia_instanced_mesh_renderer_set_transform,
+        acacia_instanced_mesh_renderer_get_transform,
+        acacia_instanced_mesh_renderer_get_instance_count,
+        acacia_instanced_mesh_renderer_get_visible_count,
+        acacia_instanced_mesh_renderer_set_visible_count,
+        acacia_instanced_mesh_renderer_clear,
+        acacia_instanced_mesh_renderer_last_error,
         acacia_skinned_mesh_renderer_set_skin_matrices,
         acacia_skinned_mesh_renderer_get_skin_matrix_count,
         acacia_skinned_mesh_renderer_set_skin_influences,

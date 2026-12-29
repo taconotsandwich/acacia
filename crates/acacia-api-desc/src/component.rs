@@ -375,6 +375,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Camera3D", "acacia.render3d.Camera3D"),
     ("MeshFilter", "acacia.render3d.MeshFilter"),
     ("MeshRenderer", "acacia.render3d.MeshRenderer"),
+    ("InstancedMeshRenderer", "acacia.render3d.InstancedMeshRenderer"),
     ("SkinnedMeshRenderer", "acacia.render3d.SkinnedMeshRenderer"),
     ("BillboardRenderer", "acacia.render3d.BillboardRenderer"),
     ("TextRenderer", "acacia.render.TextRenderer"),

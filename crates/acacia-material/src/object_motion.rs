@@ -237,7 +237,7 @@ fn writes_motion(world: &World) -> bool {
         .is_some_and(|output| output.motion_vectors)
 }
 
-/// The opaque draws of one object each whose model matrix or deformation changed.
+/// The opaque draws whose model matrix or deformation changed.
 fn moving_draws(draw_lists: &DrawLists) -> impl Iterator<Item = &DrawCommand> {
     [
         &draw_lists.gbuffer,
@@ -248,7 +248,7 @@ fn moving_draws(draw_lists: &DrawLists) -> impl Iterator<Item = &DrawCommand> {
     ]
     .into_iter()
     .flatten()
-    .filter(|cmd| cmd.moving && cmd.instances.is_none())
+    .filter(|cmd| cmd.moving)
 }
 
 /// What an object motion pipeline is built for.

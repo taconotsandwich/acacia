@@ -21,6 +21,7 @@ pub(super) fn exists(
         69 => component_exists!(69, world, entity, acacia_light3d::DiscLight),
         70 => component_exists!(70, world, entity, acacia_light3d::ReflectionProbe),
         81 => component_exists!(81, world, entity, acacia_light3d::ProbeVolume),
+        97 => component_exists!(97, world, entity, acacia_render3d::InstancedMeshRenderer),
         _ => None,
     }
 }

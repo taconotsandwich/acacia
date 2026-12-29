@@ -190,6 +190,7 @@ typedef struct acacia_ffi_medium_sample acacia_ffi_medium_sample;
 typedef struct acacia_mesh_ref acacia_mesh_ref;
 typedef struct acacia_runtime_mesh_info acacia_runtime_mesh_info;
 typedef struct acacia_mesh_filter acacia_mesh_filter;
+typedef struct acacia_instanced_mesh_renderer acacia_instanced_mesh_renderer;
 typedef struct acacia_mesh_renderer acacia_mesh_renderer;
 typedef struct acacia_skin_influence acacia_skin_influence;
 typedef struct acacia_decal acacia_decal;
@@ -481,6 +482,10 @@ typedef enum acacia_texture_mode {
 typedef uint8_t acacia_global_illumination;
 #define ACACIA_GLOBAL_ILLUMINATION_PROBE_VOLUMES 0
 #define ACACIA_GLOBAL_ILLUMINATION_LIGHTMAP 1
+
+typedef uint8_t acacia_instance_space;
+#define ACACIA_INSTANCE_SPACE_LOCAL 0
+#define ACACIA_INSTANCE_SPACE_WORLD 1
 
 typedef uint8_t acacia_probe_volume_mode;
 #define ACACIA_PROBE_VOLUME_MODE_BAKED 0
@@ -1929,6 +1934,15 @@ struct acacia_mesh_ref {
 
 struct acacia_mesh_filter {
     acacia_mesh_ref mesh;
+};
+
+struct acacia_instanced_mesh_renderer {
+    acacia_mesh_ref mesh;
+    acacia_asset_ref_t material;
+    int16_t sort_order;
+    uint8_t sort_layer;
+    uint8_t casts_shadows;
+    acacia_instance_space space;
 };
 
 struct acacia_ffi_raw_incoming {
@@ -4793,6 +4807,17 @@ acacia_status_code acacia_decal_get(acacia_entity entity, acacia_decal* out);
 acacia_status_code acacia_decal_set(acacia_entity entity, const acacia_decal* data);
 acacia_status_code acacia_billboard_renderer_get(acacia_entity entity, acacia_billboard_renderer* out);
 acacia_status_code acacia_billboard_renderer_set(acacia_entity entity, const acacia_billboard_renderer* data);
+acacia_status_code acacia_instanced_mesh_renderer_get(acacia_entity entity, acacia_instanced_mesh_renderer* out);
+acacia_status_code acacia_instanced_mesh_renderer_set(acacia_entity entity, const acacia_instanced_mesh_renderer* data);
+acacia_status_code acacia_instanced_mesh_renderer_set_transforms(acacia_entity entity, const float* matrices, uint32_t count);
+acacia_status_code acacia_instanced_mesh_renderer_set_transforms_range(acacia_entity entity, uint32_t start, const float* matrices, uint32_t count);
+acacia_status_code acacia_instanced_mesh_renderer_set_transform(acacia_entity entity, uint32_t index, const float* matrix);
+acacia_status_code acacia_instanced_mesh_renderer_get_transform(acacia_entity entity, uint32_t index, float* out_matrix);
+acacia_status_code acacia_instanced_mesh_renderer_get_instance_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_instanced_mesh_renderer_get_visible_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_instanced_mesh_renderer_set_visible_count(acacia_entity entity, uint32_t count);
+acacia_status_code acacia_instanced_mesh_renderer_clear(acacia_entity entity);
+uint8_t acacia_instanced_mesh_renderer_last_error(void);
 int32_t acacia_entity_get_name(acacia_entity entity, uint8_t* out_buf, int32_t buf_len);
 acacia_status_code acacia_entity_set_name(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len);
 uint64_t acacia_nav2d_builder_create(void);

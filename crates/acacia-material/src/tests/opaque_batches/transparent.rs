@@ -546,6 +546,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
+        instances: None,
     });
     lists.authored_transparent.push(AuthoredDrawCommand {
         entity: Entity::new(1, 0),
@@ -561,6 +562,7 @@ fn build_plan_filters_skips_packs_gi_overrides_and_routes_pipeline_specs() {
         tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
+        instances: None,
     });
     lists.transparent.push(DrawCommand {
         material_passes: MaterialPassMask::FORWARD,
@@ -749,6 +751,7 @@ fn build_plan_and_draw_steps_cover_multi_mesh_interleaved_and_grouped_layer_orde
         tag: acacia_render::material::MaterialPassTag::TRANSPARENT,
         sort_key: SortKey::encode(0, 0, 0, 2),
         crossfade: false,
+        instances: None,
     });
     let inter_plan = build_transparent_plan_unpooled(&interleaved, None, false, 256).unwrap();
     assert_eq!(inter_plan.mode, TransparentDispatchMode::Interleaved);

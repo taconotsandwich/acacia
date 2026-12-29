@@ -4,7 +4,9 @@ use acacia_core::{Entity, MaterialPipelineKind};
 use acacia_ecs::{IncludeInactive, IntoSystem, Resource, System, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::feature::RenderingPath;
-use acacia_render3d::{BillboardRenderer, MaterialId, MeshFilter, MeshRenderer, StaticInstanceBatches};
+use acacia_render3d::{
+    BillboardRenderer, InstancedMeshRenderer, MaterialId, MeshFilter, MeshRenderer, StaticInstanceBatches,
+};
 use std::time::Duration;
 #[cfg(not(target_arch = "wasm32"))]
 use std::time::Instant;
@@ -61,6 +63,12 @@ pub(crate) fn usages(world: &World, store: &MaterialStore) -> Vec<Usage> {
         },
     );
     world.query_each::<&BillboardRenderer, IncludeInactive, ()>(|(_, renderer)| {
+        uses.push(Usage {
+            material: renderer.material(),
+            crossfade: false,
+        });
+    });
+    world.query_each::<&InstancedMeshRenderer, IncludeInactive, ()>(|(_, renderer)| {
         uses.push(Usage {
             material: renderer.material(),
             crossfade: false,

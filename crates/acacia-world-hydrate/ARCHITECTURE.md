@@ -7,10 +7,11 @@ Package: `acacia-rendering3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Fills the meshes of a world's `MeshFilter`s and the materials its
-  `MeshRenderer`s, `BillboardRenderer`s and `Decal`s name from import-store
-  artifacts the caller resolves, so a fresh project's imported assets draw
-  before anything is packaged.
+- Fills the meshes of a world's `MeshFilter`s and `InstancedMeshRenderer`s
+  and the materials its `MeshRenderer`s, `InstancedMeshRenderer`s,
+  `BillboardRenderer`s and `Decal`s name from import-store artifacts the
+  caller resolves, so a fresh project's imported assets draw before
+  anything is packaged.
 - Reloads and unloads meshes and their LOD subassets when imports change
   or disappear, and removes the materials it inserted.
 - Reads no files and knows no import store: every byte comes through a
@@ -30,16 +31,18 @@ None.
 
 ## Flow
 
-1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter` mesh with
-   `MeshLoader`, sets the handle loaded and rebuilds `lod_meshes` from the
-   LOD subassets, falling back to LOD geometry embedded in the base.
-2. `hydrate_material_assets` reads each `MeshRenderer`, `BillboardRenderer`
-   and `Decal` material missing from the `MaterialStore`, matches
-   `PbrMaterial`, `StylizedMaterial`, `UnlitMaterial` and untyped scaffolds
-   explicitly into `MaterialStore`, leaves `MaterialInstance` for the
-   authored `AssetServer` path, reports any unknown or non-string `type`
-   through `ArtifactReader::undecodable`, and loads texture dependencies
-   through the texture reader.
+1. `hydrate_mesh_assets` decodes each unloaded `MeshFilter` and
+   `InstancedMeshRenderer` mesh with `MeshLoader`, sets the handle loaded
+   and rebuilds `lod_meshes` on `MeshFilter` from the LOD subassets,
+   falling back to LOD geometry embedded in the base.
+2. `hydrate_material_assets` reads each `MeshRenderer`,
+   `InstancedMeshRenderer`, `BillboardRenderer` and `Decal` material
+   missing from the `MaterialStore`, matches `PbrMaterial`,
+   `StylizedMaterial`, `UnlitMaterial` and untyped scaffolds explicitly
+   into `MaterialStore`, leaves `MaterialInstance` for the authored
+   `AssetServer` path, reports any unknown or non-string `type` through
+   `ArtifactReader::undecodable`, and loads texture dependencies through
+   the texture reader.
 
 ## Invariants and decisions
 
@@ -61,10 +64,10 @@ None.
 
 ## Dependencies
 
-- `acacia-render3d` (`MeshFilter`, `MeshRenderer`, `BillboardRenderer`,
-  `Decal`), `acacia-render` (`MaterialInstance`), `acacia-mesh`,
-  `acacia-material`, `acacia-image`, `acacia-loader` (with `lz4` and
-  `zstd`), `acacia-binary`, `acacia-ecs`, `acacia-core`.
+- `acacia-render3d` (`MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`,
+  `BillboardRenderer`, `Decal`), `acacia-render` (`MaterialInstance`),
+  `acacia-mesh`, `acacia-material`, `acacia-image`, `acacia-loader` (with
+  `lz4` and `zstd`), `acacia-binary`, `acacia-ecs`, `acacia-core`.
 - Dependents: `acacia-rendering3d-editor` and `acacia-lightbake`
   (`scene`).
 

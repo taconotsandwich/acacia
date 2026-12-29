@@ -736,6 +736,7 @@
     <Compile Include="CameraEffectOverrideTests.cs" />
     <Compile Include="DiffusionProfileApiTests.cs" />
     <Compile Include="EnvironmentEffectsTests.cs" />
+    <Compile Include="InstancedMeshRendererTests.cs" />
     <Compile Include="Light3DExceptionTests.cs" />
     <Compile Include="LightmapDataTests.cs" />
     <Compile Include="LightmapUVImportSettingsTests.cs" />

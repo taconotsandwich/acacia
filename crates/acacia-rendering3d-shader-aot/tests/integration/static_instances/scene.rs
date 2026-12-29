@@ -107,10 +107,14 @@ impl Scene {
             instances.to_vec(),
             vec![StaticInstanceBatch {
                 mesh: self.mesh.clone(),
+                runtime_mesh: None,
                 material: self.material,
                 range: InstanceRange { first: 1, count: 3 },
                 bounds: Aabb3D::new(Vec3::new(offset - 2.5, -0.5, -0.5), Vec3::new(offset + 2.5, 0.5, 0.5)),
                 casts_shadows: true,
+                sort_layer: Default::default(),
+                sort_order: Default::default(),
+                moving: false,
             }],
         );
     }

@@ -463,10 +463,14 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         static_instances,
         vec![StaticInstanceBatch {
             mesh: cube.clone(),
+            runtime_mesh: None,
             material: unlit_mat,
             range: InstanceRange { first: 0, count: 2 },
             bounds: Aabb3D::new(Vec3::new(-1.0, 2.0, -1.0), Vec3::new(3.0, 4.0, 1.0)),
             casts_shadows: false,
+            sort_layer: Default::default(),
+            sort_order: Default::default(),
+            moving: false,
         }],
     );
     app.world.insert_resource(static_batches);
