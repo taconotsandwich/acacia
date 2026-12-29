@@ -1,5 +1,6 @@
 use std::{cell::Cell, rc::Rc};
 
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::Value;
 
@@ -25,7 +26,12 @@ pub struct EditorPluginSession {
 impl EditorPluginSession {
     pub fn new(host: impl Fn(&str, Value) -> Result<Value, String> + 'static) -> Self {
         Self::with_transport(move |request| match request {
-            crate::native::HostRequest::Editor { api, arguments } => host(&api, arguments),
+            crate::native::HostRequest::Editor { api, arguments } => {
+                host(&api, arguments).map_err(|message| EditorHostError {
+                    kind: EditorHostErrorKind::HostFailure,
+                    message,
+                })
+            }
             crate::native::HostRequest::ClaimToken => {
                 static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1 << 63);
                 Ok(serde_json::json!(
@@ -34,22 +40,30 @@ impl EditorPluginSession {
                         std::sync::atomic::Ordering::Relaxed,
                         |id| id.checked_add(1)
                     )
-                    .map_err(|_| "Window token space exhausted")?
+                    .map_err(|_| EditorHostError {
+                        kind: EditorHostErrorKind::State,
+                        message: "Window token space exhausted".into(),
+                    })?
                 ))
             }
-            _ => Err("No presentation transport is bound".into()),
+            _ => Err(EditorHostError {
+                kind: EditorHostErrorKind::State,
+                message: "No presentation transport is bound".into(),
+            }),
         })
     }
 
     /// A session of every plugin in this binary over `host`.
-    pub(crate) fn with_transport(host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static) -> Self {
+    pub(crate) fn with_transport(
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, EditorHostError> + 'static,
+    ) -> Self {
         Self::scoped(PluginScope::default(), None, host)
     }
 
     fn scoped(
         plugins: PluginScope,
         project: Option<&std::path::Path>,
-        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, EditorHostError> + 'static,
     ) -> Self {
         let context = EditorContext::scoped(Rc::new(host), plugins, project);
         let windows = Rc::new(crate::window::Windows::new(context.clone()));
@@ -77,7 +91,7 @@ impl EditorPluginSession {
     pub(crate) fn stage(
         plugins: PluginScope,
         project: Option<&std::path::Path>,
-        host: impl Fn(crate::native::HostRequest) -> Result<Value, String> + 'static,
+        host: impl Fn(crate::native::HostRequest) -> Result<Value, EditorHostError> + 'static,
         state: &Value,
     ) -> Result<Rc<Self>, EditorSessionError> {
         let windows = crate::native::SavedWindow::decode_state(state)?;

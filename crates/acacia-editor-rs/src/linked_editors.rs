@@ -1,5 +1,6 @@
 use std::collections::BTreeSet;
 
+use acacia_editor_protocol::EditorHostError;
 use serde_json::Value;
 
 use crate::{LinkedEditorError, PackageAssetError, native::HostRequest};
@@ -24,7 +25,7 @@ pub trait LinkedEditors {
         plugins: &BTreeSet<String>,
         project: Option<&std::path::Path>,
         state: &Value,
-        host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
+        host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
     ) -> Result<Value, LinkedEditorError>;
 
     fn is_running(&self) -> bool;

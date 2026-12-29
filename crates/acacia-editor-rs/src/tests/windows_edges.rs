@@ -327,7 +327,10 @@ fn presentation_is_absent_before_the_canvas_mounts_present_after_and_an_error_on
             operation: PresentationOperation::TakeEvents,
             ..
         } => Ok(json!([])),
-        _ => Err("unexpected host request".into()),
+        _ => Err(acacia_editor_protocol::EditorHostError {
+            kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+            message: "unexpected host request".into(),
+        }),
     });
     session.call("windowOpen", &json!("presence")).unwrap();
     session

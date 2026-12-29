@@ -1,5 +1,6 @@
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
+use acacia_editor_protocol::EditorHostError;
 use serde_json::{Value, json};
 
 use crate::{
@@ -36,7 +37,7 @@ impl LinkedEditors for LinkedEditorSession {
         plugins: &BTreeSet<String>,
         project: Option<&std::path::Path>,
         state: &Value,
-        host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
+        host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
     ) -> Result<Value, LinkedEditorError> {
         if self.session.borrow().is_some() {
             return Err(LinkedEditorError::AlreadyInitialized);

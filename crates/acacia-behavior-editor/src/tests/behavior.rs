@@ -54,7 +54,12 @@ impl Editor {
                 &BTreeSet::from([PLUGIN.to_owned()]),
                 Some(project.path()),
                 &Value::Null,
-                Box::new(|_| Err("no host in this test".into())),
+                Box::new(|_| {
+                    Err(acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                        message: "no host in this test".into(),
+                    })
+                }),
             )
             .expect("the session starts");
         assert_eq!(failures, json!([]));

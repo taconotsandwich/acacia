@@ -43,8 +43,10 @@ impl BuildProcessor for First {
         if read("control") == "recursive" {
             assert!(matches!(
                 BuildPipeline::build(&BuildProfileId("linux-dev".into()), None),
-                Err(BuildPipelineError::EditorContext(EditorContextError::HostRejected(message)))
-                    if message.contains("already running")
+                Err(BuildPipelineError::EditorContext(EditorContextError::HostRejected {
+                    message,
+                    ..
+                })) if message.contains("already running")
             ));
         }
         Ok(())

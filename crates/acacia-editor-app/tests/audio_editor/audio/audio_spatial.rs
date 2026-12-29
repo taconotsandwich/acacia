@@ -108,7 +108,7 @@ impl LinkedEditors for AimedEditors {
         plugins: &std::collections::BTreeSet<String>,
         project: Option<&std::path::Path>,
         state: &Value,
-        host: Box<dyn Fn(HostRequest) -> Result<Value, String>>,
+        host: Box<dyn Fn(HostRequest) -> Result<Value, acacia_editor_protocol::EditorHostError>>,
     ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         self.linked.initialize(plugins, project, state, host)
     }

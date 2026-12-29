@@ -3,7 +3,7 @@ use std::{
     rc::Rc,
 };
 
-use acacia_editor_protocol::events::EditorEventKind;
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, events::EditorEventKind};
 use serde_json::Value;
 
 /// Why subscribing to editor events failed.
@@ -24,8 +24,8 @@ pub enum EditorContextError {
     OutsideCallback,
     #[error("{0}")]
     Events(#[from] EditorEventError),
-    #[error("{0}")]
-    HostRejected(String),
+    #[error("{message}")]
+    HostRejected { kind: EditorHostErrorKind, message: String },
     #[error("Invalid snap settings: {0}")]
     DecodeSnapSettings(#[source] Box<dyn std::error::Error + Send + Sync>),
     #[error("Missing command id")]
@@ -163,12 +163,10 @@ impl EditorEvents {
     }
 }
 
-pub(crate) type Host = Rc<dyn Fn(crate::native::HostRequest) -> Result<Value, String>>;
-
 #[derive(Clone)]
 pub struct EditorContext {
     pub events: EditorEvents,
-    host: Host,
+    host: Rc<dyn Fn(crate::native::HostRequest) -> Result<Value, EditorHostError>>,
     #[cfg(feature = "plugin")]
     windows: Rc<RefCell<std::rc::Weak<crate::window::Windows>>>,
     #[cfg(feature = "plugin")]
@@ -238,7 +236,10 @@ impl EditorContext {
 
     pub(crate) fn transport(&self, request: crate::native::HostRequest) -> Result<Value, EditorContextError> {
         self.check_active()?;
-        (self.host)(request).map_err(EditorContextError::HostRejected)
+        (self.host)(request).map_err(|error| EditorContextError::HostRejected {
+            kind: error.kind,
+            message: error.message,
+        })
     }
 
     pub(crate) fn check_active(&self) -> Result<(), EditorContextError> {
@@ -252,7 +253,11 @@ impl EditorContext {
     }
 
     #[cfg(feature = "plugin")]
-    pub(crate) fn scoped(host: Host, plugins: crate::plugins::PluginScope, project: Option<&std::path::Path>) -> Self {
+    pub(crate) fn scoped(
+        host: Rc<dyn Fn(crate::native::HostRequest) -> Result<Value, EditorHostError>>,
+        plugins: crate::plugins::PluginScope,
+        project: Option<&std::path::Path>,
+    ) -> Self {
         Self {
             events: EditorEvents::new(),
             host,

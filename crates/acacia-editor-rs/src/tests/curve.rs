@@ -534,7 +534,10 @@ mod binding {
                 Ok(json!(events))
             }
             HostRequest::Presentation { operation, .. } => Ok(answer(Host::Takes, &operation)),
-            _ => Err("unexpected host call".into()),
+            _ => Err(acacia_editor_protocol::EditorHostError {
+                kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                message: "unexpected host call".into(),
+            }),
         });
         session.call("windowOpen", &json!("test.curve.bound")).unwrap();
         session.call("windowPresent", &json!({"test.curve.bound": 1})).unwrap();
@@ -596,7 +599,10 @@ mod binding {
                 }
                 other => answer(Host::Takes, &other),
             }),
-            _ => Err("unexpected host call".into()),
+            _ => Err(acacia_editor_protocol::EditorHostError {
+                kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                message: "unexpected host call".into(),
+            }),
         });
 
         session.call("windowOpen", &json!("test.curve.remount")).unwrap();
@@ -656,7 +662,10 @@ mod binding {
                 exec_ref.set(exec_ref.get() + 1);
                 Ok(answer(Host::Takes, &operation))
             }
-            _ => Err("unexpected host call".into()),
+            _ => Err(acacia_editor_protocol::EditorHostError {
+                kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                message: "unexpected host call".into(),
+            }),
         });
         session.call("windowOpen", &json!("test.curve.bound")).unwrap();
         session.call("windowPresent", &json!({"test.curve.bound": 1})).unwrap();

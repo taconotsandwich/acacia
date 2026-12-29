@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     editor_services::EditorServiceInputs, session_thread::SessionThread, test_support::world_view::TestWorldView,
 };
-use acacia_editor_protocol::{EditorHostRequest, routes::api};
+use acacia_editor_protocol::{EditorHostError, EditorHostRequest, routes::api};
 
 fn invoke(api: &str) -> EditorHostResponse {
     let request = acacia_editor_protocol::encode_request(&EditorHostRequest::new(api)).unwrap();
@@ -110,7 +110,13 @@ fn a_detached_host_says_why_it_refuses_a_call() {
     let refused = Some((EditorHostErrorKind::MissingRoute, DETACHED.to_owned()));
     assert_eq!(refusal(detached), refused);
     assert_eq!(refusal(cut_off), refused);
-    assert_eq!(linked, Err(DETACHED.to_owned()));
+    assert_eq!(
+        linked,
+        Err(EditorHostError {
+            kind: EditorHostErrorKind::MissingRoute,
+            message: DETACHED.to_owned(),
+        })
+    );
     assert_eq!(
         refusal(invoke(state)),
         Some((
@@ -118,6 +124,35 @@ fn a_detached_host_says_why_it_refuses_a_call() {
             "The editor host is not available on this thread.".to_owned()
         ))
     );
+}
+
+#[test]
+fn linked_dispatch_preserves_host_error_kinds() {
+    crate::initialize_editor_registry();
+    let thread = spawn_session();
+    let (missing, invalid_args, state_error) = thread
+        .handle()
+        .with_services(|_| {
+            let missing = linked_dispatch(acacia_editor_rs::native::HostRequest::Editor {
+                api: "Acacia.Editor.Session.NoSuchRoute".to_owned(),
+                arguments: serde_json::json!({}),
+            });
+            let invalid_args = linked_dispatch(acacia_editor_rs::native::HostRequest::Editor {
+                api: api::EDITOR_SESSION_WORLD_NODES_RENAME.to_owned(),
+                arguments: serde_json::json!({}),
+            });
+            let state_error = linked_dispatch(acacia_editor_rs::native::HostRequest::Editor {
+                api: api::EDITOR_SESSION_WORLD_NODES_RENAME.to_owned(),
+                arguments: serde_json::json!({"node": "missing", "name": "Next"}),
+            });
+            (missing, invalid_args, state_error)
+        })
+        .unwrap();
+    thread.stop().unwrap();
+
+    assert_eq!(missing.unwrap_err().kind, EditorHostErrorKind::MissingRoute);
+    assert_eq!(invalid_args.unwrap_err().kind, EditorHostErrorKind::InvalidArguments);
+    assert_eq!(state_error.unwrap_err().kind, EditorHostErrorKind::State);
 }
 
 #[test]

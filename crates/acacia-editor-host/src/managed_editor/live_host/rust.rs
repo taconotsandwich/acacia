@@ -1,29 +1,32 @@
 use super::*;
 use crate::managed_editor::ExtensionProvider;
-use acacia_editor_protocol::EditorHostValue;
+use acacia_editor_protocol::{EditorHostError, EditorHostValue};
 use acacia_editor_rs::native::{GuiTarget, HostRequest, PresentationOperation};
 
 /// The linked package editors call the host here, in process: the request
-/// and its result stay values.
-pub(crate) fn linked_dispatch(request: HostRequest) -> Result<serde_json::Value, String> {
+/// and its result stay values, and host failures keep their kind.
+pub(crate) fn linked_dispatch(request: HostRequest) -> Result<serde_json::Value, EditorHostError> {
     in_process(request, ExtensionProvider::Linked)
 }
 
 /// A native plugin calls an editor API here, on the thread it was called on. Any
 /// other thread has no host, so its call fails.
 pub(crate) fn native_dispatch(api: String, arguments: serde_json::Value) -> Result<serde_json::Value, String> {
-    in_process(HostRequest::Editor { api, arguments }, ExtensionProvider::Native)
+    in_process(HostRequest::Editor { api, arguments }, ExtensionProvider::Native).map_err(|error| error.message)
 }
 
-fn in_process(request: HostRequest, provider: ExtensionProvider) -> Result<serde_json::Value, String> {
-    let response = serde_json::to_value(execute(request, provider)).map_err(|error| error.to_string())?;
-    if !response["error"].is_null() {
-        return Err(response["error"]["message"]
-            .as_str()
-            .unwrap_or("Editor host failed")
-            .to_owned());
+fn in_process(request: HostRequest, provider: ExtensionProvider) -> Result<serde_json::Value, EditorHostError> {
+    let response = execute(request, provider);
+    if let Some(error) = response.error {
+        return Err(error);
     }
-    Ok(response["value"].clone())
+    match response.value {
+        Some(value) => serde_json::to_value(value).map_err(|error| EditorHostError {
+            kind: EditorHostErrorKind::HostFailure,
+            message: error.to_string(),
+        }),
+        None => Ok(serde_json::Value::Null),
+    }
 }
 
 fn execute(request: HostRequest, provider: ExtensionProvider) -> EditorHostResponse {
