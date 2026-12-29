@@ -121,7 +121,7 @@ fn native_discovery_image_prepares_editor_imports_before_plugin_resolution_or_pu
             "[project]\n",
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = []\n",
-            "[native_plugins]\nmissing = { path = \"missing-plugin\", importers = false }\n",
+            "[native_plugins]\nmissing = { path = \"missing-plugin\" }\n",
         ),
     )
     .unwrap();

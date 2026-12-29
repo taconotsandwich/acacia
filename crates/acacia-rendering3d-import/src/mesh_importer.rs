@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 
 const MESH_IMPORTER_ALGORITHM: &str = "typed-payload";
 
@@ -16,13 +16,7 @@ pub struct MeshImporter;
 
 impl Importer for MeshImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "mesh",
-            MESH_IMPORTER_ALGORITHM,
-            "acacia-rendering3d",
-            ["mesh"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("mesh", MESH_IMPORTER_ALGORITHM, "acacia-rendering3d", ["mesh"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

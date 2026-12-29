@@ -175,21 +175,20 @@ public sealed partial class EditorApiSurfaceTests
         }
         """;
 
-    private static string HostSuccessImporterList() => HostSuccessImporterList("v1", "acacia-core", "source");
+    private static string HostSuccessImporterList() => HostSuccessImporterList("v1", "acacia-core");
 
-    private static string HostSuccessImporterList(string? algorithmVersion, string? package, string? stage)
+    private static string HostSuccessImporterList(string? algorithmVersion, string? package)
     {
         var algorithmVersionField = algorithmVersion is not null
             ? $",\n              \"algorithmVersion\": \"{algorithmVersion}\""
             : string.Empty;
         var packageField = package is not null ? $",\n              \"package\": \"{package}\"" : string.Empty;
-        var stageField = stage is not null ? $",\n              \"stage\": \"{stage}\"" : string.Empty;
         return $$"""
             {
               "value": [
                 {
                   "id": "copy",
-                  "extensions": ["txt"]{{algorithmVersionField}}{{packageField}}{{stageField}}
+                  "extensions": ["txt"]{{algorithmVersionField}}{{packageField}}
                 }
               ],
               "error": null,

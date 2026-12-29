@@ -9,7 +9,6 @@ dependencies = [
  "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
- "acacia-asset",
  "acacia-behavior",
  "acacia-core",
  "acacia-curve",

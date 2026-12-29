@@ -135,7 +135,7 @@ pub fn project(home: &Path, name: &str, step: u32) -> PathBuf {
         concat!(
             "[engine]\nversion = \"0.1.0\"\n",
             "[engine.packages]\nenabled = [\"acacia-script-rs\"]\n",
-            "[native_plugins]\nscripts = { path = \"scripts\", importers = false }\n",
+            "[native_plugins]\nscripts = { path = \"scripts\" }\n",
         ),
     )
     .unwrap();

@@ -324,7 +324,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = ["acacia-script-rs", "acacia-video"]
 [native_plugins]
-video_acceptance = { path = "scripts", importers = false }
+video_acceptance = { path = "scripts" }
 [build]
 startup_world = "assets/worlds/video.acacia"
 "#,

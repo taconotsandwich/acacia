@@ -236,7 +236,7 @@ fn refresh_project_assets_never_reads_a_script_crate() {
     std::fs::write(
         project_dir.join("script-crate-project.acaprj"),
         "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
-         game = { path = \"assets/scripts/rust\", importers = false }\n",
+         game = { path = \"assets/scripts/rust\" }\n",
     )
     .unwrap();
     // A direct-authored file and an importable one beside the crate are
@@ -314,7 +314,7 @@ fn register_project_asset_refuses_a_file_inside_a_script_crate() {
     std::fs::write(
         project_dir.join("script-crate-project.acaprj"),
         "[engine.packages]\nenabled = []\n\n[native_plugins]\n\
-         game = { path = \"assets/scripts/rust\", importers = false }\n",
+         game = { path = \"assets/scripts/rust\" }\n",
     )
     .unwrap();
     let mut state = EditorState::default();

@@ -102,7 +102,7 @@ route_group! {
         kind: Query,
         scope: Session,
         agent: true,
-        description: "List the active native importer catalog with stable ids, algorithm versions, packages, normalized extensions, and import stages.",
+        description: "List the active importer catalog with stable ids, algorithm versions, packages, and normalized extensions.",
         arguments: [
         ],
         result: "list<AssetImporterDescriptor>",

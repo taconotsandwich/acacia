@@ -20,13 +20,9 @@ fn current_prerequisite_sources_resolves_published_claim_owner_by_asset_id_only(
     fs::create_dir(&asset_dir).expect("create assets dir");
 
     let target = ImportTarget::default();
-    let initialization = WorkerInitialization::new(
-        "acacia-test-engine",
-        target.clone(),
-        vec!["acacia-core".to_owned()],
-        Vec::new(),
-    )
-    .expect("fixture initialization");
+    let initialization =
+        WorkerInitialization::new("acacia-test-engine", target.clone(), vec!["acacia-core".to_owned()])
+            .expect("fixture initialization");
     let registry = ImporterRegistry::start_worker(
         &fixture_worker_path(),
         &initialization,

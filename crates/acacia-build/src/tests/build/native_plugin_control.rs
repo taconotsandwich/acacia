@@ -56,7 +56,7 @@ fn native_plugin_build_cancels_a_blocked_build_script() {
     std::fs::create_dir_all(plugin.join("src")).unwrap();
     std::fs::write(
         dir.path().join("cancel-probe.acaprj"),
-        "[project]\n[engine.packages]\nenabled=[]\n[native_plugins]\nprobe={path='plugin', importers=false}\n",
+        "[project]\n[engine.packages]\nenabled=[]\n[native_plugins]\nprobe={path='plugin'}\n",
     )
     .unwrap();
     std::fs::write(

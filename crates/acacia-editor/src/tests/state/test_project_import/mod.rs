@@ -1,8 +1,8 @@
 use std::path::{Path, PathBuf};
 
 use acacia_asset::{
-    ImportRecord, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
-    ImporterMetadata, ImporterSettingsSchema, ManifestOutput, ProjectImportStore,
+    ImportRecord, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterSettingsSchema, ManifestOutput, ProjectImportStore,
 };
 use acacia_core::AssetId;
 
@@ -15,13 +15,7 @@ pub(super) fn publish_node_artifact(
     let target = acacia_asset::ImportTarget::default();
     let mut write = ProjectImportStore::begin_write(project_dir).unwrap();
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new(
-            "test-node-artifact",
-            "1",
-            "acacia-core",
-            ["fbx", "glb"],
-            ImportStage::Source,
-        ),
+        ImporterMetadata::new("test-node-artifact", "1", "acacia-core", ["fbx", "glb"]),
         ImporterSettingsSchema::empty(),
     )
     .unwrap();

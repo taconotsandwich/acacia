@@ -32,8 +32,6 @@ pub mod node_instance;
 pub mod project_import_store;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod registry;
-#[cfg(feature = "authoring")]
-pub mod script;
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub mod target;
 pub mod uri;
@@ -55,7 +53,7 @@ pub use import_action::{
 };
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use importer::{
-    ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, ImportStage, Importer, ImporterCatalog,
+    ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, Importer, ImporterCatalog,
     ImporterCatalogEntry, ImporterCatalogError, ImporterDeclaration, ImporterMetadata, normalize_importer_extension,
     validate_engine_identity,
 };

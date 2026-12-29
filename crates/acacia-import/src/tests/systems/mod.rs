@@ -87,7 +87,6 @@ fn changed_paths_import_as_one_atomic_selected_batch() {
             "acacia-core".to_string(),
             crate::worker::test_importers::PACKAGE_FAILING_AFTER_WRITE.to_string(),
         ],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture(
@@ -172,7 +171,6 @@ fn missing_outputs_finds_removed_source_files_from_service() {
         "acacia-test-engine",
         ImportTarget::default(),
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture(

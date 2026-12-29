@@ -12,8 +12,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata, ImporterSettingField, ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata, ImporterSettingField, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_core::{FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 use acacia_import_support::sprite_settings::TextureCompression;
@@ -241,7 +241,6 @@ impl Importer for AsepriteImporter {
             ASEPRITE_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["ase", "aseprite"],
-            ImportStage::Source,
         )
     }
 

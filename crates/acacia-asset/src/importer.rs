@@ -21,13 +21,6 @@ pub(crate) use validation::is_canonical_importer_token;
 use validation::validate_importer_metadata;
 pub use validation::{ImporterCatalogError, normalize_importer_extension, validate_engine_identity};
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ImportStage {
-    Source,
-    Aggregate,
-}
-
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct ImporterMetadata {
@@ -35,7 +28,6 @@ pub struct ImporterMetadata {
     pub algorithm_version: String,
     pub package: String,
     pub extensions: Vec<String>,
-    pub stage: ImportStage,
 }
 
 impl ImporterMetadata {
@@ -44,7 +36,6 @@ impl ImporterMetadata {
         algorithm_version: impl Into<String>,
         package: impl Into<String>,
         extensions: I,
-        stage: ImportStage,
     ) -> Self
     where
         I: IntoIterator<Item = E>,
@@ -58,7 +49,6 @@ impl ImporterMetadata {
                 .into_iter()
                 .map(|extension| extension.as_ref().to_owned())
                 .collect(),
-            stage,
         }
     }
 }

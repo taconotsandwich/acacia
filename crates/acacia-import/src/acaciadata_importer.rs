@@ -7,8 +7,8 @@
 use std::sync::Arc;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata,
 };
 use acacia_import_core::ImporterRegistry;
 use acacia_import_core::typed_data::{ACACIADATA_IMPORTER_ALGORITHM, TypedDataImporter, TypedDataImporters};
@@ -75,7 +75,6 @@ impl Importer for AcaciaDataImporter {
             ACACIADATA_IMPORTER_ALGORITHM,
             "acacia-core",
             ["acaciadata"],
-            ImportStage::Aggregate,
         )
     }
 

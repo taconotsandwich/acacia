@@ -1,6 +1,6 @@
-//! Publish a native plugin as an immutable snapshot, for the tools that load it
-//! in their own process: the import worker and the editor. A crate is built for
-//! this machine first; a library the project ships built is copied as it is.
+//! Publish a native plugin as an immutable snapshot, for the editor process
+//! that loads it. A crate is built for this machine first; a library the
+//! project ships built is copied as it is.
 
 use std::{
     ffi::OsString,
@@ -9,62 +9,10 @@ use std::{
 };
 
 use acacia_asset::{RuntimeRole, Sha256Digest, hash_file};
-use acacia_dylib::importer_dependencies::{ImporterDependencyError, validate_importer_dependencies};
+use acacia_dylib::importer_dependencies::ImporterDependencyError;
 use acacia_file_lock::FileLock;
 
-use crate::manifest::ProjectManifest;
-
-use super::{
-    DeclaredNativePlugin, HostPluginArtifact, NativePluginError, PrebuiltNativePlugin, TARGET_TRIPLE,
-    declared_native_plugins, open_build_lock, prebuilt_native_plugins, resolve_project_dir, rustc_host_target,
-    validate_host_target,
-};
-
-pub fn prepare_host_importer_artifacts(
-    project_dir: &Path,
-    manifest: &ProjectManifest,
-    role: RuntimeRole,
-    deadline: Option<std::time::Instant>,
-    should_cancel: &(dyn Fn() -> bool + Send + Sync),
-) -> Result<Vec<HostPluginArtifact>, NativePluginError> {
-    acacia_process_supervisor::check_cancellation("prepare native importers", deadline, should_cancel)?;
-    let project_dir = resolve_project_dir(project_dir)?;
-    let importer_plugins = declared_native_plugins(&project_dir, manifest, |dependency| dependency.importers)?;
-    let prebuilt = prebuilt_native_plugins(&project_dir, manifest, TARGET_TRIPLE, |dependency| dependency.importers)?;
-    let mut artifacts = Vec::with_capacity(importer_plugins.len() + prebuilt.len());
-    if !importer_plugins.is_empty() {
-        let host_target = rustc_host_target(deadline, should_cancel)?;
-        validate_host_target(&host_target)?;
-        for plugin in importer_plugins {
-            if !plugin.declares_cdylib() {
-                return Err(NativePluginError::MissingImporterCdylib {
-                    plugin: plugin.key,
-                    path: plugin.crate_dir.join("Cargo.toml"),
-                });
-            }
-            artifacts.push(build_host_artifact(
-                &project_dir,
-                plugin,
-                &host_target,
-                role,
-                validate_importer_dependencies,
-                deadline,
-                should_cancel,
-            )?);
-        }
-    }
-    for plugin in &prebuilt {
-        artifacts.push(snapshot_prebuilt_artifact(
-            &project_dir,
-            plugin,
-            validate_importer_dependencies,
-            deadline,
-            should_cancel,
-        )?);
-    }
-    artifacts.sort_by(|left, right| left.key.cmp(&right.key));
-    Ok(artifacts)
-}
+use super::{DeclaredNativePlugin, HostPluginArtifact, NativePluginError, PrebuiltNativePlugin, open_build_lock};
 
 /// Publish a library the project ships built under its digest, once
 /// `dependencies` accepts what it links. It is named and loaded by its key.

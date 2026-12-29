@@ -34,9 +34,8 @@ public partial class SourceGeneratorTests
             Assert.Equal(
                 new[]
                 {
-                    "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Source Studio."
-                        + "CsvTableImporter",
-                    $"importer acme.notes {defaultVersion} editordeclarationfixture note Source Studio.NotesImporter",
+                    "importer acme.csv-table 2147483647 editordeclarationfixture csv,tsv Studio.CsvTableImporter",
+                    $"importer acme.notes {defaultVersion} editordeclarationfixture note Studio.NotesImporter",
                 },
                 declared.Entries
             )

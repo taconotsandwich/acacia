@@ -212,7 +212,7 @@ fn a_native_plugin_is_resolved_with_the_features_of_the_role() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
 
     for (role, scripts) in [(RuntimeRole::Client, false), (RuntimeRole::Server, true)] {

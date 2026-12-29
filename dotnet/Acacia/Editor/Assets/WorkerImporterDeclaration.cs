@@ -5,6 +5,5 @@ internal sealed record WorkerImporterDeclaration(
     string Id,
     string AlgorithmVersion,
     string Package,
-    IReadOnlyList<string> Extensions,
-    string Stage
+    IReadOnlyList<string> Extensions
 );

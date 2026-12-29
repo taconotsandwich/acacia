@@ -9,8 +9,7 @@ use acacia_animation2d::skeleton::{Skeleton2D, Skin2D};
 use acacia_animation2d::tracks::AnimationClip2D;
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings,
-    ImporterSettingsSchema,
+    Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_core::{Asset, AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 use acacia_import_core::typed::write_output;
@@ -138,7 +137,6 @@ impl Importer for SpineImporter {
             SPINE_IMPORTER_ALGORITHM,
             "acacia-import-spine",
             ["spine-json", "skel"],
-            ImportStage::Aggregate,
         )
     }
 

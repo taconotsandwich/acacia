@@ -12,5 +12,5 @@ enabled = ["acacia-ui", "acacia-script-rs", "acacia-platform-linux", "acacia-pla
 startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
-editor-app = { path = ".", importers = false }
-editor-ui = { path = "assets/scripts/rust", importers = false }
+editor-app = { path = "." }
+editor-ui = { path = "assets/scripts/rust" }

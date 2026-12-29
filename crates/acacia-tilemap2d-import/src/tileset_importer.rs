@@ -36,7 +36,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 use acacia_core::{AssetId, Rect};
 use glam::Vec2;
@@ -64,7 +64,6 @@ impl Importer for TilesetImporter {
             TILESET_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["tilesetimport"],
-            ImportStage::Aggregate,
         )
     }
 

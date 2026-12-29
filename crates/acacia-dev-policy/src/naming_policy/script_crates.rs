@@ -38,7 +38,6 @@ const RUNTIME_CAPABILITY_FEATURES: &[&str] = &[
 const FACADE_CAPABILITY_FEATURES: &[&str] = &[
     "std",
     "script",
-    "editor-assets",
     "profiler",
     "dimension-2d",
     "dimension-3d",

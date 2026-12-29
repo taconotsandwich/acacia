@@ -137,7 +137,7 @@ fn sprite_animation_clip_sample_rate_edit_rewrites_all_frame_durations() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata")
         .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();
@@ -183,7 +183,7 @@ fn sprite_animation_clip_key_duration_edit_rewrites_frame_table() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata")
         .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();
@@ -226,7 +226,7 @@ fn sprite_animation_clip_timing_edits_reject_invalid_values() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata")
         .register_imported_source(&mut registry, relative_path, SPRITE_ANIMATION_CLIP_DATA_TYPE)
         .unwrap()
         .to_string();

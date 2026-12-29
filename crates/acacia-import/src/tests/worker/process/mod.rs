@@ -265,7 +265,6 @@ fn supervisor_initialization() -> WorkerInitialization {
             "acacia-core".to_string(),
             crate::worker::test_importers::PACKAGE_SUPERVISOR_PROBE.to_string(),
         ],
-        Vec::new(),
     )
     .unwrap()
 }
@@ -314,11 +313,5 @@ fn wait_for_path(path: &std::path::Path) {
 }
 
 fn initialization() -> WorkerInitialization {
-    WorkerInitialization::new(
-        "test-engine",
-        ImportTarget::default(),
-        vec!["acacia-core".to_string()],
-        Vec::new(),
-    )
-    .unwrap()
+    WorkerInitialization::new("test-engine", ImportTarget::default(), vec!["acacia-core".to_string()]).unwrap()
 }

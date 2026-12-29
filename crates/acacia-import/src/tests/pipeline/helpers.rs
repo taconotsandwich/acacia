@@ -25,7 +25,6 @@ fn fixture_worker_registry_with_config(
         "acacia-test-engine",
         target,
         packages.into_iter().collect(),
-        Vec::new(),
     )
     .expect("fixture worker initialization must be valid");
     crate::registry::ImporterRegistry::start_worker_with_config(

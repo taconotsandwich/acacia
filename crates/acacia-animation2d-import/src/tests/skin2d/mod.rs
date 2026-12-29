@@ -3,7 +3,7 @@ use std::collections::BTreeMap;
 use acacia_animation2d::skeleton::{ResolvedAttachment2D, decode_skin_2d};
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportTarget, Importer, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    ImportTarget, Importer, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_core::AssetId;
 use acacia_import_core::source::AcaciaDataSource;
@@ -15,13 +15,7 @@ struct Harness;
 
 impl Importer for Harness {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "acaciadata",
-            "test-alg",
-            "acacia-core",
-            ["acaciadata"],
-            ImportStage::Aggregate,
-        )
+        ImporterMetadata::new("acaciadata", "test-alg", "acacia-core", ["acaciadata"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

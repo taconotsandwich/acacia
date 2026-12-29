@@ -9,9 +9,6 @@ publish = false
 # names below are engine package ids; the lattice is generated from the catalog.
 [dependencies]
 acacia-app = { path = "../acacia-app", default-features = false }
-# `acacia::editor::assets`: the importer API, which `editor-assets` turns on through
-# `authoring`. `acacia-loader` links the crate into every game anyway.
-acacia-asset = { path = "../acacia-asset", default-features = false }
 acacia-core = { path = "../acacia-core", default-features = false }
 acacia-curve = { path = "../acacia-curve", default-features = false }
 # `acacia::plugin`: `export_plugin!` for a game crate that exports C functions.
@@ -105,7 +102,7 @@ profiler = [
     "acacia-render?/profiler",
     "acacia-tween?/profiler",
 ]
-# `default`, `std`, `script`, `test-harness`, `editor-assets`,
+# `default`, `std`, `script`, `test-harness`,
 # `dimension-2d`, `dimension-3d` and the `audio-*` features are hand-managed,
 # under acacia-runtime's names where it has them:
 # `default` is the windowed-3D game skeleton; `std` restores the core tier's
@@ -114,9 +111,7 @@ profiler = [
 # that only exports C functions links none and loads as a library;
 # `test-harness` turns on `acacia::testing`, which a game turns on in its
 # `[dev-dependencies]` and its `acacia-tests` feature alone, so no player
-# build carries it; `editor-assets`
-# turns on the importer API in `acacia::editor::assets` and the native
-# importer attribute in `acacia::plugin`, not the script API; a dimension feature turns
+# build carries it; a dimension feature turns
 # on that dimension's script API in every crate the facade links (the 2D and 3D packages' catalog entries name it); an audio
 # feature turns on a codec or analysis in `acacia-audio` when the package is
 # on. Everything below is generated from the catalog.
@@ -181,7 +176,6 @@ script = [
     "acacia-terrain-runtime?/native-scripts",
 ]
 test-harness = ["std", "script", "dep:acacia-test"]
-editor-assets = ["std", "acacia-asset/authoring", "acacia-dylib/native-importer"]
 audio-analysis = ["acacia-audio?/analysis"]
 audio-flac = ["acacia-audio?/flac"]
 audio-mp3 = ["acacia-audio?/mp3"]

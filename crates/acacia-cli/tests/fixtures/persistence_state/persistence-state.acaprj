@@ -11,4 +11,4 @@ enabled = ["acacia-persistence", "acacia-script-rs"]
 startup_world = "assets/worlds/main.acacia"
 
 [native_plugins]
-persistence-game = { path = "assets/scripts/rust", importers = false }
+persistence-game = { path = "assets/scripts/rust" }

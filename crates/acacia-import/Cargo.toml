@@ -62,7 +62,6 @@ import-worker = [
     "acacia-ui",
     "acacia-node/node-references",
     "acacia-process-supervisor/trace",
-    "dep:acacia-dylib",
     "dep:acacia-engine-packages",
     "dep:acacia-script-cs",
     "acacia-script-cs/dotnet",
@@ -273,7 +272,6 @@ acacia-terrain3d-import = { path = "../acacia-terrain3d-import", optional = true
 acacia-ui-import = { path = "../acacia-ui-import", optional = true }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
 acacia-core = { path = "../acacia-core" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"], optional = true }
 acacia-engine-packages = { path = "../acacia-engine-packages", optional = true }
 acacia-app = { path = "../acacia-app" }
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
@@ -356,7 +354,6 @@ acacia-engine-packages = { path = "../acacia-engine-packages" }
 [dev-dependencies]
 acacia-image = { path = "../acacia-image" }
 acacia-import-test-support = { path = "../acacia-import-test-support" }
-acacia-dylib = { path = "../acacia-dylib", default-features = false, features = ["std", "native-importer"] }
 acacia-engine-packages = { path = "../acacia-engine-packages" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "scripting", "node-references"] }
 acacia-script-cs = { path = "../acacia-script-cs", features = ["dotnet"] }

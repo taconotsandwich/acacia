@@ -29,13 +29,9 @@ fn concurrent_service_clones_publish_complete_persistent_generations() {
     std::fs::write(&second_source, b"second").expect("write second source");
 
     let target = ImportTarget::default();
-    let initialization = WorkerInitialization::new(
-        "acacia-test-engine",
-        target.clone(),
-        vec!["acacia-core".to_string()],
-        Vec::new(),
-    )
-    .expect("fixture initialization");
+    let initialization =
+        WorkerInitialization::new("acacia-test-engine", target.clone(), vec!["acacia-core".to_string()])
+            .expect("fixture initialization");
     let service = ProjectImportService::fixture(
         &project_root,
         &fixture_worker_path(),
@@ -102,13 +98,8 @@ importer_id = "image"
     write.commit().expect("commit disabled importer binding");
 
     let target = ImportTarget::default();
-    let initialization = WorkerInitialization::new(
-        "acacia-test-engine",
-        target,
-        vec!["acacia-core".to_string()],
-        Vec::new(),
-    )
-    .expect("fixture initialization");
+    let initialization = WorkerInitialization::new("acacia-test-engine", target, vec!["acacia-core".to_string()])
+        .expect("fixture initialization");
     let strict = ProjectImportService::fixture(
         &project_root,
         &fixture_worker_path(),
@@ -156,13 +147,8 @@ importer_id = "image"
     .expect("parse disabled importer registry");
 
     let target = ImportTarget::default();
-    let initialization = WorkerInitialization::new(
-        "acacia-test-engine",
-        target,
-        vec!["acacia-core".to_string()],
-        Vec::new(),
-    )
-    .expect("fixture initialization");
+    let initialization = WorkerInitialization::new("acacia-test-engine", target, vec!["acacia-core".to_string()])
+        .expect("fixture initialization");
 
     let strict = ProjectImportService::fixture(
         &project_root,
@@ -273,13 +259,8 @@ fn dependency_query_reads_only_the_published_registry() {
     std::fs::write(asset_dir.join("query-only.txt"), b"source").expect("write source");
 
     let target = ImportTarget::default();
-    let initialization = WorkerInitialization::new(
-        "acacia-test-engine",
-        target,
-        vec!["acacia-core".to_string()],
-        Vec::new(),
-    )
-    .expect("fixture initialization");
+    let initialization = WorkerInitialization::new("acacia-test-engine", target, vec!["acacia-core".to_string()])
+        .expect("fixture initialization");
     let service = ProjectImportService::fixture(
         &project_root,
         &fixture_worker_path(),
@@ -441,13 +422,9 @@ impl ActivationFixture {
         let source = asset_dir.join("activation.txt");
         std::fs::write(&source, b"initial").expect("write source");
         let target = ImportTarget::default();
-        let initialization = WorkerInitialization::new(
-            "acacia-test-engine",
-            target.clone(),
-            vec!["acacia-core".to_owned()],
-            Vec::new(),
-        )
-        .expect("fixture initialization");
+        let initialization =
+            WorkerInitialization::new("acacia-test-engine", target.clone(), vec!["acacia-core".to_owned()])
+                .expect("fixture initialization");
         let service = ProjectImportService::fixture(
             &project_root,
             &fixture_worker_path(),

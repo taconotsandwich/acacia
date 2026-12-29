@@ -21,7 +21,7 @@ fn background_import_diagnostics_fixture() -> BackgroundImportDiagnosticsFixture
     std::fs::write(&source_path, "primary").unwrap();
     std::fs::write(&unrelated_path, "unrelated").unwrap();
 
-    let catalog = test_importer_catalog("copy", "txt", ImportStage::Source);
+    let catalog = test_importer_catalog("copy", "txt");
     let mut registry = AssetRegistry::new();
     let primary_id = catalog
         .register_imported_source(&mut registry, "assets/custom/multi.txt", "acacia.loader.text")

@@ -5,7 +5,7 @@ command with its whole process tree under control, run it with bounded
 output, deadline and cancellation, speak a line protocol with it, and
 share one multi-process trace.
 
-Package: none. Zone: runtime.
+Package: none. Zone: tooling.
 
 ## Responsibilities
 

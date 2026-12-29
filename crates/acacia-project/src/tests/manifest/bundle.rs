@@ -177,7 +177,7 @@ fn manifest_without_bundle_declarations_keeps_existing_defaults() {
         &with_engine_packages(
             r#"
 [native_plugins]
-probe = { path = "plugins/probe", importers = false }
+probe = { path = "plugins/probe" }
 "#,
         ),
         "existing-project",

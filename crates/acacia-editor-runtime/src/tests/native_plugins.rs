@@ -210,7 +210,7 @@ fn enter_with_unbuilt_native_plugin_fails_actionably() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
 
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -251,7 +251,7 @@ fn enter_without_native_play_refuses_a_project_that_declares_plugins() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
 
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -289,7 +289,7 @@ fn native_plugin_dylib_path_uses_library_name() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
 
     let mut backend = RuntimePlayBackend::new(&[]);
@@ -310,23 +310,19 @@ fn native_plugin_dylib_path_uses_library_name() {
 /// A project that declares a built native plugin loads it into the live play
 /// session (the fixture is script-less, so it stays in the registry), logs the
 /// load, and - after Stop - loads it again on replay into the fresh session.
-/// The fixture is a game's importer plugin: it names only the `acacia` facade
-/// and declares its importer with `#[asset_importer]`, so the project declares
-/// it as the importer plugin it is.
 #[cfg(feature = "native-play")]
 #[test]
 fn enter_loads_built_native_plugin_and_replays() {
-    const PACKAGE: &str = "native-importer-workflow";
-    // `#[asset_importer]` exports the plugin under its crate's name.
-    const PLUGIN: &str = "native_importer_workflow";
+    const PACKAGE: &str = "test-plugin";
+    const PLUGIN: &str = "test_plugin";
 
     let project = tempfile::tempdir().unwrap();
-    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "acacia-import", PACKAGE);
+    let (fixture_dir, built_dylib) = build_dylib_fixture(project.path(), "acacia-dylib", PACKAGE);
     write_test_manifest(
         project.path(),
         &[],
         &format!(
-            "\n[native_plugins]\ndemo = {{ path = {:?}, importers = true }}\n",
+            "\n[native_plugins]\ndemo = {{ path = {:?} }}\n",
             fixture_dir.to_str().unwrap()
         ),
     );
@@ -409,7 +405,7 @@ fn refreshing_an_unbuilt_plugin_keeps_the_manifest_on_disk() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
     let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);
@@ -433,7 +429,7 @@ fn refreshing_reports_an_unresolvable_project() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/missing\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/missing\" }\n",
     );
     let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);
@@ -471,7 +467,7 @@ fn refreshing_writes_the_manifest_from_a_built_plugin() {
         project.path(),
         &[],
         &format!(
-            "\n[native_plugins]\nscript = {{ path = {:?}, importers = false }}\n",
+            "\n[native_plugins]\nscript = {{ path = {:?} }}\n",
             plugin_dir.to_str().unwrap()
         ),
     );
@@ -496,7 +492,7 @@ fn refreshing_reports_an_unreadable_script_manifest() {
     write_test_manifest(
         project.path(),
         &[],
-        "\n[native_plugins]\nghost = { path = \"plugins/ghost\", importers = false }\n",
+        "\n[native_plugins]\nghost = { path = \"plugins/ghost\" }\n",
     );
     let previous = "previously published behavior metadata";
     let manifest_path = write_stale_manifest(project.path(), previous);

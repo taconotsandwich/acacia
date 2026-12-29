@@ -12,7 +12,6 @@ fn prepare_editor_target_reconciles_new_deleted_and_stale_sources_incrementally(
         "acacia-test-engine",
         target.clone(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture(
@@ -153,7 +152,6 @@ fn prepare_editor_target_handles_empty_other_target_baseline_and_rejection() {
         "acacia-test-engine",
         editor_target.clone(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .expect("editor fixture initialization");
     let editor_service = ProjectImportService::fixture(
@@ -188,7 +186,6 @@ fn prepare_editor_target_handles_empty_other_target_baseline_and_rejection() {
         "acacia-test-engine",
         client_target.clone(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .expect("client fixture initialization");
     let client_service = ProjectImportService::fixture(

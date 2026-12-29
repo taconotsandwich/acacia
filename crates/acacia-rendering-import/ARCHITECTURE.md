@@ -11,7 +11,7 @@ Package: `acacia-rendering`. Zone: tooling.
 
 - Owns `ImageImporter` (`image`: png, jpg, jpeg, tga, bmp, hdr, exr,
   webp, tif, tiff), `ShaderImporter` (`shader`: wgsl) and
-  `BmfontImporter` (`bmfont`: fnt), all at `ImportStage::Source`.
+  `BmfontImporter` (`bmfont`: fnt).
 - Owns the image settings schema and its validation: `asset_kind`
   (`texture`, `sprite` or `terrain`) and the `texture`, `sprite` and
   `terrain` tables.

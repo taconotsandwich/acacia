@@ -285,7 +285,7 @@ fn stage_probe_project(root: &Path, project: &Path, editor_dll: &Path, events: &
     std::fs::write(
         &manifest,
         format!(
-            "{text}\n[native_plugins]\nprobe = {{ path = \"plugins/probe\", importers = false, editor = true }}\n"
+            "{text}\n[native_plugins]\nprobe = {{ path = \"plugins/probe\", editor = true }}\n"
         ),
     )
     .expect("write probe manifest");

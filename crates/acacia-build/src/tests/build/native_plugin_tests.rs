@@ -292,13 +292,7 @@ enabled = ["acacia-import-gltf"]
     let catalog = acacia_asset::ImporterCatalog::new(vec![
         acacia_asset::ImporterCatalogEntry::new(
             acacia_asset::ImporterDeclaration::new(
-                acacia_asset::ImporterMetadata::new(
-                    "gltf",
-                    "test-binding",
-                    "acacia-import-gltf",
-                    ["gltf", "glb"],
-                    acacia_asset::ImportStage::Aggregate,
-                ),
+                acacia_asset::ImporterMetadata::new("gltf", "test-binding", "acacia-import-gltf", ["gltf", "glb"]),
                 acacia_asset::ImporterSettingsSchema::empty(),
             )
             .unwrap(),

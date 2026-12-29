@@ -12,7 +12,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 
 pub const TILE_DATA_IMPORTER_ALGORITHM: &str = "typed-payload-cell-bounds";
 
@@ -25,7 +25,6 @@ impl Importer for TileDataImporter {
             TILE_DATA_IMPORTER_ALGORITHM,
             "acacia-rendering2d",
             ["tile-data"],
-            ImportStage::Source,
         )
     }
 

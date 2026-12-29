@@ -104,7 +104,7 @@ fn load_skips_native_plugin_script_crate_directories() {
         concat!(
             "[engine.packages]\nenabled = []\n\n",
             "[native_plugins]\n",
-            "game = { path = \"assets/scripts/rust\", importers = false }\n",
+            "game = { path = \"assets/scripts/rust\" }\n",
         ),
     )
     .unwrap();

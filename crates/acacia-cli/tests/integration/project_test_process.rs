@@ -171,7 +171,7 @@ version = "0.1.0"
 [engine.packages]
 enabled = ["acacia-script-rs"]
 [native_plugins]
-game = { path = "scripts", importers = false }
+game = { path = "scripts" }
 "#,
         )
         .unwrap();

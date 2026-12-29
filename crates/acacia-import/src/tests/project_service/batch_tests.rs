@@ -612,7 +612,6 @@ fn fixture_service_with_packages(
         "acacia-test-engine",
         ImportTarget::default(),
         enabled_packages.into_iter().collect(),
-        Vec::new(),
     )
     .expect("fixture initialization");
     ProjectImportService::fixture(

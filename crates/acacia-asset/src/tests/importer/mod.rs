@@ -17,7 +17,7 @@ struct CopyImporter;
 
 impl Importer for CopyImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new("test-copy", "1", "acacia-core", ["bin", "raw"], ImportStage::Source)
+        ImporterMetadata::new("test-copy", "1", "acacia-core", ["bin", "raw"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {
@@ -216,7 +216,7 @@ fn execute_request_resolves_the_analysis_declared_canonical_reference() {
 fn catalog_entry(id: &str, algorithm_identity: &str, package: &str, extensions: &[&str]) -> ImporterCatalogEntry {
     ImporterCatalogEntry::new(
         ImporterDeclaration::new(
-            ImporterMetadata::new(id, algorithm_identity, package, extensions, ImportStage::Source),
+            ImporterMetadata::new(id, algorithm_identity, package, extensions),
             ImporterSettingsSchema::empty(),
         )
         .unwrap(),
@@ -250,7 +250,7 @@ fn normalize_importer_extension_and_catalog_accept_optional_leading_dot() {
     assert_eq!(normalize_importer_extension("tar.gz"), None);
 
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new("dotted", "1", "package", [".CSV", "tsv"], ImportStage::Source),
+        ImporterMetadata::new("dotted", "1", "package", [".CSV", "tsv"]),
         ImporterSettingsSchema::empty(),
     )
     .expect("leading dot extension must normalize");
@@ -258,7 +258,7 @@ fn normalize_importer_extension_and_catalog_accept_optional_leading_dot() {
 
     assert_eq!(
         ImporterDeclaration::new(
-            ImporterMetadata::new("dup", "1", "package", [".CSV", "csv"], ImportStage::Source),
+            ImporterMetadata::new("dup", "1", "package", [".CSV", "csv"]),
             ImporterSettingsSchema::empty(),
         )
         .unwrap_err(),
@@ -278,7 +278,7 @@ fn normalize_importer_extension_and_catalog_accept_optional_leading_dot() {
 fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     assert_eq!(
         ImporterDeclaration::new(
-            ImporterMetadata::new("Uppercase", "1", "package", ["bin"], ImportStage::Source),
+            ImporterMetadata::new("Uppercase", "1", "package", ["bin"]),
             ImporterSettingsSchema::empty()
         )
         .unwrap_err(),
@@ -288,7 +288,7 @@ fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     );
     assert_eq!(
         ImporterDeclaration::new(
-            ImporterMetadata::new("importer", "", "package", ["bin"], ImportStage::Source),
+            ImporterMetadata::new("importer", "", "package", ["bin"]),
             ImporterSettingsSchema::empty()
         )
         .unwrap_err(),
@@ -298,7 +298,7 @@ fn catalog_rejects_noncanonical_identity_and_ownership_conflicts() {
     );
     assert_eq!(
         ImporterDeclaration::new(
-            ImporterMetadata::new("importer", " v1 ", "package", ["bin"], ImportStage::Source),
+            ImporterMetadata::new("importer", " v1 ", "package", ["bin"]),
             ImporterSettingsSchema::empty()
         )
         .unwrap_err(),
@@ -372,11 +372,7 @@ fn tolerant_registry_validation_rejects_invalid_importer_settings() {
     .unwrap();
     let catalog = ImporterCatalog::new(vec![
         ImporterCatalogEntry::new(
-            ImporterDeclaration::new(
-                ImporterMetadata::new("image", "1", "acacia-rendering", ["png"], ImportStage::Source),
-                schema,
-            )
-            .unwrap(),
+            ImporterDeclaration::new(ImporterMetadata::new("image", "1", "acacia-rendering", ["png"]), schema).unwrap(),
             ImporterImplementation::BuiltIn,
             "test-engine",
         )
@@ -417,11 +413,7 @@ fn materializing_registry_defaults_fills_omitted_optional_settings_of_project_so
     .unwrap();
     let catalog = ImporterCatalog::new(vec![
         ImporterCatalogEntry::new(
-            ImporterDeclaration::new(
-                ImporterMetadata::new("image", "1", "acacia-rendering", ["png"], ImportStage::Source),
-                schema,
-            )
-            .unwrap(),
+            ImporterDeclaration::new(ImporterMetadata::new("image", "1", "acacia-rendering", ["png"]), schema).unwrap(),
             ImporterImplementation::BuiltIn,
             "test-engine",
         )

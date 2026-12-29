@@ -14,7 +14,7 @@
 use std::fs;
 use std::path::Path;
 
-use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata};
+use acacia_asset::{AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 
 pub const NODE_IMPORTER_ALGORITHM: &str = "binary-node-descriptor-components";
 
@@ -22,13 +22,7 @@ pub struct NodeImporter;
 
 impl Importer for NodeImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "node",
-            NODE_IMPORTER_ALGORITHM,
-            "acacia-core",
-            ["acacia"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("node", NODE_IMPORTER_ALGORITHM, "acacia-core", ["acacia"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

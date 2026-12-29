@@ -8,7 +8,6 @@ fn initialization() -> WorkerInitialization {
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".into(), PACKAGE_ID.into()],
-        Vec::new(),
     )
     .unwrap()
 }

@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportResult,
-    ImportStage, Importer, ImporterMetadata,
+    Importer, ImporterMetadata,
 };
 
 use acacia_core::HeightmapFormat;
@@ -44,7 +44,6 @@ impl Importer for TerrainTileImporter {
             TERRAIN_TILE_IMPORTER_ALGORITHM,
             "acacia-terrain3d",
             ["terrain-tile"],
-            ImportStage::Source,
         )
     }
 

@@ -171,7 +171,6 @@ impl Project {
             "acacia-test-engine",
             ImportTarget::default(),
             vec!["acacia-core".to_string()],
-            Vec::new(),
         )
         .expect("the worker initialization")
         .with_managed_importers(runtime);

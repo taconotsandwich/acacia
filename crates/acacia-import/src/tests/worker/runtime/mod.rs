@@ -2,11 +2,10 @@ use std::collections::{BTreeMap, HashMap};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterImplementation,
-    ImporterMetadata, ImporterRequest,
+    ImportTarget, ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterImplementation, ImporterMetadata,
+    ImporterRequest,
 };
 use acacia_core::AssetId;
-use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{ImportFailureContext, ImportFailureKind, ImporterInvocation, ImporterInvocationOutcome};
 
 use super::WorkerRuntime;
@@ -19,13 +18,7 @@ struct RejectingSettingsImporter;
 
 impl Importer for RejectingSettingsImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            IMPORTER_ID,
-            "v1",
-            "acacia-test-import-rejecting-settings",
-            ["reject"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new(IMPORTER_ID, "v1", "acacia-test-import-rejecting-settings", ["reject"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {
@@ -76,7 +69,6 @@ fn settings_validation_rejection_preserves_source_key() {
         importer_indices: HashMap::new(),
         typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
-        _libraries: FunctionRegistry::new(),
     };
     runtime
         .register(RejectingSettingsImporter, ImporterImplementation::BuiltIn)
@@ -130,7 +122,6 @@ fn a_typed_importer_refusal_names_its_source_field_in_the_failure() {
         importer_indices: HashMap::new(),
         typed_data: acacia_import_core::typed_data::TypedDataImporters::reserved(),
         catalog: ImporterCatalog::empty(),
-        _libraries: FunctionRegistry::new(),
     };
     runtime
         .register(

@@ -30,7 +30,7 @@ Package: `acacia-terrain3d`. Zone: tooling.
 ## Key types
 
 - `TerrainTileImporter`: the `terrain-tile` importer of the
-  `acacia-terrain3d` package, `ImportStage::Source`, algorithm
+  `acacia-terrain3d` package, algorithm
   `TERRAIN_TILE_IMPORTER_ALGORITHM`, no settings.
 - `TerrainSourceImageImporter`: the crate-private
   `acacia_rendering_import::TerrainImageImporter` that the image importer

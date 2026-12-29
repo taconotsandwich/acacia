@@ -46,7 +46,7 @@ fn initialization(target: ImportTarget, engine_packages: &[&str]) -> WorkerIniti
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
-    WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages, Vec::new())
+    WorkerInitialization::new(TEST_ENGINE_IDENTITY, target, engine_packages)
         .expect("valid fixture worker initialization")
 }
 

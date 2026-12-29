@@ -90,10 +90,6 @@ pub(crate) fn console_level_rank(level: &str) -> Option<u8> {
 }
 
 pub(crate) fn importer_descriptor_value(descriptor: acacia_import::ImporterMetadata) -> EditorHostValue {
-    let stage = match descriptor.stage {
-        acacia_asset::ImportStage::Source => "source",
-        acacia_asset::ImportStage::Aggregate => "aggregate",
-    };
     object([
         ("id", descriptor.id.into()),
         ("algorithmVersion", descriptor.algorithm_version.into()),
@@ -102,7 +98,6 @@ pub(crate) fn importer_descriptor_value(descriptor: acacia_import::ImporterMetad
             "extensions",
             EditorHostValue::List(descriptor.extensions.into_iter().map(EditorHostValue::String).collect()),
         ),
-        ("stage", stage.into()),
     ])
 }
 

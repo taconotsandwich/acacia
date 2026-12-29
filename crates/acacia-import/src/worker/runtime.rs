@@ -9,12 +9,11 @@ use acacia_asset::{
     ImportValidateSettingsRequest, Importer, ImporterCatalog, ImporterCatalogEntry, ImporterCatalogError,
     ImporterImplementation, ImporterRequest, ImporterResponse,
 };
-use acacia_dylib::FunctionRegistry;
 use acacia_import_protocol::{
     CoordinatorFrame, FrameError, ImportFailure, ImportFailureContext, ImportFailureKind, ImportFailurePhase,
-    ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime, NativeImporterArtifact,
-    WorkerFatal, WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_coordinator_frame,
-    read_session_token, write_worker_frame, write_worker_hello,
+    ImporterCompletion, ImporterInvocation, ImporterInvocationOutcome, ManagedImporterRuntime, WorkerFatal,
+    WorkerFrame, WorkerHello, WorkerInitialization, WorkerReady, read_coordinator_frame, read_session_token,
+    write_worker_frame, write_worker_hello,
 };
 
 use super::builtins;
@@ -30,7 +29,7 @@ mod failure_context;
 mod initialization_error;
 
 use coordinator_input::{CoordinatorInput, CoordinatorInputEvent};
-use failure_context::{action_failure, exact_artifact_path, failure_scope, source_failure, target_label};
+use failure_context::{action_failure, failure_scope, source_failure, target_label};
 pub(super) use initialization_error::WorkerRuntimeInitializationError;
 
 pub fn run_stdio() -> Result<(), WorkerProcessError> {
@@ -219,7 +218,6 @@ pub(super) struct WorkerRuntime {
     importer_indices: HashMap<String, usize>,
     typed_data: TypedDataImporters,
     catalog: ImporterCatalog,
-    _libraries: FunctionRegistry,
 }
 
 impl WorkerRuntime {
@@ -233,7 +231,6 @@ impl WorkerRuntime {
             importer_indices: HashMap::new(),
             typed_data: TypedDataImporters::reserved(),
             catalog: ImporterCatalog::empty(),
-            _libraries: FunctionRegistry::new(),
         };
         builtins::register_enabled_importers(&mut runtime, |package| {
             required_packages
@@ -241,7 +238,6 @@ impl WorkerRuntime {
                 .is_ok()
         });
         runtime.catalog = builtin_catalog::scope_editor_ui_importers(runtime.catalog, initialization);
-        runtime.load_native_importers(initialization.native_importers())?;
         if let Some(managed) = initialization.managed_importers() {
             runtime.load_managed_importers(managed)?;
         }
@@ -306,50 +302,6 @@ impl WorkerRuntime {
         self.importers.push(Box::new(importer));
         self.importer_indices.insert(importer_id, index);
         self.catalog = catalog;
-        Ok(())
-    }
-
-    fn load_native_importers(
-        &mut self,
-        artifacts: &[NativeImporterArtifact],
-    ) -> Result<(), WorkerRuntimeInitializationError> {
-        for artifact in artifacts {
-            let library_path = exact_artifact_path(artifact)?;
-            // SAFETY: `artifact` is a native importer the host built for this
-            // project and attested by digest. `load_verified` maps only a file
-            // with that digest, so the initializers that run are the attested
-            // project importer's, which the worker trusts like the project's
-            // other plugins.
-            let library =
-                unsafe { self._libraries.load_verified(&library_path, artifact.sha256()) }.map_err(|source| {
-                    WorkerRuntimeInitializationError::LoadPlugin {
-                        artifact_key: artifact.artifact_key().to_string(),
-                        path: library_path.clone(),
-                        source: Box::new(source),
-                    }
-                })?;
-            let importers = library
-                .native_importers(&self.engine_identity, artifact.package())
-                .map_err(|source| WorkerRuntimeInitializationError::LoadPlugin {
-                    artifact_key: artifact.artifact_key().to_string(),
-                    path: library_path,
-                    source: Box::new(source),
-                })?
-                .ok_or_else(|| WorkerRuntimeInitializationError::MissingCapability {
-                    artifact_key: artifact.artifact_key().to_string(),
-                })?;
-            for importer in importers {
-                let importer_id = importer.catalog_entry().metadata().id.clone();
-                let implementation = importer.implementation().clone();
-                self.register(importer, implementation).map_err(|source| {
-                    WorkerRuntimeInitializationError::RegisterImporter {
-                        artifact_key: artifact.artifact_key().to_string(),
-                        importer_id,
-                        source: Box::new(source),
-                    }
-                })?;
-            }
-        }
         Ok(())
     }
 

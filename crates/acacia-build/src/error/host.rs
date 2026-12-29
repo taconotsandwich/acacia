@@ -54,12 +54,6 @@ pub enum HostBuildError {
     #[error("native plugin feature selection names undeclared plugin '{key}'")]
     UndeclaredNativePluginFeature { key: String },
 
-    #[error(
-        "plugin '{key}' provides importers; select its features in the project manifest so asset imports and runtime \
-         builds use the same graph"
-    )]
-    ImporterPluginFeatureOverride { key: String },
-
     #[error("plugin '{key}' ships a built library, which has no features to select")]
     LibraryPluginHasNoFeatures { key: String },
 

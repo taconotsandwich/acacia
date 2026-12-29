@@ -1,5 +1,5 @@
 use acacia_asset::{
-    AssetRegistry, ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
+    AssetRegistry, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation,
     ImporterMetadata, ImporterSettingsSchema,
 };
 
@@ -7,7 +7,7 @@ use super::resolve_binding;
 
 fn catalog() -> ImporterCatalog {
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new("image", "test-image", "acacia-test", ["png"], ImportStage::Source),
+        ImporterMetadata::new("image", "test-image", "acacia-test", ["png"]),
         ImporterSettingsSchema::empty(),
     )
     .unwrap();

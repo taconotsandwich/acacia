@@ -6,7 +6,7 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
     let root = temp.path();
     std::fs::write(
         root.join("watch.acaprj"),
-        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\nother = { path = \"plugins/other\", importers = false }\n",
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", editor = true }\nother = { path = \"plugins/other\" }\n",
     )
     .unwrap();
     for file in [
@@ -48,7 +48,7 @@ fn a_plugin_in_the_editor_is_watched_without_rust_scripts() {
     );
 }
 
-const EDITOR_MANIFEST: &str = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", importers = false, editor = true }\n";
+const EDITOR_MANIFEST: &str = "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = { path = \"plugins/opted\", editor = true }\n";
 
 fn editor_project(manifest: &str) -> tempfile::TempDir {
     let temp = tempfile::tempdir().unwrap();
@@ -151,7 +151,7 @@ fn a_built_library_in_the_editor_is_watched() {
     std::fs::write(
         root.join("watch.acaprj"),
         format!(
-            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = {{ importers = false, editor = true, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\nother = {{ importers = false, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\n",
+            "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n[native_plugins]\nopted = {{ editor = true, library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\nother = {{ library = {{ {TARGET_TRIPLE} = \"{}\" }} }}\n",
             library("opted"),
             library("other"),
         ),

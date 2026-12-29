@@ -14,13 +14,7 @@ fn image_importer_catalog() -> acacia_asset::ImporterCatalog {
     acacia_asset::ImporterCatalog::new(vec![
         acacia_asset::ImporterCatalogEntry::new(
             acacia_asset::ImporterDeclaration::new(
-                acacia_asset::ImporterMetadata::new(
-                    "image",
-                    "test-binding",
-                    "acacia-import-image",
-                    ["png"],
-                    acacia_asset::ImportStage::Aggregate,
-                ),
+                acacia_asset::ImporterMetadata::new("image", "test-binding", "acacia-import-image", ["png"]),
                 acacia_asset::ImporterSettingsSchema::empty(),
             )
             .unwrap(),

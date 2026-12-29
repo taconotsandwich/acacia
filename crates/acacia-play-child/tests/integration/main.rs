@@ -107,8 +107,8 @@ version = "0.1.0"
 [engine.packages]
 enabled = ["acacia-script-rs"]
 [native_plugins]
-first = { path = "script_first", importers = false }
-second = { path = "script_second", importers = false }
+first = { path = "script_first" }
+second = { path = "script_second" }
 "#,
     )
     .unwrap();

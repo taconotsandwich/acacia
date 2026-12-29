@@ -19,29 +19,14 @@ loader = ["library"]
 host-symbol = ["dep:thiserror"]
 importer-validation = ["std", "dep:object"]
 hot-reload = ["loader", "dep:acacia-fs"]
-native-importer = [
-    "importer-validation",
-    "loader",
-    "dep:acacia-asset",
-    "acacia-asset/authoring",
-    "dep:acacia-import-protocol",
-    "dep:acacia-script-rs-derive",
-    "dep:serde_json",
-    "dep:tempfile",
-]
 
 [dependencies]
 acacia-ffi-abi = { path = "../acacia-ffi-abi", default-features = false }
 object = { workspace = true, optional = true, features = ["elf", "macho"] }
-acacia-asset = { path = "../acacia-asset", optional = true, default-features = false, features = ["std"] }
-acacia-import-protocol = { path = "../acacia-import-protocol", optional = true }
-acacia-script-rs-derive = { path = "../acacia-script-rs-derive", optional = true }
 acacia-fs = { path = "../acacia-fs", optional = true, features = ["watch"] }
 libloading = { workspace = true, optional = true }
 linkme = { workspace = true, optional = true }
-serde_json = { workspace = true, optional = true }
 spin = { version = "=0.12.3", default-features = false, features = ["mutex", "spin_mutex"] }
-tempfile = { workspace = true, optional = true }
 thiserror = { version = "=2.0.21", default-features = false, optional = true }
 tracing = { workspace = true, optional = true }
 

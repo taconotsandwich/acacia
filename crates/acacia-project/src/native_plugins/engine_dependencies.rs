@@ -2,11 +2,10 @@
 //!
 //! A game reaches the engine through `acacia`, the facade, and nothing else:
 //! every other engine crate is internal and can change or disappear in any
-//! engine update. That holds for every plugin kind: an importer plugin finds
-//! its API in `acacia::editor::assets`, beside the plugin ABI in
-//! `acacia::plugin`, and an editor plugin finds the plugin ABI there. The
-//! check reads the plugin's `Cargo.toml` and that of every path crate it
-//! reaches, without running Cargo, so it fails before any build starts.
+//! engine update. That holds for every plugin kind: an editor plugin finds
+//! the plugin ABI in `acacia::plugin`. The check reads the plugin's
+//! `Cargo.toml` and that of every path crate it reaches, without running
+//! Cargo, so it fails before any build starts.
 
 use std::{
     collections::{BTreeSet, VecDeque},
@@ -301,7 +300,7 @@ fn module_paths(modules: &[&FacadeModule], package_features: &[&str]) -> String 
 struct FacadeModule {
     /// The package the module's crate is, the facade's renames resolved.
     crate_name: String,
-    /// Its path under `acacia`, such as `audio` or `editor::assets`.
+    /// Its path under `acacia`, such as `audio` or `rendering3d`.
     name: String,
     /// The features it is behind: one of each list has to be on. A list that
     /// another list already satisfies is left out.

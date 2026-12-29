@@ -106,13 +106,7 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
             PathBuf::from("malformed-worker"),
             process_id,
             SessionToken::new([1; 32]),
-            WorkerInitialization::new(
-                "test-engine",
-                ImportTarget::default(),
-                vec!["acacia-core".into()],
-                Vec::new(),
-            )
-            .unwrap(),
+            WorkerInitialization::new("test-engine", ImportTarget::default(), vec!["acacia-core".into()]).unwrap(),
             "test-worker".into(),
         );
     });

@@ -1,6 +1,6 @@
 use acacia_asset::registry::AssetRegistry;
 use acacia_asset::{
-    ImportStage, ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
+    ImporterCatalog, ImporterCatalogEntry, ImporterDeclaration, ImporterImplementation, ImporterMetadata,
     ImporterSettingsSchema,
 };
 use acacia_editor::project::{
@@ -15,9 +15,9 @@ mod skeletal2d;
 #[path = "animation/sprite.rs"]
 mod sprite;
 
-fn test_importer_catalog(importer_id: &str, extension: &str, stage: ImportStage) -> ImporterCatalog {
+fn test_importer_catalog(importer_id: &str, extension: &str) -> ImporterCatalog {
     let declaration = ImporterDeclaration::new(
-        ImporterMetadata::new(importer_id, "test-catalog", "acacia-core", [extension], stage),
+        ImporterMetadata::new(importer_id, "test-catalog", "acacia-core", [extension]),
         ImporterSettingsSchema::empty(),
     )
     .expect("construct test importer declaration");
@@ -237,7 +237,7 @@ fn animation_clip3d_sample_rate_edit_rolls_back_when_reimport_fails() {
     )
     .unwrap();
     let mut registry = AssetRegistry::new();
-    let asset_id = test_importer_catalog("acaciadata", "acaciadata", ImportStage::Aggregate)
+    let asset_id = test_importer_catalog("acaciadata", "acaciadata")
         .register_imported_source(&mut registry, relative_path, ANIMATION_CLIP_3D_DATA_TYPE)
         .unwrap()
         .to_string();

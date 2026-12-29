@@ -32,7 +32,7 @@ Package: `acacia-video`. Zone: tooling.
 
 ## Key types
 
-- `VideoImporter`: importer `video` at `ImportStage::Source` over
+- `VideoImporter`: importer `video` over
   `IMPORTABLE_VIDEO_EXTENSIONS`; its algorithm version
   The action identity names the importer, transcode
   profile, settings and artifact contracts.

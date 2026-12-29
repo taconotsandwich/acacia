@@ -68,7 +68,6 @@ fn out_of_process_progress_reaches_the_coordinator_in_order_before_completion() 
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".to_string(), PACKAGE_PROGRESS_REPORTING.to_string()],
-        Vec::new(),
     )
     .unwrap();
     let (supervisor, _) = WorkerSupervisor::start(
@@ -250,7 +249,6 @@ fn startup_timeout_kills_the_silent_process_tree() {
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .unwrap();
     let config = WorkerPoolConfig::new(
@@ -295,7 +293,6 @@ fn probe_registry(config: WorkerPoolConfig) -> ImporterRegistry {
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".to_string(), PACKAGE_ID.to_string()],
-        Vec::new(),
     )
     .expect("supervisor fixture initialization");
     ImporterRegistry::start_worker_with_config(

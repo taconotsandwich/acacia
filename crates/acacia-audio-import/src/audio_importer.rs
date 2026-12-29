@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, ImportStage,
-    Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
+    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult, Importer,
+    ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettings, ImporterSettingsSchema,
 };
 use acacia_audio_codec::stream::imported::write_imported_audio_header;
 use acacia_audio_codec::stream::probe::{AudioProbe, probe};
@@ -142,7 +142,6 @@ impl Importer for AudioImporter {
             "0",
             "acacia-audio",
             ["wav", "ogg", "flac", "opus", "qoa", "mp3"],
-            ImportStage::Source,
         )
     }
 

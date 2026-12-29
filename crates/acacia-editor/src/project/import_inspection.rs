@@ -121,9 +121,6 @@ fn format_target(target: &ImportTarget) -> String {
 fn format_implementation(implementation: &ImporterImplementation) -> String {
     match implementation {
         ImporterImplementation::BuiltIn => "Built-in".to_string(),
-        ImporterImplementation::Native { library_sha256 } => {
-            format!("Native; library_sha256={library_sha256}")
-        }
         ImporterImplementation::Managed { assembly_sha256 } => {
             format!("Managed; assembly_sha256={assembly_sha256}")
         }

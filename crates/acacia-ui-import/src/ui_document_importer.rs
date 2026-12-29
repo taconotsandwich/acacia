@@ -11,9 +11,7 @@
 
 use std::path::Path;
 
-use acacia_asset::{
-    AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, ImportStage, Importer, ImporterMetadata,
-};
+use acacia_asset::{AssetKey, AssetRegistryError, ImportExecuteRequest, ImportResult, Importer, ImporterMetadata};
 use acacia_core::Asset;
 use acacia_node::NodeAsset;
 use acacia_ui_authoring::ui_authoring_manifest;
@@ -25,13 +23,7 @@ pub struct UIDocumentImporter;
 
 impl Importer for UIDocumentImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "ui-document",
-            ALGORITHM_VERSION,
-            "acacia-ui",
-            ["html"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("ui-document", ALGORITHM_VERSION, "acacia-ui", ["html"])
     }
 
     fn settings_schema(&self) -> acacia_asset::ImporterSettingsSchema {

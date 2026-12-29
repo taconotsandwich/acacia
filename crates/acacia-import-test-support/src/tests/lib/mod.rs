@@ -3,8 +3,8 @@ use std::path::{Path, PathBuf};
 
 use acacia_asset::{
     AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportResult,
-    ImportStage, ImportTarget, Importer, ImporterImplementation, ImporterMetadata, ImporterSettings,
-    ImporterSettingsSchema, hash_file,
+    ImportTarget, Importer, ImporterImplementation, ImporterMetadata, ImporterSettings, ImporterSettingsSchema,
+    hash_file,
 };
 use acacia_core::AssetId;
 use tempfile::TempDir;
@@ -15,13 +15,7 @@ struct TestImporter;
 
 impl Importer for TestImporter {
     fn metadata(&self) -> ImporterMetadata {
-        ImporterMetadata::new(
-            "test-support",
-            "algorithm-7",
-            "acacia-import-test-support",
-            ["bin"],
-            ImportStage::Source,
-        )
+        ImporterMetadata::new("test-support", "algorithm-7", "acacia-import-test-support", ["bin"])
     }
 
     fn settings_schema(&self) -> ImporterSettingsSchema {

@@ -179,8 +179,7 @@ namespace Acacia.SourceGenerator
                     .Append(", ")
                     .Append("new string[] { ")
                     .Append(extensions)
-                    .Append(" }, ")
-                    .Append("global::Acacia.Editor.Assets.AssetImportStage.Source), ")
+                    .Append(" }), ")
                     .Append("static () => new ")
                     .Append(importer.CodeName)
                     .AppendLine("());");
