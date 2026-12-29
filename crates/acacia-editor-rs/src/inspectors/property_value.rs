@@ -10,6 +10,10 @@ use serde::{Deserialize, Serialize};
 #[serde(tag = "kind")]
 pub enum PropertyValue {
     Null,
+    UInt {
+        #[serde(rename = "uintValue")]
+        value: u64,
+    },
     Value {
         value: Value,
         #[serde(rename = "typeName", default, skip_serializing_if = "Option::is_none")]
@@ -24,6 +28,14 @@ pub enum PropertyValue {
     Enum {
         #[serde(rename = "stringValue")]
         value: String,
+        #[serde(rename = "typeName", default, skip_serializing_if = "Option::is_none")]
+        type_name: Option<String>,
+    },
+    Reference {
+        #[serde(rename = "referenceId", default)]
+        reference_id: u64,
+        #[serde(rename = "concreteTypeId")]
+        concrete_type_id: Option<u64>,
         #[serde(rename = "typeName", default, skip_serializing_if = "Option::is_none")]
         type_name: Option<String>,
     },
@@ -55,6 +67,10 @@ impl PropertyValue {
 
     pub fn int(value: i64) -> Self {
         Self::value(Value::Int(value))
+    }
+
+    pub fn uint(value: u64) -> Self {
+        Self::UInt { value }
     }
 
     pub fn float(value: f64) -> Self {
@@ -110,6 +126,14 @@ impl PropertyValue {
         }
     }
 
+    pub fn reference(concrete_type_id: Option<u64>, type_name: Option<String>) -> Self {
+        Self::Reference {
+            reference_id: 0,
+            concrete_type_id,
+            type_name,
+        }
+    }
+
     pub fn array(items: Vec<PropertyValue>) -> Self {
         Self::Array { items }
     }
@@ -132,6 +156,13 @@ impl PropertyValue {
 
     pub fn as_int(&self) -> Option<i64> {
         self.as_value().and_then(Value::as_int)
+    }
+
+    pub fn as_uint(&self) -> Option<u64> {
+        match self {
+            Self::UInt { value } => Some(*value),
+            _ => None,
+        }
     }
 
     pub fn as_float(&self) -> Option<f64> {
@@ -180,9 +211,10 @@ impl PropertyValue {
 
     pub fn type_name(&self) -> Option<&str> {
         match self {
-            Self::Value { type_name, .. } | Self::Node { type_name, .. } | Self::Enum { type_name, .. } => {
-                type_name.as_deref()
-            }
+            Self::Value { type_name, .. }
+            | Self::Node { type_name, .. }
+            | Self::Enum { type_name, .. }
+            | Self::Reference { type_name, .. } => type_name.as_deref(),
             _ => None,
         }
     }

@@ -107,18 +107,13 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert!(bool_field(property, "isNullable"));
     let options = list_field(property, "options");
     assert_eq!(options.len(), 2);
+    assert_eq!(string_field(&options[0], "value"), "");
     assert_eq!(string_field(&options[0], "displayName"), "Not set");
-    assert_eq!(u64_field(&options[0], "typeId"), 0);
-    let null_selection = object_field_value(&options[0], "value");
-    assert_eq!(string_field(null_selection, "kind"), "ReferenceType");
-    assert_eq!(u64_field(null_selection, "typeId"), 0);
+    assert!(matches!(object_field_value(&options[0], "typeId"), EditorHostValue::Null));
     let option = &options[1];
+    assert_eq!(string_field(option, "value"), implementer_name);
     assert_eq!(string_field(option, "displayName"), "EnemyTarget");
-    assert_eq!(string_field(option, "fullName"), implementer_name);
     assert_eq!(u64_field(option, "typeId"), implementer_id);
-    let type_selection = object_field_value(option, "value");
-    assert_eq!(string_field(type_selection, "kind"), "ReferenceType");
-    assert_eq!(u64_field(type_selection, "typeId"), implementer_id);
 
     let owner_ref = object([
         ("stableId", "script://GameAssembly/Game.Owner".to_string().into()),
@@ -162,7 +157,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(42))]),
+                object([("kind", "Reference".into()), ("concreteTypeId", EditorHostValue::U64(42))]),
             ),
     );
     let error = invalid_type.error.expect("a contract-external type ID must fail");
@@ -177,7 +172,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([("kind", "ReferenceType".into()), ("typeId", implementer_id.into())]),
+                object([("kind", "Reference".into()), ("concreteTypeId", implementer_id.into())]),
             ),
     );
     assert!(created.is_success(), "{:?}", created.error);
@@ -210,7 +205,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
                 .with_argument("path", path.into())
                 .with_argument(
                     "value",
-                    object([("kind", "ReferenceType".into()), ("typeId", implementer_id.into())]),
+                    object([("kind", "Reference".into()), ("concreteTypeId", implementer_id.into())]),
                 ),
         );
         assert!(edited.is_success(), "{path}: {:?}", edited.error);
@@ -237,7 +232,7 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(0))]),
+                object([("kind", "Reference".into()), ("concreteTypeId", EditorHostValue::Null)]),
             ),
     );
     assert!(cleared.is_success(), "{:?}", cleared.error);

@@ -230,6 +230,79 @@ public sealed class AuthoredValueDecodingTests
     }
 
     [Fact]
+    public void NativeEditorHost_RoundTripsUIntAndReferencePropertyValuesAndOptions()
+    {
+        var unsigned = Decode<PropertyValue>($$"""{"kind":"UInt","uintValue":{{ulong.MaxValue}}}""");
+        Assert.Equal(PropertyValueKind.UInt, unsigned.Kind);
+        Assert.Equal(ulong.MaxValue, unsigned.UIntValue);
+        string uintJson = NativeEditorHostWire.SerializeRequest(
+            new EditorHostRequest(
+                RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+                new Dictionary<string, object?> { ["value"] = PropertyValue.UInt(ulong.MaxValue) },
+                ExpectedResultType: null
+            )
+        );
+        Assert.Contains($"\"uintValue\":{ulong.MaxValue}", uintJson);
+
+        var reference = Decode<PropertyValue>(
+            """{"kind":"Reference","referenceId":7,"concreteTypeId":42,"typeName":"Game.ITarget"}"""
+        );
+        Assert.Equal(PropertyValueKind.Reference, reference.Kind);
+        Assert.Equal(7UL, reference.ReferenceId);
+        Assert.Equal(42UL, reference.ConcreteTypeId);
+        Assert.Equal("Game.ITarget", reference.TypeName);
+
+        var cleared = Decode<PropertyValue>(
+            """{"kind":"Reference","referenceId":0,"concreteTypeId":null,"typeName":"Game.ITarget"}"""
+        );
+        Assert.Equal(PropertyValueKind.Reference, cleared.Kind);
+        Assert.Equal(0UL, cleared.ReferenceId);
+        Assert.Null(cleared.ConcreteTypeId);
+
+        string refJson = NativeEditorHostWire.SerializeRequest(
+            new EditorHostRequest(
+                RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+                new Dictionary<string, object?> { ["value"] = PropertyValue.Reference(42UL, "Game.ITarget") },
+                ExpectedResultType: null
+            )
+        );
+        Assert.Contains("\"kind\":\"Reference\"", refJson);
+        Assert.Contains("\"concreteTypeId\":42", refJson);
+        Assert.DoesNotContain("\"referenceId\"", refJson);
+
+        var schema = Decode<ComponentSchema>("""
+            {
+              "componentType": { "stableId": "acacia.test.Ref", "displayName": "Ref" },
+              "displayName": "Ref",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": [
+                {
+                  "path": "target",
+                  "displayName": "Target",
+                  "kind": "Reference",
+                  "typeName": "Game.ITarget",
+                  "source": "Generated",
+                  "isReadOnly": false,
+                  "isNullable": true,
+                  "group": null,
+                  "tooltip": null,
+                  "min": null,
+                  "max": null,
+                  "options": [
+                    { "value": "", "displayName": "Not set", "typeId": null },
+                    { "value": "Game.EnemyTarget", "displayName": "EnemyTarget", "typeId": 42 }
+                  ]
+                }
+              ]
+            }
+            """);
+        var options = Assert.Single(schema.Properties).Options;
+        Assert.Equal(new PropertyOption("", "Not set", null), options[0]);
+        Assert.Equal(new PropertyOption("Game.EnemyTarget", "EnemyTarget", 42UL), options[1]);
+    }
+
+    [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {
         var target = new InspectorTarget<AuthoredValuesTestScript>(

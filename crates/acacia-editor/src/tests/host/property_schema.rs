@@ -253,3 +253,99 @@ fn script_property_schema_includes_field_hints_and_order() {
     assert_eq!(object_field_value(accel_schema, "min"), &EditorHostValue::F64(1.0));
     assert_eq!(object_field_value(accel_schema, "max"), &EditorHostValue::F64(50.0));
 }
+
+#[test]
+fn u64_property_value_round_trips_full_range_as_uint() {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.BigUint").unwrap(),
+        "BigUint",
+        "BigUint",
+        ComponentCategory::Custom("test".into()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor
+        .fields
+        .push(acacia_api_desc::field_descriptor!("mask", "Mask", FieldType::U64));
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let node_id = uuid::Uuid::new_v4().to_string();
+    let mut node = Node::new(node_id.clone(), "BigUint Owner");
+    node.components.insert(
+        "BigUint".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::from_iter([(
+            "mask".to_string(),
+            acacia_binary::u64_to_value(u64::MAX),
+        )])),
+    );
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_nodes(vec![node]);
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let component = object([
+        ("stableId", "acacia.test.BigUint".to_string().into()),
+        ("displayName", "BigUint".into()),
+    ]);
+
+    let initial = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
+                .with_argument("node", node_id.clone().into())
+                .with_argument("componentType", component.clone())
+                .with_argument("path", "mask".into()),
+        )
+        .value
+        .expect("initial value");
+    assert_eq!(string_field(&initial, "kind"), "UInt");
+    assert_eq!(u64_field(&initial, "uintValue"), u64::MAX);
+
+    let above_i64 = (i64::MAX as u64) + 17;
+    let written = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+            .with_argument("node", node_id.clone().into())
+            .with_argument("componentType", component.clone())
+            .with_argument("path", "mask".into())
+            .with_argument(
+                "value",
+                object([("kind", "UInt".into()), ("uintValue", EditorHostValue::U64(above_i64))]),
+            ),
+    );
+    assert!(written.is_success(), "SetValue UInt failed: {:?}", written.error);
+
+    let reread = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValue")
+                .with_argument("node", node_id.clone().into())
+                .with_argument("componentType", component.clone())
+                .with_argument("path", "mask".into()),
+        )
+        .value
+        .expect("reread value");
+    assert_eq!(string_field(&reread, "kind"), "UInt");
+    assert_eq!(u64_field(&reread, "uintValue"), above_i64);
+
+    let via_string = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+            .with_argument("node", node_id.clone().into())
+            .with_argument("componentType", component.clone())
+            .with_argument("path", "mask".into())
+            .with_argument("value", u64::MAX.to_string().into()),
+    );
+    assert!(via_string.is_success(), "{:?}", via_string.error);
+
+    let via_int = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValue")
+            .with_argument("node", node_id.into())
+            .with_argument("componentType", component)
+            .with_argument("path", "mask".into())
+            .with_argument(
+                "value",
+                object([
+                    ("kind", "Value".into()),
+                    ("value", object([("int", EditorHostValue::I64(42))])),
+                ]),
+            ),
+    );
+    assert!(via_int.is_success(), "{:?}", via_int.error);
+}

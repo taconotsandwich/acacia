@@ -12,6 +12,7 @@ public readonly record struct PropertyValue
     public ValueShape? Shape { get; init; }
     public bool BoolValue { get; init; }
     public long IntValue { get; init; }
+    public ulong UIntValue { get; init; }
     public double FloatValue { get; init; }
     public string? StringValue { get; init; }
     public Vector2 Vector2Value { get; init; }
@@ -22,6 +23,8 @@ public readonly record struct PropertyValue
     public NodeRef NodeValue { get; init; }
     public AssetId AssetValue { get; init; }
     public ulong IdValue { get; init; }
+    public ulong ReferenceId { get; init; }
+    public ulong? ConcreteTypeId { get; init; }
     public string? TypeName { get; init; }
     public IReadOnlyList<PropertyValue>? Items { get; init; }
     public IReadOnlyDictionary<string, PropertyValue>? Fields { get; init; }
@@ -43,6 +46,8 @@ public readonly record struct PropertyValue
             Shape = ValueShape.Int,
             IntValue = value,
         };
+
+    public static PropertyValue UInt(ulong value) => new() { Kind = PropertyValueKind.UInt, UIntValue = value };
 
     public static PropertyValue Float(double value) =>
         new()
@@ -144,6 +149,15 @@ public readonly record struct PropertyValue
             Kind = PropertyValueKind.Enum,
             StringValue = value,
             TypeName = enumType,
+        };
+
+    /// <summary>Selects a concrete <c>[Reference]</c> implementer (<see langword="null"/> clears the reference to null).</summary>
+    public static PropertyValue Reference(ulong? concreteTypeId, string? declaredType = null) =>
+        new()
+        {
+            Kind = PropertyValueKind.Reference,
+            ConcreteTypeId = concreteTypeId,
+            TypeName = declaredType,
         };
 
     /// <summary>An array value: one element per item, in order. The items are copied.</summary>

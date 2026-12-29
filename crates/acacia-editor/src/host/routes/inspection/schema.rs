@@ -322,22 +322,13 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
         ),
         FieldType::Reference { contract } => EditorHostValue::List(
             std::iter::once(object([
-                (
-                    "value",
-                    object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(0))]),
-                ),
-                ("typeId", EditorHostValue::U64(0)),
-                ("fullName", EditorHostValue::Null),
+                ("value", "".into()),
                 ("displayName", "Not set".into()),
+                ("typeId", EditorHostValue::Null),
             ]))
             .chain(contract.implementers.iter().map(|implementer| {
                 object([
-                    (
-                        "value",
-                        object([("kind", "ReferenceType".into()), ("typeId", implementer.type_id.into())]),
-                    ),
-                    ("typeId", implementer.type_id.into()),
-                    ("fullName", implementer.full_name.clone().into()),
+                    ("value", implementer.full_name.clone().into()),
                     (
                         "displayName",
                         implementer
@@ -348,6 +339,7 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
                             .to_string()
                             .into(),
                     ),
+                    ("typeId", implementer.type_id.into()),
                 ])
             }))
             .collect(),
