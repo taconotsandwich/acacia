@@ -722,7 +722,7 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
         app.world.add_component(
             line,
             LineRenderer::default()
-                .with_points(points)
+                .with_positions(points)
                 .with_start_width(0.01)
                 .with_end_width(0.01),
         );

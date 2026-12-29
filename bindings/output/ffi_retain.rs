@@ -2560,7 +2560,31 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_light3d_last_error();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_alignment();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_corner_vertices();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_end_cap_vertices();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_end_color();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_end_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_loop_line();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_point_count();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer_get_position();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_positions();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_start_color();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_start_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_texture_mode();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_get_use_world_space();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer_set_alignment();
         #[cfg(feature = "acacia-rendering3d")]
@@ -2571,6 +2595,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_line_renderer_set_end_color();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer_set_end_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_line_renderer_set_loop_line();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_line_renderer_set_point_count();
         #[cfg(feature = "acacia-rendering3d")]
@@ -4238,9 +4264,41 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_time_set_paused();
         fn acacia_time_set_scale();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_clear();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_alignment();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_autodestruct();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_corner_vertices();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_emitting();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_end_cap_vertices();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_end_color();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_end_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_min_vertex_distance();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_start_color();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_start_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_texture_mode();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_get_time();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_set_alignment();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer_set_autodestruct();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_set_corner_vertices();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer_set_emitting();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_set_end_cap_vertices();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer_set_end_color();
         #[cfg(feature = "acacia-rendering3d")]
@@ -4251,6 +4309,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_trail_renderer_set_start_color();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer_set_start_width();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_trail_renderer_set_texture_mode();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_trail_renderer_set_time();
         #[cfg(feature = "dimension-2d")]
@@ -7421,7 +7481,31 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_light3d_last_error as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_alignment as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_corner_vertices as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_end_cap_vertices as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_end_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_end_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_loop_line as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_point_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer_get_position as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_positions as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_start_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_start_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_texture_mode as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_get_use_world_space as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer_set_alignment as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -7432,6 +7516,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_line_renderer_set_end_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer_set_end_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_line_renderer_set_loop_line as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_line_renderer_set_point_count as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -9099,9 +9185,41 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_time_set_paused as *const () as usize);
     black_box(acacia_time_set_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_alignment as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_autodestruct as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_corner_vertices as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_emitting as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_end_cap_vertices as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_end_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_end_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_min_vertex_distance as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_start_color as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_start_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_texture_mode as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_get_time as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_set_alignment as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer_set_autodestruct as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_set_corner_vertices as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer_set_emitting as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_set_end_cap_vertices as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer_set_end_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
@@ -9112,6 +9230,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_trail_renderer_set_start_color as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer_set_start_width as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_trail_renderer_set_texture_mode as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_trail_renderer_set_time as *const () as usize);
     #[cfg(feature = "dimension-2d")]

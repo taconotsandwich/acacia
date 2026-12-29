@@ -58,15 +58,19 @@ impl Default for LineRenderer {
 }
 
 impl LineRenderer {
-    pub fn points(&self) -> &[Vec3] {
+    pub fn positions(&self) -> &[Vec3] {
         &self.points
     }
 
     #[must_use]
-    pub fn with_points(mut self, points: Vec<Vec3>) -> Self {
-        self.points = points;
+    pub fn with_positions(mut self, positions: Vec<Vec3>) -> Self {
+        self.points = positions;
         self.state.dirty = true;
         self
+    }
+
+    pub fn point_count(&self) -> usize {
+        self.points.len()
     }
 
     pub fn start_width(&self) -> f32 {

@@ -223,6 +223,10 @@ pub fn apply_line_set_use_world_space(line: &mut LineRenderer, use_world: bool) 
     line.set_use_world_space(use_world);
 }
 
+pub fn apply_line_set_loop_line(line: &mut LineRenderer, loop_line: bool) {
+    line.set_loop_line(loop_line);
+}
+
 pub fn check_line_set_alignment(_current: &LineRenderer, raw: i32) -> Result<LineAlignment, LineWriteError> {
     line_alignment_from_i32(raw).ok_or(LineWriteError::InvalidAlignment)
 }
@@ -296,4 +300,40 @@ pub fn apply_trail_set_autodestruct(trail: &mut TrailRenderer, autodestruct: boo
 
 pub fn apply_trail_set_emitting(trail: &mut TrailRenderer, emitting: bool) {
     trail.set_emitting(emitting);
+}
+
+pub fn check_trail_set_corner_vertices(_current: &TrailRenderer, count: i32) -> Result<u32, LineWriteError> {
+    u32::try_from(count).map_err(|_| LineWriteError::NegativeCount("corner vertex count"))
+}
+
+pub fn apply_trail_set_corner_vertices(trail: &mut TrailRenderer, count: u32) {
+    trail.set_corner_vertices(count);
+}
+
+pub fn check_trail_set_end_cap_vertices(_current: &TrailRenderer, count: i32) -> Result<u32, LineWriteError> {
+    u32::try_from(count).map_err(|_| LineWriteError::NegativeCount("end cap vertex count"))
+}
+
+pub fn apply_trail_set_end_cap_vertices(trail: &mut TrailRenderer, count: u32) {
+    trail.set_end_cap_vertices(count);
+}
+
+pub fn check_trail_set_alignment(_current: &TrailRenderer, raw: i32) -> Result<LineAlignment, LineWriteError> {
+    line_alignment_from_i32(raw).ok_or(LineWriteError::InvalidAlignment)
+}
+
+pub fn apply_trail_set_alignment(trail: &mut TrailRenderer, alignment: LineAlignment) {
+    trail.set_alignment(alignment);
+}
+
+pub fn check_trail_set_texture_mode(_current: &TrailRenderer, raw: i32) -> Result<TextureMode, LineWriteError> {
+    texture_mode_from_i32(raw).ok_or(LineWriteError::InvalidTextureMode)
+}
+
+pub fn apply_trail_set_texture_mode(trail: &mut TrailRenderer, mode: TextureMode) {
+    trail.set_texture_mode(mode);
+}
+
+pub fn apply_trail_clear(trail: &mut TrailRenderer, (): ()) {
+    trail.clear();
 }

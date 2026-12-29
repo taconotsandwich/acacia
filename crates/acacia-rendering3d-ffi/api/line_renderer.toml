@@ -19,6 +19,15 @@ skip_csharp = true
 variants = ["Stretch", "Tile", "DistributePerSegment"]
 
 [[functions]]
+name = "acacia_line_renderer_get_point_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the number of points in the LineRenderer component."
+
+[[functions]]
 name = "acacia_line_renderer_set_point_count"
 returns = "StatusCode"
 params = [
@@ -52,6 +61,17 @@ params = [
 doc = "Get a single point position by index."
 
 [[functions]]
+name = "acacia_line_renderer_get_positions"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_positions", type = "*mut f32" },
+    { name = "capacity", type = "i32" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Copy all line points into a contiguous float buffer (3 floats per point), or query count when out_positions is null and capacity is 0."
+
+[[functions]]
 name = "acacia_line_renderer_set_positions"
 returns = "StatusCode"
 params = [
@@ -60,6 +80,15 @@ params = [
     { name = "count", type = "i32" },
 ]
 doc = "Replace all line points from a contiguous float array (3 floats per point)."
+
+[[functions]]
+name = "acacia_line_renderer_get_start_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut f32" },
+]
+doc = "Get the line start width."
 
 [[functions]]
 name = "acacia_line_renderer_set_start_width"
@@ -71,6 +100,15 @@ params = [
 doc = "Set the line start width."
 
 [[functions]]
+name = "acacia_line_renderer_get_end_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut f32" },
+]
+doc = "Get the line end width."
+
+[[functions]]
 name = "acacia_line_renderer_set_end_width"
 returns = "StatusCode"
 params = [
@@ -78,6 +116,18 @@ params = [
     { name = "width", type = "f32" },
 ]
 doc = "Set the line end width."
+
+[[functions]]
+name = "acacia_line_renderer_get_start_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Get the start color of the line (RGBA)."
 
 [[functions]]
 name = "acacia_line_renderer_set_start_color"
@@ -92,6 +142,18 @@ params = [
 doc = "Set the start color of the line (RGBA)."
 
 [[functions]]
+name = "acacia_line_renderer_get_end_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Get the end color of the line (RGBA)."
+
+[[functions]]
 name = "acacia_line_renderer_set_end_color"
 returns = "StatusCode"
 params = [
@@ -104,6 +166,15 @@ params = [
 doc = "Set the end color of the line (RGBA)."
 
 [[functions]]
+name = "acacia_line_renderer_get_corner_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the number of corner smoothing subdivisions."
+
+[[functions]]
 name = "acacia_line_renderer_set_corner_vertices"
 returns = "StatusCode"
 params = [
@@ -111,6 +182,15 @@ params = [
     { name = "count", type = "i32" },
 ]
 doc = "Set the number of corner smoothing subdivisions."
+
+[[functions]]
+name = "acacia_line_renderer_get_end_cap_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the number of end cap subdivisions."
 
 [[functions]]
 name = "acacia_line_renderer_set_end_cap_vertices"
@@ -122,6 +202,15 @@ params = [
 doc = "Set the number of end cap subdivisions."
 
 [[functions]]
+name = "acacia_line_renderer_get_use_world_space"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Get whether points are in world space (1) or local space (0)."
+
+[[functions]]
 name = "acacia_line_renderer_set_use_world_space"
 returns = "StatusCode"
 params = [
@@ -129,6 +218,15 @@ params = [
     { name = "value", type = "u8" },
 ]
 doc = "Set whether points are in world space (1) or local space (0)."
+
+[[functions]]
+name = "acacia_line_renderer_get_alignment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+doc = "Get the line alignment mode (0 = View, 1 = TransformZ)."
 
 [[functions]]
 name = "acacia_line_renderer_set_alignment"
@@ -140,6 +238,15 @@ params = [
 doc = "Set the line alignment mode (0 = View, 1 = TransformZ)."
 
 [[functions]]
+name = "acacia_line_renderer_get_texture_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+doc = "Get the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment)."
+
+[[functions]]
 name = "acacia_line_renderer_set_texture_mode"
 returns = "StatusCode"
 params = [
@@ -147,3 +254,21 @@ params = [
     { name = "value", type = "i32" },
 ]
 doc = "Set the texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment)."
+
+[[functions]]
+name = "acacia_line_renderer_get_loop_line"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Get whether the line loops back from the last point to the first (1) or stays open (0)."
+
+[[functions]]
+name = "acacia_line_renderer_set_loop_line"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "u8" },
+]
+doc = "Set whether the line loops back from the last point to the first (1) or stays open (0)."

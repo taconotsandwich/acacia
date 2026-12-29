@@ -39,7 +39,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `Unsupported` before deferring), renderer and override writes as a
    `Render3dCommand` (`push_domain_command`), light, probe, line, trail
    and shadow option writes through `push_world_command`, whose queue
-   applies first. Camera, light, probe and line point getters read the
+   applies first. Camera, light, probe, line and trail getters read the
    overlay first. An override write is checked against the renderer,
    material and set the overlay shows and lands after the renderer write
    before it, so a renderer added in the same dispatch takes overrides,

@@ -2,10 +2,16 @@ use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_line::LineRenderer;
 use acacia_rendering3d_ffi::line_renderer::{
-    acacia_line_renderer_get_position, acacia_line_renderer_set_alignment, acacia_line_renderer_set_end_color,
-    acacia_line_renderer_set_end_width, acacia_line_renderer_set_point_count, acacia_line_renderer_set_position,
+    acacia_line_renderer_get_alignment, acacia_line_renderer_get_corner_vertices,
+    acacia_line_renderer_get_end_cap_vertices, acacia_line_renderer_get_end_color, acacia_line_renderer_get_end_width,
+    acacia_line_renderer_get_loop_line, acacia_line_renderer_get_point_count, acacia_line_renderer_get_position,
+    acacia_line_renderer_get_positions, acacia_line_renderer_get_start_color, acacia_line_renderer_get_start_width,
+    acacia_line_renderer_get_texture_mode, acacia_line_renderer_get_use_world_space,
+    acacia_line_renderer_set_alignment, acacia_line_renderer_set_corner_vertices,
+    acacia_line_renderer_set_end_cap_vertices, acacia_line_renderer_set_end_color, acacia_line_renderer_set_end_width,
+    acacia_line_renderer_set_loop_line, acacia_line_renderer_set_point_count, acacia_line_renderer_set_position,
     acacia_line_renderer_set_positions, acacia_line_renderer_set_start_color, acacia_line_renderer_set_start_width,
-    acacia_line_renderer_set_texture_mode,
+    acacia_line_renderer_set_texture_mode, acacia_line_renderer_set_use_world_space,
 };
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
@@ -159,7 +165,7 @@ fn deferred_points_read_through_and_flush() {
         );
 
         assert_eq!(get_position(entity, 1).map(|p| p.x), Some(4.0));
-        let stored = scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().points().len());
+        let stored = scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().positions().len());
         assert_eq!(stored, 0);
 
         end_script_overlay();
@@ -171,7 +177,7 @@ fn deferred_points_read_through_and_flush() {
 
     let e = acacia_core::Entity::from(entity);
     let line = world.get_component::<LineRenderer>(e).unwrap();
-    let points = line.points();
+    let points = line.positions();
     assert_eq!(points.len(), 2);
     assert_eq!(points[1], glam::Vec3::new(4.0, 5.0, 6.0));
 
@@ -244,4 +250,190 @@ fn deferred_set_position_rejects_negative_index_before_world_lookup() {
     exit_deferred();
     assert_eq!(status, StatusCode::InvalidArgument);
     assert_eq!(peek_last_error(), "index out of bounds");
+}
+
+#[test]
+fn getters_round_trip_every_line_property_and_positions() {
+    with_line_entity(|entity| {
+        let data: [f32; 6] = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0];
+        assert_eq!(
+            // SAFETY: `data` holds two `x, y, z` positions.
+            unsafe { acacia_line_renderer_set_positions(entity, data.as_ptr(), 2) },
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_line_renderer_set_start_width(entity, 0.25), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_end_width(entity, 0.75), StatusCode::Ok);
+        assert_eq!(
+            acacia_line_renderer_set_start_color(entity, 0.2, 0.4, 0.6, 0.8),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_set_end_color(entity, 0.1, 0.3, 0.5, 0.9),
+            StatusCode::Ok
+        );
+        assert_eq!(acacia_line_renderer_set_corner_vertices(entity, 4), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_end_cap_vertices(entity, 3), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_use_world_space(entity, 0), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_alignment(entity, 1), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_texture_mode(entity, 2), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_loop_line(entity, 1), StatusCode::Ok);
+        assert_eq!(
+            acacia_line_renderer_set_loop_line(entity, 2),
+            StatusCode::InvalidArgument
+        );
+
+        let mut count = -1;
+        assert_eq!(
+            acacia_line_renderer_get_point_count(entity, Out::from(&mut count)),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 2);
+
+        let mut queried_count = -1;
+        assert_eq!(
+            // SAFETY: null with zero capacity queries the required point count.
+            unsafe {
+                acacia_line_renderer_get_positions(entity, std::ptr::null_mut(), 0, Out::from(&mut queried_count))
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(queried_count, 2);
+
+        let mut short = [0.0_f32; 3];
+        assert_eq!(
+            // SAFETY: `short` holds capacity 1.
+            unsafe { acacia_line_renderer_get_positions(entity, short.as_mut_ptr(), 1, Out::from(&mut queried_count)) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(queried_count, 2);
+
+        let mut out_positions = [0.0_f32; 6];
+        assert_eq!(
+            // SAFETY: `out_positions` holds capacity 2 (`6` floats).
+            unsafe {
+                acacia_line_renderer_get_positions(entity, out_positions.as_mut_ptr(), 2, Out::from(&mut queried_count))
+            },
+            StatusCode::Ok
+        );
+        assert_eq!(queried_count, 2);
+        assert_eq!(out_positions, data);
+
+        let mut start_width = 0.0_f32;
+        let mut end_width = 0.0_f32;
+        assert_eq!(
+            acacia_line_renderer_get_start_width(entity, Out::from(&mut start_width)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_end_width(entity, Out::from(&mut end_width)),
+            StatusCode::Ok
+        );
+        assert_eq!(start_width, 0.25);
+        assert_eq!(end_width, 0.75);
+
+        let (mut sr, mut sg, mut sb, mut sa) = (0.0, 0.0, 0.0, 0.0);
+        assert_eq!(
+            acacia_line_renderer_get_start_color(
+                entity,
+                Out::from(&mut sr),
+                Out::from(&mut sg),
+                Out::from(&mut sb),
+                Out::from(&mut sa),
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!([sr, sg, sb, sa], [0.2, 0.4, 0.6, 0.8]);
+
+        let (mut er, mut eg, mut eb, mut ea) = (0.0, 0.0, 0.0, 0.0);
+        assert_eq!(
+            acacia_line_renderer_get_end_color(
+                entity,
+                Out::from(&mut er),
+                Out::from(&mut eg),
+                Out::from(&mut eb),
+                Out::from(&mut ea),
+            ),
+            StatusCode::Ok
+        );
+        assert_eq!([er, eg, eb, ea], [0.1, 0.3, 0.5, 0.9]);
+
+        let mut corners = -1;
+        let mut caps = -1;
+        let mut world_space = 99_u8;
+        let mut alignment = -1;
+        let mut texture_mode = -1;
+        let mut loop_line = 99_u8;
+        assert_eq!(
+            acacia_line_renderer_get_corner_vertices(entity, Out::from(&mut corners)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_end_cap_vertices(entity, Out::from(&mut caps)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_use_world_space(entity, Out::from(&mut world_space)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_alignment(entity, Out::from(&mut alignment)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_texture_mode(entity, Out::from(&mut texture_mode)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_loop_line(entity, Out::from(&mut loop_line)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            (corners, caps, world_space, alignment, texture_mode, loop_line),
+            (4, 3, 0, 1, 2, 1)
+        );
+    });
+}
+
+#[test]
+fn deferred_loop_line_and_getters_read_through_overlay() {
+    reset_dispatch_state();
+    let mut world = setup_world();
+    let entity = enter_world(&mut world, |scope| {
+        let entity = create_entity_with_line(scope);
+        let e = acacia_core::Entity::from(entity);
+
+        enter_deferred();
+        begin_script_overlay();
+
+        assert_eq!(acacia_line_renderer_set_loop_line(entity, 1), StatusCode::Ok);
+        assert_eq!(acacia_line_renderer_set_start_width(entity, 2.5), StatusCode::Ok);
+
+        let mut loop_line = 0_u8;
+        let mut width = 0.0_f32;
+        assert_eq!(
+            acacia_line_renderer_get_loop_line(entity, Out::from(&mut loop_line)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_line_renderer_get_start_width(entity, Out::from(&mut width)),
+            StatusCode::Ok
+        );
+        assert_eq!(loop_line, 1);
+        assert_eq!(width, 2.5);
+        assert!(!scope.with_mut(|world| world.get_component::<LineRenderer>(e).unwrap().loop_line()));
+
+        end_script_overlay();
+        exit_deferred();
+        entity
+    })
+    .expect("no world is bound");
+    flush_core_commands(&mut world);
+
+    let line = world
+        .get_component::<LineRenderer>(acacia_core::Entity::from(entity))
+        .unwrap();
+    assert!(line.loop_line());
+    assert_eq!(line.start_width(), 2.5);
+
+    reset_dispatch_state();
 }

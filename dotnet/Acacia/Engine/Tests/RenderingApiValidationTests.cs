@@ -429,6 +429,10 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.MinVertexDistance = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.StartWidth = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.EndWidth = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.CornerVertices = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.EndCapVertices = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.Alignment = (LineAlignment)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.TextureMode = (TextureMode)255);
     }
 
     [Fact]

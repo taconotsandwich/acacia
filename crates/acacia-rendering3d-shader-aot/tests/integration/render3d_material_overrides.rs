@@ -396,7 +396,7 @@ fn a_clear_color_and_a_line_draw_what_a_texture_of_their_color_draws() {
         scene.app.world.add_component(
             line,
             LineRenderer::default()
-                .with_points(vec![
+                .with_positions(vec![
                     at.position() + Vec3::new(0.0, -8.0, 8.0),
                     at.position() + Vec3::new(0.0, 8.0, 8.0),
                 ])
