@@ -452,4 +452,40 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     internal sealed class TestOverlay : EditorOverlay { }
+
+    [Fact]
+    public void Overlays_registered_after_a_viewport_opens_are_created_for_it()
+    {
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
+        var events = new List<string>();
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            host.Overlays.OpenViewport("main");
+            Assert.Empty(host.Overlays.Snapshot());
+
+            EditorOverlayRegistry.Register(
+                new EditorOverlayDescriptor("acacia.tests.live-overlay", "Live", DefaultDisplay: true),
+                () => new RecordingOverlay(events)
+            );
+
+            var live = Assert.Single(host.Overlays.Snapshot());
+            Assert.Equal("main", live.Viewport);
+            Assert.Equal("acacia.tests.live-overlay", live.Id);
+            Assert.Equal("assets/editor/Live.html", live.Document);
+            Assert.Equal(new[] { "created:main", "panel:main" }, events);
+        }
+    }
+
+    private sealed class RecordingOverlay(List<string> events) : EditorOverlay
+    {
+        protected override void OnCreated(Viewport viewport) => events.Add($"created:{viewport.Id.Value}");
+
+        protected override void CreatePanelContent(EditorGui gui)
+        {
+            events.Add($"panel:{Viewport.Id.Value}");
+            gui.Load("assets/editor/Live.html");
+        }
+
+        protected override void OnWillBeDestroyed() => events.Add($"destroyed:{Viewport.Id.Value}");
+    }
 }
