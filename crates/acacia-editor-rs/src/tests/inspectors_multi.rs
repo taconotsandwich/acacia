@@ -5,9 +5,7 @@ use crate::{
     ComponentEditor, EditorContext, EditorGui, EditorPluginSession, FieldDrawer, FieldHandle, InspectorGui,
     LinkedEditorSession, LinkedEditors, PropertyValue, Value, json,
 };
-use acacia_script_manifest::editor::{
-    ComponentEditorDeclaration, DeclarationLevel, FieldDrawerDeclaration, ManagedEditorDeclarations,
-};
+use acacia_script_manifest::editor::ManagedEditorDeclarations;
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
 const SHARED: &str = "tests.shared";
@@ -21,11 +19,8 @@ fn heard(value: Value) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 
 #[derive(Default)]
 struct Shared;
-#[crate::component_editor("tests.shared")]
+#[crate::component_editor("tests.shared", supports_multi_edit = true)]
 impl ComponentEditor for Shared {
-    fn supports_multi_edit(&self) -> bool {
-        true
-    }
     fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         heard(json!("enable"))
     }
@@ -39,11 +34,8 @@ impl ComponentEditor for Shared {
 
 #[derive(Default)]
 struct SharedDrawer;
-#[crate::custom_field_drawer("script://Tests/SharedAttribute")]
+#[crate::custom_field_drawer("script://Tests/SharedAttribute", supports_multi_edit = true)]
 impl FieldDrawer for SharedDrawer {
-    fn supports_multi_edit(&self) -> bool {
-        true
-    }
     fn create_field_gui(
         &mut self,
         _: &EditorGui<Self>,
@@ -97,13 +89,6 @@ fn int(value: i64) -> Value {
 
 #[test]
 fn editors_and_drawers_leave_multi_edit_off_unless_they_opt_in() {
-    #[derive(Default)]
-    struct Plain;
-    impl ComponentEditor for Plain {}
-    impl FieldDrawer for Plain {}
-    assert!(!ComponentEditor::supports_multi_edit(&Plain));
-    assert!(!FieldDrawer::supports_multi_edit(&Plain));
-
     let document = declared();
     let opt_in = |kind: &str, key: &str, target: &str| {
         let entries = document[kind].as_array().unwrap();
@@ -127,57 +112,38 @@ fn declared() -> Value {
 }
 
 #[test]
-fn an_opt_in_reaches_only_the_declaration_of_its_own_target_and_type() {
+fn declarations_never_construct_a_default_editor_or_drawer() {
+    struct PanickingEditor;
+    impl Default for PanickingEditor {
+        fn default() -> Self {
+            panic!("declarations must not construct editors");
+        }
+    }
+    #[crate::component_editor("tests.panicking", supports_multi_edit = true)]
+    impl ComponentEditor for PanickingEditor {}
+
+    struct PanickingDrawer;
+    impl Default for PanickingDrawer {
+        fn default() -> Self {
+            panic!("declarations must not construct drawers");
+        }
+    }
+    #[crate::custom_field_drawer("script://Tests/PanickingAttribute", supports_multi_edit = true)]
+    impl FieldDrawer for PanickingDrawer {}
+
     let declared: ManagedEditorDeclarations = serde_json::from_value(declared()).unwrap();
-    let editor_type = |target: &str| {
-        let entry = declared
+    assert!(
+        declared
             .component_editors
             .iter()
-            .find(|entry| entry.component_type == target);
-        entry.unwrap().editor_type.clone()
-    };
-    let drawer_type = |target: &str| {
-        let entry = declared.field_drawers.iter().find(|entry| entry.attribute == target);
-        entry.unwrap().drawer_type.clone()
-    };
-    let editor = |component_type: &str, editor_type: String| ComponentEditorDeclaration {
-        component_type: component_type.into(),
-        editor_type,
-        level: DeclarationLevel::Package,
-        supports_multi_edit: false,
-    };
-    let drawer = |attribute: &str, drawer_type: String| FieldDrawerDeclaration {
-        attribute: attribute.into(),
-        drawer_type,
-        level: DeclarationLevel::Package,
-        supports_multi_edit: false,
-    };
-    let mut document = ManagedEditorDeclarations {
-        component_editors: vec![
-            editor(SHARED, editor_type(SHARED)),
-            editor(SHARED, editor_type("tests.counter")),
-            editor("tests.counter", editor_type(SHARED)),
-        ],
-        field_drawers: vec![
-            drawer(SHARED_ATTRIBUTE, drawer_type(SHARED_ATTRIBUTE)),
-            drawer(SHARED_ATTRIBUTE, drawer_type("script://Tests/RangeAttribute")),
-            drawer("script://Tests/RangeAttribute", drawer_type(SHARED_ATTRIBUTE)),
-        ],
-        ..ManagedEditorDeclarations::default()
-    };
-    crate::inspectors::apply_multi_edit_declarations(&mut document, |_| true).unwrap();
-    let editors: Vec<_> = document
-        .component_editors
-        .iter()
-        .map(|entry| entry.supports_multi_edit)
-        .collect();
-    let drawers: Vec<_> = document
-        .field_drawers
-        .iter()
-        .map(|entry| entry.supports_multi_edit)
-        .collect();
-    assert_eq!(editors, [true, false, false]);
-    assert_eq!(drawers, [true, false, false]);
+            .any(|entry| entry.component_type == "tests.panicking" && entry.supports_multi_edit)
+    );
+    assert!(
+        declared
+            .field_drawers
+            .iter()
+            .any(|entry| entry.attribute == "script://Tests/PanickingAttribute" && entry.supports_multi_edit)
+    );
 }
 
 #[test]

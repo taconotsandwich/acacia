@@ -64,6 +64,59 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void ComponentEditorRegistry_ReadsDeclarationsWithoutConstructingEditorsOrDrawers()
+    {
+        int created = 0;
+        var registry = ComponentEditorRegistry.Create(
+            new[]
+            {
+                (
+                    ComponentEditorLevel.Project,
+                    "Tests",
+                    (IReadOnlyList<ComponentEditorEntry>)
+                    [
+                        new ComponentEditorEntry(
+                            "script://Tests/Comp",
+                            "Tests.CompEditor",
+                            () =>
+                            {
+                                created++;
+                                throw new InvalidOperationException("must not construct editor");
+                            },
+                            SupportsMultiEdit: true
+                        ),
+                    ]
+                ),
+            },
+            new[]
+            {
+                (
+                    ComponentEditorLevel.Project,
+                    "Tests",
+                    (IReadOnlyList<FieldDrawerEntry>)
+                    [
+                        new FieldDrawerEntry(
+                            "script://Tests/Attr",
+                            "Tests.AttrDrawer",
+                            () =>
+                            {
+                                created++;
+                                throw new InvalidOperationException("must not construct drawer");
+                            },
+                            SupportsMultiEdit: true
+                        ),
+                    ]
+                ),
+            },
+            () => { }
+        );
+
+        Assert.True(Assert.Single(registry.Declarations).SupportsMultiEdit);
+        Assert.True(Assert.Single(registry.FieldDrawerDeclarations).SupportsMultiEdit);
+        Assert.Equal(0, created);
+    }
+
+    [Fact]
     public void ComponentEditorRegistry_RefusesASectionThatDoesNotListItsNodeFirst()
     {
         var registry = ComponentEditorRegistry.Create([], [], () => { });

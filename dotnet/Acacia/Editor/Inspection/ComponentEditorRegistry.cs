@@ -8,8 +8,8 @@ namespace Acacia.Editor.Inspection;
 /// component type the editor, and for each inspector attribute the drawer,
 /// declared at the highest level. Each editor is created the first time its
 /// section shows or one of its hooks runs, and kept for the session; each
-/// field a drawer draws gets a drawer of its own. The declarations create one
-/// more of each to ask whether it supports multi-edit.
+/// field a drawer draws gets a drawer of its own. Reading declarations never
+/// creates an editor or drawer instance.
 /// </summary>
 internal sealed partial class ComponentEditorRegistry
 {
@@ -68,7 +68,7 @@ internal sealed partial class ComponentEditorRegistry
                 chosen.Entry.ComponentType,
                 chosen.Entry.EditorType,
                 LevelName(chosen.Level),
-                chosen.Entry.Create().MultiEditSupported
+                chosen.Entry.SupportsMultiEdit
             ))
             .ToArray();
 
@@ -79,7 +79,7 @@ internal sealed partial class ComponentEditorRegistry
                 chosen.Entry.Attribute,
                 chosen.Entry.DrawerType,
                 LevelName(chosen.Level),
-                chosen.Entry.Create().SupportsMultiEdit
+                chosen.Entry.SupportsMultiEdit
             ))
             .ToArray();
 

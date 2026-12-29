@@ -9,13 +9,6 @@ namespace Acacia.Editor.Inspection;
 public abstract class FieldDrawer
 {
     /// <summary>
-    /// Whether the drawer draws its field while several selected nodes share
-    /// it, writing each value to all of them. Without it the field shows its
-    /// default row, read-only, while several nodes are selected.
-    /// </summary>
-    public virtual bool SupportsMultiEdit => false;
-
-    /// <summary>
     /// Build the field's GUI on <paramref name="gui"/>. A GUI that loads no
     /// document leaves the field its default row.
     /// </summary>

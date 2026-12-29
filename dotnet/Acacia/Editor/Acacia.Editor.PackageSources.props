@@ -357,6 +357,7 @@
     <Compile Include="EditorWindowAttribute.cs" />
     <Compile Include="EditorWindowStateLocation.cs" />
     <Compile Include="EditorWindowStateStore.cs" />
+    <Compile Include="Inspection/CustomComponentEditorAttribute.cs" />
     <Compile Include="Inspection/CustomFieldDrawerAttribute.cs" />
     <Compile Include="Inspection/FieldDrawer.cs" />
     <Compile Include="Inspection/FieldHandle.cs" />

@@ -5,15 +5,6 @@ namespace Acacia.Editor.Inspection;
 public abstract partial class ComponentEditor
 {
     /// <summary>
-    /// Whether the editor builds its section while several selected nodes
-    /// share the component, editing all of them. Without it the section shows
-    /// its default rows, read-only, while several nodes are selected.
-    /// </summary>
-    protected virtual bool SupportsMultiEdit => false;
-
-    internal bool MultiEditSupported => SupportsMultiEdit;
-
-    /// <summary>
     /// Runs when the component's section of the Inspector shows, before
     /// <c>CreateInspectorGui</c>: the Inspector came to show nodes that carry
     /// the component, by a selection change, an unlock or a reload. Another

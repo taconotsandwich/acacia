@@ -218,6 +218,9 @@ namespace Acacia.SourceGenerator
             );
             INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
             INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
+            INamedTypeSymbol? componentEditorAttribute = compilation.GetTypeByMetadataName(
+                CustomComponentEditorAttributeName
+            );
             INamedTypeSymbol? fieldDrawerBase = compilation.GetTypeByMetadataName(FieldDrawerBase);
             INamedTypeSymbol? fieldDrawerAttribute = compilation.GetTypeByMetadataName(CustomFieldDrawerAttributeName);
             INamedTypeSymbol? buildProcessorBase = compilation.GetTypeByMetadataName(BuildProcessorType);
@@ -265,7 +268,7 @@ namespace Acacia.SourceGenerator
 
                 if (componentEditorBase is not null)
                 {
-                    AddComponentEditor(compilation, scan, type, componentEditorBase);
+                    AddComponentEditor(compilation, scan, type, componentEditorBase, componentEditorAttribute);
                 }
 
                 if (fieldDrawerBase is not null)
@@ -566,7 +569,9 @@ namespace Acacia.SourceGenerator
                     .Append(SymbolDisplay.FormatLiteral(editor.TypeName, true))
                     .Append(", static () => new ")
                     .Append(editor.CodeName)
-                    .AppendLine("());");
+                    .Append("(), ")
+                    .Append(editor.SupportsMultiEdit ? "true" : "false")
+                    .AppendLine(");");
             }
 
             AppendFieldDrawers(sb, scan);

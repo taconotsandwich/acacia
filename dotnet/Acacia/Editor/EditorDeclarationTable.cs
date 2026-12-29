@@ -243,14 +243,22 @@ public sealed class EditorDeclarationTable
     /// <summary>
     /// The <c>ComponentEditor&lt;T&gt;</c> for the component with descriptor key <paramref name="componentType"/>.
     /// </summary>
-    public void ComponentEditor(string componentType, string editorType, Func<Inspection.ComponentEditor> create) =>
-        _componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create));
+    public void ComponentEditor(
+        string componentType,
+        string editorType,
+        Func<Inspection.ComponentEditor> create,
+        bool supportsMultiEdit = false
+    ) => _componentEditors.Add(new ComponentEditorEntry(componentType, editorType, create, supportsMultiEdit));
 
     /// <summary>
     /// The <c>FieldDrawer</c> for the inspector attribute with descriptor key <paramref name="attribute"/>.
     /// </summary>
-    public void FieldDrawer(string attribute, string drawerType, Func<Inspection.FieldDrawer> create) =>
-        _fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create));
+    public void FieldDrawer(
+        string attribute,
+        string drawerType,
+        Func<Inspection.FieldDrawer> create,
+        bool supportsMultiEdit = false
+    ) => _fieldDrawers.Add(new FieldDrawerEntry(attribute, drawerType, create, supportsMultiEdit));
 
     /// <summary>
     /// A <see cref="Acacia.Editor.Build.BuildProcessor"/> subclass, its <c>[ExecutionOrder]</c>

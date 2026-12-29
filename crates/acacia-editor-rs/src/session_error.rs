@@ -40,8 +40,6 @@ pub enum LinkedEditorError {
     #[error("No linked Rust editor session is running")]
     NotRunning,
     #[error("{0}")]
-    MultiEditCallbackPanicked(String),
-    #[error("{0}")]
     EncodeDeclarations(#[source] serde_json::Error),
     #[error("{0}")]
     EditorSession(#[from] EditorSessionError),

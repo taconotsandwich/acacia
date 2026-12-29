@@ -2796,6 +2796,7 @@ files = [
   "EditorWindowAttribute.cs",
   "EditorWindowStateLocation.cs",
   "EditorWindowStateStore.cs",
+  "Inspection/CustomComponentEditorAttribute.cs",
   "Inspection/CustomFieldDrawerAttribute.cs",
   "Inspection/FieldDrawer.cs",
   "Inspection/FieldHandle.cs",

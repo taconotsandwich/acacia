@@ -309,12 +309,16 @@ pub struct EditorComponentEditor {
     pub component_type: &'static str,
     /// The editor's full type name.
     pub editor_type: &'static str,
+    /// Whether the editor builds its GUI for several selected nodes.
+    pub supports_multi_edit: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct EditorFieldDrawer {
     pub attribute: &'static str,
     pub drawer_type: &'static str,
+    /// Whether the drawer builds its GUI for several selected nodes.
+    pub supports_multi_edit: bool,
 }
 
 /// A build-pipeline processor.

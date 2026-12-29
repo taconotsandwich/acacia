@@ -23,6 +23,7 @@ static FIXTURE_FIELD_DRAWER: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::FieldDrawer(EditorFieldDrawer {
         attribute: "script://GameAssembly/AcaciaEditorHostFixture.FixtureRangeAttribute",
         drawer_type: "AcaciaEditorHostFixture.FixtureFieldDrawer",
+        supports_multi_edit: false,
     }),
 };
 
@@ -154,6 +155,7 @@ static FIXTURE_COMPONENT_EDITOR: EditorDeclaration = EditorDeclaration {
     kind: EditorDeclarationKind::ComponentEditor(EditorComponentEditor {
         component_type: "script://GameAssembly/Acacia.Engine.Cameras2D.CameraFollow2D",
         editor_type: "AcaciaEditorHostFixture.FixtureCameraFollowEditor",
+        supports_multi_edit: false,
     }),
 };
 
