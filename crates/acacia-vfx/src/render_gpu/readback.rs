@@ -164,7 +164,7 @@ pub(super) fn submit_with_readback(
     mut encoder: acacia_gpu::api::CommandEncoder,
     state: &mut GpuParticleState,
     scripts: &[SlotScript],
-) -> Result<(), GpuError> {
+) -> Result<acacia_rhi::SubmissionId, GpuError> {
     let readback = if state.readback.due() {
         copy_alive_counts(gpu, &mut encoder, state, scripts)?
     } else {
@@ -174,7 +174,7 @@ pub(super) fn submit_with_readback(
     if let Some((staging, bytes, entries)) = readback {
         state.readback.submit(gpu, staging, bytes, submission, entries);
     }
-    Ok(())
+    Ok(submission)
 }
 
 /// Copy every executed pool's live count into a fresh staging buffer.

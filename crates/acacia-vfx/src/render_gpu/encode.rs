@@ -129,7 +129,7 @@ pub(super) fn run_frames(
         tracing::warn!(%error, "failed to bind the GPU particle frame");
         return;
     }
-    match encode_frame(gpu, state, &scripts, &cpu_sorts) {
+    match encode_frame(world, gpu, state, &scripts, &cpu_sorts) {
         Ok(()) => {
             for script in scripts {
                 if let Some(emitter) = emitter_mut(world, script.id) {
@@ -324,6 +324,7 @@ pub(super) fn encode_pool_sort(
 
 /// Encode and submit the frame, with an alive readback when one is due.
 fn encode_frame(
+    world: &mut World,
     gpu: &GpuDevice,
     state: &mut GpuParticleState,
     scripts: &[SlotScript],
@@ -332,61 +333,71 @@ fn encode_frame(
     if scripts.is_empty() && cpu_sorts.is_empty() {
         return Ok(());
     }
-    let slot = |id: GpuEmitterId| state.slots.get(&id);
-    let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
-        label: Some("acacia.particles.gpu.frame"),
-    });
-    for script in scripts {
-        if let (Some(slot), Some(grow)) = (slot(script.id), script.grow.as_ref()) {
-            grow.encode(&mut encoder, slot);
-        }
-    }
-    for script in scripts {
-        if let (Some(slot), Some(bytes)) = (slot(script.id), script.clear_events) {
-            encoder.clear_buffer(&slot.events, 0, Some(bytes));
-        }
-    }
-    if !scripts.is_empty() {
-        let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
-            label: Some("acacia.particles.gpu.simulate"),
-            timestamp_writes: None,
+    acacia_render::engine::profile_gpu_submission(world, gpu, |recorder| {
+        let slot = |id: GpuEmitterId| state.slots.get(&id);
+        let mut encoder = gpu.create_command_encoder(&acacia_gpu::api::CommandEncoderDescriptor {
+            label: Some("acacia.particles.gpu.frame"),
         });
         for script in scripts {
-            if let Some(slot) = slot(script.id) {
-                encode_slot(&mut pass, &state.pipelines, slot, script);
+            if let (Some(slot), Some(grow)) = (slot(script.id), script.grow.as_ref()) {
+                grow.encode(&mut encoder, slot);
             }
         }
-    }
-    // The release above consumed the collisions the previous frame's depth
-    // pass recorded; this frame's pass records afresh.
-    for script in scripts.iter().filter(|script| script.released) {
-        if let Some(slot) = slot(script.id) {
-            encoder.clear_buffer(&slot.events, 8, Some(4));
-        }
-    }
-    if !cpu_sorts.is_empty() || scripts.iter().any(|script| !script.sorts.is_empty()) {
-        let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
-            label: Some("acacia.particles.gpu.sort"),
-            timestamp_writes: None,
-        });
         for script in scripts {
+            if let (Some(slot), Some(bytes)) = (slot(script.id), script.clear_events) {
+                encoder.clear_buffer(&slot.events, 0, Some(bytes));
+            }
+        }
+        if !scripts.is_empty() {
+            recorder.begin_pass(&mut encoder, "vfx_gpu_simulate");
+            {
+                let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
+                    label: Some("acacia.particles.gpu.simulate"),
+                    timestamp_writes: None,
+                });
+                for script in scripts {
+                    if let Some(slot) = slot(script.id) {
+                        encode_slot(&mut pass, &state.pipelines, slot, script);
+                    }
+                }
+            }
+            recorder.end_pass(&mut encoder);
+        }
+        // The release above consumed the collisions the previous frame's depth
+        // pass recorded; this frame's pass records afresh.
+        for script in scripts.iter().filter(|script| script.released) {
             if let Some(slot) = slot(script.id) {
-                encode_sorts(&mut pass, &state.pipelines, slot, script);
+                encoder.clear_buffer(&slot.events, 8, Some(4));
             }
         }
-        for sort in cpu_sorts {
-            if let Some(pool) = state.pool_slot(sort.id, sort.sub.map(|i| i as u32)) {
-                encode_pool_sort(&mut pass, &state.pipelines, pool, &sort.offsets);
+        if !cpu_sorts.is_empty() || scripts.iter().any(|script| !script.sorts.is_empty()) {
+            recorder.begin_pass(&mut encoder, "vfx_gpu_sort");
+            {
+                let mut pass = encoder.begin_compute_pass(&acacia_gpu::api::ComputePassDescriptor {
+                    label: Some("acacia.particles.gpu.sort"),
+                    timestamp_writes: None,
+                });
+                for script in scripts {
+                    if let Some(slot) = slot(script.id) {
+                        encode_sorts(&mut pass, &state.pipelines, slot, script);
+                    }
+                }
+                for sort in cpu_sorts {
+                    if let Some(pool) = state.pool_slot(sort.id, sort.sub.map(|i| i as u32)) {
+                        encode_pool_sort(&mut pass, &state.pipelines, pool, &sort.offsets);
+                    }
+                }
             }
+            recorder.end_pass(&mut encoder);
         }
-    }
-    #[cfg(not(target_arch = "wasm32"))]
-    if !scripts.is_empty() {
-        submit_with_readback(gpu, encoder, state, scripts)?;
-    } else {
-        gpu.submit(encoder.finish())?;
-    }
-    #[cfg(target_arch = "wasm32")]
-    gpu.submit(encoder.finish())?;
-    Ok(())
+        #[cfg(not(target_arch = "wasm32"))]
+        let submission = if !scripts.is_empty() {
+            submit_with_readback(gpu, encoder, state, scripts)?
+        } else {
+            gpu.submit(encoder.finish())?
+        };
+        #[cfg(target_arch = "wasm32")]
+        let submission = gpu.submit(encoder.finish())?;
+        Ok((Some(submission), ()))
+    })
 }

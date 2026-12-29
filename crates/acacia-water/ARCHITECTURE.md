@@ -67,7 +67,9 @@ Package: `acacia-water`. Zone: runtime.
    force through the physics force buffer.
 3. With `runtime-render`, `update_gpu_water` (`PreRender`, set
    `WaterGpu`, after `CollectDrawLists`) advances the GPU cascades to the
-   same clock and adds `AcaciaWaterFeature` once to a 3D frame pipeline
+   same clock (recording `water_cascades` timestamps via
+   `acacia_render::engine::profile_gpu_submission`) and adds
+   `AcaciaWaterFeature` once to a 3D frame pipeline
    that has an opaque or G-buffer feature. It draws at `Transparents`,
    order 200, and is active only while there is water to draw, so the
    pipeline's feature list does not change from frame to frame.

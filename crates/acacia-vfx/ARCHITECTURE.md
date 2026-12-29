@@ -64,7 +64,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. `PreRender`: `prepare_gpu_particles_system` admits GPU emitters under the memory budget,
    uploads changed programs, curves and spawn records, uploads CPU-simulated emitters' particle
    lanes (`Particle`, 144 B) and trail histories, encodes GPU simulation steps, sub-emitters and
-   the draw-order sort across both backends, and publishes a `GpuDrawList`.
+   the draw-order sort across both backends (recording `vfx_gpu_simulate` and `vfx_gpu_sort`
+   timestamps via `acacia_render::engine::profile_gpu_submission`), and publishes a `GpuDrawList`.
 3. Render: the output preparer of `acacia::vfx_billboard` stages each
    registered view's pools from `GpuDrawList`; `AcaciaVfxBillboardFeature`
    draws both CPU-simulated and GPU-simulated emitters in one ordered

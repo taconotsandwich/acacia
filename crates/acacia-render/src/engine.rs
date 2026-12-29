@@ -55,6 +55,7 @@ pub use crate::render_graph::{
 };
 pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use crate::script_feature::{HostRenderFeatureDesc, register_host_render_feature_with_desc};
+pub use crate::timestamp_frame::{GpuPassRecorder, profile_gpu_submission};
 
 /// Convert a [`RenderGraphError`] into its stable numeric code for FFI error mapping.
 pub const fn render_graph_error_code(error: &RenderGraphError) -> u32 {
