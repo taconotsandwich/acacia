@@ -9,10 +9,10 @@ use acacia_benchmark_support::{BenchmarkSamples, criterion_case, record_measurem
 use acacia_gpu::GpuDevice;
 use criterion::{Bencher, Criterion, SamplingMode, criterion_group};
 
-mod gpu_timing;
+mod frame_device;
 mod render_pass_scenes;
 
-use gpu_timing::{gpu_or_exit, record_adapter, time_passes};
+use frame_device::{gpu_or_exit, record_adapter, time_passes};
 use render_pass_scenes as scenes;
 
 /// Report the CPU time each frame takes to update and record.
@@ -472,12 +472,5 @@ fn benchmark_suite(c: &mut Criterion) {
 
 criterion_group!(benches, benchmark_suite);
 fn main() {
-    let args = std::env::args().skip(1).collect::<Vec<_>>();
-    if let [action, _, destination] = args.as_slice()
-        && action == "prepare"
-    {
-        scenes::prepare(std::path::Path::new(destination));
-        return;
-    }
-    benches();
+    frame_device::run(benches);
 }
