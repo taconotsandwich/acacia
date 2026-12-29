@@ -181,13 +181,14 @@ impl Default for BuildOptions {
     }
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BuildStageTiming {
     pub stage: String,
     pub component: String,
     pub action: String,
-    pub duration_ms: f64,
+    #[serde(rename = "durationMs", with = "duration_millis")]
+    pub duration: Duration,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -203,7 +204,7 @@ pub struct BundleSizeSummary {
     pub root: String,
     pub exe_bytes: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub staticlib_bytes: Option<u64>,
+    pub static_lib_bytes: Option<u64>,
     pub scripts_bytes: u64,
     pub data_bytes: u64,
     #[serde(default)]
@@ -212,7 +213,7 @@ pub struct BundleSizeSummary {
     pub total_bytes: u64,
 }
 
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct BuildReport {
     pub profile: BuildProfileId,

@@ -19,10 +19,118 @@ fn typed_processors_preserve_the_platform_default_aot_choice() {
             Ok(())
         }
     }
-    crate::build::run_preprocessor::<DefaultAot>(
-        r#"{"build":{"target":"linux","profile":"release","label":"Linux","outputPath":"","startupNodeAsset":"","aot":null}}"#,
-    )
-    .unwrap();
+    let payload = json!({
+        "build": {
+            "id": "linux-release",
+            "name": "Linux",
+            "target": "Linux",
+            "configuration": "Release",
+            "role": "client",
+            "outputPath": "",
+            "startupNodeAsset": "",
+            "development": false,
+            "aot": null
+        }
+    });
+    crate::build::run_preprocessor::<DefaultAot>(&payload.to_string()).unwrap();
+}
+
+#[test]
+fn postprocessor_receives_executable_path_warnings_stages_and_bundle_size() {
+    use std::time::Duration;
+    #[derive(Default)]
+    struct Inspect;
+    impl BuildProcessor for Inspect {
+        fn on_postprocess_build(
+            &mut self,
+            report: &BuildReport,
+        ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+            assert_eq!(report.profile.0, "linux-release-server");
+            assert_eq!(report.result, crate::BuildResultKind::Succeeded);
+            assert_eq!(report.output_path, "out/linux");
+            assert_eq!(report.executable_path.as_deref(), Some("out/linux/server"));
+            assert_eq!(report.duration, Duration::from_millis(1250));
+            assert_eq!(report.warnings, ["unused material pass"]);
+            assert_eq!(report.stages.len(), 1);
+            assert_eq!(report.stages[0].stage, "compile_runtime");
+            assert_eq!(report.stages[0].duration, Duration::from_millis(950));
+            let size = report.bundle_size.as_ref().expect("bundle size preserved");
+            assert_eq!(size.static_lib_bytes, Some(256));
+            assert_eq!(size.groups.len(), 1);
+            assert_eq!(size.groups[0].name, "groups/default.group");
+            Ok(())
+        }
+    }
+    let payload = json!({
+        "stage": "postprocess",
+        "report": {
+            "profile": "linux-release-server",
+            "result": "Succeeded",
+            "outputPath": "out/linux",
+            "executablePath": "out/linux/server",
+            "durationMs": 1250.0,
+            "warnings": ["unused material pass"],
+            "errors": [],
+            "stages": [{
+                "stage": "compile_runtime",
+                "component": "runtime",
+                "action": "compile engine runtime",
+                "durationMs": 950.0
+            }],
+            "bundleSize": {
+                "root": "out/linux",
+                "exeBytes": 4096,
+                "staticLibBytes": 256,
+                "scriptsBytes": 2048,
+                "dataBytes": 1024,
+                "groups": [{"name": "groups/default.group", "bytes": 512}],
+                "otherBytes": 128,
+                "totalBytes": 7552
+            }
+        }
+    });
+    crate::build::run_postprocessor::<Inspect>(&payload.to_string()).unwrap();
+
+    for (result, duration_ms) in [("Bogus", 1.0), ("Succeeded", -1.0)] {
+        let bad = json!({
+            "stage": "postprocess",
+            "report": {
+                "profile": "linux-dev",
+                "result": result,
+                "outputPath": "",
+                "durationMs": duration_ms,
+                "warnings": [],
+                "errors": []
+            }
+        });
+        assert!(
+            crate::build::run_postprocessor::<Inspect>(&bad.to_string()).is_err(),
+            "{bad}"
+        );
+    }
+    for (target, configuration, role) in [
+        ("Mars", "Debug", "client"),
+        ("Linux", "Shipping", "client"),
+        ("Linux", "Debug", "spectator"),
+    ] {
+        let bad = json!({
+            "build": {
+                "id": "linux-dev",
+                "name": "Linux",
+                "target": target,
+                "configuration": configuration,
+                "role": role,
+                "outputPath": "",
+                "startupNodeAsset": "",
+                "development": true,
+                "aot": null
+            }
+        });
+        assert!(
+            crate::build::run_preprocessor::<Inspect>(&bad.to_string()).is_err(),
+            "{bad}"
+        );
+    }
 }
 
 #[linkme::distributed_slice(EDITOR_DECLARATIONS)]
@@ -51,7 +159,7 @@ static PREPROCESS: EditorCallback = EditorCallback {
     method: "preprocess",
     invoke: |arguments| {
         let arguments: crate::Value = serde_json::from_str(arguments).unwrap();
-        assert_eq!(arguments["build"]["target"], "linux");
+        assert_eq!(arguments["build"]["target"], "Linux");
         record("preprocess");
         Ok(String::new())
     },
@@ -104,8 +212,8 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
         Ok(json!(null))
     });
     let build = json!({
-        "target": "linux", "profile": "dev", "label": "Linux",
-        "outputPath": "out/linux", "startupNodeAsset": "", "aot": false
+        "id": "linux-dev", "name": "Linux", "target": "Linux", "configuration": "Debug",
+        "role": "client", "outputPath": "out/linux", "startupNodeAsset": "", "development": true, "aot": false
     });
     assert_eq!(
         session
@@ -113,12 +221,13 @@ fn rust_build_and_asset_processors_run_before_the_changed_event() {
             .unwrap(),
         json!([])
     );
+    let report = json!({
+        "profile": "linux-dev", "result": "Succeeded", "outputPath": "out/linux",
+        "durationMs": 4, "warnings": [], "errors": []
+    });
     assert_eq!(
         session
-            .call(
-                "buildProcessors",
-                &json!({"stage": "postprocess", "build": build, "result": "succeeded", "durationMs": 4, "errors": []})
-            )
+            .call("buildProcessors", &json!({"stage": "postprocess", "report": report}))
             .unwrap(),
         json!([])
     );
@@ -253,8 +362,8 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
         Ok(json!(read.get()))
     });
     let build = json!({
-        "target": "linux", "profile": "dev", "label": "Linux",
-        "outputPath": "out/linux", "startupNodeAsset": "", "aot": false
+        "id": "linux-dev", "name": "Linux", "target": "Linux", "configuration": "Debug",
+        "role": "client", "outputPath": "out/linux", "startupNodeAsset": "", "development": true, "aot": false
     });
     let preprocess = json!({"stage": "preprocess", "build": build});
     assert_eq!(session.call("buildProcessors", &preprocess).unwrap(), json!([]));
@@ -269,7 +378,16 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
     assert!(failures[0].as_str().unwrap().contains("preprocess refused"));
     assert_eq!(calls.borrow().as_slice(), ["typed.stamp.pre", "typed.refuse.pre"]);
     calls.borrow_mut().clear();
-    let failures = session.call("buildProcessors", &json!({"stage": "postprocess", "build": build, "result": "failed", "durationMs": 4, "errors": ["build error"]})).unwrap();
+    let failed_report = json!({
+        "profile": "linux-dev", "result": "Failed", "outputPath": "out/linux",
+        "durationMs": 4, "warnings": [], "errors": ["build error"]
+    });
+    let failures = session
+        .call(
+            "buildProcessors",
+            &json!({"stage": "postprocess", "report": failed_report}),
+        )
+        .unwrap();
     assert_eq!(failures.as_array().unwrap().len(), 1);
     assert_eq!(
         calls.borrow().as_slice(),

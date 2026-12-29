@@ -269,13 +269,13 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
 
     let after = heard(&code);
     assert_eq!(names(&after), ["postprocess", "buildFinished"]);
-    assert_eq!(after[0]["result"], "failed");
+    assert_eq!(after[0]["report"]["result"], "Failed");
     assert_eq!(
         after[0]["jobs"], 1,
         "postprocessors can borrow the session, which holds the build's job"
     );
-    assert_eq!(after[0]["build"], before[0]["build"]);
-    assert!(!after[0]["errors"].as_array().unwrap().is_empty());
+    assert_eq!(after[0]["report"]["profile"], before[0]["build"]["id"]);
+    assert!(!after[0]["report"]["errors"].as_array().unwrap().is_empty());
     let built = built.lock().unwrap();
     assert_eq!(built.len(), 1);
     assert_eq!(

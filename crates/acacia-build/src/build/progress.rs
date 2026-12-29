@@ -167,7 +167,7 @@ impl<W: Write> BuildProgress<W> {
             stage: stage.id().to_owned(),
             component: stage.component().to_owned(),
             action: stage.action().to_owned(),
-            duration_ms: elapsed.as_secs_f64() * 1000.0,
+            duration: elapsed,
         });
         match outcome {
             Ok(value) => {

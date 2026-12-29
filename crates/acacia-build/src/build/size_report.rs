@@ -44,7 +44,7 @@ struct GroupEntry {
 struct BundleScan {
     root: PathBuf,
     exe_bytes: u64,
-    staticlib_bytes: Option<u64>,
+    static_lib_bytes: Option<u64>,
     scripts_bytes: u64,
     data_bytes: u64,
     groups: Vec<GroupEntry>,
@@ -58,7 +58,7 @@ impl BundleScan {
         BundleSizeSummary {
             root: self.root.display().to_string(),
             exe_bytes: self.exe_bytes,
-            staticlib_bytes: self.staticlib_bytes,
+            static_lib_bytes: self.static_lib_bytes,
             scripts_bytes: self.scripts_bytes,
             data_bytes: self.data_bytes,
             groups: self
@@ -137,13 +137,13 @@ fn resolve_layout(bundle_dir: &Path, product_name: &str, target: TargetPlatform)
 fn scan_bundle(layout: &BundleLayout) -> std::io::Result<BundleScan> {
     let total_bytes = dir_size(&layout.root)?;
     let exe_bytes = file_size(&layout.exe);
-    let staticlib_bytes = layout.staticlib.as_deref().map(file_size);
+    let static_lib_bytes = layout.staticlib.as_deref().map(file_size);
     let scripts_bytes = dir_size_opt(&layout.scripts)?;
     let data_bytes = dir_size_opt(&layout.data)?;
     let groups = collect_groups(&layout.data)?;
 
     let accounted = exe_bytes
-        .saturating_add(staticlib_bytes.unwrap_or(0))
+        .saturating_add(static_lib_bytes.unwrap_or(0))
         .saturating_add(scripts_bytes)
         .saturating_add(data_bytes);
     let other_bytes = total_bytes.saturating_sub(accounted);
@@ -151,7 +151,7 @@ fn scan_bundle(layout: &BundleLayout) -> std::io::Result<BundleScan> {
     Ok(BundleScan {
         root: layout.root.clone(),
         exe_bytes,
-        staticlib_bytes,
+        static_lib_bytes,
         scripts_bytes,
         data_bytes,
         groups,
@@ -232,8 +232,8 @@ fn render_full_table(scan: &BundleScan, options: &SizeReportOptions) -> String {
     writeln!(output, "bundle size report: {}", scan.root.display()).expect("writing to a String cannot fail");
 
     let mut rows: Vec<(String, u64)> = vec![("executable".to_string(), scan.exe_bytes)];
-    if let Some(staticlib_bytes) = scan.staticlib_bytes {
-        rows.push(("staticlib".to_string(), staticlib_bytes));
+    if let Some(static_lib_bytes) = scan.static_lib_bytes {
+        rows.push(("staticlib".to_string(), static_lib_bytes));
     }
     rows.push(("scripts".to_string(), scan.scripts_bytes));
     rows.push(("data".to_string(), scan.data_bytes));

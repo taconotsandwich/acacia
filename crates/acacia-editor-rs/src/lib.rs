@@ -64,7 +64,7 @@ pub use acacia_script_rs_derive::draw_gizmo;
 pub use build::BuildProcessorError;
 pub use build::{
     BuildConfiguration, BuildOptions, BuildPipeline, BuildPipelineError, BuildProcessor, BuildProfile, BuildProfileId,
-    BuildReport, BuildResultKind, BuildTarget,
+    BuildReport, BuildResultKind, BuildStageTiming, BuildTarget, BundleSizeGroup, BundleSizeSummary,
 };
 #[cfg(feature = "plugin")]
 pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};

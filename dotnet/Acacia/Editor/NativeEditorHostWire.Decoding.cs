@@ -344,18 +344,95 @@ internal static partial class NativeEditorHostWire
         );
     }
 
-    private static BuildReport BuildReportValue(EditorHostWireValue value)
+    internal static BuildProfile BuildProfileValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
+        return new BuildProfile(
+            new BuildProfileId(RequiredString(fields, "id")),
+            RequiredString(fields, "name"),
+            RequiredEnum<BuildTarget>(fields, "target"),
+            RequiredEnum<BuildConfiguration>(fields, "configuration"),
+            OptionalEnum(fields, "role", RuntimeRole.Client),
+            RequiredString(fields, "outputPath"),
+            RequiredString(fields, "startupNodeAsset"),
+            RequiredBool(fields, "development"),
+            OptionalBool(fields, "aot")
+        );
+    }
+
+    internal static BuildReport BuildReportValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        IReadOnlyList<BuildStageTiming> stages =
+            fields.TryGetValue("stages", out var rawStages) && rawStages.Kind != EditorHostWireValueKind.Null
+                ? rawStages.AsList().Select(BuildStageTimingValue).ToArray()
+                : Array.Empty<BuildStageTiming>();
+        BundleSizeSummary? bundleSize =
+            fields.TryGetValue("bundleSize", out var rawSize) && rawSize.Kind != EditorHostWireValueKind.Null
+                ? BundleSizeSummaryValue(rawSize)
+                : null;
         return new BuildReport(
             new BuildProfileId(RequiredString(fields, "profile")),
             RequiredEnum<BuildResultKind>(fields, "result"),
             RequiredString(fields, "outputPath"),
             OptionalString(fields, "executablePath"),
-            TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
+            RequiredDurationMillis(fields, "durationMs"),
             RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
-            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray()
+            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray(),
+            stages,
+            bundleSize
         );
+    }
+
+    private static BuildStageTiming BuildStageTimingValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new BuildStageTiming(
+            RequiredString(fields, "stage"),
+            RequiredString(fields, "component"),
+            RequiredString(fields, "action"),
+            RequiredDurationMillis(fields, "durationMs")
+        );
+    }
+
+    private static BundleSizeSummary BundleSizeSummaryValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        IReadOnlyList<BundleSizeGroup> groups =
+            fields.TryGetValue("groups", out var rawGroups) && rawGroups.Kind != EditorHostWireValueKind.Null
+                ? rawGroups.AsList().Select(BundleSizeGroupValue).ToArray()
+                : Array.Empty<BundleSizeGroup>();
+        return new BundleSizeSummary(
+            RequiredString(fields, "root"),
+            RequiredU64(fields, "exeBytes"),
+            OptionalU64(fields, "staticLibBytes"),
+            RequiredU64(fields, "scriptsBytes"),
+            RequiredU64(fields, "dataBytes"),
+            groups,
+            RequiredU64(fields, "otherBytes"),
+            RequiredU64(fields, "totalBytes")
+        );
+    }
+
+    private static BundleSizeGroup BundleSizeGroupValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new BundleSizeGroup(RequiredString(fields, "name"), RequiredU64(fields, "bytes"));
+    }
+
+    private static TimeSpan RequiredDurationMillis(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
+    {
+        double milliseconds = RequiredFiniteF64(fields, name);
+        if (milliseconds < 0.0 || milliseconds > TimeSpan.MaxValue.TotalMilliseconds)
+        {
+            throw new ArgumentOutOfRangeException(
+                name,
+                milliseconds,
+                $"field '{name}' must be a non-negative duration"
+            );
+        }
+
+        return TimeSpan.FromMilliseconds(milliseconds);
     }
 
     // The Terrain2D shape outline decoding reads unnamed vector values.
@@ -651,6 +728,12 @@ internal static partial class NativeEditorHostWire
         fields.TryGetValue(name, out var value)
             ? value.AsBool()
             : throw new InvalidOperationException($"missing bool field '{name}'");
+
+    private static bool? OptionalBool(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsBool() : null;
+
+    private static T OptionalEnum<T>(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name, T fallback)
+        where T : struct, Enum => fields.ContainsKey(name) ? RequiredEnum<T>(fields, name) : fallback;
 
     private static IReadOnlyList<string> RequiredStringList(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,

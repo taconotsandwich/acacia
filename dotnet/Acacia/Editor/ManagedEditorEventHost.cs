@@ -167,7 +167,7 @@ internal sealed class ManagedEditorEventHost(Action<EditorEventKind>? observer =
             "terrain2dPointSelectionChanged" => (EditorEventKind.Terrain2DPointSelectionChanged, null),
             "tilemap3dBrushChanged" => (EditorEventKind.Tilemap3DBrushChanged, null),
             "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),
-            "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root)),
+            "buildFinished" => (EditorEventKind.BuildFinished, PlayerBuildJson.Report(root.GetProperty("report"))),
             "assetsChanged" => (EditorEventKind.AssetsChanged, AssetChangesJson.Changes(root.GetProperty("changes"))),
             "consoleEntryReceived" => (
                 EditorEventKind.ConsoleEntryReceived,

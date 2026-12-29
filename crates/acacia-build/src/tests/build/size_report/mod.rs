@@ -160,7 +160,8 @@ fn scan_bare_layout_reports_the_staticlib_row() {
     let table = render_full_table(&scan, &SizeReportOptions::default());
 
     assert_eq!(scan.exe_bytes, 4_000);
-    assert_eq!(scan.staticlib_bytes, Some(7_000));
+    assert_eq!(scan.static_lib_bytes, Some(7_000));
+    assert_eq!(scan.to_summary().static_lib_bytes, Some(7_000));
     assert_eq!(scan.data_bytes, 2_000);
     assert_eq!(scan.other_bytes, 300);
     assert!(table.lines().any(|line| {
@@ -179,6 +180,7 @@ fn render_table_omits_staticlib_for_desktop_layouts() {
     let scan = scan_bundle(&layout).unwrap();
     let table = render_full_table(&scan, &SizeReportOptions::default());
 
-    assert_eq!(scan.staticlib_bytes, None);
+    assert_eq!(scan.static_lib_bytes, None);
+    assert_eq!(scan.to_summary().static_lib_bytes, None);
     assert!(!table.lines().any(|line| line.contains("staticlib")));
 }

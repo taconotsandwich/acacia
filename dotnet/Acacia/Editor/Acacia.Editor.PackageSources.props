@@ -21,6 +21,9 @@
     <Compile Include="Build/BuildResultKind.cs" />
     <Compile Include="Build/BuildProfile.cs" />
     <Compile Include="Build/BuildOptions.cs" />
+    <Compile Include="Build/BuildStageTiming.cs" />
+    <Compile Include="Build/BundleSizeGroup.cs" />
+    <Compile Include="Build/BundleSizeSummary.cs" />
     <Compile Include="Build/BuildReport.cs" />
     <Compile Include="Build/BuildProcessor.cs" />
     <Compile Include="Build/BuildPipeline.cs" />

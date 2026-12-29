@@ -16,7 +16,7 @@ fn progress_reports_component_boundaries_and_optional_measurement() {
     assert_eq!(stages[0].stage, "compile_shaders");
     assert_eq!(stages[0].component, "rendering");
     assert_eq!(stages[0].action, "compile shader library");
-    assert!(stages[0].duration_ms >= 0.0);
+    assert!(stages[0].duration >= std::time::Duration::ZERO);
     assert_eq!(stages[1].stage, "compile_runtime");
     assert_eq!(stages[2].stage, "measure_bundle");
 
