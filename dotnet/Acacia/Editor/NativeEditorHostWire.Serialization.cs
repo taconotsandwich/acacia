@@ -138,6 +138,27 @@ internal static partial class NativeEditorHostWire
                 }
             ),
             PropertyValue typed => PropertyValueWireValue(typed, entities),
+            PropertyQuery typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["componentType"] = FromClrValue(typed.ComponentType, entities),
+                    ["path"] = FromClrValue(typed.Path, entities),
+                }
+            ),
+            IReadOnlyList<PropertyQuery> typed => EditorHostWireValue.List(
+                typed.Select(item => FromClrValue(item, entities)).ToArray()
+            ),
+            PropertyWrite typed => EditorHostWireValue.Object(
+                new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
+                {
+                    ["componentType"] = FromClrValue(typed.ComponentType, entities),
+                    ["path"] = FromClrValue(typed.Path, entities),
+                    ["value"] = PropertyValueWireValue(typed.Value, entities),
+                }
+            ),
+            IReadOnlyList<PropertyWrite> typed => EditorHostWireValue.List(
+                typed.Select(item => FromClrValue(item, entities)).ToArray()
+            ),
             NodePose3D typed => EditorHostWireValue.Object(
                 new Dictionary<string, EditorHostWireValue>(StringComparer.Ordinal)
                 {

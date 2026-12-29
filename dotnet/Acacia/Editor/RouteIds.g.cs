@@ -184,6 +184,8 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_INSPECTOR_SET_SECTION_ENABLED = "Acacia.Editor.Session.Inspector.SetSectionEnabled";
     internal const string EDITOR_SESSION_INSPECTOR_GET_VALUE = "Acacia.Editor.Session.Inspector.GetValue";
     internal const string EDITOR_SESSION_INSPECTOR_SET_VALUE = "Acacia.Editor.Session.Inspector.SetValue";
+    internal const string EDITOR_SESSION_INSPECTOR_GET_VALUES = "Acacia.Editor.Session.Inspector.GetValues";
+    internal const string EDITOR_SESSION_INSPECTOR_SET_VALUES = "Acacia.Editor.Session.Inspector.SetValues";
     internal const string EDITOR_SESSION_INSPECTOR_ARRAY_EDIT = "Acacia.Editor.Session.Inspector.ArrayEdit";
     internal const string EDITOR_SESSION_INSPECTOR_RESET_COMPONENT = "Acacia.Editor.Session.Inspector.ResetComponent";
     internal const string EDITOR_SESSION_INSPECTOR_REVERT_PROPERTY = "Acacia.Editor.Session.Inspector.RevertProperty";

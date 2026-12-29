@@ -101,10 +101,11 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(ValueShape.Float, value.Shape);
             Assert.Equal(0.75, value.FloatValue);
 
-            Inspector.SetValue(default, component, new PropertyPath("gain"), PropertyValue.Float(0.5));
+            Inspector.SetValue(default(NodeRef), component, new PropertyPath("gain"), PropertyValue.Float(0.5));
 
             var context = Inspector.Inspect(default(NodeRef));
             Assert.Single(context.Nodes);
+            Assert.Equal(7UL, context.Revision);
             Assert.Equal("Audio Emitter", context.Components[0].Schema.DisplayName);
             Assert.Equal(PropertyValueKind.Value, context.Components[0].Properties[0].Value.Kind);
             Assert.Equal(ValueShape.Float, context.Components[0].Properties[0].Value.Shape);
@@ -122,6 +123,64 @@ public sealed partial class EditorApiSurfaceTests
         Assert.Equal("gain", arguments.GetProperty("path").GetString());
         Assert.Equal("Value", arguments.GetProperty("value").GetProperty("kind").GetString());
         Assert.Equal(0.5, arguments.GetProperty("value").GetProperty("value").GetProperty("float").GetDouble());
+    }
+
+    [Fact]
+    public void InspectorBatchGetAndSetValuesCarryRevisionAndPropagateConflicts()
+    {
+        var transport = new RecordingTransport();
+        var component = new ComponentTypeRef("acacia.audio.AudioEmitter", "Audio Emitter");
+        var nodes = new[] { new NodeRef("a"), new NodeRef("b") };
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.GetValues"] = """
+            {
+              "value": {
+                "revision": 12,
+                "values": [
+                  {
+                    "value": { "kind": "Value", "value": { "float": 0.5 } },
+                    "hasMultipleValues": true
+                  }
+                ]
+              },
+              "error": null,
+              "message": "",
+              "refreshHints": []
+            }
+            """;
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.SetValues"] = HostSuccessNull();
+        transport.ResponsesByApi["Acacia.Editor.Session.Inspector.SetValue"] = HostSuccessNull();
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var batch = Inspector.GetValues(nodes, [new PropertyQuery(component, new PropertyPath("gain"))]);
+            Assert.Equal(12UL, batch.Revision);
+            Assert.True(Assert.Single(batch.Values).HasMultipleValues);
+
+            Inspector.SetValue(nodes, component, new PropertyPath("gain"), PropertyValue.Float(1.0));
+            Inspector.SetValues(
+                nodes,
+                [new PropertyWrite(component, new PropertyPath("gain"), PropertyValue.Float(1.5))],
+                expectedRevision: batch.Revision,
+                undoLabel: "Batch Gain"
+            );
+
+            transport.ResponsesByApi["Acacia.Editor.Session.Inspector.SetValues"] = """
+                {
+                  "value": null,
+                  "error": { "kind": "State", "message": "World revision mismatch: expected 12, current is 13." },
+                  "message": "",
+                  "refreshHints": []
+                }
+                """;
+            var error = Assert.ThrowsAny<InvalidOperationException>(() =>
+                Inspector.SetValues(
+                    nodes,
+                    [new PropertyWrite(component, new PropertyPath("gain"), PropertyValue.Float(2.0))],
+                    expectedRevision: batch.Revision
+                )
+            );
+            Assert.Contains("World revision mismatch", error.Message);
+        }
     }
 
     [Fact]
@@ -171,7 +230,7 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(1.5, point.Fields!["PositionX"].FloatValue);
             Assert.Equal("Broken", point.Fields["Mode"].StringValue);
 
-            Inspector.SetValue(default, component, new PropertyPath("Points"), points);
+            Inspector.SetValue(default(NodeRef), component, new PropertyPath("Points"), points);
         }
 
         Assert.Single(points.Items!);

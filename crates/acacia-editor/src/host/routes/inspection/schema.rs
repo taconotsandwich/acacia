@@ -74,6 +74,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
         return object([
             ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
+            ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
         ]);
     }
     let (first_node, rest_nodes) = target_nodes.split_first().expect("non-empty targets checked above");
@@ -92,6 +93,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
     object([
         ("nodes", target_values),
         ("components", EditorHostValue::List(component_states)),
+        ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
     ])
 }
 

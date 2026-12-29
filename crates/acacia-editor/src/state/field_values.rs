@@ -78,12 +78,8 @@ pub(crate) fn parse_component_json_value(
             let mut table = acacia_binary::Table::new();
             for child in fields {
                 if let Some(member) = members.get(&child.name) {
-                    let stored = parse_component_json_value(
-                        &child.ty,
-                        member,
-                        component,
-                        &format!("{field}.{}", child.name),
-                    )?;
+                    let stored =
+                        parse_component_json_value(&child.ty, member, component, &format!("{field}.{}", child.name))?;
                     table.insert(child.name.clone(), stored);
                 }
             }

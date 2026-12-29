@@ -151,7 +151,9 @@ public readonly record struct PropertyValue
             TypeName = enumType,
         };
 
-    /// <summary>Selects a concrete <c>[Reference]</c> implementer (<see langword="null"/> clears the reference to null).</summary>
+    /// <summary>
+    /// Selects a concrete <c>[Reference]</c> implementer (<see langword="null"/> clears the reference to null).
+    /// </summary>
     public static PropertyValue Reference(ulong? concreteTypeId, string? declaredType = null) =>
         new()
         {

@@ -210,9 +210,7 @@ impl EditorState {
                     ComponentFieldEditValue::Text(value) => {
                         self.parse_script_field_edit(table, script, &edit.path, value)?
                     }
-                    ComponentFieldEditValue::Json(value) => {
-                        self.parse_script_json_edit(script, &edit.path, value)?
-                    }
+                    ComponentFieldEditValue::Json(value) => self.parse_script_json_edit(script, &edit.path, value)?,
                 };
                 if parsed.segments.len() > 1
                     && let Some(behavior) = self.find_script_behavior(script)
@@ -222,9 +220,7 @@ impl EditorState {
                         &behavior.descriptor.fields,
                         &parsed.segments,
                     )
-                    .map_err(|message| {
-                        super::field_values::invalid_script_field(script, &edit.path, "", message)
-                    })?;
+                    .map_err(|message| super::field_values::invalid_script_field(script, &edit.path, "", message))?;
                 }
                 set_field_path_value(table, &parsed.segments, parsed.value)
                     .map_err(|message| super::field_values::invalid_script_field(script, &edit.path, "", message))?;

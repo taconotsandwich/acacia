@@ -115,7 +115,7 @@ internal static partial class NativeEditorHostWire
             case PropertyValueKind.Reference:
                 fields["concreteTypeId"] = value.ConcreteTypeId is { } concreteTypeId
                     ? EditorHostWireValue.U64(concreteTypeId)
-                    : EditorHostWireValue.Null;
+                    : EditorHostWireValue.Null();
                 if (value.TypeName is { } referenceTypeName)
                     fields["typeName"] = EditorHostWireValue.String(referenceTypeName);
                 break;
@@ -322,6 +322,11 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(InspectorContext))
         {
             return InspectorContextValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyBatch))
+        {
+            return PropertyBatchValue(value, entities);
         }
 
         if (nonNullableExpectedType == typeof(BuildReport))

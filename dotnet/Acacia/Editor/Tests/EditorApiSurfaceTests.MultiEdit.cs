@@ -74,18 +74,18 @@ public sealed partial class EditorApiSurfaceTests
                     ComponentEditorLevel.Project,
                     "Tests",
                     (IReadOnlyList<ComponentEditorEntry>)
-                    [
-                        new ComponentEditorEntry(
-                            "script://Tests/Comp",
-                            "Tests.CompEditor",
-                            () =>
-                            {
-                                created++;
-                                throw new InvalidOperationException("must not construct editor");
-                            },
-                            SupportsMultiEdit: true
-                        ),
-                    ]
+                        [
+                            new ComponentEditorEntry(
+                                "script://Tests/Comp",
+                                "Tests.CompEditor",
+                                () =>
+                                {
+                                    created++;
+                                    throw new InvalidOperationException("must not construct editor");
+                                },
+                                SupportsMultiEdit: true
+                            ),
+                        ]
                 ),
             },
             new[]
@@ -94,18 +94,18 @@ public sealed partial class EditorApiSurfaceTests
                     ComponentEditorLevel.Project,
                     "Tests",
                     (IReadOnlyList<FieldDrawerEntry>)
-                    [
-                        new FieldDrawerEntry(
-                            "script://Tests/Attr",
-                            "Tests.AttrDrawer",
-                            () =>
-                            {
-                                created++;
-                                throw new InvalidOperationException("must not construct drawer");
-                            },
-                            SupportsMultiEdit: true
-                        ),
-                    ]
+                        [
+                            new FieldDrawerEntry(
+                                "script://Tests/Attr",
+                                "Tests.AttrDrawer",
+                                () =>
+                                {
+                                    created++;
+                                    throw new InvalidOperationException("must not construct drawer");
+                                },
+                                SupportsMultiEdit: true
+                            ),
+                        ]
                 ),
             },
             () => { }
@@ -156,8 +156,9 @@ public sealed partial class EditorApiSurfaceTests
             }
 
             var read = host
-                .Calls.Where(call => call.Api == "Acacia.Editor.Session.Inspector.GetValue")
-                .Select(call => ((NodeRef)call.Arguments["node"]!).Value)
+                .Calls.Where(call => call.Api == "Acacia.Editor.Session.Inspector.GetValues")
+                .SelectMany(call => (IEnumerable<NodeRef>)call.Arguments["nodes"]!)
+                .Select(node => node.Value)
                 .ToArray();
             var write = Assert.Single(host.Calls, call => call.Api == "Acacia.Editor.Session.Inspector.SetValue");
             return (mixed, read, write);
@@ -221,7 +222,7 @@ public sealed partial class EditorApiSurfaceTests
         );
     }
 
-    /// <summary>A host that answers GetValue with the value of the node it names.</summary>
+    /// <summary>A host that answers GetValues with the values of the nodes it names.</summary>
     private sealed class NodeValueHost(IReadOnlyDictionary<string, PropertyValue> values) : IEditorHost
     {
         public List<EditorHostRequest> Calls { get; } = new();
@@ -229,9 +230,38 @@ public sealed partial class EditorApiSurfaceTests
         public EditorHostResponse Dispatch(EditorHostRequest request)
         {
             Calls.Add(request);
-            return request.Api == "Acacia.Editor.Session.Inspector.GetValue"
-                ? EditorHostResponse.Success(values[((NodeRef)request.Arguments["node"]!).Value])
-                : EditorHostResponse.Success();
+            if (request.Api == "Acacia.Editor.Session.Inspector.GetValues")
+            {
+                var nodes = ((IEnumerable<NodeRef>)request.Arguments["nodes"]!).Select(node => node.Value).ToArray();
+                var first = values[nodes[0]];
+                bool mixed = nodes.Skip(1).Any(node => !Same(first, values[node]));
+                return EditorHostResponse.Success(new PropertyBatch(1, [new PropertyRead(first, mixed)]));
+            }
+
+            return EditorHostResponse.Success();
+        }
+
+        private static bool Same(PropertyValue a, PropertyValue b)
+        {
+            if (a.Items is not null || b.Items is not null)
+            {
+                return a with { Items = null } == b with { Items = null }
+                    && a.Items is not null
+                    && b.Items is not null
+                    && a.Items.Count == b.Items.Count
+                    && a.Items.Zip(b.Items).All(pair => Same(pair.First, pair.Second));
+            }
+
+            if (a.Fields is not null || b.Fields is not null)
+            {
+                return a with { Fields = null } == b with { Fields = null }
+                    && a.Fields is not null
+                    && b.Fields is not null
+                    && a.Fields.Count == b.Fields.Count
+                    && a.Fields.All(pair => b.Fields.TryGetValue(pair.Key, out var other) && Same(pair.Value, other));
+            }
+
+            return a == b;
         }
     }
 }

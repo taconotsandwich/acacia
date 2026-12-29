@@ -58,7 +58,11 @@ fn property_schema_includes_field_hints_kinds_writability_and_order() {
         "settings",
         "Settings",
         FieldType::Table {
-            fields: vec![acacia_api_desc::field_descriptor!("enabled", "Enabled", FieldType::Bool)],
+            fields: vec![acacia_api_desc::field_descriptor!(
+                "enabled",
+                "Enabled",
+                FieldType::Bool
+            )],
         },
     );
     settings.attributes = vec![attr("InspectorOrder", serde_json::json!({ "order": 40 }))];
@@ -119,10 +123,7 @@ fn property_schema_includes_field_hints_kinds_writability_and_order() {
     );
 
     let title_prop = &schema_props[0];
-    assert!(matches!(
-        object_field_value(title_prop, "group"),
-        EditorHostValue::Null
-    ));
+    assert!(matches!(object_field_value(title_prop, "group"), EditorHostValue::Null));
     assert!(matches!(
         object_field_value(title_prop, "tooltip"),
         EditorHostValue::Null
@@ -169,8 +170,7 @@ fn property_schema_includes_field_hints_kinds_writability_and_order() {
 
     let inspected = host
         .dispatch(
-            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect")
-                .with_argument("node", node_id.into()),
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument("node", node_id.into()),
         )
         .value
         .expect("inspect response");
@@ -234,8 +234,7 @@ fn script_property_schema_includes_field_hints_and_order() {
 
     let inspected = host
         .dispatch(
-            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect")
-                .with_argument("node", node_id.into()),
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument("node", node_id.into()),
         )
         .value
         .expect("inspect response");
@@ -398,7 +397,11 @@ fn component_editor_applies_structured_json_edits_through_field_type_validation(
             "settings",
             "Settings",
             FieldType::Table {
-                fields: vec![acacia_api_desc::field_descriptor!("enabled", "Enabled", FieldType::Bool)],
+                fields: vec![acacia_api_desc::field_descriptor!(
+                    "enabled",
+                    "Enabled",
+                    FieldType::Bool
+                )],
             },
         ),
     ];
@@ -462,4 +465,154 @@ fn component_editor_applies_structured_json_edits_through_field_type_validation(
         ]
     );
     assert_eq!(table["settings"]["enabled"].as_bool(), Some(true));
+}
+
+#[test]
+fn batch_get_values_and_set_values_enforce_revision_and_undo_atomically() {
+    let mut descriptor = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new("acacia.test.Lamp").unwrap(),
+        "Lamp",
+        "Lamp",
+        ComponentCategory::Rendering,
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    descriptor.fields = vec![
+        acacia_api_desc::field_descriptor!("intensity", "Intensity", FieldType::F32),
+        acacia_api_desc::field_descriptor!("range", "Range", FieldType::F32),
+    ];
+    let mut manifest = DescriptorManifest::new();
+    manifest.components.push(descriptor);
+
+    let lamp_a = uuid::Uuid::new_v4().to_string();
+    let lamp_b = uuid::Uuid::new_v4().to_string();
+    let make_lamp = |id: &str, intensity: f64, range: f64| {
+        let mut node = Node::new(id.to_string(), "Lamp");
+        node.components.insert(
+            "Lamp".to_string(),
+            acacia_binary::Value::Table(acacia_binary::Table::from_iter([
+                ("intensity".to_string(), acacia_binary::Value::Float(intensity)),
+                ("range".to_string(), acacia_binary::Value::Float(range)),
+            ])),
+        );
+        node
+    };
+    let mut state = EditorState::default();
+    state.set_component_manifest(manifest);
+    state.set_nodes(vec![make_lamp(&lamp_a, 1.0, 5.0), make_lamp(&lamp_b, 3.0, 5.0)]);
+    let mut host = EditorFixture::with_session(EditorSession::from_state(state));
+    let component = object([
+        ("stableId", "acacia.test.Lamp".to_string().into()),
+        ("displayName", "Lamp".into()),
+    ]);
+    let float_val = |v: f64| {
+        object([
+            ("kind", "Value".into()),
+            ("value", object([("float", EditorHostValue::F64(v))])),
+        ])
+    };
+    let queries = EditorHostValue::List(vec![
+        object([("componentType", component.clone()), ("path", "intensity".into())]),
+        object([("componentType", component.clone()), ("path", "range".into())]),
+    ]);
+
+    let inspected = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.Inspect").with_argument(
+                "nodes",
+                EditorHostValue::List(vec![lamp_a.clone().into(), lamp_b.clone().into()]),
+            ),
+        )
+        .value
+        .expect("inspect context");
+    let initial_revision = u64_field(&inspected, "revision");
+
+    let batch = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValues")
+                .with_argument(
+                    "nodes",
+                    EditorHostValue::List(vec![lamp_a.clone().into(), lamp_b.clone().into()]),
+                )
+                .with_argument("queries", queries.clone()),
+        )
+        .value
+        .expect("batch read");
+    assert_eq!(u64_field(&batch, "revision"), initial_revision);
+    let values = list_field(&batch, "values");
+    assert_eq!(values.len(), 2);
+    assert!(bool_field(&values[0], "hasMultipleValues"));
+    assert!(!bool_field(&values[1], "hasMultipleValues"));
+
+    let write_batch = EditorHostValue::List(vec![
+        object([
+            ("componentType", component.clone()),
+            ("path", "intensity".into()),
+            ("value", float_val(8.0)),
+        ]),
+        object([
+            ("componentType", component.clone()),
+            ("path", "range".into()),
+            ("value", float_val(12.0)),
+        ]),
+    ]);
+    let updated = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValues")
+            .with_argument(
+                "nodes",
+                EditorHostValue::List(vec![lamp_a.clone().into(), lamp_b.clone().into()]),
+            )
+            .with_argument("writes", write_batch.clone())
+            .with_argument("expectedRevision", EditorHostValue::U64(initial_revision))
+            .with_argument("undoLabel", "Normalize Lamps".into()),
+    );
+    assert!(updated.is_success(), "{updated:?}");
+
+    let after = host
+        .dispatch(
+            EditorHostRequest::new("Acacia.Editor.Session.Inspector.GetValues")
+                .with_argument(
+                    "nodes",
+                    EditorHostValue::List(vec![lamp_a.clone().into(), lamp_b.clone().into()]),
+                )
+                .with_argument("queries", queries.clone()),
+        )
+        .value
+        .expect("batch after write");
+    let after_revision = u64_field(&after, "revision");
+    assert_ne!(after_revision, initial_revision);
+    let after_values = list_field(&after, "values");
+    assert!(!bool_field(&after_values[0], "hasMultipleValues"));
+    assert!(!bool_field(&after_values[1], "hasMultipleValues"));
+
+    let stale = host.dispatch(
+        EditorHostRequest::new("Acacia.Editor.Session.Inspector.SetValues")
+            .with_argument(
+                "nodes",
+                EditorHostValue::List(vec![lamp_a.clone().into(), lamp_b.clone().into()]),
+            )
+            .with_argument(
+                "writes",
+                EditorHostValue::List(vec![object([
+                    ("componentType", component),
+                    ("path", "range".into()),
+                    ("value", float_val(99.0)),
+                ])]),
+            )
+            .with_argument("expectedRevision", EditorHostValue::U64(initial_revision)),
+    );
+    let error = stale.error.expect("stale expectedRevision must fail");
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(error.message.contains("World revision mismatch"), "{error:?}");
+    let unchanged = host.session.snapshot();
+    assert_eq!(unchanged.nodes[0].components["Lamp"]["range"].as_float(), Some(12.0));
+    assert_eq!(unchanged.nodes[1].components["Lamp"]["range"].as_float(), Some(12.0));
+
+    let undone = host.session.undo();
+    assert!(undone.is_success(), "{undone:?}");
+    let restored = host.session.snapshot();
+    assert_eq!(restored.nodes[0].components["Lamp"]["intensity"].as_float(), Some(1.0));
+    assert_eq!(restored.nodes[1].components["Lamp"]["intensity"].as_float(), Some(3.0));
+    assert_eq!(restored.nodes[0].components["Lamp"]["range"].as_float(), Some(5.0));
+    assert_eq!(restored.nodes[1].components["Lamp"]["range"].as_float(), Some(5.0));
 }

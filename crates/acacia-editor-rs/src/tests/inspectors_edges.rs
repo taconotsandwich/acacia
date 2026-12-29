@@ -130,7 +130,10 @@ fn property_value_uint_and_reference_round_trip_wire_shape() {
     assert_eq!(PropertyValue::int(7).as_uint(), None);
     let unsigned_json = serde_json::to_value(&unsigned).unwrap();
     assert_eq!(unsigned_json, crate::json!({"kind": "UInt", "uintValue": u64::MAX}));
-    assert_eq!(serde_json::from_value::<PropertyValue>(unsigned_json).unwrap(), unsigned);
+    assert_eq!(
+        serde_json::from_value::<PropertyValue>(unsigned_json).unwrap(),
+        unsigned
+    );
 
     let reference = PropertyValue::reference(Some(42), Some("Game.ITarget".to_string()));
     assert_eq!(reference.type_name(), Some("Game.ITarget"));

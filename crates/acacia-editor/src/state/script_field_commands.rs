@@ -289,9 +289,9 @@ impl EditorState {
                 "field path must start with a field name",
             ));
         };
-        let behavior = self
-            .find_script_behavior(script)
-            .ok_or_else(|| invalid_script_field(script, field, "", "structured edits need the script in the manifest"))?;
+        let behavior = self.find_script_behavior(script).ok_or_else(|| {
+            invalid_script_field(script, field, "", "structured edits need the script in the manifest")
+        })?;
         let fields = &behavior.descriptor.fields;
         canonicalize_script_segments(fields, &mut segments);
         let root = find_script_field(fields, &root_field).ok_or_else(|| EditorStateError::UnknownScriptField {

@@ -102,6 +102,11 @@ impl EditorSession {
         self.act_on_node(&panel.target.id, action)
     }
 
+    /// Revision of the expanded world nodes, matching `snapshot.nodes.revision()`.
+    pub(crate) fn nodes_revision(&self) -> u64 {
+        self.workspace.state.expanded_revision()
+    }
+
     /// Run `write` on each of `nodes` as one undo step that keeps the
     /// selection. The first write that fails takes back the others and is
     /// returned; otherwise every result is, in order.

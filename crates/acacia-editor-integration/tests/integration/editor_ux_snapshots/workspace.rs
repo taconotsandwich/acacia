@@ -141,8 +141,14 @@ fn populated_workspace_ux_contract_snapshot() {
         ),
     });
 
-    assert_ux_snapshot(
-        "populated_workspace_ux_contract_snapshot",
-        normalize_snapshot(snapshot, Some(&project_dir)),
+    let mut normalized = normalize_snapshot(snapshot, Some(&project_dir));
+    let revision = normalized
+        .pointer_mut("/inspectSelected/value/revision")
+        .expect("inspect response must include revision");
+    assert!(
+        revision.as_u64().is_some_and(|rev| rev > 0),
+        "inspect revision must be nonzero: {revision}"
     );
+    *revision = Value::String("$REVISION".into());
+    assert_ux_snapshot("populated_workspace_ux_contract_snapshot", normalized);
 }

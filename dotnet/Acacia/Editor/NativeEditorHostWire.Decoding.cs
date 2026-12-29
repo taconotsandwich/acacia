@@ -272,7 +272,26 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new InspectorContext(
             RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
-            RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray()
+            RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray(),
+            RequiredU64(fields, "revision")
+        );
+    }
+
+    private static PropertyBatch PropertyBatchValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new PropertyBatch(
+            RequiredU64(fields, "revision"),
+            RequiredList(fields, "values").Select(item => PropertyReadValue(item, entities)).ToArray()
+        );
+    }
+
+    private static PropertyRead PropertyReadValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new PropertyRead(
+            PropertyValueValue(RequiredValue(fields, "value"), entities),
+            RequiredBool(fields, "hasMultipleValues")
         );
     }
 

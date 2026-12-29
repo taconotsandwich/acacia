@@ -54,6 +54,77 @@ public static class Inspector
             EditorApi.Arg("value", value)
         );
 
+    /// <summary>
+    /// Sets <paramref name="path"/> to <paramref name="value"/> across <paramref name="nodes"/> as one undo step.
+    /// </summary>
+    public static void SetValue(
+        IReadOnlyList<NodeRef> nodes,
+        ComponentTypeRef componentType,
+        PropertyPath path,
+        PropertyValue value
+    ) =>
+        EditorApi.Invoke(
+            RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+            EditorApi.Arg("nodes", nodes),
+            EditorApi.Arg("componentType", componentType),
+            EditorApi.Arg("path", path),
+            EditorApi.Arg("value", value)
+        );
+
+    /// <summary>Reads <paramref name="queries"/> on <paramref name="node"/> from one world snapshot.</summary>
+    public static PropertyBatch GetValues(NodeRef node, IReadOnlyList<PropertyQuery> queries) =>
+        EditorApi.Invoke<PropertyBatch>(
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_VALUES,
+            EditorApi.Arg("node", node),
+            EditorApi.Arg("queries", queries)
+        );
+
+    /// <summary>Reads <paramref name="queries"/> across <paramref name="nodes"/> from one world snapshot.</summary>
+    public static PropertyBatch GetValues(IReadOnlyList<NodeRef> nodes, IReadOnlyList<PropertyQuery> queries) =>
+        EditorApi.Invoke<PropertyBatch>(
+            RouteIds.EDITOR_SESSION_INSPECTOR_GET_VALUES,
+            EditorApi.Arg("nodes", nodes),
+            EditorApi.Arg("queries", queries)
+        );
+
+    /// <summary>
+    /// Applies <paramref name="writes"/> to <paramref name="node"/> atomically in one undo step,
+    /// optionally gated on <paramref name="expectedRevision"/>.
+    /// </summary>
+    public static void SetValues(
+        NodeRef node,
+        IReadOnlyList<PropertyWrite> writes,
+        ulong? expectedRevision = null,
+        string? undoLabel = null
+    )
+    {
+        var args = new List<EditorApiArgument> { EditorApi.Arg("node", node), EditorApi.Arg("writes", writes) };
+        if (expectedRevision is { } revision)
+            args.Add(EditorApi.Arg("expectedRevision", revision));
+        if (undoLabel is not null)
+            args.Add(EditorApi.Arg("undoLabel", undoLabel));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUES, args.ToArray());
+    }
+
+    /// <summary>
+    /// Applies <paramref name="writes"/> across <paramref name="nodes"/> atomically in one undo step,
+    /// optionally gated on <paramref name="expectedRevision"/>.
+    /// </summary>
+    public static void SetValues(
+        IReadOnlyList<NodeRef> nodes,
+        IReadOnlyList<PropertyWrite> writes,
+        ulong? expectedRevision = null,
+        string? undoLabel = null
+    )
+    {
+        var args = new List<EditorApiArgument> { EditorApi.Arg("nodes", nodes), EditorApi.Arg("writes", writes) };
+        if (expectedRevision is { } revision)
+            args.Add(EditorApi.Arg("expectedRevision", revision));
+        if (undoLabel is not null)
+            args.Add(EditorApi.Arg("undoLabel", undoLabel));
+        EditorApi.Invoke(RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUES, args.ToArray());
+    }
+
     public static void ResetComponent(NodeRef node, ComponentTypeRef componentType) =>
         EditorApi.Invoke(
             RouteIds.EDITOR_SESSION_INSPECTOR_RESET_COMPONENT,

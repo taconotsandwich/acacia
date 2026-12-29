@@ -29,11 +29,7 @@ internal sealed record ComponentFieldEdit(string Path, string Value)
                 : Structured(path, value.GetRawText());
         }
 
-        public override void Write(
-            Utf8JsonWriter writer,
-            ComponentFieldEdit value,
-            JsonSerializerOptions options
-        )
+        public override void Write(Utf8JsonWriter writer, ComponentFieldEdit value, JsonSerializerOptions options)
         {
             writer.WriteStartObject();
             writer.WriteString("path", value.Path);

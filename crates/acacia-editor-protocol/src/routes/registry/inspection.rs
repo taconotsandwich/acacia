@@ -168,6 +168,61 @@ route_group! {
         refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
         notes: ["Exactly one of node or nodes is required, and every supplied node id must be a non-empty string."],
     }
+    EDITOR_SESSION_INSPECTOR_GET_VALUES => InspectionInspectorGetValues {
+        api: "Acacia.Editor.Session.Inspector.GetValues",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Read multiple inspector property values across one or more world nodes from one snapshot.",
+        arguments: [
+            ("node", "string NodeId", false, "Single target node."),
+            ("nodes", "list<string NodeId>", false, "Multiple target nodes."),
+            (
+                "queries",
+                "list<object { componentType: string | object, path: string | object }>",
+                true,
+                "Properties to read."
+            ),
+        ],
+        result: "object PropertyBatch",
+        requirements: [
+            crate::routes::RouteRequirement::ActiveWorld,
+            crate::routes::RouteRequirement::ComponentManifest,
+        ],
+        refresh: [],
+        notes: [
+            "Exactly one of node or nodes is required, and every supplied node id must be a non-empty string.",
+        ],
+    }
+    EDITOR_SESSION_INSPECTOR_SET_VALUES => InspectionInspectorSetValues {
+        api: "Acacia.Editor.Session.Inspector.SetValues",
+        kind: Command,
+        scope: Session,
+        agent: true,
+        description: "Apply multiple inspector property writes across one or more world nodes as one atomic undo step.",
+        arguments: [
+            ("node", "string NodeId", false, "Single target node."),
+            ("nodes", "list<string NodeId>", false, "Multiple target nodes."),
+            (
+                "writes",
+                "list<object { componentType: string | object, path: string | object, value: PropertyValue }>",
+                true,
+                "Property writes to apply."
+            ),
+            ("expectedRevision", "u64", false, "Optional world node revision that must match before mutating."),
+            ("undoLabel", "string", false, "Optional undo history label."),
+        ],
+        result: "command result",
+        requirements: [
+            crate::routes::RouteRequirement::ActiveWorld,
+            crate::routes::RouteRequirement::ComponentManifest,
+        ],
+        refresh: [crate::routes::RefreshTarget::Inspector, crate::routes::RefreshTarget::World],
+        notes: [
+            "Exactly one of node or nodes is required. If expectedRevision does not match the current world node \
+             revision, fails without mutating or running hooks.",
+        ],
+    }
     EDITOR_SESSION_INSPECTOR_ARRAY_EDIT => InspectionInspectorArrayEdit {
         api: "Acacia.Editor.Session.Inspector.ArrayEdit",
         kind: Command,

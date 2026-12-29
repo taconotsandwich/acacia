@@ -74,44 +74,9 @@ public sealed class FieldHandle
             return false;
         }
 
-        var first = GetValue();
-        return Nodes.Skip(1).Any(node => !SameValue(first, Inspector.GetValue(node, Component, Path)));
+        return Inspector.GetValues(Nodes, [new PropertyQuery(Component, Path)]).Values[0].HasMultipleValues;
     }
 
     /// <summary>Set the field on every node, as one undo step.</summary>
-    public void SetValue(PropertyValue value) =>
-        EditorApi.Invoke(
-            RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
-            EditorApi.Arg("nodes", Nodes),
-            EditorApi.Arg("componentType", Component),
-            EditorApi.Arg("path", Path),
-            EditorApi.Arg("value", value)
-        );
-
-    /// <summary>
-    /// Whether two values are equal, comparing the items and fields of
-    /// arrays and tables by value.
-    /// </summary>
-    private static bool SameValue(PropertyValue a, PropertyValue b)
-    {
-        if (a.Items is not null || b.Items is not null)
-        {
-            return a with { Items = null } == b with { Items = null }
-                && a.Items is not null
-                && b.Items is not null
-                && a.Items.Count == b.Items.Count
-                && a.Items.Zip(b.Items).All(pair => SameValue(pair.First, pair.Second));
-        }
-
-        if (a.Fields is not null || b.Fields is not null)
-        {
-            return a with { Fields = null } == b with { Fields = null }
-                && a.Fields is not null
-                && b.Fields is not null
-                && a.Fields.Count == b.Fields.Count
-                && a.Fields.All(pair => b.Fields.TryGetValue(pair.Key, out var other) && SameValue(pair.Value, other));
-        }
-
-        return a == b;
-    }
+    public void SetValue(PropertyValue value) => Inspector.SetValue(Nodes, Component, Path, value);
 }

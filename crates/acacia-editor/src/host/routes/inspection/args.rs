@@ -65,7 +65,7 @@ pub(super) fn component_type_arg(request: &EditorHostRequest) -> Result<String, 
         })
 }
 
-fn component_type_value(value: &EditorHostValue) -> Option<String> {
+pub(super) fn component_type_value(value: &EditorHostValue) -> Option<String> {
     match value {
         EditorHostValue::String(value) => Some(value.clone()),
         EditorHostValue::Object(fields) => object_string_field(fields, "stableId")
@@ -92,7 +92,7 @@ pub(super) fn property_path_arg(request: &EditorHostRequest) -> Result<String, E
         })
 }
 
-fn property_path_value(value: &EditorHostValue) -> Option<String> {
+pub(super) fn property_path_value(value: &EditorHostValue) -> Option<String> {
     match value {
         EditorHostValue::String(value) => Some(value.clone()),
         EditorHostValue::Object(fields) => object_string_field(fields, "value"),

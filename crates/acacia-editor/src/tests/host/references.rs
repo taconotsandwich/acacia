@@ -109,7 +109,10 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
     assert_eq!(options.len(), 2);
     assert_eq!(string_field(&options[0], "value"), "");
     assert_eq!(string_field(&options[0], "displayName"), "Not set");
-    assert!(matches!(object_field_value(&options[0], "typeId"), EditorHostValue::Null));
+    assert!(matches!(
+        object_field_value(&options[0], "typeId"),
+        EditorHostValue::Null
+    ));
     let option = &options[1];
     assert_eq!(string_field(option, "value"), implementer_name);
     assert_eq!(string_field(option, "displayName"), "EnemyTarget");
@@ -157,7 +160,10 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
             .with_argument("path", "target".into())
             .with_argument(
                 "value",
-                object([("kind", "Reference".into()), ("concreteTypeId", EditorHostValue::U64(42))]),
+                object([
+                    ("kind", "Reference".into()),
+                    ("concreteTypeId", EditorHostValue::U64(42)),
+                ]),
             ),
     );
     let error = invalid_type.error.expect("a contract-external type ID must fail");

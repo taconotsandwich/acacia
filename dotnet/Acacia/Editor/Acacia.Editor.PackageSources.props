@@ -80,6 +80,10 @@
     <Compile Include="Inspection/PropertyValueKind.cs" />
     <Compile Include="Inspection/PropertyValue.cs" />
     <Compile Include="Inspection/PropertyOption.cs" />
+    <Compile Include="Inspection/PropertyQuery.cs" />
+    <Compile Include="Inspection/PropertyRead.cs" />
+    <Compile Include="Inspection/PropertyBatch.cs" />
+    <Compile Include="Inspection/PropertyWrite.cs" />
     <Compile Include="Inspection/PropertySchema.cs" />
     <Compile Include="Inspection/ComponentSchema.cs" />
     <Compile Include="Inspection/InspectorPropertyState.cs" />
