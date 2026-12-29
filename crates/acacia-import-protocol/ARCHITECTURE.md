@@ -4,7 +4,7 @@ The wire contract between the import coordinator and an import worker
 process: framing, the session handshake, the frames each side sends,
 and the structured import failure, all validated on decode.
 
-Package: none. Zone: runtime.
+Package: none. Zone: tooling.
 
 ## Responsibilities
 
