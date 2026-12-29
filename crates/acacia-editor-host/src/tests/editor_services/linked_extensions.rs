@@ -267,10 +267,12 @@ fn registered_package_editors_suppress_missing_warnings_without_entering_active_
         .console_entries
         .iter()
         .filter(|entry| entry.source == "Rust editor extensions")
+        .map(|entry| (entry.level, entry.message.as_str(), entry.source.as_str()))
         .collect();
     assert_eq!(
         warnings,
-        [&acacia_editor::state::ConsoleEntry::warn(
+        [(
+            acacia_editor::state::ConsoleLevel::Warn,
             "The package editor 'acacia_input_editor' of an enabled package is not part of this editor build.",
             "Rust editor extensions",
         )]

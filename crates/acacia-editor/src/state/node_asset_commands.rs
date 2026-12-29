@@ -57,7 +57,7 @@ impl EditorState {
         if let Some(asset_dim) = self.node_asset_root_dimension(node_asset_path)
             && let Err(err) = self.check_dimension_edge(DimensionEdgeFraming::Create, asset_dim, parent_id.as_deref())
         {
-            self.console_entries.push(ConsoleEntry::warn(err.to_string(), "world"));
+            self.push_console_entry(ConsoleEntry::warn(err.to_string(), "world"));
             return Err(err);
         }
         let new_id = Uuid::new_v4().to_string();

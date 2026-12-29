@@ -1,3 +1,5 @@
+use std::time::SystemTime;
+
 use acacia_import::{CompiledAssetDiagnostic, ImportFailure};
 
 use super::{AssetEntry, EditorPanelSnapshot, EditorState, Node, Revised};
@@ -19,6 +21,15 @@ impl ConsoleLevel {
             Self::Error => "Error",
         }
     }
+
+    /// Member name matching C# `ConsoleLogLevel` for diagnostic event payloads.
+    pub fn event_label(&self) -> &'static str {
+        match self {
+            Self::Info => "Log",
+            Self::Warn => "Warning",
+            Self::Error => "Error",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -29,34 +40,52 @@ pub struct ConsoleEntry {
     /// The name of the game of Play that said it, and `None` for what did not
     /// come from a game.
     pub instance: Option<String>,
+    /// UTC wall-clock time recorded when the entry was created.
+    pub timestamp: SystemTime,
+    /// Frame number recorded when the entry was created.
+    pub frame: u64,
+    /// Stack trace captured at the log's origin, if any.
+    pub stack_trace: Option<String>,
 }
 
 impl ConsoleEntry {
-    pub fn info(message: impl Into<String>, source: impl Into<String>) -> Self {
+    pub fn new(level: ConsoleLevel, message: impl Into<String>, source: impl Into<String>) -> Self {
         Self {
-            level: ConsoleLevel::Info,
+            level,
             message: message.into(),
             source: source.into(),
             instance: None,
+            timestamp: SystemTime::now(),
+            frame: 0,
+            stack_trace: None,
         }
+    }
+
+    pub fn info(message: impl Into<String>, source: impl Into<String>) -> Self {
+        Self::new(ConsoleLevel::Info, message, source)
     }
 
     pub fn warn(message: impl Into<String>, source: impl Into<String>) -> Self {
-        Self {
-            level: ConsoleLevel::Warn,
-            message: message.into(),
-            source: source.into(),
-            instance: None,
-        }
+        Self::new(ConsoleLevel::Warn, message, source)
     }
 
     pub fn error(message: impl Into<String>, source: impl Into<String>) -> Self {
-        Self {
-            level: ConsoleLevel::Error,
-            message: message.into(),
-            source: source.into(),
-            instance: None,
-        }
+        Self::new(ConsoleLevel::Error, message, source)
+    }
+
+    pub fn with_frame(mut self, frame: u64) -> Self {
+        self.frame = frame;
+        self
+    }
+
+    pub fn with_stack_trace(mut self, stack_trace: Option<String>) -> Self {
+        self.stack_trace = stack_trace.filter(|trace| !trace.is_empty());
+        self
+    }
+
+    pub fn with_timestamp(mut self, timestamp: SystemTime) -> Self {
+        self.timestamp = timestamp;
+        self
     }
 }
 
@@ -67,9 +96,46 @@ impl EditorState {
         self.clear_reported_errors();
     }
 
+    pub fn console_frame(&self) -> u64 {
+        self.console_frame
+    }
+
+    pub fn set_console_frame(&mut self, frame: u64) {
+        self.console_frame = frame;
+    }
+
+    pub fn advance_console_frame(&mut self) {
+        self.console_frame = self.console_frame.saturating_add(1);
+    }
+
+    /// The sequence number the next pushed console entry will receive.
+    pub fn console_next_sequence(&self) -> u64 {
+        self.console_first_sequence + self.console_entries.len() as u64
+    }
+
+    /// Logged console entries from `from_sequence` onward, paired with their
+    /// monotonic sequence numbers. Returns empty when no entry has reached
+    /// `from_sequence`.
+    pub fn console_entries_from(&self, from_sequence: u64) -> Vec<(u64, ConsoleEntry)> {
+        let next = self.console_next_sequence();
+        if from_sequence >= next {
+            return Vec::new();
+        }
+        let start_sequence = from_sequence.max(self.console_first_sequence);
+        let start_index = (start_sequence - self.console_first_sequence) as usize;
+        self.console_entries[start_index..]
+            .iter()
+            .enumerate()
+            .map(|(offset, entry)| (start_sequence + offset as u64, entry.clone()))
+            .collect()
+    }
+
     /// Append a console entry. Used to surface play-session logs to the editor
     /// console so an agent observes runtime output alongside editor messages.
-    pub fn push_console_entry(&mut self, entry: ConsoleEntry) {
+    pub fn push_console_entry(&mut self, mut entry: ConsoleEntry) {
+        if entry.frame == 0 {
+            entry.frame = self.console_frame;
+        }
         self.console_entries.push(entry);
         // Bound the console so a long session (or a chatty engine log stream
         // forwarded here) cannot grow it without limit; keep the most recent.
@@ -85,7 +151,7 @@ impl EditorState {
     }
 
     pub fn report_error(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries.push(ConsoleEntry::error(message, source));
+        self.push_console_entry(ConsoleEntry::error(message, source));
     }
 
     pub fn report_error_once(&mut self, key: impl Into<String>, message: impl Into<String>, source: impl Into<String>) {
@@ -101,11 +167,11 @@ impl EditorState {
     }
 
     pub fn report_info(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries.push(ConsoleEntry::info(message, source));
+        self.push_console_entry(ConsoleEntry::info(message, source));
     }
 
     pub fn report_warn(&mut self, message: impl Into<String>, source: impl Into<String>) {
-        self.console_entries.push(ConsoleEntry::warn(message, source));
+        self.push_console_entry(ConsoleEntry::warn(message, source));
     }
 }
 
@@ -314,12 +380,7 @@ impl EditorDiagnostic {
             message.push(' ');
             message.push_str(remedy);
         }
-        ConsoleEntry {
-            level: self.severity.console_level(),
-            message,
-            source: self.source.clone(),
-            instance: None,
-        }
+        ConsoleEntry::new(self.severity.console_level(), message, self.source.clone())
     }
 }
 

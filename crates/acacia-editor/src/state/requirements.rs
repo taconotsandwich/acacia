@@ -46,8 +46,7 @@ impl EditorState {
                             required: required.key.as_str().to_string(),
                             reason,
                         };
-                        self.console_entries
-                            .push(ConsoleEntry::warn(format!("{error}."), "inspector"));
+                        self.push_console_entry(ConsoleEntry::warn(format!("{error}."), "inspector"));
                         return Err(error);
                     }
                 }
@@ -87,8 +86,7 @@ impl EditorState {
             required: removed.to_string(),
             dependent,
         };
-        self.console_entries
-            .push(ConsoleEntry::warn(format!("{error}."), "inspector"));
+        self.push_console_entry(ConsoleEntry::warn(format!("{error}."), "inspector"));
         Err(error)
     }
 

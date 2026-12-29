@@ -54,14 +54,14 @@ impl EditorState {
         position: DropPosition,
     ) -> Result<(), EditorStateError> {
         let Some(source_index) = self.nodes.iter().position(|node| node.id == source_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{source_id}' no longer exists."),
                 "world nodes",
             ));
             return Err(EditorStateError::InvalidNodeId(source_id.to_string()));
         };
         let Some(target) = self.nodes.iter().find(|node| node.id == target_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{target_id}' no longer exists."),
                 "world nodes",
             ));
@@ -92,7 +92,7 @@ impl EditorState {
                 .as_deref()
                 .map(|id| self.node_dimension_for_id(id))
                 .unwrap_or(source_dim);
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!(
                     "Cannot reparent {} node '{}' under {} node '{}': {DIMENSION_EDGE_RULE}.",
                     dimension_label(source_dim),
@@ -171,7 +171,7 @@ impl EditorState {
         placement: ReparentPlacement,
     ) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == child_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{child_id}' no longer exists."),
                 "world nodes",
             ));
@@ -181,7 +181,7 @@ impl EditorState {
         if let Some(new_parent_id) = new_parent_id
             && !self.nodes.iter().any(|node| node.id == new_parent_id)
         {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Parent node '{new_parent_id}' no longer exists."),
                 "world nodes",
             ));
@@ -203,7 +203,7 @@ impl EditorState {
             let parent_dim = new_parent_id
                 .map(|id| self.node_dimension_for_id(id))
                 .unwrap_or(child_dim);
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!(
                     "Cannot reparent {} node '{}' under {} node '{}': {DIMENSION_EDGE_RULE}.",
                     dimension_label(child_dim),
@@ -245,7 +245,7 @@ impl EditorState {
 
     pub fn reorder_node(&mut self, node_id: &str, sibling_index: i32) -> Result<(), EditorStateError> {
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "world nodes",
             ));

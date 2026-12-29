@@ -54,7 +54,7 @@ impl EditorState {
 
     pub fn set_selected_node_transform_field(&mut self, field: &str, value: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 "Select a node before editing transform.",
                 "inspector",
             ));
@@ -128,7 +128,7 @@ impl EditorState {
                 next_node.refresh_inspector_fields();
                 return self.apply_instance_transform_override(&meta, &next_node, "Edited");
             }
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));

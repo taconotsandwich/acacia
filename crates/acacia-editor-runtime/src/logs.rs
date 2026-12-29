@@ -22,6 +22,8 @@ pub(super) fn drain_session_logs(session: &mut PlaySession) -> Vec<PlayLog> {
                 entry.message.to_string(),
                 log_source_label(&entry.source),
             )
+            .with_frame(entry.frame_number)
+            .with_stack_trace(entry.stack_trace)
         })
         .collect::<Vec<_>>();
     if !captured.complete && !scripting.log_loss_reported {

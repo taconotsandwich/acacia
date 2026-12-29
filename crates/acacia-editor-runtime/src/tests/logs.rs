@@ -108,3 +108,28 @@ fn editor_reports_evicted_entries_and_resets_its_cursor_for_the_next_session() {
     assert_eq!(result.logs[0].level, PlayLogLevel::Info);
     next.exit().unwrap();
 }
+
+#[test]
+fn editor_forwards_frame_and_non_empty_stack_trace_from_script_logs() {
+    let (_project, mut backend, sender) = logging_session();
+    let mut with_stack = entry("boom", LogLevel::Error);
+    with_stack.frame_number = 17;
+    with_stack.stack_trace = Some("at Game.Tick() in Game.cs:17".into());
+    sender.send(with_stack);
+
+    let mut empty_stack = entry("empty stack", LogLevel::Error);
+    empty_stack.frame_number = 18;
+    empty_stack.stack_trace = Some(String::new());
+    sender.send(empty_stack);
+
+    let result = backend.step(0).unwrap();
+    assert_eq!(result.logs.len(), 2);
+    assert_eq!(result.logs[0].frame, 17);
+    assert_eq!(
+        result.logs[0].stack_trace.as_deref(),
+        Some("at Game.Tick() in Game.cs:17")
+    );
+    assert_eq!(result.logs[1].frame, 18);
+    assert_eq!(result.logs[1].stack_trace, None);
+    backend.exit().unwrap();
+}

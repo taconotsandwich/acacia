@@ -43,8 +43,7 @@ impl super::EditorState {
             NewNodeParent::SelectionOrTopLevel => Ok(self.parent_for_new_node(dimension)),
         };
         if let Err(error) = &result {
-            self.console_entries
-                .push(super::ConsoleEntry::warn(error.to_string(), "world nodes"));
+            self.push_console_entry(super::ConsoleEntry::warn(error.to_string(), "world nodes"));
         }
         result
     }
@@ -75,8 +74,7 @@ impl super::EditorState {
             selected.name
         );
         let parent = parent.map(|parent| parent.id.clone());
-        self.console_entries
-            .push(super::ConsoleEntry::info(note, "world nodes"));
+        self.push_console_entry(super::ConsoleEntry::info(note, "world nodes"));
         parent
     }
 }

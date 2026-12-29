@@ -88,8 +88,17 @@ fn a_rust_editor_result_puts_each_failure_or_its_error_in_the_console() {
     services.report_rust_result(Err("the package editor session stopped".to_string()));
     services.report_rust_result(Ok(serde_json::json!([])));
 
-    let entries = services.session().borrow().snapshot().console_entries[before..].to_vec();
-    let error = |message| acacia_editor::state::ConsoleEntry::error(message, "Rust editor extensions");
+    let entries: Vec<_> = services.session().borrow().snapshot().console_entries[before..]
+        .iter()
+        .map(|entry| (entry.level, entry.message.clone(), entry.source.clone()))
+        .collect();
+    let error = |message: &str| {
+        (
+            acacia_editor::state::ConsoleLevel::Error,
+            message.to_owned(),
+            "Rust editor extensions".to_owned(),
+        )
+    };
     assert_eq!(
         entries,
         [

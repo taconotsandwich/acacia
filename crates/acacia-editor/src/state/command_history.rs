@@ -23,31 +23,27 @@ impl EditorState {
 
     pub fn undo(&mut self) -> Option<EditorHistoryReplay> {
         let Some(command) = self.history.undo_stack.pop() else {
-            self.console_entries
-                .push(ConsoleEntry::warn("Nothing to undo.", "history"));
+            self.push_console_entry(ConsoleEntry::warn("Nothing to undo.", "history"));
             return None;
         };
 
         let replay = EditorHistoryReplay::command(command.transaction_id(), command.label());
         command.undo(self);
         self.history.redo_stack.push(command);
-        self.console_entries
-            .push(ConsoleEntry::info(format!("Undid {}", replay.label), "history"));
+        self.push_console_entry(ConsoleEntry::info(format!("Undid {}", replay.label), "history"));
         Some(replay)
     }
 
     pub fn redo(&mut self) -> Option<EditorHistoryReplay> {
         let Some(command) = self.history.redo_stack.pop() else {
-            self.console_entries
-                .push(ConsoleEntry::warn("Nothing to redo.", "history"));
+            self.push_console_entry(ConsoleEntry::warn("Nothing to redo.", "history"));
             return None;
         };
 
         let replay = EditorHistoryReplay::command(command.transaction_id(), command.label());
         command.redo(self);
         self.history.undo_stack.push(command);
-        self.console_entries
-            .push(ConsoleEntry::info(format!("Redid {}", replay.label), "history"));
+        self.push_console_entry(ConsoleEntry::info(format!("Redid {}", replay.label), "history"));
         Some(replay)
     }
 
@@ -206,6 +202,6 @@ impl EditorState {
         let label = command.label().to_string();
         command.redo(self);
         self.history.push(command);
-        self.console_entries.push(ConsoleEntry::info(label, "command"));
+        self.push_console_entry(ConsoleEntry::info(label, "command"));
     }
 }

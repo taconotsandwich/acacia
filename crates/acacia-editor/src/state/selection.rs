@@ -84,8 +84,7 @@ impl EditorState {
             self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
-            self.console_entries
-                .push(ConsoleEntry::warn("Selection target no longer exists.", "history"));
+            self.push_console_entry(ConsoleEntry::warn("Selection target no longer exists.", "history"));
             return;
         }
 
@@ -94,8 +93,7 @@ impl EditorState {
             self.selected_node_ids.clear();
             self.selected_asset_id.clear();
             self.viewport_status = "Selection target no longer exists.".to_string();
-            self.console_entries
-                .push(ConsoleEntry::warn("Selection target no longer exists.", "history"));
+            self.push_console_entry(ConsoleEntry::warn("Selection target no longer exists.", "history"));
             return;
         }
 
@@ -151,8 +149,7 @@ impl EditorState {
 
     pub fn select_node(&mut self, id: &str) {
         let Some(node) = self.expanded_nodes.iter().find(|node| node.id == id) else {
-            self.console_entries
-                .push(ConsoleEntry::warn("Node selection no longer exists.", "editor"));
+            self.push_console_entry(ConsoleEntry::warn("Node selection no longer exists.", "editor"));
             return;
         };
 
@@ -400,8 +397,7 @@ impl EditorState {
 
     pub fn select_asset(&mut self, id: &str) {
         let Some(asset) = self.assets.iter().find(|asset| asset.id == id) else {
-            self.console_entries
-                .push(ConsoleEntry::warn("Asset selection no longer exists.", "editor"));
+            self.push_console_entry(ConsoleEntry::warn("Asset selection no longer exists.", "editor"));
             return;
         };
 
@@ -444,8 +440,7 @@ impl EditorState {
         self.selected_asset_id.clear();
         self.inspector_locked_target = None;
         self.viewport_status = "Selected project settings.".to_string();
-        self.console_entries
-            .push(ConsoleEntry::info("Selected project settings.", "editor"));
+        self.push_console_entry(ConsoleEntry::info("Selected project settings.", "editor"));
     }
 
     /// Whether the Inspector is currently targeting the project settings.
@@ -530,7 +525,7 @@ impl EditorState {
         if self.selection_holds(&target) {
             return false;
         }
-        self.console_entries.push(ConsoleEntry::info(
+        self.push_console_entry(ConsoleEntry::info(
             format!(
                 "Editor tool '{}' needs a selected node with {target}, so Select is active",
                 self.active_tool.as_str()
@@ -541,8 +536,7 @@ impl EditorState {
     }
 
     fn refuse_tool(&mut self, message: String) -> String {
-        self.console_entries
-            .push(ConsoleEntry::warn(message.clone(), "toolbar"));
+        self.push_console_entry(ConsoleEntry::warn(message.clone(), "toolbar"));
         message
     }
 
@@ -585,14 +579,12 @@ impl EditorState {
                 entry.id.as_str()
             ));
         }
-        self.console_entries.extend(
-            warnings
-                .into_iter()
-                .map(|message| ConsoleEntry::warn(message, "editor extensions")),
-        );
+        for message in warnings {
+            self.push_console_entry(ConsoleEntry::warn(message, "editor extensions"));
+        }
         let active = self.tools.known(&self.active_tool);
         if active != self.active_tool {
-            self.console_entries.push(ConsoleEntry::info(
+            self.push_console_entry(ConsoleEntry::info(
                 format!(
                     "Editor tool '{}' is no longer declared, so Select is active",
                     self.active_tool.as_str()

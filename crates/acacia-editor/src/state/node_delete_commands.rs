@@ -10,20 +10,17 @@ use super::{EditorState, EditorStateError, Node};
 impl EditorState {
     pub fn delete_selected_node(&mut self) {
         if self.selected_node_id.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
             return;
         }
 
         let Some(node) = self.nodes.iter().find(|node| node.id == self.selected_node_id).cloned() else {
-            self.console_entries
-                .push(ConsoleEntry::warn("Selected node no longer exists.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Selected node no longer exists.", "world nodes"));
             return;
         };
 
         if node.parent_id.is_none() && self.root_node_ids().len() == 1 {
-            self.console_entries
-                .push(ConsoleEntry::warn("Root node cannot be deleted.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Root node cannot be deleted.", "world nodes"));
             return;
         }
 
@@ -67,8 +64,7 @@ impl EditorState {
             }
         }
         if targets.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Select a node before deleting.", "world nodes"));
             return Ok(());
         }
 
@@ -89,8 +85,7 @@ impl EditorState {
         let had_root = self.nodes.iter().any(|node| node.parent_id.is_none());
         let keeps_root = after_nodes.iter().any(|node| node.parent_id.is_none());
         if had_root && !keeps_root {
-            self.console_entries
-                .push(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
             return Ok(());
         }
 
@@ -136,7 +131,7 @@ impl EditorState {
     /// [`Self::delete_nodes`].
     pub(crate) fn delete_node_keeping_children(&mut self, id: &str) -> Result<(), EditorStateError> {
         let Some(node) = self.nodes.iter().find(|node| node.id == id).cloned() else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{id}' no longer exists."),
                 "world nodes",
             ));
@@ -151,8 +146,7 @@ impl EditorState {
         let children: Vec<String> = children.into_iter().map(|child| child.id.clone()).collect();
         let parent = node.parent_id.as_deref();
         if parent.is_none() && children.is_empty() && self.root_node_ids().len() == 1 {
-            self.console_entries
-                .push(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Cannot delete every root node.", "world nodes"));
             return Ok(());
         }
         let mut after = self.current_world_state();

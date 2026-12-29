@@ -104,10 +104,11 @@ struct GameStart {
     world: Arc<NodeFile>,
 }
 
-/// What one game said, with the name of the game.
+/// What one game said, with the name and frame of the game.
 #[derive(Debug)]
 struct InstanceLog {
     instance: String,
+    frame: u64,
     log: PlayLog,
 }
 
