@@ -44,7 +44,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `protocol` | Refresh hints, `normalize_snapshot`, the session replay log (`SessionReplayError`) |
 | `launcher` | `SessionLauncher`, `RecentProjectEntry`, and the session's pruning and clearing of the recent projects |
 | `data_fields`, `material_fields`, `settings_fields`, `editor_preferences` | Inspector field descriptors for data, materials, settings (`SettingsValueError`, including provider defaults resolved under authored files) and preferences |
-| `asset_tree`, `project_paths`, `authoring_source`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), file change stamps, per-project panel and build target availability (`ManifestError`) |
+| `asset_tree`, `project_paths`, `authoring_source`, `thumbnails`, `file_stamp`, `project_capabilities` | Path math, node asset reading (`NodeAssetReadError`), thumbnail decoding and preview wire encoding, file change stamps, per-project panel and build target availability (`ManifestError`) |
 | `play`, `test_play_backend`, `test_play_project` | Re-exports `acacia-editor-play`; with `test-support`, a play backend that runs no game, and on Unix a project whose games a session plays in real children |
 
 ## Key types

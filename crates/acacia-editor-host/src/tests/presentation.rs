@@ -23,7 +23,7 @@ use acacia_ui_mount::{
 };
 
 use super::proxy::MAX_FORWARDED_EVENTS;
-use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorImage, apply_editor_dom_ops};
+use crate::presentation::{EditorDomForwarder, EditorDomOp, EditorDomProxy, EditorElementImage, apply_editor_dom_ops};
 
 const MARKUP: &str = concat!(
     r#"<!DOCTYPE html><html><head><template name="row">"#,
@@ -284,15 +284,21 @@ fn a_recorded_image_of_every_kind_replays_onto_its_element() {
     let id = acacia_core::AssetId::new();
     let texture = |parts| Some(UIImage::from(texture_ref_from_parts(parts)));
     let kinds = [
-        (EditorImage::Asset { id }, texture(TextureRefParts::Asset(id))),
+        (EditorElementImage::Asset { id }, texture(TextureRefParts::Asset(id))),
         (
-            EditorImage::RenderAsset { id },
+            EditorElementImage::RenderAsset { id },
             texture(TextureRefParts::RenderAsset(id)),
         ),
-        (EditorImage::Runtime { handle: 7 }, texture(TextureRefParts::Runtime(7))),
-        (EditorImage::Render { handle: 8 }, texture(TextureRefParts::Render(8))),
         (
-            EditorImage::Sprite { id },
+            EditorElementImage::Runtime { handle: 7 },
+            texture(TextureRefParts::Runtime(7)),
+        ),
+        (
+            EditorElementImage::Render { handle: 8 },
+            texture(TextureRefParts::Render(8)),
+        ),
+        (
+            EditorElementImage::Sprite { id },
             ui_image_from_parts(UIImageParts::Sprite(id)),
         ),
     ];
@@ -317,9 +323,136 @@ fn a_recorded_image_of_every_kind_replays_onto_its_element() {
                 "{refused:?}"
             ),
         }
-        assert!(replay(&mut world, EditorImage::Nil).is_empty());
+        assert!(replay(&mut world, EditorElementImage::Nil).is_empty());
         assert_eq!(element_image(&world, canvas, go), UIImage::nil());
     }
+}
+
+#[test]
+fn rgba8_element_images_interleave_with_ui_images_validate_and_free_dynamic_sources() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+    use acacia_ui_mount::test_support::dynamic_image_source_count;
+    use acacia_ui_mount::{UIElementImages, UIImage, element_image, ui_element_image_system};
+
+    let (mut world, canvas) = mount_world();
+    let proxy = presented(&world, canvas);
+    let go = proxy.get_element_by_id(canvas, "go").unwrap();
+    let c_bits = entity_to_u64(canvas);
+    let e_bits = entity_to_u64(go);
+    let id = acacia_core::AssetId::new();
+    let catalog_ui = UIImage::from(texture_ref_from_parts(TextureRefParts::Asset(id)));
+
+    // Invalid RGBA8 payloads are refused on the session thread before replay.
+    for invalid in [
+        EditorElementImage::Rgba8 {
+            width: 0,
+            height: 1,
+            pixels: Vec::new(),
+        },
+        EditorElementImage::Rgba8 {
+            width: 4097,
+            height: 1,
+            pixels: vec![0_u8; 4097 * 4],
+        },
+        EditorElementImage::Rgba8 {
+            width: 2,
+            height: 2,
+            pixels: vec![0_u8; 12],
+        },
+    ] {
+        assert_eq!(
+            proxy.record(EditorDomOp::SetImage {
+                canvas: c_bits,
+                element: e_bits,
+                image: invalid,
+            }),
+            Err(UICommandError::WrongValueKind)
+        );
+    }
+    assert!(proxy.take_recorded().is_empty());
+
+    // Order 1: UIImage -> EditorImage::Rgba8 -> last call wins (Rgba8).
+    let pixels = vec![12_u8, 34, 56, 255, 78, 90, 112, 255];
+    assert_eq!(
+        proxy.record(EditorDomOp::SetImage {
+            canvas: c_bits,
+            element: e_bits,
+            image: EditorElementImage::Asset { id },
+        }),
+        Ok(())
+    );
+    assert_eq!(
+        proxy.record(EditorDomOp::SetImage {
+            canvas: c_bits,
+            element: e_bits,
+            image: EditorElementImage::Rgba8 {
+                width: 2,
+                height: 1,
+                pixels: pixels.clone(),
+            },
+        }),
+        Ok(())
+    );
+    let refused = logged(LogLevel::Error, || {
+        apply_editor_dom_ops(&mut world, &proxy.take_recorded())
+    });
+    assert!(refused.is_empty(), "{refused:?}");
+    let rev1 = world
+        .resource::<UIElementImages>()
+        .rgba8(canvas, go)
+        .expect("Rgba8 must win when recorded after Asset")
+        .3;
+    assert_eq!(dynamic_image_source_count(&world), 1);
+    assert_eq!(element_image(&world, canvas, go), UIImage::nil());
+
+    // Replaying identical RGBA8 bytes keeps revision unchanged (no GPU re-upload).
+    assert_eq!(
+        proxy.record(EditorDomOp::SetImage {
+            canvas: c_bits,
+            element: e_bits,
+            image: EditorElementImage::Rgba8 {
+                width: 2,
+                height: 1,
+                pixels: pixels.clone(),
+            },
+        }),
+        Ok(())
+    );
+    apply_editor_dom_ops(&mut world, &proxy.take_recorded());
+    assert_eq!(world.resource::<UIElementImages>().rgba8(canvas, go).unwrap().3, rev1);
+
+    // Order 2: EditorImage::Rgba8 -> UIImage -> last call wins (Asset), freeing dynamic source.
+    assert_eq!(
+        proxy.record(EditorDomOp::SetImage {
+            canvas: c_bits,
+            element: e_bits,
+            image: EditorElementImage::Asset { id },
+        }),
+        Ok(())
+    );
+    apply_editor_dom_ops(&mut world, &proxy.take_recorded());
+    assert_eq!(element_image(&world, canvas, go), catalog_ui);
+    assert!(world.resource::<UIElementImages>().rgba8(canvas, go).is_none());
+    assert_eq!(dynamic_image_source_count(&world), 0);
+
+    // Unmounting the canvas (window close, script reload, session restart) returns source count to 0.
+    assert_eq!(
+        proxy.record(EditorDomOp::SetImage {
+            canvas: c_bits,
+            element: e_bits,
+            image: EditorElementImage::Rgba8 {
+                width: 2,
+                height: 1,
+                pixels,
+            },
+        }),
+        Ok(())
+    );
+    apply_editor_dom_ops(&mut world, &proxy.take_recorded());
+    assert_eq!(dynamic_image_source_count(&world), 1);
+    UIDocumentStore::unmount(&mut world, canvas);
+    ui_element_image_system(&mut world);
+    assert_eq!(dynamic_image_source_count(&world), 0);
 }
 
 /// A page that scrolls, with a box in it.

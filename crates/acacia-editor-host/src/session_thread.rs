@@ -222,10 +222,12 @@ impl SessionHandle {
         if let Some(response) = self.answer_off_thread(&request) {
             return SessionReply::new(response);
         }
-        match self.queries.dispatch(&request) {
-            Some(response) => SessionReply::new(response),
-            None => self.run_state(move |state| state.dispatch(request)),
+        let needs_live_services = self.board.is_some()
+            && request.api == acacia_editor_protocol::routes::api::EDITOR_SESSION_ASSETS_GET_PREVIEW;
+        if !needs_live_services && let Some(response) = self.queries.dispatch(&request) {
+            return SessionReply::new(response);
         }
+        self.run_state(move |state| state.dispatch(request))
     }
 
     /// How long this session has gone with no request over its control socket

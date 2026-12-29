@@ -31,8 +31,14 @@ pub enum LightingBakeAction {
 #[derive(Clone, Debug, PartialEq)]
 pub enum LiveArguments {
     BuildPlayer(crate::build::PlayerBuildCall),
-    ViewportRenderFrame { width: Option<u32>, height: Option<u32> },
-    GameViewRenderFrame { width: Option<u32>, height: Option<u32> },
+    ViewportRenderFrame {
+        width: Option<u32>,
+        height: Option<u32>,
+    },
+    GameViewRenderFrame {
+        width: Option<u32>,
+        height: Option<u32>,
+    },
     GameViewPlay(PlayAction),
     GameViewSendText(String),
     GameViewSendInput(Vec<String>),
@@ -43,6 +49,11 @@ pub enum LiveArguments {
     ReloadScripts,
     SelectAsset(String),
     TimelineScrub(TimelineScrubAction),
+    SetElementImage {
+        canvas: u64,
+        element: u64,
+        image: Option<crate::assets::EditorImageWire>,
+    },
 }
 
 pub fn validate_live_arguments(
@@ -116,6 +127,12 @@ pub fn validate_live_arguments(
             };
             Ok(LiveArguments::TimelineScrub(action))
         }
+        LiveRoute::UIEditorElementSetImage => {
+            let canvas = required_u64(arguments, "canvas")?;
+            let element = required_u64(arguments, "element")?;
+            let image = optional_element_image(arguments)?;
+            Ok(LiveArguments::SetElementImage { canvas, element, image })
+        }
     }
 }
 
@@ -154,6 +171,49 @@ fn optional_u32(
             .map(Some)
             .ok_or(RouteArgumentError::ExpectedU32Argument { argument: name }),
     }
+}
+
+fn required_u64(arguments: &BTreeMap<String, EditorHostValue>, name: &'static str) -> Result<u64, RouteArgumentError> {
+    arguments
+        .get(name)
+        .and_then(EditorHostValue::as_u64)
+        .ok_or(RouteArgumentError::ExpectedU64Argument { argument: name })
+}
+
+fn optional_element_image(
+    arguments: &BTreeMap<String, EditorHostValue>,
+) -> Result<Option<crate::assets::EditorImageWire>, RouteArgumentError> {
+    let Some(value) = arguments.get("image") else {
+        return Ok(None);
+    };
+    if matches!(value, EditorHostValue::Null) {
+        return Ok(None);
+    }
+    let EditorHostValue::Object(fields) = value else {
+        return Err(RouteArgumentError::InvalidElementImageArgument);
+    };
+    let width = fields
+        .get("width")
+        .and_then(EditorHostValue::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or(RouteArgumentError::InvalidElementImageArgument)?;
+    let height = fields
+        .get("height")
+        .and_then(EditorHostValue::as_u64)
+        .and_then(|value| u32::try_from(value).ok())
+        .ok_or(RouteArgumentError::InvalidElementImageArgument)?;
+    let pixels_base64 = fields
+        .get("pixelsBase64")
+        .and_then(EditorHostValue::as_str)
+        .filter(|text| !text.is_empty())
+        .ok_or(RouteArgumentError::InvalidElementImageArgument)?
+        .to_owned();
+    crate::assets::validate_editor_image_size(width, height)?;
+    Ok(Some(crate::assets::EditorImageWire {
+        width,
+        height,
+        pixels_base64,
+    }))
 }
 
 fn render_frame_size(

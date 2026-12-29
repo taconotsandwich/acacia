@@ -1,7 +1,8 @@
 //! What a recorded [`EditorDomOp`] is certain to be refused for, judged on the
 //! editor session thread by the rules the main thread writes by.
 
-use acacia_editor_rs::native::EditorDomOp;
+use acacia_editor_protocol::assets::validate_editor_image;
+use acacia_editor_rs::native::{EditorDomOp, EditorElementImage};
 use acacia_ui_api::UICommandError;
 use acacia_ui_mount::UIDeclarations;
 use acacia_ui_mount::dom::ops::{
@@ -28,6 +29,10 @@ pub(super) fn check_values(op: &EditorDomOp) -> Result<(), UICommandError> {
         EditorDomOp::ReplaceDrawList { items, .. } => {
             check::draw_items(&items.iter().map(to_draw_item).collect::<Vec<_>>())
         }
+        EditorDomOp::SetImage {
+            image: EditorElementImage::Rgba8 { width, height, pixels },
+            ..
+        } => validate_editor_image(*width, *height, pixels).map_err(|_| UICommandError::WrongValueKind),
         _ => Ok(()),
     }
 }

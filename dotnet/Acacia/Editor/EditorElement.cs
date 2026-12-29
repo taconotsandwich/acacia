@@ -111,6 +111,21 @@ public sealed class EditorElement : IEquatable<EditorElement>
     /// <summary>Set the image this element shows, or <see cref="UIImage.Empty"/> to clear it.</summary>
     public void SetImage(UIImage image) => Current().Image = image;
 
+    /// <summary>
+    /// Set the CPU-side RGBA8 image this element shows, or <c>null</c> to clear it.
+    /// Shares the element's image slot with <see cref="SetImage(UIImage)"/>; whichever call ran last wins.
+    /// </summary>
+    public void SetImage(EditorImage? image)
+    {
+        var element = Current();
+        EditorApi.Invoke(
+            RouteIds.EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE,
+            EditorApi.Arg("canvas", _document.Canvas.Bits),
+            EditorApi.Arg("element", element.Entity.Bits),
+            EditorApi.Arg("image", image)
+        );
+    }
+
     /// <summary>Move keyboard focus to this element.</summary>
     public void Focus() => _ = Current().Focus();
 

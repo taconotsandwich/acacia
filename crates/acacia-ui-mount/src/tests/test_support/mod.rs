@@ -132,6 +132,13 @@ pub fn take_view_builds() -> usize {
     VIEW_BUILDS.with(|builds| builds.replace(0))
 }
 
+/// Number of live dynamic UI image sources registered in `world`.
+pub fn dynamic_image_source_count(world: &World) -> usize {
+    world
+        .get_resource::<acacia_ui_paint::UIDynamicImageSources>()
+        .map_or(0, |sources| sources.len())
+}
+
 /// `markup` with the doctype a page declares, unless it already declares one.
 fn with_doctype(markup: &str) -> String {
     if markup.trim_start().to_ascii_lowercase().starts_with("<!doctype") {

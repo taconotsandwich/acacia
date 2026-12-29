@@ -6,7 +6,7 @@
 
 mod image;
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, AssetRef, Entity};
@@ -20,7 +20,8 @@ use acacia_ui_core::DomTree;
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId, UIImageSource};
 
 use super::{
-    Shown, UIElementImageRefusal, UIElementImages, UIImage, element_image, set_element_image, ui_element_image_system,
+    Shown, UIElementImageRefusal, UIElementImages, UIImage, element_image, set_element_image, set_element_rgba8_image,
+    ui_element_image_system,
 };
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
@@ -521,4 +522,234 @@ fn a_sprite_is_drawn_by_its_asset_id() {
     ui_element_image_system(&mut harness.world);
     assert_eq!(harness.read(), sprite);
     assert_eq!(harness.canvases(), []);
+}
+
+#[test]
+fn rgba8_and_ui_image_share_slot_and_last_call_wins_in_both_orders() {
+    let mut harness = Harness::new();
+    let asset_id = AssetId::new();
+    let catalog = UIImage::from(AssetRef::<Texture>::new(asset_id));
+    let target = harness.target(TextureFormat::Rgba8UnormSrgb);
+    let pixels_a: Arc<[u8]> = Arc::from([10_u8, 20, 30, 255, 40, 50, 60, 255]);
+    let weak_a = Arc::downgrade(&pixels_a);
+
+    // UIImage (catalog) -> EditorImage (RGBA8): RGBA8 wins.
+    assert_eq!(harness.set(catalog), Ok(()));
+    assert_eq!(harness.drawn(), Some(UIImageSource::Id(asset_id)));
+    assert_eq!(harness.sources(), 0);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 2, 1, pixels_a),
+        Ok(())
+    );
+    let source = harness.source();
+    assert_eq!(harness.drawn(), Some(UIImageSource::Dynamic(source)));
+    assert_eq!(harness.sources(), 1);
+    assert_eq!(
+        harness.world.resource::<UIDynamicImageSources>().format(source),
+        Some(UIDynamicSourceFormat::Rgba8)
+    );
+    assert_eq!(harness.read(), UIImage::nil());
+    let images = harness.world.resource::<UIElementImages>();
+    let (w, h, bytes, rev1) = images.rgba8(harness.canvas, harness.element).expect("rgba8 shown");
+    assert_eq!((w, h, bytes), (2, 1, &[10_u8, 20, 30, 255, 40, 50, 60, 255][..]));
+    assert!(rev1 > 0);
+    drop(images);
+    assert!(weak_a.upgrade().is_some());
+
+    // EditorImage (RGBA8) -> UIImage (catalog): catalog wins, frees RGBA8 pixels and unregisters dynamic source.
+    assert_eq!(harness.set(catalog), Ok(()));
+    assert_eq!(harness.drawn(), Some(UIImageSource::Id(asset_id)));
+    assert_eq!(harness.sources(), 0);
+    assert_eq!(harness.read(), catalog);
+    assert!(
+        harness
+            .world
+            .resource::<UIElementImages>()
+            .rgba8(harness.canvas, harness.element)
+            .is_none()
+    );
+    assert!(
+        weak_a.upgrade().is_none(),
+        "replacing RGBA8 with a catalog UIImage must release its pixels"
+    );
+
+    // UIImage (copied render texture) -> RGBA8 -> copied render texture: last call wins both ways.
+    assert_eq!(harness.show(target), Ok(()));
+    assert_eq!(
+        harness.world.resource::<UIDynamicImageSources>().format(source),
+        Some(UIDynamicSourceFormat::Texture)
+    );
+    let pixels_b: Arc<[u8]> = Arc::from([1_u8, 2, 3, 255]);
+    let weak_b = Arc::downgrade(&pixels_b);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, pixels_b),
+        Ok(())
+    );
+    assert_eq!(
+        harness.world.resource::<UIDynamicImageSources>().format(source),
+        Some(UIDynamicSourceFormat::Rgba8)
+    );
+    assert_eq!(harness.sources(), 1);
+    assert_eq!(harness.show(target), Ok(()));
+    assert_eq!(
+        harness.world.resource::<UIDynamicImageSources>().format(source),
+        Some(UIDynamicSourceFormat::Texture)
+    );
+    assert_eq!(harness.sources(), 1);
+    assert_eq!(harness.read(), render(target));
+    assert!(
+        weak_b.upgrade().is_none(),
+        "replacing RGBA8 with a copied UIImage must release its pixels"
+    );
+}
+
+#[test]
+fn setting_equal_rgba8_image_again_keeps_its_revision_and_replacement_frees_old_pixels() {
+    let mut harness = Harness::new();
+    let first: Arc<[u8]> = Arc::from([9_u8, 8, 7, 255]);
+    let weak_first: Weak<[u8]> = Arc::downgrade(&first);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, first),
+        Ok(())
+    );
+    let rev1 = harness
+        .world
+        .resource::<UIElementImages>()
+        .rgba8(harness.canvas, harness.element)
+        .unwrap()
+        .3;
+
+    // Identical bytes in a fresh buffer must not bump the upload revision.
+    let duplicate: Arc<[u8]> = Arc::from([9_u8, 8, 7, 255]);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, duplicate),
+        Ok(())
+    );
+    let rev2 = harness
+        .world
+        .resource::<UIElementImages>()
+        .rgba8(harness.canvas, harness.element)
+        .unwrap()
+        .3;
+    assert_eq!(rev2, rev1, "repeating equal RGBA8 pixels must not re-upload");
+
+    // Different pixels bump the revision and free the previous buffer.
+    let second: Arc<[u8]> = Arc::from([1_u8, 2, 3, 255]);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, second),
+        Ok(())
+    );
+    let rev3 = harness
+        .world
+        .resource::<UIElementImages>()
+        .rgba8(harness.canvas, harness.element)
+        .unwrap()
+        .3;
+    assert!(rev3 > rev1);
+    assert!(weak_first.upgrade().is_none(), "replaced RGBA8 buffer must be freed");
+}
+
+#[test]
+fn rgba8_image_frees_pixels_and_dynamic_source_on_clear_removal_unmount_and_reload() {
+    let mut harness = Harness::new();
+
+    // 1. Clearing via UIImage::nil() releases pixels and unregisters dynamic source.
+    let clear_pixels: Arc<[u8]> = Arc::from([10_u8, 20, 30, 255]);
+    let weak_clear = Arc::downgrade(&clear_pixels);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, clear_pixels),
+        Ok(())
+    );
+    assert_eq!(harness.sources(), 1);
+    assert_eq!(harness.clear(), Ok(()));
+    assert_eq!(harness.sources(), 0);
+    assert!(weak_clear.upgrade().is_none());
+
+    // 2. Document reload / script reload replaces mounted elements: cleanup frees pixels & source.
+    let reload_pixels: Arc<[u8]> = Arc::from([40_u8, 50, 60, 255]);
+    let weak_reload = Arc::downgrade(&reload_pixels);
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 1, reload_pixels),
+        Ok(())
+    );
+    assert_eq!(harness.sources(), 1);
+    let prev_gen = harness
+        .world
+        .resource::<UIDocumentStore>()
+        .get(harness.canvas)
+        .expect("mounted")
+        .generation();
+    UIDocumentStore::unmount(&mut harness.world, harness.canvas);
+    let mut reloaded = MountedUIInstance::mount(&mut harness.world, harness.canvas, built(), None);
+    reloaded.generation = prev_gen + 1;
+    let new_node = reloaded
+        .query_selector(&harness.world, "img")
+        .expect("document has an img");
+    harness.node = new_node;
+    harness.element = new_node;
+    UIDocumentStore::mount(&mut harness.world, harness.canvas, reloaded);
+    ui_element_image_system(&mut harness.world);
+    assert_eq!(harness.sources(), 0);
+    assert!(weak_reload.upgrade().is_none());
+
+    // 3. Unmounting canvas (window close / session restart) frees pixels & source.
+    let unmount_pixels: Arc<[u8]> = Arc::from([70_u8, 80, 90, 255]);
+    let weak_unmount = Arc::downgrade(&unmount_pixels);
+    assert_eq!(
+        set_element_rgba8_image(
+            &mut harness.world,
+            harness.canvas,
+            harness.element,
+            1,
+            1,
+            unmount_pixels
+        ),
+        Ok(())
+    );
+    assert_eq!(harness.sources(), 1);
+    UIDocumentStore::unmount(&mut harness.world, harness.canvas);
+    ui_element_image_system(&mut harness.world);
+    assert_eq!(harness.sources(), 0);
+    assert!(weak_unmount.upgrade().is_none());
+}
+
+#[test]
+fn rgba8_image_refuses_invalid_dimensions_length_and_foreign_attachment() {
+    let mut harness = Harness::new();
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 0, 1, Arc::from([])),
+        Err(UIElementImageRefusal::InvalidRgba8)
+    );
+    assert_eq!(
+        set_element_rgba8_image(&mut harness.world, harness.canvas, harness.element, 1, 0, Arc::from([])),
+        Err(UIElementImageRefusal::InvalidRgba8)
+    );
+    assert_eq!(
+        set_element_rgba8_image(
+            &mut harness.world,
+            harness.canvas,
+            harness.element,
+            2,
+            2,
+            Arc::from([0_u8; 12])
+        ),
+        Err(UIElementImageRefusal::InvalidRgba8)
+    );
+    assert_eq!(harness.sources(), 0);
+
+    let attached = UIImageSource::Key("catalog.png".to_owned());
+    harness.attach(Some(attached.clone()));
+    assert_eq!(
+        set_element_rgba8_image(
+            &mut harness.world,
+            harness.canvas,
+            harness.element,
+            1,
+            1,
+            Arc::from([255_u8, 0, 0, 255])
+        ),
+        Err(UIElementImageRefusal::AlreadyAttached)
+    );
+    assert_eq!(harness.drawn(), Some(attached));
+    assert_eq!(harness.sources(), 0);
 }

@@ -289,6 +289,7 @@ internal static class RouteIds
     internal const string EDITOR_WINDOW_DOCK_SELECT_PANEL = "Acacia.Editor.Window.Dock.SelectPanel";
     internal const string EDITOR_WINDOW_ASSETS_SELECT = "Acacia.Editor.Window.Assets.Select";
     internal const string EDITOR_WINDOW_TIMELINE_SCRUB = "Acacia.Editor.Window.Timeline.Scrub";
+    internal const string EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE = "Acacia.Editor.Window.UI.SetElementImage";
     internal const string EDITOR_WINDOW_CREATE_MENU_GET_NODE_ENTRIES = "Acacia.Editor.Window.CreateMenu.GetNodeEntries";
     internal const string EDITOR_WINDOW_TOOLS_GET_REGISTERED_TOOLS = "Acacia.Editor.Window.Tools.GetRegisteredTools";
     internal const string EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE = "Acacia.Editor.Window.AssetActionRegistry.Execute";

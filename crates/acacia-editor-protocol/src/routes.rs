@@ -143,6 +143,7 @@ pub enum LiveRoute {
     ReloadScripts,
     SelectAsset,
     TimelineScrub,
+    UIEditorElementSetImage,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

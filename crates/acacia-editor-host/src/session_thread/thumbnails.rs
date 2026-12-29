@@ -86,9 +86,10 @@ impl SessionState {
     /// The thumbnails of the assets in `wanted` that the project `published`
     /// shows has; any other project's assets are stale.
     pub(super) fn thumbnails(&self, wanted: &WantedThumbnails, published: &EditorPanelSnapshot) -> AssetThumbnails {
-        let Self::Live { thumbnails, .. } = self else {
+        let Self::Live { services, .. } = self else {
             return AssetThumbnails::new();
         };
+        let thumbnails = services.thumbnails();
         let project = &published.project_path;
         let Some(ids) = wanted.get(project) else {
             return AssetThumbnails::new();

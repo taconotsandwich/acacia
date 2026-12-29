@@ -183,10 +183,10 @@ fn thumbnails_reuse_the_host_cache_and_reject_stale_projects() {
         .unwrap()
         .clone();
     handle.run_state(move |state| {
-        let SessionState::Live { thumbnails, .. } = state else {
+        let SessionState::Live { services, .. } = state else {
             panic!("live session")
         };
-        thumbnails.insert_render(
+        services.thumbnails().insert_render(
             &rendered_asset.id,
             &rendered_asset.import_action_sha256,
             image::RgbaImage::from_pixel(64, 64, image::Rgba([0, 255, 0, 255])),

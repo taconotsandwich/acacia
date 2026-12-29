@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Acacia.Editor.Assets;
 using Acacia.Engine;
+using Acacia.Engine.UI;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -66,6 +67,173 @@ public sealed partial class EditorAssetsTests
         Assert.Equal(0, edits[2].GetProperty("to").GetInt32());
         Assert.Equal("remove", edits[3].GetProperty("op").GetString());
         Assert.Equal(2, edits[3].GetProperty("index").GetInt32());
+    }
+
+    [Fact]
+    public void EditorImage_ValidatesDimensionsLimitsAndCopiesInputSpan()
+    {
+        byte[] source = [255, 128, 64, 255, 10, 20, 30, 255];
+        var image = new EditorImage(2, 1, source);
+        source[0] = 0;
+
+        Assert.Equal(2, image.Width);
+        Assert.Equal(1, image.Height);
+        Assert.Equal(new byte[] { 255, 128, 64, 255, 10, 20, 30, 255 }, image.Pixels.ToArray());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(0, 1, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(1, 0, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(-4, 2, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(2, -4, ReadOnlySpan<byte>.Empty));
+        // Exceeding the edge or 8 MiB payload limit throws ArgumentOutOfRangeException, not OverflowException.
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(4097, 1, new byte[4097 * 4]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(1, 4097, new byte[4097 * 4]));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new EditorImage(2048, 2048, ReadOnlySpan<byte>.Empty));
+        Assert.Throws<ArgumentOutOfRangeException>(() =>
+            new EditorImage(int.MaxValue, int.MaxValue, ReadOnlySpan<byte>.Empty)
+        );
+        Assert.Throws<ArgumentException>(() => new EditorImage(2, 2, new byte[12]));
+        Assert.Throws<ArgumentException>(() => new EditorImage(1, 1, new byte[8]));
+    }
+
+    [Fact]
+    public void GetPreview_DecodesImageAssetModelThumbnailAndNullImage()
+    {
+        var imageId = AssetId.New();
+        var modelId = AssetId.New();
+        var textId = AssetId.New();
+        byte[] thumbBytes = [12, 34, 56, 255, 78, 90, 112, 255];
+        byte[] modelBytes = [10, 200, 30, 255];
+        var transport = new PreviewTransport(
+            new Dictionary<AssetId, string>
+            {
+                [imageId] = $$"""
+                {
+                  "asset": "{{imageId}}",
+                  "width": 200,
+                  "height": 100,
+                  "image": {
+                    "width": 2,
+                    "height": 1,
+                    "pixelsBase64": "{{Convert.ToBase64String(thumbBytes)}}"
+                  }
+                }
+                """,
+                [modelId] = $$"""
+                {
+                  "asset": "{{modelId}}",
+                  "width": 0,
+                  "height": 0,
+                  "image": {
+                    "width": 1,
+                    "height": 1,
+                    "pixelsBase64": "{{Convert.ToBase64String(modelBytes)}}"
+                  }
+                }
+                """,
+                [textId] = $$"""
+                {
+                  "asset": "{{textId}}",
+                  "width": 0,
+                  "height": 0,
+                  "image": null
+                }
+                """,
+            }
+        );
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var imagePreview = EditorAssets.GetPreview(imageId);
+            Assert.Equal(imageId, imagePreview.Asset);
+            Assert.Equal(200, imagePreview.Width);
+            Assert.Equal(100, imagePreview.Height);
+            Assert.NotNull(imagePreview.Image);
+            Assert.Equal(2, imagePreview.Image!.Width);
+            Assert.Equal(1, imagePreview.Image.Height);
+            Assert.Equal(thumbBytes, imagePreview.Image.Pixels.ToArray());
+
+            var modelPreview = EditorAssets.GetPreview(modelId);
+            Assert.Equal(0, modelPreview.Width);
+            Assert.Equal(0, modelPreview.Height);
+            Assert.NotNull(modelPreview.Image);
+            Assert.Equal(1, modelPreview.Image!.Width);
+            Assert.Equal(1, modelPreview.Image.Height);
+            Assert.Equal(modelBytes, modelPreview.Image.Pixels.ToArray());
+
+            var textPreview = EditorAssets.GetPreview(textId);
+            Assert.Equal(0, textPreview.Width);
+            Assert.Equal(0, textPreview.Height);
+            Assert.Null(textPreview.Image);
+        }
+    }
+
+    [Fact]
+    public void EditorElement_SetImageEditorImage_SendsRoutePayloadAndNullClear()
+    {
+        const ulong canvas = (1UL << 32) | 4UL;
+        const ulong elementBits = (2UL << 32) | 9UL;
+        var transport = new SetElementImageTransport();
+        var gui = new EditorGui(() => { }, () => { });
+        var session = new EditorSurfaceSession(gui);
+        session.PresentAndDispatch(canvas, events: null, "test", () => true, documentInstance: 5);
+        var element = new EditorElement(gui.Document, new Element(new Entity(canvas), new Entity(elementBits)));
+        byte[] pixels = [11, 22, 33, 255, 44, 55, 66, 255];
+        var image = new EditorImage(2, 1, pixels);
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            element.SetImage(image);
+            element.SetImage((EditorImage?)null);
+        }
+
+        Assert.Equal(2, transport.Calls.Count);
+        var setArgs = transport.Calls[0];
+        Assert.Equal(canvas, setArgs.GetProperty("canvas").GetUInt64());
+        Assert.Equal(elementBits, setArgs.GetProperty("element").GetUInt64());
+        var wireImage = setArgs.GetProperty("image");
+        Assert.Equal(2UL, wireImage.GetProperty("width").GetUInt64());
+        Assert.Equal(1UL, wireImage.GetProperty("height").GetUInt64());
+        Assert.Equal(Convert.ToBase64String(pixels), wireImage.GetProperty("pixelsBase64").GetString());
+
+        var clearArgs = transport.Calls[1];
+        Assert.Equal(canvas, clearArgs.GetProperty("canvas").GetUInt64());
+        Assert.Equal(elementBits, clearArgs.GetProperty("element").GetUInt64());
+        Assert.Equal(JsonValueKind.Null, clearArgs.GetProperty("image").ValueKind);
+    }
+
+    private sealed class PreviewTransport(IReadOnlyDictionary<AssetId, string> previews) : IEditorHostTransport
+    {
+        public string Dispatch(string requestJson)
+        {
+            using var document = JsonDocument.Parse(requestJson);
+            var api = document.RootElement.GetProperty("api").GetString();
+            Assert.Equal(RouteIds.EDITOR_SESSION_ASSETS_GET_PREVIEW, api);
+            var id = AssetId.Parse(document.RootElement.GetProperty("arguments").GetProperty("id").GetString()!);
+            return $$"""
+                {
+                  "value": {{previews[id]}},
+                  "error": null,
+                  "message": "",
+                  "refreshHints": []
+                }
+                """;
+        }
+    }
+
+    private sealed class SetElementImageTransport : IEditorHostTransport
+    {
+        public List<JsonElement> Calls { get; } = [];
+
+        public string Dispatch(string requestJson)
+        {
+            using var document = JsonDocument.Parse(requestJson);
+            Assert.Equal(
+                RouteIds.EDITOR_WINDOW_UI_SET_ELEMENT_IMAGE,
+                document.RootElement.GetProperty("api").GetString()
+            );
+            Calls.Add(document.RootElement.GetProperty("arguments").Clone());
+            return """{"value":null,"error":null,"message":"","refreshHints":[]}""";
+        }
     }
 
     /// <summary>A host that answers a revision and keeps the field edits sent to it.</summary>

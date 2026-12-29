@@ -2,13 +2,14 @@
 //! session thread.
 
 use std::ops::Range;
+use std::sync::Arc;
 
 use crate::session_thread::{EditorOverlayCanvases, EditorSettingsPageCanvas, EditorWindowCanvases};
 use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{Color, Entity};
 use acacia_ecs::World;
 use acacia_editor::session::ComponentEditorSection;
-use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorImage};
+use acacia_editor_rs::native::{EditorDomOp, EditorDrawItem, EditorElementImage};
 use acacia_ui_api::{UICommandError, UITextRange};
 use acacia_ui_mount::dom::log_refused_write;
 use acacia_ui_mount::dom::ops::{
@@ -29,7 +30,7 @@ use acacia_ui_mount::presentation::{
 };
 use acacia_ui_mount::{
     MountedUIInstance, UIDocumentStore, UIElementImageRefusal, UIImage, UIImageParts, set_element_image,
-    ui_image_from_parts,
+    set_element_rgba8_image, ui_image_from_parts,
 };
 
 pub(super) fn wire_to_entity(bits: u64) -> Entity {
@@ -119,16 +120,17 @@ fn operation_name(op: &EditorDomOp) -> String {
 }
 
 /// The image `image` spells on the wire.
-fn replayed_image(image: EditorImage) -> Result<UIImage, ReplayError> {
-    let texture = match image {
-        EditorImage::Nil => TextureRefParts::Nil,
-        EditorImage::Asset { id } => TextureRefParts::Asset(id),
-        EditorImage::RenderAsset { id } => TextureRefParts::RenderAsset(id),
-        EditorImage::Runtime { handle } => TextureRefParts::Runtime(handle),
-        EditorImage::Render { handle } => TextureRefParts::Render(handle),
-        EditorImage::Sprite { id } => {
+fn replayed_image(image: &EditorElementImage) -> Result<UIImage, ReplayError> {
+    let texture = match *image {
+        EditorElementImage::Nil => TextureRefParts::Nil,
+        EditorElementImage::Asset { id } => TextureRefParts::Asset(id),
+        EditorElementImage::RenderAsset { id } => TextureRefParts::RenderAsset(id),
+        EditorElementImage::Runtime { handle } => TextureRefParts::Runtime(handle),
+        EditorElementImage::Render { handle } => TextureRefParts::Render(handle),
+        EditorElementImage::Sprite { id } => {
             return ui_image_from_parts(UIImageParts::Sprite(id)).ok_or(ReplayError::SpriteUnavailable);
         }
+        EditorElementImage::Rgba8 { .. } => unreachable!("RGBA8 element images replay through set_element_rgba8_image"),
     };
     Ok(texture_ref_from_parts(texture).into())
 }
@@ -310,8 +312,14 @@ fn apply_one(world: &mut World, canvas: Entity, element: Entity, op: &EditorDomO
                 replace_presentation_draw_list(w, s, element, items)
             })
         }
-        EditorDomOp::SetImage { image, .. } => {
-            set_element_image(world, canvas, element, replayed_image(*image)?).map_err(ReplayError::ElementImage)
-        }
+        EditorDomOp::SetImage { image, .. } => match image {
+            EditorElementImage::Rgba8 { width, height, pixels } => {
+                set_element_rgba8_image(world, canvas, element, *width, *height, Arc::from(pixels.as_slice()))
+                    .map_err(ReplayError::ElementImage)
+            }
+            other => {
+                set_element_image(world, canvas, element, replayed_image(other)?).map_err(ReplayError::ElementImage)
+            }
+        },
     }
 }

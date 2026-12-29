@@ -23,7 +23,9 @@
 //! the texture of a source that is not.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
+use acacia_app::FrameDemand;
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetId, AssetRef, AssetState, Entity, TextureColorSpace, TextureRef};
 use acacia_ecs::{Resource, World};
@@ -37,6 +39,7 @@ use acacia_render::render_texture_asset::RenderTextureAsset;
 use acacia_render::{TextureResolveError, resolve_sampled};
 use acacia_rhi::{Extent3d, Handle, Origin3d, TextureAspect, TextureFormat, TextureUsages};
 use acacia_ui_api::UICommandError;
+use acacia_ui_layout::DirtyFlags;
 use acacia_ui_paint::{
     UIDynamicFrame, UIDynamicFramePayload, UIDynamicFrameSink, UIDynamicImageSources, UIDynamicSourceFormat,
     UIDynamicSourceId, UIDynamicTextureFrame, UIImageSource,
@@ -184,6 +187,9 @@ pub enum UIElementImageRefusal {
     /// The element already shows an image something else attached, such as
     /// the package that owns it.
     AlreadyAttached,
+    /// The RGBA8 image has zero dimensions or a byte length that disagrees with
+    /// its dimensions.
+    InvalidRgba8,
 }
 
 impl From<UIHandleRefusal> for UIElementImageRefusal {
@@ -203,6 +209,7 @@ impl std::fmt::Display for UIElementImageRefusal {
         match self {
             Self::Handle(refusal) => write!(f, "the handle names no live element: {refusal:?}"),
             Self::AlreadyAttached => write!(f, "this element already shows an attached image"),
+            Self::InvalidRgba8 => write!(f, "the RGBA8 image dimensions or pixel byte count are invalid"),
         }
     }
 }
@@ -214,6 +221,8 @@ enum Drawn {
     Catalog(AssetId),
     /// A texture copied into an exchange once a frame.
     Copied(UIDynamicSourceId),
+    /// CPU-owned sRGB straight-alpha RGBA8 pixels uploaded on change.
+    Rgba8(UIDynamicSourceId),
 }
 
 impl Drawn {
@@ -221,26 +230,46 @@ impl Drawn {
     fn source(self) -> UIImageSource {
         match self {
             Self::Catalog(id) => UIImageSource::Id(id),
-            Self::Copied(source) => UIImageSource::Dynamic(source),
+            Self::Copied(source) | Self::Rgba8(source) => UIImageSource::Dynamic(source),
         }
     }
 
     fn release(self, sources: &mut UIDynamicImageSources) {
-        if let Self::Copied(source) = self {
-            sources.unregister(source);
+        match self {
+            Self::Copied(source) | Self::Rgba8(source) => {
+                sources.unregister(source);
+            }
+            Self::Catalog(_) => {}
         }
     }
 }
 
-/// One element showing an image, and the exchange its copies go through.
+/// CPU-owned tightly packed top-down RGBA8 sRGB straight-alpha image pixels.
+#[derive(Clone)]
+struct Rgba8Data {
+    width: u32,
+    height: u32,
+    pixels: Arc<[u8]>,
+}
+
+impl Rgba8Data {
+    fn matches(&self, width: u32, height: u32, pixels: &Arc<[u8]>) -> bool {
+        self.width == width
+            && self.height == height
+            && (Arc::ptr_eq(&self.pixels, pixels) || self.pixels.as_ref() == pixels.as_ref())
+    }
+}
+
+/// One element showing an image, and the exchange or pixels it draws from.
 struct Shown {
     image: UIImage,
+    rgba8: Option<Rgba8Data>,
     drawn: Drawn,
     /// Holds copies of this image alone. A new image starts another, so its
     /// first copy never waits for a slot that paint still samples.
     exchange: Option<(TextureProducer, TextureConsumer)>,
-    /// The revision of the image's copy published last, or zero while it has
-    /// none and the element draws nothing.
+    /// The revision of the image's copy or RGBA8 pixels published last, or zero
+    /// while a copied texture has none and the element draws nothing.
     revision: u64,
     /// Whether the image failing to resolve was reported already.
     reported: bool,
@@ -311,7 +340,21 @@ impl UIElementImages {
 
     /// The image `element` of `canvas` was handed, while it still shows it.
     pub fn image(&self, canvas: Entity, element: Entity) -> Option<UIImage> {
-        self.shown.get(&(canvas, element)).map(|shown| shown.image)
+        self.shown
+            .get(&(canvas, element))
+            .filter(|shown| shown.rgba8.is_none())
+            .map(|shown| shown.image)
+    }
+
+    /// The RGBA8 image `(width, height, pixels, revision)` `element` of
+    /// `canvas` was handed, while it still shows it.
+    pub fn rgba8(&self, canvas: Entity, element: Entity) -> Option<(u32, u32, &[u8], u64)> {
+        self.shown.get(&(canvas, element)).and_then(|shown| {
+            shown
+                .rgba8
+                .as_ref()
+                .map(|rgba8| (rgba8.width, rgba8.height, rgba8.pixels.as_ref(), shown.revision))
+        })
     }
 }
 
@@ -322,6 +365,7 @@ pub fn element_image(world: &World, canvas: Entity, element: Entity) -> UIImage 
         images
             .shown
             .get(&(canvas, element))
+            .filter(|shown| shown.rgba8.is_none())
             .map(|shown| (shown.image, shown.drawn))
     });
     let Some((image, drawn)) = shown else {
@@ -446,20 +490,138 @@ fn set_element_image_inner(
     instance.set_image_source_slot(world, node, Some(drawn.source()));
     let shown = images.shown.entry(key).or_insert(Shown {
         image,
+        rgba8: None,
         drawn,
         exchange: None,
         revision: 0,
         reported: false,
     });
     if shown.drawn != drawn {
-        shown.drawn.release(sources);
+        if matches!(drawn, Drawn::Catalog(_)) {
+            shown.drawn.release(sources);
+        }
         shown.drawn = drawn;
     }
-    if shown.image != image {
+    let switched_from_rgba8 = shown.rgba8.take().is_some();
+    if switched_from_rgba8 || shown.image != image {
         shown.image = image;
         shown.drop_copies();
         shown.reported = false;
+        instance.mark_dirty_slot(world, node, DirtyFlags::PAINT_DIRTY);
+        if let Some(demand) = world.get_resource::<FrameDemand>() {
+            demand.request_frame();
+        }
     }
+    Ok(())
+}
+
+/// Show CPU-owned RGBA8 sRGB straight-alpha pixels (rows top-to-bottom, no
+/// padding) in `element` of `canvas`.
+///
+/// Shares ownership with [`set_element_image`] so whichever call ran last wins.
+/// Setting equal pixels on a subsequent pass leaves the upload revision
+/// unchanged so paint does not re-upload them.
+pub fn set_element_rgba8_image(
+    world: &mut World,
+    canvas: Entity,
+    element: Entity,
+    width: u32,
+    height: u32,
+    pixels: Arc<[u8]>,
+) -> Result<(), UIElementImageRefusal> {
+    let expected = usize::try_from(u64::from(width) * u64::from(height) * 4).ok();
+    if width == 0 || height == 0 || expected != Some(pixels.len()) {
+        return Err(UIElementImageRefusal::InvalidRgba8);
+    }
+    if !world.resources().contains::<UIDynamicImageSources>() {
+        world.insert_resource(UIDynamicImageSources::new());
+    }
+    let Some(mut store) = world.remove_resource::<UIDocumentStore>() else {
+        return Err(UIHandleRefusal::ForeignInstance.into());
+    };
+    let mut sources = world.remove_resource::<UIDynamicImageSources>().unwrap_or_default();
+    if !world.resources().contains::<UIElementImages>() {
+        world.insert_resource(UIElementImages::new());
+    }
+    let mut images = world.remove_resource::<UIElementImages>().expect("inserted above");
+    let result = set_element_rgba8_image_inner(
+        world,
+        &mut images,
+        &mut store,
+        &mut sources,
+        canvas,
+        element,
+        width,
+        height,
+        pixels,
+    );
+    world.insert_resource(images);
+    world.insert_resource(sources);
+    world.insert_resource(store);
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+fn set_element_rgba8_image_inner(
+    world: &mut World,
+    images: &mut UIElementImages,
+    store: &mut UIDocumentStore,
+    sources: &mut UIDynamicImageSources,
+    canvas: Entity,
+    element: Entity,
+    width: u32,
+    height: u32,
+    pixels: Arc<[u8]>,
+) -> Result<(), UIElementImageRefusal> {
+    let key = (canvas, element);
+    let Some(instance) = store.get_mut(canvas) else {
+        return Err(UIHandleRefusal::ForeignInstance.into());
+    };
+    let node = instance.resolve(world, element)?;
+    let current = world.get::<UILayoutState>(node).and_then(|l| l.image_source.clone());
+    let ours = images
+        .shown
+        .get(&key)
+        .map(|shown| shown.drawn)
+        .filter(|drawn| current == Some(drawn.source()));
+    if ours.is_none()
+        && let Some(stale) = images.shown.remove(&key)
+    {
+        stale.drawn.release(sources);
+    }
+    if ours.is_none() && current.is_some() {
+        return Err(UIElementImageRefusal::AlreadyAttached);
+    }
+    let source = UIDynamicSourceId::new(instance.target_window, element);
+    if matches!(ours, Some(Drawn::Rgba8(existing)) if existing == source)
+        && let Some(shown) = images.shown.get(&key)
+        && shown
+            .rgba8
+            .as_ref()
+            .is_some_and(|existing| existing.matches(width, height, &pixels))
+    {
+        return Ok(());
+    }
+    sources.register(source, UIDynamicSourceFormat::Rgba8);
+    let drawn = Drawn::Rgba8(source);
+    instance.set_image_source_slot(world, node, Some(drawn.source()));
+    instance.mark_dirty_slot(world, node, DirtyFlags::PAINT_DIRTY);
+    if let Some(demand) = world.get_resource::<FrameDemand>() {
+        demand.request_frame();
+    }
+    images.revision += 1;
+    let revision = images.revision;
+    images.shown.insert(
+        key,
+        Shown {
+            image: UIImage::nil(),
+            rgba8: Some(Rgba8Data { width, height, pixels }),
+            drawn,
+            exchange: None,
+            revision,
+            reported: false,
+        },
+    );
     Ok(())
 }
 
@@ -649,30 +811,46 @@ fn whole(texture: &GpuTexture) -> TexelCopyTextureInfo<'_> {
     }
 }
 
-/// Offer paint the latest copy of every element's image. Paint binds a copy
-/// again only when its revision is new.
+/// Offer paint the latest copy or RGBA8 pixels of every element's image. Paint
+/// binds or uploads again only when its revision is new.
 pub fn ui_element_image_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
     let Some(images) = world.resources().borrow::<UIElementImages>() else {
         return;
     };
     for shown in images.shown.values() {
-        let (Drawn::Copied(source), Some((_, consumer))) = (shown.drawn, &shown.exchange) else {
-            continue;
-        };
-        let Some(frame) = consumer.latest() else {
-            continue;
-        };
-        let offered = UIDynamicFrame {
-            width: frame.width,
-            height: frame.height,
-            revision: shown.revision,
-            payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
-                frame: &frame,
-                consumer,
-            }),
-        };
-        if let Err(error) = sink.submit(source, offered) {
-            tracing::error!(%error, "paint refused a UI element's image");
+        match (shown.drawn, &shown.rgba8, &shown.exchange) {
+            (Drawn::Rgba8(source), Some(rgba8), _) => {
+                if sink.uploaded_revision(source) == Some(shown.revision) {
+                    continue;
+                }
+                let offered = UIDynamicFrame {
+                    width: rgba8.width,
+                    height: rgba8.height,
+                    revision: shown.revision,
+                    payload: UIDynamicFramePayload::Rgba8(&rgba8.pixels),
+                };
+                if let Err(error) = sink.submit(source, offered) {
+                    tracing::error!(%error, "paint refused a UI element's RGBA8 image");
+                }
+            }
+            (Drawn::Copied(source), _, Some((_, consumer))) => {
+                let Some(frame) = consumer.latest() else {
+                    continue;
+                };
+                let offered = UIDynamicFrame {
+                    width: frame.width,
+                    height: frame.height,
+                    revision: shown.revision,
+                    payload: UIDynamicFramePayload::Texture(UIDynamicTextureFrame {
+                        frame: &frame,
+                        consumer,
+                    }),
+                };
+                if let Err(error) = sink.submit(source, offered) {
+                    tracing::error!(%error, "paint refused a UI element's image");
+                }
+            }
+            _ => {}
         }
     }
 }

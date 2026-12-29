@@ -15,8 +15,8 @@ use crate::asset_tree::{
 use crate::host::{
     route_args::{object_field, object_list_string_field, object_string_field, string_arg},
     values::{
-        asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_preview_dimensions, asset_value,
-        importer_descriptor_value, object, read_editor_import_manifest,
+        asset_by_id, asset_by_path, asset_folder_path_allow_root, asset_value, importer_descriptor_value, object,
+        read_editor_import_manifest,
     },
 };
 use crate::project::{EditorProjectError, project_asset_source_revision, read_project_asset_bytes};
@@ -204,17 +204,22 @@ pub(in crate::host) fn asset_preview(
     let Some(asset) = asset_by_id(snapshot, &id) else {
         return missing_asset_response(&id);
     };
-    let dimensions = match asset_preview_dimensions(snapshot, &asset) {
-        Ok(dimensions) => dimensions,
-        Err(response) => return response,
-    };
-    let (width, height) = dimensions.unwrap_or((0, 0));
-    EditorHostResponse::success(Some(object([
-        ("asset", id.into()),
-        ("width", u64::from(width).into()),
-        ("height", u64::from(height).into()),
-        ("texture", EditorHostValue::Null),
-    ])))
+    if snapshot.project_path.is_empty()
+        && (crate::authoring_source::is_image_path(&asset.path)
+            || crate::package::thumbnail_decoder(&asset.kind, &asset.path).is_some())
+    {
+        return EditorHostResponse::error(EditorHostErrorKind::Project, "No project is open.");
+    }
+    match crate::thumbnails::decode_asset_preview(&snapshot.project_path, &asset) {
+        Ok(Some(preview)) => EditorHostResponse::success(Some(crate::thumbnails::asset_preview_value(
+            &id,
+            preview.source_size.0,
+            preview.source_size.1,
+            Some(&preview.image),
+        ))),
+        Ok(None) => EditorHostResponse::success(Some(crate::thumbnails::asset_preview_value(&id, 0, 0, None))),
+        Err(message) => EditorHostResponse::error(EditorHostErrorKind::Asset, message),
+    }
 }
 
 pub(in crate::host) fn asset_dependencies(

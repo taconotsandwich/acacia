@@ -220,6 +220,7 @@
     <Compile Include="EditorDocument.cs" />
     <Compile Include="EditorElement.cs" />
     <Compile Include="EditorGui.cs" />
+    <Compile Include="EditorImage.cs" />
     <Compile Include="EditorStyleDeclaration.cs" />
     <Compile Include="EditorSurfaceSession.cs" />
     <Compile Include="EditorPluginBootstrap.ComponentEditors.cs" />

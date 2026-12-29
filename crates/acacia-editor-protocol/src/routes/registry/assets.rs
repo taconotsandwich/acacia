@@ -213,14 +213,18 @@ route_group! {
         kind: Query,
         scope: Session,
         agent: true,
-        description: "Return preview metadata for one asset.",
+        description: "Return preview metadata and thumbnail pixels for one asset.",
         arguments: [
             ("id", "string AssetId", true, "Asset id."),
         ],
         result: "object AssetPreview",
         requirements: [crate::routes::RouteRequirement::OpenProject],
         refresh: [],
-        notes: ["Image assets return source dimensions and a null texture until the managed texture bridge exists; non-image assets return zero dimensions and null texture."],
+        notes: [
+            "width and height hold the asset's own pixel size (0 and 0 for an asset without pixels such as a model). \
+             image holds { width, height, pixelsBase64 } (RGBA8, sRGB, straight alpha, rows top-to-bottom, no padding) \
+             for the host thumbnail, or null when the asset has no thumbnail.",
+        ],
     }
     EDITOR_SESSION_ASSETS_GET_DEPENDENCIES => AssetsEditorAssetsGetDependencies {
         api: "Acacia.Editor.Session.Assets.GetDependencies",

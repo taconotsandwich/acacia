@@ -74,6 +74,7 @@ pub struct EditorServices {
     dock: Rc<RefCell<DockState>>,
     render: RenderCoordinator,
     background: BackgroundWorkCoordinator,
+    thumbnails: crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>>,
     play_presentation: PlayPresentation,
     #[cfg(any(test, feature = "test-support"))]
     pub editor_events: Rc<EditorEvents>,
@@ -226,6 +227,7 @@ impl EditorServices {
             dock,
             render,
             background,
+            thumbnails: crate::thumbnails::ThumbnailCache::new(std::sync::Arc::new),
             play_presentation,
             editor_events,
             viewport_input: Rc::default(),
@@ -468,6 +470,9 @@ impl EditorServices {
 
     pub fn background(&self) -> &BackgroundWorkCoordinator {
         &self.background
+    }
+    pub(crate) fn thumbnails(&self) -> &crate::thumbnails::ThumbnailCache<std::sync::Arc<image::RgbaImage>> {
+        &self.thumbnails
     }
     pub fn play_presentation(&self) -> &PlayPresentation {
         &self.play_presentation

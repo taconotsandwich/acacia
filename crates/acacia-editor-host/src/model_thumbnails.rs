@@ -156,6 +156,86 @@ impl ModelThumbnails {
         self.cached.clear();
     }
 
+    #[cfg(test)]
+    pub(crate) fn set_world(&mut self, world: ThumbnailWorld) {
+        self.world = Some(world);
+    }
+
+    /// Finish a single model thumbnail synchronously so callers such as
+    /// `Assets.GetPreview` receive pixels instead of a pending `null`. Returns
+    /// `Ok(None)` when the asset is not a renderable model, has no renderable
+    /// mesh geometry, or no 3D thumbnail renderer is linked.
+    pub fn render_now(
+        &mut self,
+        session: &EditorSession,
+        asset_id: &str,
+    ) -> Result<Option<RenderedThumbnail>, crate::world_view::WorldViewError> {
+        let Some(target) = imported_model_targets(session.assets())
+            .into_iter()
+            .find(|target| target.asset_id == asset_id)
+        else {
+            return Ok(None);
+        };
+        let (Some(renderer), Some(world)) = (self.renderer.as_deref_mut(), self.world) else {
+            return Ok(None);
+        };
+        if !renderer.gpu_ready() {
+            return Err(crate::world_view::WorldViewError::Unavailable);
+        }
+        let key = target.key();
+        if let Some(in_flight) = self.queue.in_flight.take() {
+            let in_flight_key = in_flight.target.key();
+            if in_flight_key != key {
+                self.queue.pending.push_front(in_flight.target);
+                self.queue.queued.insert(in_flight_key);
+            } else {
+                self.queue.queued.remove(&in_flight_key);
+            }
+        }
+        self.queue.pending.retain(|queued| queued.key() != key);
+        self.queue.queued.remove(&key);
+
+        let probe = world(&target.instance_path, None);
+        renderer.reload_runtime_world(&probe)?;
+        let Some(bounds) = renderer.loaded_world_bounds() else {
+            mark_failed(
+                &mut self.queue.queued,
+                &mut self.queue.failed,
+                &target,
+                "no renderable mesh geometry".to_string(),
+            );
+            return Ok(None);
+        };
+
+        let framed = world(&target.instance_path, Some(bounds));
+        renderer.reload_runtime_world(&framed)?;
+        let pixels = renderer.capture_frame(
+            acacia_editor::viewport::ViewportSurfaceKind::RuntimeGameView,
+            std::time::Duration::from_secs(10),
+        )?;
+        let (width, height) = (renderer.width(), renderer.height());
+        let expected = usize::try_from(u64::from(width) * u64::from(height) * 4).ok();
+        if width == 0 || height == 0 || expected != Some(pixels.len()) {
+            return Err(crate::world_view::WorldViewError::renderer(std::io::Error::other(
+                format!(
+                    "model thumbnail capture returned {} bytes for {}x{}",
+                    pixels.len(),
+                    width,
+                    height
+                ),
+            )));
+        }
+        self.queue.failed.remove(&key);
+        self.cached.insert(key.clone());
+        Ok(Some(RenderedThumbnail {
+            asset_id: key.0,
+            import_action_sha256: key.1,
+            width,
+            height,
+            pixels,
+        }))
+    }
+
     pub fn refresh_imported_assets(
         &mut self,
         changed: &[AssetId],

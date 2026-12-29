@@ -1,6 +1,63 @@
 use acacia_core::AssetId;
 use serde::{Deserialize, Serialize};
 
+/// Largest edge accepted for an editor RGBA8 image across C#, wire routes and
+/// UI upload. Matches the viewport/preview 4096px dimension limit.
+pub const MAX_EDITOR_IMAGE_EDGE: u32 = 4096;
+
+/// Largest raw RGBA8 byte payload accepted for an editor image so its base64
+/// wire form stays well within [`crate::callback::MAX_MESSAGE_BYTES`].
+pub const MAX_EDITOR_IMAGE_BYTES: usize = crate::agentic::MAX_RUN_MAX_BYTES;
+
+/// Failure validating editor RGBA8 image dimensions or pixel payload length.
+#[derive(Clone, Copy, Debug, Eq, PartialEq, thiserror::Error)]
+pub enum EditorImageValidationError {
+    #[error("Editor image dimensions {width}x{height} must each be in 1..={MAX_EDITOR_IMAGE_EDGE}.")]
+    InvalidDimensions { width: u32, height: u32 },
+    #[error("Editor image requires {bytes} bytes, exceeding the {limit}-byte limit.")]
+    PayloadTooLarge { bytes: u64, limit: usize },
+    #[error("Editor image pixel length {found} does not match expected {expected} bytes.")]
+    ByteLengthMismatch { expected: usize, found: usize },
+}
+
+/// Validate an editor image's dimensions and return its expected RGBA8 byte
+/// length. Arithmetic runs in `u64` so large dimensions never overflow.
+pub fn validate_editor_image_size(width: u32, height: u32) -> Result<usize, EditorImageValidationError> {
+    if width == 0 || height == 0 || width > MAX_EDITOR_IMAGE_EDGE || height > MAX_EDITOR_IMAGE_EDGE {
+        return Err(EditorImageValidationError::InvalidDimensions { width, height });
+    }
+    let bytes = u64::from(width) * u64::from(height) * 4;
+    if bytes > MAX_EDITOR_IMAGE_BYTES as u64 {
+        return Err(EditorImageValidationError::PayloadTooLarge {
+            bytes,
+            limit: MAX_EDITOR_IMAGE_BYTES,
+        });
+    }
+    Ok(bytes as usize)
+}
+
+/// Validate an editor RGBA8 image's dimensions and exact tightly-packed pixel
+/// buffer length.
+pub fn validate_editor_image(width: u32, height: u32, pixels: &[u8]) -> Result<(), EditorImageValidationError> {
+    let expected = validate_editor_image_size(width, height)?;
+    if pixels.len() != expected {
+        return Err(EditorImageValidationError::ByteLengthMismatch {
+            expected,
+            found: pixels.len(),
+        });
+    }
+    Ok(())
+}
+
+/// Wire form of an editor RGBA8 image (sRGB, straight alpha, top-to-bottom
+/// tightly packed rows) carried over a route argument.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct EditorImageWire {
+    pub width: u32,
+    pub height: u32,
+    pub pixels_base64: String,
+}
+
 /// The operation an asset change describes.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
 pub enum AssetChangeKind {

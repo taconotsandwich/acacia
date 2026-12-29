@@ -207,12 +207,7 @@ impl SessionState {
     }
 
     pub(super) fn tick_at(&mut self, published: &EditorPanelSnapshot, now: Instant) -> Option<Tick> {
-        let Self::Live {
-            services,
-            metrics,
-            thumbnails,
-        } = self
-        else {
+        let Self::Live { services, metrics } = self else {
             return None;
         };
         let metrics = metrics.get();
@@ -282,10 +277,12 @@ impl SessionState {
         // A dead play backend has already stopped. Finish its hooks while the
         // old editor code is still loaded, before any background reload.
         changed |= services.play_presentation().restore_tab_after_play();
-        let mut background =
-            services
-                .background()
-                .tick(&mut services.session().borrow_mut(), services.render(), thumbnails, now);
+        let mut background = services.background().tick(
+            &mut services.session().borrow_mut(),
+            services.render(),
+            services.thumbnails(),
+            now,
+        );
         services
             .background()
             .complete_script_builds(&mut background, services.session(), services.play_presentation());
@@ -378,7 +375,8 @@ impl SessionState {
         let surfaces = render.surfaces;
         let asset_preview = match (surfaces.asset_preview_frame, surfaces.asset_preview_image) {
             (Some(frame), _) => Some(AssetPreviewPicture::Rendered(frame)),
-            (None, Some(asset)) => thumbnails
+            (None, Some(asset)) => services
+                .thumbnails()
                 .image_preview_for(&asset, &published.project_path)
                 .map(AssetPreviewPicture::Image),
             (None, None) => None,
