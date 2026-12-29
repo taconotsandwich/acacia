@@ -74,7 +74,7 @@ fn missing_morph_asset_clears_stale_skinned_morph_output() {
             weights: vec![("Smile".to_string(), 1.0)],
         },
     );
-    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
+    world.add_component(entity, MeshFilter::default());
     let mut renderer = SkinnedMeshRenderer::default();
     acacia_render3d::engine::skinned_mesh_set_morphs(
         &mut renderer,
@@ -130,7 +130,7 @@ fn unchanged_skinned_morph_inputs_reuse_sync_snapshot() {
             weights: vec![("Smile".to_string(), 0.5)],
         },
     );
-    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
+    world.add_component(entity, MeshFilter::default());
     world.add_component(entity, SkinnedMeshRenderer::default());
 
     let mut sync = sync_morph_targets_to_render.into_system();
@@ -211,7 +211,7 @@ fn spawn_skinned_morph_entity(world: &mut World, animated: Vec<(String, f32)>) -
         },
     );
     world.add_component(entity, MorphWeights { weights: animated });
-    world.add_component(entity, MeshFilter::new(Handle::new(AssetId::NIL)));
+    world.add_component(entity, MeshFilter::default());
     world.add_component(entity, SkinnedMeshRenderer::default());
     entity
 }

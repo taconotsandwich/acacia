@@ -1,4 +1,4 @@
-use super::common::{FfiMeshFilter, write_mesh_filter};
+use super::common::{FfiMeshFilter, FfiMeshRef, decode_mesh_filter, write_mesh_filter};
 use acacia_ffi_abi::{In, Out, required};
 use acacia_render3d::MeshFilter;
 use acacia_scripting_core::ffi::access::{read_overlaid_or_component, write_overlaid_or_enqueue};
@@ -8,7 +8,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_mesh_filter_get(entity: FfiEntity, out: Out<'_, FfiMeshFilter>) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        read_overlaid_or_component::<MeshFilter, _, [u8; 16]>(
+        read_overlaid_or_component::<MeshFilter, _, FfiMeshRef>(
             entity,
             "acacia.mesh_filter",
             "entity has no MeshFilter",
@@ -27,6 +27,9 @@ pub extern "C" fn acacia_mesh_filter_set(entity: FfiEntity, data: In<'_, FfiMesh
             Ok(data) => *data,
             Err(err) => return report("data", err),
         };
+        if let Err(status) = decode_mesh_filter(ffi_filter) {
+            return status;
+        }
 
         write_overlaid_or_enqueue(
             entity,

@@ -261,6 +261,7 @@ fn lod_select_system_writes_index_and_crossfade_for_visible_entity() {
         entity,
         MeshFilter {
             mesh: mesh_handle,
+            runtime_mesh: None,
             lod_meshes: lod_handles,
         },
     );

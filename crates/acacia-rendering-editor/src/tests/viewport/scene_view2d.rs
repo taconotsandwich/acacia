@@ -66,7 +66,10 @@ pub fn spawn_unlit_cube(renderer: &mut ViewportRenderer, size: f32, color: acaci
     acacia_loader::engine::handle_set_loading(&mesh);
     acacia_loader::engine::handle_set_loaded(&mesh, cube_mesh());
     let cube = renderer.app.world.spawn();
-    renderer.app.world.add_component(cube, MeshFilter::new(mesh));
+    renderer
+        .app
+        .world
+        .add_component(cube, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     renderer
         .app
         .world

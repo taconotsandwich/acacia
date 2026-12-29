@@ -56,7 +56,10 @@ fn spawn_blue_quad(app: &mut App) {
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let quad = app.world.spawn();
-    app.world.add_component(quad, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        quad,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(quad, MeshRenderer::default().with_material(material));
     // World x = pixel x - 32 and world y = 32 - pixel y; the unit cube is

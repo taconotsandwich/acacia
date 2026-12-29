@@ -44,7 +44,10 @@ fn main_visibility_and_instance_table_use_current_skin_and_morph_bounds() {
         entity,
         acacia_ecs::engine::world_transform_3d(Vec3::new(100.0, 0.0, 5.0), glam::Quat::IDENTITY, glam::Vec3::ONE),
     );
-    world.insert(entity, MeshFilter::new(loaded_mesh_handle(3)));
+    world.insert(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded_mesh_handle(3)),
+    );
     world.insert(entity, MeshRenderer::default());
 
     let mut cull_sys = acacia_render3d::frustum_cull_system.into_system();

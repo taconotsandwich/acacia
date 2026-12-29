@@ -236,7 +236,10 @@ impl SurfaceRenderer {
             ),
         };
         let cube = app.world.spawn();
-        app.world.add_component(cube, MeshFilter::new(self.mesh.clone()));
+        app.world.add_component(
+            cube,
+            acacia_render3d::engine::mesh_filter_from_handle(self.mesh.clone()),
+        );
         app.world
             .add_component(cube, MeshRenderer::default().with_material(material));
         app.world.add_component(

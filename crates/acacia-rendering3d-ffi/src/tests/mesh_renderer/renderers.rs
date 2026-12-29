@@ -144,17 +144,69 @@
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
             let uuid = uuid::Uuid::new_v4();
+            let asset_ref =
+                acacia_render3d::MeshRef::from(acacia_core::AssetRef::<acacia_mesh::Mesh>::from_uuid(uuid));
             let filter = FfiMeshFilter {
-                mesh: *uuid.as_bytes(),
+                mesh: FfiMeshRef::from(asset_ref),
             };
 
             let status = acacia_mesh_filter_set(entity, Some(&filter));
             assert_eq!(status, StatusCode::Ok);
 
-            let mut out = FfiMeshFilter { mesh: [0; 16] };
+            let mut out = FfiMeshFilter {
+                mesh: FfiMeshRef::from(acacia_render3d::MeshRef::nil()),
+            };
             let status = acacia_mesh_filter_get(entity, Out::from(&mut out));
             assert_eq!(status, StatusCode::Ok);
-            assert_eq!(out.mesh, *uuid.as_bytes());
+            assert_eq!(out, filter);
+
+            // Runtime mesh reference round-trips its handle without losing kind.
+            let runtime_ref = acacia_render3d::engine::mesh_ref_from_parts(
+                acacia_render3d::engine::MeshRefParts::Runtime(0x0000_0001_0000_0007),
+            );
+            let runtime_filter = FfiMeshFilter {
+                mesh: FfiMeshRef::from(runtime_ref),
+            };
+            assert_eq!(acacia_mesh_filter_set(entity, Some(&runtime_filter)), StatusCode::Ok);
+            assert_eq!(acacia_mesh_filter_get(entity, Out::from(&mut out)), StatusCode::Ok);
+            assert_eq!(out, runtime_filter);
+
+            // Clearing back to nil succeeds and reads back empty.
+            let nil_filter = FfiMeshFilter {
+                mesh: FfiMeshRef::from(acacia_render3d::MeshRef::nil()),
+            };
+            assert_eq!(acacia_mesh_filter_set(entity, Some(&nil_filter)), StatusCode::Ok);
+            assert_eq!(acacia_mesh_filter_get(entity, Out::from(&mut out)), StatusCode::Ok);
+            assert_eq!(out, nil_filter);
+        })
+        .expect("no world is bound");
+    }
+
+    #[test]
+    fn mesh_filter_set_rejects_malformed_mesh_ref_before_mutation() {
+    crate::register();
+        let mut world = setup_world();
+        enter_world(&mut world, |scope| {
+            let entity = acacia_entity_create();
+            let malformed_cases = [
+                FfiMeshRef { kind: 9, _pad: [0; 7], handle: 0, asset_id: [0; 16] },
+                FfiMeshRef { kind: 0, _pad: [0; 7], handle: 1, asset_id: [0; 16] },
+                FfiMeshRef { kind: 1, _pad: [0; 7], handle: 0, asset_id: [0; 16] },
+                FfiMeshRef { kind: 1, _pad: [0; 7], handle: 1, asset_id: [1; 16] },
+                FfiMeshRef { kind: 2, _pad: [0; 7], handle: 0, asset_id: [0; 16] },
+                FfiMeshRef { kind: 2, _pad: [0; 7], handle: 0x0000_0001_0000_0000, asset_id: [1; 16] },
+            ];
+            for bad in malformed_cases {
+                let filter = FfiMeshFilter { mesh: bad };
+                assert_eq!(
+                    acacia_mesh_filter_set(entity, Some(&filter)),
+                    StatusCode::InvalidArgument,
+                    "expected rejection for {bad:?}"
+                );
+            }
+            scope.with_mut(|world| {
+                assert!(world.get_component::<MeshFilter>(entity.into()).is_none());
+            });
         })
         .expect("no world is bound");
     }

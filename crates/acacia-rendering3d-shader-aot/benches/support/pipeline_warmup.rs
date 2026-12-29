@@ -9,7 +9,7 @@ use acacia_material::{MaterialStore, PbrMaterial, ScenePipelineWarmup};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::camera::ExposureMode;
 use acacia_render::{CameraClearMode, FrameTargetDescriptor, RenderTargetSettings};
-use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::{Camera3D, ExposureSettings, MaterialId, MeshRenderer};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
 use glam::Vec3;
 
@@ -103,7 +103,10 @@ pub fn exercise(
             .with_emissive_strength(4.0),
     );
     let cube = app.world.spawn();
-    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        cube,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(

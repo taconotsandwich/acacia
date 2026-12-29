@@ -26,12 +26,14 @@ pub mod lod;
 pub mod material_overrides;
 pub mod mesh_filter_serde;
 pub mod mesh_pool;
+pub mod mesh_ref;
 pub mod mesh_renderer_serde;
 #[cfg(feature = "navigation-3d")]
 pub mod navigation;
 pub mod node_descriptors;
 pub mod object_uniforms;
 pub mod plugin;
+pub mod runtime_mesh;
 #[cfg(feature = "shader-authoring")]
 pub mod shader_registry;
 pub mod skinned_mesh;
@@ -87,12 +89,16 @@ pub use material_overrides::material_property_keys::{
 pub use material_overrides::{MaterialOverrideError, MaterialOverrides, MaterialPropertyKey};
 pub use mesh_filter_serde::register_mesh_filter_descriptor;
 pub use mesh_pool::{FreeSpan, MeshPool, SpanAllocator, next_pool_capacity};
+pub use mesh_ref::{MeshKind, MeshRef};
 pub use mesh_renderer_serde::register_mesh_renderer_descriptor;
 pub use node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,
 };
 pub use object_uniforms::ObjectUniformTable;
 pub use plugin::RenderPlugin3D;
+pub use runtime_mesh::{
+    MeshData, RuntimeMesh, RuntimeMeshEntry, RuntimeMeshError, RuntimeMeshHandle, RuntimeMeshRegistry,
+};
 pub use skinned_mesh::{
     AcaciaSkinnedMeshDeformFeature, MorphTargetDeltas, MorphTargetSet, MorphTargetSource, MorphWeight,
     SKINNED_DEFORMATION_READY, SkinnedMeshDeformerGpu, SkinnedMeshGpuStore, SkinnedMeshPipelineError,

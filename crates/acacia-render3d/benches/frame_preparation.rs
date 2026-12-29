@@ -50,7 +50,7 @@ fn static_scene(count: usize) -> (World, Vec<Entity>) {
                     glam::Vec3::ONE,
                 ),
             );
-            world.add_component(entity, MeshFilter::new(mesh.clone()));
+            world.add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
             world.add_component(entity, MeshRenderer::default().with_material(material));
             entity
         })
@@ -98,10 +98,8 @@ fn unchanged_frame(bencher: &mut Bencher<'_, acacia_benchmark_support::Instructi
     acacia_loader::engine::handle_set_loading(&level);
     acacia_loader::engine::handle_set_loaded(&level, cube_mesh());
     for &entity in &entities {
-        world
-            .get_component_mut::<MeshFilter>(entity)
-            .unwrap()
-            .set_lod_meshes(vec![level.clone()]);
+        let mut filter = world.get_component_mut::<MeshFilter>(entity).unwrap();
+        acacia_render3d::engine::mesh_filter_set_lod_meshes(&mut filter, vec![level.clone()]);
     }
     let span = count as f32;
     let camera = world.spawn();

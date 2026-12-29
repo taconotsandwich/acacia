@@ -47,11 +47,10 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
     let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut mesh);
     uv_sets.resize_with(2, Vec::new);
     uv_sets[1] = uvs;
-    scene
-        .world_mut()
-        .get_component_mut::<MeshFilter>(wall)
-        .unwrap()
-        .set_mesh(loaded(mesh));
+    acacia_render3d::engine::mesh_filter_set_handle(
+        &mut scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap(),
+        loaded(mesh),
+    );
     let source_path = "project://assets/lightmap-scattering.acacianode";
     let node = "5ae60aa1-774d-4588-9ffc-b48ae1ac7307".parse().unwrap();
     let key = LightmapData::baked_path(Path::new(source_path), node)

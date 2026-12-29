@@ -19,6 +19,7 @@ mod render3d_bindings;
 mod render3d_lights;
 mod render3d_material_overrides;
 mod render3d_opaque_batches;
+mod render3d_runtime_mesh;
 mod render3d_transparent;
 mod render3d_view_cull;
 mod scene_fixture;

@@ -18,7 +18,9 @@ fn pick_2d_path_does_not_engage_for_3d_world() {
     let handle = Handle::<Mesh>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     acacia_loader::engine::handle_set_loaded(&handle, cube_mesh());
-    r.app.world.add_component(entity, MeshFilter::new(handle));
+    r.app
+        .world
+        .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(handle));
     r.entity_to_node.insert(entity, "cube".to_string());
 
     assert!(!r.has_2d_editor_surface(), "3D world must not enter 2D mode");

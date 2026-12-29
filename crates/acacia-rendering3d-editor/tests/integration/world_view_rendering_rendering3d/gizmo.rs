@@ -185,7 +185,7 @@ fn ground_grid_is_built_and_always_visible() {
         .app
         .world
         .get_component::<MeshFilter>(overlays(&r).grid)
-        .and_then(|filter| filter.mesh().get())
+        .and_then(|filter| acacia_render3d::engine::mesh_filter_handle(&filter).get())
         .is_some_and(|mesh| mesh.positions().len() == grid.positions().len());
     assert!(carries_grid, "grid entity should carry the grid mesh");
     assert!(draws_mesh(&r, overlays(&r).grid), "grid is always visible");

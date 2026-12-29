@@ -95,7 +95,13 @@ fn spawn_lod_entity(world: &mut World, position: Vec3, lod_meshes: usize) -> Ent
         entity,
         acacia_ecs::engine::world_transform_3d(position, Quat::IDENTITY, Vec3::ONE),
     );
-    world.add_component(entity, MeshFilter::new(mesh).with_lod_meshes(lods));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_with_lod_meshes(
+            acacia_render3d::engine::mesh_filter_from_handle(mesh),
+            lods,
+        ),
+    );
     world.resource_mut::<VisibilityBitset3D>().set(entity.index(), true);
     entity
 }

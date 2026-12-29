@@ -223,13 +223,7 @@ fn cull_world() -> (acacia_ecs::World, acacia_core::Entity, acacia_core::Entity)
         renderable,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
-    world.add_component(
-        renderable,
-        MeshFilter {
-            mesh: make_unit_mesh_handle(),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.add_component(renderable, MeshFilter::from_asset_handle(make_unit_mesh_handle()));
     (world, camera, renderable)
 }
 
@@ -398,13 +392,8 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
         visible_mesh,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
-    app.world.add_component(
-        visible_mesh,
-        MeshFilter {
-            mesh: make_unit_mesh_handle(),
-            lod_meshes: Vec::new(),
-        },
-    );
+    app.world
+        .add_component(visible_mesh, MeshFilter::from_asset_handle(make_unit_mesh_handle()));
     app.world.add_component(visible_mesh, RenderLayers(0b0001));
 
     let behind_mesh = app.world.spawn();
@@ -412,13 +401,8 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
         behind_mesh,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, -50.0), Quat::IDENTITY, Vec3::ONE),
     );
-    app.world.add_component(
-        behind_mesh,
-        MeshFilter {
-            mesh: make_unit_mesh_handle(),
-            lod_meshes: Vec::new(),
-        },
-    );
+    app.world
+        .add_component(behind_mesh, MeshFilter::from_asset_handle(make_unit_mesh_handle()));
 
     let masked_billboard = app.world.spawn();
     app.world.add_component(
@@ -433,13 +417,8 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
         inactive_mesh,
         acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 5.0), Quat::IDENTITY, Vec3::ONE),
     );
-    app.world.add_component(
-        inactive_mesh,
-        MeshFilter {
-            mesh: make_unit_mesh_handle(),
-            lod_meshes: Vec::new(),
-        },
-    );
+    app.world
+        .add_component(inactive_mesh, MeshFilter::from_asset_handle(make_unit_mesh_handle()));
     app.world.set_active(inactive_mesh, false);
 
     let all_results = app.world.resource::<CameraRenderers>().cull(

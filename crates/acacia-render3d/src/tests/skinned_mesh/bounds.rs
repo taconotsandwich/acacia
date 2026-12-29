@@ -88,13 +88,7 @@ fn cpu_visibility_follows_skin_motion_outside_bind_pose() {
         &mesh,
         triangle_mesh(MeshVertexAttributes::Position)
     ));
-    world.insert(
-        entity,
-        MeshFilter {
-            mesh,
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.insert(entity, MeshFilter::from_asset_handle(mesh));
     let mut renderer = triangle_renderer();
     renderer.set_skin_matrices(vec![Mat4::from_translation(Vec3::new(-100.0, 0.0, 0.0))]);
     world.insert(entity, renderer);

@@ -568,9 +568,12 @@ mod wiring {
             resources.register::<acacia_physics3d::PhysicsDebugConfig>();
         }
         // The material layouts a `MaterialOverrides` call checks its key
-        // against.
+        // against, and the runtime mesh registry `RuntimeMesh` owns slots in.
         #[cfg(feature = "acacia-rendering3d")]
-        resources.register::<acacia_render3d::engine::MaterialBindingLayouts>();
+        {
+            resources.register::<acacia_render3d::engine::MaterialBindingLayouts>();
+            resources.register::<acacia_render3d::RuntimeMeshRegistry>();
+        }
         // The checkpoint store animators queue into.
         #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]
         resources.register::<acacia_animation_core::AnimationCheckpoints>();

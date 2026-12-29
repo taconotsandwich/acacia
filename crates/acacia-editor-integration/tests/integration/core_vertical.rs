@@ -33,8 +33,10 @@ fn install_core_plugins(app: &mut App) {
 fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) -> Entity {
     let entity = create_node(&mut app.world, NodeDimension::D3);
     app.world.assign_id(entity);
-    app.world
-        .add_component(entity, MeshFilter::new(Handle::<Mesh>::new(mesh_id)));
+    app.world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(Handle::<Mesh>::new(mesh_id)),
+    );
     app.world.add_component(
         entity,
         MeshRenderer::default()
@@ -148,7 +150,10 @@ fn core_node_round_trip_preserves_render_physics_audio_sources() {
         .world
         .get_component::<MeshFilter>(loaded)
         .expect("mesh filter should load");
-    assert_eq!(loaded_filter.mesh().id(), mesh_id);
+    assert_eq!(
+        acacia_render3d::engine::mesh_filter_handle(&loaded_filter).id(),
+        mesh_id
+    );
     let loaded_renderer = loaded_app
         .world
         .get_component::<MeshRenderer>(loaded)

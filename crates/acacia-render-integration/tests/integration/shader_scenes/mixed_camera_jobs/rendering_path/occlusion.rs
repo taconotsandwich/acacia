@@ -69,7 +69,10 @@ fn crease_and_open(gpu: &GpuDevice, extra: Extra) -> [[u8; 4]; 2] {
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
     let cube = app.world.spawn();
-    app.world.add_component(cube, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        cube,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(cube, MeshRenderer::default().with_material(material));
     app.world.add_component(
@@ -369,15 +372,12 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
             super::face_view(&mut app, camera, 12.0);
             local_shadow_scene(&mut app, spot, false, false, 0.0);
             let occluder = super::shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
-            let count = app
-                .world
-                .get_component::<MeshFilter>(occluder)
-                .unwrap()
-                .mesh()
-                .get()
-                .unwrap()
-                .positions()
-                .len();
+            let count =
+                acacia_render3d::engine::mesh_filter_handle(&app.world.get_component::<MeshFilter>(occluder).unwrap())
+                    .get()
+                    .unwrap()
+                    .positions()
+                    .len();
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![glam::Mat4::IDENTITY],

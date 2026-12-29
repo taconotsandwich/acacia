@@ -10,13 +10,14 @@ use acacia_ecs::world::ComponentHook;
 use acacia_ecs::{
     Active, Added, ChangeRead, ChangeReader, Component, Deactivated, IncludeInactive, Parent, Resource, With, World,
 };
-use acacia_loader::{AssetEvent, AssetServer, Handle};
+use acacia_loader::{AssetEvent, AssetServer};
 use acacia_mesh::Mesh;
 use acacia_navigation3d::{NavMeshAgent3D, NavMeshObstacle3D, NavMeshSource3D, NavMeshSurface3D, SourceSurface3D};
 use glam::Vec3;
 
 use crate::components::MeshFilter;
 use crate::gpu_mesh::stale_asset;
+use crate::runtime_mesh::RuntimeMeshRegistry;
 
 /// The `PreRender` set that updates [`NavMeshSource3D`] on active 3D mesh
 /// filters, after `SyncMeshAssets`.
@@ -48,6 +49,7 @@ struct MeshNavSyncState3D {
     hooks_installed: bool,
     hooked_tilemap: Option<ComponentTypeId>,
     reader: ChangeReader,
+    runtime_mesh_revision: u64,
     pending_entities: BTreeMap<Entity, Entity>,
 }
 
@@ -99,9 +101,13 @@ pub fn mesh_filter_navigation_sources_system(world: &mut World) {
         removals.subtrees.clear();
     }
     let cursor = world.change_cursor();
+    let runtime_rev = world
+        .get_resource::<RuntimeMeshRegistry>()
+        .map_or(0, |registry| registry.change_revision());
     let mut state = world.resource_mut::<MeshNavSyncState3D>();
     state.initialized = true;
     state.pending_entities = pending_entities;
+    state.runtime_mesh_revision = runtime_rev;
     state.reader.advance_to(cursor);
 }
 
@@ -359,10 +365,22 @@ fn stale_mesh_readers(world: &World, dirty: &mut Vec<Entity>) {
         .read_events::<AssetEvent>()
         .map(|events| events.iter().filter_map(stale_asset).collect())
         .unwrap_or_default();
-    if stale.is_empty() {
+    let runtime_rev = world
+        .get_resource::<RuntimeMeshRegistry>()
+        .map_or(0, |registry| registry.change_revision());
+    let runtime_changed = world
+        .get_resource::<MeshNavSyncState3D>()
+        .is_some_and(|state| state.runtime_mesh_revision != runtime_rev);
+    if stale.is_empty() && !runtime_changed {
         return;
     }
     world.query_each::<(Entity, &MeshFilter), IncludeInactive, ()>(|(_, (entity, filter))| {
+        if filter.runtime_mesh.is_some() {
+            if runtime_changed {
+                dirty.push(entity);
+            }
+            return;
+        }
         if stale.contains(&filter.mesh.id()) {
             dirty.push(entity);
         }
@@ -431,7 +449,8 @@ fn evaluate_entity(world: &World, entity: Entity, has_nav_source: bool) -> Entit
     };
 
     let server = world.get_resource::<AssetServer>();
-    match resolve_mesh(server.as_deref(), filter_query.get().mesh()) {
+    let runtime_meshes = world.get_resource::<RuntimeMeshRegistry>();
+    match resolve_mesh(server.as_deref(), runtime_meshes.as_deref(), filter_query.get()) {
         ResolvedMesh::Cleared => EntityDecision::Clear,
         ResolvedMesh::Pending => EntityDecision::Pending(surface),
         ResolvedMesh::Loaded(mesh) => {
@@ -483,7 +502,18 @@ enum ResolvedMesh {
     Loaded(Arc<Mesh>),
 }
 
-fn resolve_mesh(server: Option<&AssetServer>, handle: &Handle<Mesh>) -> ResolvedMesh {
+fn resolve_mesh(
+    server: Option<&AssetServer>,
+    runtime_meshes: Option<&RuntimeMeshRegistry>,
+    filter: &MeshFilter,
+) -> ResolvedMesh {
+    if let Some(runtime_handle) = filter.runtime_mesh {
+        return match runtime_meshes.and_then(|registry| registry.get(runtime_handle)) {
+            Some(entry) => ResolvedMesh::Loaded(Arc::clone(entry.mesh())),
+            None => ResolvedMesh::Cleared,
+        };
+    }
+    let handle = &filter.mesh;
     if handle.id() == AssetId::NIL || matches!(handle.state(), AssetState::Failed | AssetState::Missing) {
         return ResolvedMesh::Cleared;
     }

@@ -24,6 +24,7 @@ use crate::instance_buffer::{
 };
 use crate::lod::{LodCrossfade, LodIndex};
 use crate::object_uniforms::ObjectUniformTable;
+use crate::runtime_mesh::RuntimeMeshRegistry;
 use crate::skinned_mesh::SkinnedMeshRenderer;
 use crate::static_instances::StaticInstanceBatches;
 use crate::visibility::{bounding_sphere, render_bounding_sphere};
@@ -131,7 +132,7 @@ pub(super) fn entities_to_rebuild(table: &mut InstanceTable, world: &mut World, 
         );
     }
     changed.append(&mut table.unloaded);
-    stale_mesh_readers(world, &mut changed);
+    stale_mesh_readers(world, table, &mut changed);
     override_flips(world, &mut table.overridden, &mut changed);
     changed.sort_unstable_by_key(|entity| (entity.index(), entity.generation()));
     changed.dedup();
@@ -202,17 +203,30 @@ fn renderer_flips<R: Component + 'static>(world: &World, reader: ChangeReader, c
 }
 
 /// Entities whose record reads a mesh that an asset event of this frame
-/// reloaded, unloaded or removed. The loader swaps or drops the payload
-/// behind the handle, which writes no component of the entities holding it.
-fn stale_mesh_readers(world: &World, changed: &mut Vec<Entity>) {
+/// reloaded, unloaded or removed, or a runtime mesh that was updated or
+/// destroyed since the last sync.
+fn stale_mesh_readers(world: &World, table: &mut InstanceTable, changed: &mut Vec<Entity>) {
     let stale: HashSet<AssetId> = world
         .read_events::<AssetEvent>()
         .map(|events| events.iter().filter_map(stale_asset).collect())
         .unwrap_or_default();
-    if stale.is_empty() {
+    let runtime_rev = world
+        .get_resource::<RuntimeMeshRegistry>()
+        .map_or(0, |registry| registry.change_revision());
+    let runtime_changed = runtime_rev != table.runtime_mesh_revision;
+    if runtime_changed {
+        table.runtime_mesh_revision = runtime_rev;
+    }
+    if stale.is_empty() && !runtime_changed {
         return;
     }
     world.query_each::<(Entity, &MeshFilter), Active, ()>(|(entity, filter)| {
+        if filter.runtime_mesh.is_some() {
+            if runtime_changed {
+                changed.push(entity);
+            }
+            return;
+        }
         if stale.contains(&filter.mesh.id()) || filter.lod_meshes.iter().any(|level| stale.contains(&level.id())) {
             changed.push(entity);
         }
@@ -282,6 +296,15 @@ fn entity_bounds(
     let skinned = world
         .query_one::<&SkinnedMeshRenderer, Active, ()>(entity)
         .map(|row| row.get().clone());
+    if mesh_filter.runtime_mesh.is_some() {
+        let runtime_meshes = world.get_resource::<RuntimeMeshRegistry>();
+        let mesh = mesh_filter.resolve_mesh(runtime_meshes.as_deref());
+        let (center, radius) = mesh
+            .as_ref()
+            .map(|mesh| render_bounding_sphere(&mesh.bounds(), transform, skinned.as_ref()))
+            .unwrap_or((transform.position(), 0.0));
+        return RecordBounds::settled(center, radius);
+    }
     if let Some(skinned) = skinned.as_ref() {
         let mesh = mesh_filter.mesh.get();
         let (center, radius) = mesh
@@ -302,7 +325,7 @@ fn entity_bounds(
     let selected = if overridden {
         &mesh_filter.mesh
     } else {
-        mesh_filter.lod_mesh(lod_level)
+        mesh_filter.lod_mesh_handle(lod_level)
     };
     let selected = selected.get();
     let awaits_mesh = selected.is_none();

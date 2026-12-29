@@ -53,7 +53,10 @@ fn spawn_box(app: &mut App, material: UnlitMaterial, position: Vec3, size: Vec3)
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let entity = app.world.spawn();
-    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(

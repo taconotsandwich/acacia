@@ -174,7 +174,10 @@ impl TemporalView {
         let id = MaterialId(AssetId::new());
         self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         let quad = self.app.world.spawn();
-        self.app.world.add_component(quad, MeshFilter::new(loaded(cube_mesh())));
+        self.app.world.add_component(
+            quad,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         self.app
             .world
             .add_component(quad, MeshRenderer::default().with_material(id));

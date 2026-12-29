@@ -102,7 +102,8 @@ pub fn meshes_at_rest(app: &mut App) -> Vec<Entity> {
     grid()
         .map(|(cell, look)| {
             let entity = app.world.spawn();
-            app.world.add_component(entity, MeshFilter::new(mesh.clone()));
+            app.world
+                .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
             app.world
                 .add_component(entity, MeshRenderer::default().with_material(materials[look]));
             let position = (cell * 2.0).extend(50.0);

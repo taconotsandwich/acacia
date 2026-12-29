@@ -49,10 +49,13 @@ fn inject_placeholder_geometry(world: &mut World) {
     for (entity, material) in renderers {
         let needs_mesh = world
             .get_component::<MeshFilter>(entity)
-            .map(|filter| filter.mesh().get().is_none())
+            .map(|filter| acacia_render3d::engine::mesh_filter_handle(&filter).get().is_none())
             .unwrap_or(true);
         if needs_mesh {
-            world.add_component(entity, MeshFilter::new(placeholder.clone()));
+            world.add_component(
+                entity,
+                acacia_render3d::engine::mesh_filter_from_handle(placeholder.clone()),
+            );
             // Draw-list collection routes any entity carrying
             // `SkinnedMeshRenderer` down the skinned path only, and that path
             // drops the entity unless the skin's influences match the mesh

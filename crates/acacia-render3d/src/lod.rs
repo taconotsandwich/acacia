@@ -194,6 +194,10 @@ fn camera_viewport_height(camera: &Camera3D, frame_target: &FrameTarget) -> f32 
 /// has no LOD references are only read, so they do not count as changed.
 pub fn lod_bridge_system(mut mesh_filters: Query<'_, &mut MeshFilter, Active>) {
     for mut filter in mesh_filters.iter_mut() {
+        // Runtime meshes carry no LOD hierarchy.
+        if filter.runtime_mesh.is_some() {
+            continue;
+        }
         // Idempotent: never overwrite handles that are already wired.
         if !filter.lod_meshes.is_empty() {
             continue;

@@ -44,7 +44,9 @@ pub(super) fn bake(
         let filter = world
             .get_component::<MeshFilter>(entity)
             .ok_or_else(|| error("requires a mesh"))?;
-        let mesh = filter.mesh().get().ok_or_else(|| error("requires an imported mesh"))?;
+        let mesh = acacia_render3d::engine::mesh_filter_handle(&filter)
+            .get()
+            .ok_or_else(|| error("requires an imported mesh"))?;
         let transform = gather::global(world, entity);
         let transform =
             Affine3A::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position());

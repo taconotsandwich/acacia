@@ -143,7 +143,8 @@ fn setup_app(gpu: &GpuDevice, shaders: Arc<ShaderLibrary>, objects: Objects) -> 
                     .with_size(Vec2::splat(spacing * 0.8)),
             );
         } else {
-            app.world.add_component(entity, MeshFilter::new(mesh.clone()));
+            app.world
+                .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh.clone()));
             app.world
                 .add_component(entity, MeshRenderer::default().with_material(material));
         }

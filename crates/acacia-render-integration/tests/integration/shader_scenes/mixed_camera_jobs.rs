@@ -352,7 +352,10 @@ pub(super) fn world_space_app(
     app.world.register_component::<MeshFilter>("MeshFilter");
     app.world.register_component::<MeshRenderer>("MeshRenderer");
     let blue_box = app.world.spawn();
-    app.world.add_component(blue_box, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        blue_box,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(blue_box, MeshRenderer::default().with_material(material));
     app.world.add_component(

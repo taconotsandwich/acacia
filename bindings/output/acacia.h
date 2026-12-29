@@ -187,6 +187,8 @@ typedef struct acacia_directional_light2_d acacia_directional_light2_d;
 typedef struct acacia_ambient_light acacia_ambient_light;
 typedef struct acacia_ffi_atmosphere_medium acacia_ffi_atmosphere_medium;
 typedef struct acacia_ffi_medium_sample acacia_ffi_medium_sample;
+typedef struct acacia_mesh_ref acacia_mesh_ref;
+typedef struct acacia_runtime_mesh_info acacia_runtime_mesh_info;
 typedef struct acacia_mesh_filter acacia_mesh_filter;
 typedef struct acacia_mesh_renderer acacia_mesh_renderer;
 typedef struct acacia_skin_influence acacia_skin_influence;
@@ -475,10 +477,6 @@ typedef enum acacia_texture_mode {
     ACACIA_TEXTURE_MODE_TILE = 1,
     ACACIA_TEXTURE_MODE_DISTRIBUTE_PER_SEGMENT = 2,
 } acacia_texture_mode;
-
-struct acacia_mesh_filter {
-    acacia_asset_ref_t mesh;
-};
 
 typedef uint8_t acacia_global_illumination;
 #define ACACIA_GLOBAL_ILLUMINATION_PROBE_VOLUMES 0
@@ -1124,6 +1122,17 @@ struct acacia_point_light2_d {
     float falloff;
     float dither;
     uint32_t falloff_bands;
+};
+
+struct acacia_runtime_mesh_info {
+    uint32_t vertex_count;
+    uint32_t index_count;
+    float bounds_min_x;
+    float bounds_min_y;
+    float bounds_min_z;
+    float bounds_max_x;
+    float bounds_max_y;
+    float bounds_max_z;
 };
 
 struct acacia_nav_mesh_bake_settings_ffi {
@@ -1909,6 +1918,17 @@ struct acacia_pinch_gesture {
     float scale;
     float rotation_radians;
     acacia_gesture_phase phase;
+};
+
+struct acacia_mesh_ref {
+    uint8_t kind;
+    uint8_t _pad[7];
+    uint64_t handle;
+    uint8_t asset_id[16];
+};
+
+struct acacia_mesh_filter {
+    acacia_mesh_ref mesh;
 };
 
 struct acacia_ffi_raw_incoming {
@@ -4745,9 +4765,11 @@ acacia_status_code acacia_environment_medium_optical_depth(const acacia_ffi_atmo
 acacia_status_code acacia_environment_medium_transmittance(const acacia_ffi_atmosphere_medium* data, float r, float mu, float distance, acacia_vec3* out);
 acacia_status_code acacia_environment_medium_transmittance_to_top(const acacia_ffi_atmosphere_medium* data, float r, float mu, acacia_vec3* out);
 acacia_status_code acacia_mesh_create_primitive(uint8_t kind, uint32_t param0, uint32_t param1, const uint8_t* asset_id_ptr);
-acacia_status_code acacia_mesh_create_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);
-acacia_status_code acacia_mesh_update_from_data(const uint8_t* asset_id_ptr, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const uint32_t* indices_ptr, uint32_t index_count);
-acacia_status_code acacia_mesh_release(const uint8_t* asset_id_ptr);
+acacia_status_code acacia_runtime_mesh_create(const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const float* tangents_ptr, uint32_t tangent_count, const uint32_t* indices_ptr, uint32_t index_count, uint64_t* out_handle);
+acacia_status_code acacia_runtime_mesh_update(uint64_t handle, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const float* tangents_ptr, uint32_t tangent_count, const uint32_t* indices_ptr, uint32_t index_count);
+acacia_status_code acacia_runtime_mesh_get_info(uint64_t handle, acacia_runtime_mesh_info* out_info);
+acacia_status_code acacia_runtime_mesh_destroy(uint64_t handle);
+acacia_status_code acacia_runtime_mesh_generate_normals(const float* positions_ptr, uint32_t vertex_count, const uint32_t* indices_ptr, uint32_t index_count, float* out_normals_ptr, uint32_t out_normal_count);
 acacia_status_code acacia_mesh_renderer_get(acacia_entity entity, acacia_mesh_renderer* out);
 acacia_status_code acacia_mesh_renderer_set(acacia_entity entity, const acacia_mesh_renderer* data);
 acacia_status_code acacia_skinned_mesh_renderer_set_skin_matrices(acacia_entity entity, const float* matrices, uint32_t matrix_count);

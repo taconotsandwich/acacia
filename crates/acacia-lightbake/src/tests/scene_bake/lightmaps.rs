@@ -25,7 +25,7 @@ fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
     let handle = Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(&handle, mesh));
-    world.add_component(entity, MeshFilter::new(handle));
+    world.add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(handle));
     world.add_component(
         entity,
         MeshRenderer::default()

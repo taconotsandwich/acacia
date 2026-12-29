@@ -34,12 +34,11 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
         let Some(filter) = world.get_component::<MeshFilter>(entity) else {
             continue;
         };
-        if filter.mesh().id() == AssetId::NIL {
+        if acacia_render3d::engine::mesh_filter_handle(&filter).id() == AssetId::NIL {
             continue;
         }
         let name = || names.get(&entity).cloned().unwrap_or_default();
-        let mesh = filter
-            .mesh()
+        let mesh = acacia_render3d::engine::mesh_filter_handle(&filter)
             .get()
             .ok_or_else(|| SceneBakeError::MissingMesh { node: name() })?;
         let scene_error = |error| SceneBakeError::Scene { node: name(), error };

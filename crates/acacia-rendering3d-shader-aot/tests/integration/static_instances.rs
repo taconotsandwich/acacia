@@ -227,10 +227,10 @@ fn static_batches_coexist_with_a_renderer_on_the_same_owner() {
     );
     scene.app.world.register_component::<MeshFilter>("MeshFilter");
     scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
-    scene
-        .app
-        .world
-        .add_component(scene.owner.entity, MeshFilter::new(scene.mesh.clone()));
+    scene.app.world.add_component(
+        scene.owner.entity,
+        acacia_render3d::engine::mesh_filter_from_handle(scene.mesh.clone()),
+    );
     scene
         .app
         .world
@@ -374,10 +374,10 @@ fn static_batch_casts_a_shadow() {
     scene.app.world.register_component::<MeshFilter>("MeshFilter");
     scene.app.world.register_component::<MeshRenderer>("MeshRenderer");
     let floor = scene.app.world.spawn();
-    scene
-        .app
-        .world
-        .add_component(floor, MeshFilter::new(scene.mesh.clone()));
+    scene.app.world.add_component(
+        floor,
+        acacia_render3d::engine::mesh_filter_from_handle(scene.mesh.clone()),
+    );
     scene.app.world.add_component(
         floor,
         MeshRenderer::default()
@@ -447,10 +447,10 @@ fn static_batch_casts_a_shadow() {
         .resource_mut::<StaticInstanceBatches>()
         .remove(scene.owner);
     let ordinary = scene.app.world.spawn();
-    scene
-        .app
-        .world
-        .add_component(ordinary, MeshFilter::new(scene.mesh.clone()));
+    scene.app.world.add_component(
+        ordinary,
+        acacia_render3d::engine::mesh_filter_from_handle(scene.mesh.clone()),
+    );
     scene.app.world.add_component(
         ordinary,
         MeshRenderer::default()

@@ -71,6 +71,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
         let authored_materials = world.resource::<AuthoredMaterialGpuStore>();
         let object_materials = world.get_resource::<ObjectMaterialStore>();
         let vertex_overrides = world.get_resource::<MeshVertexOverrideStore>();
+        let runtime_meshes = world.get_resource::<acacia_render3d::RuntimeMeshRegistry>();
         let frustum = (!gpu_cull_view).then(|| job.camera.frustum(&job.transform));
         let mut res = CollectionResources {
             gpu: &gpu,
@@ -80,6 +81,7 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             textures: &mut textures,
             samplers: &mut samplers,
             mesh_gpu_store: &mut mesh_gpu_store,
+            runtime_meshes: runtime_meshes.as_deref(),
             material_bind_groups: &mut material_bind_groups,
             default_materials: &default_materials,
             material_store: Some(&material_store),

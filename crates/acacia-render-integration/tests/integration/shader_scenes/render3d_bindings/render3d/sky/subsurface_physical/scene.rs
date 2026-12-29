@@ -30,7 +30,10 @@ fn spawn(app: &mut App, material: PbrMaterial, x: f32, z: f32, width: f32) {
     let id = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(id, material);
     let entity = app.world.spawn();
-    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(entity, MeshRenderer::default().with_material(id));
     app.world.add_component(

@@ -18,7 +18,7 @@ use acacia_render::engine::RhiRenderGraph;
 use acacia_render::{FrameTarget, FrameTargetDescriptor, ScreenSize};
 use acacia_render3d::{
     BillboardRenderer, Camera3D, CameraLens, DrawIndexedIndirectArgs, InstanceData, InstanceTable, MaterialId,
-    MeshFilter, MeshRenderer, ProjectionType,
+    MeshRenderer, ProjectionType,
 };
 use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_shader::{ShaderLibrary, ShaderVariantCache};
@@ -121,7 +121,9 @@ impl TestScene {
             entity,
             acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::splat(scale)),
         );
-        self.app.world.add_component(entity, MeshFilter::new(mesh));
+        self.app
+            .world
+            .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh));
         self.app.world.add_component(
             entity,
             MeshRenderer::default()

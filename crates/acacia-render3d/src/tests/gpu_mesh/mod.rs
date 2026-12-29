@@ -149,4 +149,49 @@ fn invalidate_mesh_gpu_cache_system_reads_asset_events() {
     assert!(app.world.resource::<MeshGpuStore>().is_empty());
 }
 
+#[test]
+fn runtime_mesh_cleanup_stale_and_remove_without_gpu() {
+    let mut registry = crate::RuntimeMeshRegistry::new();
+    let live = registry
+        .create(&crate::MeshData {
+            positions: &[
+                glam::Vec3::new(0.0, 0.0, 0.0),
+                glam::Vec3::new(1.0, 0.0, 0.0),
+                glam::Vec3::new(0.0, 1.0, 0.0),
+            ],
+            indices: &[0, 1, 2],
+            ..Default::default()
+        })
+        .unwrap();
+    let stale = registry
+        .create(&crate::MeshData {
+            positions: &[
+                glam::Vec3::new(0.0, 0.0, 0.0),
+                glam::Vec3::new(1.0, 0.0, 0.0),
+                glam::Vec3::new(0.0, 1.0, 0.0),
+            ],
+            indices: &[0, 1, 2],
+            ..Default::default()
+        })
+        .unwrap();
+
+    let mut store = MeshGpuStore::new();
+    store.runtime_meshes.insert(live, (1, cached_mesh()));
+    store.runtime_meshes.insert(stale, (1, cached_mesh()));
+    let mut buffers = BufferStore::new();
+
+    assert!(store.get_runtime(live, 1).is_some());
+    assert!(store.get_runtime(live, 2).is_none());
+    assert_eq!(store.len(), 2);
+
+    let live_set = std::collections::HashSet::from([live]);
+    assert_eq!(store.cleanup_stale_runtime(&live_set, &mut buffers), 1);
+    assert!(store.get_runtime(live, 1).is_some());
+    assert!(store.get_runtime(stale, 1).is_none());
+
+    assert!(store.remove_runtime(live, &mut buffers));
+    assert!(!store.remove_runtime(live, &mut buffers));
+    assert!(store.is_empty());
+}
+
 mod lightmap_uv;

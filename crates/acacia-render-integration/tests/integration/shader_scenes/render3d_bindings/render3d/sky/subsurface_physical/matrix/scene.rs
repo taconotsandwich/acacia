@@ -227,9 +227,10 @@ impl Scene {
         let id = MaterialId(AssetId::new());
         self.app.world.resource_mut::<MaterialStore>().insert(id, material);
         let entity = self.app.world.spawn();
-        self.app
-            .world
-            .add_component(entity, MeshFilter::new(loaded(acacia_mesh::primitives::cube_mesh())));
+        self.app.world.add_component(
+            entity,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(acacia_mesh::primitives::cube_mesh())),
+        );
         self.app
             .world
             .add_component(entity, MeshRenderer::default().with_material(id));

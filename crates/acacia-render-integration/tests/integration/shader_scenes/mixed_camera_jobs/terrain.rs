@@ -262,7 +262,10 @@ fn add_grey_floor(app: &mut App) {
             .with_roughness(0.5),
     );
     let floor = app.world.spawn();
-    app.world.add_component(floor, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        floor,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(floor, MeshRenderer::default().with_material(material));
     app.world.add_component(

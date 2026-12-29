@@ -32,9 +32,10 @@ fn check_realtime_capture(gpu: &GpuDevice) {
             MeshRenderer::default().with_material(material),
             acacia_ecs::engine::world_transform_3d(Vec3::Z * 6.0, glam::Quat::IDENTITY, Vec3::new(2.0, 2.0, 0.125)),
         );
-        scene
-            .world_mut()
-            .add_component(emitter, MeshFilter::new(loaded(cube_mesh())));
+        scene.world_mut().add_component(
+            emitter,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         let baked = packed_probes(&mut scene, vec![solid(Vec3::Z * 16.0)], false);
         let control = center(&mut scene);
         assert!(control.z > 2.0, "{config}: baked positive control: {control:?}");
@@ -96,9 +97,10 @@ fn emitter(scene: &mut LitScene, position: Vec3, rotation: Quat, scale: Vec3, co
         MeshRenderer::default().with_material(material),
         acacia_ecs::engine::world_transform_3d(position, rotation, scale),
     );
-    scene
-        .world_mut()
-        .add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    scene.world_mut().add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     scene.world_mut().add_component(entity, RenderLayers(2));
     material
 }

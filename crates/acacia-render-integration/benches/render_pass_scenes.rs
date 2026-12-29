@@ -154,7 +154,8 @@ fn add_unlit_material(app: &mut App, material: UnlitMaterial) -> MaterialId {
 
 fn spawn_mesh(app: &mut App, mesh: Handle<Mesh>, material: MaterialId, transform: WorldTransform3D) -> Entity {
     let entity = app.world.spawn();
-    app.world.add_component(entity, MeshFilter::new(mesh));
+    app.world
+        .add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(mesh));
     app.world
         .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(entity, transform);

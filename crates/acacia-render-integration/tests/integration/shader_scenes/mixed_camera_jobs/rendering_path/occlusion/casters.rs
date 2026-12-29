@@ -82,7 +82,10 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
             }],
         );
     } else {
-        app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+        app.world.add_component(
+            entity,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         app.world.add_component(
             entity,
             MeshRenderer::default()

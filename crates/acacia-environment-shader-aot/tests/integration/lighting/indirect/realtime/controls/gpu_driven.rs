@@ -93,9 +93,10 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
                 Vec3::new(1.0, 3.0, 0.125),
             ),
         );
-        scene
-            .world_mut()
-            .add_component(visible, MeshFilter::new(loaded(cube_mesh())));
+        scene.world_mut().add_component(
+            visible,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         let generic_material = MaterialId(AssetId::new());
         generic_color(&mut scene, generic_material, Vec3::Z);
         let generic = scene.spawn(
@@ -108,9 +109,10 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
                 Vec3::new(0.5, 0.5, 0.125),
             ),
         );
-        scene
-            .world_mut()
-            .add_component(generic, MeshFilter::new(loaded(cube_mesh())));
+        scene.world_mut().add_component(
+            generic,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         let mut cameras = Vec::new();
         scene
             .world_mut()

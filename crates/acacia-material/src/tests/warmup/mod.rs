@@ -33,15 +33,20 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     let plain_renderer = MeshRenderer::default().with_material(mat_static_mesh);
     world.add_component(plain_entity, plain_renderer);
     let plain_handle = acacia_loader::Handle::new(AssetId::new());
-    world.add_component(plain_entity, MeshFilter::new(plain_handle));
+    world.add_component(
+        plain_entity,
+        acacia_render3d::engine::mesh_filter_from_handle(plain_handle),
+    );
 
     let lod_entity = world.spawn();
     let lod_renderer = MeshRenderer::default().with_material(mat_lod_handle);
     world.add_component(lod_entity, lod_renderer);
     world.add_component(
         lod_entity,
-        MeshFilter::new(acacia_loader::Handle::new(AssetId::new()))
-            .with_lod_meshes(vec![acacia_loader::Handle::new(AssetId::new())]),
+        acacia_render3d::engine::mesh_filter_with_lod_meshes(
+            acacia_render3d::engine::mesh_filter_from_handle(acacia_loader::Handle::new(AssetId::new())),
+            vec![acacia_loader::Handle::new(AssetId::new())],
+        ),
     );
 
     let asset_entity = world.spawn();
@@ -56,7 +61,10 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
     let loaded_handle = acacia_loader::Handle::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&loaded_handle);
     acacia_loader::engine::handle_set_loaded(&loaded_handle, lod_mesh);
-    world.add_component(asset_entity, MeshFilter::new(loaded_handle));
+    world.add_component(
+        asset_entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded_handle),
+    );
 
     let bb_entity = world.spawn();
     let bb_renderer = BillboardRenderer::default().with_material(mat_billboard);

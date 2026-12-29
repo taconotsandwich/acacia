@@ -53,7 +53,10 @@ fn ordinary(kind: Ordinary) -> PbrMaterial {
 
 fn spawn(app: &mut App, material: MaterialId, position: Vec3, scale: Vec3, angle: f32) {
     let entity = app.world.spawn();
-    app.world.add_component(entity, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(entity, MeshRenderer::default().with_material(material));
     app.world.add_component(

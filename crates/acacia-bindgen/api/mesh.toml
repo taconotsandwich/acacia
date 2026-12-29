@@ -1,3 +1,37 @@
+# One MeshRef across the C ABI. kind: 0 empty, 1 asset, 2 runtime.
+# handle holds the runtime mesh handle bits; asset_id holds the asset kind's
+# big-endian uuid bytes, as FfiAssetRef.
+[[types]]
+name = "MeshRef"
+csharp_name = "FfiMeshRef"
+generate_ffi = true
+rust_module = "rendering3d"
+kind = "struct"
+fields = [
+    { name = "kind", type = "u8" },
+    { name = "_pad", type = "[u8; 7]" },
+    { name = "handle", type = "u64" },
+    { name = "asset_id", type = "[u8; 16]" },
+]
+
+# Vertex count, index count, and local-space AABB of a live RuntimeMesh.
+[[types]]
+name = "RuntimeMeshInfo"
+csharp_name = "FfiRuntimeMeshInfo"
+generate_ffi = true
+rust_module = "rendering3d"
+kind = "struct"
+fields = [
+    { name = "vertex_count", type = "u32" },
+    { name = "index_count", type = "u32" },
+    { name = "bounds_min_x", type = "f32" },
+    { name = "bounds_min_y", type = "f32" },
+    { name = "bounds_min_z", type = "f32" },
+    { name = "bounds_max_x", type = "f32" },
+    { name = "bounds_max_y", type = "f32" },
+    { name = "bounds_max_z", type = "f32" },
+]
+
 [[functions]]
 name = "acacia_mesh_create_primitive"
 returns = "StatusCode"
@@ -10,10 +44,9 @@ params = [
 doc = "Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks)."
 
 [[functions]]
-name = "acacia_mesh_create_from_data"
+name = "acacia_runtime_mesh_create"
 returns = "StatusCode"
 params = [
-    { name = "asset_id_ptr", type = "*const u8" },
     { name = "positions_ptr", type = "*const f32" },
     { name = "vertex_count", type = "u32" },
     { name = "normals_ptr", type = "*const f32" },
@@ -22,16 +55,19 @@ params = [
     { name = "uv_count", type = "u32" },
     { name = "colors_ptr", type = "*const f32" },
     { name = "color_count", type = "u32" },
+    { name = "tangents_ptr", type = "*const f32" },
+    { name = "tangent_count", type = "u32" },
     { name = "indices_ptr", type = "*const u32" },
     { name = "index_count", type = "u32" },
+    { name = "out_handle", type = "*mut u64" },
 ]
-doc = "Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side."
+doc = "Create a RuntimeMesh from caller-supplied vertex channels and a triangle-list index buffer, storing it in RuntimeMeshRegistry without touching AssetServer and writing its generational handle to out_handle."
 
 [[functions]]
-name = "acacia_mesh_update_from_data"
+name = "acacia_runtime_mesh_update"
 returns = "StatusCode"
 params = [
-    { name = "asset_id_ptr", type = "*const u8" },
+    { name = "handle", type = "u64" },
     { name = "positions_ptr", type = "*const f32" },
     { name = "vertex_count", type = "u32" },
     { name = "normals_ptr", type = "*const f32" },
@@ -40,13 +76,37 @@ params = [
     { name = "uv_count", type = "u32" },
     { name = "colors_ptr", type = "*const f32" },
     { name = "color_count", type = "u32" },
+    { name = "tangents_ptr", type = "*const f32" },
+    { name = "tangent_count", type = "u32" },
     { name = "indices_ptr", type = "*const u32" },
     { name = "index_count", type = "u32" },
 ]
-doc = "Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails."
+doc = "Replace the geometry of an existing RuntimeMesh in place, advancing its revision so GPU buffers re-upload on the next frame. Leaves the mesh unchanged if validation fails or the handle is invalid."
 
 [[functions]]
-name = "acacia_mesh_release"
+name = "acacia_runtime_mesh_get_info"
 returns = "StatusCode"
-params = [{ name = "asset_id_ptr", type = "*const u8" }]
-doc = "Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails."
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_info", type = "*mut RuntimeMeshInfo" },
+]
+doc = "Read the vertex count, index count, and local-space AABB bounds of a live RuntimeMesh."
+
+[[functions]]
+name = "acacia_runtime_mesh_destroy"
+returns = "StatusCode"
+params = [{ name = "handle", type = "u64" }]
+doc = "Destroy a RuntimeMesh, freeing its CPU geometry and any cached GPU buffers."
+
+[[functions]]
+name = "acacia_runtime_mesh_generate_normals"
+returns = "StatusCode"
+params = [
+    { name = "positions_ptr", type = "*const f32" },
+    { name = "vertex_count", type = "u32" },
+    { name = "indices_ptr", type = "*const u32" },
+    { name = "index_count", type = "u32" },
+    { name = "out_normals_ptr", type = "*mut f32" },
+    { name = "out_normal_count", type = "u32" },
+]
+doc = "Compute area-weighted smooth vertex normals from positions and CCW triangle-list indices, writing vertex_count Vec3 normals into out_normals_ptr."

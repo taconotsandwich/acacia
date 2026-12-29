@@ -205,7 +205,7 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     );
     app.world.add_component(
         self_surface,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world
         .add_component(self_surface, world_transform(Vec3::new(0.0, 0.0, 0.0), Vec3::ONE));
@@ -214,7 +214,7 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     let child_floor = app.world.spawn();
     app.world.add_component(
         child_floor,
-        MeshFilter::new(loaded_mesh_handle(non_indexed_floor_mesh_with_degenerate(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(non_indexed_floor_mesh_with_degenerate(8.0, 8.0))),
     );
     app.world.add_component(
         child_floor,
@@ -224,8 +224,10 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
 
     // Unowned MeshFilter outside any NavMeshSurface3D must never get a NavMeshSource3D.
     let orphan = app.world.spawn();
-    app.world
-        .add_component(orphan, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))));
+    app.world.add_component(
+        orphan,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+    );
     app.world
         .add_component(orphan, world_transform(Vec3::new(40.0, 0.0, 0.0), Vec3::ONE));
 
@@ -269,7 +271,7 @@ fn active_surface_mesh_filter_on_self_and_children_auto_bakes_with_overrides_and
     app.world
         .get_component_mut::<MeshFilter>(self_surface)
         .unwrap()
-        .set_mesh(loaded_mesh_handle(floor_quad_mesh(6.0, 6.0)));
+        .set_asset_handle(loaded_mesh_handle(floor_quad_mesh(6.0, 6.0)));
     *app.world.get_component_mut::<WorldTransform3D>(self_surface).unwrap() =
         world_transform(Vec3::new(0.0, 0.0, 30.0), Vec3::ONE);
     settle(&mut app);
@@ -286,16 +288,20 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
 
     // Walkable floor child.
     let floor = app.world.spawn();
-    app.world
-        .add_component(floor, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(10.0, 10.0))));
+    app.world.add_component(
+        floor,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(10.0, 10.0))),
+    );
     app.world.add_component(floor, world_transform(Vec3::ZERO, Vec3::ONE));
     app.world.set_parent(floor, root);
 
     // Character with NavMeshAgent3D on itself + child visual MeshFilter at X=30.
     let agent = app.world.spawn();
     app.world.add_component(agent, NavMeshAgent3D::default());
-    app.world
-        .add_component(agent, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))));
+    app.world.add_component(
+        agent,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+    );
     app.world
         .add_component(agent, world_transform(Vec3::new(30.0, 0.0, 0.0), Vec3::ONE));
     app.world.set_parent(agent, root);
@@ -303,7 +309,7 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
     let agent_mesh_child = app.world.spawn();
     app.world.add_component(
         agent_mesh_child,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world
         .add_component(agent_mesh_child, world_transform(Vec3::new(50.0, 0.0, 0.0), Vec3::ONE));
@@ -319,8 +325,10 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
             })
             .with_carve(false),
     );
-    app.world
-        .add_component(obstacle, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))));
+    app.world.add_component(
+        obstacle,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+    );
     app.world
         .add_component(obstacle, world_transform(Vec3::new(70.0, 0.0, 0.0), Vec3::ONE));
     app.world.set_parent(obstacle, root);
@@ -328,7 +336,7 @@ fn agents_obstacles_and_their_descendants_are_excluded_from_mesh_nav_sources() {
     let obstacle_mesh_child = app.world.spawn();
     app.world.add_component(
         obstacle_mesh_child,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world.add_component(
         obstacle_mesh_child,
@@ -393,7 +401,7 @@ fn tilemap_and_preexisting_nav_sources_prevent_dual_writers() {
     app.world.add_component(tilemap_entity, tilemap_marker_source.clone());
     app.world.add_component(
         tilemap_entity,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world.set_parent(tilemap_entity, surface);
 
@@ -413,7 +421,7 @@ fn tilemap_and_preexisting_nav_sources_prevent_dual_writers() {
     app.world.add_component(manual_entity, manual_source.clone());
     app.world.add_component(
         manual_entity,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world.set_parent(manual_entity, surface);
 
@@ -421,7 +429,7 @@ fn tilemap_and_preexisting_nav_sources_prevent_dual_writers() {
     let handoff_entity = app.world.spawn();
     app.world.add_component(
         handoff_entity,
-        MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(8.0, 8.0))),
     );
     app.world.set_parent(handoff_entity, surface);
 
@@ -467,7 +475,7 @@ fn still_scene_does_zero_rebuilds_and_loading_mesh_writes_nothing_until_loaded()
     let surface = app.world.spawn();
     app.world.add_component(surface, NavMeshSurface3D::default());
     app.world
-        .add_component(surface, MeshFilter::new(pending_handle.clone()));
+        .add_component(surface, MeshFilter::from_asset_handle(pending_handle.clone()));
     app.world
         .add_component(surface, world_transform(Vec3::ZERO, Vec3::new(6.0, 1.0, 6.0)));
 
@@ -525,7 +533,7 @@ fn still_scene_does_zero_rebuilds_and_loading_mesh_writes_nothing_until_loaded()
     app.world
         .get_component_mut::<MeshFilter>(surface)
         .unwrap()
-        .set_mesh(next_loading.clone());
+        .set_asset_handle(next_loading.clone());
     for _ in 0..5 {
         tick_once(&mut app);
         assert!(
@@ -625,7 +633,8 @@ fn lifecycle_deactivation_reparenting_server_sync_and_invalid_triangles_work_cle
     // Start with an unloaded handle referencing mesh_id so SyncMeshAssets
     // loads and resolves it before GenerateRender3DNavigation.
     let child = app.world.spawn();
-    app.world.add_component(child, MeshFilter::new(Handle::new(mesh_id)));
+    app.world
+        .add_component(child, MeshFilter::from_asset_handle(Handle::new(mesh_id)));
     app.world.add_component(child, world_transform(Vec3::ZERO, Vec3::ONE));
     app.world.set_parent(child, surface);
 
@@ -690,8 +699,10 @@ fn cloned_mesh_keeps_source_ownership_under_surface_and_clears_outside_every_sur
         .add_component(surface, NavMeshSurface3D::default().with_collect_children(true));
 
     let original = app.world.spawn();
-    app.world
-        .add_component(original, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(6.0, 6.0))));
+    app.world.add_component(
+        original,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(6.0, 6.0))),
+    );
     app.world
         .add_component(original, world_transform(Vec3::ZERO, Vec3::ONE));
     app.world.set_parent(original, surface);
@@ -743,7 +754,8 @@ fn without_surface_and_on_still_ticks_zero_mesh_entities_are_evaluated() {
     let mut children = Vec::new();
     for i in 0..32 {
         let child = app.world.spawn();
-        app.world.add_component(child, MeshFilter::new(mesh.clone()));
+        app.world
+            .add_component(child, MeshFilter::from_asset_handle(mesh.clone()));
         app.world
             .add_component(child, world_transform(Vec3::new(i as f32 * 5.0, 0.0, 0.0), Vec3::ONE));
         app.world.set_parent(child, root);
@@ -777,7 +789,7 @@ fn without_surface_and_on_still_ticks_zero_mesh_entities_are_evaluated() {
     app.world
         .get_component_mut::<MeshFilter>(children[0])
         .unwrap()
-        .set_mesh(loaded_mesh_handle(floor_quad_mesh(2.0, 2.0)));
+        .set_asset_handle(loaded_mesh_handle(floor_quad_mesh(2.0, 2.0)));
     tick_once(&mut app);
     assert_eq!(
         mesh_evaluated_entity_count(&app.world),
@@ -800,8 +812,10 @@ fn idle_ticks_after_surface_removal_drain_removal_lists() {
     app.world
         .add_component(surface, NavMeshSurface3D::default().with_collect_children(true));
     let floor = app.world.spawn();
-    app.world
-        .add_component(floor, MeshFilter::new(loaded_mesh_handle(floor_quad_mesh(4.0, 4.0))));
+    app.world.add_component(
+        floor,
+        MeshFilter::from_asset_handle(loaded_mesh_handle(floor_quad_mesh(4.0, 4.0))),
+    );
     app.world.add_component(floor, world_transform(Vec3::ZERO, Vec3::ONE));
     app.world.set_parent(floor, surface);
     tick_once(&mut app);
@@ -817,7 +831,8 @@ fn idle_ticks_after_surface_removal_drain_removal_lists() {
     for i in 0..8 {
         let parent = app.world.spawn();
         let child = app.world.spawn();
-        app.world.add_component(child, MeshFilter::new(mesh.clone()));
+        app.world
+            .add_component(child, MeshFilter::from_asset_handle(mesh.clone()));
         app.world
             .add_component(child, world_transform(Vec3::new(i as f32, 0.0, 0.0), Vec3::ONE));
         app.world.set_parent(child, parent);

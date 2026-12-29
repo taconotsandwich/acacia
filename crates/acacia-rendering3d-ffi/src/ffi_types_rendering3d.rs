@@ -325,11 +325,51 @@ impl FfiTextureMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiMeshFilter {
-    pub mesh: [u8; 16],
+pub struct FfiMeshRef {
+    pub kind: u8,
+    pub _pad: [u8; 7],
+    pub handle: u64,
+    pub asset_id: [u8; 16],
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiMeshFilter>() == 16);
+    assert!(core::mem::size_of::<FfiMeshRef>() == 32);
+    assert!(core::mem::offset_of!(FfiMeshRef, kind) == 0);
+    assert!(core::mem::offset_of!(FfiMeshRef, _pad) == 1);
+    assert!(core::mem::offset_of!(FfiMeshRef, handle) == 8);
+    assert!(core::mem::offset_of!(FfiMeshRef, asset_id) == 16);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiRuntimeMeshInfo {
+    pub vertex_count: u32,
+    pub index_count: u32,
+    pub bounds_min_x: f32,
+    pub bounds_min_y: f32,
+    pub bounds_min_z: f32,
+    pub bounds_max_x: f32,
+    pub bounds_max_y: f32,
+    pub bounds_max_z: f32,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiRuntimeMeshInfo>() == 32);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, vertex_count) == 0);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, index_count) == 4);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_min_x) == 8);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_min_y) == 12);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_min_z) == 16);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_max_x) == 20);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_max_y) == 24);
+    assert!(core::mem::offset_of!(FfiRuntimeMeshInfo, bounds_max_z) == 28);
+};
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiMeshFilter {
+    pub mesh: FfiMeshRef,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiMeshFilter>() == 32);
     assert!(core::mem::offset_of!(FfiMeshFilter, mesh) == 0);
 };
 

@@ -25,6 +25,7 @@ use crate::mesh_renderer_serde::register_mesh_renderer_descriptor;
 use crate::node_descriptors::{
     register_billboard_renderer_descriptor, register_decal_descriptor, register_skinned_mesh_renderer_descriptor,
 };
+use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::skinned_mesh::{SkinnedMeshGpuStore, SkinnedMeshRenderer};
 use crate::static_instances::{StaticInstanceBatches, upload_static_instance_batches_system};
 use crate::systems::{cull_3d_entities, frustum_cull_system, sync_referenced_mesh_assets};
@@ -34,6 +35,7 @@ struct MeshGpuEvictionTick {
     frame: u8,
     cadence: u8,
     live_ids_scratch: HashSet<AssetId>,
+    live_runtime_scratch: HashSet<RuntimeMeshHandle>,
 }
 
 impl Resource for MeshGpuEvictionTick {}
@@ -44,6 +46,7 @@ impl Default for MeshGpuEvictionTick {
             frame: 0,
             cadence: 30,
             live_ids_scratch: HashSet::new(),
+            live_runtime_scratch: HashSet::new(),
         }
     }
 }
@@ -120,6 +123,11 @@ impl Plugin for RenderPlugin3D {
             .configure_set_order(Phase::PreRender, "SyncMaterialAssets", "BindMaterialOverrides");
         app.schedule
             .configure_set_order(Phase::PreRender, "BindMaterialOverrides", "CollectDrawLists");
+        app.schedule.add_system_to_set(
+            Phase::PostRender,
+            "RuntimeMeshRelease",
+            destroy_dropped_runtime_meshes_system,
+        );
 
         #[cfg(feature = "navigation-3d")]
         {
@@ -162,6 +170,9 @@ fn install_render3d_domain(app: &mut App) {
     }
     if app.world.get_resource::<MeshPool>().is_none() {
         app.add_resource(MeshPool::new());
+    }
+    if app.world.get_resource::<RuntimeMeshRegistry>().is_none() {
+        app.add_resource(RuntimeMeshRegistry::new());
     }
     if app.world.get_resource::<InstanceBuffer>().is_none() {
         app.add_resource(InstanceBuffer::new());
@@ -236,9 +247,32 @@ fn update_camera_aspect_system(
     }
 }
 
+fn destroy_dropped_runtime_meshes_system(
+    runtime_meshes: Option<ResMut<RuntimeMeshRegistry>>,
+    mesh_gpu_store: Option<ResMut<MeshGpuStore>>,
+    buffers: Option<ResMut<BufferStore>>,
+) {
+    let Some(mut runtime_meshes) = runtime_meshes else {
+        return;
+    };
+    let dropped = runtime_meshes.dropped_handles().take();
+    if dropped.is_empty() {
+        return;
+    }
+    let mut mesh_gpu_store = mesh_gpu_store;
+    let mut buffers = buffers;
+    for handle in dropped {
+        runtime_meshes.destroy(handle);
+        if let (Some(store), Some(buffers)) = (mesh_gpu_store.as_deref_mut(), buffers.as_deref_mut()) {
+            store.remove_runtime(handle, buffers);
+        }
+    }
+}
+
 fn evict_unreferenced_meshes(
     store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,
+    runtime_meshes: Option<Res<RuntimeMeshRegistry>>,
     tick: Option<ResMut<MeshGpuEvictionTick>>,
     meshes: Query<&MeshFilter, IncludeInactive>,
     batches: Option<Res<StaticInstanceBatches>>,
@@ -255,7 +289,17 @@ fn evict_unreferenced_meshes(
         return;
     };
     tick.live_ids_scratch.clear();
+    tick.live_runtime_scratch.clear();
     for (_, filter) in meshes.iter() {
+        if let Some(handle) = filter.runtime_mesh {
+            if runtime_meshes
+                .as_deref()
+                .is_none_or(|registry| registry.get(handle).is_some())
+            {
+                tick.live_runtime_scratch.insert(handle);
+            }
+            continue;
+        }
         tick.live_ids_scratch.insert(filter.mesh.id());
         for lod_mesh in &filter.lod_meshes {
             tick.live_ids_scratch.insert(lod_mesh.id());
@@ -266,7 +310,9 @@ fn evict_unreferenced_meshes(
             .extend(batches.batches().map(|batch| batch.mesh.id()));
     }
     store.cleanup_stale_ids(&tick.live_ids_scratch, &mut buffers);
+    store.cleanup_stale_runtime(&tick.live_runtime_scratch, &mut buffers);
     tick.live_ids_scratch.clear();
+    tick.live_runtime_scratch.clear();
 }
 
 #[cfg(test)]

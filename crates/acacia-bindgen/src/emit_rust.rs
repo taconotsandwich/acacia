@@ -365,6 +365,7 @@ pub(crate) fn inferred_ffi_package(name: &str) -> Option<&'static str> {
         "acacia_mesh",
         "acacia_render_pipeline",
         "acacia_renderer_",
+        "acacia_runtime_mesh",
     ]
     .iter()
     .any(|prefix| name.starts_with(prefix))

@@ -9,6 +9,7 @@ use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
 use crate::camera3d::Camera3D;
 use crate::components::{BillboardRenderer, MeshFilter};
 use crate::instance_buffer::billboard_bounding_radius;
+use crate::runtime_mesh::RuntimeMeshRegistry;
 use crate::visibility::{VisibilityBitset3D, render_bounding_sphere};
 
 /// Resolves authored mesh asset IDs to the live `AssetServer` handles.
@@ -27,6 +28,9 @@ pub fn sync_referenced_mesh_assets(
     };
 
     for mut filter in mesh_filters.iter_mut() {
+        if filter.runtime_mesh.is_some() {
+            continue;
+        }
         if let Some(handle) = server_mesh_handle(&server, &filter.mesh) {
             filter.mesh = handle;
         }
@@ -84,6 +88,7 @@ type CullBillboardQuery<'w> = Query<
 pub fn frustum_cull_system(
     cameras: Query<'_, (Entity, &Camera3D, &WorldTransform3D), Active>,
     exclusive: Option<Res<'_, ExclusiveCamera3D>>,
+    runtime_meshes: Option<Res<'_, RuntimeMeshRegistry>>,
     renderables: CullRenderableQuery<'_>,
     billboards: CullBillboardQuery<'_>,
     mut visibility: ResMut<VisibilityBitset3D>,
@@ -108,13 +113,14 @@ pub fn frustum_cull_system(
     };
 
     let frustum = camera.frustum(&cam_transform);
+    let runtime_meshes = runtime_meshes.as_deref();
 
     for (entity, transform, mesh_filter, layers, skinned) in renderables.iter() {
         let entity_layers = layers.copied().unwrap_or_default();
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
         }
-        let Some(mesh) = mesh_filter.mesh.get() else {
+        let Some(mesh) = mesh_filter.resolve_mesh(runtime_meshes) else {
             continue;
         };
         let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);
@@ -141,6 +147,7 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         return Vec::new();
     }
     let frustum = Frustum::from_view_proj(params.projection_matrix() * params.view_matrix());
+    let runtime_meshes = world.get_resource::<RuntimeMeshRegistry>();
     let mut visible = Vec::new();
 
     world.query_each::<(
@@ -154,7 +161,7 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         if !entity_layers.intersects(culling_mask) {
             return;
         }
-        let Some(mesh) = mesh_filter.mesh.get() else {
+        let Some(mesh) = mesh_filter.resolve_mesh(runtime_meshes.as_deref()) else {
             return;
         };
         let (center, radius) = render_bounding_sphere(&mesh.bounds(), transform, skinned);

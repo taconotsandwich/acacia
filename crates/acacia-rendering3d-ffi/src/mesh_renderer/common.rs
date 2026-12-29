@@ -1,36 +1,46 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
-use acacia_loader::Handle;
-use acacia_mesh::Mesh;
-use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
+use acacia_render3d::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRef, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-/// FFI-safe mesh filter component.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiMeshFilter {
-    pub mesh: [u8; 16],
+pub use crate::ffi_types::{FfiMeshFilter, FfiMeshRef};
+
+impl From<MeshRef> for FfiMeshRef {
+    fn from(mesh: MeshRef) -> Self {
+        let (kind, handle, asset_id) = mesh_ref_to_wire(mesh);
+        FfiMeshRef {
+            kind,
+            _pad: [0; 7],
+            handle,
+            asset_id: *asset_id.value().as_bytes(),
+        }
+    }
 }
 
 impl From<MeshFilter> for FfiMeshFilter {
     fn from(filter: MeshFilter) -> Self {
         FfiMeshFilter {
-            mesh: *filter.mesh().id().value().as_bytes(),
+            mesh: FfiMeshRef::from(filter.mesh()),
         }
     }
 }
 
-impl From<FfiMeshFilter> for MeshFilter {
-    fn from(ffi: FfiMeshFilter) -> Self {
-        MeshFilter::new(Handle::<Mesh>::new(AssetId::from_uuid(uuid::Uuid::from_bytes(
-            ffi.mesh,
-        ))))
-    }
+pub(crate) fn decode_mesh_filter(ffi: FfiMeshFilter) -> Result<MeshFilter, StatusCode> {
+    let asset_id = AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.mesh.asset_id));
+    let mesh_ref = mesh_ref_from_wire(ffi.mesh.kind, ffi.mesh.handle, asset_id).map_err(|err| {
+        set_last_error(&format!("mesh: {err}"));
+        StatusCode::InvalidArgument
+    })?;
+    Ok(MeshFilter::default().with_mesh(mesh_ref))
 }
 
 pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshFilter) {
-    world.add_component(entity, MeshFilter::from(*data));
+    world.add_component(
+        entity,
+        decode_mesh_filter(*data).expect("mesh filter writes validate their fields"),
+    );
 }
 
 /// FFI-safe mesh renderer component.

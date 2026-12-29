@@ -636,6 +636,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
         mesh_entity,
         MeshFilter {
             mesh: base_mesh.clone(),
+            runtime_mesh: None,
             lod_meshes: vec![lod1_mesh],
         },
     );
@@ -643,13 +644,7 @@ fn sync_populates_bounding_spheres_for_meshes_skins_and_billboards() {
 
     let skinned_entity = world.spawn();
     world.insert(skinned_entity, at(Vec3::new(0.0, 5.0, 0.0)));
-    world.insert(
-        skinned_entity,
-        MeshFilter {
-            mesh: base_mesh.clone(),
-            lod_meshes: Vec::new(),
-        },
-    );
+    world.insert(skinned_entity, MeshFilter::from_asset_handle(base_mesh.clone()));
     world.insert(skinned_entity, MeshRenderer::default());
     let mut skin = SkinnedMeshRenderer::default();
     skin.set_skinning(
@@ -747,6 +742,7 @@ fn a_vertex_override_keeps_the_primary_mesh_bounds_at_every_level() {
             entity,
             MeshFilter {
                 mesh: primary.clone(),
+                runtime_mesh: None,
                 lod_meshes: vec![level.clone()],
             },
         );

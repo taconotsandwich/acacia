@@ -212,7 +212,10 @@ fn cloth_world(gpu: GpuDevice) -> (World, Entity) {
     let mut cloth = Cloth::default();
     *cloth_particles_mut(&mut cloth) = vec![ClothParticle::new(Vec3::new(1.0, 2.0, 3.0), 1.0)];
     world.add_component(entity, cloth);
-    world.add_component(entity, MeshFilter::new(acacia_shader_test_support::loaded(test_mesh())));
+    world.add_component(
+        entity,
+        acacia_render3d::engine::mesh_filter_from_handle(acacia_shader_test_support::loaded(test_mesh())),
+    );
     (world, entity)
 }
 

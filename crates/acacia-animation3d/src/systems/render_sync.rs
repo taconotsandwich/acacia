@@ -214,20 +214,24 @@ pub fn sync_morph_targets_to_render(
             continue;
         }
 
-        if mesh_filter.mesh().get().is_none() {
-            let mesh_id = mesh_filter.mesh().id();
+        if acacia_render3d::engine::mesh_filter_runtime_handle(mesh_filter).is_none()
+            && acacia_render3d::engine::mesh_filter_handle(mesh_filter).get().is_none()
+        {
+            let mesh_id = acacia_render3d::engine::mesh_filter_handle(mesh_filter).id();
             match server.get_handle::<Mesh>(mesh_id) {
                 Some(handle) => {
-                    mesh_filter.set_mesh(handle);
+                    acacia_render3d::engine::mesh_filter_set_handle(mesh_filter, handle);
                 }
                 _ => {
-                    if mesh_filter.mesh().state() == AssetState::NotLoaded && server.has_catalog_entry(mesh_id) {
-                        mesh_filter.set_mesh(server.load::<Mesh>(mesh_id));
+                    if acacia_render3d::engine::mesh_filter_handle(mesh_filter).state() == AssetState::NotLoaded
+                        && server.has_catalog_entry(mesh_id)
+                    {
+                        acacia_render3d::engine::mesh_filter_set_handle(mesh_filter, server.load::<Mesh>(mesh_id));
                     }
                 }
             }
         }
-        let Some(mesh) = mesh_filter.mesh().get() else {
+        let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(mesh_filter).get() else {
             continue;
         };
         let (Some(gpu), Some(buffers), Some(uploads), Some(overrides), Some(deformed)) = (

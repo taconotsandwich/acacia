@@ -7385,9 +7385,11 @@ acacia-render3d	Acacia.Engine	const	DecalChannels	ROUGHNESS		script
 acacia-render3d	Acacia.Engine	const	ExposureMetering	ALL		script
 acacia-render3d	Acacia.Engine	data_enum	MaterialOverrideError			script
 acacia-render3d	Acacia.Engine	data_enum	ProjectionType			script
+acacia-render3d	Acacia.Engine	data_enum	RuntimeMeshError			script
 acacia-render3d	Acacia.Engine	enum	CloudQuality			script
 acacia-render3d	Acacia.Engine	enum	ExposureMetering			script
 acacia-render3d	Acacia.Engine	enum	GlobalIllumination			script
+acacia-render3d	Acacia.Engine	enum	MeshKind			script
 acacia-render3d	Acacia.Engine	enum	SkyEnvironmentUpdate			script
 acacia-render3d	Acacia.Engine	field	CameraLens	aperture		script
 acacia-render3d	Acacia.Engine	field	CameraLens	blade_count		script
@@ -7411,6 +7413,12 @@ acacia-render3d	Acacia.Engine	field	ExposureSettings	max_ev100		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	metering		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	min_ev100		script
 acacia-render3d	Acacia.Engine	field	ExposureSettings	mode		script
+acacia-render3d	Acacia.Engine	field	MeshData	colors		script
+acacia-render3d	Acacia.Engine	field	MeshData	indices		script
+acacia-render3d	Acacia.Engine	field	MeshData	normals		script
+acacia-render3d	Acacia.Engine	field	MeshData	positions		script
+acacia-render3d	Acacia.Engine	field	MeshData	tangents		script
+acacia-render3d	Acacia.Engine	field	MeshData	uvs		script
 acacia-render3d	Acacia.Engine	method	BillboardRenderer	material	self	script
 acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_material	self	script
 acacia-render3d	Acacia.Engine	method	BillboardRenderer	set_size	self	script
@@ -7520,14 +7528,13 @@ acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec2	ctx|fallible	scr
 acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec3	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	MaterialOverrides	set_vec4	ctx|fallible	script
 acacia-render3d	Acacia.Engine	method	MaterialPropertyKey	new	assoc	script
-acacia-render3d	Acacia.Engine	method	MeshFilter	lod_mesh	self	script
-acacia-render3d	Acacia.Engine	method	MeshFilter	lod_meshes	self	script
+acacia-render3d	Acacia.Engine	method	MeshData	generate_normals	assoc|fallible	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	mesh	self	script
-acacia-render3d	Acacia.Engine	method	MeshFilter	new	assoc	script
-acacia-render3d	Acacia.Engine	method	MeshFilter	set_lod_meshes	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	set_mesh	self	script
-acacia-render3d	Acacia.Engine	method	MeshFilter	with_lod_meshes	self	script
 acacia-render3d	Acacia.Engine	method	MeshFilter	with_mesh	self	script
+acacia-render3d	Acacia.Engine	method	MeshRef	is_nil	self	script
+acacia-render3d	Acacia.Engine	method	MeshRef	kind	self|fallible	script
+acacia-render3d	Acacia.Engine	method	MeshRef	nil	assoc	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	casts_shadows	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
@@ -7546,6 +7553,11 @@ acacia-render3d	Acacia.Engine	method	MeshRenderer	with_lightmap_scale	self	scrip
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_material	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_order	self	script
+acacia-render3d	Acacia.Engine	method	RuntimeMesh	bounds	self	script
+acacia-render3d	Acacia.Engine	method	RuntimeMesh	index_count	self	script
+acacia-render3d	Acacia.Engine	method	RuntimeMesh	new	ctx|fallible	script
+acacia-render3d	Acacia.Engine	method	RuntimeMesh	update	self|fallible	script
+acacia-render3d	Acacia.Engine	method	RuntimeMesh	vertex_count	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	clear_morphs	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	clear_skinning	self	script
 acacia-render3d	Acacia.Engine	method	SkinnedMeshRenderer	influences	self	script
@@ -7564,8 +7576,11 @@ acacia-render3d	Acacia.Engine	struct	ExposureSettings		pub_fields=mode,ev100,com
 acacia-render3d	Acacia.Engine	struct	MaterialId			script
 acacia-render3d	Acacia.Engine	struct	MaterialOverrides			script
 acacia-render3d	Acacia.Engine	struct	MaterialPropertyKey			script
+acacia-render3d	Acacia.Engine	struct	MeshData		pub_fields=positions,indices,normals,uvs,colors,tangents	script
 acacia-render3d	Acacia.Engine	struct	MeshFilter			script
+acacia-render3d	Acacia.Engine	struct	MeshRef			script
 acacia-render3d	Acacia.Engine	struct	MeshRenderer			script
+acacia-render3d	Acacia.Engine	struct	RuntimeMesh			script
 acacia-render3d	Acacia.Engine	struct	SkinnedMeshRenderer			script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	High	unit	script
 acacia-render3d	Acacia.Engine	variant	CloudQuality	Low	unit	script
@@ -7585,8 +7600,18 @@ acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	PropertyKindMismatch
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	SeveralRenderers	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	TooManyOverrides	unit	script
 acacia-render3d	Acacia.Engine	variant	MaterialOverrideError	UnknownProperty	data	script
+acacia-render3d	Acacia.Engine	variant	MeshKind	Asset	unit	script
+acacia-render3d	Acacia.Engine	variant	MeshKind	Runtime	unit	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Orthographic	data	script
 acacia-render3d	Acacia.Engine	variant	ProjectionType	Perspective	data	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	ChannelLengthMismatch	data	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	EmptyIndices	unit	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	EmptyPositions	unit	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	IndexOutOfRange	data	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	IndicesNotTriangular	data	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	InvalidHandle	unit	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	MissingResource	data	script
+acacia-render3d	Acacia.Engine	variant	RuntimeMeshError	NonFiniteVertexData	data	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	EveryFrame	unit	script
 acacia-render3d	Acacia.Engine	variant	SkyEnvironmentUpdate	OnChange	unit	script
 acacia-render3d	Acacia.Engine	variant_field	MaterialOverrideError::NilTexture	key		script
@@ -7599,6 +7624,13 @@ acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	left		s
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	right		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Orthographic	top		script
 acacia-render3d	Acacia.Engine	variant_field	ProjectionType::Perspective	aspect		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	channel		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	expected		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::ChannelLengthMismatch	found		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndexOutOfRange	index		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndexOutOfRange	vertex_count		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::IndicesNotTriangular	count		script
+acacia-render3d	Acacia.Engine	variant_field	RuntimeMeshError::NonFiniteVertexData	channel		script
 acacia-rendering-script	Acacia.Engine	data_enum	RenderTextureError			script
 acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script

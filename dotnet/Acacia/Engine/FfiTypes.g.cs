@@ -2095,9 +2095,35 @@ internal struct FfiMediumSample
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
+internal unsafe struct FfiMeshRef
+{
+    public byte Kind;
+    public fixed byte Pad[7];
+    public ulong Handle;
+    public fixed byte AssetId[16];
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
+internal struct FfiRuntimeMeshInfo
+{
+    public uint VertexCount;
+    public uint IndexCount;
+    public float BoundsMinX;
+    public float BoundsMinY;
+    public float BoundsMinZ;
+    public float BoundsMaxX;
+    public float BoundsMaxY;
+    public float BoundsMaxZ;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshFilter
 {
-    public FfiAssetRef Mesh;
+    public FfiMeshRef Mesh;
 }
 
 #endif

@@ -1895,8 +1895,10 @@
     <Compile Include="Rendering3D/FilterMode.cs" />
     <Compile Include="Rendering3D/MaterialOverrides.cs" />
     <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
-    <Compile Include="Rendering3D/Mesh.cs" />
     <Compile Include="Rendering3D/MeshData.cs" />
+    <Compile Include="Rendering3D/MeshKind.cs" />
+    <Compile Include="Rendering3D/MeshRef.cs" />
+    <Compile Include="Rendering3D/RuntimeMesh.cs" />
     <Compile Include="Rendering3D/LitMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/PbrMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/StylizedMaterialKeys.g.cs" />

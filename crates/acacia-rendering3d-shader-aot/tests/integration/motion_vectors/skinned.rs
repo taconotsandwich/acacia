@@ -26,11 +26,7 @@ impl MorphTargetSource for LiftTarget {
 }
 
 fn skin_cube(app: &mut App, entity: Entity) {
-    let count = app
-        .world
-        .get_component::<MeshFilter>(entity)
-        .unwrap()
-        .mesh()
+    let count = acacia_render3d::engine::mesh_filter_handle(&app.world.get_component::<MeshFilter>(entity).unwrap())
         .get()
         .unwrap()
         .positions()

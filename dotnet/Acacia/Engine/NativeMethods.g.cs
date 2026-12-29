@@ -33397,73 +33397,121 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Create a mesh asset from caller-supplied vertex channels and a triangle-list index buffer, register it with the AssetServer under the given UUID. Positions and indices are required; normals/uvs/colors are optional (null pointer + zero count to omit, otherwise count must equal vertex_count). The vertex format is derived from which channels are present; bounds are computed engine-side.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_from_data")]
+    /// <summary>Create a RuntimeMesh from caller-supplied vertex channels and a triangle-list index buffer, storing it in RuntimeMeshRegistry without touching AssetServer and writing its generational handle to out_handle.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_mesh_create_from_data_native(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+    private static partial StatusCode acacia_runtime_mesh_create_native(IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr tangents_ptr, uint tangent_count, IntPtr indices_ptr, uint index_count, IntPtr out_handle);
 
-    internal static StatusCode acacia_mesh_create_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count)
+    internal static StatusCode acacia_runtime_mesh_create(IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr tangents_ptr, uint tangent_count, IntPtr indices_ptr, uint index_count, IntPtr out_handle)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_mesh_create_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+            return acacia_runtime_mesh_create_native(positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, tangents_ptr, tangent_count, indices_ptr, index_count, out_handle);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_mesh_create_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+            return acacia_runtime_mesh_create_native(positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, tangents_ptr, tangent_count, indices_ptr, index_count, out_handle);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_create_from_data", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_runtime_mesh_create", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Replace the geometry of an already-registered mesh asset in place. Re-encodes and reloads the asset (emitting AssetEvent::Reloaded), so the GPU mesh cache evicts and re-uploads next frame and frustum-cull bounds refresh automatically. Updating an unregistered or released id fails.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_update_from_data")]
+    /// <summary>Replace the geometry of an existing RuntimeMesh in place, advancing its revision so GPU buffers re-upload on the next frame. Leaves the mesh unchanged if validation fails or the handle is invalid.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_update")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_mesh_update_from_data_native(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count);
+    private static partial StatusCode acacia_runtime_mesh_update_native(ulong handle, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr tangents_ptr, uint tangent_count, IntPtr indices_ptr, uint index_count);
 
-    internal static StatusCode acacia_mesh_update_from_data(IntPtr asset_id_ptr, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr indices_ptr, uint index_count)
+    internal static StatusCode acacia_runtime_mesh_update(ulong handle, IntPtr positions_ptr, uint vertex_count, IntPtr normals_ptr, uint normal_count, IntPtr uvs_ptr, uint uv_count, IntPtr colors_ptr, uint color_count, IntPtr tangents_ptr, uint tangent_count, IntPtr indices_ptr, uint index_count)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_mesh_update_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+            return acacia_runtime_mesh_update_native(handle, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, tangents_ptr, tangent_count, indices_ptr, index_count);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_mesh_update_from_data_native(asset_id_ptr, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, indices_ptr, index_count);
+            return acacia_runtime_mesh_update_native(handle, positions_ptr, vertex_count, normals_ptr, normal_count, uvs_ptr, uv_count, colors_ptr, color_count, tangents_ptr, tangent_count, indices_ptr, index_count);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_update_from_data", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_runtime_mesh_update", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Release a script-created mesh asset: drop its CPU entry and emit the Removed event the GPU mesh cache evicts on. The caller must detach the mesh from renderers first. Using the id afterwards fails.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_release")]
+    /// <summary>Read the vertex count, index count, and local-space AABB bounds of a live RuntimeMesh.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_get_info")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_mesh_release_native(IntPtr asset_id_ptr);
+    private static partial StatusCode acacia_runtime_mesh_get_info_native(ulong handle, IntPtr out_info);
 
-    internal static StatusCode acacia_mesh_release(IntPtr asset_id_ptr)
+    internal static StatusCode acacia_runtime_mesh_get_info(ulong handle, IntPtr out_info)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_mesh_release_native(asset_id_ptr);
+            return acacia_runtime_mesh_get_info_native(handle, out_info);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_mesh_release_native(asset_id_ptr);
+            return acacia_runtime_mesh_get_info_native(handle, out_info);
         }
         finally
         {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_release", __ffiStart);
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_runtime_mesh_get_info", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Destroy a RuntimeMesh, freeing its CPU geometry and any cached GPU buffers.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_destroy")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_runtime_mesh_destroy_native(ulong handle);
+
+    internal static StatusCode acacia_runtime_mesh_destroy(ulong handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_runtime_mesh_destroy_native(handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_runtime_mesh_destroy_native(handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_runtime_mesh_destroy", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Compute area-weighted smooth vertex normals from positions and CCW triangle-list indices, writing vertex_count Vec3 normals into out_normals_ptr.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_generate_normals")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_runtime_mesh_generate_normals_native(IntPtr positions_ptr, uint vertex_count, IntPtr indices_ptr, uint index_count, IntPtr out_normals_ptr, uint out_normal_count);
+
+    internal static StatusCode acacia_runtime_mesh_generate_normals(IntPtr positions_ptr, uint vertex_count, IntPtr indices_ptr, uint index_count, IntPtr out_normals_ptr, uint out_normal_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_runtime_mesh_generate_normals_native(positions_ptr, vertex_count, indices_ptr, index_count, out_normals_ptr, out_normal_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_runtime_mesh_generate_normals_native(positions_ptr, vertex_count, indices_ptr, index_count, out_normals_ptr, out_normal_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_runtime_mesh_generate_normals", __ffiStart);
         }
     }
 

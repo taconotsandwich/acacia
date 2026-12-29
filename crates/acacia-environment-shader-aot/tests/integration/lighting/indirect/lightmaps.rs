@@ -69,11 +69,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut mesh);
         uv_sets.resize_with(2, Vec::new);
         uv_sets[1] = vec![UV; count];
-        scene
-            .world_mut()
-            .get_component_mut::<MeshFilter>(wall)
-            .unwrap()
-            .set_mesh(loaded(mesh));
+        acacia_render3d::engine::mesh_filter_set_handle(
+            &mut scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap(),
+            loaded(mesh),
+        );
         scene
             .world_mut()
             .get_component_mut::<MeshRenderer>(wall)
@@ -303,12 +302,9 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             }
             println!("li41 {role} {config}: actual direct blended shared-material per-instance GI selection reached");
         }
-        let static_mesh = scene
-            .world_mut()
-            .get_component::<MeshFilter>(wall)
-            .unwrap()
-            .mesh()
-            .clone();
+        let static_mesh =
+            acacia_render3d::engine::mesh_filter_handle(&scene.world_mut().get_component::<MeshFilter>(wall).unwrap())
+                .clone();
         assert!(scene.world_mut().remove_component::<MeshFilter>(wall));
         assert!(scene.world_mut().remove_component::<MeshFilter>(right));
         let records = [(wall, 100.0), (wall, -0.75), (right, 0.75)].map(|(entity, x)| {

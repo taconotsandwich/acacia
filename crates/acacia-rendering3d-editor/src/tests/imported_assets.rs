@@ -176,7 +176,7 @@ fn unresolved_renderers_get_preview_placeholder_geometry() {
     let filter = world
         .get_component::<MeshFilter>(entity)
         .expect("placeholder mesh filter should be added");
-    assert!(filter.mesh().get().is_some());
+    assert!(acacia_render3d::engine::mesh_filter_handle(&filter).get().is_some());
     let store = world
         .get_resource::<MaterialStore>()
         .expect("the world has a material store");
@@ -207,7 +207,7 @@ fn unresolved_skinned_renderers_lose_the_skinned_marker() {
     let filter = world
         .get_component::<MeshFilter>(entity)
         .expect("placeholder mesh filter should be added");
-    assert!(filter.mesh().get().is_some());
+    assert!(acacia_render3d::engine::mesh_filter_handle(&filter).get().is_some());
 }
 
 #[test]

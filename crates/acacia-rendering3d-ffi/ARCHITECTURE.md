@@ -42,10 +42,14 @@ Package: `acacia-rendering3d`. Zone: runtime.
    checked against the renderer, material and set the overlay shows and
    lands after the renderer write before it, so a renderer added in the
    same dispatch takes overrides, starting with none.
-3. Script-built meshes are validated here as well as in C#: in-range
-   triangles, and each optional channel one value per position or none.
-   Skin influences arrive as two arrays, a count per vertex and the
-   influences, and go through `SkinInfluences::new` before any write.
+3. Runtime meshes go through `RuntimeMeshRegistry` and `MeshData::generate_normals`
+   without touching `AssetServer`: in-range triangles, finite components, and
+   each optional channel (normals, UVs, colors, tangents) one value per
+   position or none. `acacia_mesh_filter_set` decodes and validates `FfiMeshRef`
+   through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
+   overlay or command queue. Skin influences arrive as two arrays, a count per
+   vertex and the influences, and go through `SkinInfluences::new` before any
+   write.
 4. Each light kind and the reflection probe has its own get and set pair
    and record, with no kind tag; `ProbeVolume` has a read-only get record
    (including `count_x/y/z`) plus `acacia_probe_volume_set_blend_distance`

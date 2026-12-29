@@ -119,13 +119,17 @@ impl Mesh {
                 })
                 .collect(),
         };
-        let uvs = match self.vertex_format {
-            MeshVertexAttributes::Position | MeshVertexAttributes::PositionNormal => {
-                vec![[0.0, 0.0]; vertex_count]
+        let uvs = if self.uvs.len() == vertex_count {
+            self.uvs.clone()
+        } else {
+            match self.vertex_format {
+                MeshVertexAttributes::Position | MeshVertexAttributes::PositionNormal => {
+                    vec![[0.0, 0.0]; vertex_count]
+                }
+                MeshVertexAttributes::PositionNormalUV => (0..vertex_count)
+                    .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
+                    .collect(),
             }
-            MeshVertexAttributes::PositionNormalUV => (0..vertex_count)
-                .map(|index| self.uvs.get(index).copied().unwrap_or([0.0, 0.0]))
-                .collect(),
         };
         let generated_tangents = if self.tangents.len() == vertex_count {
             Vec::new()

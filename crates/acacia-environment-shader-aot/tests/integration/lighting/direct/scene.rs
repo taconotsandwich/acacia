@@ -201,7 +201,10 @@ impl LitScene {
         app.world.add_component(entity, camera);
         app.world.add_component(entity, transform);
         let wall = app.world.spawn();
-        app.world.add_component(wall, MeshFilter::new(loaded(cube_mesh())));
+        app.world.add_component(
+            wall,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+        );
         app.world.add_component(wall, MeshRenderer::default());
         app.world.add_component(
             wall,

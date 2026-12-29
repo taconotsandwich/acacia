@@ -69,6 +69,7 @@ type ClothRenderResources<'a> = (
     Option<ResMut<'a, FrameUploadBatch>>,
     Option<ResMut<'a, SkinnedMeshGpuStore>>,
     Option<ResMut<'a, MeshVertexOverrideStore>>,
+    Option<Res<'a, acacia_render3d::RuntimeMeshRegistry>>,
 );
 
 /// Synchronize simulated particle positions into a render-facing component.
@@ -98,9 +99,12 @@ pub fn cloth_mesh_output_upload_system(
     mut items: Query<'_, ClothMeshOutputUploadQuery<'_>, IncludeInactive>,
     render: ClothRenderResources<'_>,
 ) {
-    let (Some(gpu), Some(mut buffers), Some(mut uploads), Some(mut store), Some(mut overrides)) = render else {
+    let (Some(gpu), Some(mut buffers), Some(mut uploads), Some(mut store), Some(mut overrides), runtime_meshes) =
+        render
+    else {
         return;
     };
+    let runtime_meshes = runtime_meshes.as_deref();
     let mut live_cloths = HashSet::new();
 
     items.each_mut(|(activity, (entity, cloth, mesh, output))| {
@@ -121,15 +125,16 @@ pub fn cloth_mesh_output_upload_system(
                 (transient.positions(), true)
             }
         };
-        let buffer = match mesh.and_then(|filter| filter.mesh().get()) {
-            Some(mesh) => {
-                store.prepare_position_stream(entity, mesh, positions, changed, &gpu, &mut buffers, &mut uploads)
-            }
-            None => {
-                store.remove_position_stream(entity, &mut buffers);
-                None
-            }
-        };
+        let buffer =
+            match mesh.and_then(|filter| acacia_render3d::engine::mesh_filter_resolve_mesh(filter, runtime_meshes)) {
+                Some(mesh) => {
+                    store.prepare_position_stream(entity, mesh, positions, changed, &gpu, &mut buffers, &mut uploads)
+                }
+                None => {
+                    store.remove_position_stream(entity, &mut buffers);
+                    None
+                }
+            };
         if let Some(mut output) = output {
             output.mark_clean();
         }

@@ -15,7 +15,7 @@ use acacia_render::{
     AcaciaRenderer, FrameTarget, FrameTargetDescriptor, ScreenSize, engine::RhiRenderGraph, hiz_mip_dims,
 };
 use acacia_render3d::{
-    Camera3D, CameraLens, DrawIndexedIndirectArgs, MaterialId, MeshFilter, MeshRenderer, ProjectionType, RenderPlugin3D,
+    Camera3D, CameraLens, DrawIndexedIndirectArgs, MaterialId, MeshRenderer, ProjectionType, RenderPlugin3D,
 };
 use acacia_rhi::{
     BufferDataLayout, BufferDescriptor, BufferUsages, Extent3d, Origin3d, TextureAspect, TextureDescriptor,
@@ -413,7 +413,10 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
 
     let spawn_box = |world: &mut acacia_ecs::World, pos: Vec3, scale: Vec3, material| {
         let entity = world.spawn();
-        world.add_component(entity, MeshFilter::new(mesh_handle.clone()));
+        world.add_component(
+            entity,
+            acacia_render3d::engine::mesh_filter_from_handle(mesh_handle.clone()),
+        );
         world.add_component(
             entity,
             MeshRenderer::default()

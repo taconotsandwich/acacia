@@ -350,7 +350,10 @@ pub(super) fn shadow_occluder(app: &mut App, position: Vec3, size: f32) -> acaci
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(material, white());
     let occluder = app.world.spawn();
-    app.world.add_component(occluder, MeshFilter::new(loaded(cube_mesh())));
+    app.world.add_component(
+        occluder,
+        acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+    );
     app.world
         .add_component(occluder, MeshRenderer::default().with_material(material));
     app.world.add_component(
@@ -453,7 +456,8 @@ fn spawn_fading_sheet(app: &mut App) {
             .with_alpha_mode(AlphaMode::Cutoff(0.3)),
     );
     let sheet = app.world.spawn();
-    app.world.add_component(sheet, MeshFilter::new(loaded(mesh)));
+    app.world
+        .add_component(sheet, acacia_render3d::engine::mesh_filter_from_handle(loaded(mesh)));
     app.world
         .add_component(sheet, MeshRenderer::default().with_material(material));
     app.world.add_component(
