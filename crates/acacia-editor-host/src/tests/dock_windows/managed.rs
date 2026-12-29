@@ -181,7 +181,7 @@ fn a_close_requested_from_a_selection_hook_publishes_its_prompt_without_a_docume
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
         "public bool FailSave",
-        "public override void OnSelectionChanged() => Close();\n    public bool FailSave",
+        "protected override void OnSelectionChanged() => Close();\n    public bool FailSave",
     );
     let (_fixture, services, _) = window_fixture(&source);
     let _scope = services.extension_scope();

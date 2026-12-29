@@ -814,7 +814,7 @@ internal sealed partial class ManagedEditorWindowHost
     {
         Action<EditorWindow>? callback = kind switch
         {
-            EditorEventKind.SelectionChanged => window => window.OnSelectionChanged(),
+            EditorEventKind.SelectionChanged => window => window.SelectionChanged(),
             EditorEventKind.HierarchyChanged => window => window.HierarchyChanged(),
             EditorEventKind.AssetsChanged => window => window.ProjectChanged(),
             _ => null,

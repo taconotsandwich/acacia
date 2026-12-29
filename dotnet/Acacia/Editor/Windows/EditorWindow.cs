@@ -44,7 +44,7 @@ public abstract class EditorWindow
 
     public virtual void OnLostFocus() { }
 
-    public virtual void OnSelectionChanged() { }
+    protected virtual void OnSelectionChanged() { }
 
     protected virtual void OnHierarchyChanged() { }
 
@@ -61,6 +61,8 @@ public abstract class EditorWindow
     /// <see cref="CreateGui"/>, but its document is not mounted yet.
     /// </summary>
     protected virtual void OnAssetOpened(string assetId, string path) { }
+
+    internal void SelectionChanged() => OnSelectionChanged();
 
     internal void HierarchyChanged() => OnHierarchyChanged();
 

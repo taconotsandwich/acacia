@@ -39,7 +39,7 @@ public sealed class Hooks : EditorWindow
     private static void Log(string name) => System.IO.File.AppendAllText(MARKER, name + "\n");
     public override void OnFocus() => Log("focus");
     public override void OnLostFocus() => Log("lost");
-    public override void OnSelectionChanged() => Log("selection");
+    protected override void OnSelectionChanged() => Log("selection");
     protected override void OnHierarchyChanged() => Log("hierarchy");
     protected override void OnProjectChanged() => Log("project");
     protected override void OnBecameVisible() => Log("visible");

@@ -1,3 +1,4 @@
+using System.Reflection;
 using Acacia.Editor.Windows;
 using Xunit;
 
@@ -5,6 +6,19 @@ namespace Acacia.Editor.Tests;
 
 public sealed partial class EditorApiSurfaceTests
 {
+    [Fact]
+    public void OnSelectionChanged_IsProtectedVirtualLikeOtherLifecycleCallbacks()
+    {
+        Assert.Null(typeof(EditorWindow).GetMethod("OnSelectionChanged", BindingFlags.Instance | BindingFlags.Public));
+        var method = typeof(EditorWindow).GetMethod(
+            "OnSelectionChanged",
+            BindingFlags.Instance | BindingFlags.NonPublic
+        );
+        Assert.NotNull(method);
+        Assert.True(method.IsFamily);
+        Assert.True(method.IsVirtual);
+    }
+
     [Theory]
     [InlineData("Acacia.Editor.Window.Windows.Unknown")]
     [InlineData(RouteIds.EDITOR_SESSION_APPLICATION_SUMMARY)]
@@ -79,7 +93,7 @@ public sealed partial class EditorApiSurfaceTests
     {
         internal readonly List<string> Calls = new();
 
-        public override void OnSelectionChanged() => Calls.Add("selection");
+        protected override void OnSelectionChanged() => Calls.Add("selection");
 
         public override void OnFocus() => Calls.Add("focus");
 
