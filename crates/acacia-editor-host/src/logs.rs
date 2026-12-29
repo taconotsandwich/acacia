@@ -50,9 +50,12 @@ impl LogService {
 pub fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
     let message = entry.message.to_string();
     let source = entry.category.to_string();
-    match entry.level {
+    let console = match entry.level {
         LogLevel::Warning => ConsoleEntry::warn(message, source),
         LogLevel::Error | LogLevel::Assert => ConsoleEntry::error(message, source),
         LogLevel::Verbose | LogLevel::Log => ConsoleEntry::info(message, source),
-    }
+    };
+    console
+        .with_frame(entry.frame_number)
+        .with_stack_trace(entry.stack_trace.clone())
 }

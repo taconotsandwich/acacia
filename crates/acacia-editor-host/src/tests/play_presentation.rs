@@ -47,7 +47,13 @@ fn play_mode_hooks_run_at_the_transitions_and_play_mode_changed_follows() {
     play.apply(None, PlayAction::Enter).unwrap();
     assert_eq!(code.take(), ["hook exitingEditMode in Edit"]);
     events.deliver(&play.session);
-    assert_eq!(code.take(), [EditorEvent::PlayModeChanged("Playing").to_json()]);
+    let entered = code.take();
+    assert_eq!(entered.len(), 2, "{entered:?}");
+    assert_eq!(entered[0], EditorEvent::PlayModeChanged("Playing").to_json());
+    let enter_log: serde_json::Value = serde_json::from_str(&entered[1]).unwrap();
+    assert_eq!(enter_log["kind"], "consoleEntryReceived");
+    assert_eq!(enter_log["entry"]["category"], "play");
+    assert_eq!(enter_log["entry"]["level"], "Warning");
 
     play.apply(None, PlayAction::Pause).unwrap();
     events.deliver(&play.session);
@@ -79,8 +85,14 @@ fn a_failed_enter_gives_the_code_back_to_edit_mode() {
         ["hook exitingEditMode in Edit", "hook enteringEditMode in Edit"]
     );
     events.deliver(&play.session);
-    // Play never started, so the play mode never changed.
-    assert_eq!(code.take(), Vec::<String>::new());
+    // Play never started, so the play mode never changed; only the play backend
+    // presentation warning reached the console.
+    let heard = code.take();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    let warning: serde_json::Value = serde_json::from_str(&heard[0]).unwrap();
+    assert_eq!(warning["kind"], "consoleEntryReceived");
+    assert_eq!(warning["entry"]["category"], "play");
+    assert_eq!(warning["entry"]["level"], "Warning");
     play.render.shutdown();
 }
 
@@ -310,7 +322,12 @@ fn retrying_an_incomplete_stop_delivers_each_stop_hook_once() {
     play.restore_tab_after_play();
     play.exit().unwrap();
     events.deliver(&play.session);
-    assert!(code.take().is_empty());
+    let heard = code.take();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    let warning: serde_json::Value = serde_json::from_str(&heard[0]).unwrap();
+    assert_eq!(warning["kind"], "consoleEntryReceived");
+    assert_eq!(warning["entry"]["category"], "play");
+    assert_eq!(warning["entry"]["level"], "Warning");
     play.render.shutdown();
 }
 

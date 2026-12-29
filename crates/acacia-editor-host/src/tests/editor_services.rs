@@ -239,10 +239,12 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     let refused = heard(&code);
     assert_eq!(
         names(&refused),
-        ["preprocess"],
-        "a refused build has only preprocessing"
+        ["preprocess", "consoleEntryReceived"],
+        "a refused build runs preprocessing and logs its console refusal without starting a build"
     );
     assert_eq!(refused[0]["jobs"], 0, "callbacks can borrow the session");
+    assert_eq!(refused[1]["entry"]["category"], "build");
+    assert_eq!(refused[1]["entry"]["message"], refusal);
     assert!(built.lock().unwrap().is_empty());
 
     code.fail_builds(&[]);
@@ -257,10 +259,11 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     assert!(started.is_success(), "{started:?}");
     let job = started_build(&services, &started);
     let before = heard(&code);
-    assert_eq!(names(&before), ["preprocess", "buildStarted"]);
+    assert_eq!(names(&before), ["preprocess", "consoleEntryReceived", "buildStarted"]);
     assert_eq!(before[0]["build"]["outputPath"], "artifacts/player");
     assert_eq!(before[0]["build"]["startupNodeAsset"], "assets/start.acacia");
     assert_eq!(before[0]["build"]["aot"], true);
+    assert_eq!(before[1]["entry"]["category"], "build");
 
     // What the frame loop does once the job ends.
     let report = services.background.wait_player_build(services.session(), job).unwrap();
@@ -268,7 +271,7 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     services.deliver_editor_events();
 
     let after = heard(&code);
-    assert_eq!(names(&after), ["postprocess", "buildFinished"]);
+    assert_eq!(names(&after), ["postprocess", "consoleEntryReceived", "buildFinished"]);
     assert_eq!(after[0]["result"], "failed");
     assert_eq!(
         after[0]["jobs"], 1,
@@ -276,6 +279,9 @@ fn build_player_route_starts_a_job_with_processors_around_it() {
     );
     assert_eq!(after[0]["build"], before[0]["build"]);
     assert!(!after[0]["errors"].as_array().unwrap().is_empty());
+    assert_eq!(after[1]["entry"]["category"], "build");
+    assert_eq!(after[1]["entry"]["level"], "Error");
+    assert_eq!(after[1]["entry"]["message"], BUILD_FAILURE);
     let built = built.lock().unwrap();
     assert_eq!(built.len(), 1);
     assert_eq!(

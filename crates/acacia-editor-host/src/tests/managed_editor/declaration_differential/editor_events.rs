@@ -229,3 +229,76 @@ fn asset_postprocessors_run_before_assets_changed_on_the_session_thread() {
     );
     thread.stop().unwrap();
 }
+
+/// Subscribes to `ConsoleEntryReceived` and writes one line per entry.
+fn console_events_source(marker: &Path) -> String {
+    let marker = literal(marker);
+    format!(
+        r#"
+using System.Globalization;
+using Acacia.Editor;
+using Acacia.Editor.Diagnostics;
+public static class ConsoleEventsFixture {{
+    private static void Log(string line) => System.IO.File.AppendAllText({marker}, line + "\n");
+    [OnCodeInitializing]
+    private static void Subscribe() {{
+        EditorEvents.ConsoleEntryReceived += entry =>
+            Log(string.Join("|",
+                entry.Id.ToString(CultureInfo.InvariantCulture),
+                entry.Timestamp.ToString("O", CultureInfo.InvariantCulture),
+                entry.Frame.ToString(CultureInfo.InvariantCulture),
+                entry.Level.ToString(),
+                entry.Category,
+                entry.Source,
+                entry.Message,
+                entry.StackTrace ?? "<none>"));
+    }}
+}}
+"#
+    )
+}
+
+#[test]
+fn console_entry_received_reaches_managed_subscribers_with_recorded_fields() {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("console.txt");
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &console_events_source(&marker));
+    let services = std::rc::Rc::new(playable_services().unwrap());
+    let stamped = UNIX_EPOCH + Duration::new(1_792_454_400, 0);
+    {
+        let _host = services.extension_scope();
+        install(&services, &assembly).unwrap();
+        let mut play_error = acacia_editor::state::ConsoleEntry::error("boom", "gameplay")
+            .with_timestamp(stamped)
+            .with_frame(14)
+            .with_stack_trace(Some("at Update() in Game.cs:19".into()));
+        play_error.instance = Some("client".into());
+        {
+            let mut session = services.session().borrow_mut();
+            session.set_console_frame(5);
+            session.push_console_entry(
+                acacia_editor::state::ConsoleEntry::warn("watch out", "diagnostics").with_timestamp(stamped),
+            );
+            session.push_console_entry(play_error);
+        }
+        services.deliver_editor_events();
+    }
+
+    let lines: Vec<String> = std::fs::read_to_string(&marker)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            "1|2026-10-20T00:00:00.0000000+00:00|5|Warning|diagnostics|editor|watch out|<none>",
+            "2|2026-10-20T00:00:00.0000000+00:00|14|Error|gameplay|client|boom|at Update() in Game.cs:19",
+        ]
+    );
+    services.shutdown_with_host();
+}

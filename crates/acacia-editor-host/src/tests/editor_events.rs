@@ -51,8 +51,10 @@ fn selection_change_raises_selection_changed_once() {
     events.deliver(&session);
     events.deliver(&session);
 
+    let heard = code.take();
+    assert_eq!(heard.len(), 3, "{heard:?}");
     assert_eq!(
-        code.take(),
+        heard[..2],
         [
             EditorEvent::SelectionChanged {
                 previous: Vec::new(),
@@ -62,6 +64,9 @@ fn selection_change_raises_selection_changed_once() {
             EditorEvent::UndoChanged.to_json(),
         ]
     );
+    let console_event: serde_json::Value = serde_json::from_str(&heard[2]).unwrap();
+    assert_eq!(console_event["kind"], "consoleEntryReceived");
+    assert_eq!(console_event["entry"]["category"], "command");
 }
 
 #[test]
@@ -91,7 +96,13 @@ fn changes_are_told_in_order_and_only_to_connected_code() {
         .collect();
     assert_eq!(
         kinds,
-        ["worldChanged", "hierarchyChanged", "selectionChanged", "undoChanged"]
+        [
+            "worldChanged",
+            "hierarchyChanged",
+            "selectionChanged",
+            "undoChanged",
+            "consoleEntryReceived",
+        ]
     );
     assert!(heard[0].contains("assets/worlds/second.acacia"), "{heard:?}");
 
@@ -155,9 +166,22 @@ fn failures_reach_the_console() {
             "Editor events could not reach the editor code: the session is gone",
             "Editor events could not reach the editor code: the session is gone",
             "Editor events could not reach the editor code: the session is gone",
+            "Editor events could not reach the editor code: the session is gone",
+            "Editor events could not reach the editor code: the session is gone",
             "Editor menu validators could not be read: a validator threw",
         ]
     );
+    // Delivery errors recorded by `deliver` itself must not re-trigger on the next delivery.
+    events.deliver(&session);
+    let after: Vec<_> = session
+        .borrow()
+        .snapshot()
+        .console_entries
+        .iter()
+        .filter(|entry| entry.source == "editor extensions")
+        .map(|entry| entry.message.clone())
+        .collect();
+    assert_eq!(after.len(), messages.len());
 }
 
 #[test]
@@ -288,14 +312,15 @@ fn build_events_follow_the_observed_changes() {
             "hierarchyChanged",
             "selectionChanged",
             "undoChanged",
+            "consoleEntryReceived",
             "buildStarted",
             "buildFinished"
         ]
     );
     let build = web_build().to_json();
-    assert_eq!(heard[4], serde_json::json!({ "kind": "buildStarted", "build": build }));
+    assert_eq!(heard[5], serde_json::json!({ "kind": "buildStarted", "build": build }));
     assert_eq!(
-        heard[5],
+        heard[6],
         serde_json::json!({
             "kind": "buildFinished",
             "build": build,
@@ -378,5 +403,139 @@ fn asset_postprocessor_failures_reach_the_console_and_the_change_is_still_told()
     assert_eq!(
         asset_console(&session).last().unwrap(),
         "Asset postprocessors could not run: the session is gone"
+    );
+}
+
+#[test]
+fn console_entries_raise_console_entry_received_with_recorded_metadata() {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    let session = editor();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+
+    let stamped = UNIX_EPOCH + Duration::new(1_792_454_400, 123_456_700); // 2026-10-20T00:00:00.1234567Z
+    let mut play_error = ConsoleEntry::error("boom", "gameplay")
+        .with_timestamp(stamped)
+        .with_frame(42)
+        .with_stack_trace(Some("at Update() in Game.cs:19".into()));
+    play_error.instance = Some("client".into());
+
+    {
+        let mut session = session.borrow_mut();
+        session.set_console_frame(7);
+        session.push_console_entry(ConsoleEntry::info("ready", "editor"));
+        session.push_console_entry(ConsoleEntry::warn("watch out", "diagnostics"));
+        session.push_console_entry(play_error);
+    }
+    events.deliver(&session);
+    events.deliver(&session);
+
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(heard.len(), 3, "{heard:?}");
+
+    assert_eq!(heard[0]["kind"], "consoleEntryReceived");
+    assert_eq!(heard[0]["entry"]["id"], 1);
+    assert_eq!(heard[0]["entry"]["frame"], 7);
+    assert_eq!(heard[0]["entry"]["level"], "Log");
+    assert_eq!(heard[0]["entry"]["category"], "editor");
+    assert_eq!(heard[0]["entry"]["source"], "editor");
+    assert_eq!(heard[0]["entry"]["message"], "ready");
+    assert_eq!(heard[0]["entry"]["stackTrace"], serde_json::Value::Null);
+
+    assert_eq!(heard[1]["entry"]["id"], 2);
+    assert_eq!(heard[1]["entry"]["frame"], 7);
+    assert_eq!(heard[1]["entry"]["level"], "Warning");
+    assert_eq!(heard[1]["entry"]["category"], "diagnostics");
+    assert_eq!(heard[1]["entry"]["source"], "editor");
+
+    assert_eq!(heard[2]["entry"]["id"], 3);
+    assert_eq!(heard[2]["entry"]["timestamp"], "2026-10-20T00:00:00.1234567Z");
+    assert_eq!(heard[2]["entry"]["frame"], 42);
+    assert_eq!(heard[2]["entry"]["level"], "Error");
+    assert_eq!(heard[2]["entry"]["category"], "gameplay");
+    assert_eq!(heard[2]["entry"]["source"], "client");
+    assert_eq!(heard[2]["entry"]["message"], "boom");
+    assert_eq!(heard[2]["entry"]["stackTrace"], "at Update() in Game.cs:19");
+}
+
+#[test]
+fn console_entry_events_survive_clear_and_trim_without_renumbering() {
+    let session = editor();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+
+    session
+        .borrow_mut()
+        .push_console_entry(ConsoleEntry::info("before clear", "test"));
+    events.deliver(&session);
+    let first: serde_json::Value = serde_json::from_str(&code.take()[0]).unwrap();
+    assert_eq!(first["entry"]["id"], 1);
+
+    session.borrow_mut().clear_console();
+    events.deliver(&session);
+    assert!(code.take().is_empty(), "clearing the console emits no entry");
+
+    session
+        .borrow_mut()
+        .push_console_entry(ConsoleEntry::warn("after clear", "test"));
+    events.deliver(&session);
+    let after_clear: serde_json::Value = serde_json::from_str(&code.take()[0]).unwrap();
+    assert_eq!(after_clear["entry"]["id"], 2);
+    assert_eq!(after_clear["entry"]["message"], "after clear");
+
+    for index in 0..2_005 {
+        session
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::info(format!("burst {index}"), "test"));
+    }
+    events.deliver(&session);
+    let burst: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(burst.last().unwrap()["entry"]["id"], 2_007);
+    assert_eq!(burst.last().unwrap()["entry"]["message"], "burst 2004");
+}
+
+#[test]
+fn log_entry_to_console_preserves_frame_and_stack_trace() {
+    let entry = acacia_console::LogEntry {
+        id: 1,
+        timestamp_ms: 0.0,
+        frame_number: 31,
+        level: acacia_console::LogLevel::Error,
+        category: "acacia::render".into(),
+        message: "device lost".into(),
+        source: acacia_console::LogSource::Engine,
+        stack_trace: Some("stack frame 0".into()),
+        context_entity: None,
+    };
+    let converted = crate::logs::log_entry_to_console(&entry);
+    assert_eq!(converted.frame, 31);
+    assert_eq!(converted.stack_trace.as_deref(), Some("stack frame 0"));
+    assert_eq!(converted.source, "acacia::render");
+    assert_eq!(converted.message, "device lost");
+}
+
+#[test]
+fn utc_rfc3339_formats_epoch_leap_day_and_subsecond_ticks() {
+    use std::time::{Duration, UNIX_EPOCH};
+
+    assert_eq!(format_utc_rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
+    assert_eq!(
+        format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_709_210_096, 500_000_000)),
+        "2024-02-29T12:34:56.5000000Z"
+    );
+    assert_eq!(
+        format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_792_454_400, 0)),
+        "2026-10-20T00:00:00Z"
     );
 }

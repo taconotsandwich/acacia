@@ -86,6 +86,7 @@ impl RenderCoordinator {
             state.last_tick = now;
             dt
         };
+        session.advance_console_frame();
         let viewport_visible = dock.is_viewport_visible();
         let game_view_visible = dock.is_game_view_visible();
         let profiler_visible = dock.is_profiler_visible();

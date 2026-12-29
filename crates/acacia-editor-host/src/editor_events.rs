@@ -22,6 +22,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeSet;
 use std::rc::Rc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_editor::EditorTransactionId;
 use acacia_editor::session::EditorSession;
@@ -78,6 +79,8 @@ pub enum EditorEvent {
     BuildFinished(Box<PlayerBuildReport>),
     /// An import changed assets, and the asset postprocessors ran.
     AssetsChanged(ImportedAssetChanges),
+    /// A console entry was pushed to the session.
+    ConsoleEntryReceived { id: u64, entry: Box<ConsoleEntry> },
 }
 
 impl EditorEvent {
@@ -93,6 +96,7 @@ impl EditorEvent {
             Self::BuildStarted(_) => EditorEventKind::BuildStarted,
             Self::BuildFinished(_) => EditorEventKind::BuildFinished,
             Self::AssetsChanged(_) => EditorEventKind::AssetsChanged,
+            Self::ConsoleEntryReceived { .. } => EditorEventKind::ConsoleEntryReceived,
         }
     }
 
@@ -124,8 +128,54 @@ impl EditorEvent {
                 "kind": kind,
                 "changes": asset_changes_json(changes),
             }),
+            Self::ConsoleEntryReceived { id, entry } => serde_json::json!({
+                "kind": kind,
+                "entry": console_entry_event_json(*id, entry),
+            }),
         }
         .to_string()
+    }
+}
+
+fn console_entry_event_json(id: u64, entry: &ConsoleEntry) -> serde_json::Value {
+    serde_json::json!({
+        "id": id,
+        "timestamp": format_utc_rfc3339(entry.timestamp),
+        "frame": entry.frame,
+        "level": entry.level.event_label(),
+        "category": entry.source,
+        "message": entry.message,
+        "source": entry.instance.as_deref().unwrap_or("editor"),
+        "stackTrace": entry.stack_trace,
+    })
+}
+
+/// Format a UTC wall-clock instant as RFC 3339 (ISO 8601 extended) with up to
+/// 100-nanosecond tick precision matching .NET `DateTimeOffset`.
+fn format_utc_rfc3339(time: SystemTime) -> String {
+    let duration = time.duration_since(UNIX_EPOCH).unwrap_or_default();
+    let unix_seconds = duration.as_secs();
+    let subsec_ticks = duration.subsec_nanos() / 100;
+    let (days, seconds) = (unix_seconds / 86_400, unix_seconds % 86_400);
+    // Howard Hinnant's civil_from_days for days since 1970-01-01.
+    let shifted = days + 719_468;
+    let era = shifted / 146_097;
+    let day_of_era = shifted % 146_097;
+    let year_of_era = (day_of_era - day_of_era / 1_460 + day_of_era / 36_524 - day_of_era / 146_096) / 365;
+    let day_of_year = day_of_era - (365 * year_of_era + year_of_era / 4 - year_of_era / 100);
+    let month_index = (5 * day_of_year + 2) / 153;
+    let day = day_of_year - (153 * month_index + 2) / 5 + 1;
+    let month = if month_index < 10 {
+        month_index + 3
+    } else {
+        month_index - 9
+    };
+    let year = year_of_era + era * 400 + u64::from(month <= 2);
+    let (hour, minute, second) = (seconds / 3_600, seconds / 60 % 60, seconds % 60);
+    if subsec_ticks == 0 {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+    } else {
+        format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}.{subsec_ticks:07}Z")
     }
 }
 
@@ -221,6 +271,7 @@ struct Observed {
     hierarchy: Vec<HierarchyNode>,
     selection: Vec<String>,
     history: (Option<EditorTransactionId>, Option<EditorTransactionId>),
+    console_next_sequence: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -251,10 +302,11 @@ impl Observed {
             }),
             selection: session.selected_node_ids().to_vec(),
             history: session.undo_history_head(),
+            console_next_sequence: session.console_next_sequence(),
         }
     }
 
-    fn changes(&self, next: &Self) -> Vec<EditorEvent> {
+    fn changes(&self, next: &Self, session: &EditorSession) -> Vec<EditorEvent> {
         let mut events = Vec::new();
         if self.play_mode != next.play_mode {
             events.push(EditorEvent::PlayModeChanged(next.play_mode));
@@ -273,6 +325,19 @@ impl Observed {
         }
         if self.history != next.history {
             events.push(EditorEvent::UndoChanged);
+        }
+        if next.console_next_sequence != self.console_next_sequence {
+            let from_sequence = if next.console_next_sequence < self.console_next_sequence {
+                1
+            } else {
+                self.console_next_sequence
+            };
+            for (id, entry) in session.console_entries_from(from_sequence) {
+                events.push(EditorEvent::ConsoleEntryReceived {
+                    id,
+                    entry: Box::new(entry),
+                });
+            }
         }
         events
     }
@@ -423,18 +488,19 @@ impl EditorEvents {
     }
 
     /// Tell the code what changed since it last heard, in a fixed order:
-    /// play mode, world, hierarchy, selection, undo, then build and asset events
-    /// raised since. Handlers call back into the editor, so no session borrow may
-    /// be held. A change a handler makes is told on the next delivery.
-    /// Returns whether handlers or validators ran.
+    /// play mode, world, hierarchy, selection, undo, console entries, then
+    /// build and asset events raised since. Handlers call back into the editor,
+    /// so no session borrow may be held. A change a handler makes is told on
+    /// the next delivery. Returns whether handlers or validators ran.
     pub fn deliver(&self, session: &RefCell<EditorSession>) -> bool {
         let (code, events) = {
             let mut connected = self.connected.borrow_mut();
             let Some((code, observed)) = connected.as_mut() else {
                 return false;
             };
-            let next = Observed::of(&session.borrow());
-            let mut events = observed.changes(&next);
+            let session_ref = session.borrow();
+            let next = Observed::of(&session_ref);
+            let mut events = observed.changes(&next, &session_ref);
             events.append(&mut self.pending.borrow_mut());
             *observed = next;
             (Rc::clone(code), events)
@@ -442,10 +508,10 @@ impl EditorEvents {
         let menu_stale = self.menu_stale.replace(false) || !events.is_empty();
         for event in events {
             if let Err(error) = code.raise(&event) {
-                session.borrow_mut().push_console_entry(ConsoleEntry::error(
+                self.report_delivery_failure(
+                    session,
                     format!("Editor events could not reach the editor code: {error}"),
-                    "editor extensions",
-                ));
+                );
             }
         }
         if menu_stale {
@@ -459,10 +525,19 @@ impl EditorEvents {
     fn read_menu_state(&self, code: &dyn EditorCode, session: &RefCell<EditorSession>) {
         match code.disabled_commands() {
             Ok(disabled) => *self.disabled.borrow_mut() = disabled.into_iter().collect(),
-            Err(error) => session.borrow_mut().push_console_entry(ConsoleEntry::error(
-                format!("Editor menu validators could not be read: {error}"),
-                "editor extensions",
-            )),
+            Err(error) => {
+                self.report_delivery_failure(session, format!("Editor menu validators could not be read: {error}"))
+            }
+        }
+    }
+
+    // Advance the observed console sequence past the host's own delivery
+    // failure entry so a broken extension session cannot loop on its own error.
+    fn report_delivery_failure(&self, session: &RefCell<EditorSession>, message: String) {
+        let mut session = session.borrow_mut();
+        session.push_console_entry(ConsoleEntry::error(message, "editor extensions"));
+        if let Some((_, observed)) = self.connected.borrow_mut().as_mut() {
+            observed.console_next_sequence = session.console_next_sequence();
         }
     }
 
