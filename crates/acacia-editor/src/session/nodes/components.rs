@@ -7,28 +7,30 @@ use crate::{
 
 impl EditorSession {
     pub fn attach_component_to_node(&mut self, node_id: &str, component: &str) -> EditorCommandResult {
-        match self.workspace.state.attach_component_to_node(node_id, component) {
-            Ok(()) => EditorCommandResult::succeeded(
-                format!("Attached {component}."),
-                "inspector",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Err(err) => {
-                let message = format!("Component attach blocked: {err}");
-                self.workspace.state.report_error(&message, "inspector");
-                EditorCommandResult::failed(
-                    message,
+        self.commit_through_component_editors(None, |session| {
+            match session.workspace.state.attach_component_to_node(node_id, component) {
+                Ok(()) => EditorCommandResult::succeeded(
+                    format!("Attached {component}."),
                     "inspector",
-                    EditorCommandErrorKind::State,
-                    vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
-                )
+                    vec![
+                        EditorRefreshHint::World,
+                        EditorRefreshHint::Inspector,
+                        EditorRefreshHint::Console,
+                        EditorRefreshHint::History,
+                    ],
+                ),
+                Err(err) => {
+                    let message = format!("Component attach blocked: {err}");
+                    session.workspace.state.report_error(&message, "inspector");
+                    EditorCommandResult::failed(
+                        message,
+                        "inspector",
+                        EditorCommandErrorKind::State,
+                        vec![EditorRefreshHint::Console, EditorRefreshHint::Inspector],
+                    )
+                }
             }
-        }
+        })
     }
 
     pub fn remove_component_from_node(&mut self, node_id: &str, component: &str) -> EditorCommandResult {
@@ -107,14 +109,16 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_selected_node_component_field(component, field, value)
-        {
-            Ok(()) => self.component_field_success(component, field),
-            Err(err) => self.component_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_selected_node_component_field(component, field, value)
+            {
+                Ok(()) => session.component_field_success(component, field),
+                Err(err) => session.component_field_failure(err),
+            }
+        })
     }
 
     pub fn set_node_component_field(
@@ -124,14 +128,16 @@ impl EditorSession {
         field: &str,
         value: &str,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_component_field(node_id, component, field, value)
-        {
-            Ok(()) => self.component_field_success(component, field),
-            Err(err) => self.component_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_component_field(node_id, component, field, value)
+            {
+                Ok(()) => session.component_field_success(component, field),
+                Err(err) => session.component_field_failure(err),
+            }
+        })
     }
 
     /// Writes a value built against the field's resolved type (an array or a
@@ -144,14 +150,16 @@ impl EditorSession {
         field: &str,
         build: impl FnOnce(&FieldType) -> Result<acacia_binary::Value, EditorStateError>,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_component_field_with(node_id, component, field, build)
-        {
-            Ok(()) => self.component_field_success(component, field),
-            Err(err) => self.component_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_component_field_with(node_id, component, field, build)
+            {
+                Ok(()) => session.component_field_success(component, field),
+                Err(err) => session.component_field_failure(err),
+            }
+        })
     }
 
     pub fn set_node_component_reference_type(
@@ -161,14 +169,16 @@ impl EditorSession {
         field: &str,
         type_id: Option<u64>,
     ) -> EditorCommandResult {
-        match self
-            .workspace
-            .state
-            .set_node_component_reference_type(node_id, component, field, type_id)
-        {
-            Ok(()) => self.component_field_success(component, field),
-            Err(err) => self.component_field_failure(err),
-        }
+        self.commit_through_component_editors(Some(field), |session| {
+            match session
+                .workspace
+                .state
+                .set_node_component_reference_type(node_id, component, field, type_id)
+            {
+                Ok(()) => session.component_field_success(component, field),
+                Err(err) => session.component_field_failure(err),
+            }
+        })
     }
 
     fn component_field_success(&self, component: &str, field: &str) -> EditorCommandResult {
@@ -196,15 +206,17 @@ impl EditorSession {
         path: &str,
         op: ComponentArrayOp,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .mutate_selected_node_component_array(component, path, op);
-        self.node_owner_result(
-            result,
-            format!("Edited {component}.{path} array."),
-            "Array edit blocked",
-        )
+        self.commit_through_component_editors(Some(path), |session| {
+            let result = session
+                .workspace
+                .state
+                .mutate_selected_node_component_array(component, path, op);
+            session.node_owner_result(
+                result,
+                format!("Edited {component}.{path} array."),
+                "Array edit blocked",
+            )
+        })
     }
 
     /// Insert / remove / reorder an element of an array field on the named node's
@@ -217,14 +229,16 @@ impl EditorSession {
         path: &str,
         op: ComponentArrayOp,
     ) -> EditorCommandResult {
-        let result = self
-            .workspace
-            .state
-            .mutate_node_component_array(node_id, component, path, op);
-        self.node_owner_result(
-            result,
-            format!("Edited {component}.{path} array."),
-            "Array edit blocked",
-        )
+        self.commit_through_component_editors(Some(path), |session| {
+            let result = session
+                .workspace
+                .state
+                .mutate_node_component_array(node_id, component, path, op);
+            session.node_owner_result(
+                result,
+                format!("Edited {component}.{path} array."),
+                "Array edit blocked",
+            )
+        })
     }
 }

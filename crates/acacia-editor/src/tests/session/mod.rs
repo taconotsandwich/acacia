@@ -31,6 +31,8 @@ mod asset_history;
 mod data_collections;
 #[path = "editing.rs"]
 mod editing;
+#[path = "engine_component_editors.rs"]
+mod engine_component_editors;
 #[path = "extensions.rs"]
 mod extensions;
 #[path = "import_diagnostics.rs"]

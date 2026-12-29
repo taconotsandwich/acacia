@@ -352,7 +352,7 @@ impl EditorState {
         }
     }
 
-    pub(super) fn find_component_descriptor(&self, name: &str) -> Option<&ComponentDescriptor> {
+    pub(crate) fn find_component_descriptor(&self, name: &str) -> Option<&ComponentDescriptor> {
         self.component_manifest
             .as_ref()?
             .components

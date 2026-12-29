@@ -150,7 +150,7 @@ pub use asset_model::{AssetEntry, AssetLifecycleState};
 use command_state::{CommandHistory, EditorCommand, SelectionState, WorldDocumentMetadata};
 #[cfg(test)]
 use component_tables::node_components_active;
-pub use component_tables::normalize_active_components;
+pub use component_tables::{ComponentValuesLookup, normalize_active_components};
 pub use console::{
     ConsoleEntry, ConsoleLevel, EditorDiagnostic, EditorDiagnosticCode, EditorDiagnosticScope,
     EditorDiagnosticSeverity, console_entries_with_diagnostics,
@@ -180,7 +180,7 @@ pub use field_path::ComponentArrayOp;
 use field_path::{array_at_path, set_field_path_value};
 pub(crate) use field_path::{default_value_for_type, resolve_leaf_type};
 pub(crate) use field_values::{f32_range_error, parse_component_field_value};
-pub(crate) use held_world_command::{HeldScriptChange, HeldWorldCommand};
+pub(crate) use held_world_command::{HeldComponentChange, HeldComponentTarget, HeldWorldCommand};
 pub(crate) use inspector::collapsed_foldouts;
 pub use inspector::{DropPosition, InspectorField, InspectorSection, SectionKind, is_transform_group};
 #[cfg(test)]

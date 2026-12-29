@@ -3,7 +3,9 @@ use acacia_api_desc::ComponentDescriptor;
 use super::{DISABLED_COMPONENT_KEY, EditorDiagnostic, Node, ScriptBehaviorEntry};
 
 pub(crate) fn component_descriptor_matches_name(descriptor: &ComponentDescriptor, name: &str) -> bool {
-    descriptor.name == name || descriptor.key.as_str() == name || descriptor.id.to_string() == name
+    descriptor.name == name
+        || descriptor.key.as_str() == name
+        || uuid::Uuid::try_parse(name).is_ok_and(|uuid| descriptor.id.value() == uuid)
 }
 
 pub fn editor_diagnostics_for_nodes(

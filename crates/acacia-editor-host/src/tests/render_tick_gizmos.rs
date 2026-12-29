@@ -415,3 +415,109 @@ fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() 
     );
     assert_eq!(second.shapes.len(), 1, "valid line should keep passing");
 }
+
+#[test]
+fn draw_gizmo_batches_engine_components_and_rust_scripts_by_descriptor_key() {
+    use acacia_api_desc::{
+        ComponentCategory, ComponentClassification, ComponentDimension, DescriptorKey, DescriptorValue,
+        FieldDescriptor, FieldType,
+    };
+    use acacia_editor::state::ScriptBehaviorEntry;
+
+    const CAMERA_KEY: &str = "acacia.render3d.Camera3D";
+    const RUST_TURRET_KEY: &str = "script://Rust/game::RustTurret";
+
+    let mut camera = acacia_api_desc::component_descriptor!(
+        DescriptorKey::new(CAMERA_KEY).unwrap(),
+        "Camera3D",
+        "Camera 3D",
+        ComponentCategory::Custom("rendering".to_string()),
+        ComponentClassification::authoring(),
+        ComponentDimension::Any,
+    );
+    let mut near = FieldDescriptor::new("near", FieldType::F32);
+    near.default_value = Some(DescriptorValue(serde_json::json!(0.25)));
+    let mut far = FieldDescriptor::new("far", FieldType::F32);
+    far.default_value = Some(DescriptorValue(serde_json::json!(250.0)));
+    camera.fields = vec![near, far];
+
+    let mut rust_turret = ScriptBehaviorEntry::managed(
+        "game::RustTurret",
+        "RustTurret",
+        2,
+        0,
+        acacia_editor::state::NodeDimension::General,
+    )
+    .unwrap();
+    rust_turret.descriptor.key = DescriptorKey::new(RUST_TURRET_KEY).unwrap();
+    let mut range = FieldDescriptor::new("range", FieldType::F32);
+    range.default_value = Some(DescriptorValue(serde_json::json!(7.5)));
+    let mut burst = FieldDescriptor::new("burst", FieldType::I32);
+    burst.default_value = Some(DescriptorValue(serde_json::json!(3)));
+    rust_turret.descriptor.fields = vec![range, burst];
+
+    let mut state = EditorState::default();
+    let mut manifest = acacia_api_manifest::DescriptorManifest::default();
+    manifest.components.push(camera);
+    state.set_component_manifest(manifest);
+    state.set_script_behavior_manifest(vec![rust_turret], None);
+
+    let mut camera_node = Node::new(SELECTED, "Camera");
+    camera_node.position = [1.0, 2.0, 3.0];
+    camera_node.components.insert(
+        "Camera3D".to_owned(),
+        acacia_binary::Value::Table(
+            [("far".to_owned(), acacia_binary::Value::Float(120.0))]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    let mut rust_node = Node::new(OTHER, "Rust Turret");
+    rust_node.position = [4.0, 5.0, 6.0];
+    rust_node.scripts.insert(
+        "game::RustTurret".to_owned(),
+        acacia_binary::Value::Table(
+            [("range".to_owned(), acacia_binary::Value::Float(9.0))]
+                .into_iter()
+                .collect(),
+        ),
+    );
+    state.set_nodes(vec![camera_node, rust_node]);
+    state.select_node(SELECTED);
+    let snapshot = state.snapshot();
+
+    let batches = Rc::new(RefCell::new(Vec::new()));
+    let mut gizmos = ExtensionGizmos::new(
+        &[
+            drawer(CAMERA_KEY, "Game.Tools", "DrawCamera", true, true),
+            drawer(RUST_TURRET_KEY, "Game.Tools", "DrawRustTurret", true, true),
+        ],
+        &[ExtensionProvider::CoreClr, ExtensionProvider::CoreClr],
+        Box::new(Recording {
+            batches: Rc::clone(&batches),
+            errors: Vec::new(),
+        }),
+    )
+    .expect("extension gizmos");
+
+    let frame = gizmos.draw(&snapshot);
+    assert!(frame.errors.is_empty(), "{:?}", frame.errors);
+    let batches = batches.borrow();
+    assert_eq!(batches.len(), 2, "expected engine component and Rust script batches");
+    assert_eq!(batches[0].component, CAMERA_KEY);
+    assert_eq!(batches[0].targets.len(), 1);
+    assert_eq!(batches[0].targets[0].node, SELECTED);
+    assert!(batches[0].targets[0].selected);
+    assert_eq!(
+        batches[0].targets[0].fields,
+        serde_json::json!({ "near": 0.25, "far": 120.0 })
+    );
+    assert_eq!(batches[1].component, RUST_TURRET_KEY);
+    assert_eq!(batches[1].targets.len(), 1);
+    assert_eq!(batches[1].targets[0].node, OTHER);
+    assert!(!batches[1].targets[0].selected);
+    assert_eq!(
+        batches[1].targets[0].fields,
+        serde_json::json!({ "range": 9.0, "burst": 3 })
+    );
+}

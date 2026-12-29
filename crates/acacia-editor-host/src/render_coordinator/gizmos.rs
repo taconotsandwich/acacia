@@ -1,9 +1,9 @@
 //! Edit-mode gizmo drawers: the `[DrawGizmo]` and `#[draw_gizmo]` methods
-//! editor code declares for a script type. Each rendered scene view frame runs
-//! one batch per script type: every drawer of that type, in declaration order,
-//! over the nodes that carry the script in the states the drawer names. A
-//! target is a read-only view of the node's authored values; edit mode has no
-//! live script instance.
+//! editor code declares for a component or script type. Each rendered scene
+//! view frame runs one batch per component type: every drawer of that type, in
+//! declaration order, over the nodes that carry the component or script in the
+//! states the drawer names. A target is a read-only view of the node's
+//! authored values; edit mode has no live script instance.
 
 use std::collections::HashSet;
 
@@ -117,12 +117,13 @@ impl ExtensionGizmos {
 /// The batch for `component`'s drawers over the active nodes that carry it,
 /// in hierarchy order; `None` when no drawer has a node to draw for.
 fn batch(published: &EditorPanelSnapshot, component: &str, drawers: &[GizmoDrawerDeclaration]) -> Option<GizmoBatch> {
+    let lookup = published.component_values_lookup(component);
     let targets: Vec<GizmoBatchTarget> = published
         .nodes
         .iter()
         .filter(|node| active_in_hierarchy(published, node))
         .filter_map(|node| {
-            let fields = node.scripts.get(component)?;
+            let fields = lookup.values_for(node)?;
             let (scale, rotation, position) = world_matrix(published, node).to_scale_rotation_translation();
             Some(GizmoBatchTarget {
                 node: node.id.clone(),
@@ -130,7 +131,7 @@ fn batch(published: &EditorPanelSnapshot, component: &str, drawers: &[GizmoDrawe
                 position: position.to_array(),
                 rotation: rotation.to_array(),
                 scale: scale.to_array(),
-                fields: json_of(fields),
+                fields: json_of(&acacia_binary::Value::Table(fields)),
             })
         })
         .collect();

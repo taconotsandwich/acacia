@@ -3,11 +3,19 @@
 //! to it, and only then run it as one undo step.
 
 use std::collections::HashMap;
+use std::path::Path;
 
+use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
+
+use super::DISABLED_COMPONENT_KEY;
+use super::classification_fields::validate_tags;
 use super::command_state::EditorCommand;
-use super::component_tables::seed_script_table;
-use super::field_path::set_field_path_value;
+use super::component_tables::{component_default_table, overlay_component_table, seed_script_table};
+use super::field_hints::clamp_and_normalize_field_value;
+use super::field_path::{resolve_leaf_type, set_field_path_value};
+use super::field_values::{invalid_component_input, parse_component_field_value, parse_component_json_value};
 use super::node_instances::{ExpansionMeta, build_expansion};
+use super::script_field_defaults::materialize_field_path;
 use super::{EditorState, EditorStateError, Node};
 
 /// Whether the next world command runs or is held back.
@@ -25,21 +33,37 @@ pub(super) enum WorldHold {
 pub(crate) struct HeldWorldCommand {
     command: EditorCommand,
     /// The world the command finds and the one it leaves, node instances
-    /// expanded, so a script on an instance's member shows as it does in
-    /// the world.
+    /// expanded, so a component or script on an instance's member shows as it
+    /// does in the world.
     before: Vec<Node>,
     after: Vec<Node>,
     /// Where each node of `after` that an instance holds comes from.
     expansion: HashMap<String, ExpansionMeta>,
 }
 
-/// A script on one node whose table a held command changes.
+/// Which table on a node a held change or frame-bounds lookup targets.
+#[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(crate) enum HeldComponentTarget {
+    /// An engine component, named by its key in `node.components`.
+    Component(String),
+    /// A script, named by its full name in `node.scripts`.
+    Script(String),
+}
+
+impl HeldComponentTarget {
+    pub(crate) fn name(&self) -> &str {
+        match self {
+            Self::Component(name) | Self::Script(name) => name,
+        }
+    }
+}
+
+/// A component or script on one node whose table a held command changes.
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(crate) struct HeldScriptChange {
+pub(crate) struct HeldComponentChange {
     pub(crate) node_id: String,
-    /// The script's full name, its key in the node's scripts.
-    pub(crate) script: String,
-    /// The command attaches the script rather than edits it.
+    pub(crate) target: HeldComponentTarget,
+    /// The command attaches the component or script rather than edits it.
     pub(crate) added: bool,
 }
 
@@ -59,18 +83,31 @@ impl HeldWorldCommand {
         }
     }
 
-    /// The scripts this command attaches or whose tables it changes, in node
-    /// order.
-    pub(crate) fn script_changes(&self) -> Vec<HeldScriptChange> {
+    /// The engine components and scripts this command attaches or whose tables
+    /// it changes, in node and table order.
+    pub(crate) fn component_changes(&self) -> Vec<HeldComponentChange> {
         let mut changes = Vec::new();
         for node in &self.after {
             let previous = self.before.iter().find(|candidate| candidate.id == node.id);
+            for (component, table) in &node.components {
+                if component == DISABLED_COMPONENT_KEY {
+                    continue;
+                }
+                let old = previous.and_then(|previous| previous.components.get(component));
+                if old != Some(table) {
+                    changes.push(HeldComponentChange {
+                        node_id: node.id.clone(),
+                        target: HeldComponentTarget::Component(component.clone()),
+                        added: old.is_none(),
+                    });
+                }
+            }
             for (script, table) in &node.scripts {
                 let old = previous.and_then(|previous| previous.scripts.get(script));
                 if old != Some(table) {
-                    changes.push(HeldScriptChange {
+                    changes.push(HeldComponentChange {
                         node_id: node.id.clone(),
-                        script: script.clone(),
+                        target: HeldComponentTarget::Script(script.clone()),
                         added: old.is_none(),
                     });
                 }
@@ -148,6 +185,34 @@ impl EditorState {
         }
     }
 
+    /// The fields of engine `component` on `node_id` as the held command leaves
+    /// them: its descriptor defaults overlaid with its stored table.
+    pub(crate) fn held_component_values(
+        &self,
+        held: &HeldWorldCommand,
+        node_id: &str,
+        component: &str,
+    ) -> Option<acacia_binary::Table> {
+        self.component_values_in(&held.after, node_id, component)
+    }
+
+    /// The fields of engine `component` on `node_id` as the world shows them,
+    /// the same way.
+    pub(crate) fn component_values(&self, node_id: &str, component: &str) -> Option<acacia_binary::Table> {
+        self.component_values_in(&self.expanded_nodes, node_id, component)
+    }
+
+    fn component_values_in(&self, nodes: &[Node], node_id: &str, component: &str) -> Option<acacia_binary::Table> {
+        let stored = nodes
+            .iter()
+            .find(|node| node.id == node_id)?
+            .components
+            .get(component)?
+            .as_table()?;
+        let defaults = self.find_component_descriptor(component).map(component_default_table);
+        Some(overlay_component_table(defaults.as_ref(), stored))
+    }
+
     /// The fields of `script` on `node_id` as the held command leaves them:
     /// the script's descriptor defaults overlaid with its stored table.
     pub(crate) fn held_script_values(
@@ -172,12 +237,87 @@ impl EditorState {
             .scripts
             .get(script)?
             .as_table()?;
-        let mut values = self
-            .find_script_behavior(script)
-            .map(seed_script_table)
-            .unwrap_or_default();
-        values.extend(stored.iter().map(|(key, value)| (key.clone(), value.clone())));
-        Some(values)
+        let defaults = self.find_script_behavior(script).map(seed_script_table);
+        Some(overlay_component_table(defaults.as_ref(), stored))
+    }
+
+    /// Set fields of engine `component` on `node_id` inside the held command.
+    /// Either all of them apply or none does. On a node instance's root or
+    /// member they are overrides of the instance.
+    pub(crate) fn edit_held_component(
+        &mut self,
+        held: &mut HeldWorldCommand,
+        node_id: &str,
+        component: &str,
+        edits: &[crate::session::ComponentFieldEdit],
+    ) -> Result<(), EditorStateError> {
+        use crate::session::ComponentFieldEditValue;
+        let descriptor = self
+            .find_component_descriptor(component)
+            .cloned()
+            .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        let node = held
+            .after
+            .iter()
+            .find(|node| node.id == node_id)
+            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
+            .clone();
+        let mut next = node.clone();
+        {
+            let table = next
+                .components
+                .get_mut(component)
+                .and_then(acacia_binary::Value::as_table_mut)
+                .ok_or_else(|| EditorStateError::ComponentNotAttached(component.to_string()))?;
+            for edit in edits {
+                let segments = parse_field_path(&edit.path)
+                    .ok_or_else(|| invalid_component_input(component, &edit.path, "", "malformed field path"))?;
+                let FieldPathSeg::Key(root_field) = segments[0].clone() else {
+                    return Err(invalid_component_input(
+                        component,
+                        &edit.path,
+                        "",
+                        "field path must start with a field name",
+                    ));
+                };
+                let root_ty = &descriptor
+                    .fields
+                    .iter()
+                    .find(|candidate| candidate.name == root_field)
+                    .ok_or_else(|| EditorStateError::UnknownComponentField {
+                        component: component.to_string(),
+                        field: root_field,
+                    })?
+                    .ty;
+                let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
+                    invalid_component_input(
+                        component,
+                        &edit.path,
+                        "",
+                        "field path does not match the component's shape",
+                    )
+                })?;
+                let parsed = match &edit.value {
+                    ComponentFieldEditValue::Text(value) => {
+                        parse_component_field_value(leaf_ty, value, component, &edit.path)?
+                    }
+                    ComponentFieldEditValue::Json(value) => {
+                        parse_component_json_value(leaf_ty, value, component, &edit.path)?
+                    }
+                };
+                let value = clamp_and_normalize_field_value(&descriptor.fields, &segments, leaf_ty, parsed);
+                if segments.len() > 1 {
+                    materialize_field_path(table, &descriptor.fields, &segments)
+                        .map_err(|message| invalid_component_input(component, &edit.path, "", message))?;
+                }
+                set_field_path_value(table, &segments, value)
+                    .map_err(|message| invalid_component_input(component, &edit.path, "", message))?;
+            }
+        }
+        if let Some(stored) = next.components.get(component) {
+            validate_tags(Path::new(&self.project_path), component, stored)?;
+        }
+        self.commit_held_node_edit(held, node_id, &node, next, component)
     }
 
     /// Set fields of `script` on `node_id` inside the held command. Either all
@@ -195,7 +335,8 @@ impl EditorState {
             .after
             .iter()
             .find(|node| node.id == node_id)
-            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?;
+            .ok_or_else(|| EditorStateError::InvalidNodeId(node_id.to_string()))?
+            .clone();
         let mut next = node.clone();
         {
             let table = next
@@ -215,21 +356,29 @@ impl EditorState {
                 if parsed.segments.len() > 1
                     && let Some(behavior) = self.find_script_behavior(script)
                 {
-                    super::script_field_defaults::materialize_field_path(
-                        table,
-                        &behavior.descriptor.fields,
-                        &parsed.segments,
-                    )
-                    .map_err(|message| super::field_values::invalid_script_field(script, &edit.path, "", message))?;
+                    materialize_field_path(table, &behavior.descriptor.fields, &parsed.segments).map_err(
+                        |message| super::field_values::invalid_script_field(script, &edit.path, "", message),
+                    )?;
                 }
                 set_field_path_value(table, &parsed.segments, parsed.value)
                     .map_err(|message| super::field_values::invalid_script_field(script, &edit.path, "", message))?;
             }
         }
+        self.commit_held_node_edit(held, node_id, &node, next, script)
+    }
+
+    fn commit_held_node_edit(
+        &mut self,
+        held: &mut HeldWorldCommand,
+        node_id: &str,
+        before: &Node,
+        mut next: Node,
+        owner: &str,
+    ) -> Result<(), EditorStateError> {
         next.refresh_inspector_fields();
         if held.expansion.contains_key(node_id) {
             let (root, overrides) =
-                Self::instance_overrides_holding(held.authored(), &held.expansion, node_id, node, &next, script)?;
+                Self::instance_overrides_holding(held.authored(), &held.expansion, node_id, before, &next, owner)?;
             let root = &mut held.authored_mut()[root];
             root.overrides = overrides;
             root.refresh_inspector_fields();

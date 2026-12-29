@@ -54,7 +54,7 @@ impl EditorSession {
         if let Some(script) = self.inspector_script_name(&component) {
             let named = Some(LiveNodeEdit::Scripts);
             if self.is_running_only_node(&entity) {
-                let result = self.edit_running_node(&entity, named, |state| {
+                let result = self.edit_running_node_with_editors(&entity, named, Some(&path), |state| {
                     state.mutate_node_script_array(&entity, &script, &path, op)
                 });
                 return command_response(result, None);
@@ -65,7 +65,7 @@ impl EditorSession {
             return command_response(result, None);
         }
         if self.is_running_only_node(&entity) {
-            let result = self.edit_running_node(&entity, None, |state| {
+            let result = self.edit_running_node_with_editors(&entity, None, Some(&path), |state| {
                 state.mutate_node_component_array(&entity, &component, &path, op)
             });
             return command_response(result, None);
@@ -291,7 +291,7 @@ impl EditorSession {
                 }
             };
             if running {
-                let result = self.edit_running_node(entity, named, |state| {
+                let result = self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                     state.set_node_component_reference_type(entity, &descriptor_name, path, selected_type)
                 });
                 return command_response(result, None);
@@ -305,7 +305,7 @@ impl EditorSession {
         // form.
         if is_structured_property_value(requested_value) {
             if running {
-                let result = self.edit_running_node(entity, named, |state| {
+                let result = self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                     state.set_node_component_field_with(entity, &descriptor_name, path, |leaf_ty| {
                         property_value_to_field_value(leaf_ty, requested_value, &descriptor_name, path)
                     })
@@ -326,7 +326,7 @@ impl EditorSession {
             }
         };
         if running {
-            let result = self.edit_running_node(entity, named, |state| {
+            let result = self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                 state.set_node_component_field(entity, &descriptor_name, path, &edit_value)
             });
             return command_response(result, None);

@@ -200,22 +200,29 @@ pub fn shown_component_editor_guis(snapshot: &EditorPanelSnapshot) -> impl Itera
         .filter(move |gui| node && gui.document.is_some() && gui.section.node_ids == shown)
 }
 
-/// The shown GUIs built for the script `section`: its component editor's,
-/// and its field drawers'.
+/// The shown GUIs built for the component or script `section`: its component
+/// editor's, and its field drawers'.
 fn section_guis<'a>(
     snapshot: &'a EditorPanelSnapshot,
     section: &'a InspectorSection,
 ) -> impl Iterator<Item = &'a ComponentEditorGui> {
-    let script = section.kind == SectionKind::Script;
-    let key = snapshot
-        .script_behaviors
-        .iter()
-        .find(|behavior| behavior.is_named(&section.component))
-        .map(|behavior| behavior.descriptor.key.as_str());
-    shown_component_editor_guis(snapshot).filter(move |gui| script && Some(gui.section.component_type.as_str()) == key)
+    let key = match section.kind {
+        SectionKind::Script => snapshot
+            .script_behaviors
+            .iter()
+            .find(|behavior| behavior.is_named(&section.component))
+            .map(|behavior| behavior.descriptor.key.as_str()),
+        SectionKind::Component => snapshot
+            .component_descriptors
+            .iter()
+            .find(|descriptor| component_descriptor_matches_name(descriptor, &section.component))
+            .map(|descriptor| descriptor.key.as_str()),
+        SectionKind::Intrinsic | SectionKind::Transform => None,
+    };
+    shown_component_editor_guis(snapshot).filter(move |gui| key.is_some_and(|key| gui.section.component_type == key))
 }
 
-/// The shown GUI a component editor built for the script `section`.
+/// The shown GUI a component editor built for the component or script `section`.
 fn section_gui<'a>(snapshot: &'a EditorPanelSnapshot, section: &'a InspectorSection) -> Option<&'a ComponentEditorGui> {
     section_guis(snapshot, section).find(|gui| gui.section.field.is_none())
 }
@@ -250,7 +257,7 @@ fn rows_with_drawers(
             gui_row.group = row.group;
             gui_row.name = row.name;
             gui_row.component = row.component;
-            gui_row.script = true;
+            gui_row.script = section.kind == SectionKind::Script;
             gui_row.hints = row.hints;
             gui_row.field_key = gui.section.id();
             gui_row.value = gui.document.clone().unwrap_or_default();
@@ -277,7 +284,7 @@ fn rows_with_gui(section: &InspectorSection, gui: &ComponentEditorGui, rows: Vec
     let mut gui_row = blank_inspector_row(COMPONENT_GUI_ROW);
     gui_row.group.clone_from(&section.title);
     gui_row.component.clone_from(&section.component);
-    gui_row.script = true;
+    gui_row.script = section.kind == SectionKind::Script;
     gui_row.field_key = gui.section.id();
     gui_row.value = gui.document.clone().unwrap_or_default();
     let mut rows = rows.into_iter();
