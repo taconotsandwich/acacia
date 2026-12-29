@@ -135,3 +135,19 @@ pub extern "C" fn acacia_skinned_mesh_renderer_get_skin_influence_count(
         .unwrap_or_else(|status| status)
     })
 }
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_skinned_mesh_renderer_clear_skinning(entity: FfiEntity) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        with_alive_entity_mut(acacia_core::Entity::from(entity), |world, e| {
+            let Some(mut renderer) = world.get_component_mut::<SkinnedMeshRenderer>(e) else {
+                set_last_error("entity has no SkinnedMeshRenderer");
+                return Err(StatusCode::ComponentNotFound);
+            };
+            renderer.clear_skinning();
+            Ok(StatusCode::Ok)
+        })
+        .unwrap_or_else(|status| status)
+    })
+}

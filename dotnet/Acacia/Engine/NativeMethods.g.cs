@@ -34262,6 +34262,30 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Clear all skin matrices and per-vertex skin influences on a SkinnedMeshRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_clear_skinning")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_skinned_mesh_renderer_clear_skinning_native(Entity entity);
+
+    internal static StatusCode acacia_skinned_mesh_renderer_clear_skinning(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_skinned_mesh_renderer_clear_skinning_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_skinned_mesh_renderer_clear_skinning_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_skinned_mesh_renderer_clear_skinning", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Set a named blend shape weight on a SkinnedMeshRenderer.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_skinned_mesh_renderer_set_blend_shape_weight")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

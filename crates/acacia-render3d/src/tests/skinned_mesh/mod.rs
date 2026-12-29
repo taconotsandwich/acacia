@@ -112,7 +112,7 @@ fn every_vertex_format_builds_canonical_surface_vertex_bytes() {
 
         assert_eq!(
             bytes.len(),
-            mesh.positions().len() * stride,
+            mesh.vertex_count() * stride,
             "{vertex_format:?} skinned bytes must match the canonical stride"
         );
         assert!(inputs::valid_deformation_inputs(&mesh, &mesh, &renderer, None));
@@ -131,7 +131,7 @@ fn position_only_meshes_supply_bind_pose_normals() {
     let mesh = triangle_mesh(MeshVertexAttributes::Position);
     let bytes = acacia_mesh::engine::interleaved_vertex_data(&mesh);
 
-    for index in 0..mesh.positions().len() {
+    for index in 0..mesh.vertex_count() {
         let normal = index * stride + 12;
         assert_eq!(read_f32(&bytes, normal), 0.0);
         assert!((read_f32(&bytes, normal + 4).abs() - 1.0).abs() < 1e-6);

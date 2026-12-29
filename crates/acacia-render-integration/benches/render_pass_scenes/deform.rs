@@ -147,8 +147,7 @@ pub(crate) fn cloth_scene(gpu: &GpuDevice, side: u32, count: usize) -> App {
     let mut app = deform_app(gpu);
     app.add_plugin(ClothPlugin);
     let mesh = sphere_mesh(side - 1, side - 1);
-    let particles = mesh
-        .positions()
+    let particles = acacia_mesh::engine::positions(&mesh)
         .iter()
         .map(|position| ClothParticle::new(Vec3::from_array(*position), 0.0))
         .collect::<Vec<_>>();
@@ -174,7 +173,7 @@ fn move_cloth(mut clock: ResMut<'_, Clock>, mut cloths: Query<'_, (&mut Cloth, &
         };
         for (index, (particle, rest)) in cloth_particles_mut(&mut cloth)
             .iter_mut()
-            .zip(mesh.positions())
+            .zip(acacia_mesh::engine::positions(&mesh))
             .enumerate()
         {
             let scale = 1.0 + 0.1 * wave(clock.0 + index as u32);

@@ -26,12 +26,14 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 thickness: 0.0,
                 ..Default::default()
             };
-            base.profile.set_scatter_distance(1e-6);
-            base.profile.set_scatter_color(Vec3::ONE);
-            base.profile.set_thickness_range(Vec2::ZERO);
-            base.profile.set_ior(1.0);
-            base.profile.set_transmission_tint(Vec3::ZERO);
+            acacia_material::engine::set_diffusion_profile_scatter_distance(&mut base.profile, 1e-6);
+            acacia_material::engine::set_diffusion_profile_scatter_color(&mut base.profile, Vec3::ONE);
+            acacia_material::engine::set_diffusion_profile_thickness_range(&mut base.profile, Vec2::ZERO);
+            acacia_material::engine::set_diffusion_profile_ior(&mut base.profile, 1.0);
+            acacia_material::engine::set_diffusion_profile_transmission_tint(&mut base.profile, Vec3::ZERO);
             let unity_off = render(gpu, &shaders, &probe, &raw, State::Back, base);
+            let mut unity_profile = base.profile;
+            acacia_material::engine::set_diffusion_profile_transmission_tint(&mut unity_profile, Vec3::ONE);
             let unity = render(
                 gpu,
                 &shaders,
@@ -39,12 +41,14 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 &raw,
                 State::Back,
                 Case {
-                    profile: base.profile.with_transmission_tint(Vec3::ONE),
+                    profile: unity_profile,
                     ..base
                 },
             );
-            base.profile.set_ior(1.4);
+            acacia_material::engine::set_diffusion_profile_ior(&mut base.profile, 1.4);
             let off = render(gpu, &shaders, &probe, &raw, State::Back, base);
+            let mut back_profile = base.profile;
+            acacia_material::engine::set_diffusion_profile_transmission_tint(&mut back_profile, Vec3::ONE);
             let back = render(
                 gpu,
                 &shaders,
@@ -52,7 +56,7 @@ pub(super) fn qualify(gpu: &GpuDevice) {
                 &raw,
                 State::Back,
                 Case {
-                    profile: base.profile.with_transmission_tint(Vec3::ONE),
+                    profile: back_profile,
                     ..base
                 },
             );

@@ -50,11 +50,11 @@ impl MeshSampleData {
     /// are present they define triangles; otherwise vertices are taken three at
     /// a time. Zero-area triangles are skipped.
     pub fn from_mesh(mesh: &Mesh) -> Option<Self> {
-        let positions = mesh.positions();
+        let positions = acacia_mesh::engine::positions(mesh);
         if positions.len() < 3 {
             return None;
         }
-        let mesh_normals = mesh.normals();
+        let mesh_normals = acacia_mesh::engine::normals(mesh);
         let has_normals = mesh_normals.len() == positions.len();
 
         // Resolve an iterator of triangle index triples from either the index
@@ -92,7 +92,7 @@ impl MeshSampleData {
             });
         };
 
-        let mesh_indices = mesh.indices();
+        let mesh_indices = acacia_mesh::engine::indices(mesh);
         if mesh_indices.len() >= 3 {
             for tri in mesh_indices.as_chunks::<3>().0 {
                 push_tri(tri[0] as usize, tri[1] as usize, tri[2] as usize, &mut triangles);

@@ -199,7 +199,7 @@ impl StaticInstanceBatches {
                     continue;
                 }
                 let eligible = batch.mesh.get().is_some_and(|mesh| {
-                    mesh.lightmap_uvs().is_some_and(|uvs| {
+                    acacia_mesh::engine::lightmap_uvs(&mesh).is_some_and(|uvs| {
                         uvs.iter()
                             .flatten()
                             .all(|value| value.is_finite() && (0.0..=1.0).contains(value))

@@ -376,8 +376,7 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
                 acacia_render3d::engine::mesh_filter_handle(&app.world.get_component::<MeshFilter>(occluder).unwrap())
                     .get()
                     .unwrap()
-                    .positions()
-                    .len();
+                    .vertex_count();
             let mut skin = acacia_render3d::SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![glam::Mat4::IDENTITY],

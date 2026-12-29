@@ -79,8 +79,7 @@ fn check_current_geometry(gpu: &GpuDevice, skinned: bool) {
             )
             .get()
             .unwrap()
-            .positions()
-            .len();
+            .vertex_count();
             let mut skin = SkinnedMeshRenderer::default();
             skin.set_skinning(
                 vec![Mat4::IDENTITY],

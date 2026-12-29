@@ -102,7 +102,7 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
     let inner = half * (1.0 - GRID_3D_FADE_OUTER_FRACTION);
     let mut add_bar = |center: [f32; 3], scale: [f32; 3], color: Color| {
         let base = positions.len() as u32;
-        for p in unit.positions() {
+        for p in acacia_mesh::engine::positions(&unit) {
             let position = [
                 p[0] * scale[0] + center[0],
                 p[1] * scale[1] + center[1],
@@ -111,10 +111,10 @@ pub fn build_grid_mesh(half: f32, lines: i32, thickness: f32) -> Mesh {
             positions.push(position);
             colors.push(faded(color, position, inner, half));
         }
-        normals.extend_from_slice(unit.normals());
-        uvs.extend_from_slice(unit.uvs());
-        tangents.extend_from_slice(unit.tangents());
-        for index in unit.indices() {
+        normals.extend_from_slice(acacia_mesh::engine::normals(&unit));
+        uvs.extend_from_slice(acacia_mesh::engine::uvs(&unit));
+        tangents.extend_from_slice(acacia_mesh::engine::tangents(&unit));
+        for index in acacia_mesh::engine::indices(&unit) {
             indices.push(base + index);
         }
     };

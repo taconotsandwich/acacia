@@ -15,8 +15,7 @@ use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_line::LineRenderer;
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, DiffusionProfile, MaterialStore, PbrMaterial,
-    UnlitMaterial,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial, UnlitMaterial,
 };
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
@@ -435,11 +434,13 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             .with_metallic(0.0)
             .with_roughness(1.0)
             .with_subsurface(acacia_material::Subsurface {
-                profile: Some(loaded(
-                    DiffusionProfile::default()
-                        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-                        .with_scatter_distance(SCATTER_DISTANCE),
-                )),
+                profile: Some(loaded(acacia_material::engine::diffusion_profile_from_data(
+                    acacia_material::engine::DiffusionProfileData {
+                        scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                        scatter_distance: SCATTER_DISTANCE,
+                        ..Default::default()
+                    },
+                ))),
                 mask: 1.0,
                 ..Default::default()
             }),

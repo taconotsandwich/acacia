@@ -6,7 +6,7 @@ use acacia_ecs::{Entity, RenderLayers, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::DirectionalLight3D;
-use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_material::{AcaciaSubsurfaceFeature, MaterialStore, PbrMaterial};
 use acacia_render::RenderPassEvent;
 use acacia_render::camera::{CurrentRenderCameraOutput, ExposureMode};
 use acacia_render::{
@@ -37,11 +37,13 @@ pub(super) fn material() -> PbrMaterial {
         .with_metallic(0.0)
         .with_roughness(1.0)
         .with_subsurface(acacia_material::Subsurface {
-            profile: Some(loaded(
-                DiffusionProfile::default()
-                    .with_scatter_distance(0.05)
-                    .with_scatter_color(Vec3::new(1.0, 0.4, 0.15)),
-            )),
+            profile: Some(loaded(acacia_material::engine::diffusion_profile_from_data(
+                acacia_material::engine::DiffusionProfileData {
+                    scatter_distance: 0.05,
+                    scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                    ..Default::default()
+                },
+            ))),
             mask: 1.0,
             thickness: 0.4,
             ..Default::default()

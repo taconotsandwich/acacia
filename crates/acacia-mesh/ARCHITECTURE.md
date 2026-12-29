@@ -26,7 +26,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `vertex` | `SurfaceVertex`, `SURFACE_VERTEX_STRIDE`, `MeshVertexAttributes`, `generate_normals`, `generate_tangents`, `orthonormalize_tangent` |
 | `primitives` | `cube_mesh`, `sphere_mesh`, `plane_mesh`, `capsule_mesh` |
 | `lod` | `LodLevel`, `LodGroup` (`select` by screen coverage), `LodGenConfig`, `generate_lods` |
-| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only `MeshData` construction, LOD/vertex-format accessors and GPU vertex packing |
+| `src/script.rs`, `src/engine.rs` | Opt-in script re-exports (`Mesh` exposes `vertex_count`, `index_count`, `bounds`); engine-only `MeshData` construction, raw vertex/index/LOD/lightmap-UV/vertex-format accessors and GPU vertex packing |
 
 ## Key types
 
@@ -49,8 +49,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    colour, zero UVs, generated tangents, and generated normals for a
    position-only mesh).
 2. The lightmap UVs are the second UV set, and only when it covers every
-   vertex (`lightmap_uvs`): material UVs rarely give each triangle its own
-   texels.
+   vertex (`engine::lightmap_uvs`): material UVs rarely give each triangle
+   its own texels.
 3. LODs never nest: a level's own `lods` is empty. A payload either embeds
    the levels or lists only their thresholds and source vertices
    (`encode_mesh_with_lod_refs`), whose geometry lives in separate

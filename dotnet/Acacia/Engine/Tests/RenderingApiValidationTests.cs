@@ -610,7 +610,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinMatrices(new[] { invalidMatrix }));
 
         Assert.Throws<ArgumentNullException>(() => renderer.SetSkinInfluences(null!));
-        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinData(ReadOnlySpan<Matrix4x4>.Empty, null!));
+        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinning(ReadOnlySpan<Matrix4x4>.Empty, null!));
     }
 
     [Fact]

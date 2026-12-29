@@ -130,28 +130,33 @@ fn floor_quad_mesh(width: f32, depth: f32) -> Mesh {
     let hw = width * 0.5;
     let hd = depth * 0.5;
     // CCW when viewed from +Y so normal points +Y.
-    Mesh::default()
-        .with_positions(vec![[-hw, 0.0, hd], [hw, 0.0, hd], [hw, 0.0, -hd], [-hw, 0.0, -hd]])
-        .with_indices(vec![0, 1, 2, 0, 2, 3])
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+        positions: vec![[-hw, 0.0, hd], [hw, 0.0, hd], [hw, 0.0, -hd], [-hw, 0.0, -hd]],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        ..Default::default()
+    })
 }
 
 fn non_indexed_floor_mesh_with_degenerate(width: f32, depth: f32) -> Mesh {
     let hw = width * 0.5;
     let hd = depth * 0.5;
-    Mesh::default().with_positions(vec![
-        // Valid triangle 1
-        [-hw, 0.0, hd],
-        [hw, 0.0, hd],
-        [hw, 0.0, -hd],
-        // Degenerate zero-area triangle (collinear)
-        [0.0, 0.0, 0.0],
-        [1.0, 0.0, 0.0],
-        [2.0, 0.0, 0.0],
-        // Valid triangle 2
-        [-hw, 0.0, hd],
-        [hw, 0.0, -hd],
-        [-hw, 0.0, -hd],
-    ])
+    acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+        positions: vec![
+            // Valid triangle 1
+            [-hw, 0.0, hd],
+            [hw, 0.0, hd],
+            [hw, 0.0, -hd],
+            // Degenerate zero-area triangle (collinear)
+            [0.0, 0.0, 0.0],
+            [1.0, 0.0, 0.0],
+            [2.0, 0.0, 0.0],
+            // Valid triangle 2
+            [-hw, 0.0, hd],
+            [hw, 0.0, -hd],
+            [-hw, 0.0, -hd],
+        ],
+        ..Default::default()
+    })
 }
 
 fn ground(app: &App, agent: NavAgentTypeId, point: Vec3) -> Option<(u8, Vec3)> {
@@ -570,15 +575,17 @@ fn lifecycle_deactivation_reparenting_server_sync_and_invalid_triangles_work_cle
         .add_component(surface, NavMeshSurface3D::default().with_collect_children(true));
 
     // Mesh with non-finite vertices, out-of-bounds indices, and one valid triangle.
-    let mixed_mesh = Mesh::default()
-        .with_positions(vec![
+    let mixed_mesh = acacia_mesh::engine::mesh_from_data(acacia_mesh::engine::MeshData {
+        positions: vec![
             [0.0, 0.0, 4.0],
             [4.0, 0.0, 4.0],
             [4.0, 0.0, 0.0],
             [f32::NAN, 0.0, 0.0],
             [f32::INFINITY, 0.0, 0.0],
-        ])
-        .with_indices(vec![0, 1, 2, 0, 3, 2, 0, 4, 2, 0, 1, 99]);
+        ],
+        indices: vec![0, 1, 2, 0, 3, 2, 0, 4, 2, 0, 1, 99],
+        ..Default::default()
+    });
     struct SingleCatalog {
         group: GroupDescriptor,
         entry: CatalogEntry,

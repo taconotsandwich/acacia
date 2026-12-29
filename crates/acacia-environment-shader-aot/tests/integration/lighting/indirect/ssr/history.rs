@@ -8,9 +8,7 @@ use acacia_core::AssetId;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::GpuDevice;
 use acacia_gpu::api::{CommandEncoderDescriptor, TexelCopyBufferInfo, TexelCopyTextureInfo};
-use acacia_material::{
-    AcaciaSubsurfaceFeature, DeferredLightingPipelineRes, DiffusionProfile, MaterialStore, PbrMaterial,
-};
+use acacia_material::{AcaciaSubsurfaceFeature, DeferredLightingPipelineRes, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_post::{SsrConfig, SsrTemporalState};
 use acacia_render::{FrameTarget, RenderTargetSettings, RenderingPath, ViewHistoryStore};
@@ -493,11 +491,13 @@ fn check_failed_producers(gpu: &GpuDevice) {
     fixture.fallback_frame("caught depth-copy encoding error cannot publish source history");
     fixture.hit(2, "depth producer recovery publishes a fresh source");
 
-    let profile = loaded(
-        DiffusionProfile::default()
-            .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-            .with_scatter_distance(0.3),
-    );
+    let profile = loaded(acacia_material::engine::diffusion_profile_from_data(
+        acacia_material::engine::DiffusionProfileData {
+            scatter_color: Vec3::new(1.0, 0.4, 0.15),
+            scatter_distance: 0.3,
+            ..Default::default()
+        },
+    ));
     {
         let mut store = fixture.scene.world_mut().resource_mut::<MaterialStore>();
         let material = store.get_mut::<PbrMaterial>(fixture.material).unwrap();

@@ -31,16 +31,17 @@ pub fn lightmap_density(
     if !density.is_finite() || density <= 0.0 || limit == 0 || limit > acacia_light3d::MAX_LIGHTMAP_SIZE {
         return Err("lightmap density and size limit must be positive and supported");
     }
-    let uvs = mesh.lightmap_uvs().ok_or("requires a complete lightmap UV set")?;
+    let uvs = acacia_mesh::engine::lightmap_uvs(mesh).ok_or("requires a complete lightmap UV set")?;
     if uvs.iter().flatten().any(|v| !v.is_finite() || !(0.0..=1.0).contains(v)) {
         return Err("lightmap UVs must be finite and within [0, 1]");
     }
     let indices = indices(mesh);
+    let mesh_positions = acacia_mesh::engine::positions(mesh);
     let mut world_area = 0.0;
     let mut uv_area = 0.0;
     for triangle in indices.as_chunks::<3>().0 {
         let [a, b, c] = *triangle;
-        let at = |i: u32| transform.transform_point3(Vec3::from_array(mesh.positions()[i as usize]));
+        let at = |i: u32| transform.transform_point3(Vec3::from_array(mesh_positions[i as usize]));
         let uv = |i: u32| Vec2::from_array(uvs[i as usize]);
         let area = (at(b) - at(a)).cross(at(c) - at(a)).length();
         if area < 1e-12 {
@@ -72,15 +73,17 @@ pub(super) fn rasterize(
     transform: Affine3A,
     side: u32,
 ) -> Result<Vec<Option<SurfaceTexel>>, &'static str> {
-    let uvs = mesh.lightmap_uvs().ok_or("requires a complete lightmap UV set")?;
+    let uvs = acacia_mesh::engine::lightmap_uvs(mesh).ok_or("requires a complete lightmap UV set")?;
     let mut texels: Vec<Option<SurfaceTexel>> = vec![None; (side * side) as usize];
     let normal_transform = transform.matrix3.inverse().transpose();
     if !normal_transform.is_finite() {
         return Err("lightmap renderer transform must be invertible");
     }
+    let mesh_positions = acacia_mesh::engine::positions(mesh);
+    let mesh_normals = acacia_mesh::engine::normals(mesh);
     for triangle in indices(mesh).as_chunks::<3>().0 {
         let ids = [triangle[0] as usize, triangle[1] as usize, triangle[2] as usize];
-        let positions = ids.map(|id| transform.transform_point3(Vec3::from_array(mesh.positions()[id])));
+        let positions = ids.map(|id| transform.transform_point3(Vec3::from_array(mesh_positions[id])));
         let uv = ids.map(|id| Vec2::from_array(uvs[id]));
         let Some(face) = (positions[1] - positions[0])
             .cross(positions[2] - positions[0])
@@ -89,7 +92,7 @@ pub(super) fn rasterize(
             continue;
         };
         let normals = ids.map(|id| {
-            mesh.normals()
+            mesh_normals
                 .get(id)
                 .and_then(|n| (normal_transform * Vec3::from_array(*n)).try_normalize())
                 .unwrap_or(face)
@@ -145,9 +148,10 @@ pub(super) fn rasterize(
 }
 
 fn indices(mesh: &Mesh) -> Vec<u32> {
-    if mesh.indices().is_empty() {
-        (0..mesh.positions().len() as u32).collect()
+    let raw = acacia_mesh::engine::indices(mesh);
+    if raw.is_empty() {
+        (0..mesh.vertex_count() as u32).collect()
     } else {
-        mesh.indices().to_vec()
+        raw.to_vec()
     }
 }

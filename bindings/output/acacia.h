@@ -4815,6 +4815,7 @@ acacia_status_code acacia_skinned_mesh_renderer_set_skin_matrices(acacia_entity 
 acacia_status_code acacia_skinned_mesh_renderer_get_skin_matrix_count(acacia_entity entity, uint32_t* out_count);
 acacia_status_code acacia_skinned_mesh_renderer_set_skin_influences(acacia_entity entity, const uint8_t* counts, uint32_t vertex_count, const acacia_skin_influence* influences, uint32_t influence_count);
 acacia_status_code acacia_skinned_mesh_renderer_get_skin_influence_count(acacia_entity entity, uint32_t* out_count);
+acacia_status_code acacia_skinned_mesh_renderer_clear_skinning(acacia_entity entity);
 acacia_status_code acacia_skinned_mesh_renderer_set_blend_shape_weight(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float weight);
 acacia_status_code acacia_skinned_mesh_renderer_get_blend_shape_weight(acacia_entity entity, const uint8_t* name_ptr, int32_t name_len, float* out_weight);
 acacia_status_code acacia_skinned_mesh_renderer_clear_blend_shape_weights(acacia_entity entity);

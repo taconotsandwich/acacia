@@ -3,7 +3,7 @@ use acacia_core::Color;
 use acacia_ecs::{Entity, WorldTransform3D};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::PointLight3D;
-use acacia_material::{DiffusionProfile, DiffusionProfileTable, PbrMaterial};
+use acacia_material::{DiffusionProfileTable, PbrMaterial};
 use acacia_render::camera::ExposureMode;
 use acacia_render::{AcaciaRenderer, FrameTargetDescriptor, RenderTargetSettings, ScreenSize};
 use acacia_render3d::{Camera3D, CameraLens, MeshRenderer, ProjectionType};
@@ -31,11 +31,13 @@ impl Scene {
             .with_metallic(0.0)
             .with_roughness(1.0)
             .with_subsurface(acacia_material::Subsurface {
-                profile: Some(loaded(
-                    DiffusionProfile::default()
-                        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-                        .with_scatter_distance(DISTANCES[0]),
-                )),
+                profile: Some(loaded(acacia_material::engine::diffusion_profile_from_data(
+                    acacia_material::engine::DiffusionProfileData {
+                        scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                        scatter_distance: DISTANCES[0],
+                        ..Default::default()
+                    },
+                ))),
                 mask: 1.0,
                 ..Default::default()
             });

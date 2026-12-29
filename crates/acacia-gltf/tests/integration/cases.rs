@@ -315,8 +315,8 @@ mod mesh_feature {
         assert_eq!(primary.type_name, "acacia.mesh.mesh");
 
         let mesh = decode_mesh(primary);
-        assert_eq!(mesh.positions().len(), 3);
-        assert_eq!(mesh.indices().len(), 3);
+        assert_eq!(mesh.vertex_count(), 3);
+        assert_eq!(mesh.index_count(), 3);
     }
 
     #[test]
@@ -327,7 +327,7 @@ mod mesh_feature {
         let path = source.path().join("triangle.glb");
         fs::write(&path, triangle_glb()).unwrap();
         let plain = import_path(&path).unwrap();
-        assert!(decode_mesh(mesh_outputs(&plain.result)[0]).lightmap_uvs().is_none());
+        assert!(acacia_mesh::engine::lightmap_uvs(&decode_mesh(mesh_outputs(&plain.result)[0])).is_none());
         let mut values =
             acacia_model_import::model_import_settings_schema(acacia_gltf::model_import_capabilities(true))
                 .defaults()
@@ -340,7 +340,7 @@ mod mesh_feature {
         let second = import_path_with_settings(&path, settings).unwrap();
         let output = mesh_outputs(&first.result)[0];
         let mesh = decode_mesh(output);
-        let uv = mesh.lightmap_uvs().expect("generated lightmap UV set");
+        let uv = acacia_mesh::engine::lightmap_uvs(&mesh).expect("generated lightmap UV set");
         assert_eq!(uv.len(), mesh.vertex_count());
         assert!(uv.iter().flatten().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
         assert_eq!(
@@ -355,7 +355,7 @@ mod mesh_feature {
         let meshes = mesh_outputs(&imported.result);
         assert_eq!(meshes.len(), 2, "expected one mesh asset per primitive");
         for output in meshes {
-            assert_eq!(decode_mesh(output).indices().len(), 3);
+            assert_eq!(decode_mesh(output).index_count(), 3);
         }
     }
 
@@ -366,9 +366,12 @@ mod mesh_feature {
         assert_eq!(meshes.len(), 1);
         let mesh = decode_mesh(meshes[0]);
         // A unit box: 24 split corner vertices, 12 triangles.
-        assert_eq!(mesh.positions().len(), 24);
-        assert_eq!(mesh.indices().len(), 36);
-        assert!(!mesh.colors().is_empty(), "COLOR_0 should survive import");
+        assert_eq!(mesh.vertex_count(), 24);
+        assert_eq!(mesh.index_count(), 36);
+        assert!(
+            !acacia_mesh::engine::colors(&mesh).is_empty(),
+            "COLOR_0 should survive import"
+        );
     }
 
     #[test]

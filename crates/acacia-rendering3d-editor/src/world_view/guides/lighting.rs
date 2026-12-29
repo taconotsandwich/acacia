@@ -147,11 +147,12 @@ fn draw_texel_density(guide: &GuideView<'_>, painter: &mut dyn WorldViewGuidePai
     } else {
         rgba_u8(guide.palette.ok)
     };
-    let positions = mesh.positions();
-    let indices = if mesh.indices().is_empty() {
+    let positions = acacia_mesh::engine::positions(&mesh);
+    let raw_indices = acacia_mesh::engine::indices(&mesh);
+    let indices = if raw_indices.is_empty() {
         (0..positions.len() as u32).collect()
     } else {
-        mesh.indices().to_vec()
+        raw_indices.to_vec()
     };
     let triangles = indices.as_chunks::<3>().0;
     let stride = triangles.len().div_ceil(4096).max(1);

@@ -87,12 +87,11 @@ fn positive_overlap(a: [[f32; 2]; 3], b: [[f32; 2]; 3]) -> bool {
 fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
     let source = tetrahedron();
     let (mesh, _) = emit(&source, true);
-    let uv = mesh.lightmap_uvs().expect("generated second UV set");
+    let uv = acacia_mesh::engine::lightmap_uvs(&mesh).expect("generated second UV set");
     assert_eq!(uv.len(), mesh.vertex_count());
     assert!(mesh.vertex_count() > source.positions.len(), "closed mesh needs seams");
     assert!(uv.iter().flatten().all(|v| v.is_finite() && (0.0..=1.0).contains(v)));
-    let triangles: Vec<[[f32; 2]; 3]> = mesh
-        .indices()
+    let triangles: Vec<[[f32; 2]; 3]> = acacia_mesh::engine::indices(&mesh)
         .as_chunks::<3>()
         .0
         .iter()
@@ -105,16 +104,22 @@ fn generated_lightmap_uvs_cover_split_vertices_without_triangle_overlap() {
             assert!(!positive_overlap(*a, *b), "UV triangle interiors overlap");
         }
     }
-    for (index, position) in mesh.positions().iter().enumerate() {
+    let mesh_positions = acacia_mesh::engine::positions(&mesh);
+    let mesh_normals = acacia_mesh::engine::normals(&mesh);
+    let mesh_uvs = acacia_mesh::engine::uvs(&mesh);
+    let mesh_uv_sets = acacia_mesh::engine::uv_sets(&mesh);
+    let mesh_colors = acacia_mesh::engine::colors(&mesh);
+    let mesh_tangents = acacia_mesh::engine::tangents(&mesh);
+    for (index, position) in mesh_positions.iter().enumerate() {
         let original = source.positions.iter().position(|p| p == position).unwrap();
-        assert_eq!(mesh.normals()[index], source.normals[original]);
-        assert_eq!(mesh.uvs()[index], source.uv_sets[0][original]);
-        assert_eq!(mesh.uv_sets()[0][index], source.uv_sets[0][original]);
-        assert_eq!(mesh.colors()[index], source.colors[original]);
-        assert_eq!(mesh.tangents()[index], source.tangents[original]);
+        assert_eq!(mesh_normals[index], source.normals[original]);
+        assert_eq!(mesh_uvs[index], source.uv_sets[0][original]);
+        assert_eq!(mesh_uv_sets[0][index], source.uv_sets[0][original]);
+        assert_eq!(mesh_colors[index], source.colors[original]);
+        assert_eq!(mesh_tangents[index], source.tangents[original]);
     }
-    for (&new, &old) in mesh.indices().iter().zip(&source.indices) {
-        assert_eq!(mesh.positions()[new as usize], source.positions[old as usize]);
+    for (&new, &old) in acacia_mesh::engine::indices(&mesh).iter().zip(&source.indices) {
+        assert_eq!(mesh_positions[new as usize], source.positions[old as usize]);
     }
 }
 
@@ -130,9 +135,12 @@ fn lightmap_seams_preserve_tangents_derived_from_the_original_surface() {
     source.tangents.clear();
     let original = emit(&source, false).0;
     let generated = emit(&source, true).0;
-    for (index, position) in generated.positions().iter().enumerate() {
-        let source_index = original.positions().iter().position(|p| p == position).unwrap();
-        assert_eq!(generated.tangents()[index], original.tangents()[source_index]);
+    let orig_positions = acacia_mesh::engine::positions(&original);
+    let orig_tangents = acacia_mesh::engine::tangents(&original);
+    let gen_tangents = acacia_mesh::engine::tangents(&generated);
+    for (index, position) in acacia_mesh::engine::positions(&generated).iter().enumerate() {
+        let source_index = orig_positions.iter().position(|p| p == position).unwrap();
+        assert_eq!(gen_tangents[index], orig_tangents[source_index]);
     }
 }
 
@@ -140,16 +148,16 @@ fn lightmap_seams_preserve_tangents_derived_from_the_original_surface() {
 fn authored_second_set_and_disabled_generation_preserve_mesh_bytes() {
     let mut source = tetrahedron();
     let plain = emit(&source, false).0;
-    assert_eq!(plain.positions(), source.positions.as_slice());
-    assert_eq!(plain.indices(), source.indices.as_slice());
-    assert_eq!(plain.uv_sets(), source.uv_sets.as_slice());
-    assert!(plain.lightmap_uvs().is_none());
+    assert_eq!(acacia_mesh::engine::positions(&plain), source.positions.as_slice());
+    assert_eq!(acacia_mesh::engine::indices(&plain), source.indices.as_slice());
+    assert_eq!(acacia_mesh::engine::uv_sets(&plain), source.uv_sets.as_slice());
+    assert!(acacia_mesh::engine::lightmap_uvs(&plain).is_none());
     source
         .uv_sets
         .push(vec![[0.125, 0.25], [0.75, 0.25], [0.125, 0.875], [0.75, 0.875]]);
     let (disabled, bytes) = emit(&source, false);
     let (enabled, generated) = emit(&source, true);
     assert_eq!(generated, bytes);
-    assert_eq!(enabled.uv_sets(), source.uv_sets.as_slice());
+    assert_eq!(acacia_mesh::engine::uv_sets(&enabled), source.uv_sets.as_slice());
     assert_eq!(encode_mesh(&enabled).unwrap(), encode_mesh(&disabled).unwrap());
 }

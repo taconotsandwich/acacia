@@ -117,10 +117,10 @@ pub(super) fn profiles(gpu: &GpuDevice) {
     assert_eq!(base.packed(), [0xa0, 0x8b], "original red control");
     let mut zero = base;
     zero.label = "zero-thickness-distance-tint-ior-endpoints";
-    zero.profile.set_scatter_color(Vec3::new(1.0, 0.4, 0.0));
-    zero.profile.set_thickness_range(Vec2::ZERO);
-    zero.profile.set_transmission_tint(Vec3::new(0.8, 0.0, 0.25));
-    zero.profile.set_ior(1.0);
+    acacia_material::engine::set_diffusion_profile_scatter_color(&mut zero.profile, Vec3::new(1.0, 0.4, 0.0));
+    acacia_material::engine::set_diffusion_profile_thickness_range(&mut zero.profile, Vec2::ZERO);
+    acacia_material::engine::set_diffusion_profile_transmission_tint(&mut zero.profile, Vec3::new(0.8, 0.0, 0.25));
+    acacia_material::engine::set_diffusion_profile_ior(&mut zero.profile, 1.0);
     zero.thickness = 0.0;
     for case in [
         base,
@@ -162,8 +162,8 @@ pub(super) fn lights(gpu: &GpuDevice) {
             case.thickness = 1.0;
             let mut scatter = case.profile.scatter_color();
             scatter.z = 0.0;
-            case.profile.set_scatter_color(scatter);
-            case.profile.set_ior(1.7);
+            acacia_material::engine::set_diffusion_profile_scatter_color(&mut case.profile, scatter);
+            acacia_material::engine::set_diffusion_profile_ior(&mut case.profile, 1.7);
         }
         if light == Light::Spot {
             case.volume = Some([0, 128, 64, 255]);

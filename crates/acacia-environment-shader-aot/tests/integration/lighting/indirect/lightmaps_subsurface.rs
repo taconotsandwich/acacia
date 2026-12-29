@@ -43,7 +43,7 @@ fn setup(gpu: &GpuDevice, shaders: &Arc<ShaderLibrary>, samples: u32) -> (LitSce
     scene.without_temporal_accumulation();
     let wall = scene.wall_entity();
     let mut mesh = cube_mesh();
-    let uvs = mesh.uvs().to_vec();
+    let uvs = acacia_mesh::engine::uvs(&mesh).to_vec();
     let uv_sets = acacia_mesh::engine::uv_sets_mut(&mut mesh);
     uv_sets.resize_with(2, Vec::new);
     uv_sets[1] = uvs;
@@ -147,11 +147,13 @@ fn check(gpu: &GpuDevice, role: &str) {
     for samples in [1, 4] {
         let (mut scene, _handles) = setup(gpu, &shaders, samples);
         let profile = |distance| {
-            loaded(
-                DiffusionProfile::default()
-                    .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-                    .with_scatter_distance(distance),
-            )
+            loaded(acacia_material::engine::diffusion_profile_from_data(
+                acacia_material::engine::DiffusionProfileData {
+                    scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                    scatter_distance: distance,
+                    ..Default::default()
+                },
+            ))
         };
         let narrow = profile(0.000001);
         let wide = profile(0.3);

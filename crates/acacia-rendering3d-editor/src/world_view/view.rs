@@ -160,7 +160,10 @@ impl WorldView3d for Editor3dView {
         else {
             return Vec::new();
         };
-        picking::mesh_triangles(mesh.positions(), mesh.indices())
+        picking::mesh_triangles(
+            acacia_mesh::engine::positions(&mesh),
+            acacia_mesh::engine::indices(&mesh),
+        )
     }
 
     fn draws_entity(&self, world: &World, entity: Entity) -> bool {

@@ -134,7 +134,11 @@ fn runtime_mesh_create_stores_in_registry_without_touching_asset_server() {
                 acacia_mesh::engine::vertex_format(entry.mesh()),
                 MeshVertexAttributes::PositionNormalUV
             );
-            assert_eq!(entry.mesh().tangents().len(), 3, "normals + uvs auto-generate tangents");
+            assert_eq!(
+                acacia_mesh::engine::tangents(entry.mesh()).len(),
+                3,
+                "normals + uvs auto-generate tangents"
+            );
         });
         let type_name = <Mesh as acacia_core::Asset>::TYPE_NAME;
         // SAFETY: `type_name` is a live UTF-8 string of the passed byte length.
@@ -190,9 +194,12 @@ fn runtime_mesh_create_round_trips_colors_and_explicit_tangents() {
                 .get(runtime_mesh_handle_from_bits(handle).unwrap())
                 .unwrap()
                 .mesh();
-            assert_eq!(mesh.colors().len(), 3);
-            assert_eq!(mesh.colors()[2], acacia_core::Color::new(0.0, 0.0, 1.0, 1.0));
-            assert_eq!(mesh.tangents(), &[[1.0, 0.0, 0.0, -1.0]; 3]);
+            assert_eq!(acacia_mesh::engine::colors(mesh).len(), 3);
+            assert_eq!(
+                acacia_mesh::engine::colors(mesh)[2],
+                acacia_core::Color::new(0.0, 0.0, 1.0, 1.0)
+            );
+            assert_eq!(acacia_mesh::engine::tangents(mesh), &[[1.0, 0.0, 0.0, -1.0]; 3]);
         });
     })
     .expect("no world is bound");

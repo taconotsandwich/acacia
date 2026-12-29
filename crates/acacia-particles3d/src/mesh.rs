@@ -64,10 +64,10 @@ fn resolve_geometry(
 pub fn build_mesh_geometry(mesh: &Mesh, vertices: &mut Vec<VfxGeometryVertex>, indices: &mut Vec<u32>) {
     vertices.clear();
     indices.clear();
-    let positions = mesh.positions();
-    let uvs = mesh.uvs();
-    let colors = mesh.colors();
-    let mesh_indices = mesh.indices();
+    let positions = acacia_mesh::engine::positions(mesh);
+    let uvs = acacia_mesh::engine::uvs(mesh);
+    let colors = acacia_mesh::engine::colors(mesh);
+    let mesh_indices = acacia_mesh::engine::indices(mesh);
     vertices.reserve(positions.len());
     for (i, position) in positions.iter().enumerate() {
         vertices.push(VfxGeometryVertex {

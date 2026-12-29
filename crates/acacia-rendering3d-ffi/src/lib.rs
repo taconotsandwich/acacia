@@ -73,8 +73,9 @@ use mesh::{
 use mesh_renderer::{
     acacia_billboard_renderer_get, acacia_billboard_renderer_set, acacia_decal_get, acacia_decal_set,
     acacia_mesh_filter_get, acacia_mesh_filter_set, acacia_mesh_renderer_get, acacia_mesh_renderer_set,
-    acacia_skinned_mesh_renderer_get_skin_influence_count, acacia_skinned_mesh_renderer_get_skin_matrix_count,
-    acacia_skinned_mesh_renderer_set_skin_influences, acacia_skinned_mesh_renderer_set_skin_matrices,
+    acacia_skinned_mesh_renderer_clear_skinning, acacia_skinned_mesh_renderer_get_skin_influence_count,
+    acacia_skinned_mesh_renderer_get_skin_matrix_count, acacia_skinned_mesh_renderer_set_skin_influences,
+    acacia_skinned_mesh_renderer_set_skin_matrices,
 };
 pub use registration::register;
 use shadows::{
@@ -206,6 +207,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_skinned_mesh_renderer_get_skin_matrix_count,
         acacia_skinned_mesh_renderer_set_skin_influences,
         acacia_skinned_mesh_renderer_get_skin_influence_count,
+        acacia_skinned_mesh_renderer_clear_skinning,
         acacia_trail_renderer_clear,
         acacia_trail_renderer_get_alignment,
         acacia_trail_renderer_get_autodestruct,

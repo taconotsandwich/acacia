@@ -160,10 +160,10 @@ fn null_optional_channel_with_zero_count_is_absent() {
                     .unwrap()
                     .mesh();
                 (
-                    mesh.normals().len(),
-                    mesh.uvs().len(),
-                    mesh.colors().len(),
-                    mesh.tangents().len(),
+                    acacia_mesh::engine::normals(mesh).len(),
+                    acacia_mesh::engine::uvs(mesh).len(),
+                    acacia_mesh::engine::colors(mesh).len(),
+                    acacia_mesh::engine::tangents(mesh).len(),
                 )
             });
             // Tangents auto-generate when omitted and normals + UVs are both present.
