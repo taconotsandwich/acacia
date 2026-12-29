@@ -599,7 +599,6 @@ fn managed_window_remounted_document_and_element_throw_on_same_canvas_swap() {
         .unwrap();
     leaf.selected_panel = window_id.into();
     leaf.selected_panel_known = false;
-    drop(editor_dock);
     run_until_idle(&mut app);
     window_focus(&mut app, true);
     run_until_idle(&mut app);
