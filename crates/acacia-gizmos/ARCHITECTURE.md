@@ -61,8 +61,8 @@ Package: `acacia-rendering`. Zone: runtime.
    draws and gizmos are enabled, collects both resources and every
    active `GizmoRenderer2D` and `GizmoRenderer3D` at its global
    transform, filtered by the `GizmoConfig`.
-3. Render: `acacia-render` draws the frame's segments, triangles and
-   markers per camera, by layer mask and depth mode.
+3. Render: `acacia-render` draws the frame's segments, triangles, markers
+   and labels per camera, by layer mask and depth mode.
 4. `PostRender`: `advance_gizmos_system` (`ADVANCE_GIZMOS_SET`) clears
    immediate batches, counts timed buckets down by `Time::delta_secs`
    and drops expired ones, and clears the frame.
@@ -105,8 +105,8 @@ Package: `acacia-rendering`. Zone: runtime.
    take `acacia_app::RenderLayerMask`; the GPU records,
    `GizmoBatchTransform` and the command stream carry its raw `u32`.
 10. An icon names a `TextureRef` of any kind; a nil one records nothing.
-    The stream carries it in the checked wire form of `acacia_core::engine`
-    that `FfiTextureRef` uses. `acacia-render` draws no icons or labels.
+    Its stream uses `acacia_core::engine`'s wire form; `acacia-render`
+    draws labels in its overlay pass via world text and draws no icons.
 
 ## Dependencies
 

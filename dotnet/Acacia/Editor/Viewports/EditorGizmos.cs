@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 
 namespace Acacia.Editor.Viewports;
@@ -233,15 +234,11 @@ public static class EditorGizmos
             )
         );
 
-    /// <summary>
-    /// A screen-sized marker at <paramref name="position"/>. Accepted <paramref name="shape"/> values:
-    /// <c>"dot"</c>, <c>"circle"</c>, <c>"ring"</c>, <c>"diamond"</c>, <c>"cross"</c>, <c>"square"</c>,
-    /// <c>"squareOutline"</c>.
-    /// </summary>
+    /// <summary>A screen-sized marker of <paramref name="shape"/> at <paramref name="position"/>.</summary>
     public static void DrawMarker(
         Vector3 position,
         float sizePx = 8.0f,
-        string shape = "circle",
+        GizmoMarkerShape shape = GizmoMarkerShape.Dot,
         Color? color = null
     ) =>
         GizmoDrawers.Add(
@@ -250,7 +247,7 @@ public static class EditorGizmos
                 GizmoShape.Of(color ?? DefaultColor),
                 Position: GizmoShape.Of(position),
                 SizePx: sizePx,
-                Shape: shape ?? throw new ArgumentNullException(nameof(shape))
+                Shape: MarkerShapeName(shape)
             )
         );
 
@@ -264,6 +261,18 @@ public static class EditorGizmos
                 Text: text ?? throw new ArgumentNullException(nameof(text))
             )
         );
+
+    private static string MarkerShapeName(GizmoMarkerShape shape) =>
+        shape switch
+        {
+            GizmoMarkerShape.Dot => "dot",
+            GizmoMarkerShape.Ring => "ring",
+            GizmoMarkerShape.Diamond => "diamond",
+            GizmoMarkerShape.Cross => "cross",
+            GizmoMarkerShape.Square => "square",
+            GizmoMarkerShape.SquareOutline => "squareOutline",
+            _ => throw new ArgumentOutOfRangeException(nameof(shape), shape, "Unknown gizmo marker shape."),
+        };
 
     private static Vector3 NonZero(Vector3 vector, string name) =>
         vector == Vector3.Zero ? throw new ArgumentException("A gizmo vector must not be zero.", name) : vector;

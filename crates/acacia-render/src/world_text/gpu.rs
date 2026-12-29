@@ -356,7 +356,7 @@ impl WorldTextGpu {
         atlas: &GlyphAtlas,
     ) -> Result<(), GpuError> {
         let mut rebuild_view_bg = false;
-        let needed_views = draw_list.entries.len().max(1);
+        let needed_views = draw_list.view_slot_count().max(1);
         if needed_views > self.view_capacity {
             let new_cap = needed_views.next_power_of_two();
             self.view_buffer = Self::create_view_buffer(gpu, new_cap, self.view_matrix_stride)?;
@@ -427,7 +427,13 @@ impl WorldTextGpu {
     }
 }
 
-const WORLD_TEXT_HOST_FEATURES: [&str; 3] = [WORLD_TEXT_FEATURE_ID, "acacia::sprites", "acacia::ui_world_space"];
+const WORLD_TEXT_HOST_FEATURES: &[&str] = &[
+    WORLD_TEXT_FEATURE_ID,
+    "acacia::sprites",
+    "acacia::ui_world_space",
+    #[cfg(feature = "immediate")]
+    crate::immediate::IMMEDIATE_OVERLAY_FEATURE_ID,
+];
 
 fn world_text_target_formats(world: &World, ldr_format: TextureFormat) -> Vec<TextureFormat> {
     let mut formats = Vec::new();
@@ -482,10 +488,10 @@ fn world_text_target_formats(world: &World, ldr_format: TextureFormat) -> Vec<Te
 /// Asks for the [`WorldTextGpu`] pipelines of the active target formats and uploads
 /// world-space text instances and the shared [`GlyphAtlas`] texture before rendering.
 pub fn world_text_gpu_upload_system(world: &mut World) {
-    let has_entries = world
+    let has_draws = world
         .get_resource::<WorldTextDrawList>()
-        .is_some_and(|list| !list.entries.is_empty());
-    if !has_entries {
+        .is_some_and(|list| list.has_draws());
+    if !has_draws {
         return;
     }
     let settings = world
@@ -597,6 +603,54 @@ pub fn draw_world_text_entry_in_view(
     pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
     pass.set_pipeline(pipeline);
     pass.set_bind_group(0, &state.view_bind_group, &[offset]);
+    pass.set_bind_group(1, &state.atlas_bind_groups[usize::from(is_pixel)], &[]);
+    let start = entry.instance_start.saturating_mul(6);
+    let end = start.saturating_add(entry.instance_count.saturating_mul(6));
+    pass.draw(start..end, 0..1);
+}
+
+/// Record one screen-anchored gizmo label onto an active overlay render pass
+/// using the shared [`WorldTextGpu`] atlas and pipeline.
+#[cfg(feature = "immediate")]
+pub(crate) fn draw_gizmo_label_in_view(
+    pass: &mut RenderPass<'_>,
+    world: &World,
+    entry: &super::prepare::GizmoLabelDrawEntry,
+    view_projection: glam::Mat4,
+    format: TextureFormat,
+    viewport: CameraViewportPixels,
+) {
+    if entry.instance_count == 0 || viewport.width == 0 || viewport.height == 0 {
+        return;
+    }
+    let Some(state) = world.get_resource::<WorldTextGpu>() else {
+        return;
+    };
+    let Some(pipeline) = state.pipeline(format, false) else {
+        return;
+    };
+    let Some(matrix) = super::prepare::gizmo_label_matrix(entry.position, entry.layout_size, view_projection, viewport)
+    else {
+        return;
+    };
+    if entry.view_slot >= state.view_capacity {
+        return;
+    }
+    let offset = state.view_offset(entry.view_slot);
+    let cols = matrix.to_cols_array();
+    pass.write_buffer_before(&state.view_buffer, offset as u64, bytes_of(&cols));
+    pass.set_viewport(
+        viewport.x as f32,
+        viewport.y as f32,
+        viewport.width as f32,
+        viewport.height as f32,
+        0.0,
+        1.0,
+    );
+    pass.set_scissor_rect(viewport.x, viewport.y, viewport.width, viewport.height);
+    pass.set_pipeline(pipeline);
+    pass.set_bind_group(0, &state.view_bind_group, &[offset]);
+    let is_pixel = entry.raster_mode == acacia_text::GlyphRasterMode::Pixel;
     pass.set_bind_group(1, &state.atlas_bind_groups[usize::from(is_pixel)], &[]);
     let start = entry.instance_start.saturating_mul(6);
     let end = start.saturating_add(entry.instance_count.saturating_mul(6));

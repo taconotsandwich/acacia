@@ -25,8 +25,8 @@ Package: none. Zone: tooling.
   the editor (`editor_lock`): `editor.lock` and `editor.json` in `.acacia/editor/`.
 - Holds the data types both sides of the editor share: asset changes and
   previews, build profiles and targets, editor event kinds, field paths, viewport
-  tool and gizmo shapes, and `GizmoIconComponent`, the registry entry by which a
-  package gives a component's nodes the scene view icon of a `GizmoKind`.
+  tool and gizmo shapes (`GizmoMarkerShape`), and `GizmoIconComponent`, the
+  registry entry that gives a component's nodes a `GizmoKind` scene view icon.
 - Defines how an editor reports its start to the launcher (`startup`): the steps
   and events, the editor's `StartupReport`, and the snapshot files it writes and
   the launcher reads in the directory `ACACIA_EDITOR_STARTUP_DIR` names.

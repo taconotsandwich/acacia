@@ -3,6 +3,7 @@ mod gpu;
 mod outline;
 mod systems;
 
+pub(crate) use feature::IMMEDIATE_OVERLAY_FEATURE_ID;
 pub use feature::{AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature};
 pub use gpu::ImmediateDrawGpu;
 pub use outline::{

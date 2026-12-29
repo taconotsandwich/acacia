@@ -137,6 +137,81 @@ fn a_2d_view_draws_extension_gizmos_over_sprites() {
 }
 
 #[test]
+fn a_2d_view_draws_gizmo_labels_over_sprites() {
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    let yellow = [1.0, 1.0, 0.0, 1.0];
+    let count_yellow = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] > 120 && px[1] > 180 && px[2] < 80)
+            .count()
+    };
+    // Sprite spans x 40..56, y 8..24 (world x 0.08..0.24, y 0.08..0.24).
+    renderer.set_extension_gizmos(vec![acacia_editor_protocol::viewport::GizmoShape::Label {
+        position: [0.16, 0.16, 0.0],
+        text: "HI".into(),
+        color: yellow,
+    }]);
+
+    let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let direct_yellow = count_yellow(&direct_pixels);
+    assert!(
+        direct_yellow > 10,
+        "direct 2D-only project must draw gizmo label over sprite (got {direct_yellow} yellow pixels)"
+    );
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    let mixed_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let mixed_yellow = count_yellow(&mixed_pixels);
+    assert!(
+        mixed_yellow > 10,
+        "mixed 2D+3D project in 2D view must draw gizmo label over sprite (got {mixed_yellow} yellow pixels)"
+    );
+}
+
+#[test]
+fn a_2d_view_draws_runtime_gizmo_labels_over_sprites() {
+    crate::initialize_editor_registry();
+    let Some((_project, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    renderer
+        .app
+        .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DLabelOverlay", |world| {
+            let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            gizmos.label(
+                glam::Vec2::new(0.16, 0.16),
+                "HI",
+                acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
+                14.0,
+            );
+        });
+    renderer.app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        "Test2DLabelOverlay",
+        acacia_gizmos::COLLECT_GIZMOS_SET,
+    );
+
+    let pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let yellow = pixels
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|px| px[0] > 120 && px[1] > 180 && px[2] < 80)
+        .count();
+    assert!(
+        yellow > 10,
+        "2D view must draw runtime Gizmos2D labels over sprite (got {yellow} yellow pixels)"
+    );
+}
+
+#[test]
 fn a_2d_view_draws_non_overlay_tool_shapes_over_sprites() {
     crate::initialize_editor_registry();
     let Some((project, mut renderer, _)) = no_post_scene() else {

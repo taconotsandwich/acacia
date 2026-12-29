@@ -67,7 +67,7 @@ pub use build::{
     BuildReport, BuildResultKind, BuildTarget,
 };
 #[cfg(feature = "plugin")]
-pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoTarget};
+pub use gizmos::{EditorGizmos, GizmoDrawError, GizmoMarkerShape, GizmoTarget};
 #[cfg(feature = "plugin")]
 pub use handles::{EditorHandles, HandleChange, HandleInteraction};
 #[cfg(feature = "plugin")]

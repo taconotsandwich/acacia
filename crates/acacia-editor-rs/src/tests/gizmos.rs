@@ -1,4 +1,4 @@
-use crate::{EditorGizmos, EditorPluginSession, GizmoTarget, GizmoType, draw_gizmo, json};
+use crate::{EditorGizmos, EditorPluginSession, GizmoMarkerShape, GizmoTarget, GizmoType, draw_gizmo, json};
 
 struct Turret;
 
@@ -144,7 +144,7 @@ fn extended_outline(target: GizmoTarget<Lamp>, _: GizmoType) {
     EditorGizmos::draw_polyline(&[center, [2.0, 3.0, 4.0]], true, None).unwrap();
     EditorGizmos::draw_cross(center, 1.0, None).unwrap();
     EditorGizmos::draw_axes(center, rotation, 1.0).unwrap();
-    EditorGizmos::draw_marker(center, 8.0, "diamond", None).unwrap();
+    EditorGizmos::draw_marker(center, 8.0, GizmoMarkerShape::Diamond, None).unwrap();
     EditorGizmos::draw_label(center, "Lamp", None).unwrap();
     assert!(EditorGizmos::draw_cone(center, [0.0; 3], 0.5, 1.0, None).is_err());
     assert!(EditorGizmos::draw_arc(center, [0.0, 1.0, 0.0], [0.0; 3], 1.0, 1.0, None).is_err());
@@ -171,5 +171,6 @@ fn drawers_send_extended_gizmo_shapes() {
             "label"
         ]
     );
+    assert_eq!(result["shapes"][10]["shape"], "diamond");
     session.shutdown();
 }

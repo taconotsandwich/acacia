@@ -1,4 +1,4 @@
-use super::{GizmoShape, ShapeValidationError, ToolModifiers, ToolResponse, ToolShape};
+use super::{GizmoMarkerShape, GizmoShape, ShapeValidationError, ToolModifiers, ToolResponse, ToolShape};
 
 #[test]
 fn tool_response_codes_round_trip_and_reject_unknown_values() {
@@ -112,31 +112,36 @@ fn tool_shape_validation_rejects_degenerate_and_unknown_fields() {
 
 #[test]
 fn gizmo_shape_validation_checks_vectors_sizes_marker_shapes_and_unknown_fields() {
-    for shape_name in super::GIZMO_MARKER_SHAPES {
-        assert_eq!(
-            GizmoShape::Marker {
-                position: [0.0; 3],
-                size_px: 8.0,
-                shape: shape_name.into(),
-                color: [1.0; 4],
-            }
-            .validate(),
-            Ok(()),
-            "shape={shape_name}"
-        );
-    }
-    assert_eq!(
-        GizmoShape::Marker {
+    let expected_wire = [
+        (GizmoMarkerShape::Dot, "dot"),
+        (GizmoMarkerShape::Ring, "ring"),
+        (GizmoMarkerShape::Diamond, "diamond"),
+        (GizmoMarkerShape::Cross, "cross"),
+        (GizmoMarkerShape::Square, "square"),
+        (GizmoMarkerShape::SquareOutline, "squareOutline"),
+    ];
+    assert_eq!(GizmoMarkerShape::ALL, expected_wire.map(|(shape, _)| shape));
+    for (shape, wire) in expected_wire {
+        let marker = GizmoShape::Marker {
             position: [0.0; 3],
             size_px: 8.0,
-            shape: "triangle".into(),
+            shape,
             color: [1.0; 4],
-        }
-        .validate(),
-        Err(ShapeValidationError::UnknownMarkerShape {
-            value: "triangle".into(),
-        })
-    );
+        };
+        assert_eq!(marker.validate(), Ok(()), "shape={shape:?}");
+        let encoded = serde_json::to_value(&marker).unwrap();
+        assert_eq!(encoded["shape"], wire);
+        assert_eq!(serde_json::from_value::<GizmoShape>(encoded).unwrap(), marker);
+    }
+    for unknown in ["triangle", "circle"] {
+        assert!(
+            serde_json::from_str::<GizmoShape>(&format!(
+                r#"{{"kind":"marker","position":[0,0,0],"sizePx":8,"shape":"{unknown}","color":[1,1,1,1]}}"#
+            ))
+            .is_err(),
+            "unknown marker shape '{unknown}' must be rejected on deserialize"
+        );
+    }
     assert_eq!(
         GizmoShape::Arc {
             center: [0.0; 3],

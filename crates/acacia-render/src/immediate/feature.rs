@@ -1,16 +1,21 @@
 use acacia_ecs::World;
-use acacia_gizmos::{GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag};
+use acacia_gizmos::{GizmoDepthMode, GizmoPrimitiveBatch, GizmoRenderFrame, unpack_depth_mode_tag};
 use acacia_rhi::Color;
 
-use crate::camera::{CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace};
+use crate::camera::{
+    CameraViewportPixels, CurrentRenderCamera, CurrentRenderCameraOutput, CurrentRenderView, RenderViewSpace,
+};
 use crate::feature::{AcaciaRenderFeature, NativeRenderFeature, PipelineSlot, RenderPassEvent};
 use crate::frame_target::FRAME_TARGET_GRAPH_OUTPUT;
 use crate::reactive::{REACTIVE, REACTIVE_FORMAT};
 use crate::render_graph::{RenderGraph, RenderGraphContext};
 use crate::target_settings::RenderTargetSettings;
+use crate::world_text::{GizmoLabelDrawEntry, WorldTextDrawList, draw_gizmo_label_in_view};
 
 use super::ImmediateDrawGpu;
 use super::gpu::{GizmoPassKind, ImmediatePipelineKey};
+
+pub(crate) const IMMEDIATE_OVERLAY_FEATURE_ID: &str = "acacia::immediate_overlay";
 
 fn batch_has_primitives(batch: &GizmoPrimitiveBatch) -> bool {
     !batch.segments.is_empty() || !batch.markers.is_empty() || !batch.triangles.is_empty()
@@ -104,6 +109,28 @@ pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) ->
     }
 
     batch_has_primitives(&out).then_some(out)
+}
+
+pub(super) fn overlay_labels_for_camera(world: &World, space: RenderViewSpace) -> Vec<GizmoLabelDrawEntry> {
+    let culling_mask = world
+        .get_resource::<CurrentRenderCamera>()
+        .map_or(u32::MAX, |cam| cam.culling_mask);
+    let Some(list) = world.get_resource::<WorldTextDrawList>() else {
+        return Vec::new();
+    };
+    list.gizmo_labels
+        .iter()
+        .filter(|label| {
+            if (label.layer_mask & culling_mask) == 0 {
+                return false;
+            }
+            match space {
+                RenderViewSpace::World3D => !label.is_2d,
+                RenderViewSpace::World2D => label.is_2d || label.depth_mode == GizmoDepthMode::Overlay,
+            }
+        })
+        .cloned()
+        .collect()
 }
 
 /// Draws depth-tested and occluded-silhouette primitives into `hdr` without view jitter.
@@ -217,7 +244,7 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
     }
 
     fn id(&self) -> &'static str {
-        "acacia::immediate_overlay"
+        IMMEDIATE_OVERLAY_FEATURE_ID
     }
 
     fn event(&self) -> Option<RenderPassEvent> {
@@ -233,7 +260,7 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
     }
 
     fn description(&self) -> &str {
-        "World-space SDF gizmo primitives drawn in 2D and 3D overlay passes"
+        "World-space SDF gizmo primitives and text labels drawn in 2D and 3D overlay passes"
     }
 
     fn add_passes(&self, graph: &mut RenderGraph, ctx: &RenderGraphContext<'_>) {
@@ -241,54 +268,63 @@ impl AcaciaRenderFeature for AcaciaImmediateOverlayFeature {
             let Some(view) = world.get_resource::<CurrentRenderView>() else {
                 return;
             };
-            let view_projection = graph
-                .output_view_projection(view.unjittered_view_projection)
-                .to_cols_array_2d();
-            let Some(batch) = overlay_batch_for_camera(world, view.space) else {
+            let view_projection_mat = graph.output_view_projection(view.unjittered_view_projection);
+            let view_projection = view_projection_mat.to_cols_array_2d();
+            let batch = overlay_batch_for_camera(world, view.space);
+            let labels = overlay_labels_for_camera(world, view.space);
+            if batch.is_none() && labels.is_empty() {
                 return;
-            };
+            }
             if !graph.has_resource(FRAME_TARGET_GRAPH_OUTPUT) {
                 return;
             }
             let viewport = graph.native_output_rect();
+            let label_viewport = CameraViewportPixels {
+                x: viewport.0,
+                y: viewport.1,
+                width: viewport.2,
+                height: viewport.3,
+            };
 
             graph.add_pass("immediate_overlay", |builder| {
                 let target_id = builder.write_to(FRAME_TARGET_GRAPH_OUTPUT);
                 builder.set_execute_with_world(move |context, world, resources| {
-                    let Some(gpu_draw) = world.get_resource::<ImmediateDrawGpu>() else {
-                        return;
-                    };
                     let Some(target_handle) = resources.allocations.texture_handle(target_id) else {
                         return;
                     };
                     let Ok(color_format) = resources.textures.format(target_handle) else {
                         return;
                     };
-                    let key = ImmediatePipelineKey {
-                        color_format,
-                        depth_format: None,
-                        sample_count: 1,
-                        reactive: false,
-                        pass_kind: GizmoPassKind::Overlay,
-                    };
                     let pass = context.pass();
-                    pass.set_viewport(
-                        viewport.0 as f32,
-                        viewport.1 as f32,
-                        viewport.2 as f32,
-                        viewport.3 as f32,
-                        0.0,
-                        1.0,
-                    );
-                    pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
-                    gpu_draw.draw(
-                        pass,
-                        resources.gpu,
-                        key,
-                        view_projection,
-                        [viewport.2, viewport.3],
-                        &batch,
-                    );
+                    if let (Some(batch), Some(gpu_draw)) = (&batch, world.get_resource::<ImmediateDrawGpu>()) {
+                        let key = ImmediatePipelineKey {
+                            color_format,
+                            depth_format: None,
+                            sample_count: 1,
+                            reactive: false,
+                            pass_kind: GizmoPassKind::Overlay,
+                        };
+                        pass.set_viewport(
+                            viewport.0 as f32,
+                            viewport.1 as f32,
+                            viewport.2 as f32,
+                            viewport.3 as f32,
+                            0.0,
+                            1.0,
+                        );
+                        pass.set_scissor_rect(viewport.0, viewport.1, viewport.2, viewport.3);
+                        gpu_draw.draw(
+                            pass,
+                            resources.gpu,
+                            key,
+                            view_projection,
+                            [viewport.2, viewport.3],
+                            batch,
+                        );
+                    }
+                    for label in &labels {
+                        draw_gizmo_label_in_view(pass, world, label, view_projection_mat, color_format, label_viewport);
+                    }
                 });
             });
         });

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Viewports;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Xunit;
 
@@ -169,7 +170,7 @@ public sealed partial class EditorApiSurfaceTests
             EditorGizmos.DrawPolyline(new[] { center, center + Vector3.UnitX }, closed: true);
             EditorGizmos.DrawCross(center, 1f);
             EditorGizmos.DrawAxes(center, Quaternion.Identity, 1f);
-            EditorGizmos.DrawMarker(center, 8f, "diamond");
+            EditorGizmos.DrawMarker(center, 8f, GizmoMarkerShape.Diamond);
             EditorGizmos.DrawLabel(center, "Tag");
         });
         var request = new
@@ -215,6 +216,69 @@ public sealed partial class EditorApiSurfaceTests
     }
 
     [Fact]
+    public void EditorGizmos_DrawMarkerUsesGizmoMarkerShape()
+    {
+        var allShapes = new (GizmoMarkerShape Shape, string Wire)[]
+        {
+            (GizmoMarkerShape.Dot, "dot"),
+            (GizmoMarkerShape.Ring, "ring"),
+            (GizmoMarkerShape.Diamond, "diamond"),
+            (GizmoMarkerShape.Cross, "cross"),
+            (GizmoMarkerShape.Square, "square"),
+            (GizmoMarkerShape.SquareOutline, "squareOutline"),
+        };
+        Assert.Equal(Enum.GetValues<GizmoMarkerShape>(), allShapes.Select(pair => pair.Shape));
+
+        var drawer = new GizmoDrawerEntry("game.Marker", "Fixture", "Draw", GizmoType.Selected, _ =>
+        {
+            var center = new Vector3(1, 2, 3);
+            EditorGizmos.DrawMarker(center);
+            foreach (var (shape, _) in allShapes)
+            {
+                EditorGizmos.DrawMarker(center, 10f, shape, Color.Green);
+            }
+        });
+        var request = new
+        {
+            component = "game.Marker",
+            targets = new[] { Target("marker", selected: true, new[] { 1f, 2f, 3f }, new { }) },
+            runs = new[]
+            {
+                new
+                {
+                    typeName = "Fixture",
+                    method = "Draw",
+                    targets = new[] { 0 },
+                },
+            },
+        };
+        using var result = JsonDocument.Parse(
+            GizmoDrawers.Draw(new[] { drawer }, JsonSerializer.SerializeToUtf8Bytes(request))
+        );
+        var shapes = result.RootElement.GetProperty("shapes").EnumerateArray().ToArray();
+        Assert.Equal(allShapes.Length + 1, shapes.Length);
+        Assert.Equal("marker", shapes[0].GetProperty("kind").GetString());
+        Assert.Equal("dot", shapes[0].GetProperty("shape").GetString());
+        Assert.Equal(8f, shapes[0].GetProperty("sizePx").GetSingle());
+        for (int index = 0; index < allShapes.Length; index++)
+        {
+            var element = shapes[index + 1];
+            Assert.Equal("marker", element.GetProperty("kind").GetString());
+            Assert.Equal(allShapes[index].Wire, element.GetProperty("shape").GetString());
+            Assert.Equal(10f, element.GetProperty("sizePx").GetSingle());
+        }
+        Assert.Empty(result.RootElement.GetProperty("errors").EnumerateArray());
+        Assert.Equal(
+            "shape",
+            Assert
+                .Throws<ArgumentOutOfRangeException>(() =>
+                    EditorGizmos.DrawMarker(Vector3.Zero, shape: (GizmoMarkerShape)99)
+                )
+                .ParamName
+        );
+    }
+
+    [Fact]
     public void GizmoDrawers_FailOnlyTheCallThatDrawsAShapeTheHostCannotRead()
     {
         var drawer = new GizmoDrawerEntry("game.Lamp", "Fixture", "Draw", GizmoType.Selected, target =>
@@ -231,7 +295,7 @@ public sealed partial class EditorApiSurfaceTests
                     EditorGizmos.DrawLabel(Vector3.Zero, null!);
                     break;
                 case "unshaped":
-                    EditorGizmos.DrawMarker(Vector3.Zero, shape: null!);
+                    EditorGizmos.DrawMarker(Vector3.Zero, shape: (GizmoMarkerShape)99);
                     break;
                 default:
                     EditorGizmos.DrawLine(Vector3.Zero, Vector3.One, Color.Blue);
@@ -270,7 +334,10 @@ public sealed partial class EditorApiSurfaceTests
                 Failed("nan", notFinite),
                 Failed("infinite", notFinite),
                 Failed("unlabelled", new ArgumentNullException("text")),
-                Failed("unshaped", new ArgumentNullException("shape")),
+                Failed(
+                    "unshaped",
+                    new ArgumentOutOfRangeException("shape", (GizmoMarkerShape)99, "Unknown gizmo marker shape.")
+                ),
             },
             result.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString())
         );

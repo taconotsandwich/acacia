@@ -81,8 +81,8 @@ Package: `acacia-rendering`. Zone: tooling.
    an art pixel spans >= 6 logical px, else 1-2-5 ladder), painted
    `round(scale factor)` px thick. `pixel_snap_2d` snaps 2D gizmo drags to `1/PPU`.
 8. Extension gizmo shapes queue onto `Gizmos3D` (depth-tested in 3D, `Overlay`
-   in 2D, skipped during `frame_override`) with filled solids, `size_px` markers
-   and `ViewportPalette` axes; `GuidePainter` screen marks are single-pass triangles.
+   in 2D, skipped during `frame_override`) with filled solids, `GizmoMarkerShape`
+   markers and `ViewportPalette` axes; `GuidePainter` screen marks are single-pass triangles.
 9. The view mirrors the host's selection in order (`ViewportRenderer::set_selection`).
    Every selected node is outlined and its guides take the accent across the
    3D view and extensions. The last is the active node, which framing,
