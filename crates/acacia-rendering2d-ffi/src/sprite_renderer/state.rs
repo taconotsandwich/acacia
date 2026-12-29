@@ -37,21 +37,14 @@ pub(super) fn last_sprite_renderer_error_ordinal() -> u8 {
 }
 
 fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRenderer, StatusCode> {
-    let pending = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten();
-    let renderer = match pending.and_then(|pending| pending.present) {
-        Some(false) => None,
-        Some(true) => pending
-            .and_then(|pending| pending.sprite)
-            .map(|id| SpriteRenderer::new(acacia_loader::Handle::new(id))),
-        None => world
-            .get_component::<SpriteRenderer>(entity)
-            .map(|renderer| renderer.clone()),
-    };
-    let Some(mut renderer) = renderer else {
+    let Some(mut renderer) = world
+        .get_component::<SpriteRenderer>(entity)
+        .map(|renderer| renderer.clone())
+    else {
         set_last_error("entity has no SpriteRenderer");
         return Err(StatusCode::ComponentNotFound);
     };
-    if let Some(pending) = pending {
+    if let Some(pending) = is_deferred().then(|| overlay_get_sprite_renderer(entity)).flatten() {
         if let Some(sprite) = pending.sprite {
             renderer.set_sprite(acacia_loader::Handle::new(sprite));
         }

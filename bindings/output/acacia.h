@@ -5022,8 +5022,6 @@ uint64_t acacia_node_asset_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_node_asset_unload(uint64_t handle);
 acacia_status_code acacia_node_asset_root_dimension(uint64_t handle, uint8_t* out_dimension);
 acacia_entity acacia_node_asset_instantiate(uint64_t handle, acacia_node_spawn_options options);
-acacia_status_code acacia_parallax_layer_add(acacia_entity entity);
-acacia_status_code acacia_parallax_layer_remove(acacia_entity entity);
 acacia_status_code acacia_parallax_layer_get(acacia_entity entity, acacia_parallax_layer* out);
 acacia_status_code acacia_parallax_layer_set(acacia_entity entity, const acacia_parallax_layer* data);
 acacia_status_code acacia_parallax_layer_get_clock(acacia_entity entity, uint8_t* out_ptr, int32_t out_cap, uint32_t* out_len);
@@ -5337,8 +5335,6 @@ acacia_status_code acacia_sprite_renderer_set_color(acacia_entity entity, const 
 acacia_status_code acacia_sprite_renderer_get_color(acacia_entity entity, acacia_color* out_color);
 acacia_status_code acacia_sprite_renderer_set_fill(acacia_entity entity, const acacia_color* fill);
 acacia_status_code acacia_sprite_renderer_get_fill(acacia_entity entity, acacia_color* out_fill);
-acacia_status_code acacia_sprite_renderer_add(acacia_entity entity, const uint8_t* asset_id_ptr);
-acacia_status_code acacia_sprite_renderer_remove(acacia_entity entity);
 acacia_status_code acacia_sprite_renderer_set_flip_x(acacia_entity entity, uint8_t flip);
 uint8_t acacia_sprite_renderer_get_flip_x(acacia_entity entity);
 acacia_status_code acacia_sprite_renderer_set_flip_y(acacia_entity entity, uint8_t flip);

@@ -35,7 +35,7 @@ fn read_clock(entity: FfiEntity) -> String {
 }
 
 #[test]
-fn immediate_add_get_set_clock_remove_and_error_ordinals() {
+fn immediate_get_set_clock_and_error_ordinals() {
     let mut world = setup();
     let entity = world.spawn();
     let ffi_entity = FfiEntity::from(entity);
@@ -45,11 +45,15 @@ fn immediate_add_get_set_clock_remove_and_error_ordinals() {
             acacia_parallax_layer_get(ffi_entity, Out::from(&mut FfiParallaxLayer::default())),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(acacia_parallax_layer_add(ffi_entity), StatusCode::Ok);
+        assert_eq!(
+            acacia_parallax_layer_set(ffi_entity, Some(&FfiParallaxLayer::default())),
+            StatusCode::ComponentNotFound
+        );
+        scope.with_mut(|w| {
+            w.add_component(entity, ParallaxLayer::default());
+            assert_eq!(managed_component_exists(w, entity, 87), Some(true));
+        });
         assert_eq!(acacia_parallax_layer_last_error(), PARALLAX_LAYER_NO_ERROR);
-        assert_eq!(acacia_parallax_layer_add(ffi_entity), StatusCode::AlreadyExists);
-
-        scope.with_mut(|w| assert_eq!(managed_component_exists(w, entity, 87), Some(true)));
 
         let defaults = read_scalars(ffi_entity);
         assert_eq!(
@@ -125,10 +129,6 @@ fn immediate_add_get_set_clock_remove_and_error_ordinals() {
         assert_eq!(peek_last_error(), "out: null pointer");
         assert_eq!(acacia_parallax_layer_set(ffi_entity, None), StatusCode::InvalidArgument);
         assert_eq!(peek_last_error(), "data: null pointer");
-
-        assert_eq!(acacia_parallax_layer_remove(ffi_entity), StatusCode::Ok);
-        assert_eq!(acacia_parallax_layer_remove(ffi_entity), StatusCode::ComponentNotFound);
-        scope.with_mut(|w| assert_eq!(managed_component_exists(w, entity, 87), Some(false)));
     })
     .expect("no world is bound");
 }
@@ -137,18 +137,12 @@ fn immediate_add_get_set_clock_remove_and_error_ordinals() {
 fn deferred_read_your_writes_and_rejected_writes_do_not_enqueue() {
     let mut world = setup();
     let entity = world.spawn();
+    world.add_component(entity, ParallaxLayer::default());
     let ffi_entity = FfiEntity::from(entity);
 
     enter_world(&mut world, |scope| {
         enter_deferred();
         begin_script_overlay();
-
-        // Add inside deferred callback is immediately visible to probe and getters.
-        assert_eq!(acacia_parallax_layer_add(ffi_entity), StatusCode::Ok);
-        scope.with_mut(|w| {
-            assert_eq!(managed_component_exists(w, entity, 87), Some(true));
-            assert!(w.get_component::<ParallaxLayer>(entity).is_none());
-        });
 
         let written = FfiParallaxLayer {
             scroll_factor_x: 0.5,

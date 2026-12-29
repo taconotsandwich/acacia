@@ -33,7 +33,6 @@ pub struct PendingCamera2D {
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct PendingSpriteRenderer {
-    pub present: Option<bool>,
     pub sprite: Option<AssetId>,
     pub color: Option<Color>,
     pub fill: Option<Color>,
@@ -55,40 +54,6 @@ pub fn overlay_record_camera_2d(entity: Entity, value: PendingCamera2D) {
 
 pub fn overlay_get_camera_2d(entity: Entity) -> Option<PendingCamera2D> {
     overlay_get_value(entity, "acacia.camera2d")
-}
-
-pub fn overlay_record_sprite_renderer_add(entity: Entity, sprite: AssetId) {
-    overlay_record_value(
-        entity,
-        "acacia.sprite_renderer",
-        PendingSpriteRenderer {
-            present: Some(true),
-            sprite: Some(sprite),
-            color: Some(Color::WHITE),
-            fill: Some(Color::CLEAR),
-            flip_x: Some(false),
-            flip_y: Some(false),
-            visible: Some(true),
-            sort_layer: Some(SortLayer::new(0)),
-            sort_order: Some(SortOrder::new(0)),
-            draw_mode: Some(SpriteDrawMode::Simple),
-            size: Some(Vec2::ONE),
-            filter_mode: Some(SpriteFilterMode::Atlas),
-            mask_interaction: Some(SpriteMaskInteraction::None),
-            material: Some(None),
-        },
-    );
-}
-
-pub fn overlay_record_sprite_renderer_remove(entity: Entity) {
-    overlay_record_value(
-        entity,
-        "acacia.sprite_renderer",
-        PendingSpriteRenderer {
-            present: Some(false),
-            ..Default::default()
-        },
-    );
 }
 
 pub fn overlay_record_sprite_renderer_sprite(entity: Entity, value: AssetId) {
@@ -175,10 +140,10 @@ pub fn overlay_get_sprite_renderer(entity: Entity) -> Option<PendingSpriteRender
 
 #[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct PendingParallaxLayer {
-    pub layer: Option<ParallaxLayer>,
+    pub layer: ParallaxLayer,
 }
 
-pub fn overlay_record_parallax_layer(entity: Entity, layer: Option<ParallaxLayer>) {
+pub fn overlay_record_parallax_layer(entity: Entity, layer: ParallaxLayer) {
     overlay_record_value(entity, "acacia.parallax_layer", PendingParallaxLayer { layer });
 }
 

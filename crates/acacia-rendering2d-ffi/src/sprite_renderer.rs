@@ -85,12 +85,10 @@ pub(super) fn write_sprite_renderer_material(
 }
 
 mod color;
-mod lifecycle;
 mod properties;
 mod sprite;
 mod state;
 
-pub use lifecycle::{acacia_sprite_renderer_add, acacia_sprite_renderer_remove};
 use state::{read_sprite_renderer, update_sprite_renderer};
 
 pub use color::{

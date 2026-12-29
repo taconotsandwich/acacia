@@ -2997,15 +2997,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-persistence")]
         fn acacia_options_save();
         #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_parallax_layer_add();
-        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_parallax_layer_get();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_parallax_layer_get_clock();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_parallax_layer_last_error();
-        #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_parallax_layer_remove();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_parallax_layer_set();
         #[cfg(feature = "acacia-rendering2d")]
@@ -3811,8 +3807,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_pixels_per_unit();
         #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_sprite_renderer_add();
-        #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_color();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_get_draw_mode();
@@ -3840,8 +3834,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_sprite_renderer_get_visible();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_last_error();
-        #[cfg(feature = "acacia-rendering2d")]
-        fn acacia_sprite_renderer_remove();
         #[cfg(feature = "acacia-rendering2d")]
         fn acacia_sprite_renderer_set_color();
         #[cfg(feature = "acacia-rendering2d")]
@@ -7838,15 +7830,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-persistence")]
     black_box(acacia_options_save as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_parallax_layer_add as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_parallax_layer_get as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_parallax_layer_get_clock as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_parallax_layer_last_error as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_parallax_layer_remove as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_parallax_layer_set as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
@@ -8652,8 +8640,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_pixels_per_unit as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_sprite_renderer_add as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_color as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_get_draw_mode as *const () as usize);
@@ -8681,8 +8667,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_sprite_renderer_get_visible as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_last_error as *const () as usize);
-    #[cfg(feature = "acacia-rendering2d")]
-    black_box(acacia_sprite_renderer_remove as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]
     black_box(acacia_sprite_renderer_set_color as *const () as usize);
     #[cfg(feature = "acacia-rendering2d")]

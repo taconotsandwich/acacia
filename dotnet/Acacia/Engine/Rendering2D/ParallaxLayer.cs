@@ -29,25 +29,6 @@ public sealed partial class ParallaxLayer : Component2D
         Transform2D = Transform2D.For(entity);
     }
 
-    /// <summary>Attach a default <see cref="ParallaxLayer"/> to <paramref name="entity"/>.</summary>
-    public static ParallaxLayer Add(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_parallax_layer_add(entity), "failed to add ParallaxLayer");
-        return (ParallaxLayer)
-            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.ParallaxLayer, () =>
-                new ParallaxLayer(entity)
-            )!;
-    }
-
-    /// <summary>Remove the entity's <see cref="ParallaxLayer"/> component.</summary>
-    public static void Remove(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_parallax_layer_remove(entity), "failed to remove ParallaxLayer");
-        NativeComponentCache.Remove(entity, ManagedComponentKind.ParallaxLayer);
-    }
-
     /// <summary>Return the entity's <see cref="ParallaxLayer"/> wrapper, throwing if absent.</summary>
     public static ParallaxLayer Of(Entity entity)
     {

@@ -1,9 +1,12 @@
 using System.Numerics;
+using Acacia.Editor.Testing;
 using Acacia.Engine.Rendering2D;
+using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public sealed class SpriteRendererTests
 {
     [Fact]
@@ -28,11 +31,10 @@ public sealed class SpriteRendererTests
         if (
             !NativeFfiFixture.IsAvailable(
                 "rendering2d.sprite_renderer",
-                "acacia_test_world_install",
-                "acacia_test_world_uninstall",
-                "acacia_entity_create",
-                "acacia_sprite_renderer_add",
-                "acacia_sprite_renderer_remove",
+                "acacia_script_harness_install",
+                "acacia_script_harness_uninstall",
+                "acacia_script_harness_add_component",
+                "acacia_node_create_with_dimension",
                 "acacia_sprite_renderer_get_draw_mode",
                 "acacia_sprite_renderer_set_draw_mode",
                 "acacia_sprite_renderer_get_size",
@@ -46,55 +48,44 @@ public sealed class SpriteRendererTests
         )
             return;
 
-        ulong worldHandle = NativeTestFixtures.acacia_test_world_install();
-        Assert.NotEqual(0ul, worldHandle);
-        try
-        {
-            Entity entity = NativeMethods.acacia_entity_create();
-            AssetRef<SpriteAsset> sprite = AssetRef<SpriteAsset>.From(Guid.NewGuid());
-            SpriteRenderer renderer = SpriteRenderer.Add(entity, sprite);
+        using var harness = new ScriptHarness();
+        Node node = World.CreateNode(NodeDimension.D2);
+        SpriteRenderer renderer = harness.AddComponent<SpriteRenderer>(node);
 
-            Assert.Equal(SpriteDrawMode.Simple, renderer.DrawMode);
-            Assert.Equal(Vector2.One, renderer.Size);
-            Assert.Equal(SpriteFilterMode.Atlas, renderer.FilterMode);
+        Assert.Equal(SpriteDrawMode.Simple, renderer.DrawMode);
+        Assert.Equal(Vector2.One, renderer.Size);
+        Assert.Equal(SpriteFilterMode.Atlas, renderer.FilterMode);
 
-            renderer.DrawMode = SpriteDrawMode.Sliced;
-            renderer.Size = new Vector2(4.5f, 2.25f);
-            renderer.FilterMode = SpriteFilterMode.Nearest;
+        renderer.DrawMode = SpriteDrawMode.Sliced;
+        renderer.Size = new Vector2(4.5f, 2.25f);
+        renderer.FilterMode = SpriteFilterMode.Nearest;
 
-            Assert.Equal(SpriteDrawMode.Sliced, renderer.DrawMode);
-            Assert.Equal(new Vector2(4.5f, 2.25f), renderer.Size);
-            Assert.Equal(SpriteFilterMode.Nearest, renderer.FilterMode);
+        Assert.Equal(SpriteDrawMode.Sliced, renderer.DrawMode);
+        Assert.Equal(new Vector2(4.5f, 2.25f), renderer.Size);
+        Assert.Equal(SpriteFilterMode.Nearest, renderer.FilterMode);
 
-            renderer.DrawMode = SpriteDrawMode.Tiled;
-            renderer.Size = Vector2.Zero;
-            renderer.FilterMode = SpriteFilterMode.Linear;
+        renderer.DrawMode = SpriteDrawMode.Tiled;
+        renderer.Size = Vector2.Zero;
+        renderer.FilterMode = SpriteFilterMode.Linear;
 
-            Assert.Equal(SpriteDrawMode.Tiled, renderer.DrawMode);
-            Assert.Equal(Vector2.Zero, renderer.Size);
-            Assert.Equal(SpriteFilterMode.Linear, renderer.FilterMode);
+        Assert.Equal(SpriteDrawMode.Tiled, renderer.DrawMode);
+        Assert.Equal(Vector2.Zero, renderer.Size);
+        Assert.Equal(SpriteFilterMode.Linear, renderer.FilterMode);
 
-            foreach (
-                Vector2 invalid in new[]
-                {
-                    new Vector2(-0.5f, 1f),
-                    new Vector2(1f, -0.5f),
-                    new Vector2(float.NaN, 1f),
-                    new Vector2(1f, float.PositiveInfinity),
-                }
-            )
+        foreach (
+            Vector2 invalid in new[]
             {
-                SpriteRendererException error = Assert.Throws<SpriteRendererException>(() => renderer.Size = invalid);
-                Assert.Equal(SpriteRendererError.InvalidSize, error.Error);
+                new Vector2(-0.5f, 1f),
+                new Vector2(1f, -0.5f),
+                new Vector2(float.NaN, 1f),
+                new Vector2(1f, float.PositiveInfinity),
             }
-
-            Assert.Equal(Vector2.Zero, renderer.Size);
-
-            SpriteRenderer.Remove(entity);
-        }
-        finally
+        )
         {
-            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(worldHandle));
+            SpriteRendererException error = Assert.Throws<SpriteRendererException>(() => renderer.Size = invalid);
+            Assert.Equal(SpriteRendererError.InvalidSize, error.Error);
         }
+
+        Assert.Equal(Vector2.Zero, renderer.Size);
     }
 }
