@@ -265,7 +265,7 @@ fn create_tilemap3d_is_not_declared_without_the_package() {
             !declarations
                 .overlays
                 .iter()
-                .any(|overlay| overlay.id == "acacia.tilemap3d.palette")
+                .any(|overlay| overlay.id == "acacia.tilemap.palette")
         );
         assert!(
             !declarations

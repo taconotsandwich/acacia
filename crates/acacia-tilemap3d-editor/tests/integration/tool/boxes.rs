@@ -4,9 +4,9 @@ impl TileTools {
     fn box_mode(&self, mode: u8, axis: CellAxis, level: i32) {
         let mut state = self.brush(None);
         state["mode"] = json!(mode);
-        state["orientation"] = json!(17);
-        state["floorAxis"] = json!(axis as u8);
-        state["floorLevel"] = json!(level);
+        state["transform"]["orientation"] = json!(17);
+        state["transform"]["floorAxis"] = json!(axis as u8);
+        state["transform"]["floorLevel"] = json!(level);
         assert_eq!(self.brush(Some(state))["mode"], mode);
     }
 

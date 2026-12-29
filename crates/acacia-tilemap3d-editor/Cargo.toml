@@ -5,33 +5,31 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
-# package_asset! expands acacia-script-rs linkme registration in this crate.
-[package.metadata.cargo-machete]
-ignored = ["acacia-script-rs"]
-
 [features]
 default = ["plugin"]
-# The brush facade and the palette, which run in the editor's script runtime.
-# The headless editor CLI links only the routes and their host handlers, so it
-# leaves them out and does not reach the script runtime.
+# The 3D brush transform facade used with acacia-tilemap-editor::brush::TilemapBrush
+# in the editor's script runtime. The headless editor CLI links only the routes
+# and host handlers, leaving the script runtime out.
 plugin = [
-    "dep:acacia-editor-build",
-    "dep:acacia-editor-rs",
-    "dep:acacia-script-rs",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/plugin",
     "dep:acacia-tilemap3d",
     "dep:serde",
     "dep:serde_json",
     "dep:thiserror",
 ]
-# The tilemap3d route specs, for the registry.
+# The tilemap3d-only route spec (Tileset3D.FromSelectedModel), for the registry.
 routes = []
-# Their handlers, for the editor host and the live editor.
+# The 3D tilemap dimension handler and model-to-tileset route handler, for the
+# editor host and live editor.
 host = [
     "routes",
     "dep:acacia-asset",
     "dep:acacia-core",
     "dep:acacia-editor",
     "dep:acacia-loader",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
     "dep:acacia-tilemap3d",
     "acacia-tilemap3d/authoring",
     "dep:base64",
@@ -61,11 +59,10 @@ acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["st
 acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
-acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
 acacia-mesh = { path = "../acacia-mesh", optional = true }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d", "node-references"], optional = true }
-acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, optional = true }
 base64 = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
@@ -87,9 +84,12 @@ acacia-editor-host = { path = "../acacia-editor-host", default-features = false,
 # manifest.
 acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-tilemap3d"] }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs" }
 acacia-mesh = { path = "../acacia-mesh" }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
 acacia-render3d = { path = "../acacia-render3d" }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"] }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor" }
 acacia-tilemap3d = { path = "../acacia-tilemap3d", default-features = false, features = ["authoring"] }
 base64.workspace = true
 glam.workspace = true
@@ -101,11 +101,6 @@ toml = { workspace = true, features = ["parse"] }
 name = "integration"
 path = "tests/integration/main.rs"
 required-features = ["host", "world-view"]
-
-# The palette's assets compile only with the plugin that serves them, so the
-# routes alone do not build the editor.
-[build-dependencies]
-acacia-editor-build = { path = "../acacia-editor-build", optional = true }
 
 [lints]
 workspace = true

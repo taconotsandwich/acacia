@@ -13,8 +13,7 @@ pub enum EditorEventKind {
     UndoChanged,
     #[serde(rename = "terrain2dPointSelectionChanged")]
     Terrain2DPointSelectionChanged,
-    #[serde(rename = "tilemap3dBrushChanged")]
-    Tilemap3DBrushChanged,
+    TilemapBrushChanged,
     BuildStarted,
     BuildFinished,
     AssetsChanged,
@@ -31,7 +30,7 @@ impl EditorEventKind {
         Self::WorldChanged,
         Self::UndoChanged,
         Self::Terrain2DPointSelectionChanged,
-        Self::Tilemap3DBrushChanged,
+        Self::TilemapBrushChanged,
         Self::BuildStarted,
         Self::BuildFinished,
         Self::AssetsChanged,
@@ -48,7 +47,7 @@ impl EditorEventKind {
             Self::WorldChanged => "worldChanged",
             Self::UndoChanged => "undoChanged",
             Self::Terrain2DPointSelectionChanged => "terrain2dPointSelectionChanged",
-            Self::Tilemap3DBrushChanged => "tilemap3dBrushChanged",
+            Self::TilemapBrushChanged => "tilemapBrushChanged",
             Self::BuildStarted => "buildStarted",
             Self::BuildFinished => "buildFinished",
             Self::AssetsChanged => "assetsChanged",

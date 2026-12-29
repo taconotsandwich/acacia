@@ -121,7 +121,7 @@ typedef struct acacia_editor_service {
     /* During load only. Calls callback with every event of kind, as JSON valid
      * during the call, until the plugin unloads. The kinds are playModeChanged,
      * worldChanged, hierarchyChanged, selectionChanged, undoChanged,
-     * terrain2dPointSelectionChanged, tilemap3dBrushChanged, buildStarted,
+     * terrain2dPointSelectionChanged, tilemapBrushChanged, buildStarted,
      * buildFinished and assetsChanged. A failure reports why through set_error. */
     int32_t (*subscribe)(const char* kind, acacia_editor_event_fn callback, void* user);
     /* During load only. Adds a command, with a menu item when menu_path is not

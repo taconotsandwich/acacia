@@ -1,54 +1,52 @@
 # acacia-tilemap3d-editor
 
-The editor side of 3D tilemaps: the `acacia-tilemap3d` package routes and
-their host handlers, a Rust facade over the shared brush, the palette
-page, and what 3D tilemaps add to the World View.
+The editor side of 3D tilemaps: the 3D dimension handler plugged into
+`acacia-tilemap-editor`, the 3D model-to-tileset route, the 3D brush
+transform facade, and what 3D tilemaps add to the World View.
 
 Package: `acacia-tilemap3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Declares the package routes and answers them in the editor host: the
-  `TileData3D` query, a free tile data path, a tileset built from a
-  model, the brush state and a tileset's tiles.
-- Gives Rust editor plugins `Tilemap3DBrush` and ships `Palette.html`.
+- Registers a `TilemapDimensionHandler` for `TilemapDimension::D3` with
+  `acacia-tilemap-editor` so the shared `TileData.Query`,
+  `Tilemap.ResolveTileDataPath` and `Tileset.GetTiles` routes answer 3D
+  requests.
+- Declares and answers `Acacia.Editor.Session.Tileset3D.FromSelectedModel`.
+- Provides `Tilemap3DTransform` implementing `TilemapBrushTransform` for
+  Rust editor plugins using `acacia-tilemap-editor::brush::TilemapBrush`.
 - Adds the 3D tilemap plugins, tile asset status and ray picking to the
   World View.
-- Holds no tilemap logic or gestures: cells, raycasts and tilesets are
-  `acacia-tilemap3d`'s, and the paint tool, palette overlay and creation menu
-  are the managed editor's, in `dotnet/Acacia/Editor/Tilemap3D`.
+- Holds no shared brush, palette or stroke logic: those live in
+  `acacia-tilemap-editor` and `dotnet/Acacia/Editor/Tilemap`, while the 3D
+  targeting, transform, preview and creation menu live in
+  `dotnet/Acacia/Editor/Tilemap3D`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `routes` | `Tilemap3DRoute`: six authoring routes and the tileset asset route |
-| `host` | The session and live package route handlers |
-| `tile_data`, `tileset_tiles`, `tileset_from_model` | The `TileData3D` query, a tileset's tiles, a `Tileset3D` source from a model |
-| `brush` | `Tilemap3DBrush`, `Tilemap3DBrushState`, `Tilemap3DPaintMode`, `Tilemap3DBrushError` |
+| `routes` | `Tilemap3DRoute`: `Tileset3D.FromSelectedModel` at order 26 |
+| `host` | The `acacia-tilemap3d` route handler and `TilemapDimension::D3` handler |
+| `tile_data`, `tileset_tiles`, `tileset_from_model` | The `TileData3D` query, a `Tileset3D`'s tiles envelope, a `Tileset3D` source from a model |
+| `brush` | `Tilemap3DTransform` and `Tilemap3DTransformError` |
 | `src/world_view/` | `stages` (the plugins), `assets` (tile asset status), `picking` |
-| `build.rs`, `editor-assets/` | Compiles the palette assets; `Palette.html` ships through `package_asset!` |
 
 ## Key types
 
-- `Tilemap3DRoute`: the route group, split into two registry groups: the
-  authoring routes at `order` 25, after the editor tool routes, and the
-  tileset asset route at `order` 75, after the asset editing routes.
-- `Tilemap3DBrush`: a handle to the session brush in an editor callback;
-  reads and sets its tile, orientation, mode and floor, and subscribes to
-  `Tilemap3DBrushChanged`.
+- `Tilemap3DRoute`: the 3D-only route group registered at `order` 26,
+  after the shared tilemap authoring routes at `order` 25.
+- `Tilemap3DTransform`: `orientation`, `floor_axis` and `floor_level`
+  serialized with `TilemapBrush::state_with_transform` and
+  `TilemapBrush::set_with_transform`.
 
 ## Invariants and decisions
 
-1. The tile data query is a pure function of its request. The path route
-   reads the session, and the tileset query opens the project named in the
-   published snapshot. The model route needs `world-view`; the brush routes need
-   a live editor and reach the managed `InvokeTilemap3DBrush` callback. A
-   bare session answers both with a state error. A brush change raises
-   `tilemap3dBrushChanged` without asking the tool.
-2. One session brush serves the paint tool, the palette and the Rust and
-   C# facades. Tile ids are at least -1, orientations below 24, and the
-   floor axis one of `CellAxis::ALL`.
+1. The tile data query is a pure function of its request. The tileset query
+   opens the project named in the published snapshot and returns a JSON
+   object with a `tiles` array. The model route needs `world-view`; a bare
+   session answers it with a state error.
+2. Orientations stay below 24 and the floor axis is one of `CellAxis::ALL`.
 3. The tile data query decodes base64 `TileData3D` bytes, or authored
    source, runs one typed operation and returns a value or the encoded
    bytes. The managed editor's `EditorTileData3D` edits cells through it.
@@ -70,28 +68,28 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor-protocol` always; `acacia-editor-rs`, `acacia-script-rs`,
-  `serde`, `serde_json`, `thiserror` (`plugin`); `acacia-editor`,
+- `acacia-editor-protocol` always; `acacia-tilemap-editor` (`plugin` or
+  `host`), `serde`, `serde_json`, `thiserror` (`plugin`); `acacia-editor`,
   `acacia-asset`, `acacia-loader`, `base64` (`host`);
   `acacia-editor-host`, `acacia-ecs`, `acacia-mesh`, `acacia-node`
   (`world-view`); `acacia-tilemap3d` (default features off, plus
-  `authoring` for `host` and `render-3d` for `world-view`);
-  `acacia-editor-build` to build.
+  `authoring` for `host` and `render-3d` for `world-view`).
 - Dependents: `acacia-editor-app` (`plugin`, `host`, `world-view`),
   `acacia-editor-cli` and `acacia-editor-cdylib` (`host`).
 
 ## Features
 
-- `plugin` (default): `Tilemap3DBrush` and the palette.
-- `routes`: the route specs alone. `host`: `routes` and their handlers.
+- `plugin` (default): `Tilemap3DTransform` over `acacia-tilemap-editor/plugin`.
+- `routes`: the 3D-only route spec alone. `host`: `routes`, the 3D
+  dimension handler and `Tileset3D.FromSelectedModel` handler.
 - `world-view`: the World View stage, asset status and picking; with
   `host`, the tileset from a model. The node dependency uses the reference
   codec to read packed model instances.
 
 ## Testing
 
-- `src/tests/host.rs`, `src/tests/brush.rs`: invariant 1 and the facade
-  against a fake host.
+- `src/tests/host.rs`, `src/tests/brush.rs`: invariant 1 through the shared
+  host and `Tilemap3DTransform` through `TilemapBrush`.
 - `tests/integration/` (`host`, `world-view`) drives a live editor host
   and the managed paint tool: strokes, box fill and erase, undo, the
   creation menu, the tileset from a model, and the package's surfaces
@@ -108,4 +106,4 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 - `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
   `crates/acacia-editor-cli/src/package_editors.rs` and
   `crates/acacia-editor-cdylib/src/lib.rs`.
-- `Tilemap3DBrush::current` for editor plugins.
+- `Tilemap3DTransform`, paired with `acacia_tilemap_editor::brush::TilemapBrush`.

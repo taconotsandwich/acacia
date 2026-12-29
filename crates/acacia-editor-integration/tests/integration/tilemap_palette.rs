@@ -2,6 +2,7 @@
 
 use acacia_rendering_editor::viewport::ViewportRenderer;
 extern crate acacia_tilemap3d_editor;
+extern crate acacia_tilemap_editor;
 
 use crate::editor_driver::{fixture_from, host_frame, managed_session_turn, run_until_idle};
 use acacia_app::App;
@@ -29,21 +30,25 @@ use {
     acacia_ui_mount::{UIDocumentStore, UISelectionKey},
 };
 
-const PALETTE: &str = "acacia.tilemap3d.palette";
+const PALETTE: &str = "acacia.tilemap.palette";
 const BODY: &str = "tilemap-palette";
 const TOOL: &str = "acacia.tilemap3d.paint";
 const INITIALIZE: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Tilemap3D;
 using Acacia.Engine.Tilemap3D;
 public static class PaletteFixture {
     [OnCodeInitializing] public static void Initialize() {
-        var brush = Tilemap3DBrush.Current;
+        var brush = TilemapBrush.Current;
         brush.TileId = 7;
-        brush.Orientation = CellOrientation.Identity;
-        brush.Mode = Tilemap3DPaintMode.Paint;
-        brush.FloorAxis = CellAxis.PositiveY;
-        brush.FloorLevel = 0;
+        brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
+        var transform = Tilemap3DTransform.Current;
+        transform.Orientation = CellOrientation.Identity;
+        transform.FloorAxis = CellAxis.PositiveY;
+        transform.FloorLevel = 0;
     }
 }
 "#;
@@ -181,9 +186,10 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
 }
 
 fn brush(thread: &SessionThread) -> Value {
-    let response = thread.handle().dispatch(EditorHostRequest::new(
-        acacia_tilemap3d_editor::routes::api::EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE,
-    ));
+    let response = thread.handle().dispatch(
+        EditorHostRequest::new(acacia_tilemap_editor::routes::api::EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE)
+            .with_argument("dimension", "3d".into()),
+    );
     assert!(response.is_success(), "{response:?}");
     serde_json::to_value(response.value.unwrap()).unwrap()
 }
@@ -242,6 +248,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         "mode-pick",
         "mode-boxfill",
         "mode-boxerase",
+        "mode-autotile",
         "floor-PositiveX",
         "floor-PositiveY",
         "floor-PositiveZ",
@@ -274,20 +281,22 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     assert_eq!(brush(&thread)["mode"], 3);
     click(&mut app, "mode-boxerase");
     assert_eq!(brush(&thread)["mode"], 4);
+    click(&mut app, "mode-autotile");
+    assert_eq!(brush(&thread)["mode"], 5);
     click(&mut app, "mode-paint");
     assert_eq!(brush(&thread)["mode"], 0);
     assert_no_history(&thread, "after mode controls");
     click(&mut app, "floor-PositiveX");
-    assert_eq!(brush(&thread)["floorAxis"], 2);
+    assert_eq!(brush(&thread)["transform"]["floorAxis"], 2);
     click(&mut app, "floor-PositiveZ");
-    assert_eq!(brush(&thread)["floorAxis"], 4);
+    assert_eq!(brush(&thread)["transform"]["floorAxis"], 4);
     click(&mut app, "floor-PositiveY");
-    assert_eq!(brush(&thread)["floorAxis"], 0);
+    assert_eq!(brush(&thread)["transform"]["floorAxis"], 0);
     assert_no_history(&thread, "after axis controls");
     click(&mut app, "floor-level");
     field_focus::retype(&mut app, "3");
     viewport::keys(&mut app, &[("Enter", true), ("Enter", false)]);
-    assert_eq!(brush(&thread)["floorLevel"], 3);
+    assert_eq!(brush(&thread)["transform"]["floorLevel"], 3);
     assert_no_history(&thread, "after floor level");
     let grid = content_rect(&app, BODY, "tiles").1;
     assert!(
@@ -328,7 +337,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     );
     click_at(&mut app, center(found));
     assert_eq!(brush(&thread)["tileId"], 30);
-    assert_eq!(brush(&thread)["orientation"], 0);
+    assert_eq!(brush(&thread)["transform"]["orientation"], 0);
     assert_no_history(&thread, "after filtering and selection");
     let old_canvas = content_rect(&app, BODY, "tile-search").0;
     thread

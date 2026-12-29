@@ -482,6 +482,7 @@ _lint-editor *args:
         -p acacia-rendering3d-editor \
         -p acacia-rendering-editor \
         -p acacia-terrain2d-editor \
+        -p acacia-tilemap-editor \
         -p acacia-tilemap2d-editor \
         -p acacia-tilemap3d-editor \
         -p acacia-ui-editor \
@@ -517,6 +518,7 @@ _lint-editor *args:
         --features acacia-graph-editor/host \
         --features acacia-graph-editor/shell \
         --features acacia-ui-editor/host \
+        --features acacia-tilemap-editor/host \
         --features acacia-tilemap3d-editor/host \
         --features acacia-tilemap3d-editor/world-view \
         --features acacia-timeline-editor/shell \

@@ -46,13 +46,15 @@ internal static class RouteIds
     internal const string EDITOR_WINDOW_TOOLS_SET_ACTIVE = "Acacia.Editor.Window.Tools.SetActive";
     internal const string EDITOR_WINDOW_VIEWPORT_SNAP_SETTINGS = "Acacia.Editor.Window.Viewport.SnapSettings";
     internal const string EDITOR_WINDOW_VIEWPORT_ACTIVE_TOOL = "Acacia.Editor.Window.Viewport.ActiveTool";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    internal const string EDITOR_SESSION_TILE_DATA_QUERY = "Acacia.Editor.Session.TileData.Query";
+    internal const string EDITOR_SESSION_TILEMAP_RESOLVE_TILE_DATA_PATH = "Acacia.Editor.Session.Tilemap.ResolveTileDataPath";
+    internal const string EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE = "Acacia.Editor.Session.TilemapBrush.GetState";
+    internal const string EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE = "Acacia.Editor.Session.TilemapBrush.SetState";
+    internal const string EDITOR_SESSION_TILEMAP_BRUSH_CHANGED = "Acacia.Editor.Session.TilemapBrush.Changed";
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    internal const string EDITOR_SESSION_TILE_DATA3D_QUERY = "Acacia.Editor.Session.TileData3D.Query";
-    internal const string EDITOR_SESSION_TILEMAP3D_RESOLVE_TILE_DATA_PATH = "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath";
     internal const string EDITOR_SESSION_TILESET3D_FROM_SELECTED_MODEL = "Acacia.Editor.Session.Tileset3D.FromSelectedModel";
-    internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_GET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.GetState";
-    internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_SET_STATE = "Acacia.Editor.Session.Tilemap3DBrush.SetState";
-    internal const string EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED = "Acacia.Editor.Session.Tilemap3DBrush.Changed";
 #endif
     internal const string EDITOR_SESSION_SCRIPTING_SCRIPT_RELOAD_STATE = "Acacia.Editor.Session.Scripting.ScriptReloadState";
     internal const string EDITOR_SESSION_SCRIPTING_SET_SCRIPT_CHANGE_POLICY = "Acacia.Editor.Session.Scripting.SetScriptChangePolicy";
@@ -135,8 +137,8 @@ internal static class RouteIds
 #endif
     internal const string EDITOR_SESSION_ASSETS_START_ASSET_EDITING = "Acacia.Editor.Session.Assets.StartAssetEditing";
     internal const string EDITOR_SESSION_ASSETS_STOP_ASSET_EDITING = "Acacia.Editor.Session.Assets.StopAssetEditing";
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    internal const string EDITOR_SESSION_TILESET3D_GET_TILES = "Acacia.Editor.Session.Tileset3D.GetTiles";
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    internal const string EDITOR_SESSION_TILESET_GET_TILES = "Acacia.Editor.Session.Tileset.GetTiles";
 #endif
     internal const string EDITOR_SESSION_UNDO_EXECUTE = "Acacia.Editor.Session.Undo.Execute";
     internal const string EDITOR_SESSION_UNDO_RECORD = "Acacia.Editor.Session.Undo.Record";

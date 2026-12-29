@@ -25,6 +25,11 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     acacia_terrain2d_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-tilemap3d")]
     acacia_tilemap3d_editor::register(_registry);
+    #[cfg(any(
+        feature = "editor-package-acacia-tilemap",
+        feature = "editor-package-acacia-tilemap3d"
+    ))]
+    acacia_tilemap_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-timeline")]
     acacia_timeline_editor::register(_registry);
     #[cfg(feature = "editor-package-acacia-tweening")]

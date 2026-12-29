@@ -7,7 +7,7 @@ public sealed partial class EditorApiSurfaceTests
     private const string TerrainOverlay = "acacia.terrain2d.point";
     private const string TerrainTool = "acacia.terrain2d.shape";
     private const string TerrainCreation = "Create/2D/Terrain 2D (Closed)";
-    private const string TilemapOverlay = "acacia.tilemap3d.palette";
+    private const string TilemapOverlay = "acacia.tilemap.palette";
     private const string TilemapTool = "acacia.tilemap3d.paint";
     private const string TilemapCreation = "Create/3D/Tilemap 3D";
     private const string TilesetAction = "Assets/Create Tileset 3D From Model";

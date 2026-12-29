@@ -17,6 +17,8 @@ editor-package-acacia-terrain2d = [
     "acacia-terrain2d-editor/host",
 ]
 editor-package-acacia-tilemap3d = [
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
     "dep:acacia-tilemap3d-editor",
     "acacia-tilemap3d-editor/host",
 ]
@@ -27,6 +29,7 @@ acacia-editor-ffi = { path = "../acacia-editor-ffi" }
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-ffi-abi = { path = "../acacia-ffi-abi" }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", default-features = false, optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
 acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", default-features = false, optional = true }
 
 [dev-dependencies]

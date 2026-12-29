@@ -70,16 +70,20 @@ fn localize_3d(parent: &[TransformData3D], pose: &TransformData3D) -> TransformD
 }
 const RESET_BRUSH: &str = r#"
 using Acacia.Editor;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Tilemap3D;
 using Acacia.Engine.Tilemap3D;
 public static class TilemapToolFixture {
     [OnCodeInitializing] public static void Initialize() {
-        var brush = Tilemap3DBrush.Current;
+        var brush = TilemapBrush.Current;
         brush.TileId = 7;
-        brush.Orientation = CellOrientation.Identity;
-        brush.Mode = Tilemap3DPaintMode.Paint;
-        brush.FloorAxis = CellAxis.PositiveY;
-        brush.FloorLevel = 0;
+        brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
+        var transform = Tilemap3DTransform.Current;
+        transform.Orientation = CellOrientation.Identity;
+        transform.FloorAxis = CellAxis.PositiveY;
+        transform.FloorLevel = 0;
     }
 }
 "#;
@@ -281,8 +285,14 @@ impl TileTools {
     fn brush(&self, state: Option<Value>) -> Value {
         let _scope = self.services.extension_scope();
         let (api, arguments) = match state {
-            Some(state) => ("Acacia.Editor.Session.Tilemap3DBrush.SetState", json!({"state": state})),
-            None => ("Acacia.Editor.Session.Tilemap3DBrush.GetState", json!({})),
+            Some(state) => (
+                "Acacia.Editor.Session.TilemapBrush.SetState",
+                json!({"dimension": "3d", "state": state}),
+            ),
+            None => (
+                "Acacia.Editor.Session.TilemapBrush.GetState",
+                json!({"dimension": "3d"}),
+            ),
         };
         let result = self.services.dispatch(
             &EditorHost::new(),
@@ -412,8 +422,17 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
             &request(api, arguments),
         )
     };
-    let state = json!({"tileId": 7, "orientation": 17, "mode": 1, "floorAxis": 4, "floorLevel": -3});
-    let changed = route("Acacia.Editor.Session.Tilemap3DBrush.SetState", json!({"state": state}));
+    let state = json!({
+        "tileId": 7,
+        "mode": 1,
+        "autoTileSet": -1,
+        "autoTileTerrain": -1,
+        "transform": {"orientation": 17, "floorAxis": 4, "floorLevel": -3}
+    });
+    let changed = route(
+        "Acacia.Editor.Session.TilemapBrush.SetState",
+        json!({"dimension": "3d", "state": state}),
+    );
     assert!(changed.is_success(), "{changed:?}");
     assert_eq!(serde_json::to_value(changed.value.unwrap()).unwrap(), state);
     tools.services.deliver_editor_events();
@@ -421,25 +440,34 @@ fn brush_routes_share_typed_state_and_emit_only_real_change_notifications() {
         recorder
             .take()
             .iter()
-            .filter(|event| event.contains("tilemap3dBrushChanged"))
+            .filter(|event| event.contains("tilemapBrushChanged"))
             .count(),
         1
     );
-    assert!(route("Acacia.Editor.Session.Tilemap3DBrush.SetState", json!({"state": state})).is_success());
-    tools.services.deliver_editor_events();
-    assert!(recorder.take().is_empty());
-    let mut invalid = state.clone();
-    invalid["orientation"] = json!(24);
     assert!(
-        !route(
-            "Acacia.Editor.Session.Tilemap3DBrush.SetState",
-            json!({"state": invalid})
+        route(
+            "Acacia.Editor.Session.TilemapBrush.SetState",
+            json!({"dimension": "3d", "state": state})
         )
         .is_success()
     );
     tools.services.deliver_editor_events();
     assert!(recorder.take().is_empty());
-    let observed = route("Acacia.Editor.Session.Tilemap3DBrush.GetState", json!({}));
+    let mut invalid = state.clone();
+    invalid["transform"]["orientation"] = json!(24);
+    assert!(
+        !route(
+            "Acacia.Editor.Session.TilemapBrush.SetState",
+            json!({"dimension": "3d", "state": invalid})
+        )
+        .is_success()
+    );
+    tools.services.deliver_editor_events();
+    assert!(recorder.take().is_empty());
+    let observed = route(
+        "Acacia.Editor.Session.TilemapBrush.GetState",
+        json!({"dimension": "3d"}),
+    );
     assert!(observed.is_success(), "{observed:?}");
     assert_eq!(serde_json::to_value(observed.value.unwrap()).unwrap(), state);
 }
@@ -486,7 +514,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
     tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
     let mut brush = tools.brush(None);
-    brush["orientation"] = json!(17);
+    brush["transform"]["orientation"] = json!(17);
     tools.brush(Some(brush.clone()));
     tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary);
     tools.pointer(ToolPointerPhase::Up, 0.25, ToolPointerButton::Primary);
@@ -496,7 +524,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
         CellOrientation::new(17).unwrap()
     );
     brush["mode"] = json!(2);
-    brush["orientation"] = json!(5);
+    brush["transform"]["orientation"] = json!(5);
     tools.brush(Some(brush));
     assert_eq!(
         tools.pointer(ToolPointerPhase::Down, 0.25, ToolPointerButton::Primary),
@@ -504,7 +532,7 @@ fn hit_face_paint_right_drag_erase_and_pick_share_the_committed_cells() {
     );
     let mut picked = tools.brush(None);
     assert_eq!(picked["tileId"], 7);
-    assert_eq!(picked["orientation"], 17);
+    assert_eq!(picked["transform"]["orientation"], 17);
     picked["mode"] = json!(0);
     tools.brush(Some(picked));
     assert_eq!(
@@ -545,8 +573,8 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     }
     assert_eq!(tools.data().get_tile(IVec3::ZERO).tile_id(), Some(7));
     let mut brush = tools.brush(None);
-    brush["floorAxis"] = json!(CellAxis::PositiveX as u8);
-    brush["floorLevel"] = json!(-2);
+    brush["transform"]["floorAxis"] = json!(CellAxis::PositiveX as u8);
+    brush["transform"]["floorLevel"] = json!(-2);
     tools.brush(Some(brush));
     for phase in [ToolPointerPhase::Down, ToolPointerPhase::Up] {
         tools.pointer_ray(phase, [9.25, 40.0, 39.0], [0.0, -1.0, 0.0], ToolPointerButton::Primary);

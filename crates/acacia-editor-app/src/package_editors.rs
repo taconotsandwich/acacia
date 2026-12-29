@@ -192,6 +192,16 @@ pub(crate) fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
             plugin: "acacia_tilemap3d_editor",
         });
     }
+    #[cfg(any(
+        feature = "editor-package-acacia-tilemap",
+        feature = "editor-package-acacia-tilemap3d"
+    ))]
+    {
+        acacia_tilemap_editor::register(_registry);
+        _registry.add(acacia_editor_protocol::LinkedPackageEditor {
+            plugin: "acacia_tilemap_editor",
+        });
+    }
     #[cfg(feature = "editor-package-acacia-timeline")]
     {
         acacia_timeline_editor::register(_registry);

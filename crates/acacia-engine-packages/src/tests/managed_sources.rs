@@ -251,7 +251,7 @@ fn editor_props_name_the_packages_that_own_editor_surfaces() {
     for (file, owner) in [
         ("Terrain2D/Terrain2DPointOverlay.cs", "acacia-terrain2d"),
         ("Terrain2D/Terrain2DShapeTool.cs", "acacia-terrain2d"),
-        ("Tilemap3D/Tilemap3DPaletteOverlay.cs", "acacia-tilemap3d"),
+        ("Tilemap/TilemapPaletteOverlay.cs", "acacia-tilemap|acacia-tilemap3d"),
         ("Tilemap3D/Tilemap3DPaintTool.cs", "acacia-tilemap3d"),
     ] {
         assert!(

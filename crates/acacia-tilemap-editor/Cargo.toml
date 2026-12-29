@@ -1,0 +1,56 @@
+[package]
+name = "acacia-tilemap-editor"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+# package_asset! expands acacia-script-rs linkme registration in this crate.
+[package.metadata.cargo-machete]
+ignored = ["acacia-script-rs"]
+
+[features]
+default = ["plugin"]
+# The shared brush facade and palette page, which run in the editor's script
+# runtime. The headless editor CLI and editor cdylib link only the routes and
+# host handlers, leaving the script runtime out.
+plugin = [
+    "dep:acacia-editor-build",
+    "dep:acacia-editor-rs",
+    "dep:acacia-script-rs",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+]
+# The dimension-neutral tilemap route specs, for the registry.
+routes = []
+# Their handlers, delegating dimension-specific work to registered 2D or 3D
+# dimension handlers.
+host = [
+    "routes",
+    "dep:acacia-asset",
+    "dep:acacia-editor",
+]
+
+[dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-rs = { path = "../acacia-editor-rs", optional = true }
+acacia-script-rs = { path = "../acacia-script-rs", default-features = false, features = ["std", "plugin"], optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support"] }
+serde_json.workspace = true
+
+# The palette's assets compile only with the plugin that serves them, so the
+# routes alone do not build the editor.
+[build-dependencies]
+acacia-editor-build = { path = "../acacia-editor-build", optional = true }
+
+[lints]
+workspace = true

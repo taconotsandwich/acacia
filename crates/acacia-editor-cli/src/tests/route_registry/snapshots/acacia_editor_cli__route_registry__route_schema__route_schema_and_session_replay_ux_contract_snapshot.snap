@@ -813,8 +813,13 @@ expression: value
       "scope": "window"
     },
     {
-      "api": "Acacia.Editor.Session.TileData3D.Query",
+      "api": "Acacia.Editor.Session.TileData.Query",
       "arguments": [
+        {
+          "name": "dimension",
+          "required": true,
+          "type": "\"2d\" | \"3d\""
+        },
         {
           "name": "request",
           "required": true,
@@ -823,13 +828,25 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
       "result": "string",
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.Tilemap3D.ResolveTileDataPath",
+      "api": "Acacia.Editor.Session.Tilemap.ResolveTileDataPath",
       "arguments": [
+        {
+          "name": "dimension",
+          "required": true,
+          "type": "\"2d\" | \"3d\""
+        },
         {
           "name": "stem",
           "required": true,
@@ -838,8 +855,80 @@ expression: value
       ],
       "kind": "command+value",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
       "result": "string: project-relative tile data source path",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.TilemapBrush.GetState",
+      "arguments": [
+        {
+          "name": "dimension",
+          "required": false,
+          "type": "\"2d\" | \"3d\""
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
+      "result": "object: shared brush state",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.TilemapBrush.SetState",
+      "arguments": [
+        {
+          "name": "state",
+          "required": true,
+          "type": "object"
+        },
+        {
+          "name": "dimension",
+          "required": false,
+          "type": "\"2d\" | \"3d\""
+        }
+      ],
+      "kind": "command+value",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
+      "result": "object: updated shared brush state",
+      "scope": "session"
+    },
+    {
+      "api": "Acacia.Editor.Session.TilemapBrush.Changed",
+      "arguments": [],
+      "kind": "command",
+      "refresh": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
+      "result": "command result",
       "scope": "session"
     },
     {
@@ -855,39 +944,6 @@ expression: value
       "refresh": [],
       "requirements": [],
       "result": "object: { path, source }",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.Tilemap3DBrush.GetState",
-      "arguments": [],
-      "kind": "command+value",
-      "refresh": [],
-      "requirements": [],
-      "result": "object: shared brush state",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.Tilemap3DBrush.SetState",
-      "arguments": [
-        {
-          "name": "state",
-          "required": true,
-          "type": "object"
-        }
-      ],
-      "kind": "command+value",
-      "refresh": [],
-      "requirements": [],
-      "result": "object: updated shared brush state",
-      "scope": "session"
-    },
-    {
-      "api": "Acacia.Editor.Session.Tilemap3DBrush.Changed",
-      "arguments": [],
-      "kind": "command",
-      "refresh": [],
-      "requirements": [],
-      "result": "command result",
       "scope": "session"
     },
     {
@@ -2318,8 +2374,13 @@ expression: value
       "scope": "session"
     },
     {
-      "api": "Acacia.Editor.Session.Tileset3D.GetTiles",
+      "api": "Acacia.Editor.Session.Tileset.GetTiles",
       "arguments": [
+        {
+          "name": "dimension",
+          "required": true,
+          "type": "\"2d\" | \"3d\""
+        },
         {
           "name": "id",
           "required": true,
@@ -2328,7 +2389,14 @@ expression: value
       ],
       "kind": "query",
       "refresh": [],
-      "requirements": [],
+      "requirements": [
+        {
+          "anyEnginePackage": [
+            "acacia-tilemap",
+            "acacia-tilemap3d"
+          ]
+        }
+      ],
       "result": "string",
       "scope": "session"
     },

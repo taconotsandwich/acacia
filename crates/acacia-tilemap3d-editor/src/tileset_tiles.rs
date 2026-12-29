@@ -12,7 +12,7 @@ use serde_json::json;
 pub(crate) fn answer(
     project_path: &str,
     request: &EditorHostRequest,
-    report_failed_load: impl FnOnce(FailedLoad),
+    report_failed_load: &mut dyn FnMut(FailedLoad),
 ) -> EditorHostResponse {
     let result = string_arg(request, "id").and_then(|id| {
         read(project_path, &id, report_failed_load)
@@ -24,7 +24,7 @@ pub(crate) fn answer(
     }
 }
 
-fn read(project_path: &str, id: &str, report_failed_load: impl FnOnce(FailedLoad)) -> Result<String, String> {
+fn read(project_path: &str, id: &str, report_failed_load: &mut dyn FnMut(FailedLoad)) -> Result<String, String> {
     if project_path.is_empty() {
         return Err("No project is open".into());
     }
@@ -56,5 +56,5 @@ fn read(project_path: &str, id: &str, report_failed_load: impl FnOnce(FailedLoad
             })
         })
         .collect::<Vec<_>>();
-    Ok(json!(tiles).to_string())
+    Ok(json!({ "tiles": tiles }).to_string())
 }

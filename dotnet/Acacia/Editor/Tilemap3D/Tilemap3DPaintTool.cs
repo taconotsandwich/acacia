@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine;
@@ -19,32 +20,30 @@ namespace Acacia.Editor.Tilemap3D;
     Icon = "builtin:tilemap-paint",
     Dimensions = EditorTargetDimensions.D3
 )]
-internal sealed partial class Tilemap3DPaintTool : EditorTool
+internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsInt, Tilemap3DTransformState>
 {
-    internal static Tilemap3DPaintTool? Active { get; private set; }
-    internal static event Action? ContentChanged;
-    internal Tilemap3DTile[] Tiles { get; private set; } = [];
-    private Tilemap3DBrush Brush => Tilemap3DBrush.Current;
-    private NodeRef? _node;
-    private AssetId _dataId;
+    private Tilemap3DTile[] _tiles = [];
+    private TilemapPaletteTile[] _paletteTiles = [];
     private TileData3D? _data;
     private Vector3 _cellSize;
     private Vector3 _anchor;
     private Matrix4x4 _localToWorld;
     private Matrix4x4 _worldToLocal;
     private bool _invertible;
-    private bool _stroking;
-    private bool _committing;
-    private Tilemap3DPaintMode _strokeMode;
-    private int _strokeTile;
-    private CellOrientation _strokeOrientation;
-    private readonly HashSet<Vector3Int> _stroke = new();
-    private Vector3Int? _cursor;
-    private Ray? _lastRay;
-    private readonly HashSet<Vector3Int> _committedPreview = new();
-    private int _previewTile;
-    private CellOrientation _previewOrientation;
-    private Tilemap3DPaintMode _previewMode;
+    private int _boxPlane;
+
+    private static Tilemap3DTransform Transform3D => Tilemap3DTransform.Current;
+
+    public override string Dimension => "3d";
+    public override IReadOnlyList<TilemapPaletteTile> PaletteTiles => _paletteTiles;
+
+    public override void ActivateFromPalette() => EditorTools.SetActive<Tilemap3DPaintTool>();
+
+    protected override bool CanInteract => _data is not null && _invertible;
+
+    protected override bool HasTile(int tileId) => _tiles.Any(tile => tile.Id == tileId);
+
+    protected override Tilemap3DTransformState CaptureTransform() => Transform3D.SnapshotState();
 
     public override bool IsAvailable() =>
         Selection.Nodes.Count == 1
@@ -54,147 +53,37 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
 
     protected override void OnActivated()
     {
-        _node = Selection.Active;
-        Reload();
-        Active = this;
-        EditorEvents.SelectionChanged += SelectionChanged;
-        EditorEvents.UndoChanged += Reload;
-        EditorEvents.HierarchyChanged += Reload;
-        EditorEvents.WorldChanged += WorldChanged;
-        EditorEvents.AssetsChanged += AssetsChanged;
-        Brush.Changed += BrushChanged;
-        ContentChanged?.Invoke();
+        Tilemap3DTransform.EnsureRegistered();
+        base.OnActivated();
     }
 
-    protected override void OnWillBeDeactivated()
-    {
-        Cancel();
-        EditorEvents.SelectionChanged -= SelectionChanged;
-        EditorEvents.UndoChanged -= Reload;
-        EditorEvents.HierarchyChanged -= Reload;
-        EditorEvents.WorldChanged -= WorldChanged;
-        EditorEvents.AssetsChanged -= AssetsChanged;
-        Brush.Changed -= BrushChanged;
-        Active = null;
-        _lastRay = null;
-        _committedPreview.Clear();
-        _committedBoxPreview = null;
-        ReleaseData();
-        _node = null;
-        ContentChanged?.Invoke();
-    }
-
-    protected override void OnDisable() => ReleaseData();
-
-    private void ReleaseData()
+    protected override void ReleaseDimensionData()
     {
         _data?.Dispose();
         _data = null;
-        Tiles = [];
+        _tiles = [];
+        _paletteTiles = [];
     }
 
-    private void SelectionChanged(SelectionChangedEvent _)
+    protected override void ReloadTarget(NodeRef target)
     {
-        Cancel();
-        _node = Selection.Active;
-        Reload();
-    }
-
-    private void WorldChanged(string _)
-    {
-        Cancel();
-        _node = Selection.Active;
-        Reload();
-    }
-
-    private void AssetsChanged(AssetChanges _) => Reload();
-
-    private void BrushChanged()
-    {
-        Cancel();
-        Retarget();
-    }
-
-    private void Retarget() =>
-        _cursor = _lastRay is { } ray && _data is not null && _invertible ? Target(ray, Brush.Mode) : null;
-
-    private void Reload()
-    {
-        if (_committing)
-            return;
-        _committedPreview.Clear();
-        _committedBoxPreview = null;
-        Cancel();
-        ReleaseData();
-        if (_node is not { } target || !IsAvailable())
-            return;
-        _dataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
-        _data = _dataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(_dataId));
-        Tiles = Tilemap3DValues.Tiles(Tilemap3DValues.Get(target, "Tileset").AssetValue);
+        DataId = Tilemap3DValues.Get(target, "TileData").AssetValue;
+        _data = DataId.IsEmpty ? new TileData3D() : Tilemap3DValues.DecodeSource(EditorAssets.ReadBytes(DataId));
+        _tiles = Tilemap3DValues.Tiles(Tilemap3DValues.Get(target, "Tileset").AssetValue);
+        _paletteTiles = _tiles.Select(tile => new TilemapPaletteTile(tile.Id, tile.Name, tile.Preview)).ToArray();
         _cellSize = Tilemap3DValues.Vector(target, "CellSize");
         _anchor = Tilemap3DValues.Vector(target, "TileAnchor");
         _localToWorld = Tilemap3DValues.WorldMatrix(target);
         _invertible = Matrix4x4.Invert(_localToWorld, out _worldToLocal);
-        Retarget();
-        ContentChanged?.Invoke();
     }
 
-    protected override ToolResponse OnPointer(in ToolPointerEvent e)
-    {
-        if (_data is null || !_invertible)
-            return ToolResponse.Ignored;
-        _lastRay = e.Ray;
-        var mode = _stroking ? _strokeMode : EffectiveMode(e.Button);
-        _cursor = Target(e.Ray, mode);
-        if (e.Phase == ToolPointerPhase.Move)
-            return ToolResponse.Handled;
-        if (e.Phase == ToolPointerPhase.Down)
-        {
-            if (e.Button is not (ToolPointerButton.Primary or ToolPointerButton.Secondary) || _cursor is null)
-                return ToolResponse.Ignored;
-            if (mode == Tilemap3DPaintMode.Pick)
-            {
-                var value = _data.GetTile(_cursor.Value);
-                Brush.TileId = value.TileId;
-                Brush.Orientation = value.Orientation;
-                return ToolResponse.Handled;
-            }
-            if (!IsErase(mode) && !Tiles.Any(tile => tile.Id == Brush.TileId))
-                return ToolResponse.Handled;
-            Cancel();
-            _stroking = true;
-            _strokeMode = mode;
-            _strokeTile = IsErase(mode) ? -1 : Brush.TileId;
-            _strokeOrientation = Brush.Orientation;
-            if (IsBox(mode))
-                BeginBox(_cursor.Value);
-            else
-                _stroke.Add(_cursor.Value);
-            return ToolResponse.Captured;
-        }
-        if (!_stroking)
-            return ToolResponse.Handled;
-        if (IsBox(_strokeMode))
-            UpdateBox(e);
-        else if (_cursor is { } cell)
-            _stroke.Add(cell);
-        if (e.Phase == ToolPointerPhase.Up)
-            Commit();
-        return ToolResponse.Handled;
-    }
-
-    private Tilemap3DPaintMode EffectiveMode(ToolPointerButton button) =>
-        button == ToolPointerButton.Secondary && Brush.Mode == Tilemap3DPaintMode.Paint
-            ? Tilemap3DPaintMode.Erase
-            : Brush.Mode;
-
-    private Vector3Int? Target(Ray ray, Tilemap3DPaintMode mode)
+    protected override Vector3Int? TryTarget(Ray ray, TilemapPaintMode mode)
     {
         var origin = Vector3.Transform(ray.Origin, _worldToLocal);
         var direction = Vector3.TransformNormal(ray.Direction, _worldToLocal);
         if (_data!.Raycast(origin, direction, _cellSize, float.PositiveInfinity, out var hit))
         {
-            bool adjacent = mode is Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill;
+            bool adjacent = mode is TilemapPaintMode.Paint or TilemapPaintMode.BoxFill;
             long x = (long)hit.Cell.X + (adjacent ? hit.Normal.X : 0);
             long y = (long)hit.Cell.Y + (adjacent ? hit.Normal.Y : 0);
             long z = (long)hit.Cell.Z + (adjacent ? hit.Normal.Z : 0);
@@ -209,15 +98,190 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
                 return null;
             return new((int)x, (int)y, (int)z);
         }
-        if (mode is Tilemap3DPaintMode.Erase or Tilemap3DPaintMode.Pick)
+        if (mode is TilemapPaintMode.Erase or TilemapPaintMode.Pick)
             return null;
         return Floor(origin, direction);
+    }
+
+    protected override void PickCell(Vector3Int cell)
+    {
+        var value = _data!.GetTile(cell);
+        Brush.TileId = value.TileId;
+        Transform3D.Orientation = value.Orientation;
+    }
+
+    protected override BoundsInt? BeginBoxBounds(Vector3Int cell)
+    {
+        _boxPlane = Coordinate(cell, FloorDimension);
+        return new BoundsInt(cell, Vector3Int.One);
+    }
+
+    protected override void UpdateBox(in ToolPointerEvent pointer)
+    {
+        Vector3Int? next;
+        if (pointer.Modifiers.HasFlag(ToolModifiers.Shift))
+            next = ExtendBoxAxis(pointer.Ray);
+        else
+        {
+            var origin = Vector3.Transform(pointer.Ray.Origin, _worldToLocal);
+            var direction = Vector3.TransformNormal(pointer.Ray.Direction, _worldToLocal);
+            next = Floor(origin, direction, _boxPlane);
+            if (next is { } cell)
+                next = WithCoordinate(cell, FloorDimension, Coordinate(Stroke.BoxCorner, FloorDimension));
+        }
+        if (next is not { } corner)
+            return;
+        var min = Vector3Int.Min(Stroke.BoxOrigin, corner);
+        var max = Vector3Int.Max(Stroke.BoxOrigin, corner);
+        long x = (long)max.X - min.X + 1;
+        long y = (long)max.Y - min.Y + 1;
+        long z = (long)max.Z - min.Z + 1;
+        if (
+            x > int.MaxValue
+            || y > int.MaxValue
+            || z > int.MaxValue
+            || max.X == int.MaxValue
+            || max.Y == int.MaxValue
+            || max.Z == int.MaxValue
+        )
+            return;
+        Stroke.UpdateBox(corner, new BoundsInt(min, new((int)x, (int)y, (int)z)));
+        Cursor = corner;
+    }
+
+    protected override bool ApplyStroke(NodeRef target)
+    {
+        if (_data is null)
+            return false;
+        using var next = TileData3D.FromBytes(_data.ToBytes());
+        if (Stroke.BoxBounds is { } bounds)
+            next.BoxFill(bounds, Stroke.TileId, Stroke.Transform.Orientation);
+        else
+            foreach (var cell in Stroke.Cells)
+                next.SetTile(cell, Stroke.TileId, Stroke.Transform.Orientation);
+        byte[] bytes = next.ToBytes();
+        if (bytes.AsSpan().SequenceEqual(_data.ToBytes()))
+            return false;
+        string path = DataId.IsEmpty
+            ? ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)
+            : EditorAssets.GetPath(DataId);
+        using var scope = EditorUndo.BeginOperationScope("Paint tiles");
+        var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
+        if (DataId.IsEmpty)
+            Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
+        DataId = written;
+        _data.Dispose();
+        _data = TileData3D.FromBytes(bytes);
+        return true;
+    }
+
+    protected override ToolResponse OnDimensionKey(in ToolKeyEvent e)
+    {
+        int turn = e.Modifiers.HasFlag(ToolModifiers.Shift) ? -1 : 1;
+        switch (e.Key)
+        {
+            case Acacia.Engine.Input.Key.KeyA:
+                Transform3D.Orientation = Transform3D.Orientation.RotateX(turn);
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyS:
+                Transform3D.Orientation = Transform3D.Orientation.RotateY(turn);
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyD:
+                Transform3D.Orientation = Transform3D.Orientation.RotateZ(turn);
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyW:
+                Transform3D.Orientation = CellOrientation.Identity;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyQ:
+                if (Transform3D.FloorLevel > int.MinValue)
+                    Transform3D.FloorLevel--;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyE:
+                if (Transform3D.FloorLevel < int.MaxValue - 1)
+                    Transform3D.FloorLevel++;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyZ:
+                Transform3D.FloorAxis = CellAxis.PositiveX;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyX:
+                Transform3D.FloorAxis = CellAxis.PositiveY;
+                return ToolResponse.Handled;
+            case Acacia.Engine.Input.Key.KeyC:
+                Transform3D.FloorAxis = CellAxis.PositiveZ;
+                return ToolResponse.Handled;
+            default:
+                return ToolResponse.Ignored;
+        }
+    }
+
+    protected override void OnDraw(ToolDrawContext draw)
+    {
+        if (_data is null || !_invertible)
+            return;
+        bool pending = !Stroke.IsActive && Stroke.HasCommittedPreview;
+        var mode =
+            Stroke.IsActive ? Stroke.Mode
+            : pending ? Stroke.CommittedMode
+            : Brush.Mode;
+        var color = TilemapStroke.IsErase(mode)
+            ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
+            : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
+        if (Cursor is { } cell)
+        {
+            DrawFloor(draw, cell);
+            DrawBounds(draw, new BoundsInt(cell, Vector3Int.One), color);
+        }
+        IReadOnlySet<Vector3Int> cells =
+            Stroke.IsActive ? Stroke.Cells
+            : pending ? Stroke.CommittedCells
+            : Cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor }
+            : new HashSet<Vector3Int>();
+        int previewTileId =
+            Stroke.IsActive ? Stroke.TileId
+            : pending ? Stroke.CommittedTileId
+            : Brush.TileId;
+        var previewOrientation =
+            Stroke.IsActive ? Stroke.Transform.Orientation
+            : pending ? Stroke.CommittedTransform.Orientation
+            : Transform3D.Orientation;
+        var tile = _tiles.FirstOrDefault(candidate => candidate.Id == previewTileId);
+        var bounds =
+            Stroke.IsActive ? Stroke.BoxBounds
+            : pending ? Stroke.CommittedBoxBounds
+            : null;
+        if (bounds is { } area)
+        {
+            if (!SmallBox(area) || TilemapStroke.IsErase(mode) || tile is null)
+                DrawBounds(draw, area, color);
+            else
+                foreach (var at in area.AllPositionsWithin)
+                    DrawCell(at);
+        }
+        else
+            foreach (var at in cells)
+                DrawCell(at);
+
+        void DrawCell(Vector3Int at)
+        {
+            if (mode is not (TilemapPaintMode.Paint or TilemapPaintMode.BoxFill) || tile is null || cells.Count > 64)
+                DrawBounds(draw, new BoundsInt(at, Vector3Int.One), color);
+            else
+                foreach (var part in tile.Parts)
+                    draw.Mesh(
+                        new AssetRef<MeshAsset>(AssetId.Parse(part.Mesh)),
+                        part.Matrix
+                            * previewOrientation.ToMatrix()
+                            * Matrix4x4.CreateTranslation((Vector(at) + _anchor) * _cellSize)
+                            * _localToWorld,
+                        new Color(color.R, color.G, color.B, 0.3f)
+                    );
+        }
     }
 
     private Vector3Int? Floor(Vector3 origin, Vector3 direction, int? plane = null)
     {
         int axis = FloorDimension;
-        int level = plane ?? Brush.FloorLevel;
+        int level = plane ?? Transform3D.FloorLevel;
         float velocity = Component(direction, axis);
         if (MathF.Abs(velocity) < 0.000001f)
             return null;
@@ -250,8 +314,35 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
         };
     }
 
+    private Vector3Int? ExtendBoxAxis(Ray ray)
+    {
+        int axis = FloorDimension;
+        Vector3 origin = World(Vector(Stroke.BoxCorner) + new Vector3(0.5f));
+        Vector3 along = Vector3.TransformNormal(Axis(Vector3.Zero, axis, 1) * _cellSize, _localToWorld);
+        Vector3 relative = ray.Origin - origin;
+        float aa = Vector3.Dot(along, along);
+        float dd = Vector3.Dot(ray.Direction, ray.Direction);
+        float ad = Vector3.Dot(along, ray.Direction);
+        float aw = Vector3.Dot(along, relative);
+        float dw = Vector3.Dot(ray.Direction, relative);
+        float denominator = aa * dd - ad * ad;
+        if (!float.IsFinite(denominator) || denominator <= aa * dd * 0.000001f)
+            return null;
+        float distance = (ad * aw - aa * dw) / denominator;
+        float coordinate = Coordinate(Stroke.BoxCorner, axis) + 0.5f + (aw * dd - ad * dw) / denominator;
+        if (
+            !float.IsFinite(coordinate)
+            || !float.IsFinite(distance)
+            || distance < 0
+            || coordinate <= int.MinValue
+            || coordinate >= int.MaxValue - 1f
+        )
+            return null;
+        return WithCoordinate(Stroke.BoxCorner, axis, (int)MathF.Floor(coordinate));
+    }
+
     private int FloorDimension =>
-        Brush.FloorAxis switch
+        Transform3D.FloorAxis switch
         {
             CellAxis.PositiveX or CellAxis.NegativeX => 0,
             CellAxis.PositiveY or CellAxis.NegativeY => 1,
@@ -264,196 +355,6 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
         : vector.Z;
 
     private static Vector3 Vector(Vector3Int cell) => new(cell.X, cell.Y, cell.Z);
-
-    private void Commit()
-    {
-        if (!_stroking || (_stroke.Count == 0 && _box is null) || _data is null || _node is not { } target)
-        {
-            Cancel();
-            return;
-        }
-        _committing = true;
-        try
-        {
-            using var next = TileData3D.FromBytes(_data.ToBytes());
-            if (_box is { } bounds)
-                next.BoxFill(bounds, _strokeTile, _strokeOrientation);
-            else
-                foreach (var cell in _stroke)
-                    next.SetTile(cell, _strokeTile, _strokeOrientation);
-            byte[] bytes = next.ToBytes();
-            if (bytes.AsSpan().SequenceEqual(_data.ToBytes()))
-                return;
-            string path = _dataId.IsEmpty
-                ? Tilemap3DValues.NewDataPath(WorldNodes.GetNode(target).Name)
-                : EditorAssets.GetPath(_dataId);
-            using var scope = EditorUndo.BeginOperationScope("Paint tiles");
-            var written = EditorAssets.WriteBytes(path, Tilemap3DValues.EncodeSource(next), "Paint tiles");
-            if (_dataId.IsEmpty)
-                Tilemap3DValues.Set(target, "TileData", PropertyValue.Asset(written));
-            _dataId = written;
-            _data.Dispose();
-            _data = TileData3D.FromBytes(bytes);
-            _committedPreview.Clear();
-            _committedPreview.UnionWith(_stroke);
-            _committedBoxPreview = _box;
-            _previewTile = _strokeTile;
-            _previewOrientation = _strokeOrientation;
-            _previewMode = _strokeMode;
-        }
-        finally
-        {
-            _committing = false;
-            Cancel();
-        }
-    }
-
-    private void Cancel()
-    {
-        _stroking = false;
-        _stroke.Clear();
-        _box = null;
-    }
-
-    protected override ToolResponse OnKey(in ToolKeyEvent e)
-    {
-        if (!e.Pressed || Active != this)
-            return ToolResponse.Ignored;
-        int turn = e.Modifiers.HasFlag(ToolModifiers.Shift) ? -1 : 1;
-        switch (e.Key)
-        {
-            case Acacia.Engine.Input.Key.KeyA:
-                Brush.Orientation = Brush.Orientation.RotateX(turn);
-                break;
-            case Acacia.Engine.Input.Key.KeyS:
-                Brush.Orientation = Brush.Orientation.RotateY(turn);
-                break;
-            case Acacia.Engine.Input.Key.KeyD:
-                Brush.Orientation = Brush.Orientation.RotateZ(turn);
-                break;
-            case Acacia.Engine.Input.Key.KeyW:
-                Brush.Orientation = CellOrientation.Identity;
-                break;
-            case Acacia.Engine.Input.Key.KeyQ:
-                if (Brush.FloorLevel > int.MinValue)
-                    Brush.FloorLevel--;
-                break;
-            case Acacia.Engine.Input.Key.KeyE:
-                if (Brush.FloorLevel < int.MaxValue - 1)
-                    Brush.FloorLevel++;
-                break;
-            case Acacia.Engine.Input.Key.KeyZ:
-                Brush.FloorAxis = CellAxis.PositiveX;
-                break;
-            case Acacia.Engine.Input.Key.KeyX:
-                Brush.FloorAxis = CellAxis.PositiveY;
-                break;
-            case Acacia.Engine.Input.Key.KeyC:
-                Brush.FloorAxis = CellAxis.PositiveZ;
-                break;
-            case Acacia.Engine.Input.Key.Digit1:
-                Brush.Mode = Tilemap3DPaintMode.Paint;
-                break;
-            case Acacia.Engine.Input.Key.Digit2:
-                Brush.Mode = Tilemap3DPaintMode.Erase;
-                break;
-            case Acacia.Engine.Input.Key.Digit3:
-                Brush.Mode = Tilemap3DPaintMode.Pick;
-                break;
-            case Acacia.Engine.Input.Key.Digit4:
-                Brush.Mode = Tilemap3DPaintMode.BoxFill;
-                break;
-            case Acacia.Engine.Input.Key.Digit5:
-                Brush.Mode = Tilemap3DPaintMode.BoxErase;
-                break;
-            case Acacia.Engine.Input.Key.Escape:
-                Cancel();
-                break;
-            default:
-                return ToolResponse.Ignored;
-        }
-        return ToolResponse.Handled;
-    }
-
-    private BoundsInt? _box;
-    private BoundsInt? _committedBoxPreview;
-    private Vector3Int _boxOrigin;
-    private Vector3Int _boxCorner;
-    private int _boxPlane;
-
-    private static bool IsBox(Tilemap3DPaintMode mode) =>
-        mode is Tilemap3DPaintMode.BoxFill or Tilemap3DPaintMode.BoxErase;
-
-    private static bool IsErase(Tilemap3DPaintMode mode) =>
-        mode is Tilemap3DPaintMode.Erase or Tilemap3DPaintMode.BoxErase;
-
-    private void BeginBox(Vector3Int cell)
-    {
-        _boxOrigin = _boxCorner = cell;
-        _boxPlane = Coordinate(cell, FloorDimension);
-        _box = new BoundsInt(cell, Vector3Int.One);
-    }
-
-    private void UpdateBox(in ToolPointerEvent pointer)
-    {
-        Vector3Int? next;
-        if (pointer.Modifiers.HasFlag(ToolModifiers.Shift))
-            next = ExtendBoxAxis(pointer.Ray);
-        else
-        {
-            var origin = Vector3.Transform(pointer.Ray.Origin, _worldToLocal);
-            var direction = Vector3.TransformNormal(pointer.Ray.Direction, _worldToLocal);
-            next = Floor(origin, direction, _boxPlane);
-            if (next is { } cell)
-                next = WithCoordinate(cell, FloorDimension, Coordinate(_boxCorner, FloorDimension));
-        }
-        if (next is not { } corner)
-            return;
-        var min = Vector3Int.Min(_boxOrigin, corner);
-        var max = Vector3Int.Max(_boxOrigin, corner);
-        long x = (long)max.X - min.X + 1;
-        long y = (long)max.Y - min.Y + 1;
-        long z = (long)max.Z - min.Z + 1;
-        if (
-            x > int.MaxValue
-            || y > int.MaxValue
-            || z > int.MaxValue
-            || max.X == int.MaxValue
-            || max.Y == int.MaxValue
-            || max.Z == int.MaxValue
-        )
-            return;
-        _box = new BoundsInt(min, new((int)x, (int)y, (int)z));
-        _boxCorner = corner;
-        _cursor = corner;
-    }
-
-    private Vector3Int? ExtendBoxAxis(Ray ray)
-    {
-        int axis = FloorDimension;
-        Vector3 origin = World(Vector(_boxCorner) + new Vector3(0.5f));
-        Vector3 along = Vector3.TransformNormal(Axis(Vector3.Zero, axis, 1) * _cellSize, _localToWorld);
-        Vector3 relative = ray.Origin - origin;
-        float aa = Vector3.Dot(along, along);
-        float dd = Vector3.Dot(ray.Direction, ray.Direction);
-        float ad = Vector3.Dot(along, ray.Direction);
-        float aw = Vector3.Dot(along, relative);
-        float dw = Vector3.Dot(ray.Direction, relative);
-        float denominator = aa * dd - ad * ad;
-        if (!float.IsFinite(denominator) || denominator <= aa * dd * 0.000001f)
-            return null;
-        float distance = (ad * aw - aa * dw) / denominator;
-        float coordinate = Coordinate(_boxCorner, axis) + 0.5f + (aw * dd - ad * dw) / denominator;
-        if (
-            !float.IsFinite(coordinate)
-            || !float.IsFinite(distance)
-            || distance < 0
-            || coordinate <= int.MinValue
-            || coordinate >= int.MaxValue - 1f
-        )
-            return null;
-        return WithCoordinate(_boxCorner, axis, (int)MathF.Floor(coordinate));
-    }
 
     private static int Coordinate(Vector3Int value, int axis) =>
         axis == 0 ? value.X
@@ -474,86 +375,13 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
         && bounds.Size.Z <= 64
         && (long)bounds.Size.X * bounds.Size.Y * bounds.Size.Z <= 64;
 
-    protected override void OnDraw(ToolDrawContext draw)
-    {
-        if (_data is null || !_invertible)
-            return;
-        bool pending = !_stroking && (_committedPreview.Count > 0 || _committedBoxPreview is not null);
-        var mode =
-            _stroking ? _strokeMode
-            : pending ? _previewMode
-            : Brush.Mode;
-        // The cursor in the editor theme's danger color at 0.8 opacity when
-        // erasing, otherwise in its accent at 0.65; tile ghosts at 0.3.
-        var color = IsErase(mode)
-            ? new Color(0xff / 255f, 0x63 / 255f, 0x69 / 255f, 0.8f)
-            : new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 0.65f);
-        if (_cursor is { } cell)
-        {
-            DrawFloor(draw, cell);
-            DrawBounds(draw, new BoundsInt(cell, Vector3Int.One), color);
-        }
-        var cells =
-            _stroking ? _stroke
-            : pending ? _committedPreview
-            : _cursor is { } atCursor ? new HashSet<Vector3Int> { atCursor }
-            : new HashSet<Vector3Int>();
-        var tile = Tiles.FirstOrDefault(tile =>
-            tile.Id
-            == (
-                _stroking ? _strokeTile
-                : pending ? _previewTile
-                : Brush.TileId
-            )
-        );
-        var bounds =
-            _stroking ? _box
-            : pending ? _committedBoxPreview
-            : null;
-        if (bounds is { } area)
-        {
-            if (!SmallBox(area) || IsErase(mode) || tile is null)
-                DrawBounds(draw, area, color);
-            else
-                foreach (var at in area.AllPositionsWithin)
-                    DrawCell(at);
-        }
-        else
-            foreach (var at in cells)
-                DrawCell(at);
-
-        void DrawCell(Vector3Int at)
-        {
-            if (
-                mode is not (Tilemap3DPaintMode.Paint or Tilemap3DPaintMode.BoxFill)
-                || tile is null
-                || cells.Count > 64
-            )
-                DrawBounds(draw, new BoundsInt(at, Vector3Int.One), color);
-            else
-                foreach (var part in tile.Parts)
-                    draw.Mesh(
-                        new AssetRef<MeshAsset>(AssetId.Parse(part.Mesh)),
-                        part.Matrix
-                            * (
-                                _stroking ? _strokeOrientation
-                                : pending ? _previewOrientation
-                                : Brush.Orientation
-                            ).ToMatrix()
-                            * Matrix4x4.CreateTranslation((Vector(at) + _anchor) * _cellSize)
-                            * _localToWorld,
-                        new Color(color.R, color.G, color.B, 0.3f)
-                    );
-        }
-    }
-
     private void DrawFloor(ToolDrawContext draw, Vector3Int cursorCell)
     {
         int normal = FloorDimension;
         int first = (normal + 1) % 3;
         int second = (normal + 2) % 3;
         var center = Vector(cursorCell);
-        center = Axis(center, normal, Brush.FloorLevel);
+        center = Axis(center, normal, Transform3D.FloorLevel);
         for (int offset = -16; offset <= 16; offset++)
         {
             float alpha = 0.35f * (1f - MathF.Abs(offset) / 17f);

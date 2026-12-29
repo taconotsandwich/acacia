@@ -40,7 +40,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Dependencies
 
 - `acacia-editor-ffi`, `acacia-editor-protocol`, `acacia-ffi-abi`; optional
-  `acacia-terrain2d-editor` and `acacia-tilemap3d-editor` (with `host`).
+  `acacia-terrain2d-editor`, `acacia-tilemap-editor` and
+  `acacia-tilemap3d-editor` (with `host`).
 - No Rust dependents; `.config/just/managed-editor-ffi` stages it into
   `target/acacia-dev/managed-editor-ffi` for
   `dotnet/Acacia/Editor/Tests/Acacia.Editor.Tests.csproj`.

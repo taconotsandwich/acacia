@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Tilemap3D;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
@@ -47,23 +48,26 @@ public sealed class Tilemap3DToolTests
         using var fixture = new Fixture();
         Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None)));
         fixture.Activate();
-        var brush = Tilemap3DBrush.Current;
+        var brush = TilemapBrush.Current;
+        var transform = Tilemap3DTransform.Current;
         fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None));
         fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.Shift));
         fixture.Tool.Key(new(Key.KeyD, true, ToolModifiers.None));
-        Assert.Equal(CellOrientation.Identity.RotateX().RotateY(-1).RotateZ(), brush.Orientation);
+        Assert.Equal(CellOrientation.Identity.RotateX().RotateY(-1).RotateZ(), transform.Orientation);
         fixture.Tool.Key(new(Key.KeyW, true, ToolModifiers.None));
-        Assert.Equal(CellOrientation.Identity, brush.Orientation);
+        Assert.Equal(CellOrientation.Identity, transform.Orientation);
         fixture.Tool.Key(new(Key.KeyZ, true, ToolModifiers.None));
         fixture.Tool.Key(new(Key.KeyE, true, ToolModifiers.None));
-        Assert.Equal(CellAxis.PositiveX, brush.FloorAxis);
-        Assert.Equal(1, brush.FloorLevel);
+        Assert.Equal(CellAxis.PositiveX, transform.FloorAxis);
+        Assert.Equal(1, transform.FloorLevel);
         fixture.Tool.Key(new(Key.Digit2, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.Erase, brush.Mode);
+        Assert.Equal(TilemapPaintMode.Erase, brush.Mode);
         fixture.Tool.Key(new(Key.Digit4, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.BoxFill, brush.Mode);
+        Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
         fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.BoxErase, brush.Mode);
+        Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
+        fixture.Tool.Key(new(Key.Digit6, true, ToolModifiers.None));
+        Assert.Equal(TilemapPaintMode.AutoTile, brush.Mode);
     }
 
     [Fact]
@@ -71,12 +75,12 @@ public sealed class Tilemap3DToolTests
     {
         using var fixture = new Fixture();
         fixture.Activate();
-        Assert.Equal("Ramp", Assert.Single(Tilemap3DPaletteOverlay.Filter(fixture.Tool.Tiles, "rAm")).Name);
-        var overlay = new Tilemap3DPaletteOverlay();
+        Assert.Equal("Ramp", Assert.Single(TilemapPaletteOverlay.Filter(fixture.Tool.PaletteTiles, "rAm")).Name);
+        var overlay = new TilemapPaletteOverlay();
         var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
-        Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
+        Assert.Equal("package://acacia-tilemap-editor/Palette.html", gui.DocumentPath);
         gui.Dispatch(
             new UIEvent(
                 new UIEventInit(
@@ -98,9 +102,9 @@ public sealed class Tilemap3DToolTests
                     Subject: 0
                 )
             ),
-            nameof(Tilemap3DPaletteOverlay)
+            nameof(TilemapPaletteOverlay)
         );
-        Assert.Equal(8, Tilemap3DBrush.Current.TileId);
+        Assert.Equal(8, TilemapBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);
         overlay.Destroy();
     }
@@ -108,12 +112,12 @@ public sealed class Tilemap3DToolTests
     [Fact]
     public void PaletteOverlayKeepsMountedStateOnPresentAndClearsOnDestroy()
     {
-        var overlay = new Tilemap3DPaletteOverlay();
+        var overlay = new TilemapPaletteOverlay();
         var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.False(overlay.IsMounted);
-        gui.Present(default, new UIDocumentInstanceId(1), nameof(Tilemap3DPaletteOverlay));
+        gui.Present(default, new UIDocumentInstanceId(1), nameof(TilemapPaletteOverlay));
         Assert.True(overlay.IsMounted);
         overlay.Destroy();
         Assert.False(overlay.IsMounted);
@@ -173,12 +177,15 @@ public sealed class Tilemap3DToolTests
             );
             _native = new NativeEditorHostTransport();
             _scope = EditorApi.InstallNativeHost(this);
-            var brush = Tilemap3DBrush.Current;
+            var brush = TilemapBrush.Current;
             brush.TileId = 7;
-            brush.Orientation = CellOrientation.Identity;
-            brush.Mode = Tilemap3DPaintMode.Paint;
-            brush.FloorAxis = CellAxis.PositiveY;
-            brush.FloorLevel = 0;
+            brush.Mode = TilemapPaintMode.Paint;
+            brush.AutoTileSet = -1;
+            brush.AutoTileTerrain = -1;
+            var transform = Tilemap3DTransform.Current;
+            transform.Orientation = CellOrientation.Identity;
+            transform.FloorAxis = CellAxis.PositiveY;
+            transform.FloorLevel = 0;
             Tool.Enable();
         }
 
@@ -224,9 +231,11 @@ public sealed class Tilemap3DToolTests
                         : name is "TileData" ? Value(new { asset = Guid.Empty })
                         : Value(new { @float = name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5 })
                     );
-                case RouteIds.EDITOR_SESSION_TILESET3D_GET_TILES:
-                    return Success(JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") }));
-                case RouteIds.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
+                case RouteIds.EDITOR_SESSION_TILESET_GET_TILES:
+                    return Success(
+                        JsonSerializer.Serialize(new { tiles = new[] { Tile(7, "Floor"), Tile(8, "Ramp") } })
+                    );
+                case RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_CHANGED:
                     return Success(null);
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;

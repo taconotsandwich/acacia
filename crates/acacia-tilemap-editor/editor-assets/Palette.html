@@ -16,10 +16,21 @@
       <button id="mode-paint" class="segmented-item grow">Paint</button>
       <button id="mode-erase" class="segmented-item grow">Erase</button>
       <button id="mode-pick" class="segmented-item grow">Pick</button>
-      <button id="mode-boxfill" class="segmented-item grow">Box fill</button>
-      <button id="mode-boxerase" class="segmented-item grow">Box erase</button>
+      <button id="mode-boxfill" class="segmented-item grow">Fill</button>
+      <button id="mode-boxerase" class="segmented-item grow">Clear</button>
+      <button id="mode-autotile" class="segmented-item grow">Auto</button>
     </div>
-    <div class="row palette-floor">
+    <div id="transform-2d" class="row palette-transform2d hidden">
+      <label class="text-caption">Flip</label>
+      <div class="segmented palette-flips">
+        <button id="flip-horizontal" class="segmented-item">H</button>
+        <button id="flip-vertical" class="segmented-item">V</button>
+        <button id="flip-diagonal" class="segmented-item">D</button>
+      </div>
+      <label class="text-caption">Tint</label>
+      <input id="tint-index" class="palette-tint-input" type="number" min="0" max="255" value="0" step="1">
+    </div>
+    <div id="transform-3d" class="row palette-floor hidden">
       <label class="text-caption">Floor</label>
       <div class="segmented palette-axes">
         <button id="floor-PositiveX" class="segmented-item">X</button>

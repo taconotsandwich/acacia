@@ -29,6 +29,8 @@ pub(crate) fn install(extra: impl FnOnce(&mut acacia_editor_protocol::EditorRegi
         acacia_rendering_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-terrain2d"))]
         acacia_terrain2d_editor::register(_registry);
+        #[cfg(all(unix, any(feature = "acacia-tilemap", feature = "acacia-tilemap3d")))]
+        acacia_tilemap_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-tilemap"))]
         acacia_tilemap2d_editor::register(_registry);
         #[cfg(all(unix, feature = "acacia-tilemap3d"))]
