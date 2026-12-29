@@ -87,6 +87,7 @@
     <Compile Include="Inspection/PropertyWrite.cs" />
     <Compile Include="Inspection/PropertySchema.cs" />
     <Compile Include="Inspection/ComponentSchema.cs" />
+    <Compile Include="Inspection/ComponentTypes.g.cs" />
     <Compile Include="Inspection/InspectorPropertyState.cs" />
     <Compile Include="Inspection/InspectorComponentState.cs" />
     <Compile Include="Inspection/InspectorContext.cs" />

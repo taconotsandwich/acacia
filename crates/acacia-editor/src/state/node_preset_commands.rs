@@ -168,7 +168,7 @@ impl EditorState {
 
         let mut after = self.current_world_state();
         after.nodes = after_nodes;
-        after.selection = SelectionState::node(node_id);
+        after.selection = SelectionState::node(node_id.clone());
         after.viewport_status = format!("Created node: {node_name}");
 
         self.execute_command(EditorCommand::World {
@@ -177,6 +177,6 @@ impl EditorState {
             before: self.current_world_state(),
             after,
         });
-        Ok(self.selected_node_id.clone())
+        Ok(node_id)
     }
 }

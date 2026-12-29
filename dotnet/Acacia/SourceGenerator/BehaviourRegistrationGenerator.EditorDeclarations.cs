@@ -217,6 +217,9 @@ namespace Acacia.SourceGenerator
                 EditorSettingsNamespace + ".SettingsPage"
             );
             INamedTypeSymbol? toolBase = compilation.GetTypeByMetadataName(EditorAuthoringNamespace + ".EditorTool");
+            INamedTypeSymbol? componentEditorUntypedBase = compilation.GetTypeByMetadataName(
+                ComponentEditorUntypedBase
+            );
             INamedTypeSymbol? componentEditorBase = compilation.GetTypeByMetadataName(ComponentEditorBase);
             INamedTypeSymbol? componentEditorAttribute = compilation.GetTypeByMetadataName(
                 CustomComponentEditorAttributeName
@@ -266,9 +269,16 @@ namespace Acacia.SourceGenerator
 
                 AddEditorImporter(compilation, scan, importerIds, type);
 
-                if (componentEditorBase is not null)
+                if (componentEditorUntypedBase is not null || componentEditorBase is not null)
                 {
-                    AddComponentEditor(compilation, scan, type, componentEditorBase, componentEditorAttribute);
+                    AddComponentEditor(
+                        compilation,
+                        scan,
+                        type,
+                        componentEditorUntypedBase,
+                        componentEditorBase,
+                        componentEditorAttribute
+                    );
                 }
 
                 if (fieldDrawerBase is not null)

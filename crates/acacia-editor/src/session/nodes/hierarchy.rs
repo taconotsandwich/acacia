@@ -69,38 +69,40 @@ impl EditorSession {
         components: &[&str],
         dimension: NodeDimension,
     ) -> (EditorCommandResult, Option<String>) {
-        match self
-            .workspace
-            .state
-            .create_node_with_preset(base_name, components, dimension)
-        {
-            Ok(node_id) => (
-                EditorCommandResult::succeeded(
-                    "Created world node.",
-                    "world nodes",
-                    vec![
-                        EditorRefreshHint::World,
-                        EditorRefreshHint::Inspector,
-                        EditorRefreshHint::Console,
-                        EditorRefreshHint::History,
-                    ],
-                ),
-                Some(node_id),
-            ),
-            Err(err) => {
-                let message = format!("Create node failed: {err}");
-                self.workspace.state.report_error(&message, "world nodes");
-                (
+        let mut created_id = None;
+        let result = self.commit_through_component_editors(None, |session| {
+            match session
+                .workspace
+                .state
+                .create_node_with_preset(base_name, components, dimension)
+            {
+                Ok(node_id) => {
+                    created_id = Some(node_id);
+                    EditorCommandResult::succeeded(
+                        "Created world node.",
+                        "world nodes",
+                        vec![
+                            EditorRefreshHint::World,
+                            EditorRefreshHint::Inspector,
+                            EditorRefreshHint::Console,
+                            EditorRefreshHint::History,
+                        ],
+                    )
+                }
+                Err(err) => {
+                    let message = format!("Create node failed: {err}");
+                    session.workspace.state.report_error(&message, "world nodes");
                     EditorCommandResult::failed(
                         message,
                         "world nodes",
                         EditorCommandErrorKind::State,
                         vec![EditorRefreshHint::Console],
-                    ),
-                    None,
-                )
+                    )
+                }
             }
-        }
+        });
+        let created_id = created_id.filter(|_| result.is_success());
+        (result, created_id)
     }
 
     /// Create a `shape` primitive mesh asset AND a MeshFilter+MeshRenderer
@@ -122,40 +124,24 @@ impl EditorSession {
         let Some(asset_id) = asset_id else {
             return (asset_result, None);
         };
-        match self.workspace.state.create_primitive_mesh_node(base_name, &asset_id) {
-            Ok(node_id) => {
-                let mut refresh_hints = asset_result.refresh_hints;
-                for hint in [
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::History,
-                ] {
-                    if !refresh_hints.contains(&hint) {
-                        refresh_hints.push(hint);
-                    }
-                }
-                (
-                    EditorCommandResult::succeeded(
-                        format!("{} Created node: {base_name}.", asset_result.message),
-                        "world nodes",
-                        refresh_hints,
-                    ),
-                    Some(node_id),
-                )
-            }
-            Err(err) => {
-                let message = format!("{} Create node failed: {err}", asset_result.message);
-                self.workspace.state.report_error(&message, "world nodes");
-                let mut refresh_hints = asset_result.refresh_hints;
-                if !refresh_hints.contains(&EditorRefreshHint::Console) {
-                    refresh_hints.push(EditorRefreshHint::Console);
-                }
-                (
-                    EditorCommandResult::failed(message, "world nodes", EditorCommandErrorKind::State, refresh_hints),
-                    None,
-                )
+        let (mut node_result, node_id) = self.create_mesh_node_for_existing_asset(
+            base_name,
+            &asset_id,
+            crate::state::NewNodeParent::SelectionOrTopLevel,
+        );
+        let mut refresh_hints = asset_result.refresh_hints;
+        for hint in node_result.refresh_hints {
+            if !refresh_hints.contains(&hint) {
+                refresh_hints.push(hint);
             }
         }
+        node_result.refresh_hints = refresh_hints;
+        node_result.message = if node_result.is_success() {
+            format!("{} Created node: {base_name}.", asset_result.message)
+        } else {
+            format!("{} {}", asset_result.message, node_result.message)
+        };
+        (node_result, node_id)
     }
 
     /// Create a MeshFilter + MeshRenderer node that references an
@@ -172,14 +158,22 @@ impl EditorSession {
         mesh_asset_id: &str,
         parent: crate::state::NewNodeParent<'_>,
     ) -> (EditorCommandResult, Option<String>) {
-        match self
-            .workspace
-            .state
-            .create_mesh_node_for_existing_asset(base_name, mesh_asset_id, parent)
-        {
-            Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
-            Err(err) => self.mesh_node_failed_result(err),
-        }
+        let mut created_id = None;
+        let result = self.commit_through_component_editors(None, |session| {
+            match session
+                .workspace
+                .state
+                .create_mesh_node_for_existing_asset(base_name, mesh_asset_id, parent)
+            {
+                Ok(node_id) => {
+                    created_id = Some(node_id);
+                    session.mesh_node_created_result(base_name)
+                }
+                Err(err) => session.mesh_node_failed_result(err),
+            }
+        });
+        let created_id = created_id.filter(|_| result.is_success());
+        (result, created_id)
     }
 
     /// [`Self::create_mesh_node_for_existing_asset`] seeded at a viewport drop
@@ -190,46 +184,45 @@ impl EditorSession {
         mesh_asset_id: &str,
         position: [f32; 3],
     ) -> (EditorCommandResult, Option<String>) {
-        match self
-            .workspace
-            .state
-            .create_mesh_node_for_existing_asset_at(base_name, mesh_asset_id, position)
-        {
-            Ok(node_id) => self.mesh_node_created_result(base_name, node_id),
-            Err(err) => self.mesh_node_failed_result(err),
-        }
+        let mut created_id = None;
+        let result = self.commit_through_component_editors(None, |session| {
+            match session
+                .workspace
+                .state
+                .create_mesh_node_for_existing_asset_at(base_name, mesh_asset_id, position)
+            {
+                Ok(node_id) => {
+                    created_id = Some(node_id);
+                    session.mesh_node_created_result(base_name)
+                }
+                Err(err) => session.mesh_node_failed_result(err),
+            }
+        });
+        let created_id = created_id.filter(|_| result.is_success());
+        (result, created_id)
     }
 
-    fn mesh_node_created_result(&self, base_name: &str, node_id: String) -> (EditorCommandResult, Option<String>) {
-        (
-            EditorCommandResult::succeeded(
-                format!("Instantiated {base_name}."),
-                "world nodes",
-                vec![
-                    EditorRefreshHint::World,
-                    EditorRefreshHint::Inspector,
-                    EditorRefreshHint::Console,
-                    EditorRefreshHint::History,
-                ],
-            ),
-            Some(node_id),
+    fn mesh_node_created_result(&self, base_name: &str) -> EditorCommandResult {
+        EditorCommandResult::succeeded(
+            format!("Instantiated {base_name}."),
+            "world nodes",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::Console,
+                EditorRefreshHint::History,
+            ],
         )
     }
 
-    fn mesh_node_failed_result(
-        &mut self,
-        err: crate::state::EditorStateError,
-    ) -> (EditorCommandResult, Option<String>) {
+    fn mesh_node_failed_result(&mut self, err: crate::state::EditorStateError) -> EditorCommandResult {
         let message = format!("Create node failed: {err}");
         self.workspace.state.report_error(&message, "world nodes");
-        (
-            EditorCommandResult::failed(
-                message,
-                "world nodes",
-                EditorCommandErrorKind::State,
-                vec![EditorRefreshHint::Console],
-            ),
-            None,
+        EditorCommandResult::failed(
+            message,
+            "world nodes",
+            EditorCommandErrorKind::State,
+            vec![EditorRefreshHint::Console],
         )
     }
 

@@ -89,6 +89,20 @@ internal static class GizmoDrawers
         return JsonSerializer.SerializeToUtf8Bytes(new GizmoBatchResult(shapes, errors), JsonOptions);
     }
 
+    internal static Action<GizmoBatchTarget> Bind(Action<GizmoTarget, GizmoType> draw) =>
+        target =>
+            draw(
+                new GizmoTarget(
+                    new NodeRef(target.Node),
+                    Vector(target.Position),
+                    new Quaternion(target.Rotation[0], target.Rotation[1], target.Rotation[2], target.Rotation[3]),
+                    Vector(target.Scale),
+                    target.Fields,
+                    draw.Method.DeclaringType?.Assembly
+                ),
+                target.Selected ? GizmoType.Selected : GizmoType.NotSelected
+            );
+
     internal static Action<GizmoBatchTarget> Bind<T>(Action<GizmoTarget<T>, GizmoType> draw)
         where T : AcaciaScript =>
         target =>

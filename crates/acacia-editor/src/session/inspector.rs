@@ -227,6 +227,12 @@ impl EditorSession {
             let (id, Some(live_edit)) = (&panel.target.id, live_edit) else {
                 return rejected("This inspector field is read-only.");
             };
+            if row.script || !row.component.is_empty() {
+                let changed = write.changed_field(row).to_owned();
+                return self.edit_running_node_with_editors(id, Some(live_edit), Some(&changed), |state| {
+                    write.apply(state, id, row)
+                });
+            }
             return self.edit_running_node(id, Some(live_edit), |state| write.apply(state, id, row));
         }
         let mut result = self.commit_row_write(&panel, &panel.target.id, row, write);
@@ -279,9 +285,16 @@ impl EditorSession {
                     self.workspace.state.abort_multi_edit_scope(scope);
                     return rejected("This inspector field is read-only.");
                 };
-                self.edit_running_node(target_id, Some(live_edit), |state| {
-                    write.apply(state, target_id, target_row)
-                })
+                if target_row.script || !target_row.component.is_empty() {
+                    let changed = write.changed_field(target_row).to_owned();
+                    self.edit_running_node_with_editors(target_id, Some(live_edit), Some(&changed), |state| {
+                        write.apply(state, target_id, target_row)
+                    })
+                } else {
+                    self.edit_running_node(target_id, Some(live_edit), |state| {
+                        write.apply(state, target_id, target_row)
+                    })
+                }
             } else {
                 self.commit_row_write(panel, target_id, target_row, write)
             };
@@ -402,10 +415,14 @@ impl EditorSession {
         let named = named_live_edit(&action);
         match action {
             InspectorNodeAction::AttachComponent(component) => {
-                self.edit_running_node(node, named, |state| state.attach_component_to_node(node, component))
+                self.edit_running_node_with_editors(node, named, None, |state| {
+                    state.attach_component_to_node(node, component)
+                })
             }
             InspectorNodeAction::AttachScript(script) => {
-                self.edit_running_node(node, named, |state| state.attach_script_to_node(node, script))
+                self.edit_running_node_with_editors(node, named, None, |state| {
+                    state.attach_script_to_node(node, script)
+                })
             }
             InspectorNodeAction::DetachScript(script) => {
                 self.edit_running_node(node, named, |state| state.detach_script_from_node(node, script))
@@ -537,6 +554,15 @@ impl<'a> RowWrite<'a> {
                 }
             }
         })
+    }
+
+    /// The field path this write changes on `row`.
+    fn changed_field<'b>(&'b self, row: &'b InspectorRow) -> &'b str {
+        match self {
+            Self::Value { field, .. } => field,
+            Self::ReferenceType { .. } => &row.field_key,
+            Self::Array { path, .. } => path,
+        }
     }
 
     /// Write this to node `id` of `state`, through `row` of a world node.

@@ -290,3 +290,67 @@ fn host_set_value_on_a_runtime_nodes_script_runs_its_component_editor() {
     assert_eq!(session.undo_history_head(), history);
     session.exit_play_mode().unwrap();
 }
+
+#[derive(Debug)]
+struct FanEditor;
+
+impl crate::session::ComponentEditorHooks for FanEditor {
+    fn run(
+        &mut self,
+        hook: crate::session::ComponentEditorHook<'_>,
+        target: &crate::session::ComponentEditorTarget<'_>,
+    ) -> Result<crate::session::ComponentEditorOutcome, crate::session::ComponentEditorHookError> {
+        use crate::session::{
+            ComponentEditorHook, ComponentEditorRefusal, ComponentFieldEdit, ComponentFieldEditValue,
+        };
+        let speed = target.values.get("speed").and_then(Value::as_float).unwrap_or_default();
+        let mut outcome = crate::session::ComponentEditorOutcome::default();
+        match hook {
+            ComponentEditorHook::Validate { .. } if speed < 0.0 => {
+                outcome.refusal = Some(ComponentEditorRefusal {
+                    message: "Speed must not be negative.".to_string(),
+                    fixed: false,
+                });
+            }
+            ComponentEditorHook::Changed { .. } => {
+                outcome.edits.push(ComponentFieldEdit {
+                    path: "samples".to_string(),
+                    value: ComponentFieldEditValue::Json(serde_json::json!([speed, speed * 2.0])),
+                });
+            }
+            _ => {}
+        }
+        Ok(outcome)
+    }
+}
+
+#[test]
+fn host_set_value_on_a_runtime_nodes_engine_component_runs_its_component_editor() {
+    let (mut session, game) = playing_arrays();
+    session.replace_component_editors([("acacia.test.Fan".to_string(), false)], Some(Box::new(FanEditor)));
+    session.set_play_world_view(hierarchy_view());
+    let bullet = spawn(&game, "Bullet");
+    session.step_play_mode(1).unwrap();
+    let authored = session.snapshot().nodes;
+    let history = session.undo_history_head();
+
+    let accepted = set(&mut session, bullet, "speed", number(4.0));
+    assert!(accepted.is_success(), "{accepted:?}");
+    let fan = game_node(&game, bullet).components["Fan"].as_table().unwrap().clone();
+    assert_eq!(fan["speed"], Value::Float(4.0));
+    assert_eq!(fan["samples"], Value::Array(vec![Value::Float(4.0), Value::Float(8.0)]));
+    assert_eq!(
+        sent(&game),
+        [(bullet, LiveNodeEdit::ComponentFields("Fan".to_string()))]
+    );
+
+    let refused = set(&mut session, bullet, "speed", number(-2.0));
+    assert!(!refused.is_success(), "Validate refuses a negative speed: {refused:?}");
+    let fan = game_node(&game, bullet).components["Fan"].as_table().unwrap().clone();
+    assert_eq!(fan["speed"], Value::Float(4.0));
+    assert!(sent(&game).is_empty(), "a refused edit reaches no game");
+
+    assert_eq!(session.snapshot().nodes, authored);
+    assert_eq!(session.undo_history_head(), history);
+    session.exit_play_mode().unwrap();
+}

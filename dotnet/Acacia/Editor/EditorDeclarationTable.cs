@@ -198,6 +198,29 @@ public sealed class EditorDeclarationTable
     public void WindowUpdates(string typeName) => _windowUpdates.Add(typeName);
 
     /// <summary>
+    /// A descriptor-targeted <c>[DrawGizmo]</c> method: it draws for the nodes carrying the
+    /// component or script <paramref name="component"/> names, in the states <paramref name="type"/> names.
+    /// </summary>
+    public void Gizmo(
+        string component,
+        string typeName,
+        string methodName,
+        GizmoType type,
+        Action<GizmoTarget, GizmoType> draw
+    ) => _gizmos.Add(new GizmoDrawerEntry(component, typeName, methodName, type, GizmoDrawers.Bind(draw)));
+
+    /// <summary>A descriptor-targeted <c>[DrawGizmo]</c> method the generated code cannot name directly.</summary>
+    public static Action<GizmoTarget, GizmoType> StaticGizmo(Type type, string methodName)
+    {
+        var method = type.GetMethod(
+            methodName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            new[] { typeof(GizmoTarget), typeof(GizmoType) }
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
+        return method.CreateDelegate<Action<GizmoTarget, GizmoType>>();
+    }
+
+    /// <summary>
     /// A <c>[DrawGizmo]</c> method: it draws for the nodes carrying the script
     /// <paramref name="component"/> names, in the states <paramref name="type"/> names.
     /// </summary>

@@ -9,7 +9,7 @@ namespace Acacia.Editor.Tilemap3D;
 
 internal static class Tilemap3DValues
 {
-    internal static readonly ComponentTypeRef Component = new("acacia.tilemap.Tilemap3D", "Tilemap 3D");
+    internal static readonly ComponentTypeRef Component = ComponentTypes.Tilemap3D;
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
     internal static PropertyValue Get(NodeRef node, string name) => Inspector.GetValue(node, Component, new(name));

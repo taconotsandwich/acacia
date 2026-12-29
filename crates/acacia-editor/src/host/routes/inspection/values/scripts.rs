@@ -38,7 +38,7 @@ impl EditorSession {
             };
             if running {
                 return command_response(
-                    self.edit_running_node_script(entity, path, |state| {
+                    self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                         state.set_node_script_reference_type(entity, script, path, selected)
                     }),
                     None,
@@ -54,7 +54,7 @@ impl EditorSession {
         if is_structured_property_value(requested) {
             if running {
                 return command_response(
-                    self.edit_running_node_script(entity, path, |state| {
+                    self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                         state.set_node_script_field_with(entity, script, path, |leaf_ty| {
                             property_value_to_field_value(leaf_ty, requested, script, path)
                         })
@@ -79,7 +79,7 @@ impl EditorSession {
         };
         if running {
             return command_response(
-                self.edit_running_node_script(entity, path, |state| {
+                self.edit_running_node_with_editors(entity, named, Some(path), |state| {
                     state.set_node_script_field(entity, script, path, &value)
                 }),
                 None,

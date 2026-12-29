@@ -1,6 +1,90 @@
+use std::cell::OnceCell;
+
 use acacia_api_desc::{ComponentDescriptor, DescriptorValue, FieldType};
 
-use super::{DISABLED_COMPONENT_KEY, ScriptBehaviorEntry};
+use super::diagnostics::component_descriptor_matches_name;
+use super::snapshot::EditorPanelSnapshot;
+use super::{DISABLED_COMPONENT_KEY, Node, ScriptBehaviorEntry};
+
+enum ResolvedComponent<'a> {
+    Component(&'a ComponentDescriptor),
+    Script(&'a ScriptBehaviorEntry),
+    Unmanifested(&'a str),
+}
+
+/// Resolved lookup for one component or script across the nodes of an
+/// [`EditorPanelSnapshot`]: resolves the manifest entry once per batch, caches
+/// its default table lazily on the first matching node, and checks any node
+/// without it via one map lookup and zero allocations.
+pub struct ComponentValuesLookup<'a> {
+    resolved: ResolvedComponent<'a>,
+    defaults: OnceCell<acacia_binary::Table>,
+}
+
+impl<'a> ComponentValuesLookup<'a> {
+    /// The authored values of the resolved component or script on `node`, with
+    /// descriptor defaults overlaid by the node's stored table.
+    pub fn values_for(&self, node: &Node) -> Option<acacia_binary::Table> {
+        let stored = match self.resolved {
+            ResolvedComponent::Component(descriptor) => node.components.get(&descriptor.name)?.as_table()?,
+            ResolvedComponent::Script(behavior) => node
+                .scripts
+                .get(&behavior.full_name)
+                .or_else(|| behavior.former_names.iter().find_map(|former| node.scripts.get(former)))?
+                .as_table()?,
+            ResolvedComponent::Unmanifested(name) => node
+                .scripts
+                .get(name)
+                .or_else(|| node.components.get(name))?
+                .as_table()?,
+        };
+        let defaults = match self.resolved {
+            ResolvedComponent::Component(descriptor) => {
+                Some(self.defaults.get_or_init(|| component_default_table(descriptor)))
+            }
+            ResolvedComponent::Script(behavior) => Some(self.defaults.get_or_init(|| seed_script_table(behavior))),
+            ResolvedComponent::Unmanifested(_) => None,
+        };
+        Some(overlay_component_table(defaults, stored))
+    }
+}
+
+impl EditorPanelSnapshot {
+    /// Resolve `component` once against this snapshot's component descriptors
+    /// and script behaviours so repeated per-node lookups do a single map
+    /// lookup without rescanning manifests.
+    pub fn component_values_lookup<'a>(&'a self, component: &'a str) -> ComponentValuesLookup<'a> {
+        let resolved = if let Some(descriptor) = self
+            .component_descriptors
+            .iter()
+            .find(|descriptor| component_descriptor_matches_name(descriptor, component))
+        {
+            ResolvedComponent::Component(descriptor)
+        } else if let Some(behavior) = self
+            .script_behaviors
+            .iter()
+            .find(|behavior| behavior.descriptor.key.as_str() == component || behavior.is_named(component))
+        {
+            ResolvedComponent::Script(behavior)
+        } else {
+            ResolvedComponent::Unmanifested(component)
+        };
+        ComponentValuesLookup {
+            resolved,
+            defaults: OnceCell::new(),
+        }
+    }
+}
+
+/// Overlay `stored` field values onto optional descriptor `defaults`.
+pub(super) fn overlay_component_table(
+    defaults: Option<&acacia_binary::Table>,
+    stored: &acacia_binary::Table,
+) -> acacia_binary::Table {
+    let mut values = defaults.cloned().unwrap_or_default();
+    values.extend(stored.iter().map(|(key, value)| (key.clone(), value.clone())));
+    values
+}
 
 pub(super) fn ensure_component_table<'a>(
     components: &'a mut acacia_binary::Table,

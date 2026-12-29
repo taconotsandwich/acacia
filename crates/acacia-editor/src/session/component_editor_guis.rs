@@ -1,15 +1,18 @@
-//! The inspector GUI of a `ComponentEditor<T>` or a `FieldDrawer`. While the
+//! The inspector GUI of a `ComponentEditor` or a `FieldDrawer`. While the
 //! Inspector shows one node, or several nodes for an editor or drawer that
-//! opts in to multi-edit, each shared script whose type has an editor is a
-//! section the editor builds a GUI for: a document shown in place of the
-//! section's default rows, with those rows before or after it, or the rows
-//! alone. Each field of its scripts that carries an attribute a drawer draws
-//! is a section too, whose GUI shows in place of the field's row. The host
-//! has the editors and drawers build them as sections come and go, outside
-//! the session, since editor code calls back into it.
+//! opts in to multi-edit, each shared component or script whose type has an
+//! editor is a section the editor builds a GUI for: a document shown in place
+//! of the section's default rows, with those rows before or after it, or the
+//! rows alone. Each field of its components and scripts that carries an
+//! attribute a drawer draws is a section too, whose GUI shows in place of the
+//! field's row. The host has the editors and drawers build them as sections
+//! come and go, outside the session, since editor code calls back into it.
+
+use acacia_api_desc::FieldDescriptor;
 
 use super::EditorSession;
-use crate::state::{field_label, inspector_attribute_keys, ordered};
+use super::component_editors::ComponentEditorDomain;
+use crate::state::{DISABLED_COMPONENT_KEY, field_label, inspector_attribute_keys, ordered};
 
 /// A section of the Inspector for a component type with an editor, or for
 /// one field of it drawn by a field drawer.
@@ -93,11 +96,12 @@ impl ComponentEditorGui {
 }
 
 impl EditorSession {
-    /// The sections the Inspector shows for component types with an editor,
-    /// and for the fields of its scripts that a field drawer draws, by
-    /// descriptor key and then field path. Under multi-selection, only shared
-    /// scripts whose editor or field drawer opted in to multi-edit produce
-    /// sections; an asset or empty selection produces none.
+    /// The sections the Inspector shows for component and script types with an
+    /// editor, and for the fields of its components and scripts that a field
+    /// drawer draws, by descriptor key and then field path. Under
+    /// multi-selection, only shared components and scripts whose editor or
+    /// field drawer opted in to multi-edit produce sections; an asset or empty
+    /// selection produces none.
     pub fn component_editor_sections(&self) -> Vec<ComponentEditorSection> {
         let editors = self.extensions.component_editors();
         let state = &self.workspace.state;
@@ -108,6 +112,33 @@ impl EditorSession {
         let multi = !rest.is_empty();
         let node_ids: Vec<String> = nodes.iter().map(|node| node.id.clone()).collect();
         let mut sections = Vec::new();
+        for component in primary.components.keys() {
+            if component == DISABLED_COMPONENT_KEY {
+                continue;
+            }
+            let Some(descriptor) = state.find_component_descriptor(component) else {
+                continue;
+            };
+            let shared = rest.iter().all(|other| {
+                other.components.keys().any(|other_component| {
+                    state
+                        .find_component_descriptor(other_component)
+                        .is_some_and(|candidate| candidate.id == descriptor.id)
+                })
+            });
+            if !shared {
+                continue;
+            }
+            collect_descriptor_sections(
+                editors,
+                &primary.id,
+                &node_ids,
+                multi,
+                descriptor.key.as_str().to_owned(),
+                descriptor.fields.iter().filter(|field| field.visibility.editor_visible),
+                &mut sections,
+            );
+        }
         for script in primary.scripts.keys() {
             let Some(behavior) = state.find_script_behavior(script) else {
                 continue;
@@ -122,43 +153,15 @@ impl EditorSession {
             if !shared {
                 continue;
             }
-            let component_type = behavior.descriptor.key.as_str().to_owned();
-            let section = |field| ComponentEditorSection {
-                node_id: primary.id.clone(),
-                node_ids: node_ids.clone(),
-                component_type: component_type.clone(),
-                field,
-            };
-            if editors.has_editor(&component_type) {
-                // The default rows of an editor that has not opted in stay
-                // read-only under multi-selection, its drawn fields among them.
-                if multi && !editors.editor_supports_multi_edit(&component_type) {
-                    continue;
-                }
-                sections.push(section(None));
-            }
-            for field in ordered(behavior.editor_visible_fields()) {
-                let Some(attribute) =
-                    inspector_attribute_keys(field).find(|attribute| editors.has_field_drawer(attribute))
-                else {
-                    continue;
-                };
-                if multi && !editors.field_drawer_supports_multi_edit(attribute) {
-                    continue;
-                }
-                let arguments = field
-                    .attributes
-                    .iter()
-                    .find(|candidate| candidate.name == attribute)
-                    .map(|candidate| candidate.arguments.clone())
-                    .unwrap_or_default();
-                sections.push(section(Some(DrawnField {
-                    path: field.name.clone(),
-                    label: field_label(field).to_string(),
-                    attribute: attribute.to_string(),
-                    arguments,
-                })));
-            }
+            collect_descriptor_sections(
+                editors,
+                &primary.id,
+                &node_ids,
+                multi,
+                behavior.descriptor.key.as_str().to_owned(),
+                behavior.editor_visible_fields(),
+                &mut sections,
+            );
         }
         fn order(section: &ComponentEditorSection) -> (&str, Option<&str>) {
             let path = section.field.as_ref().map(|field| field.path.as_str());
@@ -177,6 +180,52 @@ impl EditorSession {
     /// Keep the GUIs the editors built for the current sections.
     pub fn set_component_editor_guis(&mut self, guis: Vec<ComponentEditorGui>) {
         self.extensions.component_editors_mut().set_guis(guis);
+    }
+}
+
+fn collect_descriptor_sections<'a>(
+    editors: &ComponentEditorDomain,
+    primary_id: &str,
+    node_ids: &[String],
+    multi: bool,
+    component_type: String,
+    fields: impl Iterator<Item = &'a FieldDescriptor>,
+    sections: &mut Vec<ComponentEditorSection>,
+) {
+    let section = |field| ComponentEditorSection {
+        node_id: primary_id.to_owned(),
+        node_ids: node_ids.to_vec(),
+        component_type: component_type.clone(),
+        field,
+    };
+    if editors.has_editor(&component_type) {
+        // The default rows of an editor that has not opted in stay
+        // read-only under multi-selection, its drawn fields among them.
+        if multi && !editors.editor_supports_multi_edit(&component_type) {
+            return;
+        }
+        sections.push(section(None));
+    }
+    for field in ordered(fields) {
+        let Some(attribute) = inspector_attribute_keys(field).find(|attribute| editors.has_field_drawer(attribute))
+        else {
+            continue;
+        };
+        if multi && !editors.field_drawer_supports_multi_edit(attribute) {
+            continue;
+        }
+        let arguments = field
+            .attributes
+            .iter()
+            .find(|candidate| candidate.name == attribute)
+            .map(|candidate| candidate.arguments.clone())
+            .unwrap_or_default();
+        sections.push(section(Some(DrawnField {
+            path: field.name.clone(),
+            label: field_label(field).to_string(),
+            attribute: attribute.to_string(),
+            arguments,
+        })));
     }
 }
 

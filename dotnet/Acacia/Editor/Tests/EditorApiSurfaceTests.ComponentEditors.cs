@@ -315,4 +315,140 @@ public sealed partial class EditorApiSurfaceTests
             error.Message
         );
     }
+
+    [CustomComponentEditor("acacia.tests.UntypedCamera", SupportsMultiEdit = true)]
+    internal sealed class UntypedCameraTestEditor : ComponentEditor
+    {
+        private static readonly PropertyPath Near = new("near");
+        private static readonly PropertyPath Far = new("far");
+        private static readonly PropertyPath Tint = new("tint");
+        private static readonly PropertyPath OptionalTag = new("optional_tag");
+
+        protected override void OnAdded(InspectorTarget target)
+        {
+            target.Set(Near, 0.5f);
+            target.Set(OptionalTag, "main");
+        }
+
+        protected override ValidationResult Validate(InspectorTarget target, PropertyPath changed)
+        {
+            float near = target.Get<float>(Near);
+            float far = target.Get<float>(Far);
+            if (far <= near)
+            {
+                return ValidationResult.Refuse("Far clip must exceed Near clip.");
+            }
+
+            if (far > 500f)
+            {
+                return ValidationResult.Refuse("Far clip clamped to 500.", () => target.Set(Far, 500f));
+            }
+
+            return ValidationResult.Ok;
+        }
+
+        protected override void OnChanged(InspectorTarget target, PropertyPath changed)
+        {
+            if (changed == Far)
+            {
+                target.Set(Tint, new Color(0.25f, 0.5f, 0.75f, 1f));
+            }
+        }
+
+        protected override Aabb3D? GetFrameBounds(InspectorTarget target) =>
+            Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, 1f, target.Get<float>(Far) / 100f));
+    }
+
+    [Fact]
+    public void InspectorTarget_UntypedReadsAndWritesByPropertyPathAndRunsDescriptorEditorHooks()
+    {
+        var values = new JsonObject
+        {
+            ["near"] = 0.1f,
+            ["far"] = 100f,
+            ["tint"] = new JsonArray(1f, 0.5f, 0.25f, 1f),
+            ["target"] = "node-7",
+            ["scores"] = new JsonArray(2, 4),
+            ["settings"] = new JsonObject { ["Count"] = 3, ["Scale"] = 1.5f },
+        };
+        var target = new InspectorTarget(values, typeof(AuthoredValuesSettings).Assembly);
+
+        Assert.Equal(0.1f, target.Get<float>(new PropertyPath("near")));
+        Assert.Equal(new Color(1f, 0.5f, 0.25f, 1f), target.Get<Color>(new PropertyPath("tint")));
+        Assert.Equal(new Acacia.Editor.World.NodeRef("node-7"), target.Get<Acacia.Editor.World.NodeRef>(new("target")));
+        Assert.Equal(4, target.Get<int>(new PropertyPath("scores[1]")));
+        Assert.Equal(3, target.Get<int>(new PropertyPath("settings.Count")));
+        Assert.Equal(
+            new AuthoredValuesSettings { Count = 3, Scale = 1.5f },
+            target.Get<AuthoredValuesSettings>(new PropertyPath("settings"))
+        );
+
+        target.Set(new PropertyPath("settings.Count"), 9);
+        Assert.Equal(9, target.Get<int>(new PropertyPath("settings.Count")));
+        target.Set(new PropertyPath("unset_optional"), 42);
+        Assert.Equal(42, target.Get<int>(new PropertyPath("unset_optional")));
+        Assert.Throws<ArgumentException>(() => target.Get<int>(new PropertyPath("")));
+        Assert.Throws<ArgumentException>(() => target.Get<int>(new PropertyPath("[0]")));
+        Assert.Throws<ArgumentException>(() => target.Get<int>(new PropertyPath("scores[-1]")));
+        Assert.Throws<ArgumentException>(() => target.Get<int>(new PropertyPath("missing")));
+
+        target.ReadOnly = true;
+        Assert.Throws<InvalidOperationException>(() => target.Set(new PropertyPath("near"), 1f));
+
+        var editor = new UntypedCameraTestEditor();
+        var added = editor.Run(
+            new ComponentEditorRequest(
+                ComponentEditorRequest.AddedHook,
+                ComponentTypes.Camera3DKey,
+                null,
+                new JsonObject { ["near"] = 0.1f, ["far"] = 100f }
+            )
+        );
+        Assert.Equal(
+            new[] { new ComponentFieldEdit("near", "0.5"), new ComponentFieldEdit("optional_tag", "main") },
+            added.Edits
+        );
+
+        var refused = editor.Run(
+            new ComponentEditorRequest(
+                ComponentEditorRequest.ValidateHook,
+                ComponentTypes.Camera3DKey,
+                "far",
+                new JsonObject { ["near"] = 5f, ["far"] = 2f }
+            )
+        );
+        Assert.Equal(new ComponentEditorRefusal("Far clip must exceed Near clip.", Fixed: false), refused.Refusal);
+        Assert.Empty(refused.Edits);
+
+        var fixedUp = editor.Run(
+            new ComponentEditorRequest(
+                ComponentEditorRequest.ValidateHook,
+                ComponentTypes.Camera3DKey,
+                "far",
+                new JsonObject { ["near"] = 0.5f, ["far"] = 900f }
+            )
+        );
+        Assert.Equal(new ComponentEditorRefusal("Far clip clamped to 500.", Fixed: true), fixedUp.Refusal);
+        Assert.Equal(new[] { new ComponentFieldEdit("far", "500") }, fixedUp.Edits);
+
+        var changed = editor.Run(
+            new ComponentEditorRequest(
+                ComponentEditorRequest.ChangedHook,
+                ComponentTypes.Camera3DKey,
+                "far",
+                new JsonObject { ["near"] = 0.5f, ["far"] = 500f }
+            )
+        );
+        Assert.Equal(new[] { new ComponentFieldEdit("tint", "0.25,0.5,0.75,1") }, changed.Edits);
+
+        var bounds = editor.Run(
+            new ComponentEditorRequest(
+                ComponentEditorRequest.FrameBoundsHook,
+                ComponentTypes.Camera3DKey,
+                null,
+                new JsonObject { ["near"] = 0.5f, ["far"] = 250f }
+            )
+        );
+        Assert.Equal(Aabb3D.FromCenterHalfExtents(Vector3.Zero, new Vector3(1f, 1f, 2.5f)), bounds.FrameBounds);
+    }
 }

@@ -1,3 +1,4 @@
+using Acacia.Editor.Inspection;
 using Acacia.Editor.Windows;
 using Acacia.Engine;
 
@@ -24,7 +25,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.D2,
             "photo",
             30,
-            new ComponentTypeRef("Camera2D", "Camera2D")
+            ComponentTypes.Camera2D
         );
         RegisterCreate(
             "acacia.create.camera3d",
@@ -33,7 +34,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "photo",
             40,
-            new ComponentTypeRef("Camera3D", "Camera3D")
+            ComponentTypes.Camera3D
         );
         // Lights exist as full 3D components (dogfood finding E9: asymmetric with
         // Camera3D, which had a Create entry while lights did not).
@@ -44,7 +45,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             50,
-            new ComponentTypeRef("DirectionalLight3D", "DirectionalLight3D")
+            ComponentTypes.DirectionalLight3D
         );
         RegisterCreate(
             "acacia.create.pointlight3d",
@@ -53,7 +54,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             60,
-            new ComponentTypeRef("PointLight3D", "PointLight3D")
+            ComponentTypes.PointLight3D
         );
         RegisterCreate(
             "acacia.create.spotlight3d",
@@ -62,7 +63,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.D3,
             "light-bulb",
             70,
-            new ComponentTypeRef("SpotLight3D", "SpotLight3D")
+            ComponentTypes.SpotLight3D
         );
         RegisterCreate(
             "acacia.create.ui.panel",
@@ -71,7 +72,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             100,
-            new ComponentTypeRef("UICanvas", "UICanvas")
+            ComponentTypes.UICanvas
         );
         RegisterCreate(
             "acacia.create.ui.button",
@@ -80,7 +81,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.General,
             "rectangle-group",
             110,
-            new ComponentTypeRef("UICanvas", "UICanvas")
+            ComponentTypes.UICanvas
         );
         RegisterCreate(
             "acacia.create.ui.label",
@@ -89,7 +90,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.General,
             "document-text",
             120,
-            new ComponentTypeRef("UICanvas", "UICanvas")
+            ComponentTypes.UICanvas
         );
         RegisterCreate(
             "acacia.create.ui.image",
@@ -98,7 +99,7 @@ internal static class BuiltinEditorDeclarations
             NodeDimension.General,
             "photo",
             130,
-            new ComponentTypeRef("UICanvas", "UICanvas")
+            ComponentTypes.UICanvas
         );
     }
 

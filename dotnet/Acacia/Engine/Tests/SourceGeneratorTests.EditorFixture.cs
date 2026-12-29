@@ -150,8 +150,12 @@ public partial class SourceGeneratorTests
                     string componentType,
                     string editorType,
                     Func<Acacia.Editor.Inspection.ComponentEditor> create,
-                    bool supportsMultiEdit = false) =>
+                    bool supportsMultiEdit = false)
+                {
                     Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
+                    if (supportsMultiEdit)
+                        Entries.Add($"componentEditorMultiEdit {componentType}");
+                }
 
                 public void FieldDrawer(
                     string attribute,
@@ -179,6 +183,25 @@ public partial class SourceGeneratorTests
                         typeof(Action),
                         type.GetMethod(
                             methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
+
+                public void Gizmo(
+                    string component,
+                    string typeName,
+                    string methodName,
+                    Acacia.Editor.Viewports.GizmoType type,
+                    Action<Acacia.Editor.Viewports.GizmoTarget, Acacia.Editor.Viewports.GizmoType> draw)
+                {
+                    Entries.Add($"gizmo {component} {typeName} {methodName} {(int)type}");
+                    Runs.Add(() => draw(new Acacia.Editor.Viewports.GizmoTarget(), type));
+                }
+
+                public static Action<Acacia.Editor.Viewports.GizmoTarget, Acacia.Editor.Viewports.GizmoType>
+                    StaticGizmo(Type type, string methodName) =>
+                    (Action<Acacia.Editor.Viewports.GizmoTarget, Acacia.Editor.Viewports.GizmoType>)
+                        Delegate.CreateDelegate(
+                            typeof(Action<Acacia.Editor.Viewports.GizmoTarget, Acacia.Editor.Viewports.GizmoType>),
+                            type.GetMethod(
+                                methodName, BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic)!);
 
                 public void Gizmo<T>(
                     string component,
@@ -217,9 +240,16 @@ public partial class SourceGeneratorTests
             public sealed class DrawGizmoAttribute : Attribute
             {
                 public DrawGizmoAttribute(GizmoType type) { Type = type; }
+                public DrawGizmoAttribute(string componentKey, GizmoType type)
+                {
+                    ComponentKey = componentKey;
+                    Type = type;
+                }
+                public string? ComponentKey { get; }
                 public GizmoType Type { get; }
             }
 
+            public sealed class GizmoTarget { }
             public sealed class GizmoTarget<T> where T : class { }
         }
 
@@ -352,7 +382,9 @@ public partial class SourceGeneratorTests
             public sealed class CustomComponentEditorAttribute : Attribute
             {
                 public CustomComponentEditorAttribute(Type scriptType) { ScriptType = scriptType; }
+                public CustomComponentEditorAttribute(string componentKey) { ComponentKey = componentKey; }
                 public Type? ScriptType { get; }
+                public string? ComponentKey { get; }
                 public bool SupportsMultiEdit { get; set; }
             }
 

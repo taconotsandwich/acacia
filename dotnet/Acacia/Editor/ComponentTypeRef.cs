@@ -10,6 +10,11 @@ public readonly record struct ComponentTypeRef(string StableId, string DisplayNa
 
     public static ComponentTypeRef Empty => default;
 
+    public bool Equals(ComponentTypeRef other) =>
+        string.Equals(StableId ?? string.Empty, other.StableId ?? string.Empty, StringComparison.Ordinal);
+
+    public override int GetHashCode() => StringComparer.Ordinal.GetHashCode(StableId ?? string.Empty);
+
     public override string ToString() =>
         string.IsNullOrWhiteSpace(DisplayName) ? StableId ?? string.Empty : DisplayName;
 }

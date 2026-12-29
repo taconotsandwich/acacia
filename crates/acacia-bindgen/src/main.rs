@@ -10,6 +10,7 @@ const RUST_OUTPUT_DIR: &str = "bindings/output";
 const HEADER_NAME: &str = "acacia.h";
 const ENGINE_CSHARP_DIR: &str = "dotnet/Acacia/Engine";
 const SHARED_CSHARP_DIR: &str = "dotnet/Acacia/Shared";
+const EDITOR_CSHARP_DIR: &str = "dotnet/Acacia/Editor";
 const TIMELINE_INPUT: &str = "crates/acacia-bindgen/api/timeline/timeline.toml";
 const TIMELINE_CSHARP_DIR: &str = "Timeline/Generated";
 
@@ -71,6 +72,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             &shared_dir,
             "ComponentDescriptorKeys.g.cs",
             &acacia_bindgen::emit_csharp::emit_csharp_component_descriptor_keys(),
+        )?;
+        let editor_dir = match csharp_project_subfolder(dir) {
+            Some(_) => dir.parent().unwrap().join("Editor"),
+            None => dir.join("Editor"),
+        };
+        write_csharp_file(
+            &editor_dir,
+            "Inspection/ComponentTypes.g.cs",
+            &acacia_bindgen::emit_csharp::emit_csharp_editor_component_types(),
         )?;
         eprintln!("Wrote C# files to {}", dir.display());
     }
@@ -312,6 +322,10 @@ fn expected_outputs(model: &ApiModel, timeline: &TimelineApi) -> Vec<(PathBuf, S
     expected.push((
         Path::new(SHARED_CSHARP_DIR).join("ComponentDescriptorKeys.g.cs"),
         acacia_bindgen::emit_csharp::emit_csharp_component_descriptor_keys(),
+    ));
+    expected.push((
+        Path::new(EDITOR_CSHARP_DIR).join("Inspection/ComponentTypes.g.cs"),
+        acacia_bindgen::emit_csharp::emit_csharp_editor_component_types(),
     ));
 
     expected

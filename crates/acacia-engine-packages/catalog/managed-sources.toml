@@ -2520,6 +2520,7 @@ files = [
   "Inspection/PropertyWrite.cs",
   "Inspection/PropertySchema.cs",
   "Inspection/ComponentSchema.cs",
+  "Inspection/ComponentTypes.g.cs",
   "Inspection/InspectorPropertyState.cs",
   "Inspection/InspectorComponentState.cs",
   "Inspection/InspectorContext.cs",

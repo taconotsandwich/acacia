@@ -43,15 +43,16 @@ impl EditorSession {
         self.running_node_edited(edited)
     }
 
-    /// Edit field `changed` of a script on `id`, a node only the running
-    /// game holds, with `write` as [`Self::edit_running_node`] does, through
-    /// the script's component editor as an authored edit goes: `Validate`
-    /// may refuse it and `OnChanged` follows it up, and the game gets the
-    /// node's scripts as they leave it.
-    pub(crate) fn edit_running_node_script(
+    /// Edit a component or script on `id`, a node only the running game holds,
+    /// with `write` as [`Self::edit_running_node`] does, through the component
+    /// editors as an authored edit goes: `OnAdded` runs on attach, `Validate`
+    /// may refuse a field edit and `OnChanged` follows it up, and the game
+    /// gets the parts of the node that changed.
+    pub(crate) fn edit_running_node_with_editors(
         &mut self,
         id: &str,
-        changed: &str,
+        named: Option<LiveNodeEdit>,
+        changed: Option<&str>,
         write: impl FnOnce(&mut EditorState) -> Result<(), EditorStateError>,
     ) -> EditorCommandResult {
         let (mut state, before) = match self.running_node_state(id) {
@@ -60,7 +61,7 @@ impl EditorSession {
         };
         let edited = match self.write_through_component_editors(&mut state, changed, write) {
             Ok(Some(refusal)) => return refused_by_component_editor(refusal),
-            Ok(None) => self.send_running_node_edit(id, Some(LiveNodeEdit::Scripts), &before, &state),
+            Ok(None) => self.send_running_node_edit(id, named, &before, &state),
             Err(error) => Err(error.to_string()),
         };
         self.running_node_edited(edited)

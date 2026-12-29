@@ -62,30 +62,122 @@ internal sealed class FieldPath
         return new FieldPath(segments);
     }
 
-    /// <summary>The node at this path; throws when the component has no such field.</summary>
-    public JsonNode? Find(JsonObject values)
+    public static FieldPath Parse(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            throw InvalidPath(path);
+        }
+
+        var segments = new List<(string? Name, int Index)>();
+        int position = 0;
+        while (position < path.Length)
+        {
+            if (path[position] == '[')
+            {
+                if (segments.Count == 0)
+                {
+                    throw InvalidPath(path);
+                }
+
+                int close = path.IndexOf(']', position + 1);
+                if (close <= position + 1)
+                {
+                    throw InvalidPath(path);
+                }
+
+                string rawIndex = path.Substring(position + 1, close - position - 1);
+                if (
+                    !rawIndex.All(char.IsAsciiDigit)
+                    || !int.TryParse(rawIndex, NumberStyles.None, CultureInfo.InvariantCulture, out int index)
+                )
+                {
+                    throw InvalidPath(path);
+                }
+
+                segments.Add((null, index));
+                position = close + 1;
+                if (position < path.Length && path[position] == '.')
+                {
+                    position++;
+                    if (position == path.Length || path[position] is '.' or '[' or ']')
+                    {
+                        throw InvalidPath(path);
+                    }
+                }
+                else if (position < path.Length && path[position] != '[')
+                {
+                    throw InvalidPath(path);
+                }
+            }
+            else
+            {
+                int start = position;
+                while (position < path.Length && path[position] is not '.' and not '[' and not ']')
+                {
+                    position++;
+                }
+
+                if (position == start || (position < path.Length && path[position] == ']'))
+                {
+                    throw InvalidPath(path);
+                }
+
+                string segment = path.Substring(start, position - start);
+                if (string.IsNullOrWhiteSpace(segment) || segment != segment.Trim())
+                {
+                    throw InvalidPath(path);
+                }
+
+                segments.Add((segment, 0));
+                if (position < path.Length && path[position] == '.')
+                {
+                    position++;
+                    if (position == path.Length || path[position] is '.' or '[' or ']')
+                    {
+                        throw InvalidPath(path);
+                    }
+                }
+            }
+        }
+
+        return new FieldPath(segments);
+    }
+
+    public bool TryFind(JsonObject values, out JsonNode? node)
     {
         JsonNode? current = values;
         foreach (var segment in _segments)
         {
-            current = Child(current, segment);
+            if (!TryChild(current, segment, out current))
+            {
+                node = null;
+                return false;
+            }
         }
 
-        return current;
+        node = current;
+        return true;
     }
 
-    public void Replace(JsonObject values, JsonNode? node)
+    /// <summary>The node at this path; throws when the component has no such field.</summary>
+    public JsonNode? Find(JsonObject values) => TryFind(values, out var node) ? node : throw Missing();
+
+    public void Replace(JsonObject values, JsonNode? node, bool allowInsert = false)
     {
         JsonNode? parent = values;
         foreach (var segment in _segments.Take(_segments.Count - 1))
         {
-            parent = Child(parent, segment);
+            if (!TryChild(parent, segment, out parent))
+            {
+                throw Missing();
+            }
         }
 
         var (name, index) = _segments[^1];
         switch (parent)
         {
-            case JsonObject container when name is not null && container.ContainsKey(name):
+            case JsonObject container when name is not null && (allowInsert || container.ContainsKey(name)):
                 container[name] = node;
                 break;
             case JsonArray items when name is null && index < items.Count:
@@ -96,15 +188,24 @@ internal sealed class FieldPath
         }
     }
 
-    private JsonNode? Child(JsonNode? parent, (string? Name, int Index) segment) =>
-        (parent, segment.Name) switch
+    private static bool TryChild(JsonNode? parent, (string? Name, int Index) segment, out JsonNode? child)
+    {
+        switch (parent, segment.Name)
         {
-            (JsonObject container, string name) when container.TryGetPropertyValue(name, out var child) => child,
-            (JsonArray items, null) when segment.Index < items.Count => items[segment.Index],
-            _ => throw Missing(),
-        };
+            case (JsonObject container, string name) when container.TryGetPropertyValue(name, out child):
+                return true;
+            case (JsonArray items, null) when segment.Index < items.Count:
+                child = items[segment.Index];
+                return true;
+            default:
+                child = null;
+                return false;
+        }
+    }
 
     private ArgumentException Missing() => new($"The component has no serialized field '{Text}'.");
+
+    private static ArgumentException InvalidPath(string? path) => new($"Field path '{path}' is invalid.", nameof(path));
 
     private static int Index(Expression index, LambdaExpression field)
     {
