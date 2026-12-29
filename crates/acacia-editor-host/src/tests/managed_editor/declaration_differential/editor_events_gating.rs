@@ -4,6 +4,13 @@ use crate::world_view::WorldView;
 use acacia_editor::test_play_backend::Backend;
 
 fn services_with_profiler_viewport() -> std::rc::Rc<crate::editor_services::EditorServices> {
+    let (_, logs) = acacia_console::LogCollector::channel();
+    services_with_profiler_viewport_and_logs(logs)
+}
+
+fn services_with_profiler_viewport_and_logs(
+    logs: acacia_console::LogCollectorReceiver,
+) -> std::rc::Rc<crate::editor_services::EditorServices> {
     let mut viewport = crate::test_support::world_view::TestWorldView::new(1, 1);
     viewport
         .reload_world(&acacia_node::NodeFile {
@@ -29,7 +36,6 @@ fn services_with_profiler_viewport() -> std::rc::Rc<crate::editor_services::Edit
             }],
         })
         .unwrap();
-    let (_, logs) = acacia_console::LogCollector::channel();
     std::rc::Rc::new(
         crate::editor_services::EditorServices::new(crate::editor_services::EditorServiceInputs {
             session: std::rc::Rc::new(std::cell::RefCell::new(acacia_editor::test_play_backend::session(
@@ -473,5 +479,135 @@ public static class ReentrantConsoleFixture {{
         messages.iter().any(|m| m == "Create node FromOtherHandler"),
         "other-code console entry must appear in Console: {messages:?}"
     );
+    services.shutdown_with_host();
+}
+
+#[test]
+fn console_entry_received_debug_log_does_not_loop_while_other_sources_still_raise() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    acacia_runtime::retain_managed_pinvoke_exports();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("debug_log.txt");
+    let source = format!(
+        r#"#define ACACIA_DEBUG
+using System;
+using System.Globalization;
+using Acacia.Editor;
+using Acacia.Editor.Diagnostics;
+using Acacia.Engine;
+
+public static class DebugLogConsoleFixture {{
+    private static int _count;
+
+    [OnCodeInitializing]
+    private static void Subscribe() {{
+        EditorEvents.ConsoleEntryReceived += entry => {{
+            _count++;
+            System.IO.File.AppendAllText(
+                {marker},
+                entry.Frame.ToString(CultureInfo.InvariantCulture) + "|" + entry.Message + "\n"
+            );
+            if (_count == 1) {{
+                Debug.Log("from console debug log", "Handler");
+                Debug.LogError("from console debug error", "Handler");
+            }} else if (_count < 6) {{
+                Debug.LogError("repeat debug error " + _count.ToString(CultureInfo.InvariantCulture), "Handler");
+            }}
+        }};
+        EditorEvents.ProfilerFrameReceived += _ => {{
+            Debug.LogError("from profiler debug error", "ProfilerHandler");
+        }};
+    }}
+}}
+"#,
+        marker = literal(&marker),
+    );
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &source);
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let bg_sender = sender.clone();
+    let services = services_with_profiler_viewport_and_logs(logs);
+    let thumbnails = crate::thumbnails::ThumbnailCache::new(|image| image);
+    {
+        let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+        let _tracing = acacia_tracing_test_support::set_subscriber(subscriber);
+        let _host = services.extension_scope();
+        install(&services, &assembly).unwrap();
+        services.session().borrow_mut().set_console_frame(19);
+        services
+            .session()
+            .borrow_mut()
+            .push_console_entry(acacia_editor::state::ConsoleEntry::info("external 1", "test"));
+        push_viewport_profiler_frame(&services, 1);
+        services.observe_profiler_events(None);
+
+        std::thread::spawn(move || {
+            let bg_subscriber =
+                tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(bg_sender));
+            let _guard = acacia_tracing_test_support::set_subscriber(bg_subscriber);
+            tracing::warn!(target: "acacia::other_thread", "from other thread");
+        })
+        .join()
+        .unwrap();
+
+        for _ in 0..5 {
+            let mut session = services.session().borrow_mut();
+            let _ = services
+                .background()
+                .tick(&mut session, services.render(), &thumbnails, std::time::Instant::now());
+            drop(session);
+            services.deliver_editor_events();
+        }
+    }
+
+    let heard: Vec<String> = std::fs::read_to_string(&marker)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        heard.len(),
+        3,
+        "only external, other-thread, and other-handler logs must raise: {heard:?}"
+    );
+    assert!(
+        heard.iter().any(|line| line == "19|external 1"),
+        "external entry must be raised with editor frame 19: {heard:?}"
+    );
+    assert!(
+        heard
+            .iter()
+            .any(|line| line == "19|[ProfilerHandler] from profiler debug error category=\"ProfilerHandler\""),
+        "Debug.LogError from another handler must be raised with editor frame 19: {heard:?}"
+    );
+    assert!(
+        heard.iter().any(|line| line == "19|from other thread"),
+        "tracing entry from another thread must be raised with editor frame 19: {heard:?}"
+    );
+    assert!(
+        !heard
+            .iter()
+            .any(|line| line.contains("from console debug") || line.contains("repeat debug error")),
+        "Debug.Log / Debug.LogError inside ConsoleEntryReceived must never loop: {heard:?}"
+    );
+
+    let snapshot = services.session().borrow().snapshot();
+    for expected in [
+        "[Handler] from console debug log category=\"Handler\"",
+        "[Handler] from console debug error category=\"Handler\"",
+    ] {
+        let entry = snapshot
+            .console_entries
+            .iter()
+            .find(|entry| entry.message == expected)
+            .unwrap_or_else(|| panic!("Console must contain '{expected}'"));
+        assert_eq!(
+            entry.frame,
+            Some(19),
+            "Debug.Log entry through tracing must carry editor frame 19, not 0"
+        );
+    }
     services.shutdown_with_host();
 }

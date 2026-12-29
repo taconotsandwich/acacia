@@ -17,13 +17,16 @@ pub(super) fn drain_session_logs(session: &mut PlaySession) -> Vec<PlayLog> {
         .entries
         .into_iter()
         .map(|entry| {
-            PlayLog::new(
+            let mut log = PlayLog::new(
                 map_log_level(entry.level),
                 entry.message.to_string(),
                 log_source_label(&entry.source),
             )
-            .with_frame(entry.frame_number)
-            .with_stack_trace(entry.stack_trace)
+            .with_stack_trace(entry.stack_trace);
+            if let Some(frame) = entry.frame_number {
+                log = log.with_frame(frame);
+            }
+            log
         })
         .collect::<Vec<_>>();
     if !captured.complete && !scripting.log_loss_reported {

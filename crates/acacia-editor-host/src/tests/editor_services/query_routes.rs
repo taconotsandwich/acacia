@@ -44,7 +44,7 @@ fn a_query_route_publishes_a_log_line_that_arrived_before_it() {
     logs.send(acacia_console::LogEntry {
         id: 1,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: acacia_console::LogLevel::Warning,
         category: "routes".into(),
         message: "arrived before a query".into(),

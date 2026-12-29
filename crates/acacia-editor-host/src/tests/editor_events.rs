@@ -510,7 +510,7 @@ fn log_entry_to_console_preserves_frame_and_stack_trace() {
     let entry = acacia_console::LogEntry {
         id: 1,
         timestamp_ms: 0.0,
-        frame_number: 31,
+        frame_number: Some(31),
         level: acacia_console::LogLevel::Error,
         category: "acacia::render".into(),
         message: "device lost".into(),
@@ -523,6 +523,18 @@ fn log_entry_to_console_preserves_frame_and_stack_trace() {
     assert_eq!(converted.stack_trace.as_deref(), Some("stack frame 0"));
     assert_eq!(converted.source, "acacia::render");
     assert_eq!(converted.message, "device lost");
+
+    let zero = acacia_console::LogEntry {
+        frame_number: Some(0),
+        ..entry.clone()
+    };
+    assert_eq!(crate::logs::log_entry_to_console(&zero).frame, Some(0));
+
+    let unstamped = acacia_console::LogEntry {
+        frame_number: None,
+        ..entry
+    };
+    assert_eq!(crate::logs::log_entry_to_console(&unstamped).frame, None);
 }
 
 #[test]
@@ -828,4 +840,179 @@ fn console_and_profiler_events_gate_observation_and_skip_validators_and_refreshe
     assert_eq!(code.raised_events.get(), 6);
     assert_eq!(code.menu_reads.get(), 1);
     render.shutdown();
+}
+
+#[test]
+fn console_handler_logging_via_tracing_does_not_loop_while_other_threads_still_raise() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    struct TracingConsoleHandler {
+        heard: RefCell<Vec<String>>,
+        sender: acacia_console::LogCollectorSender,
+    }
+
+    impl EditorCode for TracingConsoleHandler {
+        fn run_hooks(&self, _hook: PlayModeHook) -> Result<(), EditorCodeError> {
+            Ok(())
+        }
+
+        fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+            kind == EditorEventKind::ConsoleEntryReceived
+        }
+
+        fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError> {
+            let EditorEvent::ConsoleEntryReceived { entry, .. } = event else {
+                return Ok(());
+            };
+            let call_index = self.heard.borrow().len();
+            self.heard.borrow_mut().push(entry.message.clone());
+            if call_index == 0 {
+                // Exceed the 256-entry per-tick BackgroundWork drain cap on the handler's own thread.
+                for index in 0..260 {
+                    tracing::warn!(target: "acacia::test_reentrant", "handler trace {index}");
+                }
+                // Concurrently log from another thread while the handler is running.
+                let sender = self.sender.clone();
+                std::thread::spawn(move || {
+                    let subscriber =
+                        tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+                    let _guard = acacia_tracing_test_support::set_subscriber(subscriber);
+                    tracing::warn!(target: "acacia::test_other_thread", "other thread while handling");
+                })
+                .join()
+                .unwrap();
+            } else if call_index < 6 {
+                tracing::warn!(target: "acacia::test_reentrant", "handler repeat {call_index}");
+            }
+            Ok(())
+        }
+
+        fn disabled_commands(&self) -> Result<Vec<String>, EditorCodeError> {
+            Ok(Vec::new())
+        }
+
+        fn run_build_processors(&self, _stage: &BuildStage) -> Result<Vec<String>, EditorCodeError> {
+            Ok(Vec::new())
+        }
+
+        fn run_asset_postprocessors(&self, _changes: &ImportedAssetChanges) -> Result<Vec<String>, EditorCodeError> {
+            Ok(Vec::new())
+        }
+    }
+
+    crate::initialize_editor_registry();
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let services = Rc::new(
+        crate::editor_services::EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: editor(),
+            managed_editor: Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: None,
+            logs,
+        })
+        .unwrap(),
+    );
+    let handler = Rc::new(TracingConsoleHandler {
+        heard: RefCell::new(Vec::new()),
+        sender: sender.clone(),
+    });
+    services
+        .editor_events
+        .connect(handler.clone(), &services.session().borrow());
+    let thumbnails = crate::thumbnails::ThumbnailCache::new(|image| image);
+
+    {
+        let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+        let _tracing = acacia_tracing_test_support::set_subscriber(subscriber);
+        let _host = services.extension_scope();
+        services
+            .session()
+            .borrow_mut()
+            .push_console_entry(ConsoleEntry::info("external 1", "test"));
+        for _ in 0..5 {
+            let mut session = services.session().borrow_mut();
+            let _ = services
+                .background()
+                .tick(&mut session, services.render(), &thumbnails, std::time::Instant::now());
+            drop(session);
+            services.deliver_editor_events();
+        }
+    }
+
+    assert_eq!(
+        *handler.heard.borrow(),
+        ["external 1", "other thread while handling"],
+        "handler tracing logs must not retrigger ConsoleEntryReceived across drains, \
+         while other-thread logs still raise"
+    );
+    let snapshot = services.session().borrow().snapshot();
+    let handler_count = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.source == "acacia::test_reentrant")
+        .count();
+    assert!(
+        handler_count >= 260,
+        "handler tracing entries must still appear in Console, got {handler_count}"
+    );
+    assert!(
+        snapshot
+            .console_entries
+            .iter()
+            .any(|entry| entry.message == "other thread while handling"),
+        "other-thread tracing entry must appear in Console"
+    );
+    services.shutdown();
+}
+
+#[test]
+fn tracing_log_entry_uses_editor_frame_while_explicit_frame_zero_is_preserved() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let (sender, logs) = acacia_console::LogCollector::channel();
+    let script_sender = sender.clone();
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    acacia_tracing_test_support::with_subscriber(subscriber, || {
+        tracing::warn!(target: "acacia::test_frame", "from tracing");
+    });
+    script_sender.send(acacia_console::LogEntry {
+        id: 0,
+        timestamp_ms: 0.0,
+        frame_number: Some(0),
+        level: acacia_console::LogLevel::Log,
+        category: "Gameplay".into(),
+        message: "from script frame 0".into(),
+        source: acacia_console::LogSource::CSharp {
+            file: "Boot.cs".into(),
+            line: 9,
+        },
+        stack_trace: None,
+        context_entity: None,
+    });
+
+    let mut session = EditorSession::new();
+    session.set_console_frame(12);
+    crate::logs::LogService::new(logs).drain_into(&mut session, 16);
+
+    let snapshot = session.snapshot();
+    let tracing_entry = snapshot
+        .console_entries
+        .iter()
+        .find(|entry| entry.message == "from tracing")
+        .expect("tracing entry reached Console");
+    assert_eq!(
+        tracing_entry.frame,
+        Some(12),
+        "tracing log without origin frame must be stamped with the editor console frame"
+    );
+    let script_entry = snapshot
+        .console_entries
+        .iter()
+        .find(|entry| entry.message == "from script frame 0")
+        .expect("script frame-0 entry reached Console");
+    assert_eq!(
+        script_entry.frame,
+        Some(0),
+        "script log at explicit frame 0 must keep frame 0 even when editor console frame is non-zero"
+    );
 }

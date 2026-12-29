@@ -88,11 +88,12 @@ fn an_event_reaches_the_console_with_its_fields_after_its_message() {
         tracing::warn!(target: "acacia_test", path = "assets/a.png", cursor = 4, oldest = 9);
         tracing::warn!(target: "acacia_test", { log.target = "wgpu" }, "bridged from log");
     });
-    let messages: Vec<String> = logs
-        .drain(10)
-        .into_iter()
-        .map(|entry| entry.message.to_string())
-        .collect();
+    let drained = logs.drain(10);
+    assert!(
+        drained.iter().all(|entry| entry.frame_number.is_none()),
+        "tracing layer entries have no origin frame"
+    );
+    let messages: Vec<String> = drained.into_iter().map(|entry| entry.message.to_string()).collect();
     assert_eq!(
         messages,
         [

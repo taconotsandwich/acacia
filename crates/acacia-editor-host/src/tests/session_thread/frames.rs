@@ -374,7 +374,7 @@ fn a_log_line_reaches_an_idle_frontend_at_once() {
     logs.send(acacia_console::LogEntry {
         id: 1,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: acacia_console::LogLevel::Warning,
         category: "frames".into(),
         message: "arrived while idle".into(),
@@ -411,7 +411,7 @@ fn a_log_line_a_tick_drained_is_told_as_a_console_event() {
     logs.send(acacia_console::LogEntry {
         id: 1,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: acacia_console::LogLevel::Warning,
         category: "frames".into(),
         message: "told to the board".into(),

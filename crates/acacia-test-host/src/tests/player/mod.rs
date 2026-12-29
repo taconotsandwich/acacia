@@ -86,7 +86,7 @@ fn shutdown_reports_console_loss_and_script_errors_then_releases_case_state() {
             world.resource_mut::<LogStoreResource>().0.push(LogEntry {
                 id: 0,
                 timestamp_ms: 0.0,
-                frame_number: 0,
+                frame_number: None,
                 level: LogLevel::Error,
                 category: "Game".into(),
                 message: message.into(),

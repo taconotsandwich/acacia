@@ -74,7 +74,7 @@ impl Idle {
         self.logs.send(LogEntry {
             id: 0,
             timestamp_ms: 0.0,
-            frame_number: 0,
+            frame_number: None,
             level: LogLevel::Log,
             category: "due-test".into(),
             message: message.to_owned().into(),

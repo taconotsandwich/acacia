@@ -829,18 +829,24 @@ impl EditorEvents {
     }
 }
 
-struct ConsoleEventSuppressionGuard<'a>(&'a RefCell<EditorSession>);
+struct ConsoleEventSuppressionGuard<'a> {
+    session: &'a RefCell<EditorSession>,
+    _log_scope: acacia_console::SuppressedLogScope,
+}
 
 impl<'a> ConsoleEventSuppressionGuard<'a> {
     fn enter(session: &'a RefCell<EditorSession>) -> Self {
         session.borrow_mut().begin_console_event_suppression();
-        Self(session)
+        Self {
+            session,
+            _log_scope: acacia_console::SuppressedLogScope::enter(),
+        }
     }
 }
 
 impl Drop for ConsoleEventSuppressionGuard<'_> {
     fn drop(&mut self) {
-        self.0.borrow_mut().end_console_event_suppression();
+        self.session.borrow_mut().end_console_event_suppression();
     }
 }
 

@@ -82,7 +82,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
         sender.send(LogEntry {
             id,
             timestamp_ms: 0.0,
-            frame_number: 0,
+            frame_number: None,
             level: LogLevel::Log,
             category: "background-test".into(),
             message: format!("entry-{id}").into(),

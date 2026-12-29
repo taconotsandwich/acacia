@@ -11,7 +11,7 @@ pub mod store;
 pub mod tracing_layer;
 
 pub use builtin::register_builtin_commands;
-pub use collector::{LogCollector, LogCollectorReceiver, LogCollectorSender};
+pub use collector::{CollectedLogEntry, LogCollector, LogCollectorReceiver, LogCollectorSender, SuppressedLogScope};
 pub use command::{
     CommandHandler, CommandHandlerFn, CommandRegistry, CommandResult, ConsoleVar, ConsoleVarType, RegisteredCommand,
 };
