@@ -85,7 +85,11 @@ public sealed class ComputeShaderTextureBindingTests
 
             // Rule 3: storage texture is still missing.
             var missingTarget = Assert.Throws<InvalidOperationException>(() => shader.Dispatch(0, 1, 1, 1));
-            Assert.Contains("missing storage texture binding 'target'", missingTarget.Message, StringComparison.Ordinal);
+            Assert.Contains(
+                "missing storage texture binding 'target'",
+                missingTarget.Message,
+                StringComparison.Ordinal
+            );
 
             // Valid storage texture binding allows Dispatch.
             shader.SetStorageTexture("target", rgba16Rt);

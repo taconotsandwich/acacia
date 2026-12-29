@@ -1692,6 +1692,7 @@ dependencies = [
 name = "acacia-compute"
 version = "0.1.0"
 dependencies = [
+ "acacia-core",
  "acacia-ecs",
  "acacia-gpu",
  "acacia-rendering-script",

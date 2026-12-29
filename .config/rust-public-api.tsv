@@ -2390,6 +2390,8 @@ acacia-compute	Acacia.Engine	method	ComputeShader	new	ctx|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_buffer	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_float	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_int	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_storage_texture	self|fallible	script
+acacia-compute	Acacia.Engine	method	ComputeShader	set_texture	self|fallible	script
 acacia-compute	Acacia.Engine	method	ComputeShader	set_vector	self|fallible	script
 acacia-compute	Acacia.Engine	struct	AsyncGpuReadback			script
 acacia-compute	Acacia.Engine	struct	ComputeBuffer			script
@@ -2402,10 +2404,15 @@ acacia-compute	Acacia.Engine	variant	ComputeShaderError	ComputePackage	data	scri
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	Dispatch	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	InvalidShaderHandle	unit	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	MissingResource	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	MultisampledStorageTexture	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NilTexture	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	NonFiniteValue	unit	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NotAStorageTextureBinding	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	NotATextureBinding	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ParameterNotFound	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderAsset	data	script
 acacia-compute	Acacia.Engine	variant	ComputeShaderError	ShaderModule	data	script
+acacia-compute	Acacia.Engine	variant	ComputeShaderError	StorageFormatMismatch	data	script
 acacia-core	Acacia.Engine	const	Aabb3D	EMPTY		script
 acacia-core	Acacia.Engine	const	Aabb3D	ZERO		script
 acacia-core	Acacia.Engine	const	Asset	TYPE_NAME		script
