@@ -403,6 +403,7 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     ("crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs", &["gpu.render3d-mesh-lightmap-uv"]),
     ("crates/acacia-render3d/src/tests/instance_table/mod.rs", &["gpu.render3d-resources"]),
     ("crates/acacia-render3d/src/tests/mesh_pool/mod.rs", &["gpu.render3d-resources"]),
+    ("crates/acacia-render3d/src/tests/object_uniforms/mod.rs", &["gpu.render3d-resources"]),
     ("crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs", &["gpu.rhi-ash-library"]),
     (
         "crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs",

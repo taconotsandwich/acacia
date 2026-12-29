@@ -179,6 +179,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-render3d/src/tests/gpu_mesh/lightmap_uv.rs",
     "crates/acacia-render3d/src/tests/instance_table/mod.rs",
     "crates/acacia-render3d/src/tests/mesh_pool/mod.rs",
+    "crates/acacia-render3d/src/tests/object_uniforms/mod.rs",
     "crates/acacia-rhi-ash/src/tests/vulkan/interop/mod.rs",
     "crates/acacia-rhi-wgpu/src/tests/headless_tests/mod.rs",
     "crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs",
