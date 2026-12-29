@@ -28,16 +28,10 @@ fn a_subgraph_publishes_its_interface() {
     let sample = palette(Keys::NODE_SAMPLE_TEXTURE_2D);
     let mut output = subgraph_output(&[("Color", Keys::TYPE_COLOR), ("Mask", Keys::TYPE_BOOL)]);
     port_mut(&mut output, &output_key("Mask")).default_value = Some(GraphValue::Bool(true));
-    let value = Keys::PORT_SUBGRAPH_INPUT_VALUE;
-    connect(&mut body, &albedo_reader, value, &sample, Keys::PORT_SAMPLE_TEXTURE);
-    connect(&mut body, &uv_reader, value, &sample, Keys::PORT_SAMPLE_UV);
-    connect(
-        &mut body,
-        &sample,
-        Keys::PORT_SAMPLE_COLOR,
-        &output,
-        &output_key("Color"),
-    );
+    let value = Keys::PORT_OUTPUT;
+    connect(&mut body, &albedo_reader, value, &sample, Keys::PORT_INPUT_0);
+    connect(&mut body, &uv_reader, value, &sample, Keys::PORT_INPUT_1);
+    connect(&mut body, &sample, Keys::PORT_OUTPUT, &output, &output_key("Color"));
     body.variables = vec![count, albedo, uv, scale];
     body.nodes = vec![uv_reader, albedo_reader, sample, output];
     let asset = AssetId::new();
@@ -165,13 +159,7 @@ fn only_a_subgraph_reads_subgraph_inputs() {
     let reader = subgraph_input(&input);
     let mut graph = document();
     let unlit = palette(Keys::NODE_OUTPUT_UNLIT);
-    connect(
-        &mut graph,
-        &reader,
-        Keys::PORT_SUBGRAPH_INPUT_VALUE,
-        &unlit,
-        Keys::PORT_UNLIT_ALPHA,
-    );
+    connect(&mut graph, &reader, Keys::PORT_OUTPUT, &unlit, Keys::PORT_UNLIT_ALPHA);
     graph.variables.push(input);
     graph.nodes = vec![reader.clone(), unlit];
 

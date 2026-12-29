@@ -57,7 +57,7 @@ fn node(kind: &str, port: GraphPort) -> GraphNode {
 
 /// A constant color feeding an unlit output.
 fn unlit_graph() -> GraphDocument {
-    let color_out = port(Keys::PORT_CONSTANT_COLOR_VALUE, Keys::TYPE_COLOR, PortDirection::Output);
+    let color_out = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output);
     let mut color = node(Keys::NODE_CONSTANT_COLOR, color_out.clone());
     color.properties.insert(
         descriptor(Keys::PROPERTY_VALUE).unwrap().key,
@@ -142,7 +142,7 @@ fn a_shader_graph_needs_its_source_asset_to_publish_a_material() {
 /// A parameter named `name` of `data_type`, with the variable it reads.
 fn parameter(name: &str, data_type: &str) -> (GraphVariable, GraphNode, GraphPort) {
     let variable = VariableId::new();
-    let value = port(Keys::PORT_PARAMETER_VALUE, data_type, PortDirection::Output);
+    let value = port(Keys::PORT_OUTPUT, data_type, PortDirection::Output);
     let mut node = node(Keys::NODE_PARAMETER, value.clone());
     node.properties.insert(
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
@@ -211,8 +211,8 @@ fn pbr_parameter_graph(texture_default: AssetId) -> GraphDocument {
     rough.order = 1;
 
     let sample = palette_node(Keys::NODE_SAMPLE_TEXTURE_2D);
-    let sample_texture = port_of(&sample, Keys::PORT_SAMPLE_TEXTURE);
-    let sample_color = port_of(&sample, Keys::PORT_SAMPLE_COLOR);
+    let sample_texture = port_of(&sample, Keys::PORT_INPUT_0);
+    let sample_color = port_of(&sample, Keys::PORT_OUTPUT);
     let output = palette_node(Keys::NODE_OUTPUT_PBR);
     let albedo = port_of(&output, Keys::PORT_PBR_ALBEDO);
     let roughness = port_of(&output, Keys::PORT_PBR_ROUGHNESS);
@@ -298,10 +298,10 @@ fn lobe_pin_graph(pin: &str, constant: (&str, &str)) -> GraphDocument {
 
 #[test]
 fn a_pbr_graph_publishes_the_lobe_of_each_fed_lobe_input() {
-    let float = (Keys::NODE_CONSTANT_FLOAT, Keys::PORT_CONSTANT_FLOAT_VALUE);
-    let vec2 = (Keys::NODE_CONSTANT_VEC2, Keys::PORT_CONSTANT_VEC2_VALUE);
-    let vec3 = (Keys::NODE_CONSTANT_VEC3, Keys::PORT_CONSTANT_VEC3_VALUE);
-    let color = (Keys::NODE_CONSTANT_COLOR, Keys::PORT_CONSTANT_COLOR_VALUE);
+    let float = (Keys::NODE_CONSTANT_FLOAT, Keys::PORT_OUTPUT);
+    let vec2 = (Keys::NODE_CONSTANT_VEC2, Keys::PORT_OUTPUT);
+    let vec3 = (Keys::NODE_CONSTANT_VEC3, Keys::PORT_OUTPUT);
+    let color = (Keys::NODE_CONSTANT_COLOR, Keys::PORT_OUTPUT);
     let lobe = |set: fn(&mut MaterialPbrLobes)| {
         let mut lobes = MaterialPbrLobes::default();
         set(&mut lobes);
@@ -414,7 +414,7 @@ fn subgraph_input(name: &str, data_type: &str, default: GraphValue, order: i32) 
 fn a_shader_subgraph_publishes_its_interface_and_no_material() {
     let texture = AssetId::new();
     let count = subgraph_input("Count", Keys::TYPE_INT, GraphValue::I64(-2), 0);
-    let value = port(Keys::PORT_SUBGRAPH_INPUT_VALUE, Keys::TYPE_INT, PortDirection::Output);
+    let value = port(Keys::PORT_OUTPUT, Keys::TYPE_INT, PortDirection::Output);
     let mut reader = node(Keys::NODE_SUBGRAPH_INPUT, value.clone());
     reader.properties.insert(
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,

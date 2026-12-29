@@ -117,7 +117,7 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
                 .graphs()
                 .graph_node_create_options()
                 .iter()
-                .any(|option| { option.kind == "acacia.shader.node.add" && option.label == "Add" })
+                .any(|option| { option.kind == "acacia.shader.node.math.add" && option.label == "Add" })
         );
 
         let unlit = snapshot
@@ -128,12 +128,12 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
             .unwrap()
             .clone();
         let vec3 = create(&mut session, "acacia.shader.node.constant.vec3");
-        let add = create(&mut session, "acacia.shader.node.add");
+        let add = create(&mut session, "acacia.shader.node.math.add");
         let uv = create(&mut session, "acacia.shader.node.vertex_uv");
-        let vec3_value = port(&vec3, "acacia.shader.port.constant.vec3.value");
+        let vec3_value = port(&vec3, "acacia.shader.port.output");
         let candidates = [
-            port(&add, "acacia.shader.port.arithmetic.a"),
-            port(&add, "acacia.shader.port.arithmetic.b"),
+            port(&add, "acacia.shader.port.input.0"),
+            port(&add, "acacia.shader.port.input.1"),
             port(&unlit, "acacia.shader.port.unlit.color"),
             port(&unlit, "acacia.shader.port.unlit.alpha"),
         ];
@@ -143,7 +143,7 @@ fn the_linked_rendering_editor_authors_shader_graphs() {
         );
         let (connected, _) = session.graphs_mut().connect_graph_ports(&vec3_value, &candidates[0]);
         assert!(connected.is_success(), "{}", connected.message);
-        let uv_value = port(&uv, "acacia.shader.port.vertex_uv.value");
+        let uv_value = port(&uv, "acacia.shader.port.output");
         let (refused, _) = session.graphs_mut().connect_graph_ports(&uv_value, &candidates[3]);
         assert!(!refused.is_success());
 
@@ -185,7 +185,7 @@ fn a_watcher_rescan_leaves_a_graph_edit_undoable() {
         let mut watcher = build_import_watcher(&session).unwrap();
         let nodes = node_count(&session);
 
-        create(&mut session, "acacia.shader.node.add");
+        create(&mut session, "acacia.shader.node.math.add");
         assert_eq!(node_count(&session), nodes + 1);
         rescan(&mut watcher, &mut session);
         assert_eq!(node_count(&session), nodes + 1);

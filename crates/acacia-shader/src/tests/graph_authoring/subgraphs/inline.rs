@@ -6,13 +6,7 @@ fn a_subgraph_node_compiles_to_the_body_it_uses() {
     let instance = subgraph_node(asset, &[("In", Keys::TYPE_FLOAT)], &[("Out", Keys::TYPE_FLOAT)]);
     let mut graph = alpha_from(&instance, "Out");
     let value = constant(0.75);
-    connect(
-        &mut graph,
-        &value,
-        Keys::PORT_CONSTANT_FLOAT_VALUE,
-        &instance,
-        &input_key("In"),
-    );
+    connect(&mut graph, &value, Keys::PORT_OUTPUT, &instance, &input_key("In"));
     graph.nodes.push(value);
     let mut library = Library::default().with(asset, scale_subgraph());
 
@@ -58,16 +52,10 @@ fn subgraph_ports_convert_to_the_types_the_subgraph_declares() {
     let reader = subgraph_input(&input);
     let add = palette(Keys::NODE_ADD);
     let output = subgraph_output(&[("Out", Keys::TYPE_VEC3)]);
-    for operand in [Keys::PORT_ARITHMETIC_A, Keys::PORT_ARITHMETIC_B] {
-        connect(&mut body, &reader, Keys::PORT_SUBGRAPH_INPUT_VALUE, &add, operand);
+    for operand in [Keys::PORT_INPUT_0, Keys::PORT_INPUT_1] {
+        connect(&mut body, &reader, Keys::PORT_OUTPUT, &add, operand);
     }
-    connect(
-        &mut body,
-        &add,
-        Keys::PORT_ARITHMETIC_RESULT,
-        &output,
-        &output_key("Out"),
-    );
+    connect(&mut body, &add, Keys::PORT_OUTPUT, &output, &output_key("Out"));
     body.variables.push(input);
     body.nodes = vec![reader, add, output];
     let asset = AssetId::new();
@@ -77,13 +65,7 @@ fn subgraph_ports_convert_to_the_types_the_subgraph_declares() {
     let mut graph = document();
     let value = constant(0.75);
     let unlit = palette(Keys::NODE_OUTPUT_UNLIT);
-    connect(
-        &mut graph,
-        &value,
-        Keys::PORT_CONSTANT_FLOAT_VALUE,
-        &instance,
-        &input_key("In"),
-    );
+    connect(&mut graph, &value, Keys::PORT_OUTPUT, &instance, &input_key("In"));
     connect(
         &mut graph,
         &instance,
@@ -126,13 +108,7 @@ fn a_texture_input_samples_the_texture_the_graph_connects() {
     );
     let mut graph = document();
     let unlit = palette(Keys::NODE_OUTPUT_UNLIT);
-    connect(
-        &mut graph,
-        &texture,
-        Keys::PORT_PARAMETER_VALUE,
-        &instance,
-        &input_key("Albedo"),
-    );
+    connect(&mut graph, &texture, Keys::PORT_OUTPUT, &instance, &input_key("Albedo"));
     connect(
         &mut graph,
         &instance,
@@ -190,13 +166,7 @@ fn subgraphs_using_subgraphs_inline_all_the_way_down() {
     let reader = subgraph_input(&input);
     let scale = subgraph_node(inner, &[("In", Keys::TYPE_FLOAT)], &[("Out", Keys::TYPE_FLOAT)]);
     let output = subgraph_output(&[("Y", Keys::TYPE_FLOAT)]);
-    connect(
-        &mut body,
-        &reader,
-        Keys::PORT_SUBGRAPH_INPUT_VALUE,
-        &scale,
-        &input_key("In"),
-    );
+    connect(&mut body, &reader, Keys::PORT_OUTPUT, &scale, &input_key("In"));
     connect(&mut body, &scale, &output_key("Out"), &output, &output_key("Y"));
     body.variables.push(input);
     body.nodes = vec![reader, scale, output];
@@ -205,13 +175,7 @@ fn subgraphs_using_subgraphs_inline_all_the_way_down() {
     let instance = subgraph_node(outer, &[("X", Keys::TYPE_FLOAT)], &[("Y", Keys::TYPE_FLOAT)]);
     let mut graph = alpha_from(&instance, "Y");
     let value = constant(0.75);
-    connect(
-        &mut graph,
-        &value,
-        Keys::PORT_CONSTANT_FLOAT_VALUE,
-        &instance,
-        &input_key("X"),
-    );
+    connect(&mut graph, &value, Keys::PORT_OUTPUT, &instance, &input_key("X"));
     graph.nodes.push(value);
 
     let compiled = compile(&graph, &mut library).unwrap();
@@ -257,7 +221,7 @@ fn outputs_nothing_reads_compile_nothing() {
     let reader = subgraph_input(&input);
     let sine = palette(Keys::NODE_SIN);
     let output = subgraph_output(&[("Out", Keys::TYPE_FLOAT), ("Unused", Keys::TYPE_FLOAT)]);
-    let value = Keys::PORT_SUBGRAPH_INPUT_VALUE;
+    let value = Keys::PORT_OUTPUT;
     connect(&mut body, &reader, value, &output, &output_key("Out"));
     connect(&mut body, &reader, value, &sine, Keys::PORT_INPUT_0);
     connect(&mut body, &sine, Keys::PORT_OUTPUT, &output, &output_key("Unused"));
@@ -345,14 +309,8 @@ fn texture_subgraph() -> (GraphDocument, AssetId) {
     let reader = subgraph_input(&input);
     let sample = palette(Keys::NODE_SAMPLE_TEXTURE_2D);
     let output = subgraph_output(&[("Out", Keys::TYPE_COLOR)]);
-    connect(
-        &mut body,
-        &reader,
-        Keys::PORT_SUBGRAPH_INPUT_VALUE,
-        &sample,
-        Keys::PORT_SAMPLE_TEXTURE,
-    );
-    connect(&mut body, &sample, Keys::PORT_SAMPLE_COLOR, &output, &output_key("Out"));
+    connect(&mut body, &reader, Keys::PORT_OUTPUT, &sample, Keys::PORT_INPUT_0);
+    connect(&mut body, &sample, Keys::PORT_OUTPUT, &output, &output_key("Out"));
     body.variables.push(input);
     body.nodes = vec![reader, sample, output];
     (body, AssetId::new())

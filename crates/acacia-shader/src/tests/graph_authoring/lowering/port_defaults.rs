@@ -100,7 +100,7 @@ fn cases() -> Vec<Case> {
             output: "UV",
         },
         Case {
-            key: Keys::NODE_GRADIENT,
+            key: Keys::NODE_SAMPLE_RAMP,
             names: &["Texture", "T"],
             defaults: vec![None, f(0.0)],
             output: "Color",

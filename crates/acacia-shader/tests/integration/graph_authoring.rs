@@ -136,27 +136,22 @@ fn unlit_parameter_sample() -> SampleGraph {
     let tint = input_variable("Tint", Keys::TYPE_COLOR, 0);
     let tint_id = tint.id;
 
-    let parameter_out = port(Keys::PORT_PARAMETER_VALUE, Keys::TYPE_COLOR, PortDirection::Output, 0);
+    let parameter_out = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![parameter_out.clone()]);
     parameter
         .properties
         .insert(reference(Keys::PROPERTY_VARIABLE).key, GraphValue::Variable(tint.id));
 
-    let constant_out = port(
-        Keys::PORT_CONSTANT_COLOR_VALUE,
-        Keys::TYPE_COLOR,
-        PortDirection::Output,
-        0,
-    );
+    let constant_out = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output, 0);
     let mut constant = node(Keys::NODE_CONSTANT_COLOR, vec![constant_out.clone()]);
     constant.properties.insert(
         reference(Keys::PROPERTY_VALUE).key,
         GraphValue::Color([0.1, 0.2, 0.3, 1.0]),
     );
 
-    let add_a = port(Keys::PORT_ARITHMETIC_A, Keys::TYPE_COLOR, PortDirection::Input, 0);
-    let add_b = port(Keys::PORT_ARITHMETIC_B, Keys::TYPE_COLOR, PortDirection::Input, 1);
-    let add_out = port(Keys::PORT_ARITHMETIC_RESULT, Keys::TYPE_COLOR, PortDirection::Output, 2);
+    let add_a = port(Keys::PORT_INPUT_0, Keys::TYPE_COLOR, PortDirection::Input, 0);
+    let add_b = port(Keys::PORT_INPUT_1, Keys::TYPE_COLOR, PortDirection::Input, 1);
+    let add_out = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output, 2);
     let add = node(Keys::NODE_ADD, vec![add_a.clone(), add_b.clone(), add_out.clone()]);
 
     let output_color = port(Keys::PORT_UNLIT_COLOR, Keys::TYPE_COLOR, PortDirection::Input, 0);
@@ -277,11 +272,11 @@ fn incoming_edge_overrides_port_default() {
 #[test]
 fn defaults_on_dead_nodes_do_not_create_unmapped_compiler_nodes() {
     let mut sample = unlit_parameter_sample();
-    let mut dead_a = port(Keys::PORT_ARITHMETIC_A, Keys::TYPE_FLOAT, PortDirection::Input, 0);
+    let mut dead_a = port(Keys::PORT_INPUT_0, Keys::TYPE_FLOAT, PortDirection::Input, 0);
     dead_a.default_value = Some(GraphValue::F64(0.25));
-    let mut dead_b = port(Keys::PORT_ARITHMETIC_B, Keys::TYPE_FLOAT, PortDirection::Input, 1);
+    let mut dead_b = port(Keys::PORT_INPUT_1, Keys::TYPE_FLOAT, PortDirection::Input, 1);
     dead_b.default_value = Some(GraphValue::F64(0.75));
-    let dead_out = port(Keys::PORT_ARITHMETIC_RESULT, Keys::TYPE_FLOAT, PortDirection::Output, 2);
+    let dead_out = port(Keys::PORT_OUTPUT, Keys::TYPE_FLOAT, PortDirection::Output, 2);
     let dead = node(Keys::NODE_ADD, vec![dead_a, dead_b, dead_out]);
     let dead_id = dead.id;
     sample.graph.nodes.push(dead);
@@ -374,28 +369,18 @@ fn texture_sample_graph() -> TextureSampleGraph {
     let texture = input_variable("BaseColor", Keys::TYPE_TEXTURE_2D, 0);
     let texture_variable = texture.id;
 
-    let texture_out = port(
-        Keys::PORT_PARAMETER_VALUE,
-        Keys::TYPE_TEXTURE_2D,
-        PortDirection::Output,
-        0,
-    );
+    let texture_out = port(Keys::PORT_OUTPUT, Keys::TYPE_TEXTURE_2D, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![texture_out.clone()]);
     parameter
         .properties
         .insert(reference(Keys::PROPERTY_VARIABLE).key, GraphValue::Variable(texture.id));
 
-    let uv_out = port(Keys::PORT_VERTEX_UV_VALUE, Keys::TYPE_VEC2, PortDirection::Output, 0);
+    let uv_out = port(Keys::PORT_OUTPUT, Keys::TYPE_VEC2, PortDirection::Output, 0);
     let uv = node(Keys::NODE_VERTEX_UV, vec![uv_out.clone()]);
 
-    let sample_texture = port(
-        Keys::PORT_SAMPLE_TEXTURE,
-        Keys::TYPE_TEXTURE_2D,
-        PortDirection::Input,
-        0,
-    );
-    let sample_uv = port(Keys::PORT_SAMPLE_UV, Keys::TYPE_VEC2, PortDirection::Input, 1);
-    let sample_color = port(Keys::PORT_SAMPLE_COLOR, Keys::TYPE_COLOR, PortDirection::Output, 2);
+    let sample_texture = port(Keys::PORT_INPUT_0, Keys::TYPE_TEXTURE_2D, PortDirection::Input, 0);
+    let sample_uv = port(Keys::PORT_INPUT_1, Keys::TYPE_VEC2, PortDirection::Input, 1);
+    let sample_color = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output, 2);
     let sample = node(
         Keys::NODE_SAMPLE_TEXTURE_2D,
         vec![sample_texture.clone(), sample_uv.clone(), sample_color.clone()],
@@ -455,15 +440,10 @@ fn texture_port_default_is_rejected() {
 fn extended_domain_nodes_compile_through_generic_graph_documents() {
     let mut graph = document();
 
-    let uv_out = port(Keys::PORT_VERTEX_UV_VALUE, Keys::TYPE_VEC2, PortDirection::Output, 0);
+    let uv_out = port(Keys::PORT_OUTPUT, Keys::TYPE_VEC2, PortDirection::Output, 0);
     let uv = node(Keys::NODE_VERTEX_UV, vec![uv_out.clone()]);
 
-    let scale_out = port(
-        Keys::PORT_CONSTANT_FLOAT_VALUE,
-        Keys::TYPE_FLOAT,
-        PortDirection::Output,
-        0,
-    );
+    let scale_out = port(Keys::PORT_OUTPUT, Keys::TYPE_FLOAT, PortDirection::Output, 0);
     let mut scale = node(Keys::NODE_CONSTANT_FLOAT, vec![scale_out.clone()]);
     scale
         .properties

@@ -78,7 +78,7 @@ fn normal_graph(texture: &Handle<Texture>, scale: f32) -> GraphDocument {
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
         GraphValue::Variable(variable),
     );
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
     let sample = node(Keys::NODE_SAMPLE_TEXTURE_2D);
     let mut unpack = node(Keys::NODE_NORMAL_UNPACK);

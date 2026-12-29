@@ -10,7 +10,7 @@ fn compile_error(graph: &GraphDocument) -> GraphCompileError {
 #[test]
 fn a_vertex_uv_node_rejects_a_port_it_does_not_define() {
     let mut graph = document();
-    let foreign = port(Keys::PORT_SAMPLE_UV, Keys::TYPE_VEC2, PortDirection::Output, 0);
+    let foreign = port(Keys::PORT_INPUT_0, Keys::TYPE_VEC2, PortDirection::Output, 0);
     let uv = node(Keys::NODE_VERTEX_UV, vec![foreign.clone()]);
     let output = node(Keys::NODE_OUTPUT_UNLIT, vec![]);
     graph.nodes = vec![uv, output];
@@ -27,12 +27,7 @@ fn a_vertex_uv_node_rejects_a_port_it_does_not_define() {
 #[test]
 fn a_pbr_output_takes_its_roughness_from_the_roughness_port() {
     let mut graph = document();
-    let value = port(
-        Keys::PORT_CONSTANT_FLOAT_VALUE,
-        Keys::TYPE_FLOAT,
-        PortDirection::Output,
-        0,
-    );
+    let value = port(Keys::PORT_OUTPUT, Keys::TYPE_FLOAT, PortDirection::Output, 0);
     let mut constant = node(Keys::NODE_CONSTANT_FLOAT, vec![value.clone()]);
     constant
         .properties
@@ -58,7 +53,7 @@ fn a_pbr_output_takes_its_roughness_from_the_roughness_port() {
 fn a_vec4_parameter_feeds_an_unlit_color() {
     let mut graph = document();
     let glow = input_variable("Glow", Keys::TYPE_VEC4, 0);
-    let parameter_out = port(Keys::PORT_PARAMETER_VALUE, Keys::TYPE_VEC4, PortDirection::Output, 0);
+    let parameter_out = port(Keys::PORT_OUTPUT, Keys::TYPE_VEC4, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![parameter_out.clone()]);
     parameter
         .properties
@@ -79,35 +74,20 @@ fn a_vec4_parameter_feeds_an_unlit_color() {
 fn a_vec2_constant_keeps_both_components() {
     let mut graph = document();
     let mask = input_variable("Mask", Keys::TYPE_TEXTURE_2D, 0);
-    let texture_out = port(
-        Keys::PORT_PARAMETER_VALUE,
-        Keys::TYPE_TEXTURE_2D,
-        PortDirection::Output,
-        0,
-    );
+    let texture_out = port(Keys::PORT_OUTPUT, Keys::TYPE_TEXTURE_2D, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![texture_out.clone()]);
     parameter
         .properties
         .insert(reference(Keys::PROPERTY_VARIABLE).key, GraphValue::Variable(mask.id));
 
-    let uv_out = port(
-        Keys::PORT_CONSTANT_VEC2_VALUE,
-        Keys::TYPE_VEC2,
-        PortDirection::Output,
-        0,
-    );
+    let uv_out = port(Keys::PORT_OUTPUT, Keys::TYPE_VEC2, PortDirection::Output, 0);
     let mut uv = node(Keys::NODE_CONSTANT_VEC2, vec![uv_out.clone()]);
     uv.properties
         .insert(reference(Keys::PROPERTY_VALUE).key, GraphValue::Vec2([0.25, 0.75]));
 
-    let sample_texture = port(
-        Keys::PORT_SAMPLE_TEXTURE,
-        Keys::TYPE_TEXTURE_2D,
-        PortDirection::Input,
-        0,
-    );
-    let sample_uv = port(Keys::PORT_SAMPLE_UV, Keys::TYPE_VEC2, PortDirection::Input, 1);
-    let sample_color = port(Keys::PORT_SAMPLE_COLOR, Keys::TYPE_COLOR, PortDirection::Output, 2);
+    let sample_texture = port(Keys::PORT_INPUT_0, Keys::TYPE_TEXTURE_2D, PortDirection::Input, 0);
+    let sample_uv = port(Keys::PORT_INPUT_1, Keys::TYPE_VEC2, PortDirection::Input, 1);
+    let sample_color = port(Keys::PORT_OUTPUT, Keys::TYPE_COLOR, PortDirection::Output, 2);
     let sample = node(
         Keys::NODE_SAMPLE_TEXTURE_2D,
         vec![sample_texture.clone(), sample_uv.clone(), sample_color.clone()],

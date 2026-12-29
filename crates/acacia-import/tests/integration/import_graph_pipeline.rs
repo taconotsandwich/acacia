@@ -26,7 +26,7 @@ fn color_output_graph(id: GraphId, master: &str, port: &str, color: [f64; 4]) ->
     let reference = |key: &str| descriptor(key).expect("static shader descriptor is valid");
     let color_port = GraphPort {
         id: PortId::new(),
-        definition: reference(Keys::PORT_CONSTANT_COLOR_VALUE),
+        definition: reference(Keys::PORT_OUTPUT),
         direction: PortDirection::Output,
         data_type: reference(Keys::TYPE_COLOR),
         capacity: PortCapacity::Multi,
@@ -142,7 +142,7 @@ fn dependent_shader_graph_source(
     )]
     .into_iter()
     .collect();
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
     let sample = palette_node(Keys::NODE_SAMPLE_TEXTURE_2D);
     let product = palette_node(Keys::NODE_MULTIPLY);

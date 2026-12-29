@@ -1,16 +1,16 @@
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
 use crate::graph_compiler::{NodeKind, PortType};
 
-use super::nodes::{NodeCategory, NodePlan, fixed};
+use super::nodes::{NodePlan, fixed};
 
 /// Plans an arithmetic, scalar math, logic or vector math node, or returns
 /// `None` for any other kind.
 pub(super) fn plan_node(key: &str) -> Option<NodePlan> {
     let (kind, category) = match key {
-        Keys::NODE_ADD => (NodeKind::Add, NodeCategory::Arithmetic),
-        Keys::NODE_SUBTRACT => (NodeKind::Subtract, NodeCategory::Arithmetic),
-        Keys::NODE_MULTIPLY => (NodeKind::Multiply, NodeCategory::Arithmetic),
-        Keys::NODE_DIVIDE => (NodeKind::Divide, NodeCategory::Arithmetic),
+        Keys::NODE_ADD => (NodeKind::Add, fixed(&[PortType::Float; 2], PortType::Float)),
+        Keys::NODE_SUBTRACT => (NodeKind::Subtract, fixed(&[PortType::Float; 2], PortType::Float)),
+        Keys::NODE_MULTIPLY => (NodeKind::Multiply, fixed(&[PortType::Float; 2], PortType::Float)),
+        Keys::NODE_DIVIDE => (NodeKind::Divide, fixed(&[PortType::Float; 2], PortType::Float)),
         Keys::NODE_POWER => (NodeKind::Power, fixed(&[PortType::Float; 2], PortType::Float)),
         Keys::NODE_MIN => (NodeKind::Min, fixed(&[PortType::Float; 2], PortType::Float)),
         Keys::NODE_MAX => (NodeKind::Max, fixed(&[PortType::Float; 2], PortType::Float)),

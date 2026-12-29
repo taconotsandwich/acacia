@@ -114,13 +114,13 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Math", "Smooth Step"),
             ("Logic", "Branch"),
             ("Math", "Remap"),
-            ("Math", "Refract"),
             ("Vector", "Dot"),
             ("Vector", "Cross"),
             ("Vector", "Normalize"),
             ("Vector", "Length"),
             ("Vector", "Distance"),
             ("Vector", "Reflect"),
+            ("Vector", "Refract"),
             ("Channel", "Split"),
             ("Channel", "Combine"),
             ("Channel", "Swizzle"),
@@ -150,7 +150,7 @@ fn the_schema_is_valid_and_offers_every_palette_node() {
             ("Texture", "Sample Texture 2D LOD"),
             ("Texture", "Sample Texture 2D Gradient"),
             ("Texture", "Sample Texture 2D Bias"),
-            ("Texture", "Gradient"),
+            ("Texture", "Sample Ramp"),
             ("Texture", "Texture Size"),
             ("Normal", "Normal Unpack"),
             ("Normal", "Normal Strength"),
@@ -420,7 +420,7 @@ fn every_polymorphic_port_accepts_numeric_values_and_refuses_resources() {
 fn parameter(ty: &str) -> GraphNode {
     let mut parameter = node(Keys::NODE_CONSTANT_FLOAT);
     parameter.kind = descriptor(Keys::NODE_PARAMETER).unwrap();
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = descriptor(ty).unwrap();
     parameter
 }

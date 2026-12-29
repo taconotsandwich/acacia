@@ -24,7 +24,7 @@ fn parameter(variable: &GraphVariable) -> GraphNode {
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
         GraphValue::Variable(variable.id),
     );
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = variable.data_type.clone();
     parameter
 }

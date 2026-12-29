@@ -97,35 +97,6 @@ pub(super) fn geometry_input(key: &str, title: &str, name: &str, data_type: &str
     )
 }
 
-pub(super) fn arithmetic(key: &str, title: &str) -> NodeKindDescriptor {
-    let identity = if matches!(key, Keys::NODE_MULTIPLY | Keys::NODE_DIVIDE) {
-        1.0
-    } else {
-        0.0
-    };
-    kind(
-        key,
-        title,
-        "Math",
-        vec![
-            input_default(
-                Keys::PORT_ARITHMETIC_A,
-                "A",
-                Keys::TYPE_FLOAT,
-                GraphValue::F64(identity),
-            ),
-            input_default(
-                Keys::PORT_ARITHMETIC_B,
-                "B",
-                Keys::TYPE_FLOAT,
-                GraphValue::F64(identity),
-            ),
-            output(Keys::PORT_ARITHMETIC_RESULT, "Result", Keys::TYPE_FLOAT),
-        ],
-        Vec::new(),
-    )
-}
-
 pub(super) fn math(key: &str, title: &str, inputs: &[(&str, f64)]) -> NodeKindDescriptor {
     let inputs: Vec<_> = inputs.iter().map(|(name, value)| Input::scalar(name, *value)).collect();
     fixed(key, title, "Math", &inputs, "Result", Keys::TYPE_FLOAT)

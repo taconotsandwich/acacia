@@ -10,7 +10,7 @@ pub(super) fn node_kind() -> NodeKindDescriptor {
         "Custom",
         vec![
             input_default(Keys::PORT_CUSTOM_INPUT_A, "A", Keys::TYPE_FLOAT, GraphValue::F64(0.0)),
-            output(Keys::PORT_OUTPUT, "Result", Keys::TYPE_FLOAT),
+            output(Keys::PORT_CUSTOM_OUTPUT_RESULT, "Result", Keys::TYPE_FLOAT),
         ],
         vec![property(
             Keys::PROPERTY_FUNCTION_BODY,

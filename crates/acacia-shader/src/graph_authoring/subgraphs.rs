@@ -361,7 +361,7 @@ fn check_input_nodes(
         let reads_input = matches!(
             node.ports.as_slice(),
             [port] if port.direction == PortDirection::Output
-                && port.definition.key.as_str() == Keys::PORT_SUBGRAPH_INPUT_VALUE
+                && port.definition.key.as_str() == Keys::PORT_OUTPUT
                 && port.data_type.key == input.data_type.key
         );
         if !reads_input {

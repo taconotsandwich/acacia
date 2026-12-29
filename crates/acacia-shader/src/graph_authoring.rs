@@ -49,10 +49,10 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_CONSTANT_VEC4: &'static str = "acacia.shader.node.constant.vec4";
     pub const NODE_CONSTANT_COLOR: &'static str = "acacia.shader.node.constant.color";
     pub const NODE_PARAMETER: &'static str = "acacia.shader.node.parameter";
-    pub const NODE_ADD: &'static str = "acacia.shader.node.add";
-    pub const NODE_SUBTRACT: &'static str = "acacia.shader.node.subtract";
-    pub const NODE_MULTIPLY: &'static str = "acacia.shader.node.multiply";
-    pub const NODE_DIVIDE: &'static str = "acacia.shader.node.divide";
+    pub const NODE_ADD: &'static str = "acacia.shader.node.math.add";
+    pub const NODE_SUBTRACT: &'static str = "acacia.shader.node.math.subtract";
+    pub const NODE_MULTIPLY: &'static str = "acacia.shader.node.math.multiply";
+    pub const NODE_DIVIDE: &'static str = "acacia.shader.node.math.divide";
     pub const NODE_POWER: &'static str = "acacia.shader.node.math.power";
     pub const NODE_MIN: &'static str = "acacia.shader.node.math.min";
     pub const NODE_MAX: &'static str = "acacia.shader.node.math.max";
@@ -111,9 +111,9 @@ impl ShaderGraphDescriptorKeys {
     pub const NODE_SPHERIZE: &'static str = "acacia.shader.node.uv.spherize";
     pub const NODE_FLIPBOOK: &'static str = "acacia.shader.node.uv.flipbook";
     pub const NODE_REMAP: &'static str = "acacia.shader.node.math.remap";
-    pub const NODE_REFRACT: &'static str = "acacia.shader.node.math.refract";
+    pub const NODE_REFRACT: &'static str = "acacia.shader.node.vector.refract";
     pub const NODE_COLOR_SPACE_CONVERSION: &'static str = "acacia.shader.node.color.space_conversion";
-    pub const NODE_GRADIENT: &'static str = "acacia.shader.node.texture.gradient";
+    pub const NODE_SAMPLE_RAMP: &'static str = "acacia.shader.node.texture.sample_ramp";
     pub const NODE_TEXTURE_SIZE: &'static str = "acacia.shader.node.texture.size";
     pub const NODE_CUSTOM_FUNCTION: &'static str = "acacia.shader.node.custom_function";
     pub const NODE_OUTPUT_UNLIT: &'static str = "acacia.shader.node.output.unlit";
@@ -135,27 +135,15 @@ impl ShaderGraphDescriptorKeys {
     /// Prefix of a Subgraph node's output ports and of a Subgraph Output
     /// node's input ports, followed by `.` and the interface output's name.
     pub const PORT_SUBGRAPH_OUTPUT_PREFIX: &'static str = "acacia.shader.port.subgraph.output";
-    pub const PORT_SUBGRAPH_INPUT_VALUE: &'static str = "acacia.shader.port.subgraph_input.value";
     pub const PORT_CUSTOM_INPUT_PREFIX: &'static str = "acacia.shader.port.custom.input";
     pub const PORT_CUSTOM_INPUT_A: &'static str = "acacia.shader.port.custom.input.a";
+    pub const PORT_CUSTOM_OUTPUT_PREFIX: &'static str = "acacia.shader.port.custom.output";
+    pub const PORT_CUSTOM_OUTPUT_RESULT: &'static str = "acacia.shader.port.custom.output.result";
     pub const PROPERTY_VALUE: &'static str = "acacia.shader.property.value";
     pub const PROPERTY_VARIABLE: &'static str = "acacia.shader.property.variable";
     pub const PROPERTY_MASK: &'static str = "acacia.shader.property.mask";
     pub const PROPERTY_MODE: &'static str = "acacia.shader.property.mode";
 
-    pub const PORT_CONSTANT_FLOAT_VALUE: &'static str = "acacia.shader.port.constant.float.value";
-    pub const PORT_CONSTANT_VEC2_VALUE: &'static str = "acacia.shader.port.constant.vec2.value";
-    pub const PORT_CONSTANT_VEC3_VALUE: &'static str = "acacia.shader.port.constant.vec3.value";
-    pub const PORT_CONSTANT_VEC4_VALUE: &'static str = "acacia.shader.port.constant.vec4.value";
-    pub const PORT_CONSTANT_COLOR_VALUE: &'static str = "acacia.shader.port.constant.color.value";
-    pub const PORT_PARAMETER_VALUE: &'static str = "acacia.shader.port.parameter.value";
-    pub const PORT_ARITHMETIC_A: &'static str = "acacia.shader.port.arithmetic.a";
-    pub const PORT_ARITHMETIC_B: &'static str = "acacia.shader.port.arithmetic.b";
-    pub const PORT_ARITHMETIC_RESULT: &'static str = "acacia.shader.port.arithmetic.result";
-    pub const PORT_VERTEX_UV_VALUE: &'static str = "acacia.shader.port.vertex_uv.value";
-    pub const PORT_SAMPLE_TEXTURE: &'static str = "acacia.shader.port.sample.texture";
-    pub const PORT_SAMPLE_UV: &'static str = "acacia.shader.port.sample.uv";
-    pub const PORT_SAMPLE_COLOR: &'static str = "acacia.shader.port.sample.color";
     pub const PORT_INPUT_0: &'static str = "acacia.shader.port.input.0";
     pub const PORT_INPUT_1: &'static str = "acacia.shader.port.input.1";
     pub const PORT_INPUT_2: &'static str = "acacia.shader.port.input.2";

@@ -38,6 +38,10 @@ fn custom_function_descriptor_instantiates_with_dynamic_typed_ports_and_defaults
     );
     assert_eq!(definition.ports[0].display_name, "A");
     assert_eq!(definition.ports[1].display_name, "Result");
+    assert_eq!(
+        definition.ports[1].reference.key.as_str(),
+        Keys::PORT_CUSTOM_OUTPUT_RESULT
+    );
     let candidate = node(Keys::NODE_CUSTOM_FUNCTION);
     let lowered = lower_graph(&graph_with(&candidate)).unwrap();
     let id = ir_id(&lowered, &candidate);
@@ -165,6 +169,7 @@ fn dynamic_arguments_follow_declared_order_beyond_five_inputs() {
 fn custom_function_can_have_no_arguments() {
     let mut candidate = node(Keys::NODE_CUSTOM_FUNCTION);
     candidate.ports.retain(|port| port.direction == PortDirection::Output);
+    candidate.ports[0].definition = descriptor(&format!("{}.value", Keys::PORT_CUSTOM_OUTPUT_PREFIX)).unwrap();
     body(&mut candidate, "return 0.75;");
     let lowered = lower_graph(&graph_with(&candidate)).unwrap();
     let id = ir_id(&lowered, &candidate);
@@ -247,8 +252,12 @@ fn invalid_custom_signatures_report_their_nodes_or_ports() {
     extra_output.ports.push(output);
     invalid.push(extra_output);
     let mut bad_output = node(Keys::NODE_CUSTOM_FUNCTION);
-    bad_output.ports[1].definition = descriptor("acacia.shader.port.custom.result").unwrap();
+    bad_output.ports[1].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     invalid.push(bad_output);
+    let mut invalid_output_name = node(Keys::NODE_CUSTOM_FUNCTION);
+    invalid_output_name.ports[1].definition =
+        descriptor(&format!("{}.bad-out", Keys::PORT_CUSTOM_OUTPUT_PREFIX)).unwrap();
+    invalid.push(invalid_output_name);
     let mut duplicate_order = node(Keys::NODE_CUSTOM_FUNCTION);
     duplicate_order
         .ports

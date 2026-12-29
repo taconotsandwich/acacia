@@ -34,28 +34,12 @@ pub(super) fn port_semantic(
     let key = port.definition.key.as_str();
     let (direction, index, expectation) = match category {
         NodeCategory::Custom => return super::custom::port_semantic(node, port),
-        NodeCategory::Constant(ty) if key == constant_output_port(ty) => Some((Output, 0, Exact(ty))),
-        NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_PARAMETER_VALUE => {
+        NodeCategory::Constant(ty) | NodeCategory::Parameter(ty) if key == ShaderGraphDescriptorKeys::PORT_OUTPUT => {
             Some((Output, 0, Exact(ty)))
         }
         NodeCategory::Boundary(ty) => match key {
             super::boundary::PORT_BOUNDARY_INPUT => Some((Input, 0, Exact(ty))),
             super::boundary::PORT_BOUNDARY_OUTPUT => Some((Output, 0, Exact(ty))),
-            _ => None,
-        },
-        NodeCategory::Arithmetic => match key {
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_A => Some((Input, 0, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_B => Some((Input, 1, Exact(PortType::Float))),
-            ShaderGraphDescriptorKeys::PORT_ARITHMETIC_RESULT => Some((Output, 0, Exact(PortType::Float))),
-            _ => None,
-        },
-        NodeCategory::VertexUV if key == ShaderGraphDescriptorKeys::PORT_VERTEX_UV_VALUE => {
-            Some((Output, 0, Exact(PortType::Vec2)))
-        }
-        NodeCategory::SampleTexture2D => match key {
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_TEXTURE => Some((Input, 0, Exact(PortType::Texture2D))),
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_UV => Some((Input, 1, Exact(PortType::Vec2))),
-            ShaderGraphDescriptorKeys::PORT_SAMPLE_COLOR => Some((Output, 0, Exact(PortType::Color))),
             _ => None,
         },
         NodeCategory::Split => match key {
@@ -125,17 +109,6 @@ fn generic_input_index(key: &str) -> Option<u32> {
         ShaderGraphDescriptorKeys::PORT_INPUT_3 => Some(3),
         ShaderGraphDescriptorKeys::PORT_INPUT_4 => Some(4),
         _ => None,
-    }
-}
-
-fn constant_output_port(ty: PortType) -> &'static str {
-    match ty {
-        PortType::Float => ShaderGraphDescriptorKeys::PORT_CONSTANT_FLOAT_VALUE,
-        PortType::Vec2 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC2_VALUE,
-        PortType::Vec3 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC3_VALUE,
-        PortType::Vec4 => ShaderGraphDescriptorKeys::PORT_CONSTANT_VEC4_VALUE,
-        PortType::Color => ShaderGraphDescriptorKeys::PORT_CONSTANT_COLOR_VALUE,
-        _ => unreachable!("unsupported constant type"),
     }
 }
 

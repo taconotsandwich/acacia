@@ -236,11 +236,11 @@ fn a_node_of_no_kind_and_a_property_of_no_field_name_themselves() {
     let mut doc = Document::new();
     tone_to_output(&mut doc);
     let stray = doc.node("on_start", &[]);
-    doc.graph.nodes[stray].kind = descriptor("acacia.shader.node.add").unwrap();
+    doc.graph.nodes[stray].kind = descriptor("acacia.shader.node.math.add").unwrap();
     assert!(has(
         &diagnostics_of(compile(&doc.graph)),
         "audio.node_kind",
-        "acacia.shader.node.add"
+        "acacia.shader.node.math.add"
     ));
 
     let mut doc = Document::new();

@@ -53,7 +53,7 @@ fn a_bool_parameter_drives_the_branch_predicate() {
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
         GraphValue::Variable(flip.id),
     );
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = flip.data_type.clone();
     connect(&mut graph, &parameter, 0, &branch, 0);
     graph.nodes.push(parameter);

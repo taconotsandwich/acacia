@@ -86,7 +86,7 @@ fn graph(mode: Sampling, linear: bool, texture: &Handle<Texture>) -> GraphDocume
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
         GraphValue::Variable(variable),
     );
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
     let key = match mode {
         Sampling::Lod(_) => Keys::NODE_SAMPLE_TEXTURE_2D_LOD,

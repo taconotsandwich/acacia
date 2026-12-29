@@ -18,8 +18,11 @@ pub(super) fn plan_node(node: &GraphNode) -> Result<NodePlan, Box<GraphDiagnosti
     let [output] = outputs.as_slice() else {
         return Err(node_error(node, "custom functions require exactly one typed output"));
     };
-    if output.definition.key.as_str() != Keys::PORT_OUTPUT {
-        return Err(port_error(output, "custom output must use the Result port definition"));
+    if output_name(output).is_none() {
+        return Err(port_error(
+            output,
+            "custom output definition must end in a WGSL output name",
+        ));
     }
     let output_type = numeric_type(output)?;
     let mut orders = HashSet::new();
@@ -72,7 +75,7 @@ pub(super) fn port_semantic(node: &GraphNode, port: &GraphPort) -> Option<(PortD
         PortDirection::Input => {
             u32::try_from(ordered_inputs(node).iter().position(|input| input.id == port.id)?).ok()?
         }
-        PortDirection::Output if port.definition.key.as_str() == Keys::PORT_OUTPUT => 0,
+        PortDirection::Output if output_name(port).is_some() => 0,
         _ => return None,
     };
     Some((port.direction, index, PortExpectation::Exact(ty)))
@@ -89,12 +92,15 @@ fn ordered_inputs(node: &GraphNode) -> Vec<&GraphPort> {
 }
 
 fn input_name(port: &GraphPort) -> Option<&str> {
-    let name = port
-        .definition
-        .key
-        .as_str()
-        .strip_prefix(Keys::PORT_CUSTOM_INPUT_PREFIX)?
-        .strip_prefix('.')?;
+    wgsl_port_name(port, Keys::PORT_CUSTOM_INPUT_PREFIX)
+}
+
+fn output_name(port: &GraphPort) -> Option<&str> {
+    wgsl_port_name(port, Keys::PORT_CUSTOM_OUTPUT_PREFIX)
+}
+
+fn wgsl_port_name<'a>(port: &'a GraphPort, prefix: &str) -> Option<&'a str> {
+    let name = port.definition.key.as_str().strip_prefix(prefix)?.strip_prefix('.')?;
     let mut chars = name.chars();
     let first = chars.next()?;
     (matches!(first, 'a'..='z' | 'A'..='Z' | '_') && chars.all(|c| c.is_ascii_alphanumeric() || c == '_'))

@@ -3,12 +3,15 @@ use crate::graph_compiler::{NodeKind, PortType};
 use acacia_core::TextureColorSpace;
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphVariable};
 
-use super::nodes::{NodeCategory, NodePlan, fixed};
+use super::nodes::{NodePlan, fixed};
 
 /// Plans a node that reads a Texture2D, or returns `None` for any other kind.
 pub(super) fn plan_node(key: &str) -> Option<NodePlan> {
     let (kind, category) = match key {
-        Keys::NODE_SAMPLE_TEXTURE_2D => (NodeKind::Sample2D, NodeCategory::SampleTexture2D),
+        Keys::NODE_SAMPLE_TEXTURE_2D => (
+            NodeKind::Sample2D,
+            fixed(&[PortType::Texture2D, PortType::Vec2], PortType::Color),
+        ),
         Keys::NODE_SAMPLE_TEXTURE_2D_LOD => (
             NodeKind::Sample2DLod,
             fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
@@ -24,8 +27,8 @@ pub(super) fn plan_node(key: &str) -> Option<NodePlan> {
             NodeKind::Sample2DBias,
             fixed(&[PortType::Texture2D, PortType::Vec2, PortType::Float], PortType::Color),
         ),
-        Keys::NODE_GRADIENT => (
-            NodeKind::Gradient,
+        Keys::NODE_SAMPLE_RAMP => (
+            NodeKind::SampleRamp,
             fixed(&[PortType::Texture2D, PortType::Float], PortType::Color),
         ),
         Keys::NODE_TEXTURE_SIZE => (NodeKind::TextureSize, fixed(&[PortType::Texture2D], PortType::Vec2)),

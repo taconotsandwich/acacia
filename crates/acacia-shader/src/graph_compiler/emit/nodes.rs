@@ -242,7 +242,7 @@ impl<'g> EmitCtx<'g> {
             | NodeKind::Sample2DBias
             | NodeKind::SampleCube
             | NodeKind::SampleArray
-            | NodeKind::Gradient
+            | NodeKind::SampleRamp
             | NodeKind::TextureSize) => Some(self.emit_texture(id, kind)?),
 
             // -- UV, procedural and shapes --

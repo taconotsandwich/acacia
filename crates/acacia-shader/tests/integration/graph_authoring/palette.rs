@@ -121,12 +121,7 @@ fn palette_graph(definition: &NodeKindDescriptor) -> GraphDocument {
 
 fn texture_parameter() -> (GraphVariable, GraphNode, PortId) {
     let variable = input_variable("Texture", Keys::TYPE_TEXTURE_2D, 0);
-    let output = port(
-        Keys::PORT_PARAMETER_VALUE,
-        Keys::TYPE_TEXTURE_2D,
-        PortDirection::Output,
-        0,
-    );
+    let output = port(Keys::PORT_OUTPUT, Keys::TYPE_TEXTURE_2D, PortDirection::Output, 0);
     let mut parameter = node(Keys::NODE_PARAMETER, vec![output.clone()]);
     parameter.properties.insert(
         reference(Keys::PROPERTY_VARIABLE).key,

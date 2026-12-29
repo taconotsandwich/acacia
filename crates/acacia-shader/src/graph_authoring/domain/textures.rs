@@ -1,19 +1,16 @@
 use acacia_graph::NodeKindDescriptor;
 
-use super::builders::{fixed, input, kind, output};
+use super::builders::fixed;
 use super::{Input, Keys};
 
 pub(super) fn sample_2d() -> NodeKindDescriptor {
-    kind(
+    fixed(
         Keys::NODE_SAMPLE_TEXTURE_2D,
         "Sample Texture 2D",
         "Texture",
-        vec![
-            input(Keys::PORT_SAMPLE_TEXTURE, "Texture", Keys::TYPE_TEXTURE_2D),
-            Input::uv().port(Keys::PORT_SAMPLE_UV),
-            output(Keys::PORT_SAMPLE_COLOR, "Color", Keys::TYPE_COLOR),
-        ],
-        Vec::new(),
+        &[Input::required("Texture", Keys::TYPE_TEXTURE_2D), Input::uv()],
+        "Color",
+        Keys::TYPE_COLOR,
     )
 }
 

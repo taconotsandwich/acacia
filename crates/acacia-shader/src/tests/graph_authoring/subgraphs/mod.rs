@@ -219,11 +219,11 @@ fn reader(kind: &str, value_port: &str, variable: &GraphVariable) -> GraphNode {
 }
 
 fn subgraph_input(variable: &GraphVariable) -> GraphNode {
-    reader(Keys::NODE_SUBGRAPH_INPUT, Keys::PORT_SUBGRAPH_INPUT_VALUE, variable)
+    reader(Keys::NODE_SUBGRAPH_INPUT, Keys::PORT_OUTPUT, variable)
 }
 
 fn parameter(variable: &GraphVariable) -> GraphNode {
-    reader(Keys::NODE_PARAMETER, Keys::PORT_PARAMETER_VALUE, variable)
+    reader(Keys::NODE_PARAMETER, Keys::PORT_OUTPUT, variable)
 }
 
 /// A Subgraph Output with the given (name, type) outputs, in order.
@@ -263,22 +263,10 @@ fn scale_subgraph() -> GraphDocument {
     let input = variable("In", Keys::TYPE_FLOAT, Some(GraphValue::F64(0.25)), 0);
     let reader = subgraph_input(&input);
     let mut multiply = palette(Keys::NODE_MULTIPLY);
-    port_mut(&mut multiply, Keys::PORT_ARITHMETIC_B).default_value = Some(GraphValue::F64(3.0));
+    port_mut(&mut multiply, Keys::PORT_INPUT_1).default_value = Some(GraphValue::F64(3.0));
     let output = subgraph_output(&[("Out", Keys::TYPE_FLOAT)]);
-    connect(
-        &mut graph,
-        &reader,
-        Keys::PORT_SUBGRAPH_INPUT_VALUE,
-        &multiply,
-        Keys::PORT_ARITHMETIC_A,
-    );
-    connect(
-        &mut graph,
-        &multiply,
-        Keys::PORT_ARITHMETIC_RESULT,
-        &output,
-        &output_key("Out"),
-    );
+    connect(&mut graph, &reader, Keys::PORT_OUTPUT, &multiply, Keys::PORT_INPUT_0);
+    connect(&mut graph, &multiply, Keys::PORT_OUTPUT, &output, &output_key("Out"));
     graph.variables.push(input);
     graph.nodes = vec![reader, multiply, output];
     graph

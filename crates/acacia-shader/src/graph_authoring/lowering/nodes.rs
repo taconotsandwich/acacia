@@ -14,10 +14,7 @@ pub(super) enum NodeCategory {
     Constant(PortType),
     Parameter(PortType),
     Boundary(PortType),
-    Arithmetic,
     Custom,
-    VertexUV,
-    SampleTexture2D,
     Split,
     Fixed {
         inputs: &'static [PortType],
@@ -201,7 +198,7 @@ pub(super) fn plan_node(
             (NodeKind::NormalDirection, fixed(&[], PortType::Vec3), None)
         }
         ShaderGraphDescriptorKeys::NODE_VERTEX_COLOR => (NodeKind::VertexColor, fixed(&[], PortType::Color), None),
-        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, NodeCategory::VertexUV, None),
+        ShaderGraphDescriptorKeys::NODE_VERTEX_UV => (NodeKind::VertexUV, fixed(&[], PortType::Vec2), None),
         ShaderGraphDescriptorKeys::NODE_COLOR_SPACE_CONVERSION => {
             let mode = property(node, ShaderGraphDescriptorKeys::PROPERTY_MODE)
                 .and_then(|value| match value {

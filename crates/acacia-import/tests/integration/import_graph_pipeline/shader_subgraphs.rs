@@ -97,11 +97,7 @@ pub(super) fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
     };
     let mut reader = node(
         Keys::NODE_SUBGRAPH_INPUT,
-        vec![port(
-            Keys::PORT_SUBGRAPH_INPUT_VALUE,
-            Keys::TYPE_FLOAT,
-            PortDirection::Output,
-        )],
+        vec![port(Keys::PORT_OUTPUT, Keys::TYPE_FLOAT, PortDirection::Output)],
     );
     reader.properties.insert(
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
@@ -116,7 +112,7 @@ pub(super) fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
     multiply
         .ports
         .iter_mut()
-        .find(|port| port.definition.key.as_str() == Keys::PORT_ARITHMETIC_B)
+        .find(|port| port.definition.key.as_str() == Keys::PORT_INPUT_1)
         .unwrap()
         .default_value = Some(GraphValue::F64(factor));
     let output = node(
@@ -126,14 +122,10 @@ pub(super) fn scale_subgraph(id: GraphId, factor: f64) -> GraphSourceDocument {
     let mut graph = document(id);
     connect(
         &mut graph,
-        (&reader, Keys::PORT_SUBGRAPH_INPUT_VALUE),
-        (&multiply, Keys::PORT_ARITHMETIC_A),
+        (&reader, Keys::PORT_OUTPUT),
+        (&multiply, Keys::PORT_INPUT_0),
     );
-    connect(
-        &mut graph,
-        (&multiply, Keys::PORT_ARITHMETIC_RESULT),
-        (&output, &output_key()),
-    );
+    connect(&mut graph, (&multiply, Keys::PORT_OUTPUT), (&output, &output_key()));
     graph.variables = vec![input];
     graph.nodes = vec![reader, multiply, output];
     GraphSourceDocument::from_graph(graph).unwrap()

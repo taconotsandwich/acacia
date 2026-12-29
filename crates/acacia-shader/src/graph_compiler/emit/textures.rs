@@ -42,7 +42,7 @@ impl EmitCtx<'_> {
                     Vec4,
                 ))
             }
-            NodeKind::Gradient => {
+            NodeKind::SampleRamp => {
                 let tex = self.texture(id, Texture2D)?;
                 let t = self.req_coerced(id, 1, Float)?;
                 Ok((

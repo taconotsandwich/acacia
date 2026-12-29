@@ -54,7 +54,7 @@ fn graph(sample: GraphNode) -> GraphDocument {
         descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
         GraphValue::Variable(variable),
     );
-    parameter.ports[0].definition = descriptor(Keys::PORT_PARAMETER_VALUE).unwrap();
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
     parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
     let output = node(Keys::NODE_OUTPUT_UNLIT);
     connect(&mut graph, &parameter, 0, &sample, 0);

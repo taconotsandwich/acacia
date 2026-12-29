@@ -205,8 +205,8 @@ pub enum NodeKind {
     ColorSpaceConversion(String),
 
     // -- Texture info --
-    /// Sample a 1D gradient/ramp texture at `t`. Inputs: 0 = ramp (Texture2D), 1 = t (Float).
-    Gradient,
+    /// Sample a 1D ramp texture at `t`. Inputs: 0 = ramp (Texture2D), 1 = t (Float).
+    SampleRamp,
     /// Texture resolution in texels (Vec2). Inputs: 0 = texture (Texture2D).
     TextureSize,
 
@@ -306,7 +306,7 @@ impl NodeKind {
             Remap => "Remap",
             Refract => "Refract",
             ColorSpaceConversion(_) => "ColorSpaceConversion",
-            Gradient => "Gradient",
+            SampleRamp => "SampleRamp",
             TextureSize => "TextureSize",
             CustomFunction(_) => "CustomFunction",
             ScreenPosition => "ScreenPosition",

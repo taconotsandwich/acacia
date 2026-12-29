@@ -16,7 +16,7 @@ mod textures;
 mod uv_procedural;
 mod vector_channel;
 
-use builders::{arithmetic, fixed, geometry_input, kind, math, output, property};
+use builders::{fixed, geometry_input, kind, math, output, property};
 use inputs::Input;
 
 /// The value type of the color space conversion's mode, which lowering reads
@@ -75,41 +75,41 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             Keys::NODE_CONSTANT_FLOAT,
             "Float",
             "Constants",
-            vec![output(Keys::PORT_CONSTANT_FLOAT_VALUE, "Value", Keys::TYPE_FLOAT)],
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_FLOAT)],
             value(Keys::TYPE_FLOAT, GraphValue::F64(0.0)),
         ),
         kind(
             Keys::NODE_CONSTANT_VEC2,
             "Vector 2",
             "Constants",
-            vec![output(Keys::PORT_CONSTANT_VEC2_VALUE, "Value", Keys::TYPE_VEC2)],
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_VEC2)],
             value(Keys::TYPE_VEC2, GraphValue::Vec2([0.0, 0.0])),
         ),
         kind(
             Keys::NODE_CONSTANT_VEC3,
             "Vector 3",
             "Constants",
-            vec![output(Keys::PORT_CONSTANT_VEC3_VALUE, "Value", Keys::TYPE_VEC3)],
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_VEC3)],
             value(Keys::TYPE_VEC3, GraphValue::Vec3([0.0, 0.0, 0.0])),
         ),
         kind(
             Keys::NODE_CONSTANT_VEC4,
             "Vector 4",
             "Constants",
-            vec![output(Keys::PORT_CONSTANT_VEC4_VALUE, "Value", Keys::TYPE_VEC4)],
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_VEC4)],
             value(Keys::TYPE_VEC4, GraphValue::Vec4([0.0, 0.0, 0.0, 0.0])),
         ),
         kind(
             Keys::NODE_CONSTANT_COLOR,
             "Color",
             "Constants",
-            vec![output(Keys::PORT_CONSTANT_COLOR_VALUE, "Value", Keys::TYPE_COLOR)],
+            vec![output(Keys::PORT_OUTPUT, "Value", Keys::TYPE_COLOR)],
             value(Keys::TYPE_COLOR, GraphValue::Color([1.0, 1.0, 1.0, 1.0])),
         ),
-        arithmetic(Keys::NODE_ADD, "Add"),
-        arithmetic(Keys::NODE_SUBTRACT, "Subtract"),
-        arithmetic(Keys::NODE_MULTIPLY, "Multiply"),
-        arithmetic(Keys::NODE_DIVIDE, "Divide"),
+        math(Keys::NODE_ADD, "Add", &[("A", 0.0), ("B", 0.0)]),
+        math(Keys::NODE_SUBTRACT, "Subtract", &[("A", 0.0), ("B", 0.0)]),
+        math(Keys::NODE_MULTIPLY, "Multiply", &[("A", 1.0), ("B", 1.0)]),
+        math(Keys::NODE_DIVIDE, "Divide", &[("A", 1.0), ("B", 1.0)]),
         math(Keys::NODE_POWER, "Power", &[("Base", 0.0), ("Exponent", 1.0)]),
         math(Keys::NODE_MIN, "Min", &[("A", 0.0), ("B", 0.0)]),
         math(Keys::NODE_MAX, "Max", &[("A", 0.0), ("B", 0.0)]),
@@ -158,18 +158,6 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             "Result",
             Keys::TYPE_FLOAT,
         ),
-        fixed(
-            Keys::NODE_REFRACT,
-            "Refract",
-            "Math",
-            &[
-                Input::vec3("Incident", [0.0, 0.0, -1.0]),
-                Input::vec3("Normal", [0.0, 0.0, 1.0]),
-                Input::scalar("Eta", 1.0),
-            ],
-            "Direction",
-            Keys::TYPE_VEC3,
-        ),
         vector_channel::vector(
             Keys::NODE_DOT,
             "Dot",
@@ -201,6 +189,18 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             &[("Incident", [0.0, 0.0, -1.0]), ("Normal", [0.0, 0.0, 1.0])],
             Keys::TYPE_VEC3,
         ),
+        fixed(
+            Keys::NODE_REFRACT,
+            "Refract",
+            "Vector",
+            &[
+                Input::vec3("Incident", [0.0, 0.0, -1.0]),
+                Input::vec3("Normal", [0.0, 0.0, 1.0]),
+                Input::scalar("Eta", 1.0),
+            ],
+            "Direction",
+            Keys::TYPE_VEC3,
+        ),
         vector_channel::split(),
         vector_channel::combine(),
         vector_channel::swizzle(),
@@ -224,13 +224,7 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
             "Normal",
             Keys::TYPE_VEC3,
         ),
-        kind(
-            Keys::NODE_VERTEX_UV,
-            "Vertex UV",
-            "Input",
-            vec![output(Keys::PORT_VERTEX_UV_VALUE, "UV", Keys::TYPE_VEC2)],
-            Vec::new(),
-        ),
+        geometry_input(Keys::NODE_VERTEX_UV, "Vertex UV", "UV", Keys::TYPE_VEC2),
         geometry_input(Keys::NODE_VERTEX_COLOR, "Vertex Color", "Color", Keys::TYPE_COLOR),
         uv_procedural::tiling_offset(),
         uv_procedural::rotate(),
@@ -360,8 +354,8 @@ pub fn shader_graph_node_kinds() -> Vec<NodeKindDescriptor> {
         textures::gradient(),
         textures::bias(),
         fixed(
-            Keys::NODE_GRADIENT,
-            "Gradient",
+            Keys::NODE_SAMPLE_RAMP,
+            "Sample Ramp",
             "Texture",
             &[
                 Input::required("Texture", Keys::TYPE_TEXTURE_2D),

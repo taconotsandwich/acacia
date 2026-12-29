@@ -90,15 +90,15 @@ fn read_input_as_parameter(node: &mut GraphNode, interface: &Interface) {
             .as_ref()
             .is_some_and(|value| is_vertex_uv0(value, input.ty))
     });
-    let (kind, port) = if reads_uv0 {
+    let kind = if reads_uv0 {
         node.properties.clear();
-        (Keys::NODE_VERTEX_UV, Keys::PORT_VERTEX_UV_VALUE)
+        Keys::NODE_VERTEX_UV
     } else {
-        (Keys::NODE_PARAMETER, Keys::PORT_PARAMETER_VALUE)
+        Keys::NODE_PARAMETER
     };
     node.kind = descriptor(kind).expect("static Shader Graph node key is valid");
     for output in &mut node.ports {
-        output.definition = descriptor(port).expect("static Shader Graph port key is valid");
+        output.definition = descriptor(Keys::PORT_OUTPUT).expect("static Shader Graph port key is valid");
     }
 }
 
@@ -132,7 +132,7 @@ fn combine_outputs(output: &mut GraphNode, connected: &[PortId]) -> (PortId, Gra
     let result = PortId::from_u128(derived_id(owner, element, RESULT_PORT));
     output.ports.push(port(
         result,
-        Keys::PORT_OUTPUT,
+        Keys::PORT_CUSTOM_OUTPUT_RESULT,
         PortDirection::Output,
         PortCapacity::Multi,
         output.ports.len() as i32,
