@@ -26,6 +26,20 @@ use core::fmt;
 use core::str::FromStr;
 use uuid::Uuid;
 
+/// Why a candidate [`NodeId`] string is invalid.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, thiserror::Error)]
+pub enum NodeIdParseError {
+    /// The input was empty or whitespace-only.
+    #[error("node id must not be empty")]
+    Empty,
+    /// The input was the nil UUID (`00000000-0000-0000-0000-000000000000`).
+    #[error("node id must not be the nil UUID")]
+    NilUuid,
+    /// The input was not a valid UUID.
+    #[error("invalid node id UUID")]
+    InvalidUuid,
+}
+
 /// A node's stable identity: the UUID its node file assigns, the twin of the
 /// managed `NodeId`.
 ///
@@ -52,6 +66,21 @@ impl NodeId {
         NodeId { id: uuid }
     }
 
+    /// Parse a non-empty UUID string into a [`NodeId`], rejecting blank,
+    /// malformed, and all-zero UUID values, matching C# `NodeId.Parse` and
+    /// `NodeId.TryParse`.
+    pub fn parse(value: &str) -> Result<NodeId, NodeIdParseError> {
+        let trimmed = value.trim();
+        if trimmed.is_empty() {
+            return Err(NodeIdParseError::Empty);
+        }
+        let uuid = Uuid::parse_str(trimmed).map_err(|_| NodeIdParseError::InvalidUuid)?;
+        if uuid.is_nil() {
+            return Err(NodeIdParseError::NilUuid);
+        }
+        Ok(NodeId::new(uuid))
+    }
+
     /// The node's UUID (nil when [nil](NodeId::is_nil)).
     pub fn value(&self) -> Uuid {
         self.id
@@ -66,6 +95,24 @@ impl NodeId {
 impl Default for NodeId {
     fn default() -> NodeId {
         NodeId::NIL
+    }
+}
+
+impl fmt::Display for NodeId {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        if self.is_nil() {
+            Ok(())
+        } else {
+            fmt::Display::fmt(&self.id, f)
+        }
+    }
+}
+
+impl FromStr for NodeId {
+    type Err = NodeIdParseError;
+
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        Self::parse(s)
     }
 }
 

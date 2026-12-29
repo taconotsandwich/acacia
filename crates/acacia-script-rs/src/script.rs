@@ -16,7 +16,7 @@ pub use acacia_script_host::ctx::{
     ResourceSet, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions, World,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
-pub use acacia_script_host::reference::{NodeId, NodePath};
+pub use acacia_script_host::reference::{NodeId, NodeIdParseError, NodePath, NodePathError};
 pub use acacia_script_host::registry::records::InspectorAttribute;
 #[cfg(feature = "plugin")]
 pub use acacia_script_rs_derive::{

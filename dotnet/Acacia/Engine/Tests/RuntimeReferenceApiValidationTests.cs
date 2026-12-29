@@ -25,6 +25,32 @@ public class RuntimeReferenceApiValidationTests
     }
 
     [Fact]
+    public void NodeIdParsing_MatchesNilToStringAndRejectsEmptyOrMalformed()
+    {
+        var guid = Guid.Parse("12345678-9abc-def0-1234-56789abcdef0");
+        var id = new NodeId(guid);
+        string formatted = id.ToString();
+        Assert.Equal("12345678-9abc-def0-1234-56789abcdef0", formatted);
+        Assert.Equal(id, NodeId.Parse(formatted));
+        Assert.True(NodeId.TryParse(formatted, out var parsed));
+        Assert.Equal(id, parsed);
+
+        string nilText = NodeId.Empty.ToString();
+        Assert.Equal(string.Empty, nilText);
+        Assert.False(NodeId.TryParse(nilText, out var nilParsed));
+        Assert.Equal(NodeId.Empty, nilParsed);
+        Assert.Throws<FormatException>(() => NodeId.Parse(nilText));
+
+        Assert.False(NodeId.TryParse(null, out _));
+        Assert.False(NodeId.TryParse("   ", out _));
+        Assert.False(NodeId.TryParse(Guid.Empty.ToString(), out _));
+        Assert.False(NodeId.TryParse("not-a-uuid", out _));
+        Assert.Throws<ArgumentNullException>(() => NodeId.Parse(null!));
+        Assert.Throws<FormatException>(() => NodeId.Parse(Guid.Empty.ToString()));
+        Assert.Throws<FormatException>(() => NodeId.Parse("not-a-uuid"));
+    }
+
+    [Fact]
     public void AssetRefParsing_RejectsImplicitEmpty()
     {
         Assert.False(AssetRef<NodeAsset>.TryParse("", out var emptyText));
