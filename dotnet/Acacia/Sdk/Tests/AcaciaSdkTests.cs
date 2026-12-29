@@ -319,11 +319,7 @@ public sealed class AcaciaSdkTests
             "--disable-build-servers"
         );
         Assert.NotEqual(0, twoBuild.ExitCode);
-        Assert.Contains(
-            "Multiple *.acaprj manifests",
-            twoBuild.Stdout + twoBuild.Stderr,
-            StringComparison.Ordinal
-        );
+        Assert.Contains("Multiple *.acaprj manifests", twoBuild.Stdout + twoBuild.Stderr, StringComparison.Ordinal);
 
         // Case 6: legacy acacia.toml without *.acaprj -> build fails with rename hint, never falls back.
         string legacyDir = Path.Combine(temp.Path, "case-legacy");
