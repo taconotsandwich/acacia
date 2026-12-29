@@ -206,6 +206,7 @@ impl DepthResolveGpu {
                 });
             }
             let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("acacia.depth_resolve.bind_group"),
                 layout: &resolve.bind_group_layout,
                 entries: &entries,
@@ -305,6 +306,7 @@ impl DepthResolveGpu {
                 });
             }
             let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("acacia.depth_resolve.companion_bind_group"),
                 layout: &resolve.bind_group_layout,
                 entries: &entries,

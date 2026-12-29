@@ -293,6 +293,7 @@ pub(crate) fn dispatch_history_copy(
     height: u32,
 ) -> Result<(), GpuError> {
     let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some(bind_group_label),
         layout,
         entries: &[

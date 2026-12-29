@@ -85,6 +85,7 @@ impl ShProjection {
         let group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment sh"),
             layout: &self.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

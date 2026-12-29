@@ -248,6 +248,7 @@ fn readback_compaction(
             let bg = res
                 .gpu
                 .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("test_compaction_readback"),
                     layout: &bgl,
                     entries: &[

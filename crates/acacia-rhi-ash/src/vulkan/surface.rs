@@ -227,7 +227,9 @@ impl VulkanDevice {
         })?;
         if let Some(target) = wait_target {
             self.wait_for_submission(target)?;
+            self.reap_completed_submissions()?;
         }
+        self.descriptor_pools.advance_frame(&self.owner);
         result
     }
 
@@ -320,7 +322,6 @@ impl VulkanDevice {
             (surface.in_flight_presents.len() > MAX_FRAMES_IN_FLIGHT)
                 .then(|| surface.in_flight_presents.pop_front().expect("queue is non-empty"))
         };
-        self.descriptor_pools.advance_frame(&self.owner);
         if !present {
             return Ok((wait_target, Ok(())));
         }

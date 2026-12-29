@@ -192,6 +192,7 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
                     };
 
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("ssao_bg"),
                         layout: &pipelines.main_layout,
                         entries: &[
@@ -307,6 +308,7 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
                         };
 
                         let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("ssao_temporal_bg"),
                             layout: &pipeline.layout,
                             entries: &[
@@ -402,6 +404,7 @@ impl AcaciaRenderFeature for AcaciaSsaoFeature {
                     };
 
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("ssao_blur_bg"),
                         layout: &pipelines.blur_layout,
                         entries: &[

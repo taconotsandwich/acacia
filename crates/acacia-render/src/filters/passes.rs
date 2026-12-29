@@ -215,6 +215,7 @@ pub fn record_shadow(
     let uniform_buffer = upload_slot(ctx, gpu, uniform, bytes)?;
     let bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia_filter_shadow_bg"),
             layout: filters.shadow_layout(),
             entries: &[
@@ -508,6 +509,7 @@ fn record_two_tex_filter(
     let uniform_buffer = upload_slot(ctx, gpu, uniform, bytes)?;
     let bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some(kind.label()),
             layout: filters.two_tex_layout(),
             entries: &[

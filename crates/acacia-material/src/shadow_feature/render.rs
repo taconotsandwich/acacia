@@ -136,6 +136,7 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                             return;
                         };
                         let Ok(cascade_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("shadow_cascade_vp_array"),
                             layout: &shadow_pipeline.cascade_vp_bg_layout,
                             entries: &[acacia_gpu::api::BindGroupEntry {
@@ -246,6 +247,7 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         };
 
                         let Ok(light_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("shadow_light_vp"),
                             layout: &shadow_pipeline.light_vp_bg_layout,
                             entries: &[acacia_gpu::api::BindGroupEntry {

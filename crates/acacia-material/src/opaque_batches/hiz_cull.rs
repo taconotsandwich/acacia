@@ -191,6 +191,7 @@ pub(crate) fn maybe_add_hiz_phase1_pass(
                 return;
             };
             let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("opaque_hiz_phase1_bg"),
                 layout: &cached.hiz_phase1_bgl,
                 entries: &[
@@ -324,6 +325,7 @@ pub(crate) fn add_hiz_phase2_compaction_passes(
                 return;
             };
             let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("opaque_hiz_phase2_bg"),
                 layout: &cached.hiz_phase2_bgl,
                 entries: &[

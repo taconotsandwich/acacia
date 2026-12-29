@@ -189,6 +189,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
                     };
 
                     let Ok(depth_bg) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("decal_depth"),
                         layout: &depth_layout,
                         entries: &[acacia_gpu::api::BindGroupEntry {
@@ -237,6 +238,7 @@ impl AcaciaRenderFeature for AcaciaDecalFeature {
                             return;
                         };
                         let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("decal_uniforms"),
                             layout: &decal_layout,
                             entries: &[acacia_gpu::api::BindGroupEntry {

@@ -1,3 +1,5 @@
+#[cfg(debug_assertions)]
+use std::thread::ThreadId;
 use std::{
     collections::VecDeque,
     sync::{Arc, atomic::Ordering},
@@ -25,6 +27,10 @@ pub(super) struct InflightSubmission {
     // Shared so a thread can wait for the fence with no lock held while another retires it.
     fence: Arc<OwnedFence>,
     recording: RecordedSubmission,
+    #[cfg(debug_assertions)]
+    counts_for_transient_age: bool,
+    #[cfg(debug_assertions)]
+    submitter: ThreadId,
 }
 
 impl InflightSubmission {
@@ -37,6 +43,10 @@ impl InflightSubmission {
             id: _,
             fence,
             recording,
+            #[cfg(debug_assertions)]
+                counts_for_transient_age: _,
+            #[cfg(debug_assertions)]
+                submitter: _,
         } = self;
         drop(fence);
         recording.retire()
@@ -88,6 +98,16 @@ impl VulkanDevice {
             reap_completed(self, &mut submissions)?;
             submissions.latest_completed
         };
+        #[cfg(debug_assertions)]
+        self.descriptor_pools.check_stale_transients();
+        #[cfg(debug_assertions)]
+        let counts_for_transient_age = !surface_frames.is_empty()
+            || submission.packets.iter().any(|packet| {
+                packet
+                    .operations
+                    .iter()
+                    .any(|operation| !matches!(operation, FrameOperation::Transfer(_)))
+            });
         let mut plan = collect_access_plan(&submission, self)?;
         validate_render_pass_hazards(&submission, &plan)?;
         let direct = self.take_direct_writes(&submission, &mut plan, latest_completed);
@@ -135,10 +155,20 @@ impl VulkanDevice {
         mark_buffers_used(self, &plan, id);
         submissions.ids.advance();
         submissions.latest_submitted = Some(id);
+        #[cfg(debug_assertions)]
+        let submitter = std::thread::current().id();
+        #[cfg(debug_assertions)]
+        if counts_for_transient_age {
+            self.descriptor_pools.note_submitted_submission(submitter);
+        }
         submissions.inflight.push_back(InflightSubmission {
             id,
             fence: Arc::new(fence),
             recording,
+            #[cfg(debug_assertions)]
+            counts_for_transient_age,
+            #[cfg(debug_assertions)]
+            submitter,
         });
         Ok(id)
     }
@@ -147,13 +177,16 @@ impl VulkanDevice {
         if let PollMode::WaitFor(target) = mode {
             self.wait_for_submission(target)?;
         }
-        let mut submissions = lock(&self.submissions);
-        reap_completed(self, &mut submissions)?;
-        let progress = SubmissionProgress {
-            latest_submitted: submissions.latest_submitted,
-            latest_completed: submissions.latest_completed,
+        let progress = {
+            let mut submissions = lock(&self.submissions);
+            reap_completed(self, &mut submissions)?;
+            SubmissionProgress {
+                latest_submitted: submissions.latest_submitted,
+                latest_completed: submissions.latest_completed,
+            }
         };
-        drop(submissions);
+        #[cfg(debug_assertions)]
+        self.descriptor_pools.check_stale_transients();
         if matches!(mode, PollMode::WaitFor(_)) {
             lock(&self.owner.pipeline_cache).save(self.owner.raw());
         }
@@ -161,9 +194,14 @@ impl VulkanDevice {
     }
 
     pub(super) fn reap_completed_submissions(&self) -> RhiResult<Option<SubmissionId>> {
-        let mut submissions = lock(&self.submissions);
-        reap_completed(self, &mut submissions)?;
-        Ok(submissions.latest_completed)
+        let latest_completed = {
+            let mut submissions = lock(&self.submissions);
+            reap_completed(self, &mut submissions)?;
+            submissions.latest_completed
+        };
+        #[cfg(debug_assertions)]
+        self.descriptor_pools.check_stale_transients();
+        Ok(latest_completed)
     }
 
     /// Blocks until submission `target` has run, or returns at once when it is no longer in
@@ -292,9 +330,15 @@ fn reap_completed(device: &VulkanDevice, submissions: &mut SubmissionState) -> R
             .pop_front()
             .expect("the queried front submission remains present");
         submissions.latest_completed = Some(completed.id);
+        #[cfg(debug_assertions)]
+        let (counts_for_transient_age, submitter) = (completed.counts_for_transient_age, completed.submitter);
         let (pool, staging) = completed.retire();
         device.command_pools.recycle(pool);
         device.staging.recycle(staging);
+        #[cfg(debug_assertions)]
+        if counts_for_transient_age {
+            device.descriptor_pools.note_completed_submission(submitter);
+        }
     }
     Ok(())
 }

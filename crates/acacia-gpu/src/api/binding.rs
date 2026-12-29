@@ -1,3 +1,5 @@
+use acacia_rhi::BindGroupLifetime;
+
 use super::object::BindGroupResource;
 use super::{BindGroupLayout, Buffer, Sampler, TextureView};
 
@@ -85,6 +87,7 @@ pub struct BindGroupDescriptor<'a> {
     pub label: Option<&'a str>,
     pub layout: &'a BindGroupLayout,
     pub entries: &'a [BindGroupEntry<'a>],
+    pub lifetime: BindGroupLifetime,
 }
 
 impl BindGroupDescriptor<'_> {
@@ -100,6 +103,7 @@ impl BindGroupDescriptor<'_> {
                     resource: entry.resource.to_rhi(),
                 })
                 .collect(),
+            lifetime: self.lifetime,
         }
     }
 

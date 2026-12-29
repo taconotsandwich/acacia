@@ -355,6 +355,7 @@ pub(super) fn record_cull_sort_pass(
     };
 
     let Ok(cull_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("transparent.cull_and_keys.bg"),
         layout: &cull_gpu.cull_and_keys_bgl,
         entries: &[
@@ -394,7 +395,12 @@ pub(super) fn record_cull_sort_pass(
         }) else {
             return;
         };
-        let Ok(bg) = cull_gpu.sort.bind_group(res.gpu, &passes_buf, sort_entries_buf) else {
+        let Ok(bg) = cull_gpu.sort.bind_group(
+            res.gpu,
+            &passes_buf,
+            sort_entries_buf,
+            acacia_rhi::BindGroupLifetime::Transient,
+        ) else {
             return;
         };
         Some(bg)
@@ -458,6 +464,7 @@ pub(super) fn record_compact_pass(
     match compact_write_kind(plan.mode) {
         CompactWriteKind::Single => {
             let Ok(write_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("transparent.write_single.bg"),
                 layout: &gpu.write_single_bgl,
                 entries: &[
@@ -487,6 +494,7 @@ pub(super) fn record_compact_pass(
         }
         kind @ (CompactWriteKind::MultiMesh | CompactWriteKind::Interleaved) => {
             let Ok(write_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("transparent.write_multi_mesh.bg"),
                 layout: &gpu.write_multi_mesh_bgl,
                 entries: &[
@@ -521,6 +529,7 @@ pub(super) fn record_compact_pass(
         }
         CompactWriteKind::Grouped => {
             let Ok(write_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("transparent.write_multi_group.bg"),
                 layout: &gpu.write_multi_group_bgl,
                 entries: &[
@@ -551,6 +560,7 @@ pub(super) fn record_compact_pass(
     }
 
     let Ok(compact_bg) = res.gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("transparent.compact.bg"),
         layout: &gpu.compact_bgl,
         entries: &[

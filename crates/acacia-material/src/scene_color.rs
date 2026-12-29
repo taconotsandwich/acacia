@@ -176,6 +176,7 @@ impl SceneColorTarget {
                 device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                     label: Some("scene_color_down_bg"),
                     layout: &build_bg_layout,
+                    lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                     entries: &[
                         acacia_gpu::api::BindGroupEntry {
                             binding: 0,
@@ -266,6 +267,7 @@ impl SceneColorTarget {
         let mip0_bind_group = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("scene_color_copy_bg"),
             layout: &self.build_bg_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,

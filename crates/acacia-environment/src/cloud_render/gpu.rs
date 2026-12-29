@@ -189,6 +189,7 @@ impl CloudGpu {
             label: Some("cloud view"),
             layout: &self.view,
             entries: &entries,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
         })?;
         pass.set_pipeline(&self.march);
         pass.set_bind_group(0, &group, &[]);
@@ -232,6 +233,7 @@ impl CloudGpu {
             label: Some("cloud composite"),
             layout: &self.composite_layout,
             entries: &entries,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
         })?;
         pass.set_bind_group(0, &group, &[]);
         for pipeline in &self.composite {

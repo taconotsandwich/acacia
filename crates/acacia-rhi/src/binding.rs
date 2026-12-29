@@ -118,11 +118,25 @@ pub struct BindGroupEntry {
     pub resource: BindingResource,
 }
 
+/// How long a bind group is kept alive.
+///
+/// Backends that pool descriptor sets use this to keep per-frame sets separate
+/// from cached sets so a long-lived bind group never pins a per-frame pool.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum BindGroupLifetime {
+    /// Used within the frame that creates it and dropped once that frame's
+    /// submissions finish.
+    Transient,
+    /// Kept after the frame that creates it.
+    Persistent,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BindGroupDescriptor {
     pub label: Option<String>,
     pub layout: BindGroupLayoutHandle,
     pub entries: Vec<BindGroupEntry>,
+    pub lifetime: BindGroupLifetime,
 }
 
 #[cfg(test)]

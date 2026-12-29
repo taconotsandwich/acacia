@@ -1,7 +1,7 @@
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages, MemoryIntent, ObjectHandle, RhiDevice as _,
-    RhiError, ShaderStages,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLifetime,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages, MemoryIntent,
+    ObjectHandle, RhiDevice as _, RhiError, ShaderStages,
 };
 
 #[test]
@@ -42,6 +42,7 @@ fn resolve_buffer_rejects_range_extending_past_buffer_end() {
                     size: Some(1024),
                 }),
             }],
+            lifetime: BindGroupLifetime::Transient,
         })
         .unwrap_err();
     assert!(matches!(

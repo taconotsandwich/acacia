@@ -155,6 +155,7 @@ pub(super) fn bind(
     resources
         .gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("subsurface"),
             layout,
             entries: &[

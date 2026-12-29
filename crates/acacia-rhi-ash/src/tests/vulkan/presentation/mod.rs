@@ -394,3 +394,134 @@ fn live_configure_surface_resizes_without_waiting_and_retires_old_swapchain() {
     device.present_surface_frame(final_frame).unwrap();
     device.destroy(ObjectHandle::Surface(surface)).unwrap();
 }
+
+#[cfg(debug_assertions)]
+fn create_transient_bind_group(
+    device: &VulkanDevice,
+    label: &str,
+) -> (
+    acacia_rhi::BufferHandle,
+    acacia_rhi::BindGroupLayoutHandle,
+    acacia_rhi::BindGroupHandle,
+) {
+    let buffer = device
+        .create_buffer(&BufferDescriptor {
+            label: Some(format!("{label} buffer")),
+            size: 64,
+            usage: BufferUsages::UNIFORM,
+            memory: MemoryIntent::GpuOnly,
+        })
+        .unwrap();
+    let layout = device
+        .create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor {
+            label: Some(format!("{label} layout")),
+            entries: vec![acacia_rhi::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                ty: acacia_rhi::BindingType::Buffer {
+                    ty: acacia_rhi::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: Some(64),
+                },
+                count: None,
+            }],
+        })
+        .unwrap();
+    let group = device
+        .create_bind_group(&acacia_rhi::BindGroupDescriptor {
+            label: Some(label.to_owned()),
+            layout,
+            entries: vec![acacia_rhi::BindGroupEntry {
+                binding: 0,
+                resource: acacia_rhi::BindingResource::Buffer(acacia_rhi::BufferBinding {
+                    buffer,
+                    offset: 0,
+                    size: None,
+                }),
+            }],
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
+        })
+        .unwrap();
+    (buffer, layout, group)
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn live_multiple_surfaces_uncompleted_frames_past_six_advances_do_not_panic() {
+    let Some(w0) = XWindow::open() else {
+        return;
+    };
+    let windows = [
+        w0,
+        XWindow::open().unwrap(),
+        XWindow::open().unwrap(),
+        XWindow::open().unwrap(),
+    ];
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        return;
+    };
+    let surfaces: Vec<_> = windows
+        .into_iter()
+        .map(|window| configured_surface(&device, window).0)
+        .collect();
+    let (buffer, layout, in_flight) = create_transient_bind_group(&device, "window_a_frame_1");
+    let (_blocker_id, blocker_fence) =
+        super::submission::queue_wait_tests::submit_unsignaled_with_bind_group(&device, in_flight);
+    device.destroy(ObjectHandle::BindGroup(in_flight)).unwrap();
+
+    // Four surfaces with two presents in flight each: 8 advances (> 6) while nothing has completed.
+    let mut last_id = None;
+    for _round in 0..2 {
+        for &surface in &surfaces {
+            let frame = acquire(&device, surface);
+            let render = clear(&device, &frame, Color::BLACK);
+            let id = device
+                .submit_with_present(submission(vec![render]), &[frame.token])
+                .unwrap();
+            last_id = Some(id);
+            device.present_surface_frame(frame).unwrap();
+        }
+    }
+
+    super::submission::queue_wait_tests::signal(&device, blocker_fence);
+    device.poll(acacia_rhi::PollMode::WaitFor(last_id.unwrap())).unwrap();
+    for surface in surfaces {
+        device.destroy(ObjectHandle::Surface(surface)).unwrap();
+    }
+    device.destroy(ObjectHandle::BindGroupLayout(layout)).unwrap();
+    device.destroy(ObjectHandle::Buffer(buffer)).unwrap();
+}
+
+#[cfg(debug_assertions)]
+#[test]
+#[should_panic(expected = "leaked_multi_surface_transient")]
+fn live_stale_transient_kept_across_multiple_surfaces_panics_naming_label() {
+    let Some(w0) = XWindow::open() else {
+        panic!("leaked_multi_surface_transient (skipped without X11)");
+    };
+    let windows = [w0, XWindow::open().unwrap(), XWindow::open().unwrap()];
+    let Some(device) = live_adapter().and_then(|live| live.open(GraphicsFeatures::empty())) else {
+        panic!("leaked_multi_surface_transient (skipped without adapter)");
+    };
+    let surfaces: Vec<_> = windows
+        .into_iter()
+        .map(|window| configured_surface(&device, window).0)
+        .collect();
+    let (_buffer, _layout, _leaked) = create_transient_bind_group(&device, "leaked_multi_surface_transient");
+
+    let mut last_id = None;
+    for _round in 0..4 {
+        for &surface in &surfaces {
+            let frame = acquire(&device, surface);
+            let render = clear(&device, &frame, Color::BLACK);
+            let id = device
+                .submit_with_present(submission(vec![render]), &[frame.token])
+                .unwrap();
+            last_id = Some(id);
+            device.present_surface_frame(frame).unwrap();
+        }
+    }
+    if let Some(id) = last_id {
+        let _ = device.poll(acacia_rhi::PollMode::WaitFor(id));
+    }
+}

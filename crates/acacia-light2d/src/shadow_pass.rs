@@ -260,6 +260,7 @@ fn build_dispatch_resources(
     let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("shadow2d_bg"),
         layout: &layout,
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         entries: &[
             acacia_gpu::api::BindGroupEntry {
                 binding: 0,

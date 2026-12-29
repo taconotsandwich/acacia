@@ -218,6 +218,7 @@ pub(super) fn build_cascade_view_bind_group(
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.terrain.shadow.cascade_view_bg"),
         layout: &resources.view_bgl,
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         entries: &[acacia_gpu::api::BindGroupEntry {
             binding: 0,
             resource: buffer.as_entire_binding(),

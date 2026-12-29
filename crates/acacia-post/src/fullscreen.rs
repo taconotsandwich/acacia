@@ -83,6 +83,7 @@ pub(crate) fn texture_params_bind_group(
     params_buffer: &Buffer,
 ) -> Result<BindGroup, GpuError> {
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some(label),
         layout,
         entries: &[
@@ -129,6 +130,7 @@ pub(crate) fn two_texture_params_bind_group(
     params_buffer: &Buffer,
 ) -> Result<BindGroup, GpuError> {
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some(label),
         layout,
         entries: &[

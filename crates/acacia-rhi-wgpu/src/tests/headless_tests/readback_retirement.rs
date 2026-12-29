@@ -244,9 +244,9 @@ fn qualify_map_waits_for_later_inflight_after_submission(device: &Arc<dyn RhiDev
 
     use acacia_rhi::{
         ArtifactFormatId, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry,
-        BindingResource, BindingType, BufferBinding, BufferBindingType, ComputeCommand, ComputePassPacket,
-        ComputePipelineDescriptor, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId,
-        ShaderStage, ShaderStages,
+        BindGroupLifetime, BindingResource, BindingType, BufferBinding, BufferBindingType, ComputeCommand,
+        ComputePassPacket, ComputePipelineDescriptor, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
+        ShaderEntryPointId, ShaderStage, ShaderStages,
     };
 
     use crate::{WgpuBackendAbi, encode_wgpu_backend_abi};
@@ -334,6 +334,7 @@ fn qualify_map_waits_for_later_inflight_after_submission(device: &Arc<dyn RhiDev
                     size: Some(16),
                 }),
             }],
+            lifetime: BindGroupLifetime::Transient,
         })
         .unwrap();
     let entry_id = ShaderEntryPointId::new(0x5350_494e, 1).unwrap();

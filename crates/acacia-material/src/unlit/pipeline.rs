@@ -126,6 +126,7 @@ impl UnlitPipelineRes {
             label: Some("empty"),
             layout: &empty_layout,
             entries: &[],
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
 
         let pipeline_layout = crate::binding_layouts::GeometryLayouts {

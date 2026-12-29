@@ -120,6 +120,7 @@ impl AcaciaVolumetricFeature {
                         return;
                     };
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("volumetric_cluster_params_bg"),
                         layout: &pipeline.layout,
                         entries: &[
@@ -305,6 +306,7 @@ impl AcaciaVolumetricFeature {
                 let sky = world.get_resource::<acacia_light3d::EnvironmentLighting>();
                 let sh = sky.as_ref().map_or(&pipeline.no_sky, |sky| &sky.sh);
                 let Ok(environment) = device.create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("volumetric_environment"),
                     layout: &pipeline.environment_layout,
                     entries: &[
@@ -376,6 +378,7 @@ impl AcaciaVolumetricFeature {
                     });
                 }
                 let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("volumetric_scatter_bg"),
                     layout: &pipeline.layout,
                     entries: &bind_group_entries,

@@ -208,6 +208,7 @@ impl SurfaceBinding {
             label: Some("water surface"),
             layout,
             entries: &entries,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
         Ok(Self {
             waves: SurfaceUniforms::waves(authored, field),

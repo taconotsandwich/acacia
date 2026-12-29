@@ -50,6 +50,7 @@ pub(crate) fn bind(
         .create_bind_group(&BindGroupDescriptor {
             label: Some("acacia.render2d.world_lighting"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

@@ -47,14 +47,18 @@ impl AcaciaRenderFeature for AcaciaReflectionProbesFeature {
                 builder.set_side_effect();
                 builder.set_compute_execute_with_world(move |context, world, resources| {
                     let sky = world.get_resource::<EnvironmentLighting>();
-                    let mut groups =
-                        match atlas.copy_groups(resources.gpu, sky.as_deref().map(|sky| &sky.cube.texture), 0) {
-                            Ok(groups) => groups,
-                            Err(error) => {
-                                tracing::warn!("reflection sky copy failed: {error}");
-                                return;
-                            }
-                        };
+                    let mut groups = match atlas.copy_groups(
+                        resources.gpu,
+                        sky.as_deref().map(|sky| &sky.cube.texture),
+                        0,
+                        acacia_rhi::BindGroupLifetime::Transient,
+                    ) {
+                        Ok(groups) => groups,
+                        Err(error) => {
+                            tracing::warn!("reflection sky copy failed: {error}");
+                            return;
+                        }
+                    };
                     groups.extend(local_groups.iter().cloned());
                     let pass = context.pass();
                     pass.set_pipeline(&atlas.copy.pipeline);

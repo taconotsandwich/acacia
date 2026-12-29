@@ -331,6 +331,7 @@ pub fn record_compute_dispatch_into_pass(
                 label: Some("render_graph_compute_bg"),
                 layout,
                 entries: &bg_entries,
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
             })
             .map_err(ComputeDispatchError::Gpu)?,
         )

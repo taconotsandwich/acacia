@@ -97,10 +97,12 @@ impl ReflectionCopy {
         source: &api::TextureView,
         destination: &api::TextureView,
         mirror: bool,
+        lifetime: acacia_rhi::BindGroupLifetime,
     ) -> Result<api::BindGroup, GpuError> {
         gpu.create_bind_group(&api::BindGroupDescriptor {
             label: Some("reflection_array_copy"),
             layout: &self.layout,
+            lifetime,
             entries: &[
                 api::BindGroupEntry {
                     binding: 0,

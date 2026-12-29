@@ -81,6 +81,7 @@ impl WavePipelines {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("water cascade transform"),
             layout: &self.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 entry(0, parameters),
                 entry(1, source),

@@ -197,6 +197,7 @@ impl VfxRenderResources {
         let built = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.particles.texture_bg"),
             layout: &self.texture_bgl,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,

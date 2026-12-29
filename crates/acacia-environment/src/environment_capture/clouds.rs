@@ -74,6 +74,7 @@ impl CloudCapture {
         let output = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud capture"),
             layout: &output_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

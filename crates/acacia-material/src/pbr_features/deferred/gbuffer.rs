@@ -41,6 +41,7 @@ pub(super) fn bind(resources: &RenderResources<'_>, layout: &BindGroupLayout, id
     resources
         .gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("gbuffer_textures"),
             layout,
             entries: &[

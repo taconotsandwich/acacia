@@ -66,6 +66,7 @@ impl DrawUniformRing {
             gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                 label: Some("acacia.particles.draw_bg"),
                 layout,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[acacia_gpu::api::BindGroupEntry {
                     binding: 0,
                     resource: acacia_gpu::api::BindingResource::Buffer(acacia_gpu::api::BufferBinding {

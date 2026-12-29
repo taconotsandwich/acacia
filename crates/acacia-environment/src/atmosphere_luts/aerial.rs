@@ -146,6 +146,7 @@ pub(super) fn build(graph: &mut RhiRenderGraph, world: &World, slices: u32) -> b
                 let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("atmosphere aerial"),
                     layout: &lut.aerial.layout,
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     entries: &[
                         BindGroupEntry {
                             binding: 0,

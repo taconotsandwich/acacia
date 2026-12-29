@@ -53,6 +53,7 @@ impl SpriteViewBuffer {
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.view_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),

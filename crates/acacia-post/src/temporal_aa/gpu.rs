@@ -159,6 +159,7 @@ pub(super) fn resolve_bind_group(
     } = views;
     let sampler = linear_sampler(gpu)?;
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("temporal_resolve"),
         layout,
         entries: &[

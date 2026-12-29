@@ -696,10 +696,12 @@ impl SpriteGpuCuller {
                 contents: &pass_bytes,
                 usage: BufferUsages::UNIFORM,
             })?;
-            let sort_bg = resources
-                .cull_pipelines
-                .keyed_sort
-                .bind_group(gpu, &sort_passes, &sort_entries)?;
+            let sort_bg = resources.cull_pipelines.keyed_sort.bind_group(
+                gpu,
+                &sort_passes,
+                &sort_entries,
+                acacia_rhi::BindGroupLifetime::Persistent,
+            )?;
 
             let inst_bytes = (cap as usize * std::mem::size_of::<SpriteInstance>() * 2) as u64;
             let sorted_instances = gpu.create_buffer(&BufferDescriptor::labeled(
@@ -767,6 +769,7 @@ impl SpriteGpuCuller {
             let bg0 = gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.render2d.cull_bg0"),
                 layout: &resources.cull_pipelines.bgl0,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[
                     BindGroupEntry {
                         binding: 0,
@@ -809,6 +812,7 @@ impl SpriteGpuCuller {
             self.cull_bg1_table = Some(gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.render2d.cull_bg1_table"),
                 layout: &cull.bgl1_table,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[BindGroupEntry {
                     binding: 0,
                     resource: table_buffer.as_entire_binding(),
@@ -820,6 +824,7 @@ impl SpriteGpuCuller {
             self.cull_bg1_slices = Some(gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.render2d.cull_bg1_slices"),
                 layout: &cull.bgl1_slices,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[
                     BindGroupEntry {
                         binding: 1,
@@ -836,6 +841,7 @@ impl SpriteGpuCuller {
             self.cull_bg2_instances = Some(gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.render2d.cull_bg2_instances"),
                 layout: &cull.bgl2_instances,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[BindGroupEntry {
                     binding: 0,
                     resource: self.sorted_instances_buffer.as_ref().unwrap().as_entire_binding(),
@@ -846,6 +852,7 @@ impl SpriteGpuCuller {
             self.cull_bg2_meta = Some(gpu.create_bind_group(&BindGroupDescriptor {
                 label: Some("acacia.render2d.cull_bg2_meta"),
                 layout: &cull.bgl2_meta,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[BindGroupEntry {
                     binding: 1,
                     resource: self.sorted_meta_buffer.as_ref().unwrap().as_entire_binding(),
@@ -890,6 +897,7 @@ impl SpriteGpuCuller {
         let bg = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("acacia.render2d.bindless_atlas_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -950,6 +958,7 @@ impl SpriteGpuCuller {
         let bg = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("acacia.render2d.bindless_normal_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

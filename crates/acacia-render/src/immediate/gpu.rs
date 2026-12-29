@@ -199,6 +199,7 @@ impl ImmediateDrawGpu {
             return;
         };
         let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia.gizmos.view_bind_group"),
             layout: &self.bind_group_layout,
             entries: &[BindGroupEntry {

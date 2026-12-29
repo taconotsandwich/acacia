@@ -74,6 +74,7 @@ pub(super) fn build_draw_resources(
     let sprite_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("light2d_sprite_bg"),
         layout: &resources.sprite_layout,
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         entries: &[
             acacia_gpu::api::BindGroupEntry {
                 binding: 0,
@@ -96,6 +97,7 @@ pub(super) fn build_draw_resources(
     let view_bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("light2d_view_uniform_bg"),
         layout: &resources.view_layout,
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         entries: &[acacia_gpu::api::BindGroupEntry {
             binding: 0,
             resource: view_buffer.as_entire_binding(),

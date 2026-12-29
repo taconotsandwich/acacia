@@ -129,6 +129,7 @@ impl IblFilter {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("ibl_filter"),
             layout: &self.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

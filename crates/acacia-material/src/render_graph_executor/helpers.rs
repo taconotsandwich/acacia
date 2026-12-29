@@ -138,6 +138,7 @@ pub(super) fn resolve_camera_bind_group(
     let bg = res
         .gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("render_graph_override_camera_bg"),
             layout,
             entries: &[BindGroupEntry {
@@ -389,6 +390,7 @@ pub(super) fn create_draw_mesh_instance_group(
         })
         .ok()?;
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("render_graph_draw_mesh_instance_bg"),
         layout: model_layout,
         entries: &[BindGroupEntry {
@@ -461,6 +463,7 @@ pub(super) fn resolve_builtin_bind_group(
         return res
             .gpu
             .create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("rg_stylized_mat_bg"),
                 layout,
                 entries: &entries,
@@ -486,6 +489,7 @@ pub(super) fn create_single_texture_bg(
     sampler: &acacia_gpu::api::Sampler,
 ) -> Result<BindGroup, GpuError> {
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("render_graph_builtin_mat_bg"),
         layout,
         entries: &[
@@ -620,6 +624,7 @@ pub(super) fn resolve_authored_bind_group(
 
     res.gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("rg_authored_override_bg"),
             layout,
             entries: &entries,

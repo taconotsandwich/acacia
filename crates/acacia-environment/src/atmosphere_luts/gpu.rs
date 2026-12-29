@@ -144,6 +144,7 @@ impl LutGpu {
                 binding: 0,
                 resource: params.as_entire_binding(),
             }],
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
         let multiscattering_group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("atmosphere multi-scattering"),
@@ -162,6 +163,7 @@ impl LutGpu {
                     resource: BindingResource::Sampler(&sampler),
                 },
             ],
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
         let sky_view_group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("atmosphere sky view"),
@@ -188,6 +190,7 @@ impl LutGpu {
                     resource: BindingResource::Sampler(&sampler),
                 },
             ],
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
 
         Ok(Self {

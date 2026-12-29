@@ -264,6 +264,7 @@ impl BindlessTextures {
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("bindless_textures"),
             layout: &self.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,

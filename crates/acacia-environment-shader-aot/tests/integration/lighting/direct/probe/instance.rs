@@ -88,6 +88,7 @@ impl AcaciaRenderFeature for InstanceProbeFeature {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("lighting_generic_instance_probe"),
                             layout: &readback.layout,
                             entries: &[

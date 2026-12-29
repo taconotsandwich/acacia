@@ -150,7 +150,9 @@ fn the_sort_dispatches_each_pass_at_its_offset() {
             BufferUsages::STORAGE,
         ))
         .unwrap();
-    let group = sort.bind_group(&gpu, &passes, &entries).unwrap();
+    let group = sort
+        .bind_group(&gpu, &passes, &entries, acacia_rhi::BindGroupLifetime::Transient)
+        .unwrap();
 
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor { label: None });
     {

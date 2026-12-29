@@ -239,6 +239,7 @@ fn stream_view_uniform(
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.terrain.view_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),

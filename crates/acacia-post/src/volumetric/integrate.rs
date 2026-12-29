@@ -75,6 +75,7 @@ pub(super) fn add_volumetric_integrate_pass(
                 return;
             };
             let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("volumetric_integrate_bg"),
                 layout: &pipeline.layout,
                 entries: &[

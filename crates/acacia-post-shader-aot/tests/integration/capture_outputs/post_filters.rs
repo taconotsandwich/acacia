@@ -302,6 +302,7 @@ fn run_hdr_readback(
             let bg = res
                 .gpu
                 .create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("post_filter_copy_bg"),
                     layout: &layout,
                     entries: &[BindGroupEntry {

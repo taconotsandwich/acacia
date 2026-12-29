@@ -23,6 +23,7 @@ fn equivalent_layouts_have_independent_ownership() {
         );
         assert!(
             gpu.create_bind_group(&api::BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: None,
                 layout,
                 entries: &[]
@@ -36,6 +37,7 @@ fn equivalent_layouts_have_independent_ownership() {
     })
     .unwrap();
     gpu.create_bind_group(&api::BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: None,
         layout: &second,
         entries: &[],

@@ -1,12 +1,12 @@
 use std::sync::atomic::Ordering;
 
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBinding, BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages, CommandPacket, CommandPosition,
-    CommandSite, ComputeCommand, ComputePassPacket, ComputePipelineDescriptor, FrameOperation, GraphicsFeatures,
-    MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, QuerySetHandle, RenderCommand, RenderPassDescriptor,
-    RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages, SubmissionId, TimestampWrites,
-    TransferCommand, TransferPacket,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLifetime,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferHandle, BufferUsages,
+    CommandPacket, CommandPosition, CommandSite, ComputeCommand, ComputePassPacket, ComputePipelineDescriptor,
+    FrameOperation, GraphicsFeatures, MemoryIntent, ObjectHandle, OrderedSubmission, PollMode, QuerySetHandle,
+    RenderCommand, RenderPassDescriptor, RenderPassPacket, RhiDevice, RhiError, ShaderEntryPointId, ShaderStages,
+    SubmissionId, TimestampWrites, TransferCommand, TransferPacket,
 };
 
 use super::{
@@ -254,6 +254,7 @@ fn storage_dispatch(device: &VulkanDevice, buffer: BufferHandle) -> (FrameOperat
                     size: Some(4),
                 }),
             }],
+            lifetime: BindGroupLifetime::Transient,
         })
         .expect("the storage bind group is created");
     let shader = device

@@ -107,6 +107,7 @@ impl ShadowGpu {
         let grid = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud shadow grid"),
             layout: &self.grid,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

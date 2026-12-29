@@ -267,6 +267,7 @@ pub fn qualify(gpu: &GpuDevice) {
             let group = resources
                 .gpu
                 .create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("subsurface_resolve_test"),
                     layout: &layout,
                     entries: &entries,

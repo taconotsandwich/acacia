@@ -122,6 +122,7 @@ pub(super) fn add_depth_copy_compute_pass(graph: &mut RhiRenderGraph, world: &Wo
                 return;
             };
             let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("hiz_depth_copy_bg"),
                 layout: &bind_group_layout,
                 entries: &[

@@ -355,6 +355,7 @@ impl AcaciaRenderFeature for PixelProbe {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("lighting_direct_probe"),
                             layout: &readback.layout,
                             entries: &[
@@ -421,6 +422,7 @@ impl AcaciaRenderFeature for ClusterProbe {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("lighting_direct_cluster_probe"),
                             layout: &readback.layout,
                             entries: &[whole(0, params), whole(1, clusters), whole(2, &readback.buffer)],

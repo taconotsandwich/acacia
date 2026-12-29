@@ -135,6 +135,7 @@ impl AcaciaRenderFeature for AcaciaDepthCopyFeature {
                     };
 
                     let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("depth_copy_bg"),
                         layout: &bind_group_layout,
                         entries: &[

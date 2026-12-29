@@ -201,6 +201,7 @@ pub(crate) fn draw_terrain_passes(
         // (binding 1, dynamic offset) + layer params uniform
         // (binding 2, fixed; fragment-only).
         let frame_ring_bg = match gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia.terrain.frame_ring_bg"),
             layout: &resources.frame_ring_bgl,
             entries: &[
@@ -292,6 +293,7 @@ pub(crate) fn draw_terrain_passes(
             continue;
         };
         let texture_bg = match gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia.terrain.texture_bg"),
             layout: &resources.texture_bgl,
             entries: &[

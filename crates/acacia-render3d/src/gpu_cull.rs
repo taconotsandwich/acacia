@@ -525,6 +525,7 @@ impl AcaciaRenderFeature for AcaciaGpuCullFeature {
                         });
                     }
                     let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("gpu_cull_bg"),
                         layout: &bind_group_layout,
                         entries: &bind_entries,

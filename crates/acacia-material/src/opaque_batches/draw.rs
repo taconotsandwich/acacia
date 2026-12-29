@@ -195,6 +195,7 @@ where
 
     fn bind_whole_model(&mut self) -> bool {
         let Ok(bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("opaque_compacted_instances_bg"),
             layout: self.model_layout,
             entries: &[BindGroupEntry {
@@ -253,6 +254,7 @@ where
     fn draw_batch_slice(&mut self, batch_idx: u32, batch: &OpaqueBatch) -> bool {
         let (byte_offset, byte_size) = slice_binding_range(batch);
         let Ok(slice_bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("opaque_compacted_slice_bg"),
             layout: self.model_layout,
             entries: &[BindGroupEntry {
@@ -409,6 +411,7 @@ where
 {
     fn bind_whole_instances(&mut self) -> bool {
         let Ok(bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("object_motion_compacted_instances_bg"),
             layout: self.model_layout,
             entries: &[BindGroupEntry {
@@ -462,6 +465,7 @@ where
     fn draw_batch_slice(&mut self, batch_idx: u32, batch: &OpaqueBatch) -> bool {
         let (byte_offset, byte_size) = slice_binding_range(batch);
         let Ok(slice_bg) = self.res.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("object_motion_compacted_slice_bg"),
             layout: self.model_layout,
             entries: &[BindGroupEntry {

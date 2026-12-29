@@ -568,6 +568,7 @@ pub(crate) fn dispatch_compaction_pass(
         return;
     };
     let Ok(bind_group) = res.gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("opaque_compact_bg"),
         layout: &cached.bind_group_layout,
         entries: &[

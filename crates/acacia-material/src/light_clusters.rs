@@ -252,6 +252,7 @@ impl AcaciaRenderFeature for AcaciaLightClustersFeature {
                         .filter(|_| params.reflection_probe_count > 0)
                         .map_or(&cluster.empty_probes, |lighting| &lighting.table);
                     let Ok(cluster_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("light_clusters_compute"),
                         layout: &cluster.cluster_layout,
                         entries: &[

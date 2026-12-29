@@ -153,6 +153,7 @@ impl AcaciaRenderFeature for TallyFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("frame_passes_tally"),
                             layout: &tally.texture_layout,
                             entries: &[BindGroupEntry {

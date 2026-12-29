@@ -164,6 +164,7 @@ fn create_view_bind_group(
         })
         .expect("view buffer");
     gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("tilemap.gpu_test.view_bg"),
         layout: view_bgl,
         entries: &[acacia_gpu::api::BindGroupEntry {
@@ -286,6 +287,7 @@ fn build_solid_quad(
         .expect("quad buffer");
     let quad_bg = gpu
         .create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("tilemap.gpu_test.quad_bg"),
             layout: &quad_bgl,
             entries: &[acacia_gpu::api::BindGroupEntry {
