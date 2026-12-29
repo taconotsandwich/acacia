@@ -301,6 +301,8 @@ platform-accessibility = ["acacia-winit?/accessibility"]
 linux-x11 = ["acacia-winit?/x11"]
 linux-wayland = ["acacia-winit?/wayland"]
 linux-decorations = ["acacia-winit?/wayland-decorations"]
+# Opt-in frame-time summary logging for benchmark runs; off in shipped builds.
+frame-timing = ["acacia-winit?/frame-timing"]
 internal-window = ["dep:acacia-window", "dep:acacia-winit"]
 acacia-input = [
     "acacia-core",

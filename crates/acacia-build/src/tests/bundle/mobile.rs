@@ -376,3 +376,102 @@ fn test_bundle_android_missing_runtime_preserves_previous_payload() {
     assert_eq!(error.to_string(), "missing Android runtime .so");
     assert_eq!(std::fs::read_to_string(previous).unwrap(), "last-good");
 }
+
+#[test]
+fn android_bundle_configures_opt_in_release_debug_signing() {
+    let root = tempfile::tempdir().unwrap();
+    let linked = root.path().join("linked");
+    std::fs::create_dir_all(&linked).unwrap();
+    std::fs::write(linked.join("libacacia_runtime.so"), "runtime").unwrap();
+    let out = root.path().join("out");
+    bundle_android(
+        &out,
+        "BenchGame",
+        &linked,
+        root.path(),
+        &BundleSection::default(),
+        false,
+    )
+    .unwrap();
+    let gradle = std::fs::read_to_string(out.join("BenchGame-android/app/build.gradle")).unwrap();
+    assert!(
+        gradle.contains("if (project.hasProperty(\"acaciaDebugSignRelease\"))"),
+        "expected opt-in release debug signing guard in app/build.gradle:\n{gradle}"
+    );
+    assert!(
+        gradle.contains("signingConfig = signingConfigs.getByName(\"debug\")"),
+        "expected debug signingConfig assignment in app/build.gradle:\n{gradle}"
+    );
+}
+
+#[cfg(unix)]
+#[test]
+fn android_release_assembly_passes_release_task_and_finds_release_apk() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let root = tempfile::tempdir().unwrap();
+    let project = root.path().join("BenchGame-android");
+    std::fs::create_dir_all(&project).unwrap();
+    let args_log = root.path().join("gradlew-args.txt");
+    let wrapper = project.join(crate::bundle::GRADLE_WRAPPER);
+    let script = format!(
+        "#!/bin/sh\n\
+         printf '%s\\n' \"$@\" > \"{}\"\n\
+         for arg in \"$@\"; do\n\
+           case \"$arg\" in\n\
+             assembleRelease)\n\
+               mkdir -p \"$2/app/build/outputs/apk/release\"\n\
+               printf 'release-apk' > \"$2/app/build/outputs/apk/release/app-release.apk\"\n\
+               ;;\n\
+             assembleDebug)\n\
+               mkdir -p \"$2/app/build/outputs/apk/debug\"\n\
+               printf 'debug-apk' > \"$2/app/build/outputs/apk/debug/app-debug.apk\"\n\
+               ;;\n\
+           esac\n\
+         done\n",
+        args_log.display()
+    );
+    std::fs::write(&wrapper, script).unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let dev_apk = assemble_mobile_application(
+        &project,
+        "BenchGame",
+        TargetPlatform::Android,
+        crate::BuildProfile::Dev,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert!(dev_apk.ends_with("app/build/outputs/apk/debug/app-debug.apk"));
+    let dev_args = std::fs::read_to_string(&args_log).unwrap();
+    assert!(dev_args.lines().any(|line| line == "assembleDebug"), "{dev_args}");
+    assert!(
+        !dev_args.lines().any(|line| line == "-PacaciaDebugSignRelease"),
+        "{dev_args}"
+    );
+
+    let release_apk = assemble_mobile_application(
+        &project,
+        "BenchGame",
+        TargetPlatform::Android,
+        crate::BuildProfile::Release,
+        None,
+        &|| false,
+    )
+    .unwrap();
+    assert!(
+        release_apk.ends_with("app/build/outputs/apk/release/app-release.apk"),
+        "expected release APK path, got {}",
+        release_apk.display()
+    );
+    let release_args = std::fs::read_to_string(&args_log).unwrap();
+    assert!(
+        release_args.lines().any(|line| line == "assembleRelease"),
+        "expected assembleRelease arg, got:\n{release_args}"
+    );
+    assert!(
+        release_args.lines().any(|line| line == "-PacaciaDebugSignRelease"),
+        "expected -PacaciaDebugSignRelease arg, got:\n{release_args}"
+    );
+}

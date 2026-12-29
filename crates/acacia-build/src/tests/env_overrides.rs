@@ -32,3 +32,15 @@ fn a_notarize_profile_that_is_not_utf8_counts_as_unset() {
         EnvOverrides::read(|name| (name == EnvOverrides::NOTARIZE_PROFILE).then(|| OsString::from_vec(vec![0xFF])));
     assert_eq!(overrides.notarize_profile, None);
 }
+
+#[test]
+fn frame_timing_override_enables_only_for_exact_one() {
+    assert!(!EnvOverrides::default().frame_timing);
+    assert!(EnvOverrides::read(|name| (name == EnvOverrides::FRAME_TIMING).then(|| OsString::from("1"))).frame_timing);
+    for raw in ["0", "", "true", "2"] {
+        assert!(
+            !EnvOverrides::read(|name| (name == EnvOverrides::FRAME_TIMING).then(|| OsString::from(raw))).frame_timing,
+            "unexpected frame_timing enable for {raw:?}"
+        );
+    }
+}

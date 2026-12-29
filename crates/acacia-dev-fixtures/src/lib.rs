@@ -2,6 +2,8 @@
 
 #![forbid(unsafe_code)]
 
+#[cfg(feature = "benchmarks")]
+pub mod bench_games;
 pub mod bench_project;
 pub mod fixtures;
 pub mod import_artifacts;

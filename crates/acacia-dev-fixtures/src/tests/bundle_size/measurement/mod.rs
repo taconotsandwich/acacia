@@ -117,6 +117,8 @@ acacia-runtime feature \"tracing-max-off\"\n";
     assert!(validate_feature_tree(&format!("{exact}libloading v0.8.9\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}png v0.18.1\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-winit feature \"frame-capture\"\n")).is_err());
+    assert!(validate_feature_tree(&format!("{exact}acacia-winit feature \"frame-timing\"\n")).is_err());
+    assert!(validate_feature_tree(&format!("{exact}acacia-runtime feature \"frame-timing\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-runtime feature \"hot-reload\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-runtime feature \"native-plugin-dylib\"\n")).is_err());
     assert!(validate_feature_tree(&format!("{exact}acacia-app feature \"native-plugin-dylib\"\n")).is_err());

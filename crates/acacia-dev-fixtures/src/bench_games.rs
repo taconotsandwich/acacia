@@ -1,5 +1,6 @@
-//! The games the web benchmark plays: the sample projects, some with a grid
-//! of objects in view, exported by the engine's own command line tool.
+//! Shared benchmark worlds (`2d.empty`, `2d.sprites-1000`, `3d.empty`,
+//! `3d.meshes-1000`) and release export helpers used by `web-frame` and
+//! `mobile-frame`.
 
 use std::{
     env,
@@ -7,16 +8,21 @@ use std::{
     fs,
     path::{Path, PathBuf},
     process::Command,
+    time::{Duration, Instant},
 };
 
 use acacia_asset::ProjectImportStore;
-use acacia_dev_fixtures::bench_project::copy_clean_project_tree;
+use acacia_build::{BuildProfile, TargetPlatform, bundle};
 use acacia_dev_support::cargo_target::cargo_target_dir;
+use acacia_project::manifest::ProjectManifest;
+
+use crate::bench_project::copy_clean_project_tree;
 
 const COLUMNS: u32 = 40;
 const ROWS: u32 = 25;
 const WORLD: &str = "assets/worlds/main.acacia";
 const SPRITE_IMAGE: &str = "crates/acacia-build/src/tests/build/fixtures/compression.png";
+const MOBILE_ASSEMBLY_TIMEOUT: Duration = Duration::from_secs(600);
 const SPRITE_ATLAS: &str = "\
 [atlas]
 
@@ -50,15 +56,23 @@ f 1 5 8 4
 f 2 3 7 6
 ";
 
-pub(crate) struct Game {
-    pub(crate) sample: &'static str,
-    pub(crate) objects: Option<Objects>,
+#[derive(Clone, Copy, Debug)]
+pub struct Game {
+    pub sample: &'static str,
+    pub objects: Option<Objects>,
 }
 
-#[derive(Clone, Copy)]
-pub(crate) enum Objects {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Objects {
     Sprites,
     Meshes,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct PreparedMobileApp {
+    pub app_name: String,
+    pub identifier: String,
+    pub artifact_rel: String,
 }
 
 impl Objects {
@@ -90,7 +104,7 @@ impl Objects {
     }
 
     /// The nodes of a world that holds the objects, each with `components`.
-    fn nodes(self, components: &str) -> String {
+    pub fn nodes(self, components: &str) -> String {
         let mut nodes = String::new();
         for index in 0..COLUMNS * ROWS {
             let column = (index % COLUMNS) as f32 - (COLUMNS - 1) as f32 / 2.0;
@@ -126,15 +140,14 @@ impl Objects {
     }
 }
 
-/// The command line tool with the importers and the web export the games use.
-pub(crate) struct Exporter {
+/// The command line tool with the importers and exporters the benchmark games use.
+pub struct Exporter {
     root: PathBuf,
     tool: PathBuf,
-    wasm_bindgen: PathBuf,
 }
 
 impl Exporter {
-    pub(crate) fn build(root: &Path) -> Result<Self, String> {
+    pub fn build(root: &Path) -> Result<Self, String> {
         let mut cargo = Command::new("cargo");
         cargo.current_dir(root).args([
             "build",
@@ -151,7 +164,7 @@ impl Exporter {
         let executables = cargo_target_dir(root).join("debug");
         let tool = executables.join(format!("acacia{}", env::consts::EXE_SUFFIX));
         // The tool starts the import worker that lies beside it.
-        let worker = fixture("ACACIA_IMPORT_FIXTURE_WORKER_PATH")?;
+        let worker = fixture_env("ACACIA_IMPORT_FIXTURE_WORKER_PATH", "import-worker")?;
         copy(
             &worker,
             &executables.join(format!("acacia-import-worker{}", env::consts::EXE_SUFFIX)),
@@ -159,18 +172,18 @@ impl Exporter {
         Ok(Self {
             root: root.to_path_buf(),
             tool,
-            wasm_bindgen: fixture("ACACIA_WASM_BINDGEN_PATH")?,
         })
     }
 
     /// Exports `game` for the web and leaves its bundle at `site`.
-    pub(crate) fn export(&self, game: &Game, site: &Path) -> Result<(), String> {
+    pub fn export_web(&self, game: &Game, site: &Path) -> Result<(), String> {
+        let wasm_bindgen = fixture_env("ACACIA_WASM_BINDGEN_PATH", "wasm-bindgen")?;
         let scratch = tempfile::tempdir().map_err(|error| format!("create a folder for the game: {error}"))?;
         let project = scratch.path().join(game.sample);
         copy_clean_project_tree(&self.root.join("samples").join(game.sample), &project)
             .map_err(|error| error.to_string())?;
-        enable_packages(&project, game)?;
-        self.seed_wasm_bindgen(&project)?;
+        configure_project_manifest(&project, game, &["acacia-window", "acacia-platform-web"], &[])?;
+        seed_wasm_bindgen(&wasm_bindgen, &project)?;
         if let Some(objects) = game.objects {
             self.add_objects(&project, objects)?;
         }
@@ -184,27 +197,76 @@ impl Exporter {
             .map_err(|error| error.to_string())
     }
 
-    /// Puts the locked wasm-bindgen where the export looks before it would
-    /// download one.
-    fn seed_wasm_bindgen(&self, project: &Path) -> Result<(), String> {
-        let output = Command::new(&self.wasm_bindgen)
-            .arg("--version")
-            .output()
-            .map_err(|error| format!("start {}: {error}", self.wasm_bindgen.display()))?;
-        let reported = String::from_utf8_lossy(&output.stdout);
-        let version = reported
-            .trim()
-            .strip_prefix("wasm-bindgen ")
-            .ok_or_else(|| format!("{} reports {reported:?} as its version", self.wasm_bindgen.display()))?;
-        let folder = project
-            .join("caches/builds/tools/wasm-bindgen")
-            .join(version)
-            .join("bin");
-        create(&folder)?;
-        copy(
-            &self.wasm_bindgen,
-            &folder.join(format!("wasm-bindgen{}", env::consts::EXE_SUFFIX)),
+    /// Exports `game` for Android or iOS Simulator in the release profile with
+    /// the opt-in frame-timing reporter enabled, assembles the installable APK
+    /// or Simulator `.app`, and copies it under `destination`.
+    pub fn export_mobile(
+        &self,
+        game: &Game,
+        target: TargetPlatform,
+        launch: &[(&str, &str)],
+        destination: &Path,
+    ) -> Result<PreparedMobileApp, String> {
+        let (target_arg, platform_package, bundle_suffix) = match target {
+            TargetPlatform::Android => ("android", "acacia-platform-android", "android"),
+            TargetPlatform::IosSimulator => ("ios-sim", "acacia-platform-ios-sim", "ios"),
+            other => return Err(format!("unsupported mobile benchmark target: {}", other.as_str())),
+        };
+        let scratch = tempfile::tempdir().map_err(|error| format!("create a folder for the game: {error}"))?;
+        let project = scratch.path().join(game.sample);
+        copy_clean_project_tree(&self.root.join("samples").join(game.sample), &project)
+            .map_err(|error| error.to_string())?;
+        configure_project_manifest(
+            &project,
+            game,
+            &["acacia-window", "acacia-platform-build", platform_package],
+            launch,
+        )?;
+        if let Some(objects) = game.objects {
+            self.add_objects(&project, objects)?;
+        }
+        succeed(
+            Command::new(&self.tool)
+                .args(["build", "--target", target_arg, "--profile", "release", "--project"])
+                .arg(&project)
+                .env(acacia_build::EnvOverrides::FRAME_TIMING, "1")
+                .env_remove("CARGO_BUILD_TARGET"),
+        )?;
+
+        let manifest = ProjectManifest::load(&project).map_err(|error| format!("load project manifest: {error}"))?;
+        let app_name = manifest.project.name;
+        let bundle_project = project
+            .join("builds/client")
+            .join(target.package_token())
+            .join(BuildProfile::Release.cargo_profile())
+            .join("bundle")
+            .join(format!("{app_name}-{bundle_suffix}"));
+        let assembled = bundle::assemble_mobile_application(
+            &bundle_project,
+            &app_name,
+            target,
+            BuildProfile::Release,
+            Some(Instant::now() + MOBILE_ASSEMBLY_TIMEOUT),
+            &|| false,
         )
+        .map_err(|error| format!("assemble {} application: {error}", target.as_str()))?;
+
+        create(destination)?;
+        let artifact_rel = if target == TargetPlatform::Android {
+            let file_name = "app-release.apk".to_owned();
+            copy(&assembled, &destination.join(&file_name))?;
+            file_name
+        } else {
+            let dir_name = format!("{app_name}.app");
+            copy_clean_project_tree(&assembled, &destination.join(&dir_name)).map_err(|error| error.to_string())?;
+            dir_name
+        };
+
+        Ok(PreparedMobileApp {
+            identifier: format!("com.acacia.{}", bundle::sanitize_identifier(&app_name)),
+            app_name,
+            artifact_rel,
+        })
     }
 
     /// Imports what the objects draw, then places them in the game's world.
@@ -231,14 +293,14 @@ impl Exporter {
     }
 }
 
-/// The path a fixture of the benchmark's registry row is named by.
-fn fixture(variable: &str) -> Result<PathBuf, String> {
-    env::var_os(variable)
-        .map(PathBuf::from)
-        .ok_or_else(|| format!("{variable} is not set; `just bench build web-frame` prepares it"))
-}
-
-fn enable_packages(project: &Path, game: &Game) -> Result<(), String> {
+/// Enable `packages` (and `acacia-import-obj` for mesh games) and write any
+/// `[launch]` entries in the copied sample's `.acaprj` manifest.
+pub fn configure_project_manifest(
+    project: &Path,
+    game: &Game,
+    packages: &[&str],
+    launch: &[(&str, &str)],
+) -> Result<(), String> {
     let path = acacia_project::manifest::find_project_manifest(project)
         .map_err(|error| format!("find project manifest in {}: {error}", project.display()))?;
     let text = fs::read_to_string(&path).map_err(|error| format!("read {}: {error}", path.display()))?;
@@ -248,11 +310,52 @@ fn enable_packages(project: &Path, game: &Game) -> Result<(), String> {
         .as_array_mut()
         .ok_or_else(|| format!("{} enables no packages", path.display()))?;
     let importer = matches!(game.objects, Some(Objects::Meshes)).then_some("acacia-import-obj");
-    for package in ["acacia-window", "acacia-platform-web"].into_iter().chain(importer) {
-        enabled.push(package.into());
+    for package in packages.iter().copied().chain(importer) {
+        if !enabled.iter().any(|entry| entry.as_str() == Some(package)) {
+            enabled.push(package.into());
+        }
+    }
+    if !launch.is_empty() {
+        let launch_table = manifest
+            .entry("launch")
+            .or_insert_with(|| toml::Value::Table(toml::Table::new()))
+            .as_table_mut()
+            .ok_or_else(|| format!("{} has non-table [launch]", path.display()))?;
+        for &(key, value) in launch {
+            launch_table.insert(key.to_owned(), toml::Value::String(value.to_owned()));
+        }
     }
     let text = toml::to_string(&manifest).map_err(|error| format!("write the game's manifest: {error}"))?;
     write(&path, &text)
+}
+
+/// The path a fixture of the benchmark's registry row is named by.
+pub fn fixture_env(variable: &str, fixture_name: &str) -> Result<PathBuf, String> {
+    env::var_os(variable)
+        .map(PathBuf::from)
+        .ok_or_else(|| format!("{variable} is not set; `just bench build` prepares fixture `{fixture_name}`"))
+}
+
+/// Puts the locked wasm-bindgen where the export looks before it would download one.
+fn seed_wasm_bindgen(wasm_bindgen: &Path, project: &Path) -> Result<(), String> {
+    let output = Command::new(wasm_bindgen)
+        .arg("--version")
+        .output()
+        .map_err(|error| format!("start {}: {error}", wasm_bindgen.display()))?;
+    let reported = String::from_utf8_lossy(&output.stdout);
+    let version = reported
+        .trim()
+        .strip_prefix("wasm-bindgen ")
+        .ok_or_else(|| format!("{} reports {reported:?} as its version", wasm_bindgen.display()))?;
+    let folder = project
+        .join("caches/builds/tools/wasm-bindgen")
+        .join(version)
+        .join("bin");
+    create(&folder)?;
+    copy(
+        wasm_bindgen,
+        &folder.join(format!("wasm-bindgen{}", env::consts::EXE_SUFFIX)),
+    )
 }
 
 fn succeed(command: &mut Command) -> Result<(), String> {
@@ -281,31 +384,5 @@ fn write(path: &Path, text: &str) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::BTreeSet;
-
-    use super::*;
-
-    #[test]
-    fn the_objects_are_separate_nodes_around_the_middle_of_the_view() {
-        for (objects, transform) in [(Objects::Sprites, "transform_2d"), (Objects::Meshes, "transform_3d")] {
-            let world: toml::Table =
-                toml::from_str(&objects.nodes("[node.components.Marker]\nValue = 1\n")).expect("a world's text");
-            let nodes = world["node"].as_array().expect("the world's nodes");
-            let mut ids = BTreeSet::new();
-            let mut places = BTreeSet::new();
-            let mut sum = [0.0, 0.0];
-            for node in nodes {
-                assert_eq!(node["components"]["Marker"]["Value"].as_integer(), Some(1));
-                ids.insert(node["id"].as_str().expect("the node's id"));
-                let position = &node[transform]["position"];
-                places.insert(position.to_string());
-                for (axis, sum) in sum.iter_mut().enumerate() {
-                    *sum += position[axis].as_float().expect("a coordinate");
-                }
-            }
-            assert_eq!((nodes.len(), ids.len(), places.len()), (1000, 1000, 1000));
-            assert!(sum.iter().all(|sum| sum.abs() < 1e-3), "the grid leans by {sum:?}");
-        }
-    }
-}
+#[path = "tests/bench_games/mod.rs"]
+mod tests;

@@ -42,6 +42,12 @@ impl AcaciaApp {
         input_enabled: bool,
         event_proxy: EventLoopProxy<AcaciaEvent>,
     ) -> Self {
+        #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+        let frame_timing_report = app
+            .world
+            .get_resource::<acacia_app::LaunchValues>()
+            .as_deref()
+            .and_then(crate::frame_timing_report::FrameTimingReport::from_launch_values);
         Self {
             #[cfg(target_os = "macos")]
             native_menu: menu::NativeMenu::new(event_proxy.clone()),
@@ -72,6 +78,8 @@ impl AcaciaApp {
             last_frame_start: None,
             #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
             capture: crate::capture::FrameCapture::from_env(),
+            #[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+            frame_timing_report,
             #[cfg(not(target_arch = "wasm32"))]
             touch_slots: [None; MAX_FINGERS],
             #[cfg(any(not(target_arch = "wasm32"), test))]

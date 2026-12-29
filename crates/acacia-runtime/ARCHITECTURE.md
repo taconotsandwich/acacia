@@ -115,7 +115,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
   `acacia-console`. `profiler`: `ProfilerInspectionPlugin`.
   `remote-inspection`: `RemoteInspectionPlugin`. `project-tests`:
   `build_test_app`, `TestAppOptions`. `editor-host`: authoring features. Off:
-  `test-fixtures` (harness exports; with `authoring`, its component export), `test-support`.
+  `test-fixtures` (harness exports; with `authoring`, its component export), `test-support`, `frame-timing` (forwards `acacia-winit?/frame-timing`; off in shipped builds).
 - Knobs `acacia-build` selects: `content-lz4` or `content-zstd`, `gamepad`,
   `input-maps`, `parallel`, `physics3d-parallel`, `audio-web-worklet`,
   `wgpu-alternative`, `env-filter`, `tracing-max-*`; `internal-server-*`

@@ -136,6 +136,14 @@ android {{
         versionCode = 1
         versionName = "1.0"
     }}
+
+    buildTypes {{
+        release {{
+            if (project.hasProperty("acaciaDebugSignRelease")) {{
+                signingConfig = signingConfigs.getByName("debug")
+            }}
+        }}
+    }}
 }}
 "#,
             id = identifier_suffix(app_name, project_tests),

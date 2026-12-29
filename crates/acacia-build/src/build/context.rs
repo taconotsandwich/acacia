@@ -96,6 +96,8 @@ pub struct BuildContext {
     pub(super) project_settings: std::sync::OnceLock<super::runtime_manifest::ProjectSettingsSelection>,
     /// Project `.acaciaignore` rules loaded once for this build.
     pub(super) project_ignore: acacia_project::ignore::ProjectIgnore,
+    /// Opt-in benchmark frame-timing feature (`acacia-runtime/frame-timing`).
+    pub(super) frame_timing: bool,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -228,6 +230,7 @@ impl BuildContext {
             managed_mode_override: None,
             project_settings: std::sync::OnceLock::new(),
             project_ignore,
+            frame_timing: false,
         })
     }
 

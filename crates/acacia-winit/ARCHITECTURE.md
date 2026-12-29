@@ -34,7 +34,7 @@ Package: `acacia-window`. Zone: runtime.
 | `menu`, `clipboard`, `monitor`, `monitors`, `display`, `pointer_conventions`, `system_preferences` | Native menus and context menus; `DesktopClipboard`; monitor pixels per inch; the monitors winit lists, read again about once a second since winit sends no event when they change, and reported through `report_monitors` when they differ; `display` carries out `SetFullscreen`, `SetMonitor` and `SetVideoMode`, those of one batch together whatever their order and on the monitors winit lists then, gives a monitor its own mode back when a window leaves it for another, falls back with a warning where the platform cannot (exclusive to borderless, a missing mode to the monitor's own), and writes a window's mode, video mode and monitor from what winit reads back, after each request, on a move, resize or scale change and at each look at the monitors; the user's double-click limits (macOS, Windows, X11 XSETTINGS, KDE `kdeglobals`, GNOME's settings portal, Android `ViewConfiguration`, iOS UIKit), read at start, on resume and when a window gains focus; a thread follows the portal's changes; the web, whose browser keeps them from the page, has the common default; the reader's text size and reduced motion as `SystemPreferences`, read at start, on resume and on focus: Windows text scale and client-area animations, macOS reduced motion, iOS Dynamic Type and reduce motion, Android font scale and animators, the browser's `medium` size and `prefers-reduced-motion`; Linux states neither |
 | `accessibility`, `event_loop::accessibility` | AccessKit tree updates (including modality, text runs, text selection and table indices, counts and spans), adapter publishing and action requests (feature `accessibility`) |
 | `ios_scene`, `open_files`, `web` | UIKit scene lifecycle; macOS `NSApplicationDelegate` (`application:openURLs:`) feeding `PendingOpenFiles`; canvas, frame pump and web input bridge |
-| `capture` | PNG capture of one presented frame (feature `frame-capture`) |
+| `capture`, `frame_timing_report` | PNG capture of one presented frame (feature `frame-capture`); opt-in frame-time summary logging from `LaunchValues` (feature `frame-timing`) |
 
 ## Key types
 
@@ -126,9 +126,8 @@ event loop or window.
 - `x11`, `wayland`, `wayland-decorations` (default): Linux backends,
   turned on by `acacia-runtime`'s `linux-x11`, `linux-wayland` and
   `linux-decorations`.
-- `frame-capture`: `ACACIA_CAPTURE_PATH` and `ACACIA_CAPTURE_FRAME` save
-  one presented frame as PNG; the surface takes `COPY_SRC` only then. No
-  crate turns it on; `gpu.window-frame-capture` builds it.
+- `frame-capture`: `ACACIA_CAPTURE_PATH`/`ACACIA_CAPTURE_FRAME` PNG capture (`COPY_SRC`); `gpu.window-frame-capture` builds it.
+- `frame-timing`: opt-in frame-time summary logging (`bench.frametiming.{warmup,samples}`); off in shipped builds.
 
 ## Testing
 

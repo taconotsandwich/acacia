@@ -9,11 +9,15 @@ pub struct EnvOverrides {
     pub codesign_identity: Option<String>,
     /// The notarytool keychain profile for a packaged macOS application.
     pub notarize_profile: Option<String>,
+    /// Opt-in benchmark frame-timing feature (`acacia-runtime/frame-timing`).
+    /// Off in every shipped build; enabled only when `ACACIA_BUILD_FRAME_TIMING=1`.
+    pub frame_timing: bool,
 }
 
 impl EnvOverrides {
     pub const CODESIGN_IDENTITY: &'static str = "ACACIA_CODESIGN_IDENTITY";
     pub const NOTARIZE_PROFILE: &'static str = "ACACIA_NOTARIZE_PROFILE";
+    pub const FRAME_TIMING: &'static str = "ACACIA_BUILD_FRAME_TIMING";
 
     /// Read the overrides through `get`: `std::env::var_os` at a binary entry
     /// point, a closure in tests. A value that is not UTF-8 counts as unset.
@@ -21,6 +25,9 @@ impl EnvOverrides {
         Self {
             codesign_identity: get(Self::CODESIGN_IDENTITY).and_then(|value| value.into_string().ok()),
             notarize_profile: get(Self::NOTARIZE_PROFILE).and_then(|value| value.into_string().ok()),
+            frame_timing: get(Self::FRAME_TIMING)
+                .and_then(|value| value.into_string().ok())
+                .is_some_and(|value| value.trim() == "1"),
         }
     }
 }

@@ -5,6 +5,8 @@ mod accessibility;
 #[cfg(all(not(target_arch = "wasm32"), feature = "frame-capture"))]
 mod capture;
 pub mod event_loop;
+#[cfg(all(not(target_arch = "wasm32"), feature = "frame-timing"))]
+mod frame_timing_report;
 pub mod plugin;
 mod pointer;
 mod window_input;

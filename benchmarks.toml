@@ -80,6 +80,8 @@ targets = [
   {"id" = "web-audio-output", "args" = ["output"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "browser-audio", "cases" = ["web.audio-output.audioworklet", "web.audio-output.webaudio"], "metric" = "nanoseconds", "capabilities" = ["chrome-for-testing"], "fixtures" = ["wasm-bindgen"], "prepare" = true, "bounds" = [{"case" = "web.audio-output.audioworklet.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.audioworklet.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.audioworklet.stall-advance", "metric" = "nanoseconds", "minimum" = 400000000.0}, {"case" = "web.audio-output.audioworklet.stall-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.callback-deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.output-underrun-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.silent-frames", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet.discontinuities", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.suspended-clock-movement", "metric" = "count", "maximum" = 0.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-min", "metric" = "nanoseconds", "minimum" = 100000000.0}, {"case" = "web.audio-output.webaudio.processing-elapsed-max", "metric" = "nanoseconds", "maximum" = 1000000000.0}, {"case" = "web.audio-output.webaudio.stall-advance", "metric" = "nanoseconds", "maximum" = 0.0}, {"case" = "web.audio-output.audioworklet", "metric" = "nanoseconds", "maximum" = 20000000.0}, {"case" = "web.audio-output.webaudio", "metric" = "nanoseconds", "maximum" = 20000000.0}], "sets" = ["web"]},
   {"id" = "web-audio-input", "args" = ["input"], "runner" = "cargo-example", "package" = "acacia-audio", "example" = "browser-audio", "cases" = ["web.audio-input.audioworklet", "web.audio-input.webaudio"], "metric" = "bytes", "capabilities" = ["chrome-for-testing"], "fixtures" = ["wasm-bindgen"], "prepare" = true, "sets" = ["web"]},
   {"id" = "web-frame", "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "web-frame", "cases" = ["web.frame.2d.empty", "web.frame.2d.sprites-1000", "web.frame.3d.empty", "web.frame.3d.meshes-1000"], "metric" = "nanoseconds", "capabilities" = ["chrome-for-testing", "gpu"], "fixtures" = ["import-worker", "wasm-bindgen"], "prepare" = true, "sets" = ["web", "gpu"], "required_outputs" = {"metrics" = {"p90" = "nanoseconds", "interval" = "nanoseconds"}}},
+  {"id" = "android-frame", "args" = ["android"], "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "mobile-frame", "cases" = ["android.frame.2d.empty", "android.frame.2d.sprites-1000", "android.frame.3d.empty", "android.frame.3d.meshes-1000"], "metric" = "nanoseconds", "capabilities" = ["android-emulator-frame"], "fixtures" = ["import-worker", "target-device-runner"], "prepare" = true, "sets" = ["gpu"], "required_outputs" = {"metrics" = {"p90" = "nanoseconds", "interval" = "nanoseconds"}}},
+  {"id" = "ios-frame", "args" = ["ios"], "runner" = "cargo-example", "package" = "acacia-dev-fixtures", "example" = "mobile-frame", "cases" = ["ios.frame.2d.empty", "ios.frame.2d.sprites-1000", "ios.frame.3d.empty", "ios.frame.3d.meshes-1000"], "metric" = "nanoseconds", "capabilities" = ["ios-simulator-frame"], "fixtures" = ["import-worker", "target-device-runner"], "prepare" = true, "sets" = ["gpu"], "required_outputs" = {"metrics" = {"p90" = "nanoseconds", "interval" = "nanoseconds"}}},
   {"id" = "video-packaged-player", "runner" = "cargo-example", "package" = "acacia-test-runner", "example" = "video-packaged", "cases" = ["video.packaged-player"], "metric" = "nanoseconds", "capabilities" = ["gpu", "audio-output-device"], "fixtures" = ["import-worker"], "prepare" = true, "sets" = ["video", "gpu"]},
   {"id" = "audio-device-deadlines", "runner" = "cargo-example", "package" = "acacia-audio-io", "example" = "output_deadlines", "capabilities" = ["audio-output-device"], "metric" = "nanoseconds", "cases" = ["audio.device.command-lead", "audio.device.command-lead-samples", "audio.device.deadline-misses", "audio.device.underrun-frames"], "case_metrics" = {"audio.device.command-lead-samples" = "count", "audio.device.deadline-misses" = "count", "audio.device.underrun-frames" = "count"}, "sets" = ["audio"], "bounds" = [{"case" = "audio.device.command-lead-samples", "metric" = "count", "maximum" = 512.0}, {"case" = "audio.device.deadline-misses", "metric" = "count", "maximum" = 0.0}, {"case" = "audio.device.underrun-frames", "metric" = "count", "maximum" = 0.0}]},
   {"id" = "animation-playback", "runner" = "cargo-instructions", "package" = "acacia-animation3d", "bench" = "state_playback", "cases" = ["animation.playback.decisions.1024", "animation.playback.decisions.4096", "animation.playback.decisions.64", "animation.playback.every-update.1024", "animation.playback.every-update.4096", "animation.playback.every-update.64", "animation.playback.held.1024", "animation.playback.held.4096", "animation.playback.held.64", "animation.playback.idle.1024", "animation.playback.idle.4096", "animation.playback.idle.64", "animation.playback.requests.1024", "animation.playback.requests.4096", "animation.playback.requests.64", "animation.playback.snapshot.channel", "animation.playback.snapshot.empty", "animation.playback.waiting.1024", "animation.playback.waiting.4096", "animation.playback.waiting.64"], "sets" = ["core"], "required_outputs" = [{"case" = "animation.playback.snapshot.channel", "metric" = "bytes"}, {"case" = "animation.playback.snapshot.empty", "metric" = "bytes"}], "capabilities" = ["linux-instructions"]},
@@ -216,6 +218,15 @@ tools = {"node" = ["--version"]}
 environment = "ACACIA_BENCH_ANDROID_SERIAL"
 tools = {"node" = ["--version"]}
 
+[capabilities.android-emulator-frame]
+environment = "ACACIA_BENCH_ANDROID_SERIAL"
+tools = {"adb" = ["version"]}
+
+[capabilities.ios-simulator-frame]
+platforms = ["macos"]
+environment = "ACACIA_BENCH_IOS_SIMULATOR"
+tools = {"xcodebuild" = ["-version"], "xcrun" = ["--version"]}
+
 [capabilities.process-metrics]
 platforms = ["linux", "macos", "windows"]
 
@@ -236,3 +247,9 @@ build = ["fixture", "play-child"]
 output = "target/acacia-dev/play-child-fixture/debug/acacia-play-child{exe}"
 destination = "acacia-play-child{exe}"
 environment = "ACACIA_PLAY_CHILD_PATH"
+
+[fixtures.target-device-runner]
+build = ["fixture", "target-device-runner"]
+output = "target/acacia-dev/acceptance-target-device-runner/acacia-target-device-runner{exe}"
+destination = "acacia-target-device-runner{exe}"
+environment = "ACACIA_TARGET_DEVICE_RUNNER_PATH"

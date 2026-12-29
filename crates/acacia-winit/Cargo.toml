@@ -12,6 +12,8 @@ wayland = ["winit/wayland", "winit/wayland-dlopen", "copypasta/wayland", "copypa
 wayland-decorations = ["wayland", "winit/wayland-csd-adwaita"]
 accessibility = ["dep:accesskit", "dep:accesskit_winit"]
 frame-capture = ["dep:png", "dep:pollster"]
+# Opt-in frame-time summary logging for benchmark runs; off in shipped builds.
+frame-timing = []
 
 [dependencies]
 acacia-core = { path = "../acacia-core" }

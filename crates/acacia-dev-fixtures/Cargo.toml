@@ -62,6 +62,12 @@ path = "examples/web_frame/main.rs"
 required-features = ["benchmarks"]
 test = true
 
+[[example]]
+name = "mobile-frame"
+path = "examples/mobile_frame/main.rs"
+required-features = ["benchmarks"]
+test = true
+
 [dependencies]
 serde.workspace = true
 acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
