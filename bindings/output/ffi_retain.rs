@@ -303,6 +303,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_application_native_library_directory();
         #[cfg(not(target_arch = "wasm32"))]
         fn acacia_application_native_resource_directory();
+        fn acacia_application_open_url();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
         fn acacia_application_request_render();
@@ -5152,6 +5153,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_application_native_library_directory as *const () as usize);
     #[cfg(not(target_arch = "wasm32"))]
     black_box(acacia_application_native_resource_directory as *const () as usize);
+    black_box(acacia_application_open_url as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);
     black_box(acacia_application_request_frame as *const () as usize);
     black_box(acacia_application_request_render as *const () as usize);

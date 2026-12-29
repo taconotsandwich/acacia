@@ -12,8 +12,8 @@ pub use acacia_script_host::callbacks::{
 };
 pub use acacia_script_host::ctx::{
     Application, AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, Assets, DataError, Debug, EventStream,
-    Events, NodeAsset, Options, OptionsType, ProjectSettings, ProjectSettingsType, ReparentMode, ResourceSet,
-    SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions, World,
+    Events, NodeAsset, OpenUrlError, Options, OptionsType, ProjectSettings, ProjectSettingsType, ReparentMode,
+    ResourceSet, SaveMetadata, SaveSystem, ScriptCtx, SpawnOptions, World,
 };
 pub use acacia_script_host::profiler::{Profiler, ProfilerScope};
 pub use acacia_script_host::reference::{NodeId, NodePath};

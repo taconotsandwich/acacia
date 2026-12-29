@@ -36,7 +36,7 @@ Package: `acacia-core`. Zone: runtime.
   `ResourceSet` (the tuples `ScriptCtx::resources_mut` lends), `Behavior`,
   `Events`, `World`, `ReparentMode`, `Application`, `Debug`, `NodeId`,
   `Options`, `OptionsType`, `ProjectSettings`, `ProjectSettingsType`,
-  `SaveSystem`, `AssetError`, `DataError`, `Profiler`, `Time`, and the macros.
+  `SaveSystem`, `AssetError`, `DataError`, `OpenUrlError`, `Profiler`, `Time`, and the macros.
   `OptionsType` and `ProjectSettingsType` bound `Options` and `ProjectSettings`
   calls at compile time via `#[options]` and `#[project_settings("key")]`.
 - `__private`: the names the derive output expands to; not a public API.

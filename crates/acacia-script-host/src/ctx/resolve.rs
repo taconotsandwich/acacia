@@ -61,7 +61,7 @@ use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource}
 use crate::access::{
     EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name, resource_name,
 };
-use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, SettingsSeam};
+use crate::ctx::{ApplicationSeam, AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, SettingsSeam};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -325,6 +325,7 @@ pub struct ScriptSeams {
     persistence: PersistenceSeam,
     debug: DebugSeam,
     settings: SettingsSeam,
+    application: ApplicationSeam,
 }
 
 impl ScriptSeams {
@@ -340,6 +341,7 @@ impl ScriptSeams {
             persistence: PersistenceSeam::default(),
             debug: DebugSeam::default(),
             settings: SettingsSeam::default(),
+            application: ApplicationSeam::default(),
         }
     }
 
@@ -391,6 +393,13 @@ impl ScriptSeams {
         self
     }
 
+    /// Point [`Application`](super::Application) payload-directory and URL
+    /// operations at `application`.
+    pub fn with_application(mut self, application: ApplicationSeam) -> Self {
+        self.application = application;
+        self
+    }
+
     /// The component-id resolver.
     pub fn components(&self) -> &ComponentIds {
         &self.components
@@ -435,6 +444,11 @@ impl ScriptSeams {
     pub fn settings(&self) -> &SettingsSeam {
         &self.settings
     }
+
+    /// The application seam: process payload paths and external URL opening.
+    pub fn application(&self) -> &ApplicationSeam {
+        &self.application
+    }
 }
 
 impl Default for ScriptSeams {
@@ -451,6 +465,7 @@ impl Default for ScriptSeams {
             persistence: PersistenceSeam::default(),
             debug: DebugSeam::default(),
             settings: SettingsSeam::default(),
+            application: ApplicationSeam::default(),
         }
     }
 }

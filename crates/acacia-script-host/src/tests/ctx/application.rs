@@ -8,7 +8,7 @@ use acacia_ecs::{World, WorldAccess};
 use acacia_scripting_core::StatusCode;
 
 use crate::access::{EventAccessRegistry, ResourceAccessRegistry};
-use crate::ctx::{Application, ScriptCtx, ScriptSeams};
+use crate::ctx::{Application, ApplicationSeam, OpenUrlError, ScriptCtx, ScriptSeams};
 
 /// Seams exposing the resources `Application` reaches, as the runtime's
 /// allowlist does.
@@ -140,5 +140,59 @@ fn a_host_without_player_settings_has_no_cap_and_refuses_one() {
     assert_eq!(
         Application::set_target_frame_rate(&mut ctx, 60),
         Err(StatusCode::NotReady)
+    );
+}
+
+#[test]
+fn native_payload_directories_and_open_url_route_through_application_seam() {
+    let mut world = World::new();
+    let entity = world.spawn();
+
+    let unavailable = seams().with_application(ApplicationSeam::unavailable());
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &unavailable);
+    assert_eq!(Application::native_library_directory(&ctx), "");
+    assert_eq!(Application::native_resource_directory(&ctx), "");
+    assert_eq!(
+        Application::open_url(&ctx, "https://example.com"),
+        Err(OpenUrlError::Unavailable)
+    );
+
+    let custom = seams().with_application(ApplicationSeam::from_fns(
+        |out| {
+            out.clear();
+            out.push_str("/app/Frameworks");
+        },
+        |out| {
+            out.clear();
+            out.push_str("/app/Resources");
+        },
+        |url, detail| {
+            detail.clear();
+            match url {
+                "https://example.com" => 0,
+                "relative/path" => 1,
+                "unsupported://app" => 2,
+                _ => {
+                    detail.push_str("opener failed");
+                    4
+                }
+            }
+        },
+    ));
+    let ctx = ScriptCtx::new(entity, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &custom);
+    assert_eq!(Application::native_library_directory(&ctx), "/app/Frameworks");
+    assert_eq!(Application::native_resource_directory(&ctx), "/app/Resources");
+    assert_eq!(Application::open_url(&ctx, "https://example.com"), Ok(()));
+    assert_eq!(
+        Application::open_url(&ctx, "relative/path"),
+        Err(OpenUrlError::InvalidUrl)
+    );
+    assert_eq!(
+        Application::open_url(&ctx, "unsupported://app"),
+        Err(OpenUrlError::UnsupportedPlatform)
+    );
+    assert_eq!(
+        Application::open_url(&ctx, "mailto:fail@example.com"),
+        Err(OpenUrlError::SpawnProcess(alloc::string::String::from("opener failed")))
     );
 }

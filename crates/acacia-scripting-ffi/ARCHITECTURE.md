@@ -115,7 +115,7 @@ A `ScriptHarness` reconciles the same graph into its own phase executors and run
 - `acacia-ffi-abi`, `acacia-scripting-core`, `acacia-script-fields` and
   `acacia-script-time` (managed dispatch, fields, clock), `acacia-ecs`,
   `acacia-app`, `acacia-node`, `acacia-loader`, `acacia-zone`, `acacia-curve`,
-  `acacia-binary`, `acacia-core` and smaller `acacia-*` crates.
+  `acacia-binary`, `acacia-core`, desktop `opener` (for `acacia_application_open_url`), and smaller `acacia-*` crates.
 - Dependents: `acacia-script-cs`, `acacia-script-host`, `acacia-editor-runtime`
   and nearly every domain `-ffi` crate.
 

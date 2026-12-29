@@ -5712,6 +5712,28 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Open an absolute external URL using the platform shell.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_open_url")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_open_url_native(IntPtr url_ptr, int url_len);
+
+    internal static StatusCode acacia_application_open_url(IntPtr url_ptr, int url_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_open_url_native(url_ptr, url_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_open_url_native(url_ptr, url_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_open_url", __ffiStart);
+        }
+    }
+
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

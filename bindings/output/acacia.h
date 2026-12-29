@@ -3584,6 +3584,7 @@ acacia_status_code acacia_application_get_target_frame_rate(int32_t* out);
 acacia_status_code acacia_application_set_target_frame_rate(int32_t rate);
 int32_t acacia_application_native_library_directory(uint8_t* out_buf, int32_t out_capacity);
 int32_t acacia_application_native_resource_directory(uint8_t* out_buf, int32_t out_capacity);
+acacia_status_code acacia_application_open_url(const uint8_t* url_ptr, int32_t url_len);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
 acacia_status_code acacia_asset_resolve_key(const uint8_t* key_ptr, int32_t key_len, uint8_t* out_asset_id_ptr);

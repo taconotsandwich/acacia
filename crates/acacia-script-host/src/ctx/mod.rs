@@ -84,7 +84,7 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
-pub use application::Application;
+pub use application::{Application, ApplicationSeam, OpenUrlError};
 pub use assets::{
     AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
     SpawnPlacement,
