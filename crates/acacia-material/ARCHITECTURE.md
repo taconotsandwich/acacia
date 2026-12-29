@@ -54,9 +54,8 @@ Package: `acacia-rendering3d`. Zone: runtime.
    `PublishMaterialLayouts`, `BindMaterialOverrides` (`acacia-render3d`),
    `SyncDiffusionProfiles`, `PrepareAuthoredMaterials`, `PrepareObjectMaterials`,
    `CollectDrawLists`, `UploadInstanceTable`, `PrepareShadows`, `PrepareLights`,
-   `PrepareBakedIndirect` and `BuildOpaqueBatches`. `PrepareSceneColor`, after
-   `CollectDrawLists`, sizes the scene-color pyramid; exclusive systems prepare
-   reflections and the sky.
+   `PrepareBakedIndirect`, `BuildOpaqueBatches`. `PrepareSceneColor` follows
+   `CollectDrawLists`. Exclusive systems prepare reflections and the sky.
 2. Render: `UnlitPlugin` registers the `Camera3D` cameras with
    `CameraRenderers` (an overlay at its base's priority) and the frame steps
    their outputs read with `RenderOutputPreparers`: receiver views, probe
