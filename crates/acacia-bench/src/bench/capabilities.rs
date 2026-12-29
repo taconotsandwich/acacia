@@ -35,10 +35,17 @@ fn preflight_with(
             ((!capability.platforms.is_empty() && !capability.platforms.iter().any(|os| os == host_os))
                 || (!capability.architectures.is_empty()
                     && !capability.architectures.iter().any(|arch| arch == host_arch))
-                || capability
-                    .environment
-                    .as_ref()
-                    .is_some_and(|name| env_lookup(name).is_none_or(|value| value.is_empty())))
+                || capability.environment.as_ref().is_some_and(|name| {
+                    env_lookup(name)
+                        .and_then(|value| value.into_string().ok())
+                        .map(|text| text.trim().to_owned())
+                        .filter(|text| !text.is_empty())
+                        .is_none_or(|text| {
+                            capability
+                                .environment_format
+                                .is_some_and(|format| !format.matches(&text))
+                        })
+                }))
             .then(|| name.clone())
         });
         if unavailable.is_some() {

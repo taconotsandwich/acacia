@@ -123,6 +123,24 @@ fn outputs<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<Vec<Outp
     })
 }
 
+/// Value format constraint on a capability's `environment` variable.
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, Eq, PartialEq)]
+#[serde(rename_all = "kebab-case")]
+pub enum EnvironmentFormat {
+    /// Android emulator ADB serial (`emulator-<port>`), excluding physical phones.
+    AndroidEmulatorSerial,
+}
+
+impl EnvironmentFormat {
+    pub fn matches(self, value: &str) -> bool {
+        match self {
+            Self::AndroidEmulatorSerial => value
+                .strip_prefix("emulator-")
+                .is_some_and(|port| !port.is_empty() && port.bytes().all(|byte| byte.is_ascii_digit())),
+        }
+    }
+}
+
 /// Availability requirements combined with AND; an unavailable target is recorded
 /// as absent rather than silently dropped. Each omitted field adds no restriction.
 #[derive(Clone, Debug, Deserialize, Serialize, Default)]
@@ -137,6 +155,10 @@ pub struct Capability {
     /// Environment variable that must be set; omitted by default. Its value is
     /// fingerprinted so a changed device or worker invalidates relative comparisons.
     pub environment: Option<String>,
+    /// Optional value constraint on `environment`; requires `environment` to be set.
+    /// Non-matching values make the target unavailable rather than failing the set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_format: Option<EnvironmentFormat>,
     /// Optional `acacia-dev-probe` name from
     /// [`ProbeKind::ALL`](acacia_dev_support::probe_kind::ProbeKind::ALL).
     /// Accepted names: `gpu-adapter`, `gpu-bindless-textures`, `vulkan-av1-decoder`,
@@ -529,6 +551,9 @@ impl BenchmarkRegistry {
                     capability: id.clone(),
                     probe: probe.clone(),
                 });
+            }
+            if capability.environment_format.is_some() && capability.environment.is_none() {
+                return Err(RegistryError::EnvironmentFormatRequiresEnvironment { capability: id.clone() });
             }
             if capability.tools.keys().any(|program| program.trim().is_empty()) {
                 return Err(RegistryError::EmptyToolProgram { capability: id.clone() });

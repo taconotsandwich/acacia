@@ -264,7 +264,12 @@ fn resolve_device(platform: Platform, lookup: impl Fn(&str) -> Option<String>) -
     };
     let trimmed = raw.trim();
     match platform {
-        Platform::Android => validate_android_emulator_serial(trimmed)?,
+        Platform::Android => {
+            if let Err(error) = validate_android_emulator_serial(trimmed) {
+                eprintln!("ACACIA_BENCH_UNAVAILABLE:{}", platform.unavailable_tag());
+                return Err(error);
+            }
+        }
         Platform::Ios => validate_ios_simulator_id(trimmed)?,
     }
     Ok(trimmed.to_owned())

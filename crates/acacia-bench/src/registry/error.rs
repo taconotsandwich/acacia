@@ -101,6 +101,8 @@ pub enum RegistryError {
     IncompleteFixture { id: String },
     #[error("capability {capability}: unknown probe {probe}")]
     UnknownProbe { capability: String, probe: String },
+    #[error("capability {capability}: environment_format requires environment")]
+    EnvironmentFormatRequiresEnvironment { capability: String },
     #[error("capability {capability}: empty tool program")]
     EmptyToolProgram { capability: String },
     #[error("target '{target_id}' conflicts with a set id")]
