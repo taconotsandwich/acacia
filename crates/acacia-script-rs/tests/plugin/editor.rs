@@ -73,6 +73,14 @@ fn reimport_textures() {}
 #[menu_item("Create/Acme/Spawner", order = 3)]
 fn create_spawner() {}
 
+#[menu_item(
+    "Create/Acme/Camera",
+    order = 4,
+    dimension = "3d",
+    components = ["acacia.render3d.Camera3D"]
+)]
+fn create_camera() {}
+
 #[shortcut("acme.palette.next", "Tab", context = "acme.palette")]
 fn next() {}
 
@@ -214,6 +222,21 @@ fn assets_and_create_menu_items_lower_to_an_asset_action_and_a_create_entry() {
             order: 3,
             placement: "none",
             command_id: Some("menu:Create/Acme/Spawner"),
+        })),
+        command("menu:Create/Acme/Camera", "Camera", "Create"),
+        declared(EditorDeclarationKind::NodeCreation(EditorNodeCreation {
+            id: "menu:Create/Acme/Camera",
+            menu_path: "Create/Acme/Camera",
+            display_name: "Camera",
+            dimension: "3d",
+            components: &[acacia_script_host::editor::EditorComponentType {
+                stable_id: "acacia.render3d.Camera3D",
+                display_name: "acacia.render3d.Camera3D",
+            }],
+            icon_id: "document",
+            order: 4,
+            placement: "none",
+            command_id: Some("menu:Create/Acme/Camera"),
         })),
     ] {
         assert!(EDITOR_DECLARATIONS.contains(&expected), "missing {expected:?}");
