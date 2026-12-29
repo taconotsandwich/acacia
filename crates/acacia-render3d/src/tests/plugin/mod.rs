@@ -281,7 +281,20 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
         textured,
         Camera3D {
             projection_type: ProjectionType::Perspective { aspect: 1.5 },
-            target_texture: 7,
+            target_texture: acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(
+                7,
+            )),
+            ..Default::default()
+        },
+    );
+    let pending_asset = app.world.spawn();
+    app.world.add_component(
+        pending_asset,
+        Camera3D {
+            projection_type: ProjectionType::Perspective { aspect: 1.25 },
+            target_texture: acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::RenderAsset(AssetId::new()),
+            ),
             ..Default::default()
         },
     );
@@ -292,6 +305,7 @@ fn an_orthographic_camera_and_one_with_its_own_target_keep_their_projection() {
     let camera = app.world.get_component::<Camera3D>(orthographic).unwrap();
     assert_eq!(camera.projection_type, sides);
     assert_eq!(aspect(&app, textured), 1.5);
+    assert_eq!(aspect(&app, pending_asset), 1.25);
 }
 
 #[test]

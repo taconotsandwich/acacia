@@ -1339,7 +1339,7 @@ internal unsafe struct FfiCamera3D
     public float ShutterTime;
     public float Iso;
     public int Priority;
-    public ulong TargetTexture;
+    public FfiTextureRef TargetTexture;
     public Entity ZoneAnchor;
     public uint CullingMask;
     public uint LensBladeCount;
@@ -2786,7 +2786,7 @@ internal unsafe struct FfiCamera2D
     public float ViewportY;
     public float ViewportWidth;
     public float ViewportHeight;
-    public ulong TargetTexture;
+    public FfiTextureRef TargetTexture;
     public Entity ZoneAnchor;
     public uint CullingMask;
     public uint ZoneLayers;

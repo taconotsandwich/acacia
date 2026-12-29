@@ -158,6 +158,21 @@ pub extern "C" fn acacia_camera3d_set(entity: FfiEntity, data: In<'_, FfiCamera3
             Ok(cam) => cam,
             Err(status) => return status,
         };
+        if let Some(status) = with_world(|world| {
+            acacia_render::render_texture_asset::check_camera_target_texture_in_world(world, cam.target_texture())
+                .err()
+                .map(|err| {
+                    set_last_error(&err.to_string());
+                    match err {
+                        acacia_render::TargetTextureError::UnsupportedFormat => StatusCode::Unsupported,
+                        _ => StatusCode::InvalidArgument,
+                    }
+                })
+        })
+        .flatten()
+        {
+            return status;
+        }
 
         if acacia_scripting_core::script_commands::is_deferred() {
             let e = acacia_core::Entity::from(entity);

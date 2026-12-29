@@ -52,7 +52,7 @@ pub struct FfiCamera3D {
     pub shutter_time: f32,
     pub iso: f32,
     pub priority: i32,
-    pub target_texture: u64,
+    pub target_texture: acacia_scripting_core::types::FfiTextureRef,
     pub zone_anchor: acacia_scripting_core::types::FfiEntity,
     pub culling_mask: u32,
     pub lens_blade_count: u32,
@@ -261,7 +261,7 @@ fn ffi_camera_from_parts(
         shutter_time: cam.shutter_time(),
         iso: cam.iso(),
         priority: cam.priority(),
-        target_texture: cam.target_texture(),
+        target_texture: acacia_scripting_core::types::FfiTextureRef::from(cam.target_texture()),
         zone_anchor: cam.zone_anchor().map_or(
             acacia_scripting_core::types::FfiEntity(0),
             acacia_scripting_core::types::FfiEntity::from,
@@ -392,6 +392,8 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         return invalid_camera("camera viewport y plus height must be <= 1");
     }
 
+    let target_texture = acacia_scripting_core::conversions::texture_ref_value("target_texture", ffi.target_texture)?;
+
     let mut cam = acacia_render3d::Camera3D::default()
         .with_projection_type(projection)
         .with_lens(lens)
@@ -411,7 +413,11 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
         })
         .with_culling_mask(ffi.culling_mask.into())
         .with_zone_layers(ffi.zone_layers)
-        .with_target_texture(ffi.target_texture)
+        .with_target_texture(target_texture)
+        .map_err(|err| {
+            set_last_error(&err.to_string());
+            StatusCode::InvalidArgument
+        })?
         .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)));
     acacia_render3d::engine::set_camera_3d_renderer(
         &mut cam,

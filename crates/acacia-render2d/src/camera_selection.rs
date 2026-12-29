@@ -84,7 +84,7 @@ pub fn active_camera_2d(world: &World) -> Option<(Entity, Camera2D)> {
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D), Active, ()>(|(entity, camera)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
         {
             selector.consider(entity, *camera, ());
         }
@@ -105,7 +105,7 @@ pub fn active_camera_2d_with_transform(world: &World) -> Option<(Entity, Camera2
     let mut selector = CameraSelector2D { selected: None };
     world.query_each::<(Entity, &Camera2D, &WorldTransform2D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera2D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
         {
             let visual = if any_previous {
                 acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)
@@ -147,14 +147,15 @@ pub(crate) fn current_camera2d_job(world: &World) -> Option<RenderCamera2D> {
 /// `entity` as a `Camera2D` job, if it is an active camera with a transform
 /// that an [`ExclusiveCamera2D`] admits.
 pub(crate) fn camera2d_job(world: &World, entity: Entity) -> Option<RenderCamera2D> {
-    if !ExclusiveCamera2D::admits(ExclusiveCamera2D::of(world).as_ref(), entity)
-        || !acacia_render::render_texture_asset::render_texture_ready::<Camera2D>(world, entity)
-    {
+    if !ExclusiveCamera2D::admits(ExclusiveCamera2D::of(world).as_ref(), entity) {
         return None;
     }
     let any_previous = acacia_ecs::engine::has_any_previous_pose_2d(world);
     let row = world.query_one::<(&Camera2D, &WorldTransform2D), Active, ()>(entity)?;
     let (camera, transform) = row.get();
+    if !acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready() {
+        return None;
+    }
     let visual = if any_previous {
         let alpha = acacia_ecs::engine::world_interpolation_alpha(world);
         acacia_ecs::engine::visual_world_transform_2d(world, entity, transform, alpha)

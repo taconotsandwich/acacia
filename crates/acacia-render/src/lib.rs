@@ -132,6 +132,7 @@ pub use render_graph::{
     GraphBufferUsage, GraphTextureDesc, GraphTextureSize, PrimitiveTopology, RasterPassBuilder, RenderBufferHandle,
     RenderGraph, RenderGraphContext, RenderSortCriteria, RenderStateBlock, RenderTextureHandle, RendererListDesc,
 };
+pub use render_texture_asset::TargetTextureError;
 pub use resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use screen::ScreenSize;
 pub use script_feature::{

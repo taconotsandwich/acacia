@@ -431,7 +431,10 @@ fn transparent_multi_view_cameras_composite_opposing_orders_billboards_and_ties_
         extra_cam,
         Camera3D::default()
             .with_priority(0)
-            .with_target_texture(extra_rt.value())
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(extra_rt.value()),
+            ))
+            .unwrap()
             .with_projection_type(ProjectionType::Orthographic {
                 left: -3.0,
                 right: 3.0,

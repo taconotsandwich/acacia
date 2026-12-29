@@ -1,8 +1,10 @@
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
-use acacia_core::{Entity, Frustum};
+use acacia_core::{Entity, Frustum, TextureRef};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
+use acacia_render::TargetTextureError;
+use acacia_render::render_texture_asset::{check_camera_target_texture, resolve_camera_target};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
 use glam::{Mat4, Vec3};
@@ -95,8 +97,9 @@ pub struct Camera3D {
     pub(crate) culling_mask: u32,
     #[node_component(rename = "ZoneLayers", default = u32::MAX, attribute = "ZoneLayers")]
     pub(crate) zone_layers: u32,
+    #[serde(skip)]
     #[node_component(rename = "TargetTexture", group = acacia_render::render_texture_asset::RenderTextureAssetField)]
-    pub(crate) target_texture: u64,
+    pub(crate) target_texture: TextureRef,
     #[node_component(rename = "Renderer")]
     pub(crate) renderer: AcaciaRenderer3DId,
     #[serde(default)]
@@ -111,18 +114,17 @@ pub struct Camera3D {
 pub fn camera_3d_viewports_into(world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
     let exclusive = ExclusiveCamera3D::of(world);
     world.query_each::<(Entity, &Camera3D), Active, ()>(|(entity, camera)| {
-        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity) {
+        if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
+            && resolve_camera_target(world, camera.target_texture()).is_ready()
+        {
             viewports.insert(entity, camera.viewport.sanitized());
         }
     });
 }
 
 impl acacia_render::render_texture_asset::RenderTextureCamera for Camera3D {
-    fn target_texture(&self) -> u64 {
+    fn target_texture(&self) -> TextureRef {
         self.target_texture
-    }
-    fn set_target_texture(&mut self, handle: u64) {
-        self.target_texture = handle;
     }
 }
 
@@ -203,7 +205,7 @@ impl Default for Camera3D {
             viewport: CameraViewport::FULL,
             culling_mask: u32::MAX,
             zone_layers: u32::MAX,
-            target_texture: 0,
+            target_texture: TextureRef::nil(),
             renderer: AcaciaRenderer3DId::default(),
             zone_anchor: None,
         }
@@ -381,18 +383,19 @@ impl Camera3D {
         self
     }
 
-    pub const fn target_texture(&self) -> u64 {
+    pub const fn target_texture(&self) -> TextureRef {
         self.target_texture
     }
 
-    pub fn set_target_texture(&mut self, target_texture: u64) {
+    pub fn set_target_texture(&mut self, target_texture: TextureRef) -> Result<(), TargetTextureError> {
+        let target_texture = check_camera_target_texture(target_texture)?;
         self.target_texture = target_texture;
+        Ok(())
     }
 
-    #[must_use]
-    pub const fn with_target_texture(mut self, target_texture: u64) -> Self {
-        self.target_texture = target_texture;
-        self
+    pub fn with_target_texture(mut self, target_texture: TextureRef) -> Result<Self, TargetTextureError> {
+        self.set_target_texture(target_texture)?;
+        Ok(self)
     }
 
     pub const fn environment_effects(&self) -> acacia_render::EnvironmentEffects {
@@ -504,13 +507,14 @@ pub fn current_render_view_from_camera_3d(
     entity: Entity,
     camera: &Camera3D,
     transform: &WorldTransform3D,
+    target_texture: Option<u64>,
 ) -> CurrentRenderView {
     CurrentRenderView::new(
         Some(entity),
         RenderViewSpace::World3D,
         camera.projection_matrix() * camera.view_matrix(transform),
         transform.rotation(),
-        (camera.target_texture != 0).then_some(camera.target_texture),
+        target_texture,
     )
 }
 

@@ -110,7 +110,7 @@ fields = [
     { name = "viewport_y", type = "f32" },
     { name = "viewport_width", type = "f32" },
     { name = "viewport_height", type = "f32" },
-    { name = "target_texture", type = "u64" },
+    { name = "target_texture", type = "TextureRef" },
     { name = "zone_anchor", type = "Entity" },
     { name = "culling_mask", type = "u32" },
     { name = "zone_layers", type = "u32" },

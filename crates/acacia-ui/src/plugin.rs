@@ -299,6 +299,11 @@ fn build_ui_plugin(app: &mut App, overlay_target: &'static str) {
     // Nothing after this changes what a canvas shows, so the windows this
     // update changed are asked for here and the others are not drawn again.
     app.add_exclusive_system_to_set(Phase::LateUpdate, UI_POST_CURSOR_SET, ui_window_demand_system);
+    app.schedule.configure_set_order(
+        Phase::LateUpdate,
+        acacia_render::render_texture_asset::PREPARE_CAMERA_TARGETS_SET,
+        UI_PRE_STYLE_SET,
+    );
     app.schedule
         .configure_set_order(Phase::LateUpdate, UI_PRE_STYLE_SET, TWEEN_LATE_ADVANCE_SET);
     app.schedule

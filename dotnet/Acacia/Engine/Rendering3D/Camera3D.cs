@@ -50,7 +50,7 @@ public sealed partial class Camera3D : Component3D
             ShutterTime = 1.0f / 50.0f,
             Iso = 100.0f,
             Priority = 0,
-            TargetTexture = 0,
+            TargetTexture = default,
             CullingMask = uint.MaxValue,
             ZoneLayers = uint.MaxValue,
             ProjectionType = ProjectionType.Perspective,
@@ -528,28 +528,37 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>RenderTexture target for this camera. Null renders to the frame target.</summary>
-    public RenderTexture? TargetTexture
+    /// <summary>
+    /// Target texture for this camera (<see cref="TextureKind.Render"/> or <see cref="TextureKind.RenderAsset"/>).
+    /// <see cref="TextureRef.Empty"/> renders to the frame target.
+    /// </summary>
+    /// <exception cref="ArgumentException">
+    /// The reference names an imported or runtime texture rather than a render texture or render texture asset.
+    /// </exception>
+    /// <exception cref="InvalidOperationException">
+    /// The referenced render texture uses <see cref="TextureFormat.R32Float"/>, which cannot be a color target.
+    /// </exception>
+    public TextureRef TargetTexture
     {
         get
         {
             unsafe
             {
-                var handle = ReadNativeCamera().TargetTexture;
-                return handle == 0 ? null : RenderTexture.WrapBorrowed(handle);
+                return TextureRef.FromFfi(ReadNativeCamera().TargetTexture);
             }
         }
         set
         {
+            if (value.Kind is TextureKind.Asset or TextureKind.Runtime)
+                throw new ArgumentException(
+                    $"Camera target texture must be a render texture or render texture asset, not {value.Kind}.",
+                    nameof(value)
+                );
+
             unsafe
             {
-                if (value is { CanUseAsCameraTarget: false })
-                    throw new InvalidOperationException(
-                        "R32Float RenderTexture cannot be used as a camera color target."
-                    );
-
                 var data = ReadNativeCamera();
-                data.TargetTexture = value?.Handle ?? 0;
+                data.TargetTexture = value.ToFfi();
                 WriteNativeCamera(data);
             }
         }

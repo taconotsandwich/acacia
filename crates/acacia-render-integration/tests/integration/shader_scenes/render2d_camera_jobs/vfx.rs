@@ -70,9 +70,9 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 .color_texture
                 .unwrap();
             app.add_resource(targets);
-            target.value()
+            acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()))
         } else {
-            0
+            acacia_core::TextureRef::nil()
         };
         app.add_resource(acacia_app::Time::new());
         app.add_plugin(acacia_particles3d::ParticlePlugin3D);
@@ -90,7 +90,7 @@ fn assert_particle_views(on_gpu: bool, in_texture: bool, samples: u32, scale: f3
                 [0.0, 0.0, 0.0, 1.0],
             );
             view.set_culling_mask(acacia_app::RenderLayerMask::new(1 << index));
-            view.set_target_texture(camera_target);
+            view.set_target_texture(camera_target).unwrap();
             spawn_camera(&mut app, view, Vec2::new(x, 0.0));
             let mut effect = ParticleEffect::default();
             acacia_vfx::engine::effect::lifecycle_mut(&mut effect).max_particles = 4;

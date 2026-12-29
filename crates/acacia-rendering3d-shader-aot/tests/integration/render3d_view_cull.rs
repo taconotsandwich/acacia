@@ -146,7 +146,10 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
     let extra_camera_cfg = Camera3D::default()
         .with_priority(0)
         .with_culling_mask(RenderLayerMask::new((1 << 1) | (1 << 2)))
-        .with_target_texture(extra_rt.value())
+        .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+            acacia_core::engine::TextureRefParts::Render(extra_rt.value()),
+        ))
+        .unwrap()
         .with_clear_mode(CameraClearMode::SolidColor)
         .with_clear_color([0.0, 0.0, 0.0, 1.0])
         .with_projection_type(ProjectionType::Orthographic {

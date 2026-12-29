@@ -36,6 +36,7 @@ type Camera2dInputs<'w> = (
     Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
     Option<Res<'w, ScreenSize>>,
     Option<Res<'w, PixelsPerUnit>>,
+    Option<Res<'w, acacia_render::render_texture_asset::AssetTargets>>,
     Option<Res<'w, acacia_gpu::RenderTextureRegistry>>,
 );
 
@@ -55,7 +56,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// admitted camera viewport can keep its simulation visible.
 pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>>(
     mut emitters: Emitters2d<'_, C>,
-    (cameras, exclusive, screen, ppu, targets): Camera2dInputs<'_>,
+    (cameras, exclusive, screen, ppu, asset_targets, targets): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
@@ -91,6 +92,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
                 .map(|(entity, camera, transform)| (entity, *camera, *transform)),
             screen.as_deref(),
             ppu.as_deref(),
+            asset_targets.as_deref(),
             targets.as_deref(),
         )
     });

@@ -45,7 +45,11 @@ fn separated_outputs(gpu: &GpuDevice) -> (App, FrameTarget, GpuTextureId, Entity
         .color_texture
         .unwrap();
     app.world.insert_resource(render_textures);
-    camera.set_target_texture(render_texture.value());
+    camera
+        .set_target_texture(acacia_core::engine::texture_ref_from_parts(
+            acacia_core::engine::TextureRefParts::Render(render_texture.value()),
+        ))
+        .unwrap();
     let secondary = app.world.spawn();
     app.world.add_component(secondary, camera);
     app.world.add_component(secondary, transform);

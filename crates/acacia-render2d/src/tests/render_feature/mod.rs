@@ -272,7 +272,9 @@ fn collect_culls_against_the_cameras_target_texture() {
     world.add_component(e, SpriteRenderer::new(loaded_sprite(loaded_atlas())));
     world.add_component(e, make_global(Vec2::new(3.0, 0.0)));
 
-    for (target_texture, expected) in [(0, 1), (target.value(), 0)] {
+    let target_ref =
+        acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(target.value()));
+    for (target_texture, expected) in [(acacia_core::TextureRef::nil(), 1), (target_ref, 0)] {
         let camera = RenderCamera2D {
             entity: world.spawn(),
             camera: Camera2D {
@@ -283,7 +285,7 @@ fn collect_culls_against_the_cameras_target_texture() {
         };
         let frame = collect_sprites_for_view(&world, Some(&Render2DView::Camera2D(camera)));
 
-        assert_eq!(frame.sprites.len(), expected, "target {target_texture:#x}");
+        assert_eq!(frame.sprites.len(), expected, "target {target_texture:?}");
     }
 }
 

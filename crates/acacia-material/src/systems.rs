@@ -63,12 +63,14 @@ pub(crate) fn warm_outputs(world: &acacia_ecs::World) -> Vec<acacia_render::Rend
             .get_component::<WorldTransform3D>(entity)
             .map(|transform| *transform)
             .unwrap_or_default();
-        let view = acacia_render3d::current_render_view_from_camera_3d(entity, camera, &transform);
+        let settings = camera_settings(world, entity, camera);
+        let view =
+            acacia_render3d::current_render_view_from_camera_3d(entity, camera, &transform, settings.target_texture);
         let job = CameraRenderJob {
             entity,
             camera: camera.clone(),
             transform,
-            settings: camera_settings(world, entity, camera),
+            settings,
             zone_query: None,
             zone_anchor: None,
             is_main: true,

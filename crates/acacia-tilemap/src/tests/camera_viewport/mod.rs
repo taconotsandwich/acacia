@@ -91,7 +91,11 @@ fn a_camera_with_a_target_texture_sees_the_targets_extent() {
     world.insert_resource(targets);
     let camera = RenderCamera2D {
         entity: world.spawn(),
-        camera: Camera2D::default().with_target_texture(target.value()),
+        camera: Camera2D::default()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(target.value()),
+            ))
+            .unwrap(),
         transform: transform(Vec2::ZERO),
     };
 

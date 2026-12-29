@@ -13,6 +13,8 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::types::FfiEntity;
 
 pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera2D, StatusCode> {
+    let target_texture =
+        acacia_scripting_core::conversions::texture_ref_value("target_texture", camera.target_texture)?;
     check_camera_2d(
         camera.zoom,
         [
@@ -27,7 +29,7 @@ pub(super) fn check_camera_2d_ffi(camera: FfiCamera2D) -> Result<ValidatedCamera
             camera.viewport_width,
             camera.viewport_height,
         ],
-        camera.target_texture,
+        target_texture,
         (camera.zone_anchor.0 != 0).then(|| Entity::from(camera.zone_anchor)),
         camera.culling_mask,
         camera.zone_layers,
@@ -123,7 +125,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         viewport_y: viewport[1],
         viewport_width: viewport[2],
         viewport_height: viewport[3],
-        target_texture: camera.target_texture(),
+        target_texture: acacia_scripting_core::types::FfiTextureRef::from(camera.target_texture()),
         zone_anchor: camera.zone_anchor().map_or(FfiEntity(0), FfiEntity::from),
         culling_mask: camera.culling_mask().value(),
         zone_layers: camera.zone_layers(),

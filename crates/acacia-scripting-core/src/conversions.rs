@@ -142,6 +142,12 @@ impl From<FfiGCHandle> for GCHandle {
 
 // --- TextureRef ---
 
+impl Default for FfiTextureRef {
+    fn default() -> Self {
+        Self::from(TextureRef::nil())
+    }
+}
+
 impl From<TextureRef> for FfiTextureRef {
     fn from(texture: TextureRef) -> Self {
         let (kind, handle, asset_id) = texture_ref_to_wire(texture);
@@ -154,6 +160,12 @@ impl From<TextureRef> for FfiTextureRef {
     }
 }
 
+/// Decode a texture reference value passed inside an FFI struct as `arg`.
+pub fn texture_ref_value(arg: &'static str, value: FfiTextureRef) -> Result<TextureRef, StatusCode> {
+    texture_ref_from_wire(value.kind, value.handle, asset_id_from_bytes(value.asset_id))
+        .or_else(|err| invalid_arg(&format!("{arg}: {err}")))
+}
+
 /// Decode the texture reference a script passed as `arg`.
 ///
 /// The fields are checked as `texture_ref_from_wire` checks them, so an
@@ -162,8 +174,7 @@ impl From<TextureRef> for FfiTextureRef {
 /// the host consumer's check, when it resolves the reference.
 pub fn texture_ref(arg: &'static str, value: In<'_, FfiTextureRef>) -> Result<TextureRef, StatusCode> {
     let value = acacia_ffi_abi::required(value).map_err(|err| report(arg, err))?;
-    texture_ref_from_wire(value.kind, value.handle, asset_id_from_bytes(value.asset_id))
-        .or_else(|err| invalid_arg(&format!("{arg}: {err}")))
+    texture_ref_value(arg, *value)
 }
 
 #[cfg(test)]

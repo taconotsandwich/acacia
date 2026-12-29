@@ -1,7 +1,7 @@
     #[test]
     fn ffi_camera_layout_matches_generated_contract() {
-    crate::register();
-        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 168);
+        crate::register();
+        assert_eq!(std::mem::size_of::<FfiCamera3D>(), 192);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_field_of_view), 0);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, aspect), 4);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, orthographic_size), 8);
@@ -37,18 +37,18 @@
         assert_eq!(std::mem::offset_of!(FfiCamera3D, iso), 104);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, priority), 108);
         assert_eq!(std::mem::offset_of!(FfiCamera3D, target_texture), 112);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_anchor), 120);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 128);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 132);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 136);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 140);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 141);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 142);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 143);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 144);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 145);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 146);
-        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 147);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_anchor), 144);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, culling_mask), 152);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, lens_blade_count), 156);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, zone_layers), 160);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, projection_type), 164);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, clear_mode), 165);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, render_type), 166);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_mode), 167);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, environment_effects), 168);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, has_exposure_mode), 169);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, exposure_metering), 170);
+        assert_eq!(std::mem::offset_of!(FfiCamera3D, renderer_id), 171);
     }
 
     #[test]
@@ -94,7 +94,9 @@
                 exposure_mode: FfiExposureMode::PHYSICAL,
                 has_exposure_mode: 1,
                 exposure_metering: FfiExposureMetering::SPOT,
-                target_texture: 99,
+                target_texture: acacia_scripting_core::types::FfiTextureRef::from(
+                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(99)),
+                ),
                 zone_anchor: FfiEntity::from(acacia_core::Entity::new(9, 2)),
                 culling_mask: 0b101,
                 zone_layers: 0b1010,
@@ -141,7 +143,12 @@
             assert_eq!(out.exposure_light_to_dark_speed, 0.75);
             assert_eq!(out.exposure_low_percent, 5.0);
             assert_eq!(out.exposure_high_percent, 95.0);
-            assert_eq!(out.target_texture, 99);
+            assert_eq!(
+                out.target_texture,
+                acacia_scripting_core::types::FfiTextureRef::from(
+                    acacia_core::engine::texture_ref_from_parts(acacia_core::engine::TextureRefParts::Render(99))
+                )
+            );
             assert_eq!(out.zone_anchor, FfiEntity::from(acacia_core::Entity::new(9, 2)));
             assert_eq!(out.culling_mask, 0b101);
             assert_eq!(out.zone_layers, 0b1010);
@@ -531,4 +538,104 @@
             }
         })
         .expect("no world is bound");
+    }
+
+    #[test]
+    fn camera_3d_target_texture_accepts_render_and_asset_and_refuses_bad_kinds_and_r32float() {
+        use acacia_core::AssetId;
+        use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+        use acacia_gpu::{RenderTextureRegistry, TextureFormat};
+        use acacia_scripting_core::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+        };
+        use acacia_scripting_core::types::FfiTextureRef;
+        use acacia_scripting_ffi::domain_commands::{flush_domain_commands, take_domain_commands};
+
+        crate::register();
+        exit_deferred();
+        let _ = take_domain_commands();
+        end_script_overlay();
+
+        let mut world = setup_world();
+        let mut targets = RenderTextureRegistry::new();
+        let color = targets.create(16, 16, TextureFormat::Rgba8UnormSrgb).unwrap();
+        let r32 = targets.create(16, 16, TextureFormat::R32Float).unwrap();
+        world.insert_resource(targets);
+
+        let render_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(color.value())));
+        let asset_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new())));
+        let image_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Asset(AssetId::new())));
+        let runtime_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Runtime(9)));
+        let r32_ref = FfiTextureRef::from(texture_ref_from_parts(TextureRefParts::Render(r32.value())));
+
+        let mut created = FfiEntity(0);
+        enter_world(&mut world, |_| {
+            let entity = acacia_entity_create();
+            created = entity;
+            let mut cam = FfiCamera3D {
+                target_texture: render_ref,
+                ..Default::default()
+            };
+            assert_eq!(acacia_camera3d_set(entity, Some(&cam)), StatusCode::Ok);
+            assert_eq!(get_cam(entity).target_texture, render_ref);
+
+            cam.target_texture = asset_ref;
+            assert_eq!(acacia_camera3d_set(entity, Some(&cam)), StatusCode::Ok);
+            assert_eq!(get_cam(entity).target_texture, asset_ref);
+
+            for bad in [
+                image_ref,
+                runtime_ref,
+                FfiTextureRef {
+                    kind: 99,
+                    ..FfiTextureRef::default()
+                },
+            ] {
+                let bad_cam = FfiCamera3D {
+                    target_texture: bad,
+                    ..Default::default()
+                };
+                assert_eq!(acacia_camera3d_set(entity, Some(&bad_cam)), StatusCode::InvalidArgument);
+                assert_eq!(get_cam(entity).target_texture, asset_ref);
+            }
+
+            let r32_cam = FfiCamera3D {
+                target_texture: r32_ref,
+                ..Default::default()
+            };
+            assert_eq!(acacia_camera3d_set(entity, Some(&r32_cam)), StatusCode::Unsupported);
+            assert_eq!(get_cam(entity).target_texture, asset_ref);
+
+            enter_deferred();
+            begin_script_overlay();
+            assert_eq!(acacia_camera3d_set(entity, Some(&r32_cam)), StatusCode::Unsupported);
+            let image_cam = FfiCamera3D {
+                target_texture: image_ref,
+                ..Default::default()
+            };
+            assert_eq!(
+                acacia_camera3d_set(entity, Some(&image_cam)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(get_cam(entity).target_texture, asset_ref);
+            assert!(take_domain_commands().is_empty());
+
+            let clear_cam = FfiCamera3D {
+                target_texture: FfiTextureRef::default(),
+                ..Default::default()
+            };
+            assert_eq!(acacia_camera3d_set(entity, Some(&clear_cam)), StatusCode::Ok);
+            assert_eq!(get_cam(entity).target_texture, FfiTextureRef::default());
+            end_script_overlay();
+            exit_deferred();
+        })
+        .expect("no world is bound");
+        flush_domain_commands(&mut world);
+        assert_eq!(
+            world
+                .get_component::<acacia_render3d::Camera3D>(created.into())
+                .unwrap()
+                .target_texture(),
+            acacia_core::TextureRef::nil()
+        );
     }

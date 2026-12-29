@@ -2,12 +2,15 @@ use acacia_app::app::App;
 use acacia_app::plugin::Plugin;
 use acacia_core::AssetId;
 use acacia_ecs::{IncludeInactive, Phase, Query, Res, ResMut, Resource};
-use acacia_gpu::BufferStore;
+use acacia_gpu::{BufferStore, RenderTextureRegistry};
 use acacia_light3d::LightPlugin3D;
 use acacia_node::NodeComponentRegistry;
 use acacia_render::camera::CameraViewportProviders;
 use acacia_render::frame_target::FrameTarget;
 use acacia_render::plugin::RenderCorePlugin;
+use acacia_render::render_texture_asset::{
+    AssetTargets, CameraTargetTexture, PREPARE_CAMERA_TARGETS_SET, resolve_camera_target_from,
+};
 use acacia_render::{CameraRenderers, CameraSourceKind};
 use std::collections::HashSet;
 
@@ -98,6 +101,10 @@ impl Plugin for RenderPlugin3D {
             "UploadStaticInstances",
             upload_static_instance_batches_system,
         );
+        app.schedule
+            .configure_set_order(Phase::PreRender, PREPARE_CAMERA_TARGETS_SET, "UpdateCameraAspect");
+        app.schedule
+            .configure_set_order(Phase::PreRender, PREPARE_CAMERA_TARGETS_SET, "FrustumCull");
         app.schedule
             .configure_set_order(Phase::PreRender, "PropagateTransforms", "FrustumCull");
         app.schedule
@@ -246,6 +253,8 @@ fn install_render3d_domain(app: &mut App) {
 
 fn update_camera_aspect_system(
     frame_target: Option<Res<FrameTarget>>,
+    asset_targets: Option<Res<AssetTargets>>,
+    render_textures: Option<Res<RenderTextureRegistry>>,
     mut cameras: Query<&mut Camera3D, IncludeInactive>,
 ) {
     let Some(frame_target) = frame_target else {
@@ -255,7 +264,12 @@ fn update_camera_aspect_system(
         return;
     }
     for (_, mut camera) in cameras.iter_mut() {
-        if camera.target_texture != 0 {
+        if resolve_camera_target_from(
+            camera.target_texture,
+            asset_targets.as_deref(),
+            render_textures.as_deref(),
+        ) != CameraTargetTexture::Frame
+        {
             continue;
         }
         let aspect_ratio =

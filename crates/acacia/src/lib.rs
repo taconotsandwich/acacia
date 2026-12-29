@@ -205,7 +205,7 @@ pub mod rendering {
         PrimitiveTopology, RasterPassBuilder, RenderBufferHandle, RenderGraph, RenderGraphContext, RenderGraphError,
         RenderPassEvent, RenderPipelineEvent, RenderPipelineEventKind, RenderPipelineEvents, RenderSortCriteria,
         RenderStateBlock, RenderTextureAsset, RenderTextureHandle, RendererListDesc, RenderingPaths, ScreenSize,
-        SortLayerSettings, TextRenderer,
+        SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
         RenderTexture, RenderTextureDescriptor, RenderTextureError, RuntimeTexture, RuntimeTextureError,

@@ -34,14 +34,16 @@ Package: `acacia-rendering3d`. Zone: runtime.
 1. Every `#[unsafe(no_mangle)]` export is in the `domain_ffi_exports!`
    table in `src/lib.rs`; the material tween fixtures join it only with
    `test-fixtures`.
-2. A setter called during script dispatch defers: camera, renderer and
-   override writes as a `Render3dCommand` (`push_domain_command`), light,
-   probe, line, trail and shadow option writes through
-   `push_world_command`, whose queue applies first. Camera, light, probe
-   and line point getters read the overlay first. An override write is
-   checked against the renderer, material and set the overlay shows and
-   lands after the renderer write before it, so a renderer added in the
-   same dispatch takes overrides, starting with none.
+2. A setter called during script dispatch defers: camera (validating
+   `FfiTextureRef` target kind and rejecting `R32Float` with
+   `Unsupported` before deferring), renderer and override writes as a
+   `Render3dCommand` (`push_domain_command`), light, probe, line, trail
+   and shadow option writes through `push_world_command`, whose queue
+   applies first. Camera, light, probe and line point getters read the
+   overlay first. An override write is checked against the renderer,
+   material and set the overlay shows and lands after the renderer write
+   before it, so a renderer added in the same dispatch takes overrides,
+   starting with none.
 3. Runtime meshes go through `RuntimeMeshRegistry` and `MeshData::generate_normals`
    without touching `AssetServer`: in-range triangles, finite components, and
    each optional channel (normals, UVs, colors, tangents) one value per

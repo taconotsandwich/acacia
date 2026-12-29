@@ -1,4 +1,5 @@
 use acacia_app::RenderLayerMask;
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{World, WorldTransform2D};
 use acacia_render::camera::AcaciaRenderer2DId;
@@ -59,7 +60,9 @@ fn render_camera(entity: Entity, camera: Camera2D) -> RenderCamera2D {
 
 fn output(world: &mut World, camera: &RenderCamera2D, is_main: bool, first: bool) -> RenderOutputDescriptor {
     acacia_zone::engine::prepare_zones(world);
-    let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
+    let target =
+        acacia_render::render_texture_asset::resolve_camera_target(world, camera.camera.target_texture()).handle_bits();
+    let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0), target).0;
     camera2d_render_output(world, camera, is_main, first, view)
 }
 
@@ -111,7 +114,7 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     authored.renderer = AcaciaRenderer2DId(renderer);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
-    let view = sprite_view_data(&job, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0)).0;
+    let view = sprite_view_data(&job, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0), None).0;
     acacia_zone::engine::prepare_zones(&mut world);
     let expected_query = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::engine::query_zones_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),
@@ -301,7 +304,7 @@ fn a_3d_view_draws_its_world_sprites_when_the_exclusive_camera2d_cannot_render()
 fn a_camera2d_with_a_target_texture_renders_into_it() {
     let mut world = world();
     let authored = Camera2D {
-        target_texture: 7,
+        target_texture: texture_ref_from_parts(TextureRefParts::Render(7)),
         ..camera(0, CameraClearMode::SolidColor)
     };
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
@@ -310,6 +313,42 @@ fn a_camera2d_with_a_target_texture_renders_into_it() {
 
     assert_eq!(output.target_texture(), Some(7));
     assert_eq!(output.view().map(|view| view.target_texture), Some(Some(7)));
+}
+
+#[test]
+fn camera2d_with_unready_target_is_omitted_from_jobs_and_viewports() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(crate::SpritePlugin);
+    let mut targets = acacia_gpu::RenderTextureRegistry::new();
+    let r32 = targets
+        .create(16, 16, acacia_gpu::TextureFormat::R32Float)
+        .expect("r32f target");
+    app.world.insert_resource(targets);
+
+    let ready = spawn_camera(&mut app.world, Camera2D::default(), Vec2::ZERO);
+    let unloaded = spawn_camera(
+        &mut app.world,
+        Camera2D::default()
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::RenderAsset(AssetId::new())))
+            .unwrap(),
+        Vec2::ZERO,
+    );
+    let r32_cam = spawn_camera(
+        &mut app.world,
+        Camera2D::default()
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(r32.value())))
+            .unwrap(),
+        Vec2::ZERO,
+    );
+
+    let jobs: Vec<Entity> = camera_2d_render_jobs(&app.world).iter().map(|job| job.entity).collect();
+    assert_eq!(jobs, vec![ready]);
+
+    let mut viewports = std::collections::HashMap::new();
+    acacia_render::collect_camera_viewports(&app.world, &mut viewports);
+    assert!(viewports.contains_key(&ready));
+    assert!(!viewports.contains_key(&unloaded));
+    assert!(!viewports.contains_key(&r32_cam));
 }
 
 #[test]
@@ -486,7 +525,7 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     acacia_zone::engine::prepare_zones(&mut world);
-    let view = sprite_view_data(&job, &ScreenSize::new(1366, 768), &PixelsPerUnit(1.0)).0;
+    let view = sprite_view_data(&job, &ScreenSize::new(1366, 768), &PixelsPerUnit(1.0), None).0;
 
     let first_out = camera2d_render_output(&world, &job, true, true, view);
     assert_eq!(first_out.render_extent(), Some((320, 180)));

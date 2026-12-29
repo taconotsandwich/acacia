@@ -168,10 +168,11 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
     let entity = world.spawn();
     world.add_component(
         entity,
-        Camera2D {
-            target_texture: target.value(),
-            ..Camera2D::default()
-        },
+        Camera2D::default()
+            .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                acacia_core::engine::TextureRefParts::Render(target.value()),
+            ))
+            .unwrap(),
     );
     world.add_component(
         entity,

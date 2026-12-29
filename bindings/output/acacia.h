@@ -2492,7 +2492,7 @@ struct acacia_camera3_d {
     float shutter_time;
     float iso;
     int32_t priority;
-    uint64_t target_texture;
+    acacia_texture_ref target_texture;
     acacia_entity zone_anchor;
     uint32_t culling_mask;
     uint32_t lens_blade_count;
@@ -2845,7 +2845,7 @@ struct acacia_camera2_d {
     float viewport_y;
     float viewport_width;
     float viewport_height;
-    uint64_t target_texture;
+    acacia_texture_ref target_texture;
     acacia_entity zone_anchor;
     uint32_t culling_mask;
     uint32_t zone_layers;

@@ -70,7 +70,7 @@ pub fn main_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransform
     let mut selector = MainCameraSelector3D { selected: None };
     world.query_each::<(Entity, &Camera3D, &WorldTransform3D), Active, ()>(|(entity, camera, transform)| {
         if ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-            && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
+            && acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready()
         {
             selector.consider(entity, camera, *transform);
         }
@@ -103,10 +103,13 @@ pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfo
             let view = world.get_resource::<CurrentRenderView>()?;
             let current = current?;
             let expected = face.camera.projection_matrix() * face.camera.view_matrix(&face.transform);
+            let face_target =
+                acacia_render::render_texture_asset::resolve_camera_target(world, face.camera.target_texture())
+                    .handle_bits();
             return (current.kind == Some(acacia_render::CameraSourceKind::Camera3D)
                 && current.entity == Some(face.entity)
                 && view.entity == Some(face.entity)
-                && current.target_texture == Some(face.camera.target_texture)
+                && current.target_texture == face_target
                 && view.target_texture == current.target_texture
                 && view.unjittered_view_projection == expected)
                 .then(|| (face.entity, face.camera.clone(), face.transform));
@@ -126,13 +129,13 @@ pub fn render_camera_3d(world: &World) -> Option<(Entity, Camera3D, WorldTransfo
     let current = world
         .get_resource::<CurrentRenderCamera>()
         .and_then(|current| current.entity)
-        .filter(|&entity| {
-            ExclusiveCamera3D::admits(exclusive.as_ref(), entity)
-                && acacia_render::render_texture_asset::render_texture_ready::<Camera3D>(world, entity)
-        })
+        .filter(|&entity| ExclusiveCamera3D::admits(exclusive.as_ref(), entity))
         .and_then(|entity| {
             let row = world.query_one::<(&Camera3D, &WorldTransform3D), Active, ()>(entity)?;
             let (camera, transform) = row.get();
+            if !acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready() {
+                return None;
+            }
             Some((entity, camera.clone(), *transform))
         });
     current.or_else(|| main_camera_3d(world))

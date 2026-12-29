@@ -6,14 +6,18 @@ use std::collections::HashMap;
 
 use acacia_core::{AssetId, FilterMode, Rect, TextureColorSpace, TextureWrapMode};
 #[cfg(feature = "render")]
-use acacia_core::{ClockId, Color, Entity};
+use acacia_core::{ClockId, Color, Entity, TextureRef};
 #[cfg(feature = "render")]
 use acacia_gpu::GpuTextureId;
 #[cfg(feature = "render")]
 use acacia_image::Texture;
 use acacia_loader::Handle;
 #[cfg(feature = "render")]
+use acacia_render::TargetTextureError;
+#[cfg(feature = "render")]
 use acacia_render::camera::AcaciaRenderer2DId;
+#[cfg(feature = "render")]
+use acacia_render::render_texture_asset::check_camera_target_texture;
 use glam::{Vec2, Vec4};
 
 #[cfg(feature = "render")]
@@ -245,6 +249,8 @@ pub enum Camera2DWriteError {
     InvalidUpscaleFilter,
     #[error("Camera2D smooth_camera must be 0 or 1")]
     InvalidSmoothCamera,
+    #[error("{0}")]
+    InvalidTargetTexture(#[from] TargetTextureError),
 }
 
 /// Validated [`Camera2D`] snapshot ready to apply.
@@ -266,7 +272,7 @@ pub fn check_camera_2d(
     zoom: f32,
     background_color: [f32; 4],
     viewport: [f32; 4],
-    target_texture: u64,
+    target_texture: TextureRef,
     zone_anchor: Option<Entity>,
     culling_mask: u32,
     zone_layers: u32,
@@ -328,6 +334,7 @@ pub fn check_camera_2d(
         1 => true,
         _ => return Err(Camera2DWriteError::InvalidSmoothCamera),
     };
+    let target_texture = check_camera_target_texture(target_texture)?;
     Ok(ValidatedCamera2D(Camera2D {
         zoom,
         background_color,

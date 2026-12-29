@@ -48,7 +48,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Key types
 
-- `Camera3D`: projection, viewport, target, priority, lens (FOV, clip
+- `Camera3D`: projection, viewport, `TextureRef` target, priority, lens (FOV, clip
   planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
 - `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset
   or runtime), LODs on `MeshFilter`; material, sort, shadows, GI;

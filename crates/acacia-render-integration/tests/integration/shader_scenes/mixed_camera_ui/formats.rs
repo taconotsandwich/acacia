@@ -37,7 +37,10 @@ fn ui_draws_into_a_camera2ds_texture_of_another_format_than_the_window() {
             camera2d,
             Camera2D::default()
                 .with_priority(1)
-                .with_target_texture(target.value())
+                .with_target_texture(acacia_core::engine::texture_ref_from_parts(
+                    acacia_core::engine::TextureRefParts::Render(target.value()),
+                ))
+                .unwrap()
                 .with_clear_mode(CameraClearMode::SolidColor)
                 .with_background_color(TEAL),
         );
