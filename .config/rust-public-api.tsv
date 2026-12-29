@@ -7113,7 +7113,6 @@ acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	pass		s
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	resource		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::SameSourceAndDestination	target		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::UnsupportedOperation	reason		script
-acacia-render2d	Acacia.Engine	const		FLAG_VISIBLE	mods=render2d,renderer	script
 acacia-render2d	Acacia.Engine	data_enum	PivotMode			script
 acacia-render2d	Acacia.Engine	enum	ParallaxLayerError			script
 acacia-render2d	Acacia.Engine	enum	PixelFramingMode			script
