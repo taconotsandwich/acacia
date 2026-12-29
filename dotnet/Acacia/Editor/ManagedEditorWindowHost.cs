@@ -50,6 +50,16 @@ internal sealed partial class ManagedEditorWindowHost
                 ),
             };
         }
+        catch (EditorBridgeUnavailableException ex)
+        {
+            response = EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
+            return true;
+        }
+        catch (EditorHostException ex)
+        {
+            response = EditorHostResponse.Failure(ex.Kind, ex.Message);
+            return true;
+        }
         catch (ArgumentException ex)
         {
             response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
@@ -407,7 +417,12 @@ internal sealed partial class ManagedEditorWindowHost
                     EditorReports.Error("Acacia editor window cleanup failed: " + cleanup);
                 }
             }
-            throw new InvalidOperationException($"Editor window '{id}' failed to open: {error.Message}", error);
+            var message = $"Editor window '{id}' failed to open: {error.Message}";
+            if (error is EditorHostException hostError)
+                throw new EditorHostException(hostError.Kind, message, hostError);
+            if (error is EditorBridgeUnavailableException)
+                throw new EditorBridgeUnavailableException(message);
+            throw new InvalidOperationException(message, error);
         }
     }
 
@@ -536,6 +551,20 @@ internal sealed partial class ManagedEditorWindowHost
         try
         {
             value = registration.Factory();
+        }
+        catch (EditorHostException error)
+        {
+            throw new EditorHostException(
+                error.Kind,
+                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}",
+                error
+            );
+        }
+        catch (EditorBridgeUnavailableException error)
+        {
+            throw new EditorBridgeUnavailableException(
+                $"Editor window factory for '{registration.Descriptor.Id}' failed: {error.Message}"
+            );
         }
         catch (Exception error)
         {

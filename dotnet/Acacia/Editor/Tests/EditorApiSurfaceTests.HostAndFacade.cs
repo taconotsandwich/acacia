@@ -2,6 +2,7 @@ using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using Acacia.Editor.Assets;
+using Acacia.Editor.Authoring;
 using Acacia.Editor.Build;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Reflection;
@@ -46,6 +47,105 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Equal(2, created);
         }
         Assert.Empty(transport.RequestJsons);
+    }
+
+    [Fact]
+    public void ManagedCommand_PreservesHostErrorKindFromNestedHostCall()
+    {
+        var transport = new RecordingTransport { ResponseJson = StateFailureJson() };
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorCommands.Register(
+                new CommandDescriptor("tests.state-command", "State Command", "Tests", ""),
+                commandContext =>
+                {
+                    _ = EditorApplication.Session;
+                }
+            );
+            var error = Assert.Throws<EditorHostException>(() => EditorCommands.Execute("tests.state-command"));
+            Assert.Equal(EditorHostErrorKind.State, error.Kind);
+            Assert.Contains("busy", error.Message);
+        }
+    }
+
+    [Fact]
+    public void ManagedWindow_PreservesHostErrorKindFromNestedHostCall()
+    {
+        var transport = new RecordingTransport { ResponseJson = StateFailureJson() };
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.state-window", "State Window", "Tests", DockArea.Right),
+                () => new StateFailingWindow()
+            );
+            var enableError = Assert.Throws<EditorHostException>(() => EditorWindows.Open<StateFailingWindow>());
+            Assert.Equal(EditorHostErrorKind.State, enableError.Kind);
+            Assert.Contains("busy", enableError.Message);
+
+            EditorWindowRegistry.Register(
+                new EditorWindowDescriptor("tests.state-factory", "State Factory", "Tests", DockArea.Right),
+                () =>
+                {
+                    _ = EditorApplication.Session;
+                    return new FactoryFailingWindow();
+                }
+            );
+            var factoryError = Assert.Throws<EditorHostException>(() => EditorWindows.Open<FactoryFailingWindow>());
+            Assert.Equal(EditorHostErrorKind.State, factoryError.Kind);
+            Assert.Contains("busy", factoryError.Message);
+        }
+    }
+
+    [Fact]
+    public void ManagedAssetAction_PreservesHostErrorKindFromNestedHostCall()
+    {
+        var transport = new RecordingTransport { ResponseJson = StateFailureJson() };
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            AssetActionRegistry.Register(
+                new AssetActionDescriptor("tests.state-action", "Tests/State", "State", [".txt"], "document", 0),
+                actionContext =>
+                {
+                    _ = EditorApplication.Session;
+                }
+            );
+            var context = new AssetActionContext(
+                "tests.state-action",
+                AssetId.New(),
+                "assets/notes.txt",
+                new Dictionary<string, string>()
+            );
+            var error = Assert.Throws<EditorHostException>(() => AssetActionRegistry.Execute(context));
+            Assert.Equal(EditorHostErrorKind.State, error.Kind);
+            Assert.Contains("busy", error.Message);
+        }
+    }
+
+    [Fact]
+    public void NativeEditorHost_PreservesHostErrorKindThrownByTransport()
+    {
+        var transport = new ThrowingTransport(new EditorHostException(EditorHostErrorKind.State, "transport state"));
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            var error = Assert.Throws<EditorHostException>(() => EditorApplication.Session);
+            Assert.Equal(EditorHostErrorKind.State, error.Kind);
+            Assert.Equal("transport state", error.Message);
+        }
+    }
+
+    private static string StateFailureJson() =>
+        """{"value":null,"error":{"kind":"State","message":"editor is busy"},"message":"","refreshHints":[]}""";
+
+    private sealed class StateFailingWindow : EditorWindow
+    {
+        public override void OnEnable() => _ = EditorApplication.Session;
+    }
+
+    private sealed class FactoryFailingWindow : EditorWindow { }
+
+    private sealed class ThrowingTransport(Exception exception) : IEditorHostTransport
+    {
+        public string Dispatch(string requestJson) => throw exception;
     }
 
     [Fact]

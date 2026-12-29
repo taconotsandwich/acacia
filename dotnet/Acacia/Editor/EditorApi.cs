@@ -27,6 +27,36 @@ internal static class EditorApi
         Bridge.Invoke(api, ToArgumentDictionary(arguments));
 
     /// <summary>
+    /// Invokes a host route behind a runtime type adapter, translating host argument and
+    /// validation failures to <see cref="ArgumentException"/> for runtime callers.
+    /// </summary>
+    internal static T InvokeRuntimeAdapter<T>(string api, params EditorApiArgument[] arguments)
+    {
+        try
+        {
+            return Invoke<T>(api, arguments);
+        }
+        catch (EditorHostException ex)
+            when (ex.Kind is EditorHostErrorKind.InvalidArguments or EditorHostErrorKind.Validation)
+        {
+            throw new ArgumentException(ex.Message, ex);
+        }
+    }
+
+    internal static void InvokeRuntimeAdapter(string api, params EditorApiArgument[] arguments)
+    {
+        try
+        {
+            Invoke(api, arguments);
+        }
+        catch (EditorHostException ex)
+            when (ex.Kind is EditorHostErrorKind.InvalidArguments or EditorHostErrorKind.Validation)
+        {
+            throw new ArgumentException(ex.Message, ex);
+        }
+    }
+
+    /// <summary>
     /// Throws <see cref="EditorBridgeUnavailableException"/> when no bridge is installed, for
     /// a facade member that does work of its own before its first <c>Invoke</c>.
     /// </summary>

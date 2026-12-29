@@ -97,6 +97,16 @@ internal sealed partial class ManagedEditorDeclarationHost
                 _ => null,
             } ?? EditorHostResponse.Success();
         }
+        catch (EditorBridgeUnavailableException ex)
+        {
+            response = EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
+            return true;
+        }
+        catch (EditorHostException ex)
+        {
+            response = EditorHostResponse.Failure(ex.Kind, ex.Message);
+            return true;
+        }
         catch (ArgumentException ex)
         {
             response = EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
@@ -554,10 +564,20 @@ internal sealed partial class ManagedEditorDeclarationHost
         {
             action(value);
         }
+        catch (EditorHostException ex)
+        {
+            EditorReports.Error($"Acacia editor {label} failed: {ex}");
+            throw new EditorHostException(ex.Kind, $"{label} failed: {ex.Message}", ex);
+        }
+        catch (EditorBridgeUnavailableException ex)
+        {
+            EditorReports.Error($"Acacia editor {label} failed: {ex}");
+            throw new EditorBridgeUnavailableException($"{label} failed: {ex.Message}");
+        }
         catch (Exception ex)
         {
             EditorReports.Error($"Acacia editor {label} failed: {ex}");
-            throw new InvalidOperationException($"{label} failed: {ex.Message}");
+            throw new InvalidOperationException($"{label} failed: {ex.Message}", ex);
         }
     }
 

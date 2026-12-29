@@ -82,6 +82,14 @@ internal sealed class NativeEditorHost : IEditorHost
         {
             requestJson = NativeEditorHostWire.SerializeRequest(request, _entities);
         }
+        catch (EditorBridgeUnavailableException ex)
+        {
+            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
+        }
+        catch (EditorHostException ex)
+        {
+            return EditorHostResponse.Failure(ex.Kind, ex.Message);
+        }
         catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or NotSupportedException)
         {
             return EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
@@ -91,6 +99,14 @@ internal sealed class NativeEditorHost : IEditorHost
         try
         {
             responseJson = _transport.Dispatch(requestJson);
+        }
+        catch (EditorBridgeUnavailableException ex)
+        {
+            return EditorHostResponse.Failure(EditorHostErrorKind.MissingRoute, ex.Message);
+        }
+        catch (EditorHostException ex)
+        {
+            return EditorHostResponse.Failure(ex.Kind, ex.Message);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ExternalException)
         {
