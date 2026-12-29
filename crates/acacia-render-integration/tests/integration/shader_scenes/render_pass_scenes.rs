@@ -4,13 +4,14 @@
 use std::collections::BTreeMap;
 
 use acacia_app::{App, FrameExecution};
-use acacia_ecs::{ChangeReader, Entity};
+use acacia_ecs::{Active, ChangeReader, Entity};
 use acacia_gpu::{GpuDevice, TextureStore};
 use acacia_light3d::ShadowState;
 use acacia_line::LineGpuResources;
 use acacia_material::DiffusionProfileTable;
 use acacia_material::light_buffer::LightBuffer3D;
 use acacia_render::{FrameTarget, GpuProfiler};
+use acacia_render3d::MaterialOverrides;
 #[cfg(all(
     feature = "acacia-rendering3d",
     any(feature = "acacia-animation3d", feature = "acacia-cloth")
@@ -248,7 +249,7 @@ fn the_transparent_and_billboard_scenes_draw_every_entity_in_the_transparent_pas
 }
 
 #[test]
-fn overridden_objects_bind_a_group_of_their_own_in_the_pass_their_cases_time() {
+fn overridden_objects_share_the_material_group_and_read_their_own_table_entry() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -258,6 +259,9 @@ fn overridden_objects_bind_a_group_of_their_own_in_the_pass_their_cases_time() {
         ("transparent", scenes::billboard_scene(&gpu, 200)),
     ] {
         scenes::overrides::override_base_color(&mut app, 10);
+        let mut objects = Vec::new();
+        app.world
+            .query_each::<(Entity, &MaterialOverrides), Active, ()>(|(object, _)| objects.push(object));
         scenes::start_timing(&mut app, &gpu);
         for _ in 0..FRAMES {
             let passes = frame_passes(&mut app, &gpu);
@@ -276,7 +280,16 @@ fn overridden_objects_bind_a_group_of_their_own_in_the_pass_their_cases_time() {
                 .collect();
             assert_eq!(groups.len(), 200, "{pass}: every object is in view");
             let distinct: std::collections::HashSet<_> = groups.into_iter().map(Option::unwrap).collect();
-            assert_eq!(distinct.len(), 21, "{pass}: 20 objects and the shared material");
+            assert_eq!(distinct.len(), 1, "{pass}: every object binds the shared material");
+            let table = app.world.resource::<acacia_render3d::InstanceTable>();
+            let own: Vec<u32> = objects
+                .iter()
+                .map(|&object| table.override_slot_of(object))
+                .filter(|&slot| slot != 0)
+                .collect();
+            assert_eq!(own.len(), 20, "{pass}: one object in ten has values of its own");
+            let entries: std::collections::HashSet<_> = own.into_iter().collect();
+            assert_eq!(entries.len(), 20, "{pass}: no two objects share a table entry");
         }
     }
 }
