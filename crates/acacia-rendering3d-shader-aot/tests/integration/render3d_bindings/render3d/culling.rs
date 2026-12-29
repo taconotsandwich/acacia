@@ -142,6 +142,7 @@ pub fn culled_instances_draw_through_the_compact_group(mut fixture: Fixture) {
                 let draw = res
                     .gpu
                     .create_bind_group(&api::BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("culled_draw_group"),
                         layout: &pipeline.gpu_driven_instance_bgl,
                         entries: &[

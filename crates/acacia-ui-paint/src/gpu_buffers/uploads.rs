@@ -52,6 +52,7 @@ impl UIGpuBuffers {
             return None;
         }
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("ui_composite_bg"),
             layout: &pipeline_res.composite_bg_layout,
             entries: &[

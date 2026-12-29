@@ -267,6 +267,7 @@ impl SpriteRenderResources {
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.atlas_bg"),
             layout: &self.atlas_bgl,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,
@@ -301,6 +302,7 @@ impl SpriteRenderResources {
         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("acacia.render2d.normal_bg"),
             layout: &self.normal_bgl,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,

@@ -627,6 +627,7 @@ fn dispatch_executes_compute_pipeline_with_dynamic_offset() {
 
     let bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("test_compact_bg"),
             layout: &bgl,
             entries: &[

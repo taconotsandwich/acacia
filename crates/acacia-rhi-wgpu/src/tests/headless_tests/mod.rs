@@ -8,12 +8,12 @@ use std::{
 
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, ArtifactFormatId, BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor,
-    BindGroupLayoutEntry, BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor,
-    BufferReadback, BufferUsages, CommandPacket, ComputeCommand, ComputePassPacket, ComputePipelineDescriptor,
-    DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures, GraphicsLimitRequirements, GraphicsLimits,
-    GraphicsRequirements, MemoryIntent, ObjectHandle, OpenedDevice, OrderedSubmission, RhiBackendFactory, RhiDevice,
-    ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage, ShaderStages,
-    TransferCommand, TransferPacket,
+    BindGroupLayoutEntry, BindGroupLifetime, BindingResource, BindingType, BufferBinding, BufferBindingType,
+    BufferDescriptor, BufferReadback, BufferUsages, CommandPacket, ComputeCommand, ComputePassPacket,
+    ComputePipelineDescriptor, DeviceClass, DeviceDescriptor, FrameOperation, GraphicsFeatures,
+    GraphicsLimitRequirements, GraphicsLimits, GraphicsRequirements, MemoryIntent, ObjectHandle, OpenedDevice,
+    OrderedSubmission, RhiBackendFactory, RhiDevice, ShaderAbiCore, ShaderAbiEntry, ShaderArtifact, ShaderDescriptor,
+    ShaderEntryPointId, ShaderStage, ShaderStages, TransferCommand, TransferPacket,
 };
 
 use crate::{WgpuBackendAbi, WgpuBackendFactory, encode_wgpu_backend_abi, graphics_api};
@@ -359,6 +359,7 @@ fn execute_data_path(device: &Arc<dyn RhiDevice>, workgroups: u32) -> Vec<u32> {
                     size: Some(bytes_len(&COMPUTE_WORDS)),
                 }),
             }],
+            lifetime: BindGroupLifetime::Transient,
         })
         .expect("create compute bind group");
     let shader = device

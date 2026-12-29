@@ -338,6 +338,7 @@ fn create_default_normal_resources(
     let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
         label: Some("acacia.tilemap.default_normal_bg"),
         layout: normal_bgl,
+        lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         entries: &[
             acacia_gpu::api::BindGroupEntry {
                 binding: 0,

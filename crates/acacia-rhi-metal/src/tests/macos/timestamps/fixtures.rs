@@ -193,6 +193,7 @@ pub(super) fn pipelines(
                     size: Some(4),
                 }),
             }],
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
         })
         .unwrap();
     (render, compute, group)

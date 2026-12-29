@@ -215,6 +215,7 @@ fn nv12_bind_groups(
         gpu.create_bind_group(&api::BindGroupDescriptor {
             label: Some("ui_nv12_image"),
             layout: &pipeline.nv12.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 api::BindGroupEntry {
                     binding: 0,
@@ -257,6 +258,7 @@ fn create_entry(
         gpu.create_bind_group(&api::BindGroupDescriptor {
             label: Some("ui_planar_image"),
             layout: &pipeline.planar.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 api::BindGroupEntry {
                     binding: 0,

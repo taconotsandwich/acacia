@@ -122,6 +122,7 @@ impl LightBuffer2D {
                 let bind_group = gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("light2d_buffer"),
                     layout: &self.layout,
+                    lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                     entries: &[BindGroupEntry {
                         binding: 0,
                         resource: buffer.as_entire_binding(),

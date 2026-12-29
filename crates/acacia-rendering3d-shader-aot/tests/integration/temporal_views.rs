@@ -204,6 +204,7 @@ fn texture_bind_group(
     texture: acacia_gpu::GpuTextureId,
 ) -> acacia_gpu::api::BindGroup {
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("temporal_views"),
         layout,
         entries: &[BindGroupEntry {

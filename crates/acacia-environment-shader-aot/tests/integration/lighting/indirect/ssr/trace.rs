@@ -147,6 +147,7 @@ impl Kernel {
         let output_view = output.create_view(&TextureViewDescriptor::default());
         let group = gpu
             .create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("ssr_kernel_geometry"),
                 layout: &self.layout,
                 entries: &[

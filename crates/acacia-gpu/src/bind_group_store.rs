@@ -1,5 +1,5 @@
 use acacia_ecs::Resource;
-use acacia_rhi::BindGroupLayoutDescriptor;
+use acacia_rhi::{BindGroupLayoutDescriptor, BindGroupLifetime};
 
 use crate::api::{
     BindGroup, BindGroupDescriptor, BindGroupEntry as DeviceBindGroupEntry, BindGroupLayout, BindingResource,
@@ -109,6 +109,7 @@ impl BindGroupStore {
             label: None,
             layout,
             entries: &resolved,
+            lifetime: BindGroupLifetime::Persistent,
         })
     }
 

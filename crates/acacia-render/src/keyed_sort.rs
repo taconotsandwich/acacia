@@ -174,10 +174,17 @@ impl KeyedSort {
 
     /// A bind group sorting `entries` with the passes `passes` holds, read
     /// at the dynamic offsets [`encode`](Self::encode) is given.
-    pub fn bind_group(&self, gpu: &GpuDevice, passes: &Buffer, entries: &Buffer) -> Result<BindGroup, GpuError> {
+    pub fn bind_group(
+        &self,
+        gpu: &GpuDevice,
+        passes: &Buffer,
+        entries: &Buffer,
+        lifetime: acacia_rhi::BindGroupLifetime,
+    ) -> Result<BindGroup, GpuError> {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("acacia.keyed_sort.bind_group"),
             layout: &self.layout,
+            lifetime,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

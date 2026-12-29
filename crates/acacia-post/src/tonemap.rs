@@ -159,6 +159,7 @@ impl AcaciaRenderFeature for AcaciaTonemapFeature {
                     };
 
                     let Ok(bind_group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("tonemap_bg"),
                         layout: &fs_res.tonemap_bg_layout,
                         entries: &[

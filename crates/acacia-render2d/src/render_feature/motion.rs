@@ -616,6 +616,7 @@ impl MotionGpu {
                 gpu.create_bind_group(&BindGroupDescriptor {
                     label: Some("world sprite motion view"),
                     layout: &self.motion_layout,
+                    lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                     entries: &[BindGroupEntry {
                         binding: 0,
                         resource: buffer.as_entire_binding(),

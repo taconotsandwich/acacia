@@ -119,6 +119,7 @@ fn gbuffer_group_model(
     fixture
         .gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("deferred_fixture_gbuffer"),
             layout: &fixture.init.deferred_lighting_pipeline.gbuffer_bg_layout,
             entries: &entries,

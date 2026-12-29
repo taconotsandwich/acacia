@@ -183,6 +183,7 @@ pub(super) fn add_vfx_output_depth(
                         return;
                     };
                     let Ok(group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("acacia.particles.output_depth"),
                         layout: &gpu_resources.bind_group_layout,
                         entries: &[

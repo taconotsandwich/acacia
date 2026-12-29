@@ -72,6 +72,7 @@ pub(super) fn packed_inputs(fixture: &Fixture, colors: [[u8; 4]; 4]) -> [api::Te
         .unwrap();
     let group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("deferred_fixture_inputs"),
             layout: &layout,
             entries: &[api::BindGroupEntry {

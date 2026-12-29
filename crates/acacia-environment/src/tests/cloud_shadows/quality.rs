@@ -116,6 +116,7 @@ pub(super) fn direct(gpu: &GpuDevice, field: &CloudField, direction: Vec3, point
         .unwrap();
     let group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("canonical cloud direct points"),
             layout: &layout,
             entries: &[

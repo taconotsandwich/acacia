@@ -327,6 +327,7 @@ impl AcaciaRenderFeature for AcaciaExposureMeterFeature {
                         return;
                     };
                     let Ok(bind_group) = resources.gpu.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("exposure_histogram"),
                         layout: &pipeline.0.layout,
                         entries: &[

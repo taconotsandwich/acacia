@@ -98,6 +98,7 @@ impl AcaciaRenderFeature for NativeFeature {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("output_sizing_native"),
                             layout: &pipeline.layout,
                             entries: &[BindGroupEntry {

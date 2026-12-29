@@ -539,6 +539,7 @@ fn nv12_exchange_creates_per_plane_views_and_refuses_whole_view() {
                     resource: crate::api::BindingResource::TextureView(chroma),
                 },
             ],
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
         })
         .expect("Nv12 per-plane views bind as sampled textures");
 

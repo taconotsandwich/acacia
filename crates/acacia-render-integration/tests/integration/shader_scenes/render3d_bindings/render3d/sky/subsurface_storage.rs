@@ -73,6 +73,7 @@ pub fn qualify(gpu: &GpuDevice) {
         .unwrap();
     let group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("subsurface_payload_decode"),
             layout: &layout,
             entries: &[BindGroupEntry {

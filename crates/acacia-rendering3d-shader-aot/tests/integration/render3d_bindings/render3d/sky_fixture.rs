@@ -278,6 +278,7 @@ pub(super) fn camera_group(
     let group = fixture
         .gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             label: Some("sky_rotation_camera"),
             layout,
             entries: &[api::BindGroupEntry {

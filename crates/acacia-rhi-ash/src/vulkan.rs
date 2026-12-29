@@ -3,6 +3,7 @@ mod allocation;
 mod barriers;
 mod bindings;
 mod compute;
+mod descriptor_pools;
 mod device;
 mod device_rhi;
 mod device_setup;

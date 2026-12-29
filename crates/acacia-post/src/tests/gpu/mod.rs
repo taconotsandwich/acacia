@@ -241,6 +241,7 @@ pub(super) fn add_f32_buffer_readback_pass(graph: &mut RhiRenderGraph, src_name:
             let bg = res
                 .gpu
                 .create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("test_copy_f32_bg"),
                     layout: &bgl,
                     entries: &[
@@ -337,6 +338,7 @@ pub(super) fn add_texture_readback_pass(
             let bg = res
                 .gpu
                 .create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("test_copy_tex_bg"),
                     layout: &bgl,
                     entries: &[

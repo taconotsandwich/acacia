@@ -138,6 +138,7 @@ impl ScenePipelines {
         let color_copy = texture(resources, ids.color_copy, SCENE_COLOR)?;
         let size = resources.textures.size(color_copy)?;
         let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("water scene copy"),
             layout: &self.copy_layout,
             entries: &[
@@ -156,6 +157,7 @@ impl ScenePipelines {
     /// The copies bound for the water shader.
     pub(crate) fn bind(&self, resources: &RenderResources<'_>, ids: SceneIds) -> Result<BindGroup, GpuError> {
         resources.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("water scene"),
             layout: &self.layout,
             entries: &[

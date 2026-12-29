@@ -217,6 +217,7 @@ impl AcaciaRenderFeature for AcaciaHiZBuildFeature {
                             return;
                         };
                         let Ok(bind_group) = device.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("hiz_build_bg"),
                             layout: &layout,
                             entries: &[

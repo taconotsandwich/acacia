@@ -119,6 +119,7 @@ impl AcaciaSsrFeature {
                         return;
                     };
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("ssr_hiz_bg"),
                         layout: &layout,
                         entries: &[
@@ -278,6 +279,7 @@ impl AcaciaSsrFeature {
                     return;
                 };
                 let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("ssr_bg"),
                     layout: &pipelines.ssr_layout,
                     entries: &[
@@ -447,6 +449,7 @@ impl AcaciaSsrFeature {
                         return;
                     };
                     let Ok(bind_group) = device.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("ssr_temporal_bg"),
                         layout: &bind_group_layout,
                         entries: &[

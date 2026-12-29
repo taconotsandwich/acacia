@@ -547,6 +547,7 @@ impl LightingGroup {
         }
 
         gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("lighting"),
             layout,
             entries: &entries,

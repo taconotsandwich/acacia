@@ -312,6 +312,7 @@ impl AcaciaRenderFeature for Diagnostic {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("subsurface_physical_probe"),
                             layout: &probe.layout,
                             entries: &entries,
@@ -395,6 +396,7 @@ pub(crate) fn read_normals(gpu: &GpuDevice, normal: &Texture, width: u32, height
     let source = normal.create_view(&TextureViewDescriptor::default());
     let group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("subsurface_normal_readback"),
             layout: &layout,
             entries: &[BindGroupEntry {

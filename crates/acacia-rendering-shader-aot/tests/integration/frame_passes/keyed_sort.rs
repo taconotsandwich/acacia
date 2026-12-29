@@ -52,7 +52,9 @@ fn sort_on_device(gpu: &GpuDevice, sort: &KeyedSort, layout: KeyedSortLayout, en
             usage: BufferUsages::STORAGE | BufferUsages::COPY_SRC,
         })
         .unwrap();
-    let group = sort.bind_group(gpu, &uniforms, &buffer).unwrap();
+    let group = sort
+        .bind_group(gpu, &uniforms, &buffer, acacia_rhi::BindGroupLifetime::Transient)
+        .unwrap();
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("keyed_sort"),
     });

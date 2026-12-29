@@ -184,6 +184,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let stride = shadow_pipeline.point_cube_vp_stride;
                 let vp_bytes = (POINT_SHADOW_FACE_COUNT as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
                 let Ok(cube_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("shadow_point_cube_vp"),
                     layout: &shadow_pipeline.point_cube_vp_bg_layout,
                     entries: &[acacia_gpu::api::BindGroupEntry {
@@ -280,6 +281,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let stride = shadow_pipeline.spot_vp_stride;
                 let vp_bytes = (SPOT_MULTIVIEW_VIEWS as u64) * std::mem::size_of::<[[f32; 4]; 4]>() as u64;
                 let Ok(spot_vp_bg) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("shadow_spot_vp"),
                     layout: &shadow_pipeline.spot_vp_bg_layout,
                     entries: &[acacia_gpu::api::BindGroupEntry {
@@ -360,6 +362,7 @@ fn build_layer(
                 return;
             };
             let Ok(group) = res.gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("local_shadow_layer_vp"),
                 layout: &pipeline.light_vp_bg_layout,
                 entries: &[acacia_gpu::api::BindGroupEntry {

@@ -79,6 +79,7 @@ pub(super) fn draw_transparent_plan(
         .and_then(|pipeline| lighting.bind(world, res, pipeline.forward_lighting));
 
     let whole_model_bg = match res.gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("transparent.compacted_instances.whole"),
         layout: model_layout,
         entries: &[BindGroupEntry {
@@ -110,6 +111,7 @@ pub(super) fn draw_transparent_plan(
     let slice_bind_group = |slot_offset: u32, max_slots: u32| -> Result<BindGroup, GpuError> {
         let (byte_offset, byte_size) = slice_byte_range(slot_offset, max_slots);
         res.gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("transparent.compacted_instances.slice"),
             layout: model_layout,
             entries: &[BindGroupEntry {

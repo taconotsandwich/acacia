@@ -88,6 +88,7 @@ impl ReflectionAtlas {
         gpu: &GpuDevice,
         sky: Option<&api::Texture>,
         layer: u32,
+        lifetime: acacia_rhi::BindGroupLifetime,
     ) -> Result<Vec<api::BindGroup>, acacia_gpu::GpuError> {
         (0..PREFILTER_MIP_COUNT)
             .map(|mip| {
@@ -108,7 +109,7 @@ impl ReflectionAtlas {
                     array_layer_count: Some(6),
                     ..Default::default()
                 });
-                self.copy.group(gpu, &source, &destination, false)
+                self.copy.group(gpu, &source, &destination, false, lifetime)
             })
             .collect()
     }

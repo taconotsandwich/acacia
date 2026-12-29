@@ -125,6 +125,7 @@ impl AcaciaRenderFeature for MotionProbeFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("motion_vectors_probe"),
                             layout: &probe.layout,
                             entries: &[BindGroupEntry {

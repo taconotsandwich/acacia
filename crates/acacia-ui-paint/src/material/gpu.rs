@@ -243,6 +243,7 @@ pub fn draw_ui_material_pass(
         .create_bind_group(&BindGroupDescriptor {
             label: Some("ui_material_group0_bg"),
             layout: &group0_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -453,6 +454,7 @@ impl UIMaterialGpuState {
                 label: Some("ui_material_group1_bg"),
                 layout: &group1_layout,
                 entries: &entries,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             })
             .map_err(|error| format!("create UI material group(1) bind group: {error}"))?
         };

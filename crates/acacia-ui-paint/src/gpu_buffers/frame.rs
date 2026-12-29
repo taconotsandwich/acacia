@@ -43,6 +43,7 @@ impl StorageInstanceSlot {
         self.bind_group = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some(label),
             layout: view_bg_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 0,
@@ -348,6 +349,7 @@ impl UIFrameBuffers {
         self.gradient_stops_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("ui_gradient_stops_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[acacia_gpu::api::BindGroupEntry {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
@@ -373,6 +375,7 @@ impl UIFrameBuffers {
         self.clip_mask_bg = Some(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
             label: Some("ui_clip_mask_bg"),
             layout: &pipeline_res.clip_mask_bg_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 acacia_gpu::api::BindGroupEntry {
                     binding: 2,

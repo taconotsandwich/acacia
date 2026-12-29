@@ -151,6 +151,7 @@ fn integrate_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary, view: &TextureView) 
         .create_bind_group(&BindGroupDescriptor {
             label: Some("ibl_brdf_lut_bg"),
             layout: &bind_group_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             entries: &[BindGroupEntry {
                 binding: 0,
                 resource: BindingResource::TextureView(view),

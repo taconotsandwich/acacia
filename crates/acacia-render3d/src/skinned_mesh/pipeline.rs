@@ -97,6 +97,7 @@ impl SkinnedMeshDeformerGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("skinned_mesh_deform"),
             layout: &self.deform_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 buffer_entry(0, buffers.get(bindings.base_vertices)?),
                 buffer_entry(1, buffers.get(bindings.inputs)?),
@@ -117,6 +118,7 @@ impl SkinnedMeshDeformerGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("mesh_surface_frame"),
             layout: &self.surface_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 buffer_entry(0, buffers.get(bindings.topology)?),
                 buffer_entry(1, buffers.get(bindings.output)?),

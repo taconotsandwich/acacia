@@ -100,6 +100,7 @@ impl SkeletonRenderResources2D {
                     resource: acacia_gpu::api::BindingResource::Sampler(self.sampler(filter_mode)),
                 },
             ],
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
         })?;
         cache.insert(key, bg.clone());
         Ok(bg)

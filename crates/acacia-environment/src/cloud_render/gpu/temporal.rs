@@ -149,6 +149,7 @@ impl TemporalGpu {
             label: Some("cloud reconstruction"),
             layout: &self.layout,
             entries: &entries,
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
         })?;
         let fields = [
             resource(resources, ids.fields[0])?,

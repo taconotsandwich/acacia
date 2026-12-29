@@ -354,6 +354,7 @@ impl SpriteMaterialGpuState {
                 label: Some("sprite_material_group2_bg"),
                 layout: &group2_layout,
                 entries: &entries,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             })
             .map_err(|error| format!("create sprite material group(2) bind group: {error}"))?
         };

@@ -170,6 +170,7 @@ impl WorldTextGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("world_text_view_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -216,6 +217,7 @@ impl WorldTextGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("world_text_atlas_bg"),
             layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,

@@ -149,6 +149,7 @@ impl TilemapGpuPreparedFrame {
                 let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                     label: Some("acacia.render2d.atlas_bg"),
                     layout: &resources.atlas_bgl,
+                    lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                     entries: &[
                         acacia_gpu::api::BindGroupEntry {
                             binding: 0,
@@ -175,6 +176,7 @@ impl TilemapGpuPreparedFrame {
                     let bind_group = Arc::new(gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                         label: Some("acacia.tilemap.normal_bg"),
                         layout: &resources.normal_bgl,
+                        lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                         entries: &[
                             acacia_gpu::api::BindGroupEntry {
                                 binding: 0,
@@ -317,6 +319,7 @@ impl TilemapGpuSlot {
                 &acacia_gpu::api::BindGroupDescriptor {
                     label: Some("acacia.render2d.info_tiles_bg"),
                     layout: info_tiles_bgl,
+                    lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                     entries: &[
                         acacia_gpu::api::BindGroupEntry {
                             binding: 0,

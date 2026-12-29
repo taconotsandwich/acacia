@@ -137,6 +137,7 @@ fn bind(gpu: &GpuDevice, layout: &BindGroupLayout, buffers: &[&Buffer]) -> BindG
         })
         .collect();
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some("line ribbon readback"),
         layout,
         entries: &entries,

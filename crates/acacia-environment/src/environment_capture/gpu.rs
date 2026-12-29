@@ -174,6 +174,7 @@ impl CaptureGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment capture atmosphere"),
             layout: &self.atmosphere_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -213,6 +214,7 @@ impl CaptureGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment capture cubemap"),
             layout: &self.cubemap_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -242,6 +244,7 @@ impl CaptureGpu {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("environment capture black"),
             layout: &self.black_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[BindGroupEntry {
                 binding: 3,
                 resource: BindingResource::TextureView(self.target(clouds)),

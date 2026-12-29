@@ -184,6 +184,7 @@ impl AcaciaRenderFeature for Diagnostic {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some(ID),
                             layout: &coverage.layout,
                             entries: &[BindGroupEntry {

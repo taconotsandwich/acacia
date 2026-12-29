@@ -130,6 +130,7 @@ pub(super) fn sample(
         .unwrap();
     let inputs = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("cloud shadow probe points"),
             layout: &inputs,
             entries: &[
@@ -146,6 +147,7 @@ pub(super) fn sample(
         .unwrap();
     let field = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("cloud shadow probe field"),
             layout: &field,
             entries: &[

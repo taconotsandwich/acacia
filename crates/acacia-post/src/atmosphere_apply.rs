@@ -223,6 +223,7 @@ pub fn build_atmosphere_apply(graph: &mut RhiRenderGraph, world: &World) {
                         resource: BindingResource::TextureView(view),
                     }));
                     let group = resources.gpu.create_bind_group(&BindGroupDescriptor {
+                        lifetime: acacia_rhi::BindGroupLifetime::Transient,
                         label: Some("atmosphere apply"),
                         layout: &pipeline.layout,
                         entries: &entries,

@@ -24,7 +24,7 @@ Package: none. Zone: runtime.
 | `backend` | `RhiBackendFactory` (enumerate adapters, open a device), `RhiDevice` (create, destroy, submit, poll, map, surfaces, shared textures and decoder-owned NV12 planes on macOS with the read-only `NV12_PLANE_USAGE` contract), `AdapterRequest`, `SubmissionId`, `PollMode`, `BufferReadback` |
 | `adapter`, `requirements` | `AdapterInfo`, `GraphicsCapabilities`, `GraphicsFeatures`, `GraphicsLimits`, `Fact`, `BackendId`, `AdapterSelection`; `GraphicsRequirements` and its checks in `src/requirements/policy.rs` |
 | `handle`, `table` | `Handle<T>`, its typed aliases and `ObjectHandle`; `Table<T>`, the object storage every backend keeps its native objects in |
-| `resource`, `binding`, `pipeline`, `surface` | Buffer, texture, view, sampler, bind group, pipeline and surface descriptors; `TextureFormat` and its facts in `src/resource/format/facts.rs` |
+| `resource`, `binding`, `pipeline`, `surface` | Buffer, texture, view, sampler, bind group (`BindGroupLifetime`), pipeline and surface descriptors; `TextureFormat` and its facts in `src/resource/format/facts.rs` |
 | `command` | `OrderedSubmission` of `CommandPacket`s, each a list of `FrameOperation`s: render, compute and transfer packets |
 | `validation` | Descriptor and submission validation over a `ValidationResolver`; split by binding, pipeline, render, resource and transfer |
 | `access` | `collect_access_plan` (an `AccessPlan` of buffer and texture uses in command order) and `take_direct_writes` |

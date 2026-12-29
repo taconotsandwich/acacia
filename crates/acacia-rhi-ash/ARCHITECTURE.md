@@ -8,14 +8,12 @@ Package: none. Zone: runtime.
 
 ## Responsibilities
 
-- Implements the `acacia-rhi` contract on Vulkan: adapters, devices,
-  resources, shaders, pipelines, ordered submissions with automatic
-  barriers, readback, timestamps, swapchain presentation, and textures
-  shared with another process (Unix).
-- Owns the Vulkan shader ABI (`AshBackendAbi`): the `ASHA` encoding that
-  `acacia-shader-aot` writes into each SPIR-V artifact and the device
-  checks before it creates a module.
-- Lends its raw handles to Vulkan Video through `VulkanInterop` (`texture_image`,
+- Implements `acacia-rhi` on Vulkan: adapters, devices, resources, shaders,
+  pipelines, ordered submissions with automatic barriers, readback,
+  timestamps, swapchain presentation, and Unix shared textures.
+- Owns `AshBackendAbi`: the `ASHA` encoding `acacia-shader-aot` writes
+  into SPIR-V artifacts and the device checks before module creation.
+- Lends raw handles to Vulkan Video via `VulkanInterop` (`texture_image`,
   `queue_video_frame_sync`) and opens an AV1 decode queue when present.
 - Knows nothing of the engine's frame, render graph or ECS; `acacia-gpu`
   selects it and drives it through the RHI traits only.
@@ -30,7 +28,7 @@ Package: none. Zone: runtime.
 | `vulkan::allocation`, `memory`, `resources`, `image`, `mappings` | `DeviceAllocator` over `gpu-allocator`, allocations placed by `MemoryIntent`, buffers, textures, views and samplers, RHI-to-Vulkan enum mappings |
 | `vulkan::staging`, `direct_writes`, `readback`, `transfer`, `transfer_layout` | The staging pool, host writes applied in place, buffer readback, copy recording and buffer-image layouts |
 | `vulkan::shaders`, `shader_reflection`, `shader_interfaces` | Module creation and the checks before it; the reflection baked into the ABI (`bake_ash_shader_reflection` with `authoring`) |
-| `vulkan::bindings`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Shared per-frame descriptor pools, pipeline layouts, compute and graphics pipelines and reflection validation |
+| `vulkan::bindings`, `descriptor_pools`, `pipelines`, `render_pipelines`, `compute`, `pipeline_validation`, `render_pipeline_validation`, `pipeline_mappings` | Bind groups and shared descriptor pools (transient ring and persistent pools), pipeline layouts, compute and graphics pipelines and reflection validation |
 | `vulkan::pipeline_cache`, `pipeline_feedback` | The on-disk Vulkan pipeline cache; creation-feedback rows for `ACACIA_PIPELINE_PROFILE` |
 | `vulkan::barriers` | Lowers an `AccessPlan` in place with rollback over tracked buffer ranges and image layouts; present and shared ownership |
 | `vulkan::recording`, `render`, `render_attachments`, `pass_state`, `queries`, `resolver` | Records one submission's transfer, compute and dynamic-rendering commands; query pools; the `ValidationResolver` over the device tables |
@@ -41,13 +39,11 @@ Package: none. Zone: runtime.
 
 ## Key types
 
-- `AshBackendFactory`: creates the `VulkanInstance` once, lists adapters
-  and opens a `VulkanDevice` for an `AdapterRequest` after checking its
-  requirements against the adapter's capabilities.
-- `VulkanDevice`: the `RhiDevice`. It keeps one `Table` per object kind,
-  the submission state, the barrier state and the staging pool, and an
-  `Arc<DeviceOwner>` that holds the `ash::Device`, the `DeviceAllocator`,
-  the queue and the pipeline cache.
+- `AshBackendFactory`: creates `VulkanInstance` once, lists adapters and
+  opens `VulkanDevice` after checking `AdapterRequest` capabilities.
+- `VulkanDevice`: the `RhiDevice`; keeps per-kind `Table`s, submission,
+  barrier and staging state, descriptor pools, and `Arc<DeviceOwner>`
+  (`ash::Device`, `DeviceAllocator`, queue, pipeline cache).
 - `AshBackendAbi`: target versions, per-entry bindings and constants, and
   the `VulkanShaderReflection` (payload digest, required features,
   bindings, sampling pairs, interfaces) the device trusts at load.
@@ -69,9 +65,9 @@ then are barrier state and consumed video syncs committed and the
 submission queued. `poll` retires signalled fences in order and
 `PollMode::WaitFor` waits with no lock held, then saves pipeline cache.
 `present_surface_frame` and `discard_surface_frame` submit and retire
-immediately, then wait outside `api_gate` on the presentation two frames
-back; `configure_surface` retires the old swapchain once a later queue
-submission completes instead of idling the device.
+immediately, wait outside `api_gate` on the presentation two frames back,
+and then advance the descriptor pool ring; `configure_surface` retires
+the old swapchain on a later submission instead of idling the device.
 
 ## Invariants and decisions
 
@@ -97,17 +93,21 @@ submission completes instead of idling the device.
    ignored: render and compute pass timestamp writes and occlusion
    queries.
 6. The pipeline cache is keyed by vendor, device, driver, cache UUID, OS
-   and architecture through `DiskPipelineCache`, loaded only when its
-   header matches, and saved after 16 creations or two seconds.
-7. Memory types are chosen by `MemoryIntent`, falling to the next type
-   when a heap is full; an out-of-memory that is really a lost device
-   reports `ERROR_DEVICE_LOST`. Blocks of memory, shared unless the driver
-   asks otherwise, count against `maxMemoryAllocationCount`.
-8. `TextureFormat::Nv12` is `G8_B8R8_2PLANE_420_UNORM`, one non-disjoint
-   image created `MUTABLE_FORMAT` so each plane is viewed and copied as
-   its own format through `PLANE_0` or `PLANE_1`. Its planes share one
-   layout, so barriers take the colour aspect and two planes conflict as
-   one image does. It is advertised for sampling and copies only.
+   and arch via `DiskPipelineCache`, loaded on header match, and saved
+   after 16 creations or two seconds.
+7. Memory types follow `MemoryIntent`, falling to the next type on heap
+   exhaustion; OOM on a lost device reports `ERROR_DEVICE_LOST`. Shared
+   blocks count against `maxMemoryAllocationCount`.
+8. `TextureFormat::Nv12` is one non-disjoint `G8_B8R8_2PLANE_420_UNORM`
+   image (`MUTABLE_FORMAT`) viewed and copied per plane (`PLANE_0`,
+   `PLANE_1`). Its planes share one layout, so barriers take the colour
+   aspect; it is advertised for sampling and copies only.
+9. Shared descriptor pools omit `FREE_DESCRIPTOR_SET` and reset in whole
+   once `live_sets == 0`. `BindGroupLifetime::Transient` allocates from
+   the per-frame ring and panics in debug builds if a set outlives two
+   ring cycles of completed pass or present submissions;
+   `BindGroupLifetime::Persistent` allocates from persistent pools sized
+   for 256 PBR sets each.
 
 ## Dependencies
 

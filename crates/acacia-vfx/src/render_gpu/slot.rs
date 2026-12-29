@@ -389,6 +389,7 @@ pub(super) fn bind_group(
         label: Some(label),
         layout,
         entries,
+        lifetime: acacia_rhi::BindGroupLifetime::Persistent,
     })
 }
 
@@ -502,7 +503,12 @@ impl PoolSlot {
                         buffer_entry(4, &pool.indirect),
                     ],
                 )?,
-                passes: shared.keyed_sort.bind_group(gpu, &shared.ring.upload.buffer, keys)?,
+                passes: shared.keyed_sort.bind_group(
+                    gpu,
+                    &shared.ring.upload.buffer,
+                    keys,
+                    acacia_rhi::BindGroupLifetime::Persistent,
+                )?,
             }),
             None => None,
         };

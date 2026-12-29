@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLayoutHandle,
-    BindingResource, BindingType, BufferBindingType, BufferDescriptor, BufferUsages, Extent3d, Fact,
+    BindGroupLifetime, BindingResource, BindingType, BufferBindingType, BufferDescriptor, BufferUsages, Extent3d, Fact,
     GraphicsCapabilities, GraphicsFeatures, GraphicsLimits, MemoryIntent, RhiError, SamplerBindingType,
     SamplerDescriptor, SamplerHandle, ShaderStages, StorageTextureAccess, TextureAspect, TextureDescriptor,
     TextureDimension, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures, TextureSampleType,
@@ -307,6 +307,7 @@ fn binding_array_shape_is_validated() {
             binding: 0,
             resource: BindingResource::SamplerArray(vec![SamplerHandle::from_parts(1, 1).unwrap()]),
         }],
+        lifetime: BindGroupLifetime::Transient,
     };
     assert_invalid_descriptor(validate_bind_group_shape(
         &wrong_count,

@@ -133,6 +133,8 @@ fn the_uses_of_one_submission_each_write_a_buffer_of_their_own() {
 
 #[test]
 fn a_copy_keeps_its_bind_group_until_it_grows() {
+    use acacia_rhi::BindGroupLifetime;
+
     use crate::api::{BindGroupDescriptor, BindGroupEntry};
 
     let Some(gpu) = counting_device() else { return };
@@ -162,6 +164,7 @@ fn a_copy_keeps_its_bind_group_until_it_grows() {
                 binding: 0,
                 resource: buffer.as_entire_binding(),
             }],
+            lifetime: BindGroupLifetime::Persistent,
         })
     };
     let before = gpu.transfer_statistics();

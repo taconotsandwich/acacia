@@ -141,6 +141,7 @@ impl AcaciaRenderFeature for AcaciaContactShadowFeature {
                         let group = res
                             .gpu
                             .create_bind_group(&api::BindGroupDescriptor {
+                                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                                 label: Some("contact_shadows"),
                                 layout: &cached.layout,
                                 entries: &[

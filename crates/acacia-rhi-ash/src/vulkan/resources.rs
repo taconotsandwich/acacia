@@ -378,9 +378,7 @@ impl VulkanDevice {
                 drop(lock(&self.compute_pipelines).remove(handle)?);
             }
             ObjectHandle::BindGroup(handle) => drop(lock(&self.bind_groups).remove(handle)?),
-            ObjectHandle::BindGroupLayout(handle) => {
-                drop(lock(&self.bind_group_layouts).remove(handle)?);
-            }
+            ObjectHandle::BindGroupLayout(handle) => drop(lock(&self.bind_group_layouts).remove(handle)?),
             ObjectHandle::QuerySet(handle) => drop(lock(&self.query_sets).remove(handle)?),
         }
         Ok(())

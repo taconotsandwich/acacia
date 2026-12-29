@@ -108,6 +108,21 @@ fn read(device: &VulkanDevice, buffer: BufferHandle, after: SubmissionId) -> Vec
 /// Registers a submission whose fence stays unsignaled until `signal`, as work the GPU has not
 /// finished yet.
 pub(in crate::vulkan) fn submit_unsignaled(device: &VulkanDevice) -> (SubmissionId, vk::Fence) {
+    submit_unsignaled_with_resources(device, RecordingResources::default())
+}
+
+/// Registers an unsignaled submission that retains `group` until the fence is signaled and reaped.
+#[cfg(debug_assertions)]
+pub(in crate::vulkan) fn submit_unsignaled_with_bind_group(
+    device: &VulkanDevice,
+    group: acacia_rhi::BindGroupHandle,
+) -> (SubmissionId, vk::Fence) {
+    let mut resources = RecordingResources::default();
+    resources.retain_bind_group(device, group).unwrap();
+    submit_unsignaled_with_resources(device, resources)
+}
+
+fn submit_unsignaled_with_resources(device: &VulkanDevice, resources: RecordingResources) -> (SubmissionId, vk::Fence) {
     let owner = Arc::clone(&device.owner);
     let pool = OwnedCommandPool::new(Arc::clone(&owner), owner.queue_family_index()).unwrap();
     let fence = OwnedFence::new(owner).unwrap();
@@ -119,13 +134,17 @@ pub(in crate::vulkan) fn submit_unsignaled(device: &VulkanDevice) -> (Submission
     submissions.inflight.push_back(InflightSubmission {
         id,
         fence: fence.into(),
-        recording: RecordedSubmission::new(pool, RecordingResources::default()),
+        recording: RecordedSubmission::new(pool, resources),
+        #[cfg(debug_assertions)]
+        counts_for_transient_age: false,
+        #[cfg(debug_assertions)]
+        submitter: std::thread::current().id(),
     });
     (id, value)
 }
 
 /// Signals the fence of a submission `submit_unsignaled` registered.
-fn signal(device: &VulkanDevice, fence: vk::Fence) {
+pub(in crate::vulkan) fn signal(device: &VulkanDevice, fence: vk::Fence) {
     // SAFETY: the fence is live, unsignaled and has no pending signal. Every other thread of
     // the test has finished, is waiting for this fence, or is blocked behind that waiter, so
     // none uses the queue, which an empty submission needs externally synchronized.

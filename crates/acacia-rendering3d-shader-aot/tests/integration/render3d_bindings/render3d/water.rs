@@ -561,6 +561,7 @@ impl AcaciaRenderFeature for DepthProbe {
                     let depth = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("water_depth_probe"),
                             layout: &layout,
                             entries: &[BindGroupEntry {

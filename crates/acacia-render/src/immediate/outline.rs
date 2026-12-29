@@ -210,6 +210,7 @@ impl SelectionOutlineGpu {
             return;
         };
         let Ok(bind_group) = gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia.selection_outline.mask_bind_group"),
             layout: &self.mask_layout,
             entries: &[BindGroupEntry {
@@ -283,6 +284,7 @@ impl SelectionOutlineGpu {
             })
             .ok()?;
         gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("acacia.selection_outline.outline_bind_group"),
             layout: &self.outline_layout,
             entries: &[

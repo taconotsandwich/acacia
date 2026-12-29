@@ -99,6 +99,7 @@ impl AcaciaRenderFeature for VolumeFeature {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("graph_volumes_fill"),
                             layout: &fill.storage_layout,
                             entries: &[BindGroupEntry {
@@ -120,6 +121,7 @@ impl AcaciaRenderFeature for VolumeFeature {
                     let group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("graph_volumes_show"),
                             layout: &pipelines.sampled_layout,
                             entries: &[BindGroupEntry {

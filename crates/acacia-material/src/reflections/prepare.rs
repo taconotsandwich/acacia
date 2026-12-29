@@ -159,9 +159,12 @@ fn prepare_images(
                     atlas.upload(gpu, index as u32 + 1, data)?;
                 }
             }
-            ProbeImage::Realtime(image) => {
-                local_groups.extend(atlas.copy_groups(gpu, Some(&image.texture), index as u32 + 1)?)
-            }
+            ProbeImage::Realtime(image) => local_groups.extend(atlas.copy_groups(
+                gpu,
+                Some(&image.texture),
+                index as u32 + 1,
+                acacia_rhi::BindGroupLifetime::Persistent,
+            )?),
         }
     }
     let buffer = gpu.create_buffer_init(&api::BufferInitDescriptor {

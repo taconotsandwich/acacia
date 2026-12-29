@@ -453,7 +453,13 @@ fn capture_probe(
             ..Default::default()
         });
         let group = copy
-            .group(gpu, &source, &destination, true)
+            .group(
+                gpu,
+                &source,
+                &destination,
+                true,
+                acacia_rhi::BindGroupLifetime::Transient,
+            )
             .map_err(|error| error.to_string())?;
         let copy = Arc::clone(&copy);
         frame

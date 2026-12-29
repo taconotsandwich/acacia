@@ -1,6 +1,7 @@
 use acacia_rhi::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages, MemoryIntent, ShaderEntryPointId, ShaderStages,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLifetime,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, BufferDescriptor, BufferUsages, MemoryIntent,
+    ShaderEntryPointId, ShaderStages,
 };
 use objc2_metal::{MTLCopyAllDevices, MTLDevice};
 
@@ -64,6 +65,7 @@ fn sizes_fill_the_members_of_arrays_the_entry_point_does_not_bind() {
                     size: None,
                 }),
             }],
+            lifetime: BindGroupLifetime::Transient,
         })
         .unwrap();
     let group = device.bind_groups.lock().get(group).unwrap().clone();

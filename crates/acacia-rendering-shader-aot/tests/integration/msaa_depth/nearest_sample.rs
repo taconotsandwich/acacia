@@ -210,6 +210,7 @@ fn probe(gpu: &GpuDevice, app: &App, shaders: &ShaderLibrary, sample_count: u32)
             let bind_group = resources
                 .gpu
                 .create_bind_group(&BindGroupDescriptor {
+                    lifetime: acacia_rhi::BindGroupLifetime::Transient,
                     label: Some("msaa_nearest_sample_probe"),
                     layout: &probe_layout,
                     entries: &[

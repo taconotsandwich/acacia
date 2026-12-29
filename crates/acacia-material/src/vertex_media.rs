@@ -192,6 +192,7 @@ impl VertexMedia {
         }));
         entries.extend_from_slice(extra);
         gpu.create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("camera vertex media"),
             layout,
             entries: &entries,

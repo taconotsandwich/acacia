@@ -144,6 +144,7 @@ fn original_brdf(gpu: &GpuDevice, shaders: &ShaderLibrary) -> api::Texture {
         .unwrap();
     let group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("brdf_reference"),
             layout: &layout,
             entries: &[api::BindGroupEntry {
@@ -360,6 +361,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
         .unwrap();
     let group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("lookup_sample_inputs"),
             layout: &inputs,
             entries: &[
@@ -408,6 +410,7 @@ fn check(gpu: &GpuDevice, grow: bool) {
         .unwrap();
     let lookup_group = gpu
         .create_bind_group(&api::BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("lookup_sample_array"),
             layout: &lookup_layout,
             entries: &[

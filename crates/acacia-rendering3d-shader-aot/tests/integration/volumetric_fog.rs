@@ -130,6 +130,7 @@ impl AcaciaRenderFeature for SceneFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("volumetric_fog_scene"),
                             layout: &pipelines.scene_layout,
                             entries: &[BindGroupEntry {
@@ -182,6 +183,7 @@ impl AcaciaRenderFeature for ProbeFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("volumetric_fog_probe"),
                             layout: &pipelines.probe_layout,
                             entries: &[

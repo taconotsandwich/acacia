@@ -156,6 +156,7 @@ impl PackedResolveGpu {
                 });
             }
             let group = gpu.create_bind_group(&BindGroupDescriptor {
+                lifetime: acacia_rhi::BindGroupLifetime::Transient,
                 label: Some("packed_color_resolve"),
                 layout: &shader.bind_group_layout,
                 entries: &entries,

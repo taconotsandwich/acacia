@@ -169,6 +169,7 @@ impl AcaciaRenderFeature for KeptFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("kept_passes_previous"),
                             layout: &kept.texture_layout,
                             entries: &[BindGroupEntry {
@@ -334,6 +335,7 @@ fn kept(gpu: &GpuDevice, shaders: &ShaderLibrary) -> Kept {
         .unwrap();
     let runs_bind_group = gpu
         .create_bind_group(&BindGroupDescriptor {
+            lifetime: acacia_rhi::BindGroupLifetime::Transient,
             label: Some("kept_passes_runs"),
             layout: &runs_layout,
             entries: &[BindGroupEntry {

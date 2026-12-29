@@ -181,6 +181,7 @@ pub(super) fn bind_group(
         });
     }
     gpu.create_bind_group(&BindGroupDescriptor {
+        lifetime: acacia_rhi::BindGroupLifetime::Transient,
         label: Some(kind.output()),
         layout,
         entries: &entries,

@@ -300,6 +300,7 @@ impl LineGpuResources {
                         let bind_group = gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                             label: Some("acacia.line.ribbon_bind_group"),
                             layout: ribbon_layout,
+                            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                             entries: &[acacia_gpu::api::BindGroupEntry {
                                 binding: 0,
                                 resource: buffer.as_entire_binding(),
@@ -341,6 +342,7 @@ impl LineGpuResources {
             gpu.create_bind_group(&acacia_gpu::api::BindGroupDescriptor {
                 label: Some("acacia.line.view_bind_group"),
                 layout: view_layout,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 entries: &[acacia_gpu::api::BindGroupEntry {
                     binding: 0,
                     resource: buffer.as_entire_binding(),

@@ -137,6 +137,7 @@ impl ShapeRenderResources {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("terrain2d.texture"),
             layout: &self.texture_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
@@ -209,6 +210,7 @@ impl GpuPart {
         let uniform_bind_group = gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("terrain2d.shape"),
             layout: &resources.shape_layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[BindGroupEntry {
                 binding: 0,
                 resource: uniform.as_entire_binding(),

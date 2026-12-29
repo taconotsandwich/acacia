@@ -130,6 +130,7 @@ impl AcaciaRenderFeature for SceneFeature {
                     let bind_group = resources
                         .gpu
                         .create_bind_group(&BindGroupDescriptor {
+                            lifetime: acacia_rhi::BindGroupLifetime::Transient,
                             label: Some("exposure_meter_scene"),
                             layout: &scene.layout,
                             entries: &[BindGroupEntry {

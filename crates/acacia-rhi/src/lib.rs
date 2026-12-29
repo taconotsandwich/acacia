@@ -40,8 +40,9 @@ pub use backend::{
     RhiDevice, RhiFuture, SubmissionId, SubmissionProgress,
 };
 pub use binding::{
-    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindingResource, BindingType,
-    BufferBinding, BufferBindingType, SamplerBindingType, ShaderStages, StorageTextureAccess, TextureSampleType,
+    BindGroupDescriptor, BindGroupEntry, BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLifetime,
+    BindingResource, BindingType, BufferBinding, BufferBindingType, SamplerBindingType, ShaderStages,
+    StorageTextureAccess, TextureSampleType,
 };
 pub use command::{
     AttachmentOps, BufferDataLayout, BufferSlice, BufferTextureCopyView, ColorAttachment, CommandPacket,

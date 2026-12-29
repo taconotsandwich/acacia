@@ -103,6 +103,7 @@ impl CloudInputs {
         gpu.create_bind_group(&BindGroupDescriptor {
             label: Some("cloud inputs"),
             layout: &self.layout,
+            lifetime: acacia_rhi::BindGroupLifetime::Persistent,
             entries: &[
                 BindGroupEntry {
                     binding: 0,
