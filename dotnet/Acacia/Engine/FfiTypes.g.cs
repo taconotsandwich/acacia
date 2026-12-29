@@ -2129,6 +2129,19 @@ internal struct FfiMeshFilter
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiInstancedMeshRenderer
+{
+    public FfiMeshRef Mesh;
+    public FfiAssetRef Material;
+    public short SortOrder;
+    public byte SortLayer;
+    public byte CastsShadows;
+    public InstanceSpace Space;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiMeshRenderer
 {
     public FfiAssetRef Material;

@@ -18,7 +18,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `camera`, `light`, `mesh`, `mesh_renderer`, `line_renderer`, `trail_renderer` | The exports of one component family each |
+| `camera`, `light`, `mesh`, `mesh_renderer`, `instanced_mesh`, `line_renderer`, `trail_renderer` | The exports of one component family each |
 | `material_overrides` | The exports over a renderer's `MaterialOverrides`; `src/material_overrides/project.rs` reads the drawn values behind a generated project material class |
 | `commands`, `overlays` | `Render3dCommand`, applied after script dispatch; pending values a script reads back |
 | `component_probe`, `loaded_assets` | Component existence by kind; loaded mesh and material info |
@@ -45,11 +45,15 @@ Package: `acacia-rendering3d`. Zone: runtime.
 3. Runtime meshes go through `RuntimeMeshRegistry` and `MeshData::generate_normals`
    without touching `AssetServer`: in-range triangles, finite components, and
    each optional channel (normals, UVs, colors, tangents) one value per
-   position or none. `acacia_mesh_filter_set` decodes and validates `FfiMeshRef`
+   position or none. `acacia_mesh_filter_set` and
+   `acacia_instanced_mesh_renderer_set` decode and validate `FfiMeshRef`
    through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
-   overlay or command queue. Skin influences arrive as two arrays, a count per
-   vertex and the influences, and go through `SkinInfluences::new` before any
-   write.
+   overlay or command queue. `instanced_mesh` validates every transform write
+   against `MAX_INSTANCED_MESH_INSTANCES` and finite components, records
+   `InstancedMeshError` for `acacia_instanced_mesh_renderer_last_error`, and
+   stages deferred slot edits in `PendingInstancedMesh` without cloning full
+   transform buffers. Skin influences arrive as two arrays, a count per vertex
+   and the influences, and go through `SkinInfluences::new` before any write.
 4. Each light kind and the reflection probe has its own get and set pair
    and record, with no kind tag; `ProbeVolume` has a read-only get record
    (including `count_x/y/z`) plus `acacia_probe_volume_set_blend_distance`

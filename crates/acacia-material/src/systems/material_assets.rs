@@ -20,6 +20,7 @@ use acacia_render::material::{MaterialInstance, MaterialShader};
 /// Each material is handled once, however many renderers name it. Each store
 /// is borrowed mutably only where its contents change, so a frame with nothing
 /// new to store leaves both untouched.
+#[expect(clippy::too_many_arguments, reason = "ECS system parameters")]
 pub fn sync_referenced_material_assets(
     meshes: Query<'_, &MeshRenderer, IncludeInactive>,
     instanced: Query<'_, &InstancedMeshRenderer, IncludeInactive>,

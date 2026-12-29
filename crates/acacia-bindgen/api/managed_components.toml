@@ -461,3 +461,10 @@ id = 96
 name = "RagdollMapping2D"
 enableable = true
 csharp_type = "global::Acacia.Engine.Animation2D.RagdollMapping2D"
+
+[[managed_components]]
+id = 97
+name = "InstancedMeshRenderer"
+enableable = true
+csharp_type = "global::Acacia.Engine.Rendering3D.InstancedMeshRenderer"
+csharp_bases = ["Renderer", "Renderer3D"]

@@ -86,6 +86,7 @@ internal enum ManagedComponentKind : uint
     TransformAnimationTarget2D = 94,
     SkeletonCollider = 95,
     RagdollMapping2D = 96,
+    InstancedMeshRenderer = 97,
 }
 
 internal enum NativeComponentCategory : uint
@@ -339,6 +340,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
         RegisterNativeKind<global::Acacia.Engine.Animation2D.RagdollMapping2D>(ManagedComponentKind.RagdollMapping2D);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+        RegisterNativeKind<global::Acacia.Engine.Rendering3D.InstancedMeshRenderer>(ManagedComponentKind.InstancedMeshRenderer);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -606,6 +610,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
             ManagedComponentKind.RagdollMapping2D => new global::Acacia.Engine.Animation2D.RagdollMapping2D(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+            ManagedComponentKind.InstancedMeshRenderer => new global::Acacia.Engine.Rendering3D.InstancedMeshRenderer(entity),
 #endif
             _ => null,
         };

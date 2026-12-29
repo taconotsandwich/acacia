@@ -34068,6 +34068,270 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the authored scalar fields of an InstancedMeshRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Write the authored scalar fields of an existing InstancedMeshRenderer component.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Replace all instance transforms on an InstancedMeshRenderer (16 column-major floats per matrix).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_set_transforms")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_set_transforms_native(Entity entity, IntPtr matrices, uint count);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_set_transforms(Entity entity, IntPtr matrices, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_set_transforms_native(entity, matrices, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_set_transforms_native(entity, matrices, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_set_transforms", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Overwrite a contiguous slice of instance transforms on an InstancedMeshRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_set_transforms_range")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_set_transforms_range_native(Entity entity, uint start, IntPtr matrices, uint count);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_set_transforms_range(Entity entity, uint start, IntPtr matrices, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_set_transforms_range_native(entity, start, matrices, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_set_transforms_range_native(entity, start, matrices, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_set_transforms_range", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Overwrite one instance transform on an InstancedMeshRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_set_transform")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_set_transform_native(Entity entity, uint index, IntPtr matrix);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_set_transform(Entity entity, uint index, IntPtr matrix)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_set_transform_native(entity, index, matrix);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_set_transform_native(entity, index, matrix);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_set_transform", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read one instance transform from an InstancedMeshRenderer into 16 floats.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_get_transform")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_get_transform_native(Entity entity, uint index, IntPtr out_matrix);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_get_transform(Entity entity, uint index, IntPtr out_matrix)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_get_transform_native(entity, index, out_matrix);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_get_transform_native(entity, index, out_matrix);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_get_transform", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the total allocated instance count of an InstancedMeshRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_get_instance_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_get_instance_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_get_instance_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_get_instance_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_get_instance_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_get_instance_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the drawn prefix count of an InstancedMeshRenderer.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_get_visible_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_get_visible_count_native(Entity entity, IntPtr out_count);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_get_visible_count(Entity entity, IntPtr out_count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_get_visible_count_native(entity, out_count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_get_visible_count_native(entity, out_count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_get_visible_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Set the drawn prefix count of an InstancedMeshRenderer without reallocating instance storage.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_set_visible_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_set_visible_count_native(Entity entity, uint count);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_set_visible_count(Entity entity, uint count)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_set_visible_count_native(entity, count);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_set_visible_count_native(entity, count);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_set_visible_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Remove all instances from an InstancedMeshRenderer and reset visible count to zero.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_clear")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_instanced_mesh_renderer_clear_native(Entity entity);
+
+    internal static StatusCode acacia_instanced_mesh_renderer_clear(Entity entity)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_clear_native(entity);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_clear_native(entity);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_clear", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Return the InstancedMeshError ordinal from the last failed InstancedMeshRenderer call on this thread, or 255 when none.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_instanced_mesh_renderer_last_error")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial byte acacia_instanced_mesh_renderer_last_error_native();
+
+    internal static byte acacia_instanced_mesh_renderer_last_error()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_instanced_mesh_renderer_last_error_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_instanced_mesh_renderer_last_error_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_instanced_mesh_renderer_last_error", __ffiStart);
+        }
+    }
+
+#endif
     /// <summary>Read the entity's name into the caller-provided buffer. Returns bytes written.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_entity_get_name")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

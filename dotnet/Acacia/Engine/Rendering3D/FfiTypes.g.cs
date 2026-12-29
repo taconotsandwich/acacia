@@ -46,3 +46,11 @@ public enum GlobalIllumination : byte
 }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+public enum InstanceSpace : byte
+{
+    Local = 0,
+    World = 1,
+}
+
+#endif

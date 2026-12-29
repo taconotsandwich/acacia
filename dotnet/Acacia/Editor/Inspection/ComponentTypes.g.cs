@@ -49,6 +49,9 @@ public static class ComponentTypes
     public const string MeshRendererKey = "acacia.render3d.MeshRenderer";
     public static ComponentTypeRef MeshRenderer => new(MeshRendererKey, "MeshRenderer");
 
+    public const string InstancedMeshRendererKey = "acacia.render3d.InstancedMeshRenderer";
+    public static ComponentTypeRef InstancedMeshRenderer => new(InstancedMeshRendererKey, "InstancedMeshRenderer");
+
     public const string SkinnedMeshRendererKey = "acacia.render3d.SkinnedMeshRenderer";
     public static ComponentTypeRef SkinnedMeshRenderer => new(SkinnedMeshRendererKey, "SkinnedMeshRenderer");
 

@@ -19,6 +19,31 @@ public = true
 variants = ["ProbeVolumes", "Lightmap"]
 
 [[types]]
+name = "InstanceSpace"
+namespace = "Acacia.Engine.Rendering3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "rendering3d"
+public = true
+variants = ["Local", "World"]
+
+[[types]]
+name = "InstancedMeshRenderer"
+kind = "struct"
+generate_ffi = true
+rust_module = "rendering3d"
+csharp_name = "FfiInstancedMeshRenderer"
+fields = [
+    { name = "mesh", type = "MeshRef" },
+    { name = "material", type = "AssetRef<Material>" },
+    { name = "sort_order", type = "i16" },
+    { name = "sort_layer", type = "u8" },
+    { name = "casts_shadows", type = "u8" },
+    { name = "space", type = "InstanceSpace" },
+]
+
+[[types]]
 name = "MeshRenderer"
 kind = "struct"
 generate_ffi = true
@@ -296,3 +321,103 @@ params = [
     { name = "data", type = "*const BillboardRenderer" },
 ]
 doc = "Write the BillboardRenderer component on an entity."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut InstancedMeshRenderer" },
+]
+doc = "Read the authored scalar fields of an InstancedMeshRenderer component."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const InstancedMeshRenderer" },
+]
+doc = "Write the authored scalar fields of an existing InstancedMeshRenderer component."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_set_transforms"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "matrices", type = "*const f32" },
+    { name = "count", type = "u32" },
+]
+doc = "Replace all instance transforms on an InstancedMeshRenderer (16 column-major floats per matrix)."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_set_transforms_range"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "start", type = "u32" },
+    { name = "matrices", type = "*const f32" },
+    { name = "count", type = "u32" },
+]
+doc = "Overwrite a contiguous slice of instance transforms on an InstancedMeshRenderer."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_set_transform"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "matrix", type = "*const f32" },
+]
+doc = "Overwrite one instance transform on an InstancedMeshRenderer."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_get_transform"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "index", type = "u32" },
+    { name = "out_matrix", type = "*mut f32" },
+]
+doc = "Read one instance transform from an InstancedMeshRenderer into 16 floats."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_get_instance_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the total allocated instance count of an InstancedMeshRenderer."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_get_visible_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut u32" },
+]
+doc = "Read the drawn prefix count of an InstancedMeshRenderer."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_set_visible_count"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "u32" },
+]
+doc = "Set the drawn prefix count of an InstancedMeshRenderer without reallocating instance storage."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_clear"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Remove all instances from an InstancedMeshRenderer and reset visible count to zero."
+
+[[functions]]
+name = "acacia_instanced_mesh_renderer_last_error"
+returns = "u8"
+params = []
+doc = "Return the InstancedMeshError ordinal from the last failed InstancedMeshRenderer call on this thread, or 255 when none."

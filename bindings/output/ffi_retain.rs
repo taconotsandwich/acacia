@@ -2512,6 +2512,28 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_input_was_released();
         #[cfg(feature = "acacia-input")]
         fn acacia_input_was_released_within();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_clear();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_get();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_get_instance_count();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_get_transform();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_get_visible_count();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_last_error();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_set();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_set_transform();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_set_transforms();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_set_transforms_range();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_instanced_mesh_renderer_set_visible_count();
         #[cfg(feature = "acacia-physics2d")]
         fn acacia_joint2d_get();
         #[cfg(feature = "acacia-physics2d")]
@@ -7339,6 +7361,28 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_input_was_released as *const () as usize);
     #[cfg(feature = "acacia-input")]
     black_box(acacia_input_was_released_within as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_clear as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_get as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_get_instance_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_get_transform as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_get_visible_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_last_error as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_set as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_set_transform as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_set_transforms as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_set_transforms_range as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_instanced_mesh_renderer_set_visible_count as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]
     black_box(acacia_joint2d_get as *const () as usize);
     #[cfg(feature = "acacia-physics2d")]

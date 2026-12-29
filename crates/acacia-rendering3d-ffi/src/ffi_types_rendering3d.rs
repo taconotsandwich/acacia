@@ -383,6 +383,35 @@ impl FfiGlobalIllumination {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiInstanceSpace(pub u8);
+
+impl FfiInstanceSpace {
+    pub const LOCAL: Self = Self(0);
+    pub const WORLD: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FfiInstancedMeshRenderer {
+    pub mesh: FfiMeshRef,
+    pub material: [u8; 16],
+    pub sort_order: i16,
+    pub sort_layer: u8,
+    pub casts_shadows: u8,
+    pub space: FfiInstanceSpace,
+}
+const _: () = {
+    assert!(core::mem::size_of::<FfiInstancedMeshRenderer>() == 56);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, mesh) == 0);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, material) == 32);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, sort_order) == 48);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, sort_layer) == 50);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, casts_shadows) == 51);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, space) == 52);
+};
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
