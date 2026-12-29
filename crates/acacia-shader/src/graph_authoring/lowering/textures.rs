@@ -1,6 +1,6 @@
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
 use crate::graph_compiler::{NodeKind, PortType};
-use acacia_core::TextureColorSpace;
+use acacia_core::{TextureColorSpace, TextureWrapMode};
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphVariable};
 
 use super::nodes::{NodePlan, fixed};
@@ -60,5 +60,25 @@ pub(super) fn color_space(variable: &GraphVariable, ty: PortType) -> Result<Text
         Some("srgb") => Ok(TextureColorSpace::Srgb),
         Some("linear") => Ok(TextureColorSpace::Linear),
         _ => Err(error("texture colour space must be 'srgb' or 'linear'")),
+    }
+}
+
+pub(super) fn wrap_mode(variable: &GraphVariable, ty: PortType) -> Result<TextureWrapMode, Box<GraphDiagnostic>> {
+    let Some(value) = variable.extensions.get(Keys::TEXTURE_WRAP) else {
+        return Ok(TextureWrapMode::Repeat);
+    };
+    let error = |message: &str| {
+        Box::new(
+            GraphDiagnostic::error("shader.texture_wrap", message).with_element(GraphElementId::Variable(variable.id)),
+        )
+    };
+    if ty != PortType::Texture2D {
+        return Err(error("texture wrap mode can only be declared on Texture2D parameters"));
+    }
+    match value.as_str() {
+        Some("repeat") => Ok(TextureWrapMode::Repeat),
+        Some("clamp") => Ok(TextureWrapMode::Clamp),
+        Some("mirror") => Ok(TextureWrapMode::Mirror),
+        _ => Err(error("texture wrap mode must be 'repeat', 'clamp', or 'mirror'")),
     }
 }

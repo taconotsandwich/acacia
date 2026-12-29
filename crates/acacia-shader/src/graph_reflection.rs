@@ -2,7 +2,7 @@
 //! its master, and each property's public name beside the WGSL names that
 //! hold it.
 
-use acacia_core::{AssetId, TextureColorSpace};
+use acacia_core::{AssetId, TextureColorSpace, TextureWrapMode};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ShaderGraphMaster {
@@ -52,6 +52,7 @@ pub struct ShaderGraphTexture {
     /// The sampler global it samples with.
     pub sampler: String,
     pub color_space: TextureColorSpace,
+    pub wrap_mode: TextureWrapMode,
     pub default_asset: Option<AssetId>,
 }
 

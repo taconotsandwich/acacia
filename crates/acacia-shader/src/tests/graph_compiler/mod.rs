@@ -459,6 +459,7 @@ fn an_int_property_is_declared_as_a_signed_uniform() {
         port_type: PortType::Int,
         default_value: None,
         texture_color_space: Default::default(),
+        texture_wrap_mode: Default::default(),
     }];
     assert_eq!(
         material_member(&composed_module(&with_count), "Count"),
@@ -485,6 +486,7 @@ fn sampling_graph(texture: PortType, sample: NodeKind, coordinates: &[NodeKind])
         port_type: texture,
         default_value: None,
         texture_color_space: Default::default(),
+        texture_wrap_mode: Default::default(),
     }];
     sampling
 }

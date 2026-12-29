@@ -371,6 +371,7 @@ pub struct PropertyIR {
     pub port_type: PortType,
     pub default_value: Option<PropertyDefault>,
     pub texture_color_space: acacia_core::TextureColorSpace,
+    pub texture_wrap_mode: acacia_core::TextureWrapMode,
 }
 
 /// The complete shader graph.

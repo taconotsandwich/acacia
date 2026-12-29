@@ -28,6 +28,8 @@ pub struct ShaderGraphDescriptorKeys;
 impl ShaderGraphDescriptorKeys {
     /// Texture2D variable extension: "srgb" (default) or "linear".
     pub const TEXTURE_COLOR_SPACE: &'static str = "acacia.shader.texture.color_space";
+    /// Texture2D variable extension: "repeat" (default), "clamp", or "mirror".
+    pub const TEXTURE_WRAP: &'static str = "acacia.shader.texture.wrap";
 
     pub const DEFAULT_UV0: &'static str = "acacia.shader.default.uv0";
 

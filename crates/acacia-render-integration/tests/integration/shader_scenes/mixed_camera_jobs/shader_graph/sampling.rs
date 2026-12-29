@@ -172,3 +172,81 @@ fn explicit_sampling_selects_mips_and_preserves_texture_colour_space() {
         assert_ne!(colours[1], colours[3]);
     }
 }
+
+fn striped_texture() -> Handle<Texture> {
+    let columns: [[u8; 4]; 4] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255]];
+    let mut data = Vec::with_capacity(4 * 4 * 4);
+    for _ in 0..4 {
+        for column in columns {
+            data.extend_from_slice(&column);
+        }
+    }
+    loaded(texture_new(4, 4, ImageFormat::Rgba8, data, Vec::new()))
+}
+
+fn wrap_graph(wrap: Option<&str>, texture: &Handle<Texture>) -> GraphDocument {
+    let mut graph = graph_of(Keys::NODE_OUTPUT_UNLIT, &[]);
+    let output = graph.nodes[0].clone();
+    let variable = VariableId::new();
+    let mut extensions = acacia_graph::OpaqueTable::new();
+    extensions.insert(Keys::TEXTURE_COLOR_SPACE.into(), "linear".into());
+    if let Some(wrap) = wrap {
+        extensions.insert(Keys::TEXTURE_WRAP.into(), wrap.into());
+    }
+    graph.variables.push(GraphVariable {
+        id: variable,
+        name: "Stripes".into(),
+        data_type: descriptor(Keys::TYPE_TEXTURE_2D).unwrap(),
+        scope: VariableScope::Input,
+        default_value: Some(GraphValue::Asset(GraphAssetValue {
+            asset: texture.id(),
+            expected: None,
+        })),
+        order: 0,
+        extensions,
+    });
+    let mut parameter = node(Keys::NODE_CONSTANT_COLOR);
+    parameter.kind = descriptor(Keys::NODE_PARAMETER).unwrap();
+    parameter.properties.clear();
+    parameter.properties.insert(
+        descriptor(Keys::PROPERTY_VARIABLE).unwrap().key,
+        GraphValue::Variable(variable),
+    );
+    parameter.ports[0].definition = descriptor(Keys::PORT_OUTPUT).unwrap();
+    parameter.ports[0].data_type = descriptor(Keys::TYPE_TEXTURE_2D).unwrap();
+    let mut sample = node(Keys::NODE_SAMPLE_TEXTURE_2D);
+    // For a 4-column texture (texel centres at 0.125, 0.375, 0.625, 0.875),
+    // u = 1.375 hits column 1 (green) under Repeat, column 2 (blue) under
+    // Mirror, and column 3 (yellow) under Clamp.
+    sample.ports[1].default_value = Some(GraphValue::Vec2([1.375, 0.5]));
+    connect(&mut graph, &parameter, 0, &sample, 0);
+    connect(&mut graph, &sample, 2, &output, 0);
+    graph.nodes.extend([parameter, sample]);
+    graph
+}
+
+#[test]
+fn texture_wrap_defaults_to_repeat_and_respects_clamp_and_mirror_extensions() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let texture = striped_texture();
+    let cases = [
+        (None, [0.0, 1.0, 0.0, 1.0]),
+        (Some("repeat"), [0.0, 1.0, 0.0, 1.0]),
+        (Some("mirror"), [0.0, 0.0, 1.0, 1.0]),
+        (Some("clamp"), [1.0, 1.0, 0.0, 1.0]),
+    ];
+    let mut distinct = Vec::new();
+    for (wrap, [r, g, b, a]) in cases {
+        let expected = UnlitMaterial::default().with_base_color(Color::from_linear(glam::Vec4::new(r, g, b, a)));
+        let want = world_space_pixels(&gpu, 1, &expected, None, &[], NO_EXTRA);
+        let baked = bake_graph_with_textures(&wrap_graph(wrap, &texture), AlphaMode::Opaque, vec![texture.clone()]);
+        assert_eq!(graph_pixels(&gpu, 1, &baked, &[], NO_EXTRA), want, "wrap={wrap:?}");
+        distinct.push(want[1]);
+    }
+    assert_eq!(distinct[0], distinct[1], "unset wrap must match explicit repeat");
+    assert_ne!(distinct[1], distinct[2], "repeat and mirror must differ");
+    assert_ne!(distinct[1], distinct[3], "repeat and clamp must differ");
+    assert_ne!(distinct[2], distinct[3], "mirror and clamp must differ");
+}

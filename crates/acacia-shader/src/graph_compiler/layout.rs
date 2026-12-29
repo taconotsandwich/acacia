@@ -41,6 +41,7 @@ pub struct TextureSlot {
     pub dimension: TextureViewDimension,
     pub default_asset: Option<AssetId>,
     pub color_space: acacia_core::TextureColorSpace,
+    pub wrap_mode: acacia_core::TextureWrapMode,
 }
 
 /// The bind-group-3 properties derived from a graph's exposed properties.
@@ -136,6 +137,7 @@ pub fn compute_layout(graph: &GraphIR) -> GraphMaterialLayout {
                     dimension,
                     default_asset,
                     color_space: prop.texture_color_space,
+                    wrap_mode: prop.texture_wrap_mode,
                 });
             }
             Sampler | SamplerComparison => {

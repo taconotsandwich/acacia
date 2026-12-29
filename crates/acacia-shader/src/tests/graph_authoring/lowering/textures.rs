@@ -1,7 +1,6 @@
 use super::support::{compile, connect, document, lower_graph, node};
 use crate::graph_authoring::ShaderGraphDescriptorKeys as Keys;
-use acacia_core::TextureColorSpace;
-use acacia_core::VariableScope;
+use acacia_core::{TextureColorSpace, TextureWrapMode, VariableScope};
 use acacia_graph::{
     GraphDocument, GraphElementId, GraphSourceDocument, GraphValue, GraphVariable, VariableId, descriptor,
 };
@@ -93,6 +92,71 @@ fn texture_colour_space_is_rejected_on_scalar_parameters() {
             .diagnostics
             .iter()
             .any(|diagnostic| diagnostic.code == "shader.texture_color_space"
+                && diagnostic.element == Some(GraphElementId::Variable(graph.variables[0].id)))
+    );
+}
+
+#[test]
+fn texture_wrap_mode_survives_source_lowering_layout_and_reflection() {
+    use TextureWrapMode::{Clamp, Mirror, Repeat};
+    for (authored, expected) in [
+        (None, Repeat),
+        (Some("repeat"), Repeat),
+        (Some("clamp"), Clamp),
+        (Some("mirror"), Mirror),
+    ] {
+        let mut graph = graph();
+        if let Some(value) = authored {
+            graph.variables[0]
+                .extensions
+                .insert(Keys::TEXTURE_WRAP.into(), value.into());
+        }
+        let source = GraphSourceDocument::from_graph(graph).unwrap();
+        let parsed = GraphSourceDocument::parse(source.source_bytes()).unwrap();
+        let lowered = lower_graph(parsed.graph()).unwrap();
+        assert_eq!(lowered.ir.properties[0].texture_wrap_mode, expected);
+        let compiled = compile(&lowered);
+        assert_eq!(compiled.layout.texture("Map").unwrap().wrap_mode, expected);
+        let reflection = compiled.reflection();
+        assert_eq!(reflection.textures[0].name, "Map");
+        assert_eq!(reflection.textures[0].wrap_mode, expected);
+    }
+}
+
+#[test]
+fn invalid_texture_wrap_mode_is_reported_on_the_variable() {
+    for value in ["Repeat".into(), "unknown".into(), false.into(), 1i64.into()] {
+        let mut graph = graph();
+        let id = graph.variables[0].id;
+        graph.variables[0].extensions.insert(Keys::TEXTURE_WRAP.into(), value);
+        let Err(failure) = lower_graph(&graph) else {
+            panic!("invalid wrap mode accepted");
+        };
+        assert!(
+            failure
+                .diagnostics
+                .iter()
+                .any(|diagnostic| diagnostic.code == "shader.texture_wrap"
+                    && diagnostic.element == Some(GraphElementId::Variable(id)))
+        );
+    }
+}
+
+#[test]
+fn texture_wrap_mode_is_rejected_on_scalar_parameters() {
+    let mut graph = graph();
+    graph.variables[0].data_type = descriptor(Keys::TYPE_FLOAT).unwrap();
+    graph.variables[0]
+        .extensions
+        .insert(Keys::TEXTURE_WRAP.into(), "clamp".into());
+    let Err(failure) = lower_graph(&graph) else {
+        panic!("scalar wrap mode accepted");
+    };
+    assert!(
+        failure
+            .diagnostics
+            .iter()
+            .any(|diagnostic| diagnostic.code == "shader.texture_wrap"
                 && diagnostic.element == Some(GraphElementId::Variable(graph.variables[0].id)))
     );
 }

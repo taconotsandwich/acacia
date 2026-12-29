@@ -96,6 +96,7 @@ impl CompiledGraph {
                         shader_name: format!("{}_texture", slot.wgsl_name),
                         sampler: format!("{}_sampler", slot.wgsl_name),
                         color_space: slot.color_space,
+                        wrap_mode: slot.wrap_mode,
                         default_asset: slot.default_asset,
                     }
                 })

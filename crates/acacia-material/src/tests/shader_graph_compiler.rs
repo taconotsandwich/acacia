@@ -269,8 +269,8 @@ fn a_pbr_graph_publishes_named_properties_explicit_samplers_and_no_lobes() {
             samplers: vec![MaterialSamplerDescriptor {
                 name: "Base_Map_sampler".into(),
                 state: TextureSampler {
-                    wrap_u: TextureWrapMode::Clamp,
-                    wrap_v: TextureWrapMode::Clamp,
+                    wrap_u: TextureWrapMode::Repeat,
+                    wrap_v: TextureWrapMode::Repeat,
                     mag: FilterMode::Linear,
                     min: FilterMode::Linear,
                     mip: FilterMode::Linear,
@@ -281,6 +281,38 @@ fn a_pbr_graph_publishes_named_properties_explicit_samplers_and_no_lobes() {
             },
         }
     );
+}
+
+#[test]
+fn texture_wrap_extension_publishes_the_authored_sampler_wrap_mode() {
+    let target = GraphTargetProfile::default();
+    let mut resolver = AnyAsset;
+    for (authored, expected) in [
+        ("repeat", TextureWrapMode::Repeat),
+        ("clamp", TextureWrapMode::Clamp),
+        ("mirror", TextureWrapMode::Mirror),
+    ] {
+        let mut graph = pbr_parameter_graph(AssetId::new());
+        graph.variables[0]
+            .extensions
+            .insert(Keys::TEXTURE_WRAP.into(), authored.into());
+        let mut context = GraphCompileContext::new(&target, &mut resolver).with_source_asset(AssetId::new());
+        let output = ShaderGraphCompiler::new().compile(&graph, &mut context).unwrap();
+        assert_eq!(
+            material_of(&output).samplers,
+            [MaterialSamplerDescriptor {
+                name: "Base_Map_sampler".into(),
+                state: TextureSampler {
+                    wrap_u: expected,
+                    wrap_v: expected,
+                    mag: FilterMode::Linear,
+                    min: FilterMode::Linear,
+                    mip: FilterMode::Linear,
+                },
+            }],
+            "{authored}"
+        );
+    }
 }
 
 /// A PBR graph whose output takes the palette constant `constant`, a node

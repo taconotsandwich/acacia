@@ -14,6 +14,7 @@ fn graph_with(props: Vec<(&str, PortType)>) -> GraphIR {
                 port_type: ty,
                 default_value: None,
                 texture_color_space: Default::default(),
+                texture_wrap_mode: Default::default(),
             })
             .collect(),
     }

@@ -26,11 +26,11 @@ use acacia_core::{FilterMode, TextureWrapMode};
 /// The subasset a compiled graph publishes its material shader as.
 const SHADER_GRAPH_MATERIAL_SHADER_OUTPUT: &str = "material.acaciadata";
 
-/// The sampler every graph texture samples with: clamped to the edge and
+/// The default sampler for a graph texture: repeating in both axes and
 /// filtered linearly at every level.
 const GRAPH_TEXTURE_SAMPLER: TextureSampler = TextureSampler {
-    wrap_u: TextureWrapMode::Clamp,
-    wrap_v: TextureWrapMode::Clamp,
+    wrap_u: TextureWrapMode::Repeat,
+    wrap_v: TextureWrapMode::Repeat,
     mag: FilterMode::Linear,
     min: FilterMode::Linear,
     mip: FilterMode::Linear,
@@ -127,7 +127,11 @@ fn material_shader_descriptor(source: AssetId, reflection: &ShaderGraphReflectio
             .iter()
             .map(|texture| MaterialSamplerDescriptor {
                 name: texture.sampler.clone(),
-                state: GRAPH_TEXTURE_SAMPLER,
+                state: TextureSampler {
+                    wrap_u: texture.wrap_mode,
+                    wrap_v: texture.wrap_mode,
+                    ..GRAPH_TEXTURE_SAMPLER
+                },
             })
             .collect(),
         render: match reflection.master {

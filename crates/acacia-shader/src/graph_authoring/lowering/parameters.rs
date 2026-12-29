@@ -85,11 +85,21 @@ pub(super) fn lower_parameters(
             }
         };
         let texture_color_space = match textures::color_space(variable, ty) {
-            Ok(color_space) => color_space,
+            Ok(color_space) => Some(color_space),
             Err(diagnostic) => {
                 diagnostics.push(*diagnostic);
-                continue;
+                None
             }
+        };
+        let texture_wrap_mode = match textures::wrap_mode(variable, ty) {
+            Ok(wrap_mode) => Some(wrap_mode),
+            Err(diagnostic) => {
+                diagnostics.push(*diagnostic);
+                None
+            }
+        };
+        let (Some(texture_color_space), Some(texture_wrap_mode)) = (texture_color_space, texture_wrap_mode) else {
+            continue;
         };
         variable_types.insert(variable.id, ty);
         properties.push(PropertyIR {
@@ -97,6 +107,7 @@ pub(super) fn lower_parameters(
             port_type: ty,
             default_value,
             texture_color_space,
+            texture_wrap_mode,
         });
     }
     LoweredParameters {
