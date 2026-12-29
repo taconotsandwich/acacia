@@ -39,10 +39,10 @@ Package: `acacia-audio`. Zone: runtime.
 | `src/engine.rs` | Cross-crate engine audio plumbing outside the game script API (`AudioState`, `AudioEffectProcessor`) |
 | `src/script.rs` | The script API: clips, clock, effects (by kind and per-kind parameter enums), events, MIDI, mixer, spatial and voice types, devices, input sessions, PCM taps, file recording (`wav`), spectrum analysis (`analysis`) and stream decoding |
 | `src/tests/api.rs` | Public signatures and unwind-safety bounds |
-| `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output` |
+| `tests/integration/` | `audio_web_output`, `audio_web_input` (browser fixtures in pinned Chrome for Testing) over the `audio_web` helpers; `midi_output`; `mobile_benchmark` (`mobile-benchmark.test.ts` Android SDK pin checks) |
 | `tests/asio_driver.rs`, `tests/asio_runtime.rs`, `tests/jack_driver.rs`, `tests/jack_runtime.rs`, `tests/jack_failures.rs`, `tests/fixtures/jack/native_lifecycle.rs`, `tests/pipewire_driver.rs`, `tests/pipewire_runtime.rs`, `tests/pulseaudio_driver.rs`, `tests/pulseaudio_runtime.rs` | Backend tests and plain-JACK lifecycle harness (`jack_native_lifecycle`), each behind its backend feature |
 | `tests/support/` | Backend control and signal helpers, PulseAudio buffering and queries |
-| `tests/fixtures/` | Backend servers and drivers (`tests/fixtures/jack/run.py`, `tests/fixtures/pipewire/run.py`, `tests/fixtures/pulseaudio/run.py`); browser pages (`web-input`, `web-output`); mobile probes (`android-input`, `ios-audio`); the managed `audio-parameters` project |
+| `tests/fixtures/` | Backend servers and drivers (`tests/fixtures/jack/run.py`, `tests/fixtures/pipewire/run.py`, `tests/fixtures/pulseaudio/run.py`); browser pages (`web-input`, `web-output`); mobile probes (`android-input`, `ios-audio`, `mobile-benchmark.ts`, `mobile-benchmark.test.ts`); the managed `audio-parameters` project |
 | `examples/` | `browser-audio` (`examples/web_audio/main.rs`), `mobile-audio`, `midi-output-soak`, `mic_probe`, `output_switch` |
 | `platform/android/` | Java sources for audio focus, audio devices and MIDI connections |
 
