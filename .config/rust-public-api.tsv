@@ -4740,12 +4740,6 @@ acacia-light3d	Acacia.Engine	enum	ReflectionProbeMode			script
 acacia-light3d	Acacia.Engine	enum	ReflectionProbeUpdate			script
 acacia-light3d	Acacia.Engine	enum	ShadowFilter			script
 acacia-light3d	Acacia.Engine	enum	ShadowQuality			script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	bounces		script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	denoise_lightmaps		script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	lightmap_max_size		script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	lightmap_texels_per_unit		script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	samples		script
-acacia-light3d	Acacia.Engine	field	LightingBakeProfile	seed		script
 acacia-light3d	Acacia.Engine	method	DirectionalLight3D	angular_diameter	self	script
 acacia-light3d	Acacia.Engine	method	DirectionalLight3D	atmosphere_light	self	script
 acacia-light3d	Acacia.Engine	method	DirectionalLight3D	casts_shadows	self	script
@@ -4909,7 +4903,6 @@ acacia-light3d	Acacia.Engine	method	SpotLight3D	with_shadow_resolution	self|fall
 acacia-light3d	Acacia.Engine	method	SpotLight3D	with_source_radius	self|fallible	script
 acacia-light3d	Acacia.Engine	struct	DirectionalLight3D			script
 acacia-light3d	Acacia.Engine	struct	DiscLight			script
-acacia-light3d	Acacia.Engine	struct	LightingBakeProfile		pub_fields=samples,bounces,seed,lightmap_texels_per_unit,lightmap_max_size,denoise_lightmaps	script
 acacia-light3d	Acacia.Engine	struct	PointLight3D			script
 acacia-light3d	Acacia.Engine	struct	ProbeVolume			script
 acacia-light3d	Acacia.Engine	struct	RectLight			script

@@ -223,6 +223,7 @@ fn builtin_engine_schema_resolves_bare_header_with_original_full_name() {
 #[test]
 fn builtin_engine_schema_rejects_non_engine_qualified_header_collision() {
     assert!(builtin_engine_data_schema("Game.Scripts.AcaciaShadowFeatureAsset").is_none());
+    assert!(builtin_engine_data_schema("Acacia.Editor.AcaciaShadowFeatureAsset").is_none());
 }
 
 #[test]

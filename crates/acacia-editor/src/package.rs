@@ -226,10 +226,12 @@ pub struct WorldTransform3DProvider {
     pub localize: fn(parent: &[TransformData3D], world: &TransformData3D) -> TransformData3D,
 }
 
-/// An engine data type a package owns that no project code declares, with
-/// the fields a new asset of it starts with.
+/// An engine or editor data type a package owns that no project code declares,
+/// with the fields a new asset of it starts with.
 pub struct BuiltinDataSchemaProvider {
     pub package: &'static str,
+    /// The managed namespace root (`Acacia.Engine` or `Acacia.Editor`).
+    pub namespace: &'static str,
     /// The type's name: the last segment of its header.
     pub name: &'static str,
     pub fields: fn() -> Vec<DataFieldDescriptor>,

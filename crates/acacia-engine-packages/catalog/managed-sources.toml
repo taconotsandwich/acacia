@@ -2012,7 +2012,6 @@ files = [
   "Lighting3D/ProbeVolume.cs",
   "Lighting3D/ProbeVolumeDataAsset.cs",
   "Lighting3D/LightmapDataAsset.cs",
-  "Lighting3D/LightingBakeProfileAsset.cs",
   "Enablement/ProbeVolume.g.cs",
   "Lighting3D/RectLight.cs",
   "Enablement/RectLight.g.cs",
@@ -2508,6 +2507,7 @@ files = [
   "IEditorHost.cs",
   "EditorHostBridge.cs",
   "EditorLighting.cs",
+  "LightingBakeProfileAsset.cs",
   "EditorReports.cs",
   "EditorSessionContext.cs",
   "RouteIds.g.cs",
@@ -4099,6 +4099,7 @@ excluded_directories = ["bin", "obj"]
 [[projects.groups]]
 requirements = []
 files = [
+  "LightingBakeProfileAssetTests.cs",
   "ManagedAssetPostprocessorsTests.cs",
   "ManagedBuildProcessorsTests.cs",
 ]

@@ -10,11 +10,20 @@ use super::{DataFieldDescriptor, DataTypeSchema};
 /// [`super::DataAssetManifest::type_names`], so engine internals do not appear
 /// in the project's "New Data Asset" menu.
 pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
-    let short = match type_header.strip_prefix("Acacia.Engine.") {
-        Some(qualified) => qualified.rsplit('.').next()?,
-        None if !type_header.contains('.') => type_header,
-        None => return None,
+    let (namespace, short) = if let Some(qualified) = type_header.strip_prefix("Acacia.Engine.") {
+        (Some("Acacia.Engine"), qualified.rsplit('.').next()?)
+    } else if let Some(qualified) = type_header.strip_prefix("Acacia.Editor.") {
+        (Some("Acacia.Editor"), qualified.rsplit('.').next()?)
+    } else if !type_header.contains('.') {
+        (None, type_header)
+    } else {
+        return None;
     };
+    if namespace == Some("Acacia.Editor") {
+        return crate::package::builtin_data_schema(short)
+            .filter(|provider| provider.namespace == "Acacia.Editor")
+            .map(|provider| schema(type_header, provider.name, (provider.fields)()));
+    }
     match short {
         "RenderTextureAsset" => Some(schema(
             type_header,
@@ -188,6 +197,7 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
         | "AcaciaRenderFeature3DAsset"
         | "AcaciaRenderFeature2DAsset" => Some(feature_schema(type_header, short, Vec::new())),
         _ => crate::package::builtin_data_schema(short)
+            .filter(|provider| namespace.is_none() || Some(provider.namespace) == namespace)
             .map(|provider| schema(type_header, provider.name, (provider.fields)())),
     }
 }

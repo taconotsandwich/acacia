@@ -4,6 +4,7 @@
     <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="LightingBakeProfileAssetTests.cs" />
     <Compile Include="ManagedAssetPostprocessorsTests.cs" />
     <Compile Include="ManagedBuildProcessorsTests.cs" />
   </ItemGroup>
