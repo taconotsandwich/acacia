@@ -1,8 +1,17 @@
 use super::*;
 
 fn enable_test_engine_package(project_dir: &std::path::Path, package: &str) {
-    let manifest_path = project_dir.join("test-project.acaprj");
-    let mut manifest = std::fs::read_to_string(&manifest_path)
+    let manifests: Vec<_> = std::fs::read_dir(project_dir)
+        .unwrap()
+        .filter_map(|entry| {
+            let path = entry.unwrap().path();
+            let name = path.file_name()?.to_str()?;
+            (!name.starts_with('.') && name.ends_with(".acaprj") && path.is_file()).then_some(path)
+        })
+        .collect();
+    assert_eq!(manifests.len(), 1, "expected one .acaprj in {}", project_dir.display());
+    let manifest_path = &manifests[0];
+    let mut manifest = std::fs::read_to_string(manifest_path)
         .unwrap()
         .parse::<toml_edit::DocumentMut>()
         .unwrap();

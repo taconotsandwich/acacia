@@ -241,29 +241,17 @@ pub fn holders<'a>(projects: &'a [Project], path: &str) -> BTreeSet<&'a str> {
     holders
 }
 
-/// The projects `step` builds: the one its `dotnet build` or `dotnet test`
-/// names; every library when it is a cargo step that needs dotnet; what its
-/// producers build; and every project those reference, to the end.
-pub fn reach<'a>(
-    step: &CatalogStep,
-    steps: &BTreeMap<&str, &CatalogStep>,
-    projects: &'a [Project],
-) -> BTreeSet<&'a str> {
+/// Every project in `roots` and every project they reference, to the end.
+pub fn project_closure<'a>(roots: impl IntoIterator<Item = &'a str>, projects: &'a [Project]) -> BTreeSet<&'a str> {
     let mut reached = BTreeSet::new();
-    let mut visited = BTreeSet::new();
-    let mut pending = vec![step];
-    while let Some(step) = pending.pop() {
-        if !visited.insert(step.id.as_str()) {
-            continue;
+    let mut pending = Vec::new();
+    for root in roots {
+        if let Some(project) = projects.iter().find(|project| project.name == root)
+            && reached.insert(project.name.as_str())
+        {
+            pending.push(project.name.as_str());
         }
-        reached.extend(built(step, projects));
-        pending.extend(
-            step.dependencies
-                .iter()
-                .filter_map(|id| steps.get(id.as_str()).copied()),
-        );
     }
-    let mut pending = reached.iter().copied().collect::<Vec<_>>();
     while let Some(name) = pending.pop() {
         let Some(project) = projects.iter().find(|project| project.name == name) else {
             continue;
@@ -279,22 +267,51 @@ pub fn reach<'a>(
     reached
 }
 
+/// The project in `projects` whose root-relative `.csproj` path equals `path`.
+pub fn project_for_path<'a>(path: &str, projects: &'a [Project]) -> Option<&'a str> {
+    let normalized = join(Path::new(""), path).map(PathBuf::from)?;
+    projects
+        .iter()
+        .find(|project| normalized == project.folder.join(format!("{}.csproj", project.name)))
+        .map(|project| project.name.as_str())
+}
+
+/// The projects `step` builds: the one its `dotnet build` or `dotnet test`
+/// names; every library when it is a cargo step that needs dotnet; what its
+/// producers build; and every project those reference, to the end.
+pub fn reach<'a>(
+    step: &CatalogStep,
+    steps: &BTreeMap<&str, &CatalogStep>,
+    projects: &'a [Project],
+) -> BTreeSet<&'a str> {
+    let mut roots = BTreeSet::new();
+    let mut visited = BTreeSet::new();
+    let mut pending = vec![step];
+    while let Some(step) = pending.pop() {
+        if !visited.insert(step.id.as_str()) {
+            continue;
+        }
+        roots.extend(built(step, projects));
+        pending.extend(
+            step.dependencies
+                .iter()
+                .filter_map(|id| steps.get(id.as_str()).copied()),
+        );
+    }
+    project_closure(roots, projects)
+}
+
 /// The projects `step`'s own command builds, references aside.
 fn built<'a>(step: &CatalogStep, projects: &'a [Project]) -> Vec<&'a str> {
     if let [program, verb, arguments @ ..] = step.command.as_slice()
         && program == "dotnet"
         && matches!(verb.as_str(), "build" | "test")
     {
-        let named = arguments
+        return arguments
             .iter()
             .find(|argument| argument.ends_with(".csproj"))
-            .and_then(|argument| join(Path::new(""), argument));
-        return projects
-            .iter()
-            .filter(|project| {
-                named.as_deref().map(PathBuf::from) == Some(project.folder.join(format!("{}.csproj", project.name)))
-            })
-            .map(|project| project.name.as_str())
+            .and_then(|argument| project_for_path(argument, projects))
+            .into_iter()
             .collect();
     }
     if request(&step.command).is_some() && step.needs.iter().any(|need| need == "dotnet") {

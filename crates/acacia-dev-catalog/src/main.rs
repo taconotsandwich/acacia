@@ -12,6 +12,11 @@ fn main() -> ExitCode {
     {
         return feature_command::run(arguments).unwrap_or_else(|error| acacia_dev_support::task_exit(Err(error)));
     }
+    if let [command, arguments @ ..] = args.as_slice()
+        && command == "covering-benchmarks"
+    {
+        return acacia_dev_support::task_exit(acacia_dev_catalog::covering::benchmarks::print(arguments));
+    }
     match args.as_slice() {
         [command] if command == "build-groups" => {
             acacia_dev_support::task_exit(acacia_dev_catalog::step_catalog::print_build_groups())

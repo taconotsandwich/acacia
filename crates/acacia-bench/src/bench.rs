@@ -149,6 +149,8 @@ fn print_help() {
     println!("Commands:");
     println!("  list [SET|TARGET]     List case IDs, owning targets, runners and capabilities.");
     println!("  check                Validate the entire registry and source coverage; no set argument.");
+    println!("  covering [BASE]      List targets covering changes since BASE (default main) or");
+    println!("                       --path PATH..., counted first, with ready run commands.");
     println!("  build [SET|TARGET]    Prepare/cache binaries, samples and fixtures without measuring.");
     println!("  run [SET|TARGET]      Prepare current inputs, measure repeats, save the latest run");
     println!("                       and print each case's median, extremes and repeat count.");

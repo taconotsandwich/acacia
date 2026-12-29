@@ -109,7 +109,7 @@ inspect *args:
     *) exec cargo run --quiet -p acacia-dev-inspect --features editor-package-acacia-rendering2d,editor-package-acacia-rendering3d --locked -- "$@" ;;
     esac
 
-# Benchmark with list, check, build, run, compare, record and gate at core, from one registry and result store.
+# Benchmark (list, check, covering, build, run, compare, record, gate) at core, from one registry and result store.
 [group("performance")]
 [env("ACACIA_GPU_TEST_ADAPTER", "hardware")]
 bench *args: (local-ready "valgrind" "libclang" "nasm")
@@ -118,6 +118,9 @@ bench *args: (local-ready "valgrind" "libclang" "nasm")
     for a; do [ "$a" != --profile ] || exec {{ quote(justfile_directory() / ".config/just/profile") }} bench "$0" "$@"; done
     . {{ quote(justfile_directory() / ".config/just/local-env") }}
     acacia_local_env {{ quote(justfile_directory()) }}
+    case "${1-}" in
+    covering) shift; exec cargo run --quiet -p acacia-dev-catalog --locked -- covering-benchmarks "$@" ;;
+    esac
     exec cargo run --quiet -p acacia-bench --locked -- "$@"
 
 # Build a development bundle, core unless one is named; install/reinstall/uninstall manage the app, dev the slots.

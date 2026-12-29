@@ -144,6 +144,7 @@ judge no sample, so a gate that passes has compared something.
 ## Entry points
 
 - The `acacia-bench` binary behind `just bench`: `list`, `check`,
-  `build`, `run`, `show`, `functions`, `compare`, `record`, `gate`.
+  `build`, `run`, `show`, `functions`, `compare`, `record`, `gate`
+  (`just bench covering` dispatches to `acacia-dev-catalog`).
 - Library: `BenchmarkRegistry::load`, `select`, `PACKAGE_NAME`,
   `registry::BENCHMARK_MANIFEST_SCHEMA`.
