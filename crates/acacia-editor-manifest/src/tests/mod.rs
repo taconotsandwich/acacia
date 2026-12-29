@@ -65,7 +65,7 @@ fn builtin_manifest_contains_core_authoring_components() {
         "MeshRenderer",
         "DirectionalLight3D",
         "PointLight3D",
-        "SpotLight",
+        "SpotLight3D",
         "Collider3D",
         "Rigidbody3D",
         "AudioListener3D",

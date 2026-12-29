@@ -3,7 +3,7 @@ use acacia_ecs::{World, WorldTransform2D, WorldTransform3D};
 use acacia_editor_host::world_view::extensions::WorldViewGuidePainter;
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::{ViewportPalette, rgba_u8};
-use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight};
+use acacia_light3d::{DirectionalLight3D, PointLight3D, SpotLight3D};
 use acacia_render3d::Camera3D;
 use glam::{Mat4, Quat, Vec2, Vec3};
 
@@ -53,7 +53,7 @@ fn world() -> World {
     let mut world = World::new();
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<SpotLight3D>("SpotLight3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<Camera3D>("Camera3D");
     world
@@ -164,7 +164,7 @@ fn a_spot_light_draws_its_cone_to_the_outer_circle_and_a_dim_dashed_inner_circle
     let light = placed(&mut world, position, Quat::IDENTITY);
     world.add_component(
         light,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_range(5.0)
             .unwrap()
             .with_inner_angle(0.2)
@@ -285,7 +285,7 @@ fn spot_light_handles_drag_the_range_at_the_tip_and_the_outer_angle_on_the_rim()
     let light = placed(&mut world, Vec3::ZERO, Quat::IDENTITY);
     world.add_component(
         light,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_range(4.0)
             .unwrap()
             .with_inner_angle(0.25)
@@ -301,7 +301,10 @@ fn spot_light_handles_drag_the_range_at_the_tip_and_the_outer_angle_on_the_rim()
         );
     };
 
-    assert_eq!((range.component, range.field, range.value), ("SpotLight", "range", 4.0));
+    assert_eq!(
+        (range.component, range.field, range.value),
+        ("SpotLight3D", "range", 4.0)
+    );
     assert!(
         range.at.abs_diff_eq(Vec3::Z * 4.0, EPSILON),
         "at the tip: {:?}",
@@ -312,7 +315,7 @@ fn spot_light_handles_drag_the_range_at_the_tip_and_the_outer_angle_on_the_rim()
 
     assert_eq!(
         (outer.component, outer.field, outer.value),
-        ("SpotLight", "outer_angle", 0.5)
+        ("SpotLight3D", "outer_angle", 0.5)
     );
     let rim = Vec3::new(0.0, 4.0 * 0.5_f32.tan(), 4.0);
     assert!(outer.at.abs_diff_eq(rim, EPSILON), "on the rim: {:?}", outer.at);
@@ -329,7 +332,7 @@ fn spot_light_handles_drag_the_range_at_the_tip_and_the_outer_angle_on_the_rim()
 
     (range.write)(&mut world, light, 9.0);
     (outer.write)(&mut world, light, 0.75);
-    let light = world.get_component::<SpotLight>(light).unwrap();
+    let light = world.get_component::<SpotLight3D>(light).unwrap();
     assert_eq!((light.range(), light.outer_angle()), (9.0, 0.75));
 }
 

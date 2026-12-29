@@ -3,7 +3,7 @@ use crate::ffi_types::{
 };
 use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out};
-use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
@@ -15,7 +15,7 @@ const DIRECTIONAL_MISSING: &str = "entity has no DirectionalLight3D component";
 const POINT_OVERLAY: &str = "acacia.light3d.point";
 const POINT_MISSING: &str = "entity has no PointLight3D component";
 const SPOT_OVERLAY: &str = "acacia.light3d.spot";
-const SPOT_MISSING: &str = "entity has no SpotLight component";
+const SPOT_MISSING: &str = "entity has no SpotLight3D component";
 const RECT_OVERLAY: &str = "acacia.light3d.rect";
 const RECT_MISSING: &str = "entity has no RectLight component";
 const DISC_OVERLAY: &str = "acacia.light3d.disc";
@@ -94,9 +94,9 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
 
 /// The builders refuse an inner angle above the outer one, so the record's
 /// outer angle is set while the inner one is 0.
-fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight, RecordError> {
+fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight3D, RecordError> {
     let (casts_shadows, contact_shadows) = shadow_flags(data.casts_shadows, data.contact_shadows)?;
-    Ok(SpotLight::default()
+    Ok(SpotLight3D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
         .with_range(data.range)?
@@ -109,7 +109,7 @@ fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight, RecordError> {
         .with_shadow_resolution(data.shadow_resolution)?)
 }
 
-pub(crate) fn encode_spot(light: &SpotLight) -> FfiSpotLight3D {
+pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
     let color = light.color();
     FfiSpotLight3D {
         color_r: color.r,
@@ -246,14 +246,14 @@ pub extern "C" fn acacia_point_light3d_set(entity: FfiEntity, data: In<'_, FfiPo
     acacia_ffi_abi::guard(|| set_record(entity, data, POINT_OVERLAY, POINT_MISSING, decode_point))
 }
 
-/// Read the entity's [`SpotLight`] into `out`.
+/// Read the entity's [`SpotLight3D`] into `out`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_spot_light3d_get(entity: FfiEntity, out: Out<'_, FfiSpotLight3D>) -> StatusCode {
     acacia_ffi_abi::guard(|| get_light(entity, out, SPOT_OVERLAY, SPOT_MISSING, encode_spot))
 }
 
-/// Replace the entity's [`SpotLight`] with `data`.
+/// Replace the entity's [`SpotLight3D`] with `data`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_spot_light3d_set(entity: FfiEntity, data: In<'_, FfiSpotLight3D>) -> StatusCode {

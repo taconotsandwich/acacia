@@ -8,7 +8,7 @@ mod buffers;
 mod kinds;
 use crate::ffi_types::{FfiDirectionalLight3D, FfiPointLight3D, FfiSpotLight3D};
 use acacia_ffi_abi::Out;
-use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{
@@ -23,7 +23,7 @@ fn setup_world() -> World {
     let mut world = World::new();
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<SpotLight3D>("SpotLight3D");
     world.register_component::<RectLight>("RectLight");
     world.register_component::<DiscLight>("DiscLight");
     world
@@ -48,7 +48,7 @@ fn point(entity: FfiEntity) -> FfiPointLight3D {
 }
 
 fn spot(entity: FfiEntity) -> FfiSpotLight3D {
-    read(acacia_spot_light3d_get, entity, encode_spot(&SpotLight::default()))
+    read(acacia_spot_light3d_get, entity, encode_spot(&SpotLight3D::default()))
 }
 
 #[test]
@@ -57,7 +57,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
     let entity = world.spawn();
     world.add_component(entity, DirectionalLight3D::default());
     world.add_component(entity, PointLight3D::default());
-    world.add_component(entity, SpotLight::default());
+    world.add_component(entity, SpotLight3D::default());
     enter_world(&mut world, |scope| {
         let directional_data = FfiDirectionalLight3D {
             color_r: 1.0,
@@ -115,7 +115,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             let live = world.get_component::<PointLight3D>(entity).unwrap();
             assert_eq!(live.range(), 25.0);
             assert_eq!(live.source_radius(), 0.15);
-            let live = world.get_component::<SpotLight>(entity).unwrap();
+            let live = world.get_component::<SpotLight3D>(entity).unwrap();
             assert_eq!(live.inner_angle(), 0.2);
             assert_eq!(live.outer_angle(), 0.5);
             assert_eq!(live.shadow_resolution(), 128);
@@ -130,7 +130,7 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
     let entity = world.spawn();
     world.add_component(entity, DirectionalLight3D::default());
     world.add_component(entity, PointLight3D::default());
-    world.add_component(entity, SpotLight::default());
+    world.add_component(entity, SpotLight3D::default());
     enter_world(&mut world, |scope| {
         let directional_data = encode_directional(&DirectionalLight3D::default());
         for (invalid, message) in [
@@ -213,7 +213,7 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
             );
             assert_eq!(peek_last_error(), message);
         }
-        let spot_data = encode_spot(&SpotLight::default());
+        let spot_data = encode_spot(&SpotLight3D::default());
         for (invalid, message) in [
             (
                 FfiSpotLight3D {
@@ -259,8 +259,8 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
                 Some(&PointLight3D::default())
             );
             assert_eq!(
-                world.get_component::<SpotLight>(entity).as_deref(),
-                Some(&SpotLight::default())
+                world.get_component::<SpotLight3D>(entity).as_deref(),
+                Some(&SpotLight3D::default())
             );
         });
     })
@@ -273,13 +273,13 @@ fn light_get_reports_a_missing_kind_a_null_out_a_dead_entity_and_no_world() {
     let entity = world.spawn();
     let dead = world.spawn();
     world.despawn(dead);
-    let mut out = encode_spot(&SpotLight::default());
+    let mut out = encode_spot(&SpotLight3D::default());
     enter_world(&mut world, |_| {
         assert_eq!(
             acacia_spot_light3d_get(entity.into(), Out::from(&mut out)),
             StatusCode::ComponentNotFound
         );
-        assert_eq!(peek_last_error(), "entity has no SpotLight component");
+        assert_eq!(peek_last_error(), "entity has no SpotLight3D component");
         assert_eq!(
             acacia_spot_light3d_get(entity.into(), Out::null()),
             StatusCode::InvalidArgument

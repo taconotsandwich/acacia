@@ -186,7 +186,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "out", type = "*mut SpotLight3D" },
 ]
-doc = "Read the SpotLight component from an entity."
+doc = "Read the SpotLight3D component from an entity."
 
 [[functions]]
 name = "acacia_spot_light3d_set"
@@ -196,7 +196,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "data", type = "*const SpotLight3D" },
 ]
-doc = "Replace the SpotLight component an entity already has."
+doc = "Replace the SpotLight3D component an entity already has."
 
 [[functions]]
 name = "acacia_rect_light_get"

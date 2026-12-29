@@ -27,7 +27,7 @@ fn light_upload_world() -> Option<World> {
     world.register_component::<WorldTransform3D>("WorldTransform3D");
     world.register_component::<DirectionalLight3D>("DirectionalLight3D");
     world.register_component::<PointLight3D>("PointLight3D");
-    world.register_component::<SpotLight>("SpotLight");
+    world.register_component::<SpotLight3D>("SpotLight3D");
     world.register_component::<RectLight>("RectLight");
     world.register_component::<DiscLight>("DiscLight");
     world.insert_resource(gpu);
@@ -109,7 +109,7 @@ fn uploaded_with_color(color: Color) -> Option<Vec<GpuLight3D>> {
             world.add_component(entity, WorldTransform3D::identity());
         )*};
     }
-    spawn!(DirectionalLight3D, PointLight3D, SpotLight, RectLight, DiscLight);
+    spawn!(DirectionalLight3D, PointLight3D, SpotLight3D, RectLight, DiscLight);
     let lights = read_uploaded_lights(&mut world);
     let kinds: Vec<f32> = lights.iter().map(|light| light.direction_type[3]).collect();
     assert_eq!(kinds, [0.0, 1.0, 2.0, 3.0, 4.0]);
@@ -182,7 +182,7 @@ fn gpu_light_from_point() {
 
 #[test]
 fn gpu_light_from_spot() {
-    let light = SpotLight::default()
+    let light = SpotLight3D::default()
         .with_color(Color::WHITE)
         .unwrap()
         .with_intensity(800.0)
@@ -255,7 +255,7 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
     let spot_30 = world.spawn();
     world.add_component(
         spot_30,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_inner_angle(20.0_f32.to_radians())
             .unwrap()
             .with_outer_angle(outer_30)
@@ -267,7 +267,7 @@ fn prepare_lights_concentrates_spot_power_as_cone_narrows() {
     let spot_15 = world.spawn();
     world.add_component(
         spot_15,
-        SpotLight::default()
+        SpotLight3D::default()
             .with_inner_angle(10.0_f32.to_radians())
             .unwrap()
             .with_outer_angle(outer_15)
@@ -354,7 +354,9 @@ fn prepare_lights_uploads_shadow_and_contact_flags() {
     let spot = world.spawn();
     world.add_component(
         spot,
-        SpotLight::default().with_casts_shadows(true).with_contact_shadows(true),
+        SpotLight3D::default()
+            .with_casts_shadows(true)
+            .with_contact_shadows(true),
     );
     world.add_component(spot, WorldTransform3D::identity());
 
@@ -385,7 +387,7 @@ fn prepare_lights_uploads_source_sizes() {
     world.add_component(point, PointLight3D::default().with_source_radius(0.25).unwrap());
     world.add_component(point, WorldTransform3D::identity());
     let spot = world.spawn();
-    world.add_component(spot, SpotLight::default().with_source_radius(0.1).unwrap());
+    world.add_component(spot, SpotLight3D::default().with_source_radius(0.1).unwrap());
     world.add_component(spot, WorldTransform3D::identity());
 
     let lights = read_uploaded_lights(&mut world);

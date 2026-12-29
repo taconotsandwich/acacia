@@ -14,7 +14,7 @@ fn lights_expose_shadow_contact_and_physical_source_settings() {
     assert_eq!(point.source_radius, 0.0);
     assert!(point.shadow_resolution > 0);
 
-    let spot = SpotLight::default();
+    let spot = SpotLight3D::default();
     assert!(spot.casts_shadows);
     assert!(!spot.contact_shadows);
     assert_eq!(spot.source_radius, 0.0);
@@ -86,7 +86,7 @@ fn point_light_clone_eq() {
 
 #[test]
 fn spot_light_defaults() {
-    let light = SpotLight::default();
+    let light = SpotLight3D::default();
     assert_eq!(light.color, Vec3::ONE);
     assert_eq!(light.intensity, 800.0);
     assert_eq!(light.range, 30.0);
@@ -96,12 +96,76 @@ fn spot_light_defaults() {
 
 #[test]
 fn spot_light_component_name() {
-    assert_eq!(SpotLight::name(), "SpotLight");
+    assert_eq!(SpotLight3D::name(), "SpotLight3D");
+}
+
+#[test]
+fn spot_light_node_table_uses_spot_light_3d_and_refuses_old_key() {
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(crate::LightPlugin3D);
+    let registry = app
+        .world
+        .remove_resource::<acacia_node::NodeComponentRegistry>()
+        .unwrap();
+
+    let node_toml = |node_id: &str, table: &str| {
+        format!(
+            r#"
+[node_file]
+id = "00000000-0000-0000-0000-000000000001"
+name = "SpotLight3DTest"
+format_version = {format}
+
+[[node]]
+id = "{node_id}"
+name = "Lamp"
+order = 0
+dimension = "3d"
+
+[node.transform_3d]
+position = [0.0, 0.0, 0.0]
+rotation = [0.0, 0.0, 0.0, 1.0]
+scale = [1.0, 1.0, 1.0]
+
+[node.components.{table}]
+intensity = 1200.0
+range = 15.0
+"#,
+            format = acacia_node::NODE_FILE_FORMAT
+        )
+    };
+
+    let loaded = acacia_node::load_node(
+        &mut app.world,
+        &registry,
+        &node_toml("00000000-0000-0000-0000-000000000010", "SpotLight3D"),
+    )
+    .expect("node file with SpotLight3D table loads");
+    {
+        let light = app
+            .world
+            .get_component::<SpotLight3D>(loaded.root_entities[0])
+            .expect("loaded entity carries SpotLight3D");
+        assert_eq!(light.intensity(), 1200.0);
+        assert_eq!(light.range(), 15.0);
+    }
+
+    let err = acacia_node::load_node(
+        &mut app.world,
+        &registry,
+        &node_toml("00000000-0000-0000-0000-000000000011", "SpotLight"),
+    )
+    .expect_err("node file with old SpotLight table is refused");
+    assert!(
+        matches!(err, acacia_node::NodeError::UnknownComponent(ref name) if name == "SpotLight"),
+        "expected UnknownComponent(\"SpotLight\"), got {err:?}"
+    );
 }
 
 #[test]
 fn spot_light_custom_values() {
-    let light = SpotLight {
+    let light = SpotLight3D {
         color: Vec3::new(0.8, 0.8, 1.0),
         intensity: 400.0,
         range: 10.0,
@@ -118,7 +182,7 @@ fn spot_light_custom_values() {
 
 #[test]
 fn spot_light_clone_eq() {
-    let light = SpotLight::default();
+    let light = SpotLight3D::default();
     let cloned = light.clone();
     assert_eq!(light, cloned);
 }

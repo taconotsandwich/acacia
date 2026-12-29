@@ -19,7 +19,7 @@ internal enum ManagedComponentKind : uint
     Camera3D = 12,
     DirectionalLight3D = 13,
     PointLight3D = 14,
-    SpotLight = 15,
+    SpotLight3D = 15,
     LineRenderer = 16,
     TrailRenderer = 17,
     MeshRenderer = 18,
@@ -148,7 +148,7 @@ internal static partial class ComponentRegistry
         RegisterNativeKind<global::Acacia.Engine.Lighting3D.PointLight3D>(ManagedComponentKind.PointLight3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-        RegisterNativeKind<global::Acacia.Engine.Lighting3D.SpotLight>(ManagedComponentKind.SpotLight);
+        RegisterNativeKind<global::Acacia.Engine.Lighting3D.SpotLight3D>(ManagedComponentKind.SpotLight3D);
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.LineRenderer>(ManagedComponentKind.LineRenderer);
@@ -415,7 +415,7 @@ internal static partial class ComponentRegistry
             ManagedComponentKind.PointLight3D => new global::Acacia.Engine.Lighting3D.PointLight3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-            ManagedComponentKind.SpotLight => new global::Acacia.Engine.Lighting3D.SpotLight(entity),
+            ManagedComponentKind.SpotLight3D => new global::Acacia.Engine.Lighting3D.SpotLight3D(entity),
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.LineRenderer => new global::Acacia.Engine.Rendering3D.LineRenderer(entity),

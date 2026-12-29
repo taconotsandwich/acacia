@@ -45,7 +45,8 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
             .register_component::<acacia_light3d::DirectionalLight3D>("DirectionalLight3D");
         app.world
             .register_component::<acacia_light3d::PointLight3D>("PointLight3D");
-        app.world.register_component::<acacia_light3d::SpotLight>("SpotLight");
+        app.world
+            .register_component::<acacia_light3d::SpotLight3D>("SpotLight3D");
         app.world.register_component::<acacia_light3d::RectLight>("RectLight");
         app.world.register_component::<acacia_light3d::DiscLight>("DiscLight");
         app.world

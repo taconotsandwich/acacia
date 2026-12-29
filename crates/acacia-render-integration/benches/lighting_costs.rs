@@ -12,7 +12,7 @@ use acacia_core::{Asset, AssetId};
 use acacia_gpu::GpuDevice;
 use acacia_light3d::{
     PointLight3D, ProbeVolume, ProbeVolumeData, ProbeVolumeSample, ReflectionProbe, ReflectionProbeMode,
-    ReflectionProbeUpdate, ShadowState, SpotLight,
+    ReflectionProbeUpdate, ShadowState, SpotLight3D,
 };
 use acacia_loader::AssetServer;
 use acacia_loader::catalog::{Catalog, CatalogEntry, GroupDescriptor, GroupId};
@@ -182,7 +182,7 @@ fn spawn_punctual(app: &mut App, count: u32, shadows: bool) {
         } else {
             app.world.add_component(
                 entity,
-                SpotLight::default()
+                SpotLight3D::default()
                     .with_intensity(15.0 * share)
                     .and_then(|light| light.with_range(4.0))
                     .expect("a valid spot light")

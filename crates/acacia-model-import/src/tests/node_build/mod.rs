@@ -113,7 +113,7 @@ fn lights_with_color(color: [f32; 3]) -> [(ModelLight, &'static str); 3] {
                 inner_angle: 15.0_f32.to_radians(),
                 outer_angle: 30.0_f32.to_radians(),
             },
-            "acacia.render3d.SpotLight",
+            "acacia.render3d.SpotLight3D",
         ),
     ]
 }
@@ -179,7 +179,7 @@ fn spot_light_imports_less_power_than_point_light_at_same_intensity() {
             inner_angle: 15.0_f32.to_radians(),
             outer_angle,
         },
-        "acacia.render3d.SpotLight",
+        "acacia.render3d.SpotLight3D",
     );
     let point = imported_light_intensity(
         ModelLight::Point {
@@ -240,7 +240,7 @@ fn imported_lights_write_only_fields_their_descriptors_declare() {
                 inner_angle: 15.0_f32.to_radians(),
                 outer_angle: 30.0_f32.to_radians(),
             },
-            "SpotLight",
+            "SpotLight3D",
         ),
     ];
 

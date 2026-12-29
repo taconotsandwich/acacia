@@ -1,7 +1,7 @@
 //! The same terrain surface and mesh use the canonical forward lighting.
 use super::*;
 use acacia_core::Entity;
-use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight};
+use acacia_light3d::{DiscLight, PointLight3D, RectLight, SpotLight3D};
 
 const LIT_TERRAIN: Extra = Extra {
     registries: TERRAIN_REGISTRIES,
@@ -67,7 +67,7 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                 ),
                 Source::Spot => app.world.add_component(
                     entity,
-                    SpotLight::default()
+                    SpotLight3D::default()
                         .with_intensity(80000.0)
                         .unwrap()
                         .with_range(100.0)

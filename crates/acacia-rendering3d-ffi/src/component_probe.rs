@@ -9,7 +9,7 @@ pub(super) fn exists(
         12 => component_exists!(12, world, entity, acacia_render3d::Camera3D),
         13 => component_exists!(13, world, entity, acacia_light3d::DirectionalLight3D),
         14 => component_exists!(14, world, entity, acacia_light3d::PointLight3D),
-        15 => component_exists!(15, world, entity, acacia_light3d::SpotLight),
+        15 => component_exists!(15, world, entity, acacia_light3d::SpotLight3D),
         16 => component_exists!(16, world, entity, acacia_line::LineRenderer),
         17 => component_exists!(17, world, entity, acacia_line::TrailRenderer),
         18 => component_exists!(18, world, entity, acacia_render3d::MeshRenderer),

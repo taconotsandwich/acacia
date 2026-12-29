@@ -29,7 +29,7 @@ public sealed class Light3DExceptionTests
             Refuses(Light3DError.SourceRadiusOutOfRange, () => light.SourceRadius = -1f);
             Assert.Equal(range, light.Range);
         });
-        WithComponent<SpotLight>(light =>
+        WithComponent<SpotLight3D>(light =>
         {
             light.InnerAngle = 0.25f;
             light.OuterAngle = 0.5f;

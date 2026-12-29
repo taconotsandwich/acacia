@@ -251,7 +251,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
         | "Decal"
         | "DirectionalLight3D"
         | "PointLight3D"
-        | "SpotLight"
+        | "SpotLight3D"
         | "RectLight"
         | "DiscLight"
         | "ReflectionProbe"

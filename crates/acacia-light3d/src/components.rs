@@ -310,7 +310,7 @@ impl PointLight3D {
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component)]
 #[serde(default)]
 #[component(enableable)]
-pub struct SpotLight {
+pub struct SpotLight3D {
     pub(crate) color: Vec3,
     /// Luminous power in lumens.
     pub(crate) intensity: f32,
@@ -328,7 +328,7 @@ pub struct SpotLight {
     pub(crate) shadow_resolution: u32,
 }
 
-impl Default for SpotLight {
+impl Default for SpotLight3D {
     fn default() -> Self {
         Self {
             color: Vec3::ONE,
@@ -344,7 +344,7 @@ impl Default for SpotLight {
     }
 }
 
-impl SpotLight {
+impl SpotLight3D {
     /// The color, encoded in sRGB; alpha reads 1.
     pub fn color(&self) -> Color {
         Color::new(self.color.x, self.color.y, self.color.z, 1.0)
@@ -352,8 +352,8 @@ impl SpotLight {
 
     /// Set the color; its alpha is ignored. Refuses a channel outside 0 to 1.
     pub fn set_color(&mut self, color: Color) -> Result<(), Light3DError> {
-        let color = engine::check_set_spot_light_color(self, color)?;
-        engine::apply_set_spot_light_color(self, color);
+        let color = engine::check_set_spot_light_3d_color(self, color)?;
+        engine::apply_set_spot_light_3d_color(self, color);
         Ok(())
     }
 
@@ -369,8 +369,8 @@ impl SpotLight {
 
     /// Set the intensity in lumens. Refuses a negative or non-finite value.
     pub fn set_intensity(&mut self, intensity: f32) -> Result<(), Light3DError> {
-        let intensity = engine::check_set_spot_light_intensity(self, intensity)?;
-        engine::apply_set_spot_light_intensity(self, intensity);
+        let intensity = engine::check_set_spot_light_3d_intensity(self, intensity)?;
+        engine::apply_set_spot_light_3d_intensity(self, intensity);
         Ok(())
     }
 
@@ -386,8 +386,8 @@ impl SpotLight {
 
     /// Set the range. Refuses anything but a finite value above 0.
     pub fn set_range(&mut self, range: f32) -> Result<(), Light3DError> {
-        let range = engine::check_set_spot_light_range(self, range)?;
-        engine::apply_set_spot_light_range(self, range);
+        let range = engine::check_set_spot_light_3d_range(self, range)?;
+        engine::apply_set_spot_light_3d_range(self, range);
         Ok(())
     }
 
@@ -404,8 +404,8 @@ impl SpotLight {
     /// Set the inner cone angle in radians. Refuses a value outside 0 to PI, or
     /// above the outer angle.
     pub fn set_inner_angle(&mut self, inner_angle: f32) -> Result<(), Light3DError> {
-        let inner_angle = engine::check_set_spot_light_inner_angle(self, inner_angle)?;
-        engine::apply_set_spot_light_inner_angle(self, inner_angle);
+        let inner_angle = engine::check_set_spot_light_3d_inner_angle(self, inner_angle)?;
+        engine::apply_set_spot_light_3d_inner_angle(self, inner_angle);
         Ok(())
     }
 
@@ -422,8 +422,8 @@ impl SpotLight {
     /// Set the outer cone angle in radians. Refuses a value outside 0 to PI, or
     /// below the inner angle.
     pub fn set_outer_angle(&mut self, outer_angle: f32) -> Result<(), Light3DError> {
-        let outer_angle = engine::check_set_spot_light_outer_angle(self, outer_angle)?;
-        engine::apply_set_spot_light_outer_angle(self, outer_angle);
+        let outer_angle = engine::check_set_spot_light_3d_outer_angle(self, outer_angle)?;
+        engine::apply_set_spot_light_3d_outer_angle(self, outer_angle);
         Ok(())
     }
 
@@ -467,8 +467,8 @@ impl SpotLight {
 
     /// Set the emitter radius in metres. Refuses a negative or non-finite value.
     pub fn set_source_radius(&mut self, source_radius: f32) -> Result<(), Light3DError> {
-        let source_radius = engine::check_set_spot_light_source_radius(self, source_radius)?;
-        engine::apply_set_spot_light_source_radius(self, source_radius);
+        let source_radius = engine::check_set_spot_light_3d_source_radius(self, source_radius)?;
+        engine::apply_set_spot_light_3d_source_radius(self, source_radius);
         Ok(())
     }
 
@@ -484,8 +484,8 @@ impl SpotLight {
 
     /// Set the requested shadow map edge length in pixels. Refuses 0.
     pub fn set_shadow_resolution(&mut self, shadow_resolution: u32) -> Result<(), Light3DError> {
-        let shadow_resolution = engine::check_set_spot_light_shadow_resolution(self, shadow_resolution)?;
-        engine::apply_set_spot_light_shadow_resolution(self, shadow_resolution);
+        let shadow_resolution = engine::check_set_spot_light_3d_shadow_resolution(self, shadow_resolution)?;
+        engine::apply_set_spot_light_3d_shadow_resolution(self, shadow_resolution);
         Ok(())
     }
 

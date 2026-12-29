@@ -55,7 +55,7 @@ macro_rules! assert_shared_light_rules {
 fn every_light_refuses_a_bad_color_intensity_or_shadow_resolution() {
     assert_shared_light_rules!(DirectionalLight3D);
     assert_shared_light_rules!(PointLight3D);
-    assert_shared_light_rules!(SpotLight);
+    assert_shared_light_rules!(SpotLight3D);
     assert_shared_light_rules!(RectLight);
     assert_shared_light_rules!(DiscLight);
 }
@@ -80,7 +80,7 @@ fn point_and_spot_lights_need_a_positive_range_and_a_non_negative_source() {
         refuses(&PointLight3D::default(), Light3DError::RangeOutOfRange, |light| {
             light.set_range(bad)
         });
-        refuses(&SpotLight::default(), Light3DError::RangeOutOfRange, |light| {
+        refuses(&SpotLight3D::default(), Light3DError::RangeOutOfRange, |light| {
             light.set_range(bad)
         });
     }
@@ -90,7 +90,7 @@ fn point_and_spot_lights_need_a_positive_range_and_a_non_negative_source() {
             Light3DError::SourceRadiusOutOfRange,
             |light| light.set_source_radius(bad),
         );
-        refuses(&SpotLight::default(), Light3DError::SourceRadiusOutOfRange, |light| {
+        refuses(&SpotLight3D::default(), Light3DError::SourceRadiusOutOfRange, |light| {
             light.set_source_radius(bad)
         });
     }
@@ -99,7 +99,7 @@ fn point_and_spot_lights_need_a_positive_range_and_a_non_negative_source() {
         .and_then(|light| light.with_source_radius(0.25))
         .unwrap();
     assert_eq!((point.range(), point.source_radius()), (0.01, 0.25));
-    let spot = SpotLight::default()
+    let spot = SpotLight3D::default()
         .with_range(0.01)
         .and_then(|light| light.with_source_radius(0.25))
         .unwrap();
@@ -108,7 +108,7 @@ fn point_and_spot_lights_need_a_positive_range_and_a_non_negative_source() {
 
 #[test]
 fn a_spot_light_orders_its_cone_angles_within_pi() {
-    let start = SpotLight::default()
+    let start = SpotLight3D::default()
         .with_outer_angle(0.5)
         .and_then(|light| light.with_inner_angle(0.25))
         .unwrap();

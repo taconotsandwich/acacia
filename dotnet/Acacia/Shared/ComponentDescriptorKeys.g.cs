@@ -46,7 +46,7 @@ namespace Acacia.Shared
             "GpuParticleSystem2D" => "acacia.particles2d.GpuParticleSystem2D",
             "DirectionalLight3D" => "acacia.render3d.DirectionalLight3D",
             "PointLight3D" => "acacia.render3d.PointLight3D",
-            "SpotLight" => "acacia.render3d.SpotLight",
+            "SpotLight3D" => "acacia.render3d.SpotLight3D",
             "RectLight" => "acacia.render3d.RectLight",
             "DiscLight" => "acacia.render3d.DiscLight",
             "ReflectionProbe" => "acacia.render3d.ReflectionProbe",
