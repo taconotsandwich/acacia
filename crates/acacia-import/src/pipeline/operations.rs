@@ -455,10 +455,10 @@ impl ImportPipeline {
                 |record| self.recorded_outputs_are_valid(record),
             )?;
             if revalidated.is_current() && revalidated.action() == &action {
-                if self.action_cache.is_none() {
-                    let record = previous_record
-                        .as_ref()
-                        .expect("skip requires an existing import record");
+                let record = previous_record
+                    .as_ref()
+                    .expect("skip requires an existing import record");
+                if self.action_cache.is_none() || record.action != action {
                     prune_stale_subassets(&mut self.registry, record);
                     let write = self
                         .write

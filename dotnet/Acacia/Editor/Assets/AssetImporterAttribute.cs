@@ -3,7 +3,8 @@ namespace Acacia.Editor.Assets;
 /// <summary>
 /// Declares an <see cref="AssetImporter"/> that owns source files with the given
 /// extensions. The import worker runs it; changing <see cref="Version"/>
-/// reimports every asset it produced.
+/// reimports every asset it produced, while rebuilding code at the same
+/// <see cref="Version"/> keeps existing results until a reimport.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class, AllowMultiple = false, Inherited = false)]
 public sealed class AssetImporterAttribute : Attribute
@@ -13,7 +14,10 @@ public sealed class AssetImporterAttribute : Attribute
     /// <summary>Lowercase id, unique across every importer the project loads.</summary>
     public string Id { get; }
 
-    /// <summary>The importer's algorithm version, starting at 1.</summary>
+    /// <summary>
+    /// The importer's algorithm version, defaulting to 0. Rebuilding code without
+    /// changing it keeps existing results until a reimport.
+    /// </summary>
     public int Version { get; set; }
 
     /// <summary>The source file extensions the importer owns, with or without the leading dot.</summary>

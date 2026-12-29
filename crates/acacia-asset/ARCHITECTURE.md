@@ -68,8 +68,9 @@ Package: `acacia-core`. Zone: runtime.
 ## Flow
 
 An importer's `analyze` declares its inputs and dependencies; the caller
-builds the `ImportActionIdentity`, and `matches_action` says whether the
-target's manifest already holds that exact action. If not, `execute`
+builds the `ImportActionIdentity`, and `matches_action` (`satisfies`) says
+whether the target's manifest is up to date (ignoring only a managed
+importer's assembly digest, while `sha256` stays exact). If not, `execute`
 writes outputs into a savepoint's staging directory; `prepare` hashes them
 and `publish_savepoint` moves them into the content-addressed object
 store. `commit` writes the registry and manifests into a generation named

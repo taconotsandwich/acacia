@@ -71,7 +71,10 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
    its shared libraries beside `bin/`. Editor targets always register
    `acacia-ui` importers, scoped editor-only when the package is off.
 3. Managed assemblies are read once, checked against their digest and loaded
-   from exactly those bytes.
+   from exactly those bytes. Action keys keep the assembly digest exact for the
+   shared cache; local freshness ignores only that digest so rebuilding editor
+   code at the same `Version` leaves recorded imports untouched (neither
+   fetching from nor storing in the shared cache) until reimported.
 4. A worker that fails, times out or is canceled is terminated and the
    request hooks clean up after it; an importer error returns it to the
    pool.

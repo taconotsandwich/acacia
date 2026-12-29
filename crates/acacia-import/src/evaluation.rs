@@ -57,7 +57,7 @@ impl ImporterRegistry {
     ) -> Result<ImportEvaluation, ImportFailure> {
         let status = match manifest.get(action.primary().source_key()) {
             Some(record)
-                if record.action == action
+                if record.action.satisfies(&action)
                     && primary_output_matches(record, action.primary().asset_id())
                     && validate_outputs(record).map_err(|error| {
                         action_failure(

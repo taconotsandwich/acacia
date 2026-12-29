@@ -3,15 +3,18 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use acacia_asset::{AssetKey, ImportTarget, ImporterImplementation, Sha256Digest, hash_file};
 use acacia_core::AssetId;
 use acacia_import_protocol::{ManagedImporterAssembly, ManagedImporterRuntime, WorkerInitialization};
 
+use crate::action_cache::ActionCacheTransport;
 use crate::pipeline::ImportPipeline;
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
+
+mod identity;
 
 /// The assembly the fixture importer is built as. Its lowercase name is the
 /// importer's package.
@@ -128,14 +131,14 @@ fn importer_version_change_reimports() {
 }
 
 /// A project holding one CSV table.
-struct Project {
+pub(super) struct Project {
     _root: tempfile::TempDir,
-    root: PathBuf,
-    source: PathBuf,
+    pub(super) root: PathBuf,
+    pub(super) source: PathBuf,
 }
 
 impl Project {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let root = tempfile::tempdir().expect("create the project directory");
         let path = root.path().canonicalize().expect("canonical project directory");
         let assets = path.join("assets");
@@ -149,12 +152,20 @@ impl Project {
         }
     }
 
-    fn source_key(&self) -> AssetKey {
+    pub(super) fn source_key(&self) -> AssetKey {
         AssetKey::project("assets/table.csv").expect("the table's source key")
     }
 
     /// A pipeline whose worker hosts `importer` beside the built-in importers.
-    fn pipeline(&self, importer: &ImporterFixture) -> ImportPipeline {
+    pub(super) fn pipeline(&self, importer: &ImporterFixture) -> ImportPipeline {
+        self.pipeline_with_cache(importer, None)
+    }
+
+    pub(super) fn pipeline_with_cache(
+        &self,
+        importer: &ImporterFixture,
+        action_cache: Option<Arc<dyn ActionCacheTransport>>,
+    ) -> ImportPipeline {
         let sdk = acacia_scripting_build::ensure_pinned_dotnet_sdk(&Default::default())
             .expect("the pinned .NET SDK must be available to host the managed importer");
         let hostfxr = sdk.hostfxr_path().expect("locate the pinned SDK's hostfxr");
@@ -180,26 +191,26 @@ impl Project {
             crate::ImportPreparationControl::default(),
         )
         .expect("start the import worker with the managed importer");
-        ImportPipeline::with_importer_registry(&self.root, registry, None)
+        ImportPipeline::with_importer_registry(&self.root, registry, action_cache)
     }
 }
 
 /// The fixture importer built at one version, with the digest the worker is
 /// told to expect.
-struct ImporterFixture {
+pub(super) struct ImporterFixture {
     _dir: tempfile::TempDir,
-    path: PathBuf,
-    sha256: Sha256Digest,
+    pub(super) path: PathBuf,
+    pub(super) sha256: Sha256Digest,
 }
 
 impl ImporterFixture {
     /// The project lives outside the workspace so the workspace's
     /// `Directory.Build.props` does not apply to it.
-    fn build(version: u32) -> Self {
+    pub(super) fn build(version: u32) -> Self {
         Self::build_source(version, IMPORTER_SOURCE)
     }
 
-    fn build_source(version: u32, source: &str) -> Self {
+    pub(super) fn build_source(version: u32, source: &str) -> Self {
         let dir = tempfile::tempdir().expect("create the C# fixture project directory");
         let project = dir.path().join("fixture.csproj");
         write(&project, &fixture_project(&managed_editor_dir()));
@@ -339,7 +350,7 @@ fn dotnet_build(project: &Path, working_directory: &Path, properties: &[&str]) {
     );
 }
 
-fn read_output(pipeline: &ImportPipeline, asset_id: AssetId) -> String {
+pub(super) fn read_output(pipeline: &ImportPipeline, asset_id: AssetId) -> String {
     let path = pipeline
         .output_path(asset_id)
         .expect("resolve the import output")
@@ -361,7 +372,7 @@ fn utf8(path: &Path) -> String {
         .to_string()
 }
 
-fn write(path: &Path, contents: &str) {
+pub(super) fn write(path: &Path, contents: &str) {
     fs::write(path, contents).unwrap_or_else(|error| panic!("write {}: {error}", path.display()));
 }
 
