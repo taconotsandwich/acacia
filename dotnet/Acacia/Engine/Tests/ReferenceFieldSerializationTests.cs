@@ -13,16 +13,16 @@ namespace Acacia.Engine.Tests;
 /// reference, a component-typed (<c>Camera3D</c>) world reference, and a bare
 /// <c>NodeAsset</c> library reference.
 ///
-/// Node, component, and <c>AssetRef&lt;T&gt;</c> references are now RUST-VISIBLE fixed
+/// Node, component, and <c>AssetRef&lt;T&gt;</c> references are RUST-VISIBLE fixed
 /// fields woven into the ECS field blob: each occupies a 16-byte GUID slot (tag 18 for
 /// node/component, 17 for asset) that is the AUTHORITATIVE storage, so the native
 /// instantiate pass remaps a stored authoring NodeId to a freshly-spawned node's id and
 /// the value survives an ALC hot-reload in native storage. Because the blob owns them,
 /// the script's reload tree does not carry node/component references; carrying them
-/// would fight the blob on reload. A bare <c>NodeAsset</c> reference (an
-/// <c>Asset</c> subtype, not an <c>AssetRef&lt;T&gt;</c>) is NOT a fixed field: it stays
-/// in the reload tree, keyed by its stable AssetId, with no native field tag. None of
-/// the three raise ACASER001.
+/// would fight the blob on reload. A bare <c>Asset</c> field (an <c>Asset</c> subtype
+/// instead of <c>AssetRef&lt;T&gt;</c>) is NOT a fixed field: the generator refuses it
+/// with ACASER001 pointing at <c>AssetRef&lt;T&gt;</c>, while the script reload codec
+/// handles bare asset fields by AssetId.
 /// </summary>
 public class ReferenceFieldSerializationTests
 {
@@ -120,13 +120,19 @@ partial class RefHolder : Acacia.Engine.AcaciaScript
 }
 ";
 
-    // ---- Diagnostic: the three reference categories must not raise ACASER001 ----
+    // ---- Diagnostic: Node and Component refs pass; a bare Asset raises ACASER001 ----
 
     [Fact]
-    public void NodeAndComponentAndAssetFields_ProduceNoAcaser001()
+    public void NodeAndComponentAndAssetFields_ReportAcaser001OnlyForBareAsset()
     {
         var diagnostics = RunForUnsupportedFields(DiagnosticStubs + RefScript);
-        Assert.Empty(diagnostics);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(
+            "Field 'NodeAsset' on 'RefHolder' uses 'Acacia.Engine.NodeAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<NodeAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
     }
 
     [Fact]
@@ -158,7 +164,7 @@ partial class CameraHolder : Acacia.Engine.AcaciaScript
     }
 
     [Fact]
-    public void BareAssetField_ProducesNoAcaser001()
+    public void BareAssetField_ReportsAcaser001()
     {
         string src =
             DiagnosticStubs
@@ -168,7 +174,13 @@ partial class AssetHolder : Acacia.Engine.AcaciaScript
     public Acacia.Engine.NodeAsset NodeAsset;
 }
 ";
-        Assert.Empty(RunForUnsupportedFields(src));
+        Diagnostic diagnostic = Assert.Single(RunForUnsupportedFields(src));
+        Assert.Equal(
+            "Field 'NodeAsset' on 'AssetHolder' uses 'Acacia.Engine.NodeAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<NodeAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
     }
 
     // ---- Reload tree: node/component refs are blob-authoritative (left out of the

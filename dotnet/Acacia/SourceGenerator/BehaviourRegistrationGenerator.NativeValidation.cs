@@ -163,6 +163,15 @@ namespace Acacia.SourceGenerator
                 _ => throw new InvalidOperationException("Unsupported ECS dynamic scalar CLR type: " + clrType),
             };
 
+        private const string DefaultUnsupportedFieldReason =
+            "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out";
+
+        private static readonly SymbolDisplayFormat AssetSuggestionTypeFormat = new SymbolDisplayFormat(
+            typeQualificationStyle: SymbolDisplayTypeQualificationStyle.NameAndContainingTypes,
+            genericsOptions: SymbolDisplayGenericsOptions.IncludeTypeParameters,
+            miscellaneousOptions: SymbolDisplayMiscellaneousOptions.UseSpecialTypes
+        );
+
         /// <summary>
         /// Check for serialized fields that cannot be represented by the ECS data layer.
         /// </summary>
@@ -215,7 +224,13 @@ namespace Acacia.SourceGenerator
                     IsSerializableAggregateType(field.Type) || GetCollectionAggregateRoles(field.Type).Count > 0;
                 if (!hasAggregateContract && (info == null || !IsSerializerSupportedField(info)))
                 {
-                    violations.Add(new NativeFieldViolationEntry(field.Name, fullTypeName));
+                    violations.Add(
+                        new NativeFieldViolationEntry(
+                            field.Name,
+                            fullTypeName,
+                            UnsupportedFieldReason(field.Type, info)
+                        )
+                    );
                 }
             }
 
@@ -225,6 +240,20 @@ namespace Acacia.SourceGenerator
             }
 
             return new NativeFieldViolation(symbol.Name, violations, classDecl.Identifier.GetLocation());
+        }
+
+        private static string UnsupportedFieldReason(ITypeSymbol fieldType, SerializableFieldInfo? info)
+        {
+            if (info?.Category is "assetRefBare" or "data")
+            {
+                string suggestionType = fieldType
+                    .WithNullableAnnotation(NullableAnnotation.NotAnnotated)
+                    .ToDisplayString(AssetSuggestionTypeFormat);
+                return $"a script holds an asset by its ID; use AssetRef<{suggestionType}>, or mark it "
+                    + "[NonSerialized] to leave it out";
+            }
+
+            return DefaultUnsupportedFieldReason;
         }
 
         private static NativeAggregateViolation? GetNativeAggregateViolation(GeneratorSyntaxContext ctx)

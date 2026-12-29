@@ -76,6 +76,21 @@ namespace Acacia.Engine
 }
 ";
 
+    private const string AssetFieldStubs =
+        @"using Acacia.Engine.Rendering;
+"
+        + FieldStubs
+        + @"
+namespace Acacia.Engine
+{
+    public abstract class AcaciaDataAsset : Asset { }
+    namespace Rendering
+    {
+        public sealed class TextureAsset : Asset { }
+    }
+}
+";
+
     private static MetadataReference[] GetCoreReferences()
     {
         var runtimeDir = System.IO.Path.GetDirectoryName(typeof(object).Assembly.Location)!;
@@ -383,6 +398,268 @@ class BadScript : AcaciaScript
         Assert.StartsWith("Field 'BadField' on 'BadScript' uses '", diagnostics[0].GetMessage());
         Assert.Contains("which the ECS data layer cannot store: ", diagnostics[0].GetMessage());
         Assert.Contains("[NonSerialized]", diagnostics[0].GetMessage());
+    }
+
+    [Fact]
+    public void NativeField_BareAssetField_ReportsAcaser001()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+class Hero : AcaciaScript
+{
+    public TextureAsset Icon;
+}
+";
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACASER001", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            "Field 'Icon' on 'Hero' uses 'Acacia.Engine.Rendering.TextureAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<TextureAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_SerializeFieldPrivateBareAsset_ReportsAcaser001()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+class Hero : AcaciaScript
+{
+    [SerializeField] private TextureAsset _icon;
+}
+";
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACASER001", diagnostic.Id);
+        Assert.Equal(DiagnosticSeverity.Error, diagnostic.Severity);
+        Assert.Equal(
+            "Field '_icon' on 'Hero' uses 'Acacia.Engine.Rendering.TextureAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<TextureAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_NullableBareAssetField_ReportsAcaser001()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+#nullable enable
+class Hero : AcaciaScript
+{
+    public TextureAsset? Icon;
+}
+";
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACASER001", diagnostic.Id);
+        Assert.Equal(
+            "Field 'Icon' on 'Hero' uses 'Acacia.Engine.Rendering.TextureAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<TextureAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_NestedBareAssetField_UsesContainingTypeInSuggestion()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+namespace Game
+{
+    public static class Outer
+    {
+        public sealed class CustomAsset : Acacia.Engine.Asset { }
+    }
+    class Hero : Acacia.Engine.AcaciaScript
+    {
+        public Outer.CustomAsset Icon;
+    }
+}
+";
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal(
+            "Field 'Icon' on 'Hero' uses 'Game.Outer.CustomAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<Outer.CustomAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_BareAssetAllowedForms_ReportNoAcaser001()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+class Hero : AcaciaScript
+{
+    public AssetRef<TextureAsset> Icon;
+    [System.NonSerialized] public TextureAsset Ignored;
+    private TextureAsset _privateIcon;
+}
+";
+        Assert.Empty(RunGeneratorForUnsupportedFields(source));
+        Assert.Empty(RunGeneratorErrors(source));
+    }
+
+    [Fact]
+    public void NativeField_DataAssetField_ReportsAcaser001()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+namespace Game
+{
+    public sealed class MyDataAsset : Acacia.Engine.AcaciaDataAsset { }
+    class Hero : Acacia.Engine.AcaciaScript
+    {
+        public MyDataAsset Data;
+    }
+}
+";
+        var diagnostics = RunGeneratorForUnsupportedFields(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACASER001", diagnostic.Id);
+        Assert.Equal(
+            "Field 'Data' on 'Hero' uses 'Game.MyDataAsset', "
+                + "which the ECS data layer cannot store: a script holds an asset by its ID; "
+                + "use AssetRef<MyDataAsset>, or mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_AssetRefToDataAsset_ReportsNoErrorsAndIsFixedSlot()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+namespace Game
+{
+    public sealed class MyDataAsset : Acacia.Engine.AcaciaDataAsset { }
+    public partial class Hero : Acacia.Engine.AcaciaScript
+    {
+        public Acacia.Engine.AssetRef<MyDataAsset> Data;
+    }
+}
+";
+        Assert.Empty(RunGeneratorErrors(source));
+        string? manifest = RunGeneratorAndGetSource(source, "GeneratedEcsFieldManifest.g.cs");
+        Assert.NotNull(manifest);
+        string json = SourceGeneratorTests.ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("\"name\":\"Data\"", json);
+        Assert.Contains("\"rustType\":\"[u8; 16]\"", json);
+        Assert.Contains("\"typeTag\":17", json);
+    }
+
+    [Theory]
+    [InlineData("public TextureAsset[] Icons;", "Icons", "Acacia.Engine.Rendering.TextureAsset[]")]
+    [InlineData(
+        "public System.Collections.Generic.List<TextureAsset> IconList;",
+        "IconList",
+        "System.Collections.Generic.List<Acacia.Engine.Rendering.TextureAsset>"
+    )]
+    [InlineData(
+        "public System.Collections.Generic.Dictionary<string, TextureAsset> IconMap;",
+        "IconMap",
+        "System.Collections.Generic.Dictionary<System.String, Acacia.Engine.Rendering.TextureAsset>"
+    )]
+    [InlineData(
+        "public System.Collections.Generic.Dictionary<TextureAsset, int> IconKeys;",
+        "IconKeys",
+        "System.Collections.Generic.Dictionary<Acacia.Engine.Rendering.TextureAsset, System.Int32>"
+    )]
+    [InlineData(
+        "public System.Collections.Generic.HashSet<TextureAsset> IconSet;",
+        "IconSet",
+        "System.Collections.Generic.HashSet<Acacia.Engine.Rendering.TextureAsset>"
+    )]
+    public void NativeField_BareAssetInCollection_ReportsSingleAcaser001(
+        string fieldDeclaration,
+        string fieldName,
+        string expectedType
+    )
+    {
+        string source =
+            AssetFieldStubs
+            + $@"
+class Hero : AcaciaScript
+{{
+    {fieldDeclaration}
+}}
+";
+        var diagnostics = RunGeneratorErrors(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACASER001", diagnostic.Id);
+        Assert.Equal(
+            $"Field '{fieldName}' on 'Hero' uses '{expectedType}', which the ECS data layer cannot store: "
+                + "it is not a fixed or dynamic ECS field type; mark it [NonSerialized] to leave it out",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_SerializableStructWithBareAsset_ReportsSingleAcacia009()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+[System.Serializable]
+public struct Wrapper
+{
+    public TextureAsset Icon;
+}
+class Hero : AcaciaScript
+{
+    public Wrapper Wrap;
+}
+";
+        var diagnostics = RunGeneratorErrors(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACACIA009", diagnostic.Id);
+        Assert.Equal(
+            "Native aggregate 'Wrap' is invalid: aggregate path 'Wrap.Icon' has unsupported ECS leaf type "
+                + "'Acacia.Engine.Rendering.TextureAsset'",
+            diagnostic.GetMessage()
+        );
+    }
+
+    [Fact]
+    public void NativeField_SerializableClassWithBareAsset_ReportsSingleAcacia009()
+    {
+        string source =
+            AssetFieldStubs
+            + @"
+[System.Serializable]
+public class Wrapper
+{
+    public TextureAsset Icon;
+}
+class Hero : AcaciaScript
+{
+    public Wrapper Wrap;
+}
+";
+        var diagnostics = RunGeneratorErrors(source);
+        Diagnostic diagnostic = Assert.Single(diagnostics);
+        Assert.Equal("ACACIA009", diagnostic.Id);
+        Assert.Equal(
+            "Native aggregate 'Wrap' is invalid: aggregate path 'Wrap.Icon' has unsupported ECS leaf type "
+                + "'Acacia.Engine.Rendering.TextureAsset'",
+            diagnostic.GetMessage()
+        );
     }
 
     [Fact]

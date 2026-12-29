@@ -56,4 +56,40 @@ public partial class SourceGeneratorTests
             StringComparison.Ordinal
         );
     }
+
+    [Fact]
+    public void BehaviourGenerator_AssetRefToDataAsset_CompilesWithoutErrors()
+    {
+        const string source = """
+            using Acacia.Engine;
+
+            namespace Game
+            {
+                public sealed class WeaponData : AcaciaDataAsset
+                {
+                    public int Damage;
+                }
+
+                public partial class Hero : AcaciaScript
+                {
+                    public AssetRef<WeaponData> Weapon;
+                }
+            }
+            """;
+
+        GeneratorRunResult result = RunBehaviourGenerator(
+            source,
+            out Compilation output,
+            out ImmutableArray<Diagnostic> diagnostics
+        );
+
+        AssertNoErrors(diagnostics, output);
+        string manifest = Assert
+            .Single(result.GeneratedSources, g => g.HintName == "GeneratedEcsFieldManifest.g.cs")
+            .SourceText.ToString();
+        string json = ExtractGeneratedConstString(manifest, "Json");
+        Assert.Contains("\"name\":\"Weapon\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"rustType\":\"[u8; 16]\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"typeTag\":17", json, StringComparison.Ordinal);
+    }
 }

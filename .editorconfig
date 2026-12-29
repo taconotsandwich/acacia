@@ -125,3 +125,10 @@ dotnet_diagnostic.IDE1006.severity = none
 
 [dotnet/Acacia/Editor/Tests/StateWindow.cs]
 dotnet_diagnostic.IDE1006.severity = none
+
+# Reload codec test fixtures that hold bare asset fields to exercise the script reload codec.
+[dotnet/Acacia/Engine/Tests/ReloadReferenceHolder.cs]
+dotnet_diagnostic.ACASER001.severity = none
+
+[dotnet/Acacia/Engine/Tests/TreeScriptRoot.cs]
+dotnet_diagnostic.ACASER001.severity = none
