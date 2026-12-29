@@ -239,7 +239,7 @@ fn direct_reference_component_picker_is_closed_and_mutates_atomically() {
     assert!(target.editable);
     assert_eq!(
         target.enum_variants,
-        ["None", "Game.EnemyTarget", "Game.FriendlyTarget"]
+        ["Not set", "Game.EnemyTarget", "Game.FriendlyTarget"]
     );
     assert_eq!(
         target.option_values,

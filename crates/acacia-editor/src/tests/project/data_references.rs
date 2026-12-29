@@ -95,7 +95,7 @@ fn data_asset_reference_row_picks_among_the_implementations_of_its_base() {
     assert_eq!(action.editor_kind, "reference-type");
     assert!(action.editable);
     assert_eq!(action.value, APPLY_HEAL);
-    assert_eq!(action.enum_variants, ["None", APPLY_DAMAGE, APPLY_HEAL]);
+    assert_eq!(action.enum_variants, ["Not set", APPLY_DAMAGE, APPLY_HEAL]);
     assert_eq!(
         action.option_values,
         [
@@ -107,8 +107,8 @@ fn data_asset_reference_row_picks_among_the_implementations_of_its_base() {
 
     // An absent reference is null.
     let effect = reference_row(&rows, "effect");
-    assert_eq!(effect.value, "None");
-    assert_eq!(effect.enum_variants, ["None", BURN_FIRE]);
+    assert_eq!(effect.value, "Not set");
+    assert_eq!(effect.enum_variants, ["Not set", BURN_FIRE]);
     // A list of references takes elements like every other array.
     assert_eq!(reference_row(&rows, "onHit").editor_kind, "array-header");
 }
@@ -197,7 +197,7 @@ fn picking_the_held_implementation_keeps_its_values_and_none_removes_it() {
     assert!(!read_table(&file).contains_key("action"));
     assert_eq!(
         reference_row(&inspector_rows_for(&state, &asset_id), "action").value,
-        "None"
+        "Not set"
     );
 }
 

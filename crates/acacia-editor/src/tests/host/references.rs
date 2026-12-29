@@ -101,13 +101,13 @@ fn host_exposes_closed_reference_picker_and_distinguishes_rid_from_type_id() {
         panic!("expected schema list");
     };
     let property = &list_field(&schemas[0], "properties")[0];
-    assert_eq!(string_field(property, "kind"), "Object");
+    assert_eq!(string_field(property, "kind"), "Reference");
     assert_eq!(string_field(property, "typeName"), "Game.ITarget");
     assert!(!bool_field(property, "isReadOnly"));
     assert!(bool_field(property, "isNullable"));
     let options = list_field(property, "options");
     assert_eq!(options.len(), 2);
-    assert_eq!(string_field(&options[0], "displayName"), "None");
+    assert_eq!(string_field(&options[0], "displayName"), "Not set");
     assert_eq!(u64_field(&options[0], "typeId"), 0);
     let null_selection = object_field_value(&options[0], "value");
     assert_eq!(string_field(null_selection, "kind"), "ReferenceType");

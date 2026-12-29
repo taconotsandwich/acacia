@@ -178,7 +178,7 @@ pub struct SerializedReferenceFieldValue {
 
 pub(super) fn reference_role_display(role: &EditorReferenceRole, refs: &SerializedReferenceTable) -> String {
     if role.target == 0 {
-        return "None".to_string();
+        return "Not set".to_string();
     }
     let Some(entry) = refs.get(role.target) else {
         return format!("Missing RID {}", role.target);
@@ -191,7 +191,7 @@ pub(super) fn reference_role_display(role: &EditorReferenceRole, refs: &Serializ
 }
 
 pub(super) fn reference_role_variants(role: &EditorReferenceRole) -> Vec<String> {
-    std::iter::once("None".to_string())
+    std::iter::once("Not set".to_string())
         .chain(
             role.implementers
                 .iter()

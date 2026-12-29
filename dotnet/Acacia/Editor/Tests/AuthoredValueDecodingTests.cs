@@ -188,6 +188,47 @@ public sealed class AuthoredValueDecodingTests
         Assert.Null(untyped.TypeName);
     }
 
+    [Theory]
+    [InlineData("Reference", InspectorFieldKind.Reference, false)]
+    [InlineData("Table", InspectorFieldKind.Table, false)]
+    [InlineData("Array", InspectorFieldKind.Array, false)]
+    [InlineData("Bytes", InspectorFieldKind.Bytes, true)]
+    [InlineData("Custom", InspectorFieldKind.Custom, true)]
+    public void NativeEditorHost_DecodesSplitInspectorFieldKinds(string kind, InspectorFieldKind expected, bool readOnly)
+    {
+        var schema = Decode<ComponentSchema>($$"""
+            {
+              "componentType": { "stableId": "acacia.test.Kinds", "displayName": "Kinds" },
+              "displayName": "Kinds",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": [
+                {
+                  "path": "field",
+                  "displayName": "Field",
+                  "kind": "{{kind}}",
+                  "typeName": "test",
+                  "source": "Generated",
+                  "isReadOnly": {{(readOnly ? "true" : "false")}},
+                  "isNullable": false,
+                  "group": "Movement/Ground",
+                  "tooltip": "Hint",
+                  "min": 1.0,
+                  "max": 10.0,
+                  "options": []
+                }
+              ]
+            }
+            """);
+        var property = Assert.Single(schema.Properties);
+        Assert.Equal(expected, property.Kind);
+        Assert.Equal(readOnly, property.IsReadOnly);
+        Assert.Equal("Movement/Ground", property.Group);
+        Assert.Equal("Hint", property.Tooltip);
+        Assert.Equal(1.0, property.Min);
+        Assert.Equal(10.0, property.Max);
+    }
+
     [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {

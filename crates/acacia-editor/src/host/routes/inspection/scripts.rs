@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use super::schema::{property_schema_value, property_value_for_field};
 use crate::{
     host::{
@@ -5,7 +7,7 @@ use crate::{
         values::{command_response, object},
     },
     session::{EditorSession, InspectorNodeAction},
-    state::{EditorPanelSnapshot, Node},
+    state::{EditorPanelSnapshot, Node, map_foldouts, ordered},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
@@ -152,8 +154,11 @@ fn script_state_value(
     let first_fields = targets[0].1;
     let properties = behavior
         .map(|behavior| {
-            behavior
-                .editor_visible_fields()
+            let fields = ordered(behavior.editor_visible_fields());
+            let mut foldouts = HashMap::new();
+            map_foldouts(&mut foldouts, "", &[], &fields);
+            fields
+                .into_iter()
                 .map(|field| {
                     let values = targets
                         .iter()
@@ -171,7 +176,10 @@ fn script_state_value(
                     });
                     let has_multiple_values = values.iter().any(|value| value != &first);
                     object([
-                        ("schema", property_schema_value(field)),
+                        (
+                            "schema",
+                            property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)),
+                        ),
                         ("value", first),
                         ("hasMultipleValues", has_multiple_values.into()),
                     ])

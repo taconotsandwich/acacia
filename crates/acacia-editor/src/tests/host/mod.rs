@@ -95,6 +95,8 @@ mod project_package_recovery;
 mod project_package_transaction;
 #[path = "project_packages.rs"]
 mod project_packages;
+#[path = "property_schema.rs"]
+mod property_schema;
 #[path = "references.rs"]
 mod references;
 #[path = "routing_architecture.rs"]
