@@ -72,9 +72,11 @@ pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::{HashCollectionIndex, HashCollectionSpec};
 #[cfg(feature = "managed-data")]
+pub use live::dynamic::live_dynamic_value_to_binary;
+#[cfg(feature = "managed-data")]
 pub use live::{
     LiveAggregateLeafType, LiveFieldFallback, LiveFieldType, LiveRoleType, LiveScriptFieldTypes,
-    apply_live_value_table_to_blob, live_dynamic_value_to_binary, scalar_tag_name,
+    apply_live_value_table_to_blob, scalar_tag_name,
 };
 #[cfg(feature = "managed-data")]
 pub use reflection::FieldMapLayoutError;
