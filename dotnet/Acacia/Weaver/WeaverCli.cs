@@ -106,14 +106,17 @@ internal static class WeaverCli
 
         try
         {
+            if (referencesFile is not null)
+            {
+                references.AddRange(ReadReferencesFile(referencesFile));
+            }
+
             if (metadata)
             {
                 if (
                     inspect
                     || import
                     || importReferences
-                    || referencesFile is not null
-                    || references.Count != 0
                     || candidatesFile is not null
                     || cacheDir is not null
                     || originalsOut is not null
@@ -121,14 +124,9 @@ internal static class WeaverCli
                     || metadataOut is not null
                 )
                 {
-                    return Fail("--metadata cannot be combined with weave, inspect, import, or reference options");
+                    return Fail("--metadata cannot be combined with weave, inspect, or import options");
                 }
-                return RunMetadata(assemblyPaths, rustOutputDir, binaryOutputDir);
-            }
-
-            if (referencesFile is not null)
-            {
-                references.AddRange(ReadReferencesFile(referencesFile));
+                return RunMetadata(assemblyPaths, references, rustOutputDir, binaryOutputDir);
             }
 
             if (importReferences)
@@ -189,7 +187,12 @@ internal static class WeaverCli
         }
     }
 
-    private static int RunMetadata(IReadOnlyList<string> assemblyPaths, string? rustOutputDir, string? binaryOutputDir)
+    private static int RunMetadata(
+        IReadOnlyList<string> assemblyPaths,
+        IReadOnlyList<string> references,
+        string? rustOutputDir,
+        string? binaryOutputDir
+    )
     {
         if (
             assemblyPaths.Count == 0
@@ -200,10 +203,10 @@ internal static class WeaverCli
             return Fail(
                 "usage: Acacia.Weaver --metadata --assembly <woven-path> "
                     + "[--assembly <woven-path>]... --rust-output-dir <dir> "
-                    + "--binary-output-dir <dir>"
+                    + "--binary-output-dir <dir> [--references-file <path>] [--reference <path>]..."
             );
         }
-        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile(assemblyPaths);
+        ShippedMetadataArtifacts artifacts = ShippedMetadataCompiler.Compile(assemblyPaths, references);
         ShippedMetadataCompiler.Write(artifacts, rustOutputDir, binaryOutputDir);
         Console.WriteLine($"acacia-weaver: emitted shipped metadata for {assemblyPaths.Count} woven assembly(s)");
         return 0;

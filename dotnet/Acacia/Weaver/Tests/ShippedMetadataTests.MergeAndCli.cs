@@ -413,6 +413,148 @@ public sealed partial class ShippedMetadataTests
         Assert.False(Directory.Exists(binary));
     }
 
+    [Fact]
+    public void Extract_reads_woven_assembly_with_enum_attribute_from_uncopied_editor_assembly()
+    {
+        (string gameAssembly, string editorAssembly) = CreateAssemblyWithUncopiedEditorAttribute();
+        string root = ScratchDirectory.Create("acacia-shipped-metadata-editor-attr-");
+        string rust = Path.Combine(root, "rust");
+        string binary = Path.Combine(root, "binary");
+
+        ShippedAssemblyMetadata extracted = ShippedMetadataCompiler.Extract(gameAssembly);
+        Assert.Single(extracted.TypeFingerprints);
+        Assert.Equal("EditorAttrFixture.GameplayScript", extracted.TypeFingerprints[0].FullName);
+
+        int exitCode = WeaverCli.Run([
+            "--metadata",
+            "--assembly",
+            gameAssembly,
+            "--reference",
+            editorAssembly,
+            "--rust-output-dir",
+            rust,
+            "--binary-output-dir",
+            binary,
+        ]);
+
+        Assert.Equal(0, exitCode);
+        Assert.True(File.Exists(Path.Combine(rust, "script_fields.rs")));
+        Assert.True(File.Exists(Path.Combine(binary, "field_map.bin")));
+        Assert.False(File.Exists(Path.Combine(Path.GetDirectoryName(gameAssembly)!, Path.GetFileName(editorAssembly))));
+    }
+
+    private static (string GameAssemblyPath, string EditorAssemblyPath) CreateAssemblyWithUncopiedEditorAttribute()
+    {
+        string editorDir = ScratchDirectory.Create("acacia-shipped-metadata-editor-ref-");
+        string editorPath = Path.Combine(editorDir, "Acacia.Editor.dll");
+        var editorName = new AssemblyNameDefinition("Acacia.Editor", new Version(1, 0, 0, 0));
+        using (
+            AssemblyDefinition editor = AssemblyDefinition.CreateAssembly(editorName, "Acacia.Editor", ModuleKind.Dll)
+        )
+        {
+            ModuleDefinition editorModule = editor.MainModule;
+            var dockArea = new TypeDefinition(
+                "Acacia.Editor.Windows",
+                "DockArea",
+                TypeAttributes.Public | TypeAttributes.Sealed,
+                editorModule.ImportReference(typeof(Enum))
+            );
+            dockArea.Fields.Add(
+                new FieldDefinition(
+                    "value__",
+                    FieldAttributes.Public | FieldAttributes.SpecialName | FieldAttributes.RTSpecialName,
+                    editorModule.TypeSystem.Int32
+                )
+            );
+            dockArea.Fields.Add(
+                new FieldDefinition(
+                    "Center",
+                    FieldAttributes.Public
+                        | FieldAttributes.Static
+                        | FieldAttributes.Literal
+                        | FieldAttributes.HasDefault,
+                    dockArea
+                )
+                {
+                    Constant = 4,
+                }
+            );
+            editorModule.Types.Add(dockArea);
+
+            var editorWindow = new TypeDefinition(
+                "Acacia.Editor.Windows",
+                "EditorWindow",
+                TypeAttributes.Public | TypeAttributes.Abstract | TypeAttributes.Class,
+                editorModule.TypeSystem.Object
+            );
+            editorModule.Types.Add(editorWindow);
+
+            var attrType = new TypeDefinition(
+                "Acacia.Editor",
+                "EditorWindowAttribute",
+                TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Class,
+                editorModule.ImportReference(typeof(Attribute))
+            );
+            var attrCtor = new MethodDefinition(
+                ".ctor",
+                MethodAttributes.Public
+                    | MethodAttributes.HideBySig
+                    | MethodAttributes.SpecialName
+                    | MethodAttributes.RTSpecialName,
+                editorModule.TypeSystem.Void
+            );
+            attrCtor.Parameters.Add(
+                new ParameterDefinition("id", ParameterAttributes.None, editorModule.TypeSystem.String)
+            );
+            attrType.Methods.Add(attrCtor);
+            var dockField = new FieldDefinition("Dock", FieldAttributes.Public, dockArea);
+            attrType.Fields.Add(dockField);
+            editorModule.Types.Add(attrType);
+
+            editor.Write(editorPath);
+        }
+
+        string gamePath = CreateAssembly("EditorAttrFixture", ScriptManifest("EditorAttrFixture.GameplayScript", 91));
+        using (var resolver = new WeaverAssemblyResolver(gamePath, [editorPath]))
+        using (
+            AssemblyDefinition game = AssemblyDefinition.ReadAssembly(
+                gamePath,
+                new ReaderParameters
+                {
+                    ReadingMode = ReadingMode.Immediate,
+                    InMemory = true,
+                    AssemblyResolver = resolver,
+                }
+            )
+        )
+        using (AssemblyDefinition editor = AssemblyDefinition.ReadAssembly(editorPath))
+        {
+            ModuleDefinition gameModule = game.MainModule;
+            TypeDefinition dockAreaDef = editor.MainModule.GetType("Acacia.Editor.Windows.DockArea")!;
+            TypeDefinition editorWindowDef = editor.MainModule.GetType("Acacia.Editor.Windows.EditorWindow")!;
+            TypeDefinition attrDef = editor.MainModule.GetType("Acacia.Editor.EditorWindowAttribute")!;
+            MethodReference attrCtorRef = gameModule.ImportReference(attrDef.Methods.Single(m => m.IsConstructor));
+            TypeReference dockAreaRef = gameModule.ImportReference(dockAreaDef);
+
+            var sampleWindow = new TypeDefinition(
+                "EditorAttrFixture",
+                "SampleEditorWindow",
+                TypeAttributes.Public | TypeAttributes.Sealed | TypeAttributes.Class,
+                gameModule.ImportReference(editorWindowDef)
+            );
+            var attr = new CustomAttribute(attrCtorRef);
+            attr.ConstructorArguments.Add(
+                new CustomAttributeArgument(gameModule.TypeSystem.String, "fixture.sample-window")
+            );
+            attr.Fields.Add(new CustomAttributeNamedArgument("Dock", new CustomAttributeArgument(dockAreaRef, 4)));
+            sampleWindow.CustomAttributes.Add(attr);
+            gameModule.Types.Add(sampleWindow);
+            game.Write(gamePath);
+        }
+
+        return (gamePath, editorPath);
+    }
+
     private static CanonicalTypeMetadata SyntheticType(
         string fullName,
         ulong typeId,

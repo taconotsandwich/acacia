@@ -47,7 +47,7 @@ public static class ImportBatch
             }
             if (kind == ImportCandidateKind.Woven)
             {
-                _ = ShippedMetadataCompiler.Extract(candidate);
+                _ = ShippedMetadataCompiler.Extract(candidate, options.ReferencePaths);
                 metadata.Add(Path.GetFullPath(candidate));
                 continue;
             }
@@ -56,7 +56,7 @@ public static class ImportBatch
             string wovenDir = Path.Combine(options.CacheDir, cacheIdentity);
             string wovenPath = Path.Combine(wovenDir, Path.GetFileName(candidate));
 
-            bool cacheHit = IsValidCacheHit(candidate, wovenPath);
+            bool cacheHit = IsValidCacheHit(candidate, wovenPath, options.ReferencePaths);
             if (!cacheHit)
             {
                 Directory.CreateDirectory(wovenDir);
@@ -202,7 +202,7 @@ public static class ImportBatch
         digest.AppendData(value);
     }
 
-    private static bool IsValidCacheHit(string originalPath, string wovenPath)
+    private static bool IsValidCacheHit(string originalPath, string wovenPath, IReadOnlyList<string> referencePaths)
     {
         if (!File.Exists(wovenPath))
             return false;
@@ -219,7 +219,7 @@ public static class ImportBatch
             {
                 return false;
             }
-            _ = ShippedMetadataCompiler.Extract(wovenPath);
+            _ = ShippedMetadataCompiler.Extract(wovenPath, referencePaths);
             return true;
         }
         catch (Exception error) when (error is IOException or BadImageFormatException or WeaverException)

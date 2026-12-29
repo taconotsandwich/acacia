@@ -19,17 +19,21 @@ public static partial class ShippedMetadataCompiler
     private const string DescriptorManifestFieldName = "DescriptorManifestJsonLiteral";
     private const string WovenFieldsAttributeFullName = ManagedTypeNames.AcaciaWovenFieldsAttribute;
 
-    public static ShippedAssemblyMetadata Extract(string assemblyPath)
+    public static ShippedAssemblyMetadata Extract(string assemblyPath) => Extract(assemblyPath, referencePaths: null);
+
+    public static ShippedAssemblyMetadata Extract(string assemblyPath, IEnumerable<string>? referencePaths)
     {
         string fullPath = Path.GetFullPath(assemblyPath);
         if (!File.Exists(fullPath))
             throw new WeaverException($"shipped metadata assembly was not found: {fullPath}");
 
         byte[] snapshot = File.ReadAllBytes(fullPath);
+        using var resolver = new WeaverAssemblyResolver(fullPath, referencePaths ?? []);
         var readerParameters = new ReaderParameters
         {
-            ReadingMode = ReadingMode.Immediate,
+            ReadingMode = ReadingMode.Deferred,
             InMemory = true,
+            AssemblyResolver = resolver,
             ReadSymbols = false,
         };
         using var stream = new MemoryStream(snapshot, writable: false);
