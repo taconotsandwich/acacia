@@ -43,3 +43,42 @@ environment = "{environment}"
         );
     }
 }
+
+#[test]
+fn capability_environment_format_requires_environment() {
+    let invalid = format!(
+        r#"
+schema_version = {BENCHMARK_MANIFEST_SCHEMA}
+sets = []
+targets = []
+
+[capabilities.android-emu]
+environment_format = "android-emulator-serial"
+"#
+    );
+    let error = BenchmarkRegistry::parse(&invalid).unwrap_err();
+    assert!(
+        matches!(
+            &error,
+            RegistryError::EnvironmentFormatRequiresEnvironment { capability } if capability == "android-emu"
+        ),
+        "{error}"
+    );
+
+    let valid = format!(
+        r#"
+schema_version = {BENCHMARK_MANIFEST_SCHEMA}
+sets = []
+targets = []
+
+[capabilities.android-emu]
+environment = "ACACIA_BENCH_ANDROID_SERIAL"
+environment_format = "android-emulator-serial"
+"#
+    );
+    let parsed = BenchmarkRegistry::parse(&valid).unwrap();
+    assert_eq!(
+        parsed.capabilities["android-emu"].environment_format,
+        Some(EnvironmentFormat::AndroidEmulatorSerial)
+    );
+}

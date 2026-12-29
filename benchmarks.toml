@@ -216,10 +216,12 @@ tools = {"node" = ["--version"]}
 
 [capabilities.android-emulator]
 environment = "ACACIA_BENCH_ANDROID_SERIAL"
+environment_format = "android-emulator-serial"
 tools = {"node" = ["--version"]}
 
 [capabilities.android-emulator-frame]
 environment = "ACACIA_BENCH_ANDROID_SERIAL"
+environment_format = "android-emulator-serial"
 tools = {"adb" = ["version"]}
 
 [capabilities.ios-simulator-frame]

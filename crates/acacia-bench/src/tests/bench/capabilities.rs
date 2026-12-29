@@ -174,3 +174,61 @@ fn mobile_frame_targets_are_registered_and_unavailable_without_emulator_or_mac()
     .unwrap();
     assert_eq!(ready_ios["ios-frame"], None);
 }
+
+#[test]
+fn android_emulator_targets_are_unavailable_for_physical_phone_serials() {
+    let root = acacia_dev_support::workspace_root().unwrap();
+    let registry = BenchmarkRegistry::load(&root).unwrap();
+
+    for (target, capability) in [
+        ("android-frame", "android-emulator-frame"),
+        ("mobile-android-close", "android-emulator"),
+    ] {
+        let selection = registry.select(target).unwrap();
+        for rejected in [
+            "   ",
+            "R5CT1234567",
+            "192.168.1.25:5555",
+            "emulator-",
+            "emulator-abc",
+            "emulator-5554 extra",
+        ] {
+            let availability = preflight_with(
+                &root,
+                &selection,
+                "linux",
+                "x86_64",
+                |key| (key == "ACACIA_BENCH_ANDROID_SERIAL").then(|| OsString::from(rejected)),
+                |_| Ok(()),
+            )
+            .unwrap();
+            assert_eq!(
+                availability[target],
+                Some(capability.into()),
+                "expected {target} to be unavailable for serial {rejected:?}"
+            );
+            assert!(
+                available_selection(&selection, &availability).targets.is_empty(),
+                "expected {target} to be excluded from available selection for {rejected:?}"
+            );
+        }
+    }
+
+    let mut mixed = registry.select("android-frame").unwrap();
+    let companion = registry.select("game-memory").unwrap().targets.pop().unwrap();
+    mixed.targets.push(companion);
+    let availability = preflight_with(
+        &root,
+        &mixed,
+        "linux",
+        "x86_64",
+        |key| (key == "ACACIA_BENCH_ANDROID_SERIAL").then(|| OsString::from("R5CT1234567")),
+        |_| Ok(()),
+    )
+    .unwrap();
+    assert_eq!(availability["android-frame"], Some("android-emulator-frame".into()));
+    assert_eq!(availability["game-memory"], None);
+    let remaining = available_selection(&mixed, &availability);
+    let remaining_ids: Vec<&str> = remaining.targets.iter().map(|entry| entry.id.as_str()).collect();
+    assert_eq!(remaining_ids, vec!["game-memory"]);
+}

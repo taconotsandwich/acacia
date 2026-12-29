@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 
@@ -20,11 +20,38 @@ interface Measurement {
   metric: "nanoseconds";
   value: number;
 }
+export interface AndroidSdkPins {
+  platform: string;
+  buildTools: string;
+  label: string;
+}
+
+export function readDevToolPin(root: string, key: string): string {
+  const path = join(root, ".config/dev-tools.toml");
+  const contents = readFileSync(path, "utf8");
+  for (const rawLine of contents.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq < 0) continue;
+    const name = line.slice(0, eq).trim();
+    if (name !== key) continue;
+    const rawValue = line.slice(eq + 1).trim();
+    const match = /^"([^"]+)"(?:\s*#.*)?$/.exec(rawValue);
+    if (match) return match[1];
+    throw new Error(`${key} must be a nonempty string in ${path}`);
+  }
+  throw new Error(`missing ${key} in ${path}`);
+}
+
+export function resolveAndroidSdkPins(root: string, buildToolsOverride?: string): AndroidSdkPins {
+  const platform = readDevToolPin(root, "android-platform");
+  const trimmedOverride = buildToolsOverride?.trim();
+  const buildTools = trimmedOverride ? trimmedOverride : readDevToolPin(root, "android-build-tools");
+  return { platform, buildTools, label: `${platform}/build-tools-${buildTools}` };
+}
+
 const MARKER = "ACACIA_BENCH ";
-const args = process.argv.slice(2);
-const mode = args.at(-1);
-assert(mode === "ios" || mode === "android", "unknown mobile benchmark platform");
-const platform: Platform = mode;
 
 function object(value: unknown): Record<string, unknown> {
   assert(value !== null && typeof value === "object" && !Array.isArray(value));
@@ -64,7 +91,7 @@ function simulatorRuntime(device: string): string {
   }
   throw new Error("the explicitly owned iOS simulator is unavailable");
 }
-function prepare(root: string, destination: string): void {
+function prepare(root: string, destination: string, platform: Platform): void {
   assert(process.env.ACACIA_BENCH_RUN === undefined, "mobile preparation is forbidden during benchmark execution");
   mkdirSync(destination, { recursive: true });
   const device = ownedDevice(platform);
@@ -93,7 +120,7 @@ function prepare(root: string, destination: string): void {
     assert(devices.split(/\r?\n/).some(line => line.split(/\s+/)[0] === device && line.split(/\s+/)[1] === "device"),
       "the explicitly owned Android emulator is not running");
     runtime = run(launcher, ["-s", device, "shell", "getprop", "ro.build.fingerprint"]);
-    sdk = "android-35/build-tools-" + (process.env.ANDROID_BUILD_TOOLS ?? "36.1.0");
+    sdk = resolveAndroidSdkPins(root, process.env.ANDROID_BUILD_TOOLS).label;
     run("node", [
       join(root, "crates/acacia-audio/tests/fixtures/android-input/build.ts"),
       "--out", destination, "--bundle-id", bundle,
@@ -107,7 +134,7 @@ function prepare(root: string, destination: string): void {
   writeFileSync(join(destination, "device.json"), JSON.stringify(metadata));
   copyFileSync(join(root, "crates/acacia-audio/tests/fixtures/mobile-benchmark.ts"), join(destination, "mobile-benchmark.ts"));
 }
-function load(destination: string): Device {
+function load(destination: string, platform: Platform): Device {
   const value = object(JSON.parse(readFileSync(join(destination, "device.json"), "utf8")) as unknown);
   assert.equal(value.platform, platform, "prepared mobile platform changed");
   assert(value.platform === "ios" || value.platform === "android");
@@ -144,8 +171,8 @@ function stop(device: Device): void {
     spawnSync(device.launcher, ["simctl", "terminate", device.device, device.bundle], { stdio: "ignore" });
   }
 }
-async function execute(destination: string): Promise<void> {
-  const device = load(destination);
+async function execute(destination: string, platform: Platform): Promise<void> {
+  const device = load(destination, platform);
   assert.equal(device.device, ownedDevice(device.platform), "owned device selection changed; prepare again");
   if (device.platform === "ios") {
     assert.equal(simulatorRuntime(device.device), device.runtime, "prepared simulator runtime changed");
@@ -223,10 +250,20 @@ async function execute(destination: string): Promise<void> {
     }
   }
 }
-if (args[0] === "prepare" && args.length === 4) {
-  prepare(resolve(args[1]), resolve(args[2]));
-} else if (args[0] === "run" && args.length === 3) {
-  await execute(resolve(args[1]));
-} else {
-  throw new Error("expected prepare ROOT DEST ios|android or run DEST ios|android");
+async function main(): Promise<void> {
+  const args = process.argv.slice(2);
+  const mode = args.at(-1);
+  assert(mode === "ios" || mode === "android", "unknown mobile benchmark platform");
+  const platform: Platform = mode;
+  if (args[0] === "prepare" && args.length === 4) {
+    prepare(resolve(args[1]), resolve(args[2]), platform);
+  } else if (args[0] === "run" && args.length === 3) {
+    await execute(resolve(args[1]), platform);
+  } else {
+    throw new Error("expected prepare ROOT DEST ios|android or run DEST ios|android");
+  }
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(import.meta.filename)) {
+  await main();
 }
