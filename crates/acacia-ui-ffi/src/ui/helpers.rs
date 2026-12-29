@@ -138,7 +138,7 @@ pub(crate) fn ui_document_handle(
 pub(crate) fn validate_target_camera(
     world: &acacia_ecs::World,
     target_camera_bits: u64,
-) -> Result<Option<acacia_core::Entity>, StatusCode> {
+) -> Result<Option<acacia_render::CameraRef>, StatusCode> {
     let Some(target_camera) = bits_to_optional_entity(target_camera_bits) else {
         return Ok(None);
     };
@@ -152,7 +152,9 @@ pub(crate) fn validate_target_camera(
         return Err(StatusCode::InvalidArgument);
     }
 
-    Ok(Some(target_camera))
+    Ok(Some(acacia_render::engine::camera_ref_from_entity_unchecked(
+        target_camera,
+    )))
 }
 
 pub(crate) fn validate_world_placement(
@@ -188,7 +190,7 @@ pub(crate) fn validate_world_placement(
 
 pub(crate) fn validate_screen_space_camera_target(
     mode: acacia_ui_mount::RenderMode,
-    target_camera: Option<acacia_core::Entity>,
+    target_camera: Option<acacia_render::CameraRef>,
 ) -> Result<(), StatusCode> {
     if mode == acacia_ui_mount::RenderMode::ScreenSpaceCamera && target_camera.is_none() {
         set_last_error("screen-space camera UICanvas requires target_camera");

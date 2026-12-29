@@ -14,6 +14,8 @@ Package: `acacia-rendering`. Zone: runtime.
   `set_wrap_mode` run against `RuntimeTextureRegistry`.
 - `RenderTexture::new`, `create_hdr` and `create_ldr` run against
   `RenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
+- `CameraRefScriptExt` extends `acacia_render::CameraRef` with checked
+  `CameraRef::from_entity(ctx, entity)` over `acacia_render::is_camera_target`.
 - `GraphicsScriptExt` extends `acacia_render::Graphics` with
   `Graphics::blit` (validating handles and asset readiness and enqueueing
   into `GraphicsBlitQueue` for host execution before `ComputeDispatch`) and
@@ -39,6 +41,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `runtime_texture` | `RuntimeTexture`, `From<&RuntimeTexture> for TextureRef`, `Drop` |
 | `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
 | `screen_capture` | `ScreenCapture`, `ScreenCaptureRequest`, `Drop` |
+| `camera_ref_ext` | Sealed `CameraRefScriptExt` adding `CameraRef::from_entity` over `is_camera_target` |
 | `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue` and `quality_level` / `set_quality_level` over `CameraRenderers` |
 | `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RenderTexture)` |
 | `error` | `RuntimeTextureError`, `RenderTextureError` and `ScreenCaptureError` |
@@ -92,18 +95,19 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/runtime_texture.rs`, `src/tests/render_texture.rs`,
-  `src/tests/screen_capture.rs`, `src/tests/graphics_ext.rs` and
-  `src/tests/render_graph_ext.rs` run in a `ScriptHarness` with the
-  registries inserted, checking creation refusals, pixel round trips,
-  screen capture lifecycle and drop cleanup, `TextureRef` conversions,
-  queued `Graphics::blit` order and refusals, `RenderGraph::import_texture`,
-  `Drop` pushing to `DroppedHandles`, and declared-access scripts.
+  `src/tests/screen_capture.rs`, `src/tests/camera_ref_ext.rs`,
+  `src/tests/graphics_ext.rs` and `src/tests/render_graph_ext.rs` run in a
+  `ScriptHarness` with the registries inserted, checking creation refusals,
+  pixel round trips, screen capture lifecycle and drop cleanup, `CameraRef`
+  validation, `TextureRef` conversions, queued `Graphics::blit` order and
+  refusals, `RenderGraph::import_texture`, `Drop` pushing to
+  `DroppedHandles`, and declared-access scripts.
 - Steps: `breadth.acacia-rendering-script`.
 
 ## Entry points
 
-- `script`: `GraphicsScriptExt`, `RenderGraphScriptExt`, `RuntimeTexture`,
-  `RenderTexture`, `RenderTextureDescriptor`, `ScreenCapture`,
+- `script`: `CameraRefScriptExt`, `GraphicsScriptExt`, `RenderGraphScriptExt`,
+  `RuntimeTexture`, `RenderTexture`, `RenderTextureDescriptor`, `ScreenCapture`,
   `ScreenCaptureRequest`, `RuntimeTextureError`, `RenderTextureError` and
   `ScreenCaptureError`, re-exported by the `rendering` module of `acacia`.
 - The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry`,

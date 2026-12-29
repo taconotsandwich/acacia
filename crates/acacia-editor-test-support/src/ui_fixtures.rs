@@ -49,21 +49,22 @@ pub fn screen_camera_canvas(
     document: Handle<acacia_node::NodeAsset>,
     camera: acacia_core::Entity,
 ) -> acacia_ui_mount::UICanvas {
-    acacia_ui_mount::UICanvas::default()
+    let mut canvas = acacia_ui_mount::UICanvas::default()
         .with_document_id(document)
         .with_mode(acacia_ui_mount::RenderMode::ScreenSpaceCamera)
         .with_scale_mode(acacia_ui_mount::CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(acacia_window::WindowId::PRIMARY)
         .with_sort_layer(SortLayer::new(1))
         .with_sort_order(SortOrder::new(0))
-        .with_target_camera(Some(camera))
         .with_reference_resolution([960.0, 540.0])
         .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
         .with_match_width_or_height(0.5)
         .with_pixels_per_unit(100.0)
         .with_world_size([1.0, 1.0])
         .with_depth_test(false)
-        .with_face_camera(false)
+        .with_face_camera(false);
+    acacia_ui_mount::engine::set_canvas_target_camera(&mut canvas, Some(camera));
+    canvas
 }
 
 /// Drive the UI subsystems that the real preview render ticks each frame, in the

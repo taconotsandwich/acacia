@@ -1,5 +1,6 @@
 //! Script-facing API re-exports.
 
+pub use crate::CameraRefScriptExt;
 pub use crate::GraphicsScriptExt;
 pub use crate::RenderGraphScriptExt;
 pub use crate::RenderTexture;

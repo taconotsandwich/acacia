@@ -69,7 +69,7 @@ fn ui_canvas_descriptor_accepts_screen_space_camera_with_registered_camera_targe
     (descriptor.deserialize_fn)(&mut app.world, entity, &value).unwrap();
     let canvas = app.world.get_component::<UICanvas>(entity).unwrap();
     assert_eq!(canvas.mode(), RenderMode::ScreenSpaceCamera);
-    assert_eq!(canvas.target_camera(), Some(camera));
+    assert_eq!(canvas.target_camera().map(|c| c.entity()), Some(camera));
 }
 
 #[test]

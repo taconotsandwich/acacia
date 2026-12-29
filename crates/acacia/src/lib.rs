@@ -195,7 +195,7 @@ pub mod rendering {
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
-        CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
+        CameraClearMode, CameraRef, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
         ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
         CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc,
         GraphTextureSize, Graphics, GraphicsError, MaterialInstance, MaterialPassTag, MsaaSampleCount,
@@ -205,8 +205,9 @@ pub mod rendering {
         SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
-        GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor, RenderTextureError,
-        RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError, ScreenCaptureRequest,
+        CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor,
+        RenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError,
+        ScreenCaptureRequest,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }

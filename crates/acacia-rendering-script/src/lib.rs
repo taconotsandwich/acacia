@@ -4,6 +4,7 @@
 //! registries that `acacia-gpu` owns.
 #![forbid(unsafe_code)]
 
+mod camera_ref_ext;
 pub mod engine;
 mod error;
 mod graphics_ext;
@@ -13,6 +14,7 @@ mod runtime_texture;
 mod screen_capture;
 pub mod script;
 
+pub use camera_ref_ext::CameraRefScriptExt;
 pub use error::{RenderTextureError, RuntimeTextureError, ScreenCaptureError};
 pub use graphics_ext::GraphicsScriptExt;
 pub use render_graph_ext::RenderGraphScriptExt;
