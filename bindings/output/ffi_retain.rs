@@ -2610,8 +2610,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_asset_vertex_count();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_mesh_create_primitive();
-        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_filter_get();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_mesh_filter_set();
@@ -7452,8 +7450,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_mesh_asset_index_count as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_asset_vertex_count as *const () as usize);
-    #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_mesh_create_primitive as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_mesh_filter_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

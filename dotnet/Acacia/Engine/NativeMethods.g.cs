@@ -33350,30 +33350,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_primitive")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_mesh_create_primitive_native(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
-
-    internal static StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_create_primitive", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Create a RuntimeMesh from caller-supplied vertex channels and a triangle-list index buffer, storing it in RuntimeMeshRegistry without touching AssetServer and writing its generational handle to out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

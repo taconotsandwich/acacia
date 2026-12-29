@@ -4777,7 +4777,6 @@ acacia_status_code acacia_environment_medium_distance_to_ground(const acacia_ffi
 acacia_status_code acacia_environment_medium_optical_depth(const acacia_ffi_atmosphere_medium* data, float r, float mu, float distance, acacia_vec3* out);
 acacia_status_code acacia_environment_medium_transmittance(const acacia_ffi_atmosphere_medium* data, float r, float mu, float distance, acacia_vec3* out);
 acacia_status_code acacia_environment_medium_transmittance_to_top(const acacia_ffi_atmosphere_medium* data, float r, float mu, acacia_vec3* out);
-acacia_status_code acacia_mesh_create_primitive(uint8_t kind, uint32_t param0, uint32_t param1, const uint8_t* asset_id_ptr);
 acacia_status_code acacia_runtime_mesh_create(const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const float* tangents_ptr, uint32_t tangent_count, const uint32_t* indices_ptr, uint32_t index_count, uint64_t* out_handle);
 acacia_status_code acacia_runtime_mesh_update(uint64_t handle, const float* positions_ptr, uint32_t vertex_count, const float* normals_ptr, uint32_t normal_count, const float* uvs_ptr, uint32_t uv_count, const float* colors_ptr, uint32_t color_count, const float* tangents_ptr, uint32_t tangent_count, const uint32_t* indices_ptr, uint32_t index_count);
 acacia_status_code acacia_runtime_mesh_get_info(uint64_t handle, acacia_runtime_mesh_info* out_info);

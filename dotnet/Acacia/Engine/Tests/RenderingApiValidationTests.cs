@@ -222,16 +222,6 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void PrimitiveMesh_RejectsInvalidKindAndSubdivisionsBeforeNativeCall()
-    {
-        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create((PrimitiveKind)255, 0, 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Sphere, 2, 8));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Sphere, 3, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Capsule, 2, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => PrimitiveMesh.Create(PrimitiveKind.Capsule, 3, 0));
-    }
-
-    [Fact]
     public void AcaciaRendererAsset_RejectsInvalidTypedValues()
     {
         var renderer = new AcaciaRenderer3DAsset();
