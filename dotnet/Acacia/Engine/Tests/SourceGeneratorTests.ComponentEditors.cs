@@ -173,22 +173,18 @@ public partial class SourceGeneratorTests
             }
             """;
 
-        var references = AppDomain
-            .CurrentDomain.GetAssemblies()
-            .Where(assembly => !assembly.IsDynamic && !string.IsNullOrEmpty(assembly.Location))
-            .Select(assembly => MetadataReference.CreateFromFile(assembly.Location))
-            .Cast<MetadataReference>()
-            .ToList();
-        references.Add(
-            MetadataReference.CreateFromFile(typeof(global::Acacia.Editor.Inspection.ComponentEditor).Assembly.Location)
-        );
-        references.Add(MetadataReference.CreateFromFile(typeof(global::Acacia.Engine.AcaciaScript).Assembly.Location));
+        IEnumerable<MetadataReference> references = PlatformReferences()
+            .Append(
+                MetadataReference.CreateFromFile(
+                    typeof(global::Acacia.Editor.Inspection.ComponentEditor).Assembly.Location
+                )
+            );
 
         var token = TestContext.Current.CancellationToken;
         var compilation = Microsoft.CodeAnalysis.CSharp.CSharpCompilation.Create(
             "SealedHooksCheck",
             new[] { Microsoft.CodeAnalysis.CSharp.CSharpSyntaxTree.ParseText(source, cancellationToken: token) },
-            references.DistinctBy(reference => reference.Display),
+            references,
             new Microsoft.CodeAnalysis.CSharp.CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary)
         );
         var errors = compilation
