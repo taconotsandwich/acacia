@@ -78,7 +78,10 @@ fn node_create_entry_supported(
 }
 
 fn manifest_has_component(manifest: &acacia_api_manifest::DescriptorManifest, name: &str) -> bool {
-    manifest.components.iter().any(|component| component.name == name)
+    manifest
+        .components
+        .iter()
+        .any(|component| component.name == name || component.key.as_str() == name)
 }
 
 pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {

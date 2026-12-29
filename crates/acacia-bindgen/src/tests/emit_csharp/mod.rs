@@ -257,6 +257,31 @@ fn component_descriptor_keys_cover_every_canonical_entry_within_width_limit() {
 }
 
 #[test]
+fn editor_component_types_cover_every_canonical_entry_within_width_limit() {
+    let emitted = emit_csharp_editor_component_types();
+    assert!(emitted.contains("namespace Acacia.Editor.Inspection;"));
+    assert!(emitted.contains("public static class ComponentTypes"));
+    for &(component, key) in acacia_api_desc::DEFAULT_COMPONENT_DESCRIPTOR_KEYS {
+        assert!(
+            emitted.contains(&format!("public const string {component}Key = \"{key}\";")),
+            "missing key constant for {component}"
+        );
+        assert!(
+            emitted.contains(&format!("public static ComponentTypeRef {component} =>")),
+            "missing ComponentTypeRef handle for {component}"
+        );
+    }
+    assert!(
+        emitted.lines().all(|line| line.chars().count() <= 120),
+        "ComponentTypes.g.cs exceeded 120 cols"
+    );
+    assert!(
+        emitted.lines().count() <= 1024,
+        "ComponentTypes.g.cs exceeded 1024 lines"
+    );
+}
+
+#[test]
 fn out_param_type_maps_primitive_mut_pointers() {
     assert_eq!(out_param_type("*mut f32", "out_value"), Some("float"));
     assert_eq!(out_param_type("*mut f32", "value"), None);

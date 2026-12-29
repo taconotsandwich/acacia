@@ -311,6 +311,37 @@ public sealed class AuthoredValueDecodingTests
     }
 
     [Fact]
+    public void ComponentTypeRef_ComparesAndHashesByStableIdOnly()
+    {
+        var decoded = Decode<ComponentSchema>(
+            """
+            {
+              "componentType": { "stableId": "acacia.render3d.Camera3D", "displayName": "Camera 3D" },
+              "displayName": "Camera 3D",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": []
+            }
+            """
+        ).ComponentType;
+
+        Assert.Equal("Camera 3D", decoded.ToString());
+        Assert.Equal("Camera3D", ComponentTypes.Camera3D.ToString());
+        Assert.Equal(ComponentTypes.Camera3D, decoded);
+        Assert.True(decoded == ComponentTypes.Camera3D);
+        Assert.False(decoded != ComponentTypes.Camera3D);
+        Assert.Equal(ComponentTypes.Camera3D.GetHashCode(), decoded.GetHashCode());
+
+        var map = new Dictionary<ComponentTypeRef, int> { [ComponentTypes.Camera3D] = 7 };
+        Assert.Equal(7, map[decoded]);
+
+        Assert.Equal(default, ComponentTypeRef.Empty);
+        Assert.True(default(ComponentTypeRef) == ComponentTypeRef.Empty);
+        Assert.Equal(default(ComponentTypeRef).GetHashCode(), ComponentTypeRef.Empty.GetHashCode());
+        Assert.NotEqual(ComponentTypes.Camera3D, ComponentTypes.Camera2D);
+    }
+
+    [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {
         var target = new InspectorTarget<AuthoredValuesTestScript>(

@@ -64,10 +64,10 @@ sources), an unknown type, inconsistent enablement or a bad Rust owner.
   Rust owner (`ffi_acacia_audio_plugin_api.rs`), plus `acacia.h`. Package
   module types go to `crates/acacia-<pkg>-ffi/src/ffi_types_<pkg>.rs`, split
   into part files above 640 lines; generated structs assert layout inline.
-- C# into `dotnet/Acacia/Engine`, with timeline output in
-  `dotnet/Acacia/Engine/Timeline/Generated`, and `ComponentDescriptorKeys.g.cs`
-  into `dotnet/Acacia/Shared`. Writing first deletes each `.cs` file that
-  starts with the generated header, except the timeline output.
+- C# into `dotnet/Acacia/Engine` (timeline in `Timeline/Generated`),
+  `ComponentDescriptorKeys.g.cs` into `dotnet/Acacia/Shared`, and
+  `Inspection/ComponentTypes.g.cs` into `dotnet/Acacia/Editor`. Writing
+  first deletes generated `.cs` files under `Engine` except timeline output.
 
 `--check` emits the same set in process, compares each byte for byte with
 the committed file, and flags any `.g.cs` under the two C# folders that no

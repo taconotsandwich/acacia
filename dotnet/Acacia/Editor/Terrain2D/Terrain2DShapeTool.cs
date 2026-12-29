@@ -58,9 +58,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     public override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
-        && Inspector
-            .GetComponentSchemas(target)
-            .Any(schema => schema.ComponentType.StableId == ShapePointValues.Component.StableId);
+        && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == ShapePointValues.Component);
 
     protected override void OnActivated()
     {

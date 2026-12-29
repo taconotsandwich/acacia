@@ -49,9 +49,7 @@ internal sealed partial class Tilemap3DPaintTool : EditorTool
     public override bool IsAvailable() =>
         Selection.Nodes.Count == 1
         && Selection.Active is { } target
-        && Inspector
-            .GetComponentSchemas(target)
-            .Any(schema => schema.ComponentType.StableId == Tilemap3DValues.Component.StableId)
+        && Inspector.GetComponentSchemas(target).Any(schema => schema.ComponentType == Tilemap3DValues.Component)
         && !Tilemap3DValues.Get(target, "Tileset").AssetValue.IsEmpty;
 
     protected override void OnActivated()

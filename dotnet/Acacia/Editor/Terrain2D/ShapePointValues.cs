@@ -12,7 +12,7 @@ namespace Acacia.Editor.Terrain2D;
 /// </summary>
 internal static class ShapePointValues
 {
-    internal static readonly ComponentTypeRef Component = new("acacia.terrain.Terrain2D", "Terrain 2D");
+    internal static readonly ComponentTypeRef Component = ComponentTypes.Terrain2D;
 
     internal static PropertyValue Get(NodeRef node, string field) =>
         Inspector.GetValue(node, Component, new PropertyPath(field));
