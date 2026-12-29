@@ -181,7 +181,8 @@ public sealed class EditorUndoTests
         {
             var scope = EditorUndo.BeginOperationScope("Add tile map");
             scope.Dispose();
-            var error = Assert.Throws<InvalidOperationException>(scope.Dispose);
+            var error = Assert.Throws<EditorHostException>(scope.Dispose);
+            Assert.Equal(EditorHostErrorKind.State, error.Kind);
             Assert.Contains("is not open", error.Message);
         }
     }

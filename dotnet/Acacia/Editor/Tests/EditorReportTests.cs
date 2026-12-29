@@ -243,7 +243,8 @@ public sealed class EditorReportTests
             EditorCommands.Register(new CommandDescriptor(id, "Failing Command", "Tests", ""), _ =>
                 ThrowFromExtension("the command cannot run")
             );
-            var failure = Assert.Throws<InvalidOperationException>(() => EditorCommands.Execute(id));
+            var failure = Assert.Throws<EditorHostException>(() => EditorCommands.Execute(id));
+            Assert.Equal(EditorHostErrorKind.HostFailure, failure.Kind);
             Assert.Equal($"command '{id}' failed: the command cannot run", failure.Message);
         }
 

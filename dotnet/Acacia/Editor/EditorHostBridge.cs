@@ -72,10 +72,7 @@ internal sealed class EditorHostBridge : IEditorBridge
         throw response.Error.Kind switch
         {
             EditorHostErrorKind.MissingRoute => new EditorBridgeUnavailableException(response.Error.Message),
-            EditorHostErrorKind.InvalidArguments => new ArgumentException(response.Error.Message),
-            EditorHostErrorKind.InvalidReturnType => new InvalidOperationException(response.Error.Message),
-            EditorHostErrorKind.HostFailure => new InvalidOperationException(response.Error.Message),
-            _ => new InvalidOperationException(response.Error.Message),
+            var kind => new EditorHostException(kind, response.Error.Message),
         };
     }
 }

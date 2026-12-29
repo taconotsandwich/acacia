@@ -66,8 +66,9 @@
     <Compile Include="EditorEvents.cs" />
     <Compile Include="EditorEventKind.cs" />
     <Compile Include="EditorHostRequest.cs" />
-    <Compile Include="EditorHostErrorKind.cs" />
+    <Compile Include="EditorHostErrorKind.g.cs" />
     <Compile Include="EditorHostError.cs" />
+    <Compile Include="EditorHostException.cs" />
     <Compile Include="EditorHostResponse.cs" />
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />

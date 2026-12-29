@@ -17,7 +17,8 @@ public sealed partial class EditorApiSurfaceTests
         var settings = new SnapSettings(true, 0.25f, 30f, 0.2f);
         viewport.SnapSettings = settings;
         Assert.Equal(settings, viewport.SnapSettings);
-        Assert.Throws<ArgumentException>(() => viewport.SnapSettings = settings with { MoveStep = 0 });
+        var error = Assert.Throws<EditorHostException>(() => viewport.SnapSettings = settings with { MoveStep = 0 });
+        Assert.Equal(EditorHostErrorKind.InvalidArguments, error.Kind);
         Assert.Equal(settings, viewport.SnapSettings);
     }
 }

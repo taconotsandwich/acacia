@@ -715,11 +715,25 @@ internal static partial class NativeEditorHostWire
     private static double? OptionalF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsF64() : null;
 
+    internal static string WireName(EditorHostErrorKind kind) =>
+        kind switch
+        {
+            EditorHostErrorKind.IO => "Io",
+            _ => kind.ToString(),
+        };
+
     private static EditorHostErrorKind MapErrorKind(string kind) =>
         kind switch
         {
             "MissingRoute" => EditorHostErrorKind.MissingRoute,
-            "InvalidArguments" or "Validation" => EditorHostErrorKind.InvalidArguments,
+            "InvalidArguments" => EditorHostErrorKind.InvalidArguments,
+            "Project" => EditorHostErrorKind.Project,
+            "State" => EditorHostErrorKind.State,
+            "Asset" => EditorHostErrorKind.Asset,
+            "Validation" => EditorHostErrorKind.Validation,
+            "ExternalTool" => EditorHostErrorKind.ExternalTool,
+            "Io" => EditorHostErrorKind.IO,
+            "HostFailure" => EditorHostErrorKind.HostFailure,
             _ => EditorHostErrorKind.HostFailure,
         };
 

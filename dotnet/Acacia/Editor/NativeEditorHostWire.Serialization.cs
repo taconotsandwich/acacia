@@ -71,9 +71,9 @@ internal static partial class NativeEditorHostWire
         }
         catch (Exception ex) when (ex is ArgumentException or FormatException or InvalidOperationException)
         {
-            return EditorHostResponse.Failure(
-                EditorHostErrorKind.InvalidReturnType,
-                $"Native editor host returned an invalid {expectedType.FullName}: {ex.Message}"
+            throw new InvalidOperationException(
+                $"Native editor host returned an invalid {expectedType.FullName}: {ex.Message}",
+                ex
             );
         }
     }

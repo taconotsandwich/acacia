@@ -114,7 +114,9 @@ internal static partial class EditorPluginBootstrap
                 answer = new
                 {
                     Value = RouteValue(response.Value),
-                    Error = response.Error is { } error ? new { Kind = error.Kind.ToString(), error.Message } : null,
+                    Error = response.Error is { } error
+                        ? new { Kind = NativeEditorHostWire.WireName(error.Kind), error.Message }
+                        : null,
                     Message = "",
                     RefreshHints = Array.Empty<string>(),
                 };

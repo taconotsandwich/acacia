@@ -261,13 +261,12 @@ public sealed class AuthoredValueDecodingTests
         return Assert.IsType<T>(response.Value);
     }
 
-    internal static string DecodeError<T>(string value)
-    {
-        var response = NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T));
-        var error = Assert.IsType<EditorHostError>(response.Error);
-        Assert.Equal(EditorHostErrorKind.InvalidReturnType, error.Kind);
-        return error.Message;
-    }
+    internal static string DecodeError<T>(string value) =>
+        Assert
+            .Throws<InvalidOperationException>(() =>
+                NativeEditorHostWire.DeserializeResponse(Envelope(value), typeof(T))
+            )
+            .Message;
 
     private static string Envelope(string value) =>
         $$"""{"value":{{value}},"error":null,"message":"","refreshHints":[]}""";

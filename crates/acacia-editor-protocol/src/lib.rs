@@ -227,7 +227,7 @@ impl EditorHostRequest {
     }
 }
 
-#[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub enum EditorHostErrorKind {
     MissingRoute,
     InvalidArguments,
@@ -239,6 +239,51 @@ pub enum EditorHostErrorKind {
     #[serde(rename = "Io")]
     IO,
     HostFailure,
+}
+
+impl EditorHostErrorKind {
+    /// Every host error kind, in declaration order.
+    pub const ALL: &'static [Self] = &[
+        Self::MissingRoute,
+        Self::InvalidArguments,
+        Self::Project,
+        Self::State,
+        Self::Asset,
+        Self::Validation,
+        Self::ExternalTool,
+        Self::IO,
+        Self::HostFailure,
+    ];
+
+    /// The C# enum member name for this error kind.
+    pub const fn csharp_name(self) -> &'static str {
+        match self {
+            Self::MissingRoute => "MissingRoute",
+            Self::InvalidArguments => "InvalidArguments",
+            Self::Project => "Project",
+            Self::State => "State",
+            Self::Asset => "Asset",
+            Self::Validation => "Validation",
+            Self::ExternalTool => "ExternalTool",
+            Self::IO => "IO",
+            Self::HostFailure => "HostFailure",
+        }
+    }
+
+    /// The JSON wire string for this error kind.
+    pub const fn wire_name(self) -> &'static str {
+        match self {
+            Self::MissingRoute => "MissingRoute",
+            Self::InvalidArguments => "InvalidArguments",
+            Self::Project => "Project",
+            Self::State => "State",
+            Self::Asset => "Asset",
+            Self::Validation => "Validation",
+            Self::ExternalTool => "ExternalTool",
+            Self::IO => "Io",
+            Self::HostFailure => "HostFailure",
+        }
+    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]

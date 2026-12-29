@@ -231,30 +231,24 @@ public sealed partial class EditorApiSurfaceTests
             Assert.Contains("Missing session route.", missingRoute.Message);
         }
 
-        host = new RecordingHost();
-        host.Errors["Acacia.Project.Import"] = new EditorHostError(
-            EditorHostErrorKind.InvalidArguments,
-            "Invalid import path."
-        );
-
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        foreach (var kind in Enum.GetValues<EditorHostErrorKind>())
         {
-            var invalidArguments = Assert.Throws<ArgumentException>(() => EditorAssets.Import("assets/hero.png"));
-            Assert.Contains("Invalid import path.", invalidArguments.Message);
-        }
+            if (kind == EditorHostErrorKind.MissingRoute)
+            {
+                continue;
+            }
 
-        host = new RecordingHost();
-        host.Errors["Acacia.Editor.Session.Assets.Refresh"] = new EditorHostError(
-            EditorHostErrorKind.HostFailure,
-            "Refresh failed."
-        );
+            host = new RecordingHost();
+            host.Errors["Acacia.Editor.Session.Assets.Refresh"] = new EditorHostError(kind, $"Failed: {kind}.");
 
-        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
-        {
-            var hostFailure = Assert.Throws<InvalidOperationException>(() =>
-                EditorAssets.Refresh(new AssetRefreshOptions(AssetRefreshMode.ImportStale))
-            );
-            Assert.Contains("Refresh failed.", hostFailure.Message);
+            using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+            {
+                var exception = Assert.Throws<EditorHostException>(() =>
+                    EditorAssets.Refresh(new AssetRefreshOptions(AssetRefreshMode.ImportStale))
+                );
+                Assert.Equal(kind, exception.Kind);
+                Assert.Contains($"Failed: {kind}.", exception.Message);
+            }
         }
     }
 
