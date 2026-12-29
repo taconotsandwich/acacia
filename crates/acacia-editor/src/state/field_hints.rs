@@ -216,7 +216,7 @@ pub(crate) fn place_in_foldouts(rows: &mut [InspectorField], fields: &[&FieldDes
 /// Maps the key of each of `fields`, the fields of the table at `table`
 /// (empty for the top level) that sits in the foldouts `outer`, and of each
 /// field of a table among them, to the foldouts its rows sit in.
-fn map_foldouts(
+pub(crate) fn map_foldouts(
     foldouts: &mut HashMap<String, Vec<String>>,
     table: &str,
     outer: &[String],

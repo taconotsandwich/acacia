@@ -308,6 +308,7 @@ expression: value
       "nodes": [
         "$UUID2"
       ],
+      "revision": "$REVISION",
       "scripts": []
     }
   },

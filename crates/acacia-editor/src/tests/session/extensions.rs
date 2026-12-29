@@ -33,7 +33,7 @@ impl ComponentEditorHooks for TurretEditor {
             .unwrap();
         let edit = |path: &str, value: i64| ComponentFieldEdit {
             path: path.to_string(),
-            value: value.to_string(),
+            value: crate::session::ComponentFieldEditValue::Text(value.to_string()),
         };
         let mut outcome = ComponentEditorOutcome::default();
         let call = match hook {
@@ -547,7 +547,7 @@ impl ComponentEditorHooks for MemberEditor {
                 } else if gain > 10.0 {
                     outcome.edits.push(ComponentFieldEdit {
                         path: "settings.gain".to_string(),
-                        value: "10".to_string(),
+                        value: crate::session::ComponentFieldEditValue::Text("10".to_string()),
                     });
                     outcome.refusal = Some(ComponentEditorRefusal {
                         message: "Gain is at most 10.".to_string(),
@@ -559,7 +559,7 @@ impl ComponentEditorHooks for MemberEditor {
             ComponentEditorHook::Changed { changed } => {
                 outcome.edits.push(ComponentFieldEdit {
                     path: "loops".to_string(),
-                    value: ((gain * 2.0) as i64).to_string(),
+                    value: crate::session::ComponentFieldEditValue::Text(((gain * 2.0) as i64).to_string()),
                 });
                 format!("changed {changed} {gain}")
             }

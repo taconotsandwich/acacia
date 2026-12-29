@@ -65,10 +65,9 @@ Package: none. Zone: tooling.
    text color while dragged. An `EditorGizmos` shape drawn without a
    color takes that text color, as in C#'s `EditorGizmos`.
 5. A component editor or field drawer edits several selected nodes only
-   when its `supports_multi_edit` says so. The linked declarations ask a
-   default value of each type and write the answer as
-   the declaration's `supportsMultiEdit`. An Inspector section lists its
-   nodes primary first (`show` refuses one that does not), and
+   when its attribute declares `supports_multi_edit = true`. Declarations
+   read that flag without constructing a default value. An Inspector section
+   lists its nodes primary first (`show` refuses one that does not), and
    `FieldHandle::set_value` writes all of them in one route call.
 6. Engine-side APIs return typed `<Subject>Error` enums derived with
    `thiserror` (`EditorContextError::HostRejected` keeps

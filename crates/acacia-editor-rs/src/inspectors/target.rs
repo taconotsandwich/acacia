@@ -76,12 +76,10 @@ impl InspectorTarget {
         let value = value
             .to_inspector_json()
             .map_err(InspectorTargetError::from_encode_field)?;
-        let text = match &value {
-            Value::String(text) => text.clone(),
-            Value::Bool(_) | Value::Number(_) => value.to_string(),
-            Value::Array(values) if (2..=4).contains(&values.len()) && values.iter().all(Value::is_number) => {
-                values.iter().map(Value::to_string).collect::<Vec<_>>().join(",")
-            }
+        let edit_value = match &value {
+            Value::String(text) => Value::String(text.clone()),
+            Value::Bool(_) | Value::Number(_) => Value::String(value.to_string()),
+            Value::Array(_) | Value::Object(_) => value.clone(),
             _ => return Err(InspectorTargetError::UnsupportedValueType),
         };
         let mut target = &mut self.values;
@@ -92,7 +90,7 @@ impl InspectorTarget {
         }
         *target = value;
         self.edits.retain(|edit| edit["path"] != field);
-        self.edits.push(json!({"path": field, "value": text}));
+        self.edits.push(json!({"path": field, "value": edit_value}));
         Ok(())
     }
 }

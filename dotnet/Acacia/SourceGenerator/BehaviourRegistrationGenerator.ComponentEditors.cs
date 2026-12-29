@@ -13,6 +13,8 @@ namespace Acacia.SourceGenerator
     public partial class BehaviourRegistrationGenerator
     {
         private const string ComponentEditorBase = EditorNamespace + ".Inspection.ComponentEditor`1";
+        private const string CustomComponentEditorAttributeName =
+            EditorNamespace + ".Inspection.CustomComponentEditorAttribute";
 
         private sealed class EditorComponentEditorModel : EditorDeclarationModel
         {
@@ -22,6 +24,7 @@ namespace Acacia.SourceGenerator
                 string typeName,
                 string codeName,
                 string displayName,
+                bool supportsMultiEdit,
                 Location location
             )
             {
@@ -30,6 +33,7 @@ namespace Acacia.SourceGenerator
                 TypeName = typeName;
                 CodeName = codeName;
                 DisplayName = displayName;
+                SupportsMultiEdit = supportsMultiEdit;
                 Location = location;
             }
 
@@ -39,14 +43,20 @@ namespace Acacia.SourceGenerator
             public string TypeName { get; }
             public string CodeName { get; }
             public string DisplayName { get; }
+            public bool SupportsMultiEdit { get; }
             public Location Location { get; }
         }
+
+        private static bool NamedBoolArgument(AttributeData? attribute, string name) =>
+            attribute is not null
+            && attribute.NamedArguments.FirstOrDefault(arg => arg.Key == name).Value.Value is true;
 
         private static void AddComponentEditor(
             Compilation compilation,
             EditorDeclarationScan scan,
             INamedTypeSymbol type,
-            INamedTypeSymbol editorBase
+            INamedTypeSymbol editorBase,
+            INamedTypeSymbol? editorAttribute
         )
         {
             if (type.IsAbstract)
@@ -55,6 +65,15 @@ namespace Acacia.SourceGenerator
             if (component is null)
                 return;
 
+            AttributeData? declared = editorAttribute is null
+                ? null
+                : type.GetAttributes()
+                    .FirstOrDefault(attribute =>
+                        SymbolEqualityComparer.Default.Equals(attribute.AttributeClass, editorAttribute)
+                    );
+            INamedTypeSymbol? attributedType = declared is { ConstructorArguments: { Length: 1 } }
+                ? declared.ConstructorArguments[0].Value as INamedTypeSymbol
+                : null;
             string name = type.ToDisplayString();
             string? error = null;
             if (IsInGenericType(type))
@@ -62,6 +81,10 @@ namespace Acacia.SourceGenerator
             else if (component is not INamedTypeSymbol script || !GeneratorTypes.InheritsFrom(script, BehaviourName))
                 error =
                     $"Component editor '{name}' edits '{component.ToDisplayString()}', which is not an AcaciaScript.";
+            else if (declared is not null && !SymbolEqualityComparer.Default.Equals(attributedType, component))
+                error =
+                    $"Component editor '{name}' targets '{attributedType?.ToDisplayString() ?? "unknown"}' in "
+                    + $"[CustomComponentEditor] but derives from ComponentEditor<{component.ToDisplayString()}>.";
             else if (!compilation.IsSymbolAccessibleWithin(type, compilation.Assembly))
                 error =
                     $"Component editor '{name}' must be visible to its assembly; it cannot be a private or protected "
@@ -83,6 +106,7 @@ namespace Acacia.SourceGenerator
                         MetadataFullName(type),
                         type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                         name,
+                        NamedBoolArgument(declared, "SupportsMultiEdit"),
                         type.Locations.FirstOrDefault() ?? Location.None
                     ),
                     type

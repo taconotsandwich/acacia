@@ -14,6 +14,9 @@ public enum InspectorFieldKind
     Enum,
     Node,
     Asset,
-    Object,
+    Reference,
+    Table,
     Array,
+    Bytes,
+    Custom,
 }

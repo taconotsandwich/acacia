@@ -188,6 +188,128 @@ public sealed class AuthoredValueDecodingTests
         Assert.Null(untyped.TypeName);
     }
 
+    [Theory]
+    [InlineData("Reference", InspectorFieldKind.Reference, false)]
+    [InlineData("Table", InspectorFieldKind.Table, false)]
+    [InlineData("Array", InspectorFieldKind.Array, false)]
+    [InlineData("Bytes", InspectorFieldKind.Bytes, true)]
+    [InlineData("Custom", InspectorFieldKind.Custom, true)]
+    public void NativeEditorHost_DecodesSplitInspectorFieldKinds(
+        string kind,
+        InspectorFieldKind expected,
+        bool readOnly
+    )
+    {
+        var schema = Decode<ComponentSchema>(
+            $$"""
+            {
+              "componentType": { "stableId": "acacia.test.Kinds", "displayName": "Kinds" },
+              "displayName": "Kinds",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": [
+                {
+                  "path": "field",
+                  "displayName": "Field",
+                  "kind": "{{kind}}",
+                  "typeName": "test",
+                  "source": "Generated",
+                  "isReadOnly": {{(readOnly ? "true" : "false")}},
+                  "isNullable": false,
+                  "group": "Movement/Ground",
+                  "tooltip": "Hint",
+                  "min": 1.0,
+                  "max": 10.0,
+                  "options": []
+                }
+              ]
+            }
+            """
+        );
+        var property = Assert.Single(schema.Properties);
+        Assert.Equal(expected, property.Kind);
+        Assert.Equal(readOnly, property.IsReadOnly);
+        Assert.Equal("Movement/Ground", property.Group);
+        Assert.Equal("Hint", property.Tooltip);
+        Assert.Equal(1.0, property.Min);
+        Assert.Equal(10.0, property.Max);
+    }
+
+    [Fact]
+    public void NativeEditorHost_RoundTripsUIntAndReferencePropertyValuesAndOptions()
+    {
+        var unsigned = Decode<PropertyValue>($$"""{"kind":"UInt","uintValue":{{ulong.MaxValue}}}""");
+        Assert.Equal(PropertyValueKind.UInt, unsigned.Kind);
+        Assert.Equal(ulong.MaxValue, unsigned.UIntValue);
+        string uintJson = NativeEditorHostWire.SerializeRequest(
+            new EditorHostRequest(
+                RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+                new Dictionary<string, object?> { ["value"] = PropertyValue.UInt(ulong.MaxValue) },
+                ExpectedResultType: null
+            )
+        );
+        Assert.Contains($"\"uintValue\":{ulong.MaxValue}", uintJson);
+
+        var reference = Decode<PropertyValue>(
+            """{"kind":"Reference","referenceId":7,"concreteTypeId":42,"typeName":"Game.ITarget"}"""
+        );
+        Assert.Equal(PropertyValueKind.Reference, reference.Kind);
+        Assert.Equal(7UL, reference.ReferenceId);
+        Assert.Equal(42UL, reference.ConcreteTypeId);
+        Assert.Equal("Game.ITarget", reference.TypeName);
+
+        var cleared = Decode<PropertyValue>(
+            """{"kind":"Reference","referenceId":0,"concreteTypeId":null,"typeName":"Game.ITarget"}"""
+        );
+        Assert.Equal(PropertyValueKind.Reference, cleared.Kind);
+        Assert.Equal(0UL, cleared.ReferenceId);
+        Assert.Null(cleared.ConcreteTypeId);
+
+        string refJson = NativeEditorHostWire.SerializeRequest(
+            new EditorHostRequest(
+                RouteIds.EDITOR_SESSION_INSPECTOR_SET_VALUE,
+                new Dictionary<string, object?> { ["value"] = PropertyValue.Reference(42UL, "Game.ITarget") },
+                ExpectedResultType: null
+            )
+        );
+        Assert.Contains("\"kind\":\"Reference\"", refJson);
+        Assert.Contains("\"concreteTypeId\":42", refJson);
+        Assert.DoesNotContain("\"referenceId\"", refJson);
+
+        var schema = Decode<ComponentSchema>(
+            """
+            {
+              "componentType": { "stableId": "acacia.test.Ref", "displayName": "Ref" },
+              "displayName": "Ref",
+              "source": "Generated",
+              "allowMultiple": false,
+              "properties": [
+                {
+                  "path": "target",
+                  "displayName": "Target",
+                  "kind": "Reference",
+                  "typeName": "Game.ITarget",
+                  "source": "Generated",
+                  "isReadOnly": false,
+                  "isNullable": true,
+                  "group": null,
+                  "tooltip": null,
+                  "min": null,
+                  "max": null,
+                  "options": [
+                    { "value": "", "displayName": "Not set", "typeId": null },
+                    { "value": "Game.EnemyTarget", "displayName": "EnemyTarget", "typeId": 42 }
+                  ]
+                }
+              ]
+            }
+            """
+        );
+        var options = Assert.Single(schema.Properties).Options;
+        Assert.Equal(new PropertyOption("", "Not set", null), options[0]);
+        Assert.Equal(new PropertyOption("Game.EnemyTarget", "EnemyTarget", 42UL), options[1]);
+    }
+
     [Fact]
     public void InspectorTarget_WritesEnumsByTheReaderRule()
     {
@@ -225,6 +347,152 @@ public sealed class AuthoredValueDecodingTests
         target.Set(s => s.Mask, new RenderLayerMask(0x8000_0006u));
         Assert.Equal(new RenderLayerMask(0x8000_0006u), target.Get(s => s.Mask));
         Assert.Equal(new[] { new ComponentFieldEdit("Mask", "2147483654") }, target.Reply(null).Edits);
+    }
+
+    [Fact]
+    public void InspectorTarget_ReadsAndWritesRefsListsAndSerializableStructs()
+    {
+        string assetText = "11111111-2222-3333-4444-555555555555";
+        var assetId = AssetId.Parse(assetText);
+        var nodeRef = new NodeRef("node-42");
+        var target = new InspectorTarget<AuthoredValuesTestScript>(
+            new JsonObject
+            {
+                ["IconId"] = assetText,
+                ["Icon"] = assetText,
+                ["FollowTarget"] = "node-42",
+                ["Scores"] = new JsonArray(1, 2),
+                ["Waypoints"] = new JsonArray(new JsonArray(1f, 2f)),
+                ["Settings"] = new JsonObject { ["Count"] = 3, ["Scale"] = 2.5 },
+            }
+        );
+
+        Assert.Equal(assetId, target.Get(s => s.IconId));
+        Assert.Equal(AssetRef<TextureAsset>.From(assetId), target.Get(s => s.Icon));
+        Assert.Equal(nodeRef, target.GetNode(s => s.FollowTarget));
+        Assert.Equal(new[] { 1, 2 }, target.Get(s => s.Scores));
+        Assert.Equal(new List<Vector2> { new(1f, 2f) }, target.Get(s => s.Waypoints));
+        Assert.Equal(new AuthoredValuesSettings { Count = 3, Scale = 2.5f }, target.Get(s => s.Settings));
+
+        target.Set(s => s.IconId, AssetId.Empty);
+        target.Set(s => s.Icon, AssetRef<TextureAsset>.Empty);
+        target.SetNode(s => s.FollowTarget, new NodeRef("node-99"));
+        target.Set(s => s.Scores, new[] { 4, 5, 6 });
+        target.Set(s => s.Waypoints, new List<Vector2> { new(3f, 4f) });
+        target.Set(s => s.Settings, new AuthoredValuesSettings { Count = 7, Scale = 1.5f });
+
+        Assert.Equal(AssetId.Empty, target.Get(s => s.IconId));
+        Assert.Equal(AssetRef<TextureAsset>.Empty, target.Get(s => s.Icon));
+        Assert.Equal(new NodeRef("node-99"), target.GetNode(s => s.FollowTarget));
+        Assert.Equal(new[] { 4, 5, 6 }, target.Get(s => s.Scores));
+        Assert.Equal(new List<Vector2> { new(3f, 4f) }, target.Get(s => s.Waypoints));
+        Assert.Equal(new AuthoredValuesSettings { Count = 7, Scale = 1.5f }, target.Get(s => s.Settings));
+        Assert.Equal(7, target.Get(s => s.Settings.Count));
+        Assert.Equal(1.5f, target.Get(s => s.Settings.Scale));
+
+        string replyJson = System.Text.Json.JsonSerializer.Serialize(target.Reply(null));
+        Assert.Contains("\"value\":[4,5,6]", replyJson);
+        Assert.Contains("\"Count\":7", replyJson);
+        Assert.DoesNotContain("\"count\":", replyJson);
+        Assert.Contains("\"FollowTarget\"", replyJson);
+    }
+
+    [Fact]
+    public void InspectorTarget_ReadsAndWritesNestedStructsListsFormerNamesAndVisibility()
+    {
+        var target = new InspectorTarget<AuthoredValuesTestScript>(
+            new JsonObject
+            {
+                ["Stages"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Label"] = "alpha",
+                        ["Threshold"] = 0.25,
+                        ["Inner"] = new JsonObject { ["Depth"] = 4, ["Tag"] = "first" },
+                    }
+                ),
+                ["StageArray"] = new JsonArray(
+                    new JsonObject
+                    {
+                        ["Label"] = "beta",
+                        ["Threshold"] = 0.75,
+                        ["Inner"] = new JsonObject { ["Depth"] = 8, ["Tag"] = "second" },
+                    }
+                ),
+                ["Profile"] = new JsonObject
+                {
+                    ["OldCount"] = 21,
+                    ["_secret"] = 55,
+                    ["Scratch"] = 500,
+                    ["_ignored"] = 600,
+                },
+            }
+        );
+
+        var stages = target.Get(s => s.Stages);
+        var stage = Assert.Single(stages);
+        Assert.Equal("alpha", stage.Label);
+        Assert.Equal(0.25f, stage.Threshold);
+        Assert.Equal(new AuthoredValuesInner { Depth = 4, Tag = "first" }, stage.Inner);
+
+        var arrayStage = Assert.Single(target.Get(s => s.StageArray));
+        Assert.Equal("beta", arrayStage.Label);
+        Assert.Equal(8, arrayStage.Inner.Depth);
+
+        var profile = target.Get(s => s.Profile);
+        Assert.Equal(21, profile.Count);
+        Assert.Equal(4.5f, profile.Scale);
+        Assert.Equal(55, profile.Secret);
+        Assert.Equal(99, profile.Scratch);
+        Assert.Equal(13, profile.Ignored);
+        Assert.Equal(new AuthoredValuesInner { Depth = 2, Tag = "init" }, profile.Inner);
+
+        var currentWins = new InspectorTarget<AuthoredValuesTestScript>(
+            new JsonObject
+            {
+                ["Profile"] = new JsonObject { ["Count"] = 30, ["OldCount"] = 21 },
+            }
+        );
+        Assert.Equal(30, currentWins.Get(s => s.Profile).Count);
+
+        var secondFormer = new InspectorTarget<AuthoredValuesTestScript>(
+            new JsonObject { ["Profile"] = new JsonObject { ["LegacyCount"] = 44 } }
+        );
+        Assert.Equal(44, secondFormer.Get(s => s.Profile).Count);
+
+        var updatedStages = new List<AuthoredValuesStage>
+        {
+            new()
+            {
+                Label = "gamma",
+                Threshold = 1.5f,
+                Inner = new AuthoredValuesInner { Depth = 12, Tag = "deep" },
+            },
+        };
+        target.Set(s => s.Stages, updatedStages);
+        Assert.Equal(12, target.Get(s => s.Stages[0].Inner.Depth));
+        Assert.Equal("deep", target.Get(s => s.Stages[0].Inner.Tag));
+
+        var updatedProfile = new AuthoredValuesProfile
+        {
+            Count = 77,
+            Scale = 3.25f,
+            Scratch = 777,
+            Inner = new AuthoredValuesInner { Depth = 9, Tag = "next" },
+        };
+        updatedProfile.SetPrivateValues(secret: 88, ignored: 999);
+        target.Set(s => s.Profile, updatedProfile);
+        Assert.Equal(77, target.Get(s => s.Profile.Count));
+        Assert.Equal(9, target.Get(s => s.Profile.Inner.Depth));
+
+        string replyJson = System.Text.Json.JsonSerializer.Serialize(target.Reply(null));
+        Assert.Contains("\"Count\":77", replyJson);
+        Assert.Contains("\"_secret\":88", replyJson);
+        Assert.Contains("\"Depth\":12", replyJson);
+        Assert.DoesNotContain("\"OldCount\"", replyJson);
+        Assert.DoesNotContain("\"LegacyCount\"", replyJson);
+        Assert.DoesNotContain("\"Scratch\"", replyJson);
+        Assert.DoesNotContain("\"_ignored\"", replyJson);
     }
 
     [Theory]

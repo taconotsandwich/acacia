@@ -1,8 +1,10 @@
+use std::collections::HashMap;
+
 use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 
 use crate::{
     host::values::object,
-    state::{EditorPanelSnapshot, Node},
+    state::{EditorPanelSnapshot, FieldHints, Node, field_label, map_foldouts, ordered},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
@@ -72,6 +74,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
         return object([
             ("nodes", target_values),
             ("components", EditorHostValue::List(Vec::new())),
+            ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
         ]);
     }
     let (first_node, rest_nodes) = target_nodes.split_first().expect("non-empty targets checked above");
@@ -90,6 +93,7 @@ pub(super) fn inspector_context_value(snapshot: &EditorPanelSnapshot, targets: &
     object([
         ("nodes", target_values),
         ("components", EditorHostValue::List(component_states)),
+        ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
     ])
 }
 
@@ -98,10 +102,11 @@ fn inspector_component_state_value(
     targets: &[&Node],
     descriptor: &ComponentDescriptor,
 ) -> EditorHostValue {
-    let properties = descriptor
-        .fields
-        .iter()
-        .filter(|field| field.visibility.editor_visible)
+    let fields = ordered(descriptor.fields.iter().filter(|field| field.visibility.editor_visible));
+    let mut foldouts = HashMap::new();
+    map_foldouts(&mut foldouts, "", &[], &fields);
+    let properties = fields
+        .into_iter()
         .map(|field| {
             let values = targets
                 .iter()
@@ -145,7 +150,10 @@ fn inspector_component_state_value(
                 value != baseline
             });
             object([
-                ("schema", property_schema_value(field)),
+                (
+                    "schema",
+                    property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)),
+                ),
                 ("value", first),
                 ("hasMultipleValues", has_multiple_values.into()),
                 ("isOverridden", is_overridden.into()),
@@ -168,6 +176,9 @@ fn inspector_component_state_value(
 }
 
 pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> EditorHostValue {
+    let fields = ordered(descriptor.fields.iter().filter(|field| field.visibility.editor_visible));
+    let mut foldouts = HashMap::new();
+    map_foldouts(&mut foldouts, "", &[], &fields);
     object([
         ("componentType", component_type_ref_value(descriptor)),
         ("displayName", component_display_name(descriptor).to_string().into()),
@@ -176,11 +187,9 @@ pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> Editor
         (
             "properties",
             EditorHostValue::List(
-                descriptor
-                    .fields
-                    .iter()
-                    .filter(|field| field.visibility.editor_visible)
-                    .map(property_schema_value)
+                fields
+                    .into_iter()
+                    .map(|field| property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)))
                     .collect(),
             ),
         ),
@@ -202,29 +211,39 @@ fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
     }
 }
 
-pub(super) fn property_schema_value(field: &FieldDescriptor) -> EditorHostValue {
+pub(super) fn property_schema_value(field: &FieldDescriptor, foldout: Option<&[String]>) -> EditorHostValue {
+    let hints = FieldHints::of(field);
+    let group = foldout
+        .filter(|path| !path.is_empty())
+        .map(|path| path.join("/").into())
+        .unwrap_or(EditorHostValue::Null);
+    let tooltip = if hints.tooltip.is_empty() {
+        EditorHostValue::Null
+    } else {
+        hints.tooltip.into()
+    };
+    let min = hints
+        .range
+        .map(|range| EditorHostValue::F64(range.min))
+        .unwrap_or(EditorHostValue::Null);
+    let max = hints
+        .range
+        .map(|range| EditorHostValue::F64(range.max))
+        .unwrap_or(EditorHostValue::Null);
     object([
         ("path", field.name.clone().into()),
-        ("displayName", field_display_name(field).to_string().into()),
+        ("displayName", field_label(field).to_string().into()),
         ("kind", inspector_field_kind(&field.ty).into()),
         ("typeName", inspector_type_name(&field.ty).into()),
         ("source", "Generated".into()),
-        ("isReadOnly", (!field_is_inline_editable(&field.ty)).into()),
+        ("isReadOnly", (!field_is_writable_via_inspector(&field.ty)).into()),
         ("isNullable", matches!(&field.ty, FieldType::Reference { .. }).into()),
-        ("group", EditorHostValue::Null),
-        ("tooltip", EditorHostValue::Null),
-        ("min", EditorHostValue::Null),
-        ("max", EditorHostValue::Null),
+        ("group", group),
+        ("tooltip", tooltip),
+        ("min", min),
+        ("max", max),
         ("options", property_options_value(&field.ty)),
     ])
-}
-
-fn field_display_name(field: &FieldDescriptor) -> &str {
-    if field.display_name.is_empty() {
-        field.name.as_str()
-    } else {
-        field.display_name.as_str()
-    }
 }
 
 fn inspector_field_kind(ty: &FieldType) -> &'static str {
@@ -248,10 +267,11 @@ fn inspector_field_kind(ty: &FieldType) -> &'static str {
         FieldType::Enum { .. } => "Enum",
         FieldType::AssetRef { .. } => "Asset",
         FieldType::EntityRef | FieldType::ComponentRef { .. } => "Node",
-        FieldType::Reference { .. } => "Object",
-        FieldType::Table { .. } => "Object",
+        FieldType::Reference { .. } => "Reference",
+        FieldType::Table { .. } => "Table",
         FieldType::Array { .. } => "Array",
-        FieldType::Bytes | FieldType::Custom { .. } => "Object",
+        FieldType::Bytes => "Bytes",
+        FieldType::Custom { .. } => "Custom",
     }
 }
 
@@ -304,22 +324,13 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
         ),
         FieldType::Reference { contract } => EditorHostValue::List(
             std::iter::once(object([
-                (
-                    "value",
-                    object([("kind", "ReferenceType".into()), ("typeId", EditorHostValue::U64(0))]),
-                ),
-                ("typeId", EditorHostValue::U64(0)),
-                ("fullName", EditorHostValue::Null),
-                ("displayName", "None".into()),
+                ("value", "".into()),
+                ("displayName", "Not set".into()),
+                ("typeId", EditorHostValue::Null),
             ]))
             .chain(contract.implementers.iter().map(|implementer| {
                 object([
-                    (
-                        "value",
-                        object([("kind", "ReferenceType".into()), ("typeId", implementer.type_id.into())]),
-                    ),
-                    ("typeId", implementer.type_id.into()),
-                    ("fullName", implementer.full_name.clone().into()),
+                    ("value", implementer.full_name.clone().into()),
                     (
                         "displayName",
                         implementer
@@ -330,6 +341,7 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
                             .to_string()
                             .into(),
                     ),
+                    ("typeId", implementer.type_id.into()),
                 ])
             }))
             .collect(),
@@ -338,30 +350,6 @@ fn property_options_value(ty: &FieldType) -> EditorHostValue {
     }
 }
 
-fn field_is_inline_editable(ty: &FieldType) -> bool {
-    matches!(
-        ty,
-        FieldType::Bool
-            | FieldType::I8
-            | FieldType::I16
-            | FieldType::I32
-            | FieldType::I64
-            | FieldType::U8
-            | FieldType::U16
-            | FieldType::U32
-            | FieldType::U64
-            | FieldType::F32
-            | FieldType::F64
-            | FieldType::String
-            | FieldType::Vec2
-            | FieldType::Vec3
-            | FieldType::Vec4
-            | FieldType::Quat
-            | FieldType::Color
-            | FieldType::Enum { .. }
-            | FieldType::AssetRef { .. }
-            | FieldType::EntityRef
-            | FieldType::ComponentRef { .. }
-            | FieldType::Reference { .. }
-    )
+fn field_is_writable_via_inspector(ty: &FieldType) -> bool {
+    !matches!(ty, FieldType::Bytes | FieldType::Custom { .. })
 }

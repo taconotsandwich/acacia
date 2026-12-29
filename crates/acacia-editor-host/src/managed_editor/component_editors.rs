@@ -8,7 +8,7 @@
 use acacia_core::Aabb3D;
 use acacia_editor::session::{
     ComponentEditorGui, ComponentEditorHook, ComponentEditorHooks, ComponentEditorOutcome, ComponentEditorRefusal,
-    ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit, DefaultFields,
+    ComponentEditorSection, ComponentEditorTarget, ComponentFieldEdit, ComponentFieldEditValue, DefaultFields,
 };
 use glam::Vec3;
 
@@ -79,9 +79,16 @@ pub(super) fn parse_reply(
         .ok_or_else(|| invalid("'edits' is not a list"))?
         .iter()
         .map(|edit| {
+            let value = match &edit["value"] {
+                serde_json::Value::String(text) => ComponentFieldEditValue::Text(text.clone()),
+                value @ (serde_json::Value::Array(_) | serde_json::Value::Object(_)) => {
+                    ComponentFieldEditValue::Json(value.clone())
+                }
+                _ => return Err(invalid("'value' is not a string, array or object")),
+            };
             Ok(ComponentFieldEdit {
                 path: text(edit, "path")?,
-                value: text(edit, "value")?,
+                value,
             })
         })
         .collect::<Result<_, ComponentEditorHookError>>()?;

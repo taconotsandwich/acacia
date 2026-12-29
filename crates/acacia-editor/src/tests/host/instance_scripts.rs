@@ -136,8 +136,8 @@ fn host_set_value_edits_member_script_references_and_numeric_leaves_beside_them(
     let result = host.dispatch(reference_request("holder.target").with_argument(
         "value",
         object([
-            ("kind", "ReferenceType".into()),
-            ("typeId", EditorHostValue::U64(friendly)),
+            ("kind", "Reference".into()),
+            ("concreteTypeId", EditorHostValue::U64(friendly)),
         ]),
     ));
     assert!(result.is_success(), "{result:?}");
@@ -243,8 +243,8 @@ fn host_array_edit_mutates_member_script_reference_collections_and_sweeps_entrie
     let result = host.dispatch(reference_request("SetValue", "targets[0]").with_argument(
         "value",
         object([
-            ("kind", "ReferenceType".into()),
-            ("typeId", EditorHostValue::U64(friendly)),
+            ("kind", "Reference".into()),
+            ("concreteTypeId", EditorHostValue::U64(friendly)),
         ]),
     ));
     assert!(result.is_success(), "{result:?}");

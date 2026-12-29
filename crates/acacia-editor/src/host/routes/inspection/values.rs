@@ -1,5 +1,5 @@
 use super::{
-    args::{component_type_arg, node_targets_arg, property_path_arg},
+    args::{component_type_arg, component_type_value, node_targets_arg, property_path_arg, property_path_value},
     schema::{
         component_descriptor, is_structured_property_value, missing_component_manifest_response,
         property_value_to_edit_string, property_value_to_field_value, property_value_to_reference_type,
@@ -7,7 +7,7 @@ use super::{
     script_values::script_of,
 };
 use crate::host::{
-    route_args::{integer_arg, string_arg},
+    route_args::{integer_arg, optional_integer_arg, optional_string_arg, string_arg},
     values::command_response,
 };
 use crate::play::LiveNodeEdit;
@@ -123,6 +123,110 @@ impl EditorSession {
             }
         }
         response
+    }
+
+    pub(super) fn inspector_set_values_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
+        let targets = match node_targets_arg(request) {
+            Ok(targets) => targets,
+            Err(response) => return response,
+        };
+        let expected_revision = match optional_integer_arg::<u64>(request, "expectedRevision") {
+            Ok(revision) => revision,
+            Err(response) => return response,
+        };
+        if let Some(expected) = expected_revision {
+            let current = self.nodes_revision();
+            if current != expected {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::State,
+                    format!("World revision mismatch: expected {expected}, current is {current}."),
+                );
+            }
+        }
+        let Some(EditorHostValue::List(items)) = request.arguments.get("writes") else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' requires list argument 'writes'.", request.api),
+            );
+        };
+        let mut writes = Vec::with_capacity(items.len());
+        for (index, item) in items.iter().enumerate() {
+            let EditorHostValue::Object(fields) = item else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Route '{}' requires writes[{index}] to be an object.", request.api),
+                );
+            };
+            let Some(component) = fields
+                .get("componentType")
+                .and_then(component_type_value)
+                .filter(|value| !value.is_empty())
+            else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!(
+                        "Route '{}' requires writes[{index}].componentType to be non-empty.",
+                        request.api
+                    ),
+                );
+            };
+            let Some(path) = fields
+                .get("path")
+                .and_then(property_path_value)
+                .filter(|value| !value.is_empty())
+            else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Route '{}' requires writes[{index}].path to be non-empty.", request.api),
+                );
+            };
+            let Some(value) = fields.get("value") else {
+                return EditorHostResponse::error(
+                    EditorHostErrorKind::InvalidArguments,
+                    format!("Route '{}' requires writes[{index}].value.", request.api),
+                );
+            };
+            writes.push((component, path, value));
+        }
+        let label = optional_string_arg(request, "undoLabel")
+            .filter(|label| !label.is_empty())
+            .unwrap_or_else(|| "Edit Properties".to_string());
+        let written = self.write_each_node(&label, &targets, |session, entity| {
+            let mut hints = Vec::new();
+            for (component, path, value) in &writes {
+                let response = session.inspector_set_value(entity, component, path, value);
+                if response.error.is_some() {
+                    return Err(response);
+                }
+                for hint in response.refresh_hints {
+                    if !hints.contains(&hint) {
+                        hints.push(hint);
+                    }
+                }
+            }
+            Ok(EditorHostResponse {
+                value: None,
+                error: None,
+                message: String::new(),
+                refresh_hints: hints,
+            })
+        });
+        let written = match written {
+            Ok(written) => written,
+            Err(response) => return response,
+        };
+        let mut hints = Vec::new();
+        for hint in written.into_iter().flat_map(|response| response.refresh_hints) {
+            if !hints.contains(&hint) {
+                hints.push(hint);
+            }
+        }
+        EditorHostResponse {
+            value: None,
+            error: None,
+            message: label,
+            refresh_hints: hints,
+        }
     }
 
     /// SetValue on node `entity` alone. Every kind of value writes the node

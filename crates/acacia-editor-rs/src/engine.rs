@@ -83,10 +83,48 @@ impl_inspector_scalar!(
     glam::Vec3,
     glam::Vec4,
     glam::Quat,
-    acacia_core::Color,
     crate::PropertyValue,
     acacia_value::Value,
 );
+
+#[cfg(feature = "plugin")]
+impl InspectorValueSeal for acacia_core::Color {
+    fn from_inspector_json(value: Value) -> Result<Self, serde_json::Error> {
+        let items: Vec<f32> = serde_json::from_value(value)?;
+        if !(3..=4).contains(&items.len()) {
+            return Err(serde::de::Error::invalid_length(
+                items.len(),
+                &"a 3- or 4-element color array",
+            ));
+        }
+        if !items.iter().all(|channel| channel.is_finite()) {
+            return Err(serde::de::Error::custom("color channels must be finite numbers"));
+        }
+        Ok(Self::new(
+            items[0],
+            items[1],
+            items[2],
+            items.get(3).copied().unwrap_or(1.0),
+        ))
+    }
+}
+
+#[cfg(feature = "plugin")]
+impl crate::InspectorValue for acacia_core::Color {}
+
+#[cfg(feature = "plugin")]
+impl InspectorWriteValueSeal for acacia_core::Color {
+    fn to_inspector_json(&self) -> Result<Value, serde_json::Error> {
+        let channels = [self.r, self.g, self.b, self.a];
+        if !channels.iter().all(|channel| channel.is_finite()) {
+            return Err(serde::ser::Error::custom("color channels must be finite numbers"));
+        }
+        serde_json::to_value(channels)
+    }
+}
+
+#[cfg(feature = "plugin")]
+impl crate::InspectorWriteValue for acacia_core::Color {}
 
 #[cfg(feature = "plugin")]
 impl InspectorWriteValueSeal for str {

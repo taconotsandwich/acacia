@@ -28,6 +28,7 @@ namespace Acacia.SourceGenerator
                 string typeName,
                 string codeName,
                 string displayName,
+                bool supportsMultiEdit,
                 Location location
             )
             {
@@ -36,6 +37,7 @@ namespace Acacia.SourceGenerator
                 TypeName = typeName;
                 CodeName = codeName;
                 DisplayName = displayName;
+                SupportsMultiEdit = supportsMultiEdit;
                 Location = location;
             }
 
@@ -45,6 +47,7 @@ namespace Acacia.SourceGenerator
             public string TypeName { get; }
             public string CodeName { get; }
             public string DisplayName { get; }
+            public bool SupportsMultiEdit { get; }
             public Location Location { get; }
         }
 
@@ -113,6 +116,7 @@ namespace Acacia.SourceGenerator
                         MetadataFullName(type),
                         type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat),
                         name,
+                        NamedBoolArgument(declared, "SupportsMultiEdit"),
                         type.Locations.FirstOrDefault() ?? Location.None
                     ),
                     type
@@ -165,7 +169,9 @@ namespace Acacia.SourceGenerator
                     .Append(SymbolDisplay.FormatLiteral(drawer.TypeName, true))
                     .Append(", static () => new ")
                     .Append(drawer.CodeName)
-                    .AppendLine("());");
+                    .Append("(), ")
+                    .Append(drawer.SupportsMultiEdit ? "true" : "false")
+                    .AppendLine(");");
             }
         }
     }

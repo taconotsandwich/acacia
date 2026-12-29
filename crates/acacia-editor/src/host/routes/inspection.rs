@@ -41,6 +41,8 @@ pub(in crate::host) fn dispatch(
         InspectionRoute::InspectionInspectorSetSectionEnabled => session.inspector_set_section_enabled_route(request),
         InspectionRoute::InspectionInspectorGetValue => queries::inspector_get_value(&session.snapshot(), request),
         InspectionRoute::InspectionInspectorSetValue => session.inspector_set_value_route(request),
+        InspectionRoute::InspectionInspectorGetValues => queries::inspector_get_values(&session.snapshot(), request),
+        InspectionRoute::InspectionInspectorSetValues => session.inspector_set_values_route(request),
         InspectionRoute::InspectionInspectorArrayEdit => session.inspector_array_edit_route(request),
         InspectionRoute::InspectionInspectorResetComponent => session.inspector_reset_component_route(request),
         InspectionRoute::InspectionInspectorRevertProperty => session.inspector_revert_property_route(request),

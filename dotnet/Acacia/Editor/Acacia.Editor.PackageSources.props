@@ -81,6 +81,10 @@
     <Compile Include="Inspection/PropertyValueKind.cs" />
     <Compile Include="Inspection/PropertyValue.cs" />
     <Compile Include="Inspection/PropertyOption.cs" />
+    <Compile Include="Inspection/PropertyQuery.cs" />
+    <Compile Include="Inspection/PropertyRead.cs" />
+    <Compile Include="Inspection/PropertyBatch.cs" />
+    <Compile Include="Inspection/PropertyWrite.cs" />
     <Compile Include="Inspection/PropertySchema.cs" />
     <Compile Include="Inspection/ComponentSchema.cs" />
     <Compile Include="Inspection/InspectorPropertyState.cs" />
@@ -358,6 +362,7 @@
     <Compile Include="EditorWindowAttribute.cs" />
     <Compile Include="EditorWindowStateLocation.cs" />
     <Compile Include="EditorWindowStateStore.cs" />
+    <Compile Include="Inspection/CustomComponentEditorAttribute.cs" />
     <Compile Include="Inspection/CustomFieldDrawerAttribute.cs" />
     <Compile Include="Inspection/FieldDrawer.cs" />
     <Compile Include="Inspection/FieldHandle.cs" />

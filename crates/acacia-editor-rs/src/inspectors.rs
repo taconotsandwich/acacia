@@ -44,13 +44,6 @@ impl InspectorFieldError {
 }
 
 pub trait ComponentEditor: Sized + 'static {
-    /// Whether the editor builds its section while several selected nodes
-    /// share the component, editing all of them. Without it the section
-    /// shows its default rows, read-only, while several nodes are selected.
-    /// The declarations ask the type's default value.
-    fn supports_multi_edit(&self) -> bool {
-        false
-    }
     fn on_enable(&self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
@@ -87,13 +80,6 @@ pub trait ComponentEditor: Sized + 'static {
 }
 
 pub trait FieldDrawer: Sized + 'static {
-    /// Whether the drawer draws its field while several selected nodes share
-    /// it, writing each value to all of them. Without it the field shows its
-    /// default row, read-only, while several nodes are selected. The
-    /// declarations ask the type's default value.
-    fn supports_multi_edit(&self) -> bool {
-        false
-    }
     fn create_field_gui(
         &mut self,
         _gui: &EditorGui<Self>,
@@ -303,43 +289,8 @@ pub enum InspectorFactoryKind {
 pub struct InspectorFactory {
     pub declaration: &'static acacia_script_host::editor::EditorDeclaration,
     pub create: InspectorFactoryKind,
-    pub supports_multi_edit: fn() -> bool,
 }
 #[acacia_script_host::export::linkme::distributed_slice]
 #[linkme(crate = acacia_script_host::export::linkme)]
 #[doc(hidden)]
 pub static EDITOR_INSPECTOR_FACTORIES: [InspectorFactory] = [..];
-
-/// Set `supportsMultiEdit` on the component editors and field drawers of
-/// `document` that `admits` lets in. A declaration is static data, while the
-/// opt-in is a trait method, so each factory asks a default value of its type.
-pub(crate) fn apply_multi_edit_declarations(
-    document: &mut acacia_script_manifest::editor::ManagedEditorDeclarations,
-    admits: impl Fn(&'static str) -> bool,
-) -> Result<(), crate::session::CallbackPanic> {
-    for factory in EDITOR_INSPECTOR_FACTORIES
-        .iter()
-        .filter(|factory| admits(factory.declaration.plugin))
-    {
-        let supports = crate::session::catch_callback(factory.supports_multi_edit)?;
-        match factory.declaration.kind {
-            acacia_script_host::editor::EditorDeclarationKind::ComponentEditor(component) => {
-                for entry in &mut document.component_editors {
-                    if entry.component_type == component.component_type && entry.editor_type == component.editor_type {
-                        entry.supports_multi_edit = supports;
-                    }
-                }
-            }
-            acacia_script_host::editor::EditorDeclarationKind::FieldDrawer(drawer) => {
-                let key = acacia_script_host::inspector_keys::inspector_attribute_key(drawer.attribute);
-                for entry in &mut document.field_drawers {
-                    if entry.attribute == key && entry.drawer_type == drawer.drawer_type {
-                        entry.supports_multi_edit = supports;
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-    Ok(())
-}

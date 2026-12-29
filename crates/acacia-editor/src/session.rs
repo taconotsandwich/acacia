@@ -24,7 +24,7 @@ pub use asset_editing::HeldAssetImports;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
 pub use component_editors::{
     ComponentEditorHook, ComponentEditorHookError, ComponentEditorHooks, ComponentEditorOutcome,
-    ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit,
+    ComponentEditorRefusal, ComponentEditorTarget, ComponentFieldEdit, ComponentFieldEditValue,
 };
 pub use custom_operations::{CustomOperation, CustomOperationCommands, CustomOperationError};
 #[path = "session/asset_editing.rs"]

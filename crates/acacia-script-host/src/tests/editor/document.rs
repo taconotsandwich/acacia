@@ -23,6 +23,7 @@ fn field_drawer_names_are_qualified_only_for_rust_attributes() {
         kind: EditorDeclarationKind::FieldDrawer(EditorFieldDrawer {
             attribute,
             drawer_type: "drawers::Slider",
+            supports_multi_edit: false,
         }),
     };
     let declarations = declarations_from(&[

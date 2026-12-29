@@ -11,4 +11,7 @@ public sealed class CustomFieldDrawerAttribute(Type attributeType) : Attribute
 {
     /// <summary>The attribute whose fields the drawer draws.</summary>
     public Type AttributeType { get; } = attributeType;
+
+    /// <summary>Whether the drawer draws its field when multiple selected nodes share it.</summary>
+    public bool SupportsMultiEdit { get; init; }
 }

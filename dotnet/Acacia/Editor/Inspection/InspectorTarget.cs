@@ -1,6 +1,7 @@
 using System.Linq.Expressions;
 using System.Numerics;
 using System.Text.Json.Nodes;
+using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Mathematics;
 
@@ -13,7 +14,9 @@ namespace Acacia.Editor.Inspection;
 /// It holds the values the command being edited leaves the component with.
 /// Fields of type bool, an integer, float, double, string, an enum,
 /// <see cref="Vector2"/>, <see cref="Vector3"/>, <see cref="Vector4"/>,
-/// <see cref="Quaternion"/> or <see cref="Color"/> can be read and set.
+/// <see cref="Quaternion"/>, <see cref="Color"/>, <see cref="AssetRef{TAsset}"/>,
+/// <see cref="AssetId"/>, <see cref="NodeRef"/>, arrays, <see cref="List{T}"/>
+/// and <c>[Serializable]</c> structs or classes can be read and set.
 /// </summary>
 public sealed class InspectorTarget<T>
     where T : AcaciaScript
@@ -31,7 +34,7 @@ public sealed class InspectorTarget<T>
     public TValue Get<TValue>(Expression<Func<T, TValue>> field)
     {
         var path = FieldPath.Of(field);
-        return InspectorValues.Read<TValue>(path.Find(_values), path.Text);
+        return InspectorValues.Read<TValue>(path.Find(_values), path.Text, typeof(T).Assembly);
     }
 
     /// <summary>
@@ -40,6 +43,38 @@ public sealed class InspectorTarget<T>
     /// </summary>
     public void Set<TValue>(Expression<Func<T, TValue>> field, TValue value)
     {
+        EnsureWritable();
+        var path = FieldPath.Of(field);
+        var (node, text, structured) = InspectorValues.WriteValue(value, path.Text, typeof(T).Assembly);
+        path.Replace(_values, node);
+        RecordEdit(path.Text, node, text, structured);
+    }
+
+    /// <summary>
+    /// Reads an authored <see cref="Node"/> or <see cref="Component"/> reference field as a <see cref="NodeRef"/>.
+    /// </summary>
+    public NodeRef GetNode<TRef>(Expression<Func<T, TRef?>> field)
+        where TRef : class
+    {
+        var path = FieldPath.Of(field);
+        return InspectorValues.Read<NodeRef>(path.Find(_values), path.Text, typeof(T).Assembly);
+    }
+
+    /// <summary>
+    /// Sets an authored <see cref="Node"/> or <see cref="Component"/> reference field from a <see cref="NodeRef"/>.
+    /// </summary>
+    public void SetNode<TRef>(Expression<Func<T, TRef?>> field, NodeRef value)
+        where TRef : class
+    {
+        EnsureWritable();
+        var path = FieldPath.Of(field);
+        var (node, text, structured) = InspectorValues.WriteValue(value, path.Text, typeof(T).Assembly);
+        path.Replace(_values, node);
+        RecordEdit(path.Text, node, text, structured);
+    }
+
+    private void EnsureWritable()
+    {
         if (ReadOnly)
         {
             throw new InvalidOperationException(
@@ -47,12 +82,16 @@ public sealed class InspectorTarget<T>
                     + "ValidationResult.Refuse with a fix that sets them."
             );
         }
+    }
 
-        var path = FieldPath.Of(field);
-        var (node, text) = InspectorValues.Write(value, path.Text);
-        path.Replace(_values, node);
-        _edits.RemoveAll(edit => edit.Path == path.Text);
-        _edits.Add(new ComponentFieldEdit(path.Text, text));
+    private void RecordEdit(string path, JsonNode? node, string text, bool structured)
+    {
+        _edits.RemoveAll(edit => edit.Path == path);
+        _edits.Add(
+            structured
+                ? ComponentFieldEdit.Structured(path, node?.ToJsonString() ?? "null")
+                : new ComponentFieldEdit(path, text)
+        );
     }
 
     internal ComponentEditorReply Reply(ComponentEditorRefusal? refusal, Aabb3D? frameBounds = null) =>

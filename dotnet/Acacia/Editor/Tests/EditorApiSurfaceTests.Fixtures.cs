@@ -283,6 +283,7 @@ public sealed partial class EditorApiSurfaceTests
     private static string InspectorContextJson() => """
         {
           "value": {
+            "revision": 7,
             "nodes": ["root"],
             "components": [
               {

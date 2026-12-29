@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use acacia_editor_protocol::routes::InspectionRoute;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
-use super::args::{component_type_arg, node_targets_arg, property_path_arg};
+use super::args::{component_type_arg, component_type_value, node_targets_arg, property_path_arg, property_path_value};
 use super::schema::{
     attached_component_descriptors, component_descriptor, component_schema_value, inspector_context_value,
     missing_component_manifest_response, property_reference_value, property_value_for_field,
@@ -31,6 +31,7 @@ pub(in crate::host) fn answer(
         InspectionRoute::InspectionInspectorGetAttachableComponents => attachable_components(snapshot, request),
         InspectionRoute::InspectionInspectorGetAttachableScripts => attachable_scripts(snapshot, request),
         InspectionRoute::InspectionInspectorGetValue => inspector_get_value(snapshot, request),
+        InspectionRoute::InspectionInspectorGetValues => inspector_get_values(snapshot, request),
         _ => return None,
     })
 }
@@ -54,6 +55,7 @@ pub(in crate::host) fn inspect(snapshot: &EditorPanelSnapshot, request: &EditorH
                 EditorHostValue::List(targets.iter().cloned().map(EditorHostValue::String).collect()),
             ),
             ("components", EditorHostValue::List(Vec::new())),
+            ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
         ])
     };
     // Attached C# scripts live in a separate table from native components;
@@ -156,53 +158,151 @@ pub(in crate::host) fn inspector_get_value(
         Ok(path) => path,
         Err(response) => return response,
     };
-    if let Some(script) = script_of(snapshot, &component) {
-        return script_value(snapshot, &entity, script, &path);
+    match read_property_value(snapshot, &entity, &component, &path) {
+        Ok(value) => EditorHostResponse::success(Some(value)),
+        Err(response) => response,
+    }
+}
+
+pub(in crate::host) fn inspector_get_values(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
+    let targets = match node_targets_arg(request) {
+        Ok(targets) => targets,
+        Err(response) => return response,
+    };
+    for target in &targets {
+        if !snapshot.nodes.iter().any(|node| node.id == *target) {
+            return missing_node_response(target);
+        }
+    }
+    let Some(EditorHostValue::List(items)) = request.arguments.get("queries") else {
+        return EditorHostResponse::error(
+            EditorHostErrorKind::InvalidArguments,
+            format!("Route '{}' requires list argument 'queries'.", request.api),
+        );
+    };
+    let mut results = Vec::with_capacity(items.len());
+    for (index, item) in items.iter().enumerate() {
+        let EditorHostValue::Object(fields) = item else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!("Route '{}' requires queries[{index}] to be an object.", request.api),
+            );
+        };
+        let Some(component) = fields
+            .get("componentType")
+            .and_then(component_type_value)
+            .filter(|value| !value.is_empty())
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires queries[{index}].componentType to be non-empty.",
+                    request.api
+                ),
+            );
+        };
+        let Some(path) = fields
+            .get("path")
+            .and_then(property_path_value)
+            .filter(|value| !value.is_empty())
+        else {
+            return EditorHostResponse::error(
+                EditorHostErrorKind::InvalidArguments,
+                format!(
+                    "Route '{}' requires queries[{index}].path to be non-empty.",
+                    request.api
+                ),
+            );
+        };
+        let mut values = Vec::with_capacity(targets.len());
+        for target in &targets {
+            match read_property_value(snapshot, target, &component, &path) {
+                Ok(value) => values.push(value),
+                Err(response) => return response,
+            }
+        }
+        let first = values.first().cloned().unwrap_or(EditorHostValue::Null);
+        let has_multiple_values = values.iter().any(|value| value != &first);
+        results.push(object([
+            ("value", first),
+            ("hasMultipleValues", has_multiple_values.into()),
+        ]));
+    }
+    EditorHostResponse::success(Some(object([
+        ("revision", EditorHostValue::U64(snapshot.nodes.revision())),
+        ("values", EditorHostValue::List(results)),
+    ])))
+}
+
+fn read_property_value(
+    snapshot: &EditorPanelSnapshot,
+    entity: &str,
+    component: &str,
+    path: &str,
+) -> Result<EditorHostValue, EditorHostResponse> {
+    if let Some(script) = script_of(snapshot, component) {
+        let response = script_value(snapshot, entity, script, path);
+        return if response.error.is_some() {
+            Err(response)
+        } else {
+            Ok(response.value.unwrap_or(EditorHostValue::Null))
+        };
     }
     if !snapshot.component_manifest_available {
-        return missing_component_manifest_response();
+        return Err(missing_component_manifest_response());
     }
-    let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, &component) else {
-        return EditorHostResponse::error(
+    let Some(descriptor) = component_descriptor(&snapshot.component_descriptors, component) else {
+        return Err(EditorHostResponse::error(
             EditorHostErrorKind::State,
             format!("Component '{component}' is not in the descriptor manifest."),
-        );
+        ));
     };
-    let root = path.split(['.', '[']).next().unwrap_or(path.as_str());
+    let root = path.split(['.', '[']).next().unwrap_or(path);
     let Some(field) = descriptor.fields.iter().find(|field| field.name == root) else {
-        return EditorHostResponse::error(
+        return Err(EditorHostResponse::error(
             EditorHostErrorKind::State,
             format!("Component '{}' has no field '{root}'.", descriptor.name),
-        );
+        ));
     };
     let Some(node) = snapshot.nodes.iter().find(|node| node.id == entity) else {
-        return EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{entity}' was not found."));
+        return Err(EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("Node '{entity}' was not found."),
+        ));
     };
     let Some(table) = node
         .components
         .get(&descriptor.name)
         .and_then(acacia_binary::Value::as_table)
     else {
-        return EditorHostResponse::error(
+        return Err(EditorHostResponse::error(
             EditorHostErrorKind::State,
             format!("Component '{}' is not attached to node '{entity}'.", descriptor.name),
-        );
+        ));
     };
     if field.ty.contains_reference() {
-        return reference_value(snapshot, &entity, &descriptor.name, &path);
+        let response = reference_value(snapshot, entity, &descriptor.name, path);
+        return if response.error.is_some() {
+            Err(response)
+        } else {
+            Ok(response.value.unwrap_or(EditorHostValue::Null))
+        };
     }
     if path != root {
-        return EditorHostResponse::error(
+        return Err(EditorHostResponse::error(
             EditorHostErrorKind::State,
             format!("Component '{}' has no scalar field '{path}'.", descriptor.name),
-        );
+        ));
     }
-    EditorHostResponse::success(Some(property_value_for_field(
+    Ok(property_value_for_field(
         &field.ty,
         table.get(&field.name),
         field.default_value.as_ref(),
         Some(&node.refs),
-    )))
+    ))
 }
 
 fn reference_value(snapshot: &EditorPanelSnapshot, entity: &str, component: &str, path: &str) -> EditorHostResponse {

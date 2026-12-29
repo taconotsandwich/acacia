@@ -7,11 +7,10 @@ namespace Acacia.Editor.Tests;
 /// AppDomain data, which the session's own copy of this assembly shares with
 /// the tests.
 /// </summary>
+[CustomComponentEditor(typeof(MultiEditTestScript), SupportsMultiEdit = true)]
 public sealed class MultiEditTestEditor : ComponentEditor<MultiEditTestScript>
 {
     public const string CallsKey = "acacia.tests.component-editor-multi-edit";
-
-    protected override bool SupportsMultiEdit => true;
 
     protected override void OnEnable() => Record("enable");
 

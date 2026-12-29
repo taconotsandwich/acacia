@@ -121,3 +121,31 @@ fn property_value_as_id_distinguishes_id_from_other_variants() {
         Some([PropertyValue::int(5)].as_slice())
     );
 }
+
+#[test]
+fn property_value_uint_and_reference_round_trip_wire_shape() {
+    use crate::PropertyValue;
+    let unsigned = PropertyValue::uint(u64::MAX);
+    assert_eq!(unsigned.as_uint(), Some(u64::MAX));
+    assert_eq!(PropertyValue::int(7).as_uint(), None);
+    let unsigned_json = serde_json::to_value(&unsigned).unwrap();
+    assert_eq!(unsigned_json, crate::json!({"kind": "UInt", "uintValue": u64::MAX}));
+    assert_eq!(
+        serde_json::from_value::<PropertyValue>(unsigned_json).unwrap(),
+        unsigned
+    );
+
+    let reference = PropertyValue::reference(Some(42), Some("Game.ITarget".to_string()));
+    assert_eq!(reference.type_name(), Some("Game.ITarget"));
+    let ref_json = serde_json::to_value(&reference).unwrap();
+    assert_eq!(
+        ref_json,
+        crate::json!({
+            "kind": "Reference",
+            "referenceId": 0,
+            "concreteTypeId": 42,
+            "typeName": "Game.ITarget",
+        })
+    );
+    assert_eq!(serde_json::from_value::<PropertyValue>(ref_json).unwrap(), reference);
+}

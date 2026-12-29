@@ -257,7 +257,7 @@ fn data_reference_row(
     }
     row.editable = true;
     row.editor_kind = "reference-type".to_string();
-    row.enum_variants = std::iter::once("None".to_string())
+    row.enum_variants = std::iter::once("Not set".to_string())
         .chain(contract.implementers.iter().map(|i| i.full_name.clone()))
         .collect();
     row.option_values = reference_type_option_values(ty);
@@ -268,7 +268,7 @@ fn data_reference_row(
 /// by its full name as the picker lists it.
 fn reference_display(contract: &ReferenceContract, stored: Option<&acacia_binary::Value>) -> String {
     let Some(stored) = stored else {
-        return "None".to_string();
+        return "Not set".to_string();
     };
     let Some(name) = stored
         .as_table()

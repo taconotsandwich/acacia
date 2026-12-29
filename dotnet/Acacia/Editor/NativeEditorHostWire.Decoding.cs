@@ -151,6 +151,7 @@ internal static partial class NativeEditorHostWire
         {
             PropertyValueKind.Null => PropertyValue.Null,
             PropertyValueKind.Value => DecodeValue(RequiredValue(fields, "value"), OptionalString(fields, "typeName")),
+            PropertyValueKind.UInt => PropertyValue.UInt(RequiredU64(fields, "uintValue")),
             PropertyValueKind.Node => PropertyValue.Node(RequiredNode(fields, "nodeValue")) with
             {
                 TypeName = OptionalString(fields, "typeName"),
@@ -159,6 +160,13 @@ internal static partial class NativeEditorHostWire
                 OptionalString(fields, "stringValue") ?? string.Empty,
                 OptionalString(fields, "typeName") ?? string.Empty
             ),
+            PropertyValueKind.Reference => new PropertyValue
+            {
+                Kind = PropertyValueKind.Reference,
+                ReferenceId = OptionalU64(fields, "referenceId") ?? 0,
+                ConcreteTypeId = OptionalU64(fields, "concreteTypeId"),
+                TypeName = OptionalString(fields, "typeName"),
+            },
             PropertyValueKind.Array => PropertyValue.Array(
                 RequiredList(fields, "items").Select(item => PropertyValueValue(item, entities)).ToArray()
             ),
@@ -249,7 +257,11 @@ internal static partial class NativeEditorHostWire
     private static PropertyOption PropertyOptionValue(EditorHostWireValue value)
     {
         var fields = value.AsObject();
-        return new PropertyOption(RequiredString(fields, "value"), RequiredString(fields, "displayName"));
+        return new PropertyOption(
+            RequiredString(fields, "value"),
+            RequiredString(fields, "displayName"),
+            OptionalU64(fields, "typeId")
+        );
     }
 
     private static InspectorContext InspectorContextValue(
@@ -260,7 +272,26 @@ internal static partial class NativeEditorHostWire
         var fields = value.AsObject();
         return new InspectorContext(
             RequiredList(fields, "nodes").Select(NodeValue).ToArray(),
-            RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray()
+            RequiredList(fields, "components").Select(item => InspectorComponentStateValue(item, entities)).ToArray(),
+            RequiredU64(fields, "revision")
+        );
+    }
+
+    private static PropertyBatch PropertyBatchValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new PropertyBatch(
+            RequiredU64(fields, "revision"),
+            RequiredList(fields, "values").Select(item => PropertyReadValue(item, entities)).ToArray()
+        );
+    }
+
+    private static PropertyRead PropertyReadValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities)
+    {
+        var fields = value.AsObject();
+        return new PropertyRead(
+            PropertyValueValue(RequiredValue(fields, "value"), entities),
+            RequiredBool(fields, "hasMultipleValues")
         );
     }
 
@@ -705,6 +736,9 @@ internal static partial class NativeEditorHostWire
         fields.TryGetValue(name, out var value)
             ? value.AsList()
             : throw new InvalidOperationException($"missing list field '{name}'");
+
+    private static ulong? OptionalU64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
+        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsU64() : null;
 
     private static double? OptionalF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsF64() : null;

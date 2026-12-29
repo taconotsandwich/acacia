@@ -70,7 +70,7 @@ pub(crate) fn reference_picker_display(
         .or_else(|| default.and_then(|value| value.0.as_u64()))
         .unwrap_or(0);
     if rid == 0 {
-        return Some("None".to_string());
+        return Some("Not set".to_string());
     }
     let Some(entry) = refs.get(rid) else {
         return Some(format!("Missing RID {rid}"));
@@ -139,7 +139,7 @@ pub fn editor_kind_for_descriptor_field(field: &FieldDescriptor) -> (&'static st
     if let FieldType::Reference { contract } = &field.ty {
         return (
             "reference-type",
-            std::iter::once("None".to_string())
+            std::iter::once("Not set".to_string())
                 .chain(
                     contract
                         .implementers

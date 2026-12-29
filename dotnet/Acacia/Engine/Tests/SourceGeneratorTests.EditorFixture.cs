@@ -149,13 +149,15 @@ public partial class SourceGeneratorTests
                 public void ComponentEditor(
                     string componentType,
                     string editorType,
-                    Func<Acacia.Editor.Inspection.ComponentEditor> create) =>
+                    Func<Acacia.Editor.Inspection.ComponentEditor> create,
+                    bool supportsMultiEdit = false) =>
                     Entries.Add($"componentEditor {componentType} {editorType} {create().GetType().FullName}");
 
                 public void FieldDrawer(
                     string attribute,
                     string drawerType,
-                    Func<Acacia.Editor.Inspection.FieldDrawer> create) =>
+                    Func<Acacia.Editor.Inspection.FieldDrawer> create,
+                    bool supportsMultiEdit = false) =>
                     Entries.Add($"fieldDrawer {attribute} {drawerType} {create().GetType().FullName}");
 
                 public void BuildProcessor(
@@ -347,10 +349,19 @@ public partial class SourceGeneratorTests
             public abstract class FieldDrawer { }
 
             [AttributeUsage(AttributeTargets.Class, Inherited = false)]
+            public sealed class CustomComponentEditorAttribute : Attribute
+            {
+                public CustomComponentEditorAttribute(Type scriptType) { ScriptType = scriptType; }
+                public Type? ScriptType { get; }
+                public bool SupportsMultiEdit { get; set; }
+            }
+
+            [AttributeUsage(AttributeTargets.Class, Inherited = false)]
             public sealed class CustomFieldDrawerAttribute : Attribute
             {
                 public CustomFieldDrawerAttribute(Type attributeType) { AttributeType = attributeType; }
                 public Type AttributeType { get; }
+                public bool SupportsMultiEdit { get; set; }
             }
         }
 

@@ -94,6 +94,9 @@ internal static partial class NativeEditorHostWire
         {
             case PropertyValueKind.Null:
                 break;
+            case PropertyValueKind.UInt:
+                fields["uintValue"] = EditorHostWireValue.U64(value.UIntValue);
+                break;
             case PropertyValueKind.Value:
                 fields["value"] = PropertyValueInnerWireValue(value);
                 if (value.TypeName is { } valueTypeName)
@@ -108,6 +111,13 @@ internal static partial class NativeEditorHostWire
                 fields["stringValue"] = EditorHostWireValue.String(value.StringValue ?? string.Empty);
                 if (value.TypeName is { } enumTypeName)
                     fields["typeName"] = EditorHostWireValue.String(enumTypeName);
+                break;
+            case PropertyValueKind.Reference:
+                fields["concreteTypeId"] = value.ConcreteTypeId is { } concreteTypeId
+                    ? EditorHostWireValue.U64(concreteTypeId)
+                    : EditorHostWireValue.Null();
+                if (value.TypeName is { } referenceTypeName)
+                    fields["typeName"] = EditorHostWireValue.String(referenceTypeName);
                 break;
             case PropertyValueKind.Array:
                 fields["items"] = EditorHostWireValue.List(
@@ -312,6 +322,11 @@ internal static partial class NativeEditorHostWire
         if (nonNullableExpectedType == typeof(InspectorContext))
         {
             return InspectorContextValue(value, entities);
+        }
+
+        if (nonNullableExpectedType == typeof(PropertyBatch))
+        {
+            return PropertyBatchValue(value, entities);
         }
 
         if (nonNullableExpectedType == typeof(BuildReport))

@@ -1,12 +1,45 @@
 use crate::paths::{EDITOR_API, SCRIPT_API};
 use proc_macro2::TokenStream;
 use quote::quote;
+use syn::parse::{Parse, ParseStream};
 
 #[derive(Clone, Copy)]
 enum Kind {
     Component,
     Drawer,
     TypedDrawer,
+}
+
+struct InspectorArgs<T> {
+    target: T,
+    supports_multi_edit: bool,
+}
+
+impl<T: Parse> Parse for InspectorArgs<T> {
+    fn parse(input: ParseStream<'_>) -> syn::Result<Self> {
+        let target: T = input.parse()?;
+        let mut supports_multi_edit = false;
+        while input.peek(syn::Token![,]) {
+            let _: syn::Token![,] = input.parse()?;
+            if input.is_empty() {
+                break;
+            }
+            let ident: syn::Ident = input.parse()?;
+            if ident != "supports_multi_edit" {
+                return Err(syn::Error::new_spanned(
+                    ident,
+                    "Expected supports_multi_edit = true|false",
+                ));
+            }
+            let _: syn::Token![=] = input.parse()?;
+            let flag: syn::LitBool = input.parse()?;
+            supports_multi_edit = flag.value;
+        }
+        Ok(Self {
+            target,
+            supports_multi_edit,
+        })
+    }
 }
 
 pub(crate) fn expand(attr: TokenStream, item: TokenStream, drawer: bool) -> TokenStream {
@@ -26,35 +59,43 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
         expected,
         &format!("This attribute requires a concrete impl {expected} for Type"),
     )?;
-    let key = if matches!(kind, Kind::TypedDrawer) {
-        let attribute: syn::Type = syn::parse2(attr)?;
-        quote!(<#attribute as #SCRIPT_API::InspectorAttribute>::NAME)
+    let (key, supports_multi_edit) = if matches!(kind, Kind::TypedDrawer) {
+        let args: InspectorArgs<syn::Type> = syn::parse2(attr)?;
+        let attribute = args.target;
+        (
+            quote!(<#attribute as #SCRIPT_API::InspectorAttribute>::NAME),
+            args.supports_multi_edit,
+        )
     } else {
-        let key: syn::LitStr = syn::parse2(attr)?;
+        let args: InspectorArgs<syn::LitStr> = syn::parse2(attr)?;
+        let key = args.target;
         if key.value().trim().is_empty() || key.value().trim() != key.value() {
             return Err(syn::Error::new_spanned(
                 key,
                 "An inspector declaration needs a nonempty canonical descriptor key",
             ));
         }
-        quote!(#key)
+        (quote!(#key), args.supports_multi_edit)
     };
     let ty = &input.self_ty;
     let name = quote!(::core::concat!(::core::module_path!(), "::", ::core::stringify!(#ty)));
-    let (declaration_kind, create, editor_trait) = if drawer {
+    let (declaration_kind, create) = if drawer {
         (
             quote!(FieldDrawer(#SCRIPT_API::EditorFieldDrawer {
                 attribute: #key,
-                drawer_type: #name
+                drawer_type: #name,
+                supports_multi_edit: #supports_multi_edit,
             })),
             quote!(Drawer(#EDITOR_API::create_field_drawer::<#ty>)),
-            quote!(#EDITOR_API::FieldDrawer),
         )
     } else {
         (
-            quote!(ComponentEditor(#SCRIPT_API::EditorComponentEditor { component_type: #key, editor_type: #name })),
+            quote!(ComponentEditor(#SCRIPT_API::EditorComponentEditor {
+                component_type: #key,
+                editor_type: #name,
+                supports_multi_edit: #supports_multi_edit,
+            })),
             quote!(Component(#EDITOR_API::create_component_editor::<#ty>)),
-            quote!(#EDITOR_API::ComponentEditor),
         )
     };
     let guard = if drawer { unique_guard(&key, ty) } else { quote!() };
@@ -65,9 +106,6 @@ fn registration(attr: TokenStream, item: &TokenStream, kind: Kind) -> syn::Resul
         static FACTORY: #EDITOR_API::InspectorFactory = #EDITOR_API::InspectorFactory {
             declaration: &__ACACIA_EDITOR_DECLARATION,
             create: #EDITOR_API::InspectorFactoryKind::#create,
-            supports_multi_edit: || {
-                <#ty as #editor_trait>::supports_multi_edit(&<#ty as ::core::default::Default>::default())
-            },
         };
     };
     let declaration = crate::editor::declaration_with(declaration_kind, factory);

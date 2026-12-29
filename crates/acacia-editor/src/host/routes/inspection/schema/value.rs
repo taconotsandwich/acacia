@@ -35,8 +35,8 @@ fn property_value_from_toml(
         | FieldType::I64
         | FieldType::U8
         | FieldType::U16
-        | FieldType::U32
-        | FieldType::U64 => property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None),
+        | FieldType::U32 => property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None),
+        FieldType::U64 => property_uint_value(acacia_binary::value_to_u64(value).unwrap_or(0)),
         FieldType::F32 => property_canonical_value(
             Value::Float(acacia_binary::f32_to_decimal_f64(
                 toml_number(value).unwrap_or(0.0) as f32
@@ -103,14 +103,20 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
         | FieldType::I64
         | FieldType::U8
         | FieldType::U16
-        | FieldType::U32
-        | FieldType::U64 => property_canonical_value(
+        | FieldType::U32 => property_canonical_value(
             Value::Int(
                 value
                     .as_i64()
                     .unwrap_or_else(|| value.as_u64().and_then(|value| i64::try_from(value).ok()).unwrap_or(0)),
             ),
             None,
+        ),
+        FieldType::U64 => property_uint_value(
+            value
+                .as_u64()
+                .or_else(|| value.as_str().and_then(|text| text.trim().parse::<u64>().ok()))
+                .or_else(|| value.as_i64().and_then(|value| u64::try_from(value).ok()))
+                .unwrap_or(0),
         ),
         FieldType::F32 => property_canonical_value(
             Value::Float(acacia_binary::f32_to_decimal_f64(value.as_f64().unwrap_or(0.0) as f32)),
@@ -168,8 +174,8 @@ fn property_default_value(ty: &FieldType) -> EditorHostValue {
         | FieldType::I64
         | FieldType::U8
         | FieldType::U16
-        | FieldType::U32
-        | FieldType::U64 => property_canonical_value(Value::Int(0), None),
+        | FieldType::U32 => property_canonical_value(Value::Int(0), None),
+        FieldType::U64 => property_uint_value(0),
         FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(0.0), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(Vec2::ZERO), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(Vec3::ZERO), None),
@@ -252,6 +258,12 @@ fn property_null_value() -> EditorHostValue {
     EditorHostValue::Object(property_value_fields("Null"))
 }
 
+fn property_uint_value(value: u64) -> EditorHostValue {
+    let mut fields = property_value_fields("UInt");
+    fields.insert("uintValue".to_string(), EditorHostValue::U64(value));
+    EditorHostValue::Object(fields)
+}
+
 fn property_array_value(items: Vec<EditorHostValue>) -> EditorHostValue {
     let mut fields = property_value_fields("Array");
     fields.insert("items".to_string(), EditorHostValue::List(items));
@@ -306,20 +318,28 @@ pub(in crate::host::routes::inspection) fn property_value_to_reference_type(
     value: &EditorHostValue,
 ) -> Result<Option<u64>, String> {
     let EditorHostValue::Object(fields) = value else {
-        return Err("Reference selection requires a ReferenceType property value object.".to_string());
+        return Err("Reference selection requires a Reference property value object.".to_string());
     };
     let kind =
         object_string_field(fields, "kind").ok_or_else(|| "Reference selection requires field 'kind'.".to_string())?;
-    if kind != "ReferenceType" {
-        return Err(format!(
-            "Reference selection requires kind 'ReferenceType', got '{kind}'; referenceId is a RID and cannot be used as a concrete type ID."
-        ));
+    if kind != "Reference" {
+        return Err(format!("Reference selection requires kind 'Reference', got '{kind}'."));
     }
-    let type_id = fields
-        .get("typeId")
-        .and_then(host_integer::<u64>)
-        .ok_or_else(|| "ReferenceType property value requires non-negative 'typeId'.".to_string())?;
-    Ok((type_id != 0).then_some(type_id))
+    let Some(concrete) = fields.get("concreteTypeId") else {
+        return Err(
+            "Reference property value requires 'concreteTypeId'; referenceId is a RID and cannot be used as a concrete type ID."
+                .to_string(),
+        );
+    };
+    match concrete {
+        EditorHostValue::Null => Ok(None),
+        other => {
+            let type_id = host_integer::<u64>(other).ok_or_else(|| {
+                "Reference property value requires 'concreteTypeId' to be a non-negative integer or null.".to_string()
+            })?;
+            Ok((type_id != 0).then_some(type_id))
+        }
+    }
 }
 
 fn parse_asset_reference(value: &str) -> AssetId {
@@ -422,6 +442,11 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
                 .ok_or_else(|| "Property value object requires field 'kind'.".to_string())?;
             match kind.as_str() {
                 "Null" => Ok(String::new()),
+                "UInt" => fields
+                    .get("uintValue")
+                    .and_then(host_integer::<u64>)
+                    .map(|value| value.to_string())
+                    .ok_or_else(|| "UInt property value requires unsigned integer 'uintValue'.".to_string()),
                 "Value" => canonical_value_to_edit_string(
                     fields
                         .get("value")
