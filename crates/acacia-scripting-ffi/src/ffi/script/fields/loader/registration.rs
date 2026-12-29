@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use acacia_binary::binary_value::encode_table;
 use acacia_scripting_core::managed_lifecycle::ManagedLifecycleRegistry;
@@ -6,7 +6,7 @@ use acacia_scripting_core::script_host::ScriptTypeId;
 use acacia_scripting_core::script_type_map::ScriptTypeMap;
 use acacia_scripting_core::{ManagedScriptStore, StatusCode};
 use {
-    acacia_script_fields::field_map::{FieldMapResource, QuarantinedScript},
+    acacia_script_fields::field_map::{FieldMapResource, LiveScriptFieldTypes, QuarantinedScript},
     acacia_script_fields::{PendingScriptFieldOrigin, PendingScriptFields},
     acacia_scripting_core::script_quarantine::ScriptQuarantine,
 };
@@ -37,6 +37,7 @@ pub(super) struct LiveFieldsRecord {
     pub(super) type_name: String,
     pub(super) fields: Vec<u8>,
     pub(super) enabled: bool,
+    pub(super) field_types: LiveScriptFieldTypes,
 }
 
 fn quarantined_names(quarantined: &[QuarantinedScript]) -> HashSet<&str> {
@@ -110,20 +111,10 @@ pub(super) fn prepare_registration_storage(
     let mut layouts = Vec::new();
     for (type_id, _, _) in registrations {
         let script_types = world.resource::<ScriptTypeMap>();
-        let Some(info) = script_types.registration_info(*type_id) else {
+        if script_types.registration_info(*type_id).is_none() {
             return Err(registration_error(format!(
                 "registration set lost script type {:#018x}",
                 type_id.value()
-            )));
-        };
-        if let Some(active) = script_types.active_info(*type_id)
-            && active.layout_fingerprint != info.layout_fingerprint
-        {
-            return Err(registration_error(format!(
-                "script type {:#018x} changed its woven layout fingerprint during live reload ({:#018x} to {:#018x})",
-                type_id.value(),
-                active.layout_fingerprint,
-                info.layout_fingerprint
             )));
         }
     }
@@ -205,31 +196,35 @@ pub(super) fn apply_registration_storage(world: &mut acacia_ecs::World, layouts:
     }
 }
 
-/// The storage of the scripts whose type is not in `accepted`. `registrations`
-/// are all types the assembly declares, with those that metadata refused.
+/// The storage of the scripts whose active layout ends with this commit: types
+/// not in `accepted` (removed or quarantined) and accepted types whose woven
+/// layout fingerprint changed. `registrations` are all types the assembly
+/// declares, with those that metadata refused.
 pub(super) fn preflight_removed_script_storage(
     world: &acacia_ecs::World,
     registrations: &[(ScriptTypeId, String, u64)],
     accepted: &[(ScriptTypeId, String, u64)],
     active_field_map: &FieldMapResource,
 ) -> Result<Vec<RemovedNeutralizedScript>, StatusCode> {
-    let types_of = |registrations: &[(ScriptTypeId, String, u64)]| {
-        registrations
-            .iter()
-            .map(|(type_id, _, _)| *type_id)
-            .collect::<HashSet<_>>()
-    };
-    let declared_types = types_of(registrations);
-    let accepted_types = types_of(accepted);
+    let declared_types: HashSet<ScriptTypeId> = registrations.iter().map(|(type_id, _, _)| *type_id).collect();
+    let accepted_fingerprints: HashMap<ScriptTypeId, u64> = accepted
+        .iter()
+        .map(|(type_id, _, fingerprint)| (*type_id, *fingerprint))
+        .collect();
     let Some(script_types) = world.get_resource::<ScriptTypeMap>() else {
         return Ok(Vec::new());
     };
-    let removed_types = script_types
+    let replaced_types: HashSet<ScriptTypeId> = script_types
         .iter_script_types()
         .copied()
-        .filter(|type_id| !accepted_types.contains(type_id))
-        .collect::<HashSet<_>>();
-    if removed_types.is_empty() {
+        .filter(|type_id| match accepted_fingerprints.get(type_id) {
+            None => true,
+            Some(next_fingerprint) => script_types
+                .active_info(*type_id)
+                .is_some_and(|active| active.layout_fingerprint != *next_fingerprint),
+        })
+        .collect();
+    if replaced_types.is_empty() {
         return Ok(Vec::new());
     }
 
@@ -238,18 +233,20 @@ pub(super) fn preflight_removed_script_storage(
     };
     let mut neutralized = Vec::new();
     for (entity, script_type_id, entry) in store.iter() {
-        if !removed_types.contains(&script_type_id) {
+        if !replaced_types.contains(&script_type_id) {
             continue;
         }
+        let is_accepted = accepted_fingerprints.contains_key(&script_type_id);
         if entry.slot().gc_handle != 0 {
             // The assembly still has the code of a refused type, so what runs
             // of it runs on, with its storage.
-            if declared_types.contains(&script_type_id) {
+            if !is_accepted && declared_types.contains(&script_type_id) {
                 continue;
             }
             let entity_bits = (u64::from(entity.generation()) << 32) | u64::from(entity.index());
+            let verb = if is_accepted { "change the layout of" } else { "remove" };
             return Err(registration_error(format!(
-                "cannot remove script type {:#018x} while a live instance remains attached to entity {entity_bits:#018x}",
+                "cannot {verb} script type {:#018x} while a live instance remains attached to entity {entity_bits:#018x}",
                 script_type_id.value()
             )));
         }
@@ -274,19 +271,28 @@ pub(super) fn preflight_removed_script_storage(
                     stored_script_fields(world, &store, Some(active_field_map), entity, script_type_id, entry)
                         .map_err(|error| {
                             registration_error(format!(
-                                "cannot keep the fields of the removed script type '{}': {}",
+                                "cannot keep the fields of the script type '{}': {}",
                                 error.script, error.message
                             ))
                         })?;
+                let field_types = active_field_map
+                    .live_field_types_for_script(script_type_id.value())
+                    .ok_or_else(|| {
+                        registration_error(format!(
+                            "cannot keep the field types of the script type '{type_name}': \
+                             missing from active field map"
+                        ))
+                    })?;
                 let fields = encode_table(&fields).map_err(|error| {
                     registration_error(format!(
-                        "cannot keep the fields of the removed script type '{type_name}': {error}"
+                        "cannot keep the fields of the script type '{type_name}': {error}"
                     ))
                 })?;
                 Some(LiveFieldsRecord {
                     type_name,
                     fields,
                     enabled,
+                    field_types,
                 })
             }
             None => None,

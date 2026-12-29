@@ -63,6 +63,8 @@ fn enabled_state_tracks_insert_replace_and_remove() {
 #[test]
 #[cfg(feature = "managed-data")]
 fn only_the_record_of_a_running_script_holds_live_fields() {
+    use crate::field_map::{DYNAMIC_TAG_F32, LiveFieldType, LiveScriptFieldTypes};
+
     type Replace = fn(&mut PendingScriptFields);
     let replacements: [Replace; 4] = [
         |pending| pending.insert_authored_fields("Enemy".to_string(), vec![2]),
@@ -72,19 +74,24 @@ fn only_the_record_of_a_running_script_holds_live_fields() {
             pending.remove("Enemy");
         },
     ];
+    let live_types =
+        LiveScriptFieldTypes::from_iter_fields([("Speed".to_string(), LiveFieldType::scalar(DYNAMIC_TAG_F32))]);
     for replace in replacements {
         let mut pending = PendingScriptFields::default();
         pending.insert_materialized("Enemy".to_string(), vec![0]);
-        pending.insert_live_fields_with_enabled("Enemy".to_string(), vec![1], false);
+        pending.insert_live_fields_with_enabled("Enemy".to_string(), vec![1], false, live_types.clone());
         assert_eq!(pending.scripts["Enemy"], [1]);
         assert_eq!(pending.origin("Enemy"), Some(PendingScriptFieldOrigin::AuthoredFields));
         assert_eq!(pending.is_enabled("Enemy"), Some(false));
         assert!(pending.holds_live_fields("Enemy"));
+        assert_eq!(pending.live_field_types("Enemy"), Some(&live_types));
         assert!(!pending.holds_live_fields("Player"));
+        assert_eq!(pending.live_field_types("Player"), None);
 
         replace(&mut pending);
 
         assert!(!pending.holds_live_fields("Enemy"));
+        assert_eq!(pending.live_field_types("Enemy"), None);
     }
 }
 

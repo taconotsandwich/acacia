@@ -163,7 +163,7 @@ fn canonical_f64_bits(bits: u64) -> u64 {
     }
 }
 
-pub(super) fn normalize_collection_payload(bytes: Vec<u8>, spec: HashCollectionSpec) -> Option<Vec<u8>> {
+pub(in super::super) fn normalize_collection_payload(bytes: Vec<u8>, spec: HashCollectionSpec) -> Option<Vec<u8>> {
     let index = build_hash_collection_index(&bytes, spec).ok()?;
     let mut normalized = Vec::with_capacity(bytes.len());
     write_i32(&mut normalized, i32::try_from(index.entries.len()).ok()?);

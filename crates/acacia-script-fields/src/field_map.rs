@@ -31,6 +31,8 @@ mod fixed_blob;
 #[cfg(feature = "managed-data")]
 mod hash_collection;
 #[cfg(feature = "managed-data")]
+mod live;
+#[cfg(feature = "managed-data")]
 pub mod reflection;
 #[cfg(feature = "managed-data")]
 mod resource;
@@ -60,8 +62,8 @@ pub use dynamic_field::conversion::{dynamic_binary_to_value, dynamic_value_to_bi
 pub use dynamic_field::validation::{validate_dynamic_field_payload, validate_dynamic_role_payload};
 #[cfg(feature = "managed-data")]
 pub use fixed_blob::{
-    FixedBlobApplyError, apply_value_table_to_blob, blob_to_value_table, try_apply_live_value_table_to_blob,
-    try_apply_value_table_to_blob, value_table_to_blob,
+    FixedBlobApplyError, apply_value_table_to_blob, blob_to_value_table, try_apply_value_table_to_blob,
+    value_table_to_blob,
 };
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::index::{build_hash_collection_index, validate_standalone};
@@ -69,6 +71,11 @@ pub(crate) use hash_collection::index::{build_hash_collection_index, validate_st
 pub use hash_collection::{DictionaryUpsertOutcome, HashCollectionError};
 #[cfg(feature = "managed-data")]
 pub(crate) use hash_collection::{HashCollectionIndex, HashCollectionSpec};
+#[cfg(feature = "managed-data")]
+pub use live::{
+    LiveAggregateLeafType, LiveFieldFallback, LiveFieldType, LiveRoleType, LiveScriptFieldTypes,
+    apply_live_value_table_to_blob, live_dynamic_value_to_binary, scalar_tag_name,
+};
 #[cfg(feature = "managed-data")]
 pub use reflection::FieldMapLayoutError;
 #[cfg(feature = "managed-data")]

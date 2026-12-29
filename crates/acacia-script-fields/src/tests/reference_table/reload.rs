@@ -253,3 +253,50 @@ fn a_row_is_never_read_with_another_layout() {
         }
     );
 }
+
+#[test]
+fn live_reference_rid_conversion_validates_contract_against_reference_table() {
+    let metadata = two_script_metadata();
+    let field_map = FieldMapResource::from_metadata(metadata.clone());
+    let mut table = ScriptReferenceTable::new(field_map.reference_schema());
+    let rid_c = table.create(TYPE_C).unwrap();
+    let rid_b = table.insert(TYPE_B, payload_b(7)).unwrap();
+    let script_entry = field_map.get_by_id(OTHER_SCRIPT).unwrap();
+    let old_types = field_map.live_field_types_for_script(OTHER_SCRIPT).unwrap();
+
+    let matching = acacia_binary::Table::from([(
+        "Effect".to_owned(),
+        acacia_binary::Value::Integer(rid_c.value() as i64),
+    )]);
+    let mut blob = vec![0u8; 8];
+    let fallbacks = crate::field_map::apply_live_value_table_to_blob(
+        &matching,
+        script_entry,
+        &field_map,
+        &old_types,
+        Some(&table),
+        &mut blob,
+    )
+    .unwrap();
+    assert!(fallbacks.is_empty());
+    assert_eq!(u64::from_le_bytes(blob.try_into().unwrap()), rid_c.value());
+
+    let mismatched = acacia_binary::Table::from([(
+        "Effect".to_owned(),
+        acacia_binary::Value::Integer(rid_b.value() as i64),
+    )]);
+    let mut blob = vec![0u8; 8];
+    let fallbacks = crate::field_map::apply_live_value_table_to_blob(
+        &mismatched,
+        script_entry,
+        &field_map,
+        &old_types,
+        Some(&table),
+        &mut blob,
+    )
+    .unwrap();
+    assert_eq!(u64::from_le_bytes(blob.try_into().unwrap()), 0);
+    assert_eq!(fallbacks.len(), 1);
+    assert_eq!(fallbacks[0].field, "Effect");
+    assert_eq!(fallbacks[0].to_type, "[Reference] Game.IEffect");
+}

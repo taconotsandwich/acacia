@@ -5,7 +5,7 @@
 
 pub(super) mod aggregate;
 pub(super) mod conversion;
-mod scalar;
+pub(super) mod scalar;
 pub(super) mod validation;
 
 pub(crate) const NULL_MARKER_KEY: &str = "__acacia_null";
@@ -31,7 +31,9 @@ pub(crate) fn dictionary_row(key: acacia_binary::Value, value: acacia_binary::Va
     acacia_binary::Value::Table(row)
 }
 
-fn dictionary_row_values(row: &acacia_binary::Value) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
+pub(super) fn dictionary_row_values(
+    row: &acacia_binary::Value,
+) -> Option<(&acacia_binary::Value, &acacia_binary::Value)> {
     let row = row.as_table()?;
     if row.len() != 2 {
         return None;

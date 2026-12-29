@@ -1,5 +1,6 @@
 use acacia_script_fields::field_map::{
-    FieldMapResource, SerializedTypeOwnerKind, canonicalize_authored_script_table, validate_dynamic_field_payload,
+    FieldMapResource, LiveScriptFieldTypes, SerializedTypeOwnerKind, apply_live_value_table_to_blob,
+    canonicalize_authored_script_table, live_dynamic_value_to_binary, validate_dynamic_field_payload,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -88,23 +89,27 @@ mod loader;
 pub use loader::acacia_script_field_map_load;
 pub(super) use loader::commit_registration_with_installed_field_map;
 
-fn pending_script_payload(
+fn pending_script_record(
     world: &acacia_ecs::World,
     entity: acacia_core::Entity,
     type_name: &str,
-) -> Option<(Vec<u8>, PendingScriptFieldOrigin)> {
+) -> Option<(Vec<u8>, PendingScriptFieldOrigin, Option<LiveScriptFieldTypes>)> {
     let pending = world.get_component::<PendingScriptFields>(entity)?;
-    if let Some(blob) = pending.scripts.get(type_name) {
-        return Some((blob.clone(), pending.origin(type_name)?));
-    }
-    let simple_name = type_name.rsplit('.').next()?;
-    Some((pending.scripts.get(simple_name)?.clone(), pending.origin(simple_name)?))
-}
-
-fn pending_script_holds_live_fields(world: &acacia_ecs::World, entity: acacia_core::Entity, type_name: &str) -> bool {
-    world
-        .get_component::<PendingScriptFields>(entity)
-        .is_some_and(|pending| pending.holds_live_fields(type_name))
+    let key = if pending.scripts.contains_key(type_name) {
+        type_name
+    } else {
+        let simple_name = type_name.rsplit('.').next()?;
+        if pending.scripts.contains_key(simple_name) {
+            simple_name
+        } else {
+            return None;
+        }
+    };
+    Some((
+        pending.scripts.get(key)?.clone(),
+        pending.origin(key)?,
+        pending.live_field_types(key).cloned(),
+    ))
 }
 
 fn pending_script_origin(
@@ -227,7 +232,45 @@ pub(super) fn pending_script_blob(
     entity: acacia_core::Entity,
     type_name: &str,
 ) -> Option<Vec<u8>> {
-    pending_script_payload(world, entity, type_name).map(|(blob, _)| blob)
+    pending_script_record(world, entity, type_name).map(|(blob, _, _)| blob)
+}
+
+/// Diagnostic code of the once-per-script-and-field warning a live reload
+/// reports when a retyped or out-of-range value falls back to its initializer.
+const SCRIPT_FIELD_RELOAD_FALLBACK_DIAGNOSTIC: &str = "ACACIA_SCRIPT_FIELD_RELOAD_FALLBACK";
+
+pub(super) struct ScriptFieldReloadFallback {
+    pub(super) script: String,
+    pub(super) field: String,
+    pub(super) from_type: String,
+    pub(super) to_type: String,
+}
+
+pub(super) fn report_field_reload_fallbacks(fallbacks: Vec<ScriptFieldReloadFallback>) {
+    if fallbacks.is_empty() {
+        return;
+    }
+    let mut unique = std::collections::BTreeMap::<(String, String), (String, String)>::new();
+    for fallback in fallbacks {
+        unique
+            .entry((fallback.script, fallback.field))
+            .or_insert((fallback.from_type, fallback.to_type));
+    }
+    for ((script, field), (from_type, to_type)) in unique {
+        let diagnostic = format!(
+            "script '{script}' field '{field}' changed from {from_type} to {to_type}; \
+             value could not convert and took its initializer"
+        );
+        tracing::warn!(
+            diagnostic_code = SCRIPT_FIELD_RELOAD_FALLBACK_DIAGNOSTIC,
+            diagnostic = %diagnostic,
+            script = %script,
+            field = %field,
+            from_type = %from_type,
+            to_type = %to_type,
+            "reloaded script field could not convert and took its initializer"
+        );
+    }
 }
 
 pub(super) struct ResolvedDynamicFields {
@@ -238,12 +281,16 @@ pub(super) struct ResolvedDynamicFields {
 pub(super) struct ResolvedScriptFields {
     pub(super) fixed_blob: Option<Vec<u8>>,
     pub(super) dynamic: Option<ResolvedDynamicFields>,
+    pub(super) fallbacks: Vec<ScriptFieldReloadFallback>,
 }
 
 enum PendingLayer {
     None,
     Materialized(Vec<u8>),
-    Authored { fields: acacia_binary::Table, live: bool },
+    Authored {
+        fields: acacia_binary::Table,
+        live_types: Option<LiveScriptFieldTypes>,
+    },
     ExistingNative,
 }
 
@@ -262,20 +309,21 @@ pub(super) fn resolve_pending_script_fields(
         return Err(StatusCode::InternalError);
     };
 
-    let field_map = world.get_resource::<FieldMapResource>();
-    let Some(entry) = field_map
-        .as_deref()
-        .and_then(|fmr| fmr.get_by_id(script_type_id.value()))
-    else {
+    let Some(field_map) = world.get_resource::<FieldMapResource>() else {
         set_last_error("registered script fields have no field-map entry");
         return Err(StatusCode::InternalError);
     };
+    let Some(entry) = field_map.get_by_id(script_type_id.value()) else {
+        set_last_error("registered script fields have no field-map entry");
+        return Err(StatusCode::InternalError);
+    };
+    let reference_table = world.get_component::<ScriptReferenceTable>(entity);
 
-    let pending = match pending_script_payload(world, entity, &type_name) {
+    let pending = match pending_script_record(world, entity, &type_name) {
         None => PendingLayer::None,
-        Some((bytes, PendingScriptFieldOrigin::MaterializedBlob)) => PendingLayer::Materialized(bytes),
-        Some((_, PendingScriptFieldOrigin::ExistingNativeStorage)) => PendingLayer::ExistingNative,
-        Some((field_payload, PendingScriptFieldOrigin::AuthoredFields)) => {
+        Some((bytes, PendingScriptFieldOrigin::MaterializedBlob, _)) => PendingLayer::Materialized(bytes),
+        Some((_, PendingScriptFieldOrigin::ExistingNativeStorage, _)) => PendingLayer::ExistingNative,
+        Some((field_payload, PendingScriptFieldOrigin::AuthoredFields, live_types)) => {
             let table = acacia_binary::binary_value::decode_table(&field_payload).map_err(|error| {
                 set_last_error(&format!(
                     "authored script fields contain an invalid binary payload: {error}"
@@ -288,11 +336,12 @@ pub(super) fn resolve_pending_script_fields(
             })?;
             PendingLayer::Authored {
                 fields: table,
-                live: pending_script_holds_live_fields(world, entity, &type_name),
+                live_types,
             }
         }
     };
 
+    let mut fallbacks = Vec::new();
     let fixed_blob = if let Some(blob_size) = fixed_blob_size {
         if entry.blob_size as usize != blob_size || entry.default_blob.len() != blob_size {
             set_last_error("script field-map default blob does not match the registered blob layout");
@@ -306,17 +355,38 @@ pub(super) fn resolve_pending_script_fields(
                 }
                 Some(blob.clone())
             }
-            PendingLayer::Authored { fields, live } => {
+            PendingLayer::Authored { fields, live_types } => {
                 let mut resolved = entry.default_blob.clone();
-                let apply = if *live {
-                    acacia_script_fields::field_map::try_apply_live_value_table_to_blob
+                if let Some(old_types) = live_types {
+                    let skipped = apply_live_value_table_to_blob(
+                        fields,
+                        entry,
+                        &field_map,
+                        old_types,
+                        reference_table.as_deref(),
+                        &mut resolved,
+                    )
+                    .map_err(|error| {
+                        set_last_error(&error.to_string());
+                        StatusCode::InvalidArgument
+                    })?;
+                    fallbacks.extend(skipped.into_iter().map(|fallback| ScriptFieldReloadFallback {
+                        script: type_name.clone(),
+                        field: fallback.field,
+                        from_type: fallback.from_type,
+                        to_type: fallback.to_type,
+                    }));
                 } else {
-                    acacia_script_fields::field_map::try_apply_value_table_to_blob
-                };
-                apply(fields, &entry.fields, &mut resolved).map_err(|error| {
-                    set_last_error(&error.to_string());
-                    StatusCode::InvalidArgument
-                })?;
+                    acacia_script_fields::field_map::try_apply_value_table_to_blob(
+                        fields,
+                        &entry.fields,
+                        &mut resolved,
+                    )
+                    .map_err(|error| {
+                        set_last_error(&error.to_string());
+                        StatusCode::InvalidArgument
+                    })?;
+                }
                 Some(resolved)
             }
             PendingLayer::None => Some(entry.default_blob.clone()),
@@ -330,18 +400,40 @@ pub(super) fn resolve_pending_script_fields(
         None
     } else if resolve_dynamic {
         let mut overlays = Vec::new();
-        if let PendingLayer::Authored { fields: table, .. } = &pending {
+        if let PendingLayer::Authored {
+            fields: table,
+            live_types,
+        } = &pending
+        {
             for dynamic_entry in &entry.dynamic_fields {
                 let Some(value) = table.get(&dynamic_entry.name) else {
                     continue;
                 };
-                let bytes = acacia_script_fields::field_map::dynamic_value_to_binary(value, dynamic_entry).ok_or_else(
-                    || {
-                        set_last_error("authored dynamic script field has an invalid value");
-                        StatusCode::InvalidArgument
-                    },
-                )?;
-                overlays.push((dynamic_entry.name.clone(), bytes));
+                if let Some(old_types) = live_types {
+                    match live_dynamic_value_to_binary(
+                        value,
+                        dynamic_entry,
+                        &field_map,
+                        entry.type_id,
+                        old_types,
+                        reference_table.as_deref(),
+                    ) {
+                        Ok(bytes) => overlays.push((dynamic_entry.name.clone(), bytes)),
+                        Err(fallback) => fallbacks.push(ScriptFieldReloadFallback {
+                            script: type_name.clone(),
+                            field: fallback.field,
+                            from_type: fallback.from_type,
+                            to_type: fallback.to_type,
+                        }),
+                    }
+                } else {
+                    let bytes = acacia_script_fields::field_map::dynamic_value_to_binary(value, dynamic_entry)
+                        .ok_or_else(|| {
+                            set_last_error("authored dynamic script field has an invalid value");
+                            StatusCode::InvalidArgument
+                        })?;
+                    overlays.push((dynamic_entry.name.clone(), bytes));
+                }
             }
         }
 
@@ -366,7 +458,11 @@ pub(super) fn resolve_pending_script_fields(
         None
     };
 
-    Ok(ResolvedScriptFields { fixed_blob, dynamic })
+    Ok(ResolvedScriptFields {
+        fixed_blob,
+        dynamic,
+        fallbacks,
+    })
 }
 
 pub(super) fn hydrate_resolved_dynamic_fields_value(

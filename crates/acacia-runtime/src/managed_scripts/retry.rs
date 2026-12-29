@@ -61,6 +61,7 @@ impl ManagedScriptRetrySnapshot {
             .into_iter()
             .map(|(entity, script, enabled)| ((entity, script), enabled))
             .collect();
+        let field_map = world.get_resource::<acacia_script_fields::field_map::FieldMapResource>();
         let entities: HashSet<_> = stored.iter().map(|(entity, _, _)| entity).collect();
         for entity in entities {
             let readers = world
@@ -77,6 +78,13 @@ impl ManagedScriptRetrySnapshot {
                     None if waits_for_storage => records.is_enabled(&script).unwrap_or(true),
                     None => continue,
                 };
+                let field_types = field_map
+                    .as_deref()
+                    .and_then(|field_map| field_map.live_field_types_for_script_name(&script))
+                    .ok_or_else(|| ScriptFieldSnapshotError {
+                        script: script.clone(),
+                        message: "the active field map has no entry for the script".to_string(),
+                    })?;
                 let acacia_binary::Value::Table(mut fields) = fields else {
                     unreachable!("the field readers give a table for each script");
                 };
@@ -86,7 +94,7 @@ impl ManagedScriptRetrySnapshot {
                         script: script.clone(),
                         message: error.to_string(),
                     })?;
-                records.insert_live_fields_with_enabled(script, fields, enabled);
+                records.insert_live_fields_with_enabled(script, fields, enabled, field_types);
             }
         }
         snapshot.pending.retain(|(_, records)| !records.is_empty());
@@ -176,17 +184,16 @@ fn merge_pending_fields(current: &mut PendingScriptFields, saved: &PendingScript
                 bytes.clone(),
                 saved.origin(name).unwrap_or(PendingScriptFieldOrigin::AuthoredFields),
                 saved.is_enabled(name).unwrap_or(true),
+                saved.live_field_types(name).cloned(),
             )
         })
         .collect::<Vec<_>>();
-    for (name, bytes, origin, enabled) in records {
+    for (name, bytes, origin, enabled, live_types) in records {
         match origin {
-            PendingScriptFieldOrigin::AuthoredFields if saved.holds_live_fields(&name) => {
-                current.insert_live_fields_with_enabled(name, bytes, enabled);
-            }
-            PendingScriptFieldOrigin::AuthoredFields => {
-                current.insert_authored_fields_with_enabled(name, bytes, enabled);
-            }
+            PendingScriptFieldOrigin::AuthoredFields => match live_types {
+                Some(field_types) => current.insert_live_fields_with_enabled(name, bytes, enabled, field_types),
+                None => current.insert_authored_fields_with_enabled(name, bytes, enabled),
+            },
             PendingScriptFieldOrigin::MaterializedBlob => {
                 current.insert_materialized_with_enabled(name, bytes, enabled);
             }

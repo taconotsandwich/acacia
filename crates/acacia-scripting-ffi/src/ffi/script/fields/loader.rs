@@ -105,7 +105,12 @@ fn validate_and_commit_registration_set(world: &mut acacia_ecs::World, field_map
         if let Some(record) = removed.record
             && let Some(mut pending) = world.get_component_mut::<PendingScriptFields>(removed.entity)
         {
-            pending.insert_live_fields_with_enabled(record.type_name, record.fields, record.enabled);
+            pending.insert_live_fields_with_enabled(
+                record.type_name,
+                record.fields,
+                record.enabled,
+                record.field_types,
+            );
         }
     }
     record_script_quarantine(world, quarantined);

@@ -14,8 +14,9 @@ use {
 };
 
 use super::fields::{
-    hydrate_resolved_dynamic_fields_value, pending_script_enabled, resolve_pending_script_fields,
-    script_has_dynamic_fields, validate_existing_native_script_storage,
+    ScriptFieldReloadFallback, hydrate_resolved_dynamic_fields_value, pending_script_enabled,
+    report_field_reload_fallbacks, resolve_pending_script_fields, script_has_dynamic_fields,
+    validate_existing_native_script_storage,
 };
 use super::handles::collect_live_gc_handles;
 
@@ -65,7 +66,7 @@ fn attach_script_storage(
     entity: FfiEntity,
     type_id: FfiScriptTypeId,
     gc_handle: FfiGCHandle,
-) -> Result<AttachDispatch, StatusCode> {
+) -> Result<(AttachDispatch, Vec<ScriptFieldReloadFallback>), StatusCode> {
     let e = acacia_core::Entity::from(entity);
     if !world.is_alive(e) {
         set_last_error("entity is not alive");
@@ -194,9 +195,9 @@ fn attach_script_storage(
     } else {
         None
     };
-    let (resolved_blob, mut resolved_dynamic) = match resolved_fields {
-        Some(resolved) => (resolved.fixed_blob, resolved.dynamic),
-        None => (None, None),
+    let (resolved_blob, mut resolved_dynamic, fallbacks) = match resolved_fields {
+        Some(resolved) => (resolved.fixed_blob, resolved.dynamic, resolved.fallbacks),
+        None => (None, None, Vec::new()),
     };
 
     let slot = ScriptSlot::new(GCHandle::from(gc_handle), bits, mask);
@@ -254,24 +255,28 @@ fn attach_script_storage(
     };
     assert_ne!(attachment_identity, 0);
 
-    Ok(AttachDispatch {
-        entity: e,
-        type_id: tid,
-        bits,
-        gc,
-        script_type_id: tid.value(),
-        attachment_identity,
-        enabled,
-        fixed_blob,
-        call_awake: mask.has(CallbackMask::CB_AWAKE),
-        call_enable: lifecycle_active,
-        graph_enable: lifecycle_active && (mask.has(CallbackMask::CB_AWAKE) || mask.has(CallbackMask::CB_ON_ENABLE)),
-        storage_kind: if inserted {
-            AttachedStorageKind::Inserted
-        } else {
-            AttachedStorageKind::AdoptedNeutralized
+    Ok((
+        AttachDispatch {
+            entity: e,
+            type_id: tid,
+            bits,
+            gc,
+            script_type_id: tid.value(),
+            attachment_identity,
+            enabled,
+            fixed_blob,
+            call_awake: mask.has(CallbackMask::CB_AWAKE),
+            call_enable: lifecycle_active,
+            graph_enable: lifecycle_active
+                && (mask.has(CallbackMask::CB_AWAKE) || mask.has(CallbackMask::CB_ON_ENABLE)),
+            storage_kind: if inserted {
+                AttachedStorageKind::Inserted
+            } else {
+                AttachedStorageKind::AdoptedNeutralized
+            },
         },
-    })
+        fallbacks,
+    ))
 }
 
 /// Attach a script from Rust code that already owns the world.
@@ -314,13 +319,16 @@ pub extern "C" fn acacia_script_attach(
         CommandStatusScope::capture(|| {
             tracing::trace!("acacia_script_attach called entity={:?} type_id={:?}", entity, type_id);
             with_active_world(|world| {
-                let dispatch = match attach_script_storage(world, entity, type_id, gc_handle) {
-                    Ok(dispatch) => dispatch,
+                let (dispatch, fallbacks) = match attach_script_storage(world, entity, type_id, gc_handle) {
+                    Ok(staged) => staged,
                     Err(status) => return status,
                 };
                 match batch::finish_staged_attachments(world, vec![dispatch], batch::AttachPanicCleanup::ReleaseManaged)
                 {
-                    Ok(()) => StatusCode::Ok,
+                    Ok(()) => {
+                        report_field_reload_fallbacks(fallbacks);
+                        StatusCode::Ok
+                    }
                     Err(status) => status,
                 }
             })

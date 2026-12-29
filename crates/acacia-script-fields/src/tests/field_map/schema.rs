@@ -6,15 +6,16 @@ use super::container::MAGIC;
 use super::dynamic_field::{dictionary_row, is_null_value, null_value};
 use super::{
     AggregateLeaf, DYNAMIC_TAG_AGGREGATE, DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64,
-    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U16,
-    DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
+    DYNAMIC_TAG_I8, DYNAMIC_TAG_I16, DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING,
+    DYNAMIC_TAG_U16, DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
     DynamicFieldDefault, DynamicFieldEntry, DynamicFieldKind, DynamicReferenceRole, FIELD_MAP_VERSION,
     FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, FieldBlobEntry, FieldEntry, FieldMapMetadata,
-    FieldMapResource, MAX_REFERENCE_RID, ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole,
-    ReferenceImplementer, ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, blob_to_value_table,
-    dynamic_binary_to_value, dynamic_value_to_binary, load_field_map, load_named_field_map, parse_field_map,
-    parse_named_field_map, remap_dynamic_node_refs, try_apply_live_value_table_to_blob, try_apply_value_table_to_blob,
-    validate_dynamic_field_payload, validate_dynamic_role_payload, value_table_to_blob,
+    FieldMapResource, LiveFieldFallback, LiveFieldType, LiveRoleType, LiveScriptFieldTypes, MAX_REFERENCE_RID,
+    ReferenceBinding, ReferenceContract, ReferenceContractId, ReferenceFieldRole, ReferenceImplementer,
+    ReferenceTypeEntry, ReplicationPolicy, SerializedTypeOwnerKind, apply_live_value_table_to_blob,
+    blob_to_value_table, dynamic_binary_to_value, dynamic_value_to_binary, live_dynamic_value_to_binary, load_field_map,
+    load_named_field_map, parse_field_map, parse_named_field_map, remap_dynamic_node_refs,
+    try_apply_value_table_to_blob, validate_dynamic_field_payload, validate_dynamic_role_payload, value_table_to_blob,
 };
 
 const MALFORMED_LAYOUT_FINGERPRINT: u64 = u64::MAX;

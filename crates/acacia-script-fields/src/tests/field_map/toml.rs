@@ -306,7 +306,7 @@ fn extended_fixed_integer_tags_round_trip_through_defaults_and_toml() {
 }
 
 #[test]
-fn only_live_values_may_be_infinite_and_none_may_leave_its_range() {
+fn only_live_values_may_be_infinite_and_out_of_range_falls_back() {
     use acacia_binary::Value;
 
     let fields: Vec<_> = [("Single", 0, 0), ("Double", 3, 8), ("Pair", 8, 16)]
@@ -319,6 +319,20 @@ fn only_live_values_may_be_infinite_and_none_may_leave_its_range() {
             name: name.to_owned(),
         })
         .collect();
+    let entry = crate::field_map::reflection::seal_script_layout_fingerprint(FieldBlobEntry {
+        network_schema_id: 0,
+        type_id: 0x7777,
+        layout_fingerprint: 0,
+        blob_size: 24,
+        blob_alignment: 8,
+        fields: fields.clone(),
+        dynamic_fields: Vec::new(),
+        default_blob: vec![0; 24],
+        dynamic_defaults: Vec::new(),
+    })
+    .unwrap();
+    let field_map = FieldMapResource::from_entries(vec![entry.clone()]);
+    let old_types = field_map.live_field_types_for_script(entry.type_id).unwrap();
     let infinite = f64::INFINITY;
     for (name, value) in [
         ("Single", Value::Float(infinite)),
@@ -329,20 +343,40 @@ fn only_live_values_may_be_infinite_and_none_may_leave_its_range() {
         let mut blob = vec![0; 24];
 
         try_apply_value_table_to_blob(&table, &fields, &mut blob).expect_err("no scene holds an infinite value");
-        try_apply_live_value_table_to_blob(&table, &fields, &mut blob).expect("a running script held it");
+        let fallbacks =
+            apply_live_value_table_to_blob(&table, &entry, &field_map, &old_types, None, &mut blob).unwrap();
+        assert!(fallbacks.is_empty(), "{fallbacks:?}");
 
         assert_eq!(blob_to_value_table(&blob, &fields)[name], value);
     }
 
-    for (name, value) in [
-        ("Single", Value::Float(1e300)),
-        ("Pair", Value::Array(vec![Value::Float(1.0), Value::Float(1e300)])),
-        ("Double", Value::String("fast".to_owned())),
+    for (name, value, old_tag, expected_from, expected_to) in [
+        ("Single", Value::Float(1e300), DYNAMIC_TAG_F64, "double", "float"),
+        (
+            "Pair",
+            Value::Array(vec![Value::Float(1.0), Value::Float(1e300)]),
+            DYNAMIC_TAG_VECTOR2,
+            "Vector2",
+            "Vector2",
+        ),
+        ("Double", Value::String("fast".to_owned()), DYNAMIC_TAG_STRING, "string", "double"),
     ] {
         let table = acacia_binary::Table::from([(name.to_owned(), value)]);
-        for apply in [try_apply_value_table_to_blob, try_apply_live_value_table_to_blob] {
-            apply(&table, &fields, &mut [0; 24]).expect_err("the field cannot hold the value");
-        }
+        try_apply_value_table_to_blob(&table, &fields, &mut [0; 24]).expect_err("authored records stay strict");
+        let mut live_old = old_types.clone();
+        live_old.insert(name.to_owned(), LiveFieldType::scalar(old_tag));
+        let mut blob = vec![0x5a; 24];
+        let fallbacks =
+            apply_live_value_table_to_blob(&table, &entry, &field_map, &live_old, None, &mut blob).unwrap();
+        assert_eq!(blob, vec![0x5a; 24], "initializer bytes stay untouched on fallback");
+        assert_eq!(
+            fallbacks,
+            vec![LiveFieldFallback {
+                field: name.to_owned(),
+                from_type: expected_from.to_owned(),
+                to_type: expected_to.to_owned(),
+            }]
+        );
     }
 }
 

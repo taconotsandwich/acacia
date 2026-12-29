@@ -41,13 +41,8 @@ pub(crate) fn build_field_map_bin(entries: &[FieldBlobEntry]) -> Vec<u8> {
         }
 
         let mut defaults = serde_json::Map::new();
-        for field in &entry.fields {
-            assert_eq!(field.type_tag, DYNAMIC_TAG_I32);
-            let offset = field.ecs_offset as usize;
-            let bytes: [u8; 4] = entry.default_blob[offset..offset + 4]
-                .try_into()
-                .expect("fixed i32 declaration default");
-            defaults.insert(field.name.clone(), serde_json::Value::from(i32::from_le_bytes(bytes)));
+        for (name, value) in acacia_script_fields::field_map::blob_to_value_table(&entry.default_blob, &entry.fields) {
+            defaults.insert(name, serde_json::to_value(value).expect("serialize field default"));
         }
         let defaults = serde_json::to_vec(&defaults).expect("serialize declaration defaults");
         data.extend_from_slice(&(defaults.len() as u32).to_le_bytes());

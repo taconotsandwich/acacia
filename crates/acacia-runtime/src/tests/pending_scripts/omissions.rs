@@ -262,7 +262,7 @@ fn quarantined_script_omission_is_recoverable_beside_a_registered_attach() {
     let mut quarantine = acacia_scripting_core::ScriptQuarantine::default();
     quarantine.replace([acacia_script_fields::QuarantinedScript::new(
         TYPE_QUARANTINED,
-        "script type changed its woven layout fingerprint during live reload",
+        "script type is absent from the paired behavior manifest",
     )]);
     world.insert_resource(quarantine);
     let entity = world.spawn();
