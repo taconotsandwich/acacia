@@ -42,6 +42,12 @@ pub use crate::graphics::{
     apply_set_brightness, apply_set_msaa_sample_count, apply_set_render_scale, check_set_brightness,
     check_set_render_scale,
 };
+pub use crate::graphics_blit::{
+    GraphicsBlitQueue, PendingGraphicsBlit, blit_texture_to_render_texture, execute_graphics_blits_system,
+};
+/// Imported image texture asset type re-exported for engine crates that cannot
+/// depend on `acacia-image` directly.
+pub type ImageTexture = acacia_image::Texture;
 pub use crate::pass::{MultiviewConfig, PassDescriptor, PassId, PassKind, StencilPassConfig};
 pub use crate::pipeline_events::{
     RenderPipelineEventCallback, clear_render_pipeline_event_host, emit_render_pipeline_event,

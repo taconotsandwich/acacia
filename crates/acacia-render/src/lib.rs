@@ -28,6 +28,7 @@ mod frame_views;
 pub mod gpu_profiler;
 pub(crate) mod graph;
 mod graphics;
+mod graphics_blit;
 #[cfg(feature = "immediate")]
 pub mod immediate;
 pub mod jitter;

@@ -6,10 +6,12 @@
 
 pub mod engine;
 mod error;
+mod graphics_ext;
 mod render_texture;
 mod runtime_texture;
 pub mod script;
 
 pub use error::{RenderTextureError, RuntimeTextureError};
+pub use graphics_ext::GraphicsScriptExt;
 pub use render_texture::{RenderTexture, RenderTextureDescriptor};
 pub use runtime_texture::RuntimeTexture;

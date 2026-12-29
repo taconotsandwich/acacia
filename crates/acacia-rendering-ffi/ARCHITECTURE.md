@@ -13,7 +13,7 @@ Package: `acacia-rendering`. Zone: runtime.
 
 - Exports RuntimeTexture creation, pixel access and sampling state over
   `RuntimeTextureRegistry`, render textures over `RenderTextureRegistry`, and
-  `acacia_graphics_blit` between them.
+  `acacia_graphics_blit` from any `FfiTextureRef` into a render texture on the GPU.
 - Exports screen captures (`acacia_screen_capture_request`, poll, size,
   data, release) over `acacia-render`'s `ScreenCaptureRequests`.
 - Exports runtime renderer feature control (`acacia_renderer_*`), addressed
@@ -116,15 +116,17 @@ Package: `acacia-rendering`. Zone: runtime.
 ## Testing
 
 - `src/tests/`: texture creation refusals, image upload, pixel access,
-  blit helpers, `TextRenderer` lifecycle and deferred overlay, captures,
+  blit refusals, `TextRenderer` lifecycle and deferred overlay, captures,
   the color vision filter,
   zones, the snapshot, pipeline building, features, frame scope, scoped
   `RenderGraph` / pass builders / feature registration,
   `RemovedGpuResources`, particle system helpers, loaded-asset queries,
   and asset request id checks.
 - `tests/integration/readback.rs`: GPU screen capture readback, image
-  texture upload/oversize rejection, and active-frame camera, render graph
-  execution and unwind-recovery coverage through the FFI surface.
+  texture upload/oversize rejection, GPU `acacia_graphics_blit` over all
+  four `TextureRef` kinds and sRGB format conversion, and active-frame
+  camera, render graph execution and unwind-recovery coverage through
+  the FFI surface.
 - Steps: `breadth.acacia-rendering-ffi`, `gpu.rendering-ffi-readback`;
   `fast.bindgen-consistency` checks the generated bindings.
 

@@ -257,6 +257,18 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
+    public void Graphics_BlitRefusesNullEmptySameTargetAndDisposedDestinationBeforeNativeCall()
+    {
+        var dest = RenderTexture.WrapBorrowed(42);
+        Assert.Throws<ArgumentNullException>(() => Graphics.Blit(RuntimeTexture.WrapBorrowed(1), null!));
+        Assert.Throws<ArgumentException>(() => Graphics.Blit(TextureRef.Empty, dest));
+        Assert.Throws<ArgumentException>(() => Graphics.Blit(dest, dest));
+
+        dest.Dispose();
+        Assert.Throws<ObjectDisposedException>(() => Graphics.Blit(RuntimeTexture.WrapBorrowed(1), dest));
+    }
+
+    [Fact]
     public void AntiAliasing_ModeIsAStaticNullableModeThatRefusesUndefinedModes()
     {
         System.Reflection.PropertyInfo? property = typeof(AntiAliasing).GetProperty(nameof(AntiAliasing.Mode));

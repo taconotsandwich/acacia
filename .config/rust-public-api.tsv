@@ -7025,8 +7025,16 @@ acacia-render	Acacia.Engine	variant	GraphTextureSize	Fixed	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	Matching	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	OutputRelative	data	script
 acacia-render	Acacia.Engine	variant	GraphTextureSize	ViewportRelative	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	BlitAssetNotLoaded	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	GpuUnavailable	unit	script
 acacia-render	Acacia.Engine	variant	GraphicsError	InvalidBrightness	data	script
 acacia-render	Acacia.Engine	variant	GraphicsError	InvalidRenderScale	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	MissingResource	data	script
+acacia-render	Acacia.Engine	variant	GraphicsError	NilBlitSource	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	SameBlitTarget	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	StaleBlitDestination	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	StaleBlitSource	unit	script
+acacia-render	Acacia.Engine	variant	GraphicsError	UnsupportedBlitTexture	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	Eight	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	Four	unit	script
 acacia-render	Acacia.Engine	variant	MsaaSampleCount	One	unit	script
@@ -7686,6 +7694,7 @@ acacia-rendering-script	Acacia.Engine	data_enum	RuntimeTextureError			script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	format		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	height		script
 acacia-rendering-script	Acacia.Engine	field	RenderTextureDescriptor	width		script
+acacia-rendering-script	Acacia.Engine	method	GraphicsScriptExt	blit	trait|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_hdr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	create_ldr	ctx|fallible	script
 acacia-rendering-script	Acacia.Engine	method	RenderTexture	format	self	script
@@ -7709,6 +7718,7 @@ acacia-rendering-script	Acacia.Engine	method	RuntimeTexture	width	self	script
 acacia-rendering-script	Acacia.Engine	struct	RenderTexture			script
 acacia-rendering-script	Acacia.Engine	struct	RenderTextureDescriptor		pub_fields=width,height,format	script
 acacia-rendering-script	Acacia.Engine	struct	RuntimeTexture			script
+acacia-rendering-script	Acacia.Engine	trait	GraphicsScriptExt			script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	InvalidSampleCount	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	MissingResource	data	script
 acacia-rendering-script	Acacia.Engine	variant	RenderTextureError	SideOverLimit	data	script

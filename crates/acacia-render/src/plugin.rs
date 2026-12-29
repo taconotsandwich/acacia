@@ -83,6 +83,22 @@ impl Plugin for RenderCorePlugin {
         if app.world.get_resource::<crate::Graphics>().is_none() {
             app.add_resource(crate::Graphics::default());
         }
+        if app
+            .world
+            .get_resource::<crate::graphics_blit::GraphicsBlitQueue>()
+            .is_none()
+        {
+            app.add_resource(crate::graphics_blit::GraphicsBlitQueue::new());
+        }
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PreRender,
+            "GraphicsBlit",
+            crate::graphics_blit::execute_graphics_blits_system,
+        );
+        app.schedule
+            .configure_set_order(Phase::PreRender, "GraphicsBlit", "ComputeDispatch");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "GraphicsBlit", "FrustumCull");
         if app.world.get_resource::<crate::ColorVision>().is_none() {
             app.add_resource(crate::ColorVision::default());
         }

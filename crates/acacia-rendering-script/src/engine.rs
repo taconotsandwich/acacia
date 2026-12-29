@@ -6,6 +6,12 @@ use acacia_rhi::Handle;
 
 use crate::{RenderTexture, RuntimeTexture};
 
+/// Seal supertrait keeping extension traits in this crate implemented only for
+/// the engine types they extend.
+pub trait Sealed {}
+
+impl Sealed for acacia_render::Graphics {}
+
 /// The registry handle owned by `texture`.
 pub fn runtime_texture_handle(texture: &RuntimeTexture) -> Handle<RuntimeTextureEntry> {
     texture.handle()
