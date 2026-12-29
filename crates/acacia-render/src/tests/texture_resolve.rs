@@ -338,6 +338,263 @@ fn an_imported_texture_uploads_a_new_texture_in_the_requested_color_space() {
     assert_eq!((size.width, size.height), (2, 2));
 }
 
+/// An ATEX texture of `width` by `height` in `format`, carrying `data` as mip 0.
+fn atex_with(width: u32, height: u32, format: ImageFormat, data: &[u8]) -> Vec<u8> {
+    let mut bytes = Vec::new();
+    bytes.extend_from_slice(ATEX_MAGIC);
+    bytes.extend_from_slice(&ATEX_VERSION.to_le_bytes());
+    bytes.extend_from_slice(&width.to_le_bytes());
+    bytes.extend_from_slice(&height.to_le_bytes());
+    bytes.extend_from_slice(&format.stable_id().to_le_bytes());
+    bytes.extend_from_slice(&1u32.to_le_bytes());
+    bytes.extend_from_slice(&(data.len() as u32).to_le_bytes());
+    bytes.extend_from_slice(data);
+    bytes
+}
+
+#[test]
+fn resolve_rgba8_pixels_reads_an_imported_texture_asset() {
+    let mut world = World::new();
+    world.insert_resource(asset_server());
+    let pixels: [u8; 16] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16];
+    let id = AssetId::new();
+    let _handle = world
+        .resource::<AssetServer>()
+        .load_from_bytes::<Texture>(id, &atex_with(2, 2, ImageFormat::Rgba8, &pixels));
+    let texture = TextureRef::from(AssetRef::<Texture>::new(id));
+
+    let resolved = resolve_rgba8_pixels(&world, texture, 256).unwrap();
+    assert_eq!((resolved.width, resolved.height), (2, 2));
+    assert_eq!(&*resolved.rgba, &pixels);
+    let exact = resolve_rgba8_pixels(&world, texture, 2).unwrap();
+    assert_eq!((exact.width, exact.height), (2, 2));
+    assert_eq!(&*exact.rgba, &pixels);
+}
+
+#[test]
+fn resolve_rgba8_pixels_reads_both_rgba8_runtime_texture_formats() {
+    for format in [TextureFormat::Rgba8Unorm, TextureFormat::Rgba8UnormSrgb] {
+        let mut world = World::new();
+        let mut registry = RuntimeTextureRegistry::new();
+        let handle = registry.create(3, 2, format, &GraphicsLimits::default()).unwrap();
+        let pixels: Vec<u8> = (0..(3 * 2 * 4) as u8).collect();
+        assert!(registry.set_pixels(handle, &pixels));
+        world.insert_resource(registry);
+
+        let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+        let resolved = resolve_rgba8_pixels(&world, texture, 256).unwrap();
+        assert_eq!((resolved.width, resolved.height), (3, 2), "{format:?}");
+        assert_eq!(&*resolved.rgba, pixels.as_slice(), "{format:?}");
+    }
+}
+
+#[test]
+fn resolve_rgba8_pixels_refuses_nil_and_render_kinds() {
+    let world = World::new();
+    assert_eq!(
+        resolve_rgba8_pixels(&world, TextureRef::nil(), 256),
+        Err(TextureResolveError::Nil)
+    );
+
+    let render = texture_ref_from_parts(TextureRefParts::Render(1 << 32));
+    let render_asset = TextureRef::from(AssetRef::<RenderTextureAsset>::new(AssetId::new()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, render, 256),
+        Err(TextureResolveError::NoCpuPixels(render))
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&world, render_asset, 256),
+        Err(TextureResolveError::NoCpuPixels(render_asset))
+    );
+}
+
+#[test]
+fn resolve_rgba8_pixels_reports_missing_resources_and_asset_errors() {
+    let id = AssetId::new();
+    let asset = TextureRef::from(AssetRef::<Texture>::new(id));
+    let runtime = texture_ref_from_parts(TextureRefParts::Runtime(1 << 32));
+    assert_eq!(
+        resolve_rgba8_pixels(&World::new(), asset, 256),
+        Err(TextureResolveError::MissingResource("AssetServer"))
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&World::new(), runtime, 256),
+        Err(TextureResolveError::MissingResource("RuntimeTextureRegistry"))
+    );
+
+    let mut world = World::new();
+    world.insert_resource(asset_server());
+    let wrong_id = AssetId::new();
+    let broken_id = AssetId::new();
+    let unknown_id = AssetId::new();
+    let _handles = {
+        let server = world.resource::<AssetServer>();
+        (
+            server.load_from_bytes::<RenderTextureAsset>(wrong_id, &render_texture_asset(4, 4)),
+            server.load_from_bytes::<Texture>(broken_id, b"not an image"),
+        )
+    };
+
+    assert_eq!(
+        resolve_rgba8_pixels(&world, TextureRef::from(AssetRef::<Texture>::new(unknown_id)), 256),
+        Err(TextureResolveError::UnknownAsset(unknown_id))
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&world, TextureRef::from(AssetRef::<Texture>::new(wrong_id)), 256),
+        Err(TextureResolveError::WrongAssetType {
+            id: wrong_id,
+            expected: Texture::TYPE_NAME,
+        })
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&world, TextureRef::from(AssetRef::<Texture>::new(broken_id)), 256),
+        Err(TextureResolveError::AssetNotLoaded {
+            id: broken_id,
+            state: AssetState::Failed,
+        })
+    );
+}
+
+#[test]
+fn resolve_rgba8_pixels_refuses_stale_format_size_and_incomplete_data() {
+    let mut world = World::new();
+    world.insert_resource(asset_server());
+    let mut registry = RuntimeTextureRegistry::new();
+
+    let dead = registry
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    assert!(registry.destroy(dead));
+    let r8 = registry
+        .create(2, 2, TextureFormat::R8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    let f16 = registry
+        .create(2, 2, TextureFormat::Rgba16Float, &GraphicsLimits::default())
+        .unwrap();
+    let wide = registry
+        .create(257, 1, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    let tall = registry
+        .create(1, 257, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+        .unwrap();
+    let truncated = registry
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    acacia_gpu::engine::RuntimeTextureState::of_mut(registry.get_mut(truncated).unwrap())
+        .cpu_buffer
+        .truncate(4);
+    let zero_wide = registry
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    registry.get_mut(zero_wide).unwrap().width = 0;
+    let zero_tall = registry
+        .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+        .unwrap();
+    registry.get_mut(zero_tall).unwrap().height = 0;
+    world.insert_resource(registry);
+
+    for stale in [
+        texture_ref_from_parts(TextureRefParts::Runtime(dead.value())),
+        texture_ref_from_parts(TextureRefParts::Runtime(0)),
+    ] {
+        assert_eq!(
+            resolve_rgba8_pixels(&world, stale, 256),
+            Err(TextureResolveError::StaleHandle(stale))
+        );
+    }
+
+    for bad_format in [r8, f16] {
+        let texture = texture_ref_from_parts(TextureRefParts::Runtime(bad_format.value()));
+        assert_eq!(
+            resolve_rgba8_pixels(&world, texture, 256),
+            Err(TextureResolveError::UnsupportedPixelFormat(texture))
+        );
+    }
+
+    let wide_ref = texture_ref_from_parts(TextureRefParts::Runtime(wide.value()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, wide_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: wide_ref,
+            width: 257,
+            height: 1,
+            max_side: 256,
+        })
+    );
+    let tall_ref = texture_ref_from_parts(TextureRefParts::Runtime(tall.value()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, tall_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: tall_ref,
+            width: 1,
+            height: 257,
+            max_side: 256,
+        })
+    );
+    let truncated_ref = texture_ref_from_parts(TextureRefParts::Runtime(truncated.value()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, truncated_ref, 256),
+        Err(TextureResolveError::IncompletePixelData(truncated_ref))
+    );
+    let zero_wide_ref = texture_ref_from_parts(TextureRefParts::Runtime(zero_wide.value()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, zero_wide_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: zero_wide_ref,
+            width: 0,
+            height: 2,
+            max_side: 256,
+        })
+    );
+    let zero_tall_ref = texture_ref_from_parts(TextureRefParts::Runtime(zero_tall.value()));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, zero_tall_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: zero_tall_ref,
+            width: 2,
+            height: 0,
+            max_side: 256,
+        })
+    );
+
+    let bc7_id = AssetId::new();
+    let wide_asset_id = AssetId::new();
+    let tall_asset_id = AssetId::new();
+    let _handles = {
+        let server = world.resource::<AssetServer>();
+        (
+            server.load_from_bytes::<Texture>(bc7_id, &atex_with(4, 4, ImageFormat::Bc7, &[0; 16])),
+            server.load_from_bytes::<Texture>(wide_asset_id, &atex_with(257, 1, ImageFormat::Rgba8, &[255; 257 * 4])),
+            server.load_from_bytes::<Texture>(tall_asset_id, &atex_with(1, 257, ImageFormat::Rgba8, &[255; 257 * 4])),
+        )
+    };
+    let bc7_ref = TextureRef::from(AssetRef::<Texture>::new(bc7_id));
+    let wide_asset_ref = TextureRef::from(AssetRef::<Texture>::new(wide_asset_id));
+    let tall_asset_ref = TextureRef::from(AssetRef::<Texture>::new(tall_asset_id));
+    assert_eq!(
+        resolve_rgba8_pixels(&world, bc7_ref, 256),
+        Err(TextureResolveError::UnsupportedPixelFormat(bc7_ref))
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&world, wide_asset_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: wide_asset_ref,
+            width: 257,
+            height: 1,
+            max_side: 256,
+        })
+    );
+    assert_eq!(
+        resolve_rgba8_pixels(&world, tall_asset_ref, 256),
+        Err(TextureResolveError::DimensionsOutOfRange {
+            texture: tall_asset_ref,
+            width: 1,
+            height: 257,
+            max_side: 256,
+        })
+    );
+}
+
 #[test]
 fn a_runtime_texture_resolves_to_its_registry_texture_every_time() {
     let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {

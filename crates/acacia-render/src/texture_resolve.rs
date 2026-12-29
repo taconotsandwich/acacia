@@ -1,5 +1,5 @@
-//! [`resolve_sampled`]: the GPU texture a sampling consumer reads for one
-//! [`TextureRef`], whatever kind of texture it names.
+//! [`resolve_sampled`] and [`resolve_rgba8_pixels`]: the GPU texture or CPU
+//! RGBA8 pixels a consumer reads for one [`TextureRef`].
 
 use std::sync::Arc;
 
@@ -8,17 +8,26 @@ use acacia_core::{Asset, AssetId, AssetState, TextureColorSpace, TextureRef};
 use acacia_ecs::World;
 use acacia_gpu::{
     GpuDevice, GpuTextureId, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry,
-    TextureStore,
+    TextureFormat, TextureStore,
 };
-use acacia_image::Texture;
+use acacia_image::{ImageFormat, Texture};
 use acacia_loader::{AssetServer, Handle as AssetHandle};
 use acacia_rhi::Handle;
 
 use crate::render_texture_asset::{RenderTextureAsset, resolve_target};
 use crate::texture_upload::upload_image_texture;
 
-/// Why [`resolve_sampled`] gave no texture. A consumer falls back to its
-/// "nothing" and reports one diagnostic per ref.
+/// CPU-readable straight-alpha RGBA8 pixels of a resolved texture, rows top to
+/// bottom.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ResolvedTexturePixels {
+    pub rgba: Arc<[u8]>,
+    pub width: u32,
+    pub height: u32,
+}
+
+/// Why [`resolve_sampled`] or [`resolve_rgba8_pixels`] gave no texture. A
+/// consumer falls back to its "nothing" and reports one diagnostic per ref.
 #[non_exhaustive]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum TextureResolveError {
@@ -40,6 +49,19 @@ pub enum TextureResolveError {
     StaleHandle(TextureRef),
     #[error("the device could not create or fill the GPU texture of {0:?}")]
     GpuTextureCreation(TextureRef),
+    #[error("{0:?} holds no CPU pixels")]
+    NoCpuPixels(TextureRef),
+    #[error("{0:?} is not RGBA8")]
+    UnsupportedPixelFormat(TextureRef),
+    #[error("{texture:?} is {width}x{height}, outside 1..={max_side}")]
+    DimensionsOutOfRange {
+        texture: TextureRef,
+        width: u32,
+        height: u32,
+        max_side: u32,
+    },
+    #[error("{0:?} holds incomplete CPU pixel data")]
+    IncompletePixelData(TextureRef),
 }
 
 /// Resolve `texture` to the GPU texture a consumer samples.
@@ -78,6 +100,98 @@ pub fn resolve_sampled(
         TextureRefParts::Runtime(bits) => runtime_texture(world, texture, bits),
         TextureRefParts::Render(bits) => render_texture(world, texture, bits),
     }
+}
+
+/// Resolve `texture` to CPU-readable RGBA8 pixels, with each side in
+/// `1..=max_side` texels.
+///
+/// Accepts imported RGBA8 texture assets and RGBA8 runtime textures. Render
+/// textures and render texture assets hold no CPU pixels and fail with
+/// [`TextureResolveError::NoCpuPixels`].
+///
+/// Nothing is cached here: each consumer keeps its own cache or residency.
+pub fn resolve_rgba8_pixels(
+    world: &World,
+    texture: TextureRef,
+    max_side: u32,
+) -> Result<ResolvedTexturePixels, TextureResolveError> {
+    match texture_ref_parts(texture) {
+        TextureRefParts::Nil => Err(TextureResolveError::Nil),
+        TextureRefParts::RenderAsset(_) | TextureRefParts::Render(_) => Err(TextureResolveError::NoCpuPixels(texture)),
+        TextureRefParts::Asset(id) => asset_rgba8_pixels(world, texture, id, max_side),
+        TextureRefParts::Runtime(bits) => runtime_rgba8_pixels(world, texture, bits, max_side),
+    }
+}
+
+fn asset_rgba8_pixels(
+    world: &World,
+    texture: TextureRef,
+    id: AssetId,
+    max_side: u32,
+) -> Result<ResolvedTexturePixels, TextureResolveError> {
+    let server = world
+        .get_resource::<AssetServer>()
+        .ok_or(TextureResolveError::MissingResource("AssetServer"))?;
+    let handle = asset_handle::<Texture>(&server, id)?;
+    let image = handle.get().ok_or(TextureResolveError::AssetNotLoaded {
+        id,
+        state: handle.state(),
+    })?;
+    if acacia_image::engine::texture_format(&image) != ImageFormat::Rgba8 {
+        return Err(TextureResolveError::UnsupportedPixelFormat(texture));
+    }
+    let width = image.width();
+    let height = image.height();
+    let data = acacia_image::engine::texture_data(&image);
+    let complete = acacia_image::engine::texture_is_data_complete(&image);
+    check_rgba8_pixels(texture, width, height, max_side, data, complete)
+}
+
+fn runtime_rgba8_pixels(
+    world: &World,
+    texture: TextureRef,
+    bits: u64,
+    max_side: u32,
+) -> Result<ResolvedTexturePixels, TextureResolveError> {
+    let handle = Handle::<RuntimeTextureEntry>::from_bits(bits).ok_or(TextureResolveError::StaleHandle(texture))?;
+    let registry = world
+        .get_resource::<RuntimeTextureRegistry>()
+        .ok_or(TextureResolveError::MissingResource("RuntimeTextureRegistry"))?;
+    let entry = registry.get(handle).ok_or(TextureResolveError::StaleHandle(texture))?;
+    if !matches!(entry.format, TextureFormat::Rgba8Unorm | TextureFormat::Rgba8UnormSrgb) {
+        return Err(TextureResolveError::UnsupportedPixelFormat(texture));
+    }
+    let data = &acacia_gpu::engine::RuntimeTextureState::of(entry).cpu_buffer;
+    check_rgba8_pixels(texture, entry.width, entry.height, max_side, data, true)
+}
+
+fn check_rgba8_pixels(
+    texture: TextureRef,
+    width: u32,
+    height: u32,
+    max_side: u32,
+    data: &[u8],
+    complete: bool,
+) -> Result<ResolvedTexturePixels, TextureResolveError> {
+    if width == 0 || height == 0 || width > max_side || height > max_side {
+        return Err(TextureResolveError::DimensionsOutOfRange {
+            texture,
+            width,
+            height,
+            max_side,
+        });
+    }
+    let expected_len = (width as usize)
+        .checked_mul(height as usize)
+        .and_then(|pixels| pixels.checked_mul(4));
+    if !complete || expected_len != Some(data.len()) {
+        return Err(TextureResolveError::IncompletePixelData(texture));
+    }
+    Ok(ResolvedTexturePixels {
+        rgba: Arc::from(data),
+        width,
+        height,
+    })
 }
 
 /// The loader handle of the imported texture asset `id`: the one `server`
