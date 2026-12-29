@@ -12,7 +12,7 @@ pub use registration::register;
 
 use camera2d::{
     acacia_camera2d_fit_zoom, acacia_camera2d_get, acacia_camera2d_screen_to_world, acacia_camera2d_set,
-    acacia_camera2d_world_to_screen,
+    acacia_camera2d_world_to_screen, acacia_pixels_per_unit_get,
 };
 use parallax_layer::{
     acacia_parallax_layer_get, acacia_parallax_layer_get_clock, acacia_parallax_layer_last_error,
@@ -56,6 +56,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_camera2d_screen_to_world,
         acacia_camera2d_world_to_screen,
         acacia_camera2d_fit_zoom,
+        acacia_pixels_per_unit_get,
         acacia_parallax_layer_get,
         acacia_parallax_layer_set,
         acacia_parallax_layer_get_clock,

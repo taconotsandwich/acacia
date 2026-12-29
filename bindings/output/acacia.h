@@ -4328,6 +4328,7 @@ acacia_status_code acacia_camera2d_set(acacia_entity entity, const acacia_camera
 acacia_status_code acacia_camera2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_world_to_screen(acacia_entity entity, const acacia_vec2* world_point, acacia_vec2* out);
 acacia_status_code acacia_camera2d_fit_zoom(acacia_entity entity, const acacia_vec2* world_size, float* out);
+acacia_status_code acacia_pixels_per_unit_get(float* out_value);
 acacia_status_code acacia_character_controller3d_move_by(acacia_entity entity, float x, float y, float z);
 acacia_status_code acacia_character_controller3d_get_is_grounded(acacia_entity entity, uint8_t* out);
 acacia_status_code acacia_character_controller3d_get_ground_normal(acacia_entity entity, acacia_vec3* out);
@@ -4531,6 +4532,9 @@ acacia_status_code acacia_graphics_get_msaa_sample_count(uint32_t* out);
 acacia_status_code acacia_graphics_set_msaa_sample_count(uint32_t msaa_sample_count);
 acacia_status_code acacia_graphics_get_brightness(float* out);
 acacia_status_code acacia_graphics_set_brightness(float brightness);
+int32_t acacia_graphics_get_quality_level(void);
+acacia_status_code acacia_graphics_set_quality_level(int32_t level);
+acacia_status_code acacia_screen_size_get(uint32_t* out_width, uint32_t* out_height);
 acacia_status_code acacia_anti_aliasing_get_mode(int32_t* out);
 acacia_status_code acacia_anti_aliasing_set_mode(int32_t mode);
 acacia_entity acacia_entity_get_parent(acacia_entity entity);
@@ -5132,8 +5136,6 @@ acacia_status_code acacia_renderer_remove_feature(uint32_t kind, const uint8_t* 
 acacia_status_code acacia_renderer_move_feature(uint32_t kind, const uint8_t* renderer_id_ptr, const uint8_t* id_ptr, int32_t id_len, const uint8_t* event_ptr, int32_t event_len, int32_t order);
 acacia_status_code acacia_renderer_get_setting_info(uint32_t kind, const uint8_t* renderer_id_ptr, const uint8_t* id_ptr, int32_t id_len, uint8_t* out_ptr, uint32_t capacity, uint32_t* required);
 acacia_status_code acacia_render_pipeline_apply_config(const uint8_t* config_ptr, int32_t config_len);
-int32_t acacia_render_pipeline_get_quality_level(void);
-acacia_status_code acacia_render_pipeline_set_quality_level(int32_t level);
 acacia_status_code acacia_render_feature_register(uint32_t kind, const uint8_t* renderer_id_ptr, const uint8_t* feature_id_ptr, int32_t feature_id_len, const uint8_t* name_ptr, int32_t name_len, const uint8_t* description_ptr, int32_t description_len, const uint8_t* event_ptr, int32_t event_len, int32_t order, uint32_t flags, uint8_t rendering_paths_bits);
 acacia_status_code acacia_render_pipeline_frame_render_cameras(void);
 acacia_status_code acacia_render_pipeline_frame_render_camera(int32_t camera_index, uint64_t camera_entity, uint8_t has_kind, uint32_t kind);

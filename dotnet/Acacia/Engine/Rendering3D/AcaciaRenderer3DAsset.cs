@@ -4,6 +4,7 @@ using Acacia.Engine.Serialization;
 
 namespace Acacia.Engine.Rendering3D;
 
+[NoRustTwin("Authoring 3D renderer asset; Rust cameras select renderers by AssetId.")]
 public sealed class AcaciaRenderer3DAsset : AcaciaRendererAsset
 {
     [SerializeField]

@@ -23032,6 +23032,30 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+    /// <summary>Read the active PixelsPerUnit resource value (defaults to 100.0 when absent).</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_pixels_per_unit_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_pixels_per_unit_get_native(IntPtr out_value);
+
+    internal static StatusCode acacia_pixels_per_unit_get(IntPtr out_value)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_pixels_per_unit_get_native(out_value);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_pixels_per_unit_get_native(out_value);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_pixels_per_unit_get", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_PHYSICS3D
     /// <summary>Queue a character movement for the current frame.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_character_controller3d_move_by")]
@@ -27832,6 +27856,78 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_set_brightness", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Get the index of the quality level the cameras draw at, or -1 when automatic selection applies or renderers are not assembled.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_quality_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial int acacia_graphics_get_quality_level_native();
+
+    internal static int acacia_graphics_get_quality_level()
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_quality_level_native();
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_quality_level_native();
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_quality_level", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Draw at the quality level at this index, or return to automatic selection for -1, from the start of the next frame.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_set_quality_level")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_set_quality_level_native(int level);
+
+    internal static StatusCode acacia_graphics_set_quality_level(int level)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_set_quality_level_native(level);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_set_quality_level_native(level);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_set_quality_level", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the active ScreenSize resource in physical pixels.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_screen_size_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_screen_size_get_native(IntPtr out_width, IntPtr out_height);
+
+    internal static StatusCode acacia_screen_size_get(IntPtr out_width, IntPtr out_height)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_screen_size_get_native(out_width, out_height);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_screen_size_get_native(out_width, out_height);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_screen_size_get", __ffiStart);
         }
     }
 
@@ -41752,54 +41848,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_apply_config", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Get the index of the quality level the cameras draw at, or -1 when they draw with the render pipeline asset's own settings or are not assembled.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_get_quality_level")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial int acacia_render_pipeline_get_quality_level_native();
-
-    internal static int acacia_render_pipeline_get_quality_level()
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_render_pipeline_get_quality_level_native();
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_render_pipeline_get_quality_level_native();
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_get_quality_level", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Draw at the quality level at this index, or with the render pipeline asset's own settings for -1, from the start of the next frame.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_render_pipeline_set_quality_level")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_render_pipeline_set_quality_level_native(int level);
-
-    internal static StatusCode acacia_render_pipeline_set_quality_level(int level)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_render_pipeline_set_quality_level_native(level);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_render_pipeline_set_quality_level_native(level);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_render_pipeline_set_quality_level", __ffiStart);
         }
     }
 

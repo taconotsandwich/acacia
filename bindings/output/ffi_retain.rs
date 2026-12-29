@@ -2203,11 +2203,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_get_msaa_sample_count();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_quality_level();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_get_render_scale();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_set_brightness();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_set_msaa_sample_count();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_set_quality_level();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_set_render_scale();
         #[cfg(feature = "acacia-rendering")]
@@ -3156,6 +3160,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_physics_debug_set_enabled();
         #[cfg(feature = "acacia-physics3d")]
         fn acacia_physics_debug_set_flags();
+        #[cfg(feature = "acacia-rendering2d")]
+        fn acacia_pixels_per_unit_get();
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_point_light2d_get();
         #[cfg(feature = "acacia-lighting2d")]
@@ -3322,10 +3328,6 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_render_pipeline_frame_render_camera();
         #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
         fn acacia_render_pipeline_frame_render_cameras();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_get_quality_level();
-        #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-        fn acacia_render_pipeline_set_quality_level();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_render_texture_create();
         #[cfg(feature = "acacia-rendering")]
@@ -3490,6 +3492,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_screen_capture_request();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_screen_capture_size();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_screen_size_get();
         fn acacia_script_attach();
         fn acacia_script_collect_handles();
         fn acacia_script_detach();
@@ -7036,11 +7040,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_get_msaa_sample_count as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_quality_level as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_get_render_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_set_brightness as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_set_msaa_sample_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_set_quality_level as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_set_render_scale as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -7989,6 +7997,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_physics_debug_set_enabled as *const () as usize);
     #[cfg(feature = "acacia-physics3d")]
     black_box(acacia_physics_debug_set_flags as *const () as usize);
+    #[cfg(feature = "acacia-rendering2d")]
+    black_box(acacia_pixels_per_unit_get as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_point_light2d_get as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
@@ -8155,10 +8165,6 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_render_pipeline_frame_render_camera as *const () as usize);
     #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
     black_box(acacia_render_pipeline_frame_render_cameras as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_get_quality_level as *const () as usize);
-    #[cfg(any(feature = "acacia-rendering2d", feature = "acacia-rendering3d"))]
-    black_box(acacia_render_pipeline_set_quality_level as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_render_texture_create as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
@@ -8323,6 +8329,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_screen_capture_request as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_screen_capture_size as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_screen_size_get as *const () as usize);
     black_box(acacia_script_attach as *const () as usize);
     black_box(acacia_script_collect_handles as *const () as usize);
     black_box(acacia_script_detach as *const () as usize);

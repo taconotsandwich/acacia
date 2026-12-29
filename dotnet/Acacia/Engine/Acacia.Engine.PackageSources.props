@@ -1761,6 +1761,7 @@
     <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/ScreenCapture.cs" />
     <Compile Include="Rendering/ScreenCaptureRequest.cs" />
+    <Compile Include="Rendering/ScreenSize.cs" />
     <Compile Include="Rendering/SortLayerSettingsAsset.cs" />
     <Compile Include="Rendering/RuntimeTexture.cs" />
     <Compile Include="Rendering/TextureFilterMode.cs" />
@@ -1779,6 +1780,7 @@
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />
     <Compile Include="Rendering2D/PixelUpscaleFilter.cs" />
+    <Compile Include="Rendering2D/PixelsPerUnit.cs" />
     <Compile Include="Rendering2D/SortingGroup.cs" />
     <Compile Include="Enablement/SortingGroup.g.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />

@@ -27,14 +27,12 @@ Package: `acacia-rendering`. Zone: runtime.
   (`acacia_render_pipeline_events_set_callback`, `_event_get_camera`),
   scoped render graph and pass builders (`acacia_render_graph_*`,
   `acacia_render_graph_context_*`, `acacia_raster_pass_*`,
-  `acacia_compute_pass_*` over `enter_render_graph`), and the quality level
-  (`acacia_render_pipeline_get_quality_level`, `_set_quality_level`, with
-  -1 for automatic selection).
+  `acacia_compute_pass_*` over `enter_render_graph`).
 - Exports `acacia_render_zones_get` for the output being drawn,
-  `acacia_graphics_snapshot`, the active backend and adapter as JSON, and
-  the `acacia_graphics_get_*`/`_set_*` render scale, MSAA sample count and
-  brightness over `acacia-render`'s `Graphics` (deferred overlay writes; 0
-  is a scale or count the render pipeline settings choose). With `post`, which the
+  `acacia_screen_size_get` over `ScreenSize`, `acacia_graphics_snapshot`,
+  the active backend and adapter as JSON, and `acacia_graphics_get_*`/`_set_*`
+  for render scale, MSAA sample count, brightness and quality level (-1 for
+  automatic selection) over `acacia-render`'s `Graphics` and `CameraRenderers`. With `post`, which the
   post package turns on, `acacia_anti_aliasing_get_mode`/`_set_mode` over
   `acacia-post`'s `AntiAliasing` (-1 for each renderer's mode).
 - Exports `acacia_color_vision_{get,set}_{deficiency,mode,strength}` over
@@ -60,8 +58,8 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture` | RuntimeTexture lifecycle, pixels, properties, image upload; render textures; blit |
 | `camera_overrides` | `acacia_camera_render_overrides_*` component exports with deferred script overlay |
 | `text_renderer` | `FfiTextRenderer` and `acacia_text_renderer_*` component exports with deferred script overlay |
-| `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, the color vision filter |
-| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, quality level (`quality.rs`), active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
+| `screen_capture`, `render_zones`, `graphics`, `graphics_options`, `color_vision` | Captures, zone query handles, adapter snapshot, `Graphics` options, quality level and `ScreenSize`, the color vision filter |
+| `render_pipeline` | `acacia_renderer_*` feature and schema accessors, `acacia_render_pipeline_apply_config`, active-frame scope, culling and C ABI (`frame.rs`), lifecycle event callbacks (`events.rs`), scoped `RenderGraph` / `RasterPassBuilder` / `ComputePassBuilder` / feature registration (`render_graph.rs`) |
 | `gpu_resources` | `GpuResourcesMask` and `RemovedGpuResources` |
 | `particle_system`, `particle_system_testkit` | Shared particle exports; their shared test suite |
 | `registration`, `loaded_asset` | `register` and the `Texture` loaded-asset query |

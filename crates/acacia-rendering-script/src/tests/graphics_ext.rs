@@ -116,3 +116,31 @@ fn graphics_blit_refuses_nil_same_target_stale_handles_unloaded_assets_and_missi
         );
     });
 }
+
+#[test]
+fn graphics_quality_level_reports_unassembled_automatic_and_unknown_levels() {
+    let mut harness = ScriptHarness::new();
+    let entity = harness.spawn();
+    harness.ctx(entity, |ctx| {
+        assert_eq!(Graphics::quality_level(ctx), None);
+        assert_eq!(
+            Graphics::set_quality_level(ctx, Some(0)),
+            Err(GraphicsError::RenderersNotAssembled)
+        );
+        assert_eq!(
+            Graphics::set_quality_level(ctx, None),
+            Err(GraphicsError::RenderersNotAssembled)
+        );
+    });
+
+    harness.insert_resource(acacia_render::CameraRenderers::default());
+    harness.ctx(entity, |ctx| {
+        assert_eq!(Graphics::quality_level(ctx), None);
+        assert_eq!(Graphics::set_quality_level(ctx, None), Ok(()));
+        assert_eq!(
+            Graphics::set_quality_level(ctx, Some(0)),
+            Err(GraphicsError::UnknownQualityLevel { level: 0, count: 0 })
+        );
+        assert_eq!(Graphics::quality_level(ctx), None);
+    });
+}

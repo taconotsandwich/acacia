@@ -39,10 +39,14 @@ pub enum GraphicsError {
     BlitAssetNotLoaded,
     #[error("blit source or destination texture format or sample count is not supported")]
     UnsupportedBlitTexture,
-    #[error("graphics blit requires {0}")]
+    #[error("graphics operation requires {0}")]
     MissingResource(&'static str),
     #[error("graphics blit draw could not run on the GPU device")]
     GpuUnavailable,
+    #[error("the camera renderers are not assembled, so they have no quality levels")]
+    RenderersNotAssembled,
+    #[error("quality level {level} does not exist; the renderers have {count} quality levels")]
+    UnknownQualityLevel { level: usize, count: usize },
 }
 
 /// The graphics options the cameras of the frame draw with. A render

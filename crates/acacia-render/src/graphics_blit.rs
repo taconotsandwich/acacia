@@ -272,6 +272,8 @@ fn failure_tag(error: GraphicsError) -> u8 {
         GraphicsError::UnsupportedBlitTexture => 8,
         GraphicsError::MissingResource(_) => 9,
         GraphicsError::GpuUnavailable => 10,
+        GraphicsError::RenderersNotAssembled => 11,
+        GraphicsError::UnknownQualityLevel { .. } => 12,
     }
 }
 

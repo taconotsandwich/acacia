@@ -15,6 +15,7 @@ namespace Acacia.Engine.Rendering;
 /// sets replaces the asset's. Automatic selection takes the last level whose minimum features the device has.
 /// </summary>
 [Serializable]
+[NoRustTwin("Authoring quality-level asset entry; runtime quality selection uses Graphics.QualityLevel.")]
 public sealed class AcaciaRenderQualityLevel
 {
     [SerializeField]

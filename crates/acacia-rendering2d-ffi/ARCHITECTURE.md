@@ -10,7 +10,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Responsibilities
 
 - Exports `Camera2D` reads and writes through one `FfiCamera2D` record,
-  and screen-to-world, world-to-screen and fit-zoom conversions.
+  `acacia_pixels_per_unit_get` over `PixelsPerUnit`, and screen-to-world,
+  world-to-screen and fit-zoom conversions.
 - Exports `SpriteRenderer` getters and setters for its
   sprite, custom material, colour, fill, flips, visibility, sort layer,
   sort order, draw mode, target size, filter mode override, and mask

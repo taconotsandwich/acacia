@@ -15,8 +15,9 @@ Package: `acacia-rendering`. Zone: runtime.
 - `RenderTexture::new`, `create_hdr` and `create_ldr` run against
   `RenderTextureRegistry::create_checked` with `RenderTextureDescriptor`.
 - `GraphicsScriptExt` extends `acacia_render::Graphics` with
-  `Graphics::blit`, validating handles and asset readiness and enqueueing
-  into `GraphicsBlitQueue` for host execution before `ComputeDispatch`.
+  `Graphics::blit` (validating handles and asset readiness and enqueueing
+  into `GraphicsBlitQueue` for host execution before `ComputeDispatch`) and
+  `Graphics::quality_level` / `set_quality_level` over `CameraRenderers`.
 - `RenderGraphScriptExt` extends `acacia_render::render_graph::RenderGraph`
   with `import_texture(name, &RenderTexture)` over
   `acacia_render::engine::render_graph_import_texture`.
@@ -38,7 +39,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `runtime_texture` | `RuntimeTexture`, `From<&RuntimeTexture> for TextureRef`, `Drop` |
 | `render_texture` | `RenderTextureDescriptor`, `RenderTexture`, `From<&RenderTexture> for TextureRef`, `Drop` |
 | `screen_capture` | `ScreenCapture`, `ScreenCaptureRequest`, `Drop` |
-| `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue` |
+| `graphics_ext` | Sealed `GraphicsScriptExt` adding `Graphics::blit` over `GraphicsBlitQueue` and `quality_level` / `set_quality_level` over `CameraRenderers` |
 | `render_graph_ext` | Sealed `RenderGraphScriptExt` adding `RenderGraph::import_texture(name, &RenderTexture)` |
 | `error` | `RuntimeTextureError`, `RenderTextureError` and `ScreenCaptureError` |
 | `src/engine.rs` | Seal trait plus engine-only handle, format and sample count accessors |
@@ -106,5 +107,5 @@ Package: `acacia-rendering`. Zone: runtime.
   `ScreenCaptureRequest`, `RuntimeTextureError`, `RenderTextureError` and
   `ScreenCaptureError`, re-exported by the `rendering` module of `acacia`.
 - The host exposes `RuntimeTextureRegistry`, `RenderTextureRegistry`,
-  `ReadbackRegistry`, `ScreenCaptureRequests` and `GraphicsBlitQueue` in
-  `acacia-runtime`'s `build_resource_access_registry`.
+  `ReadbackRegistry`, `ScreenCaptureRequests`, `GraphicsBlitQueue` and
+  `CameraRenderers` in `acacia-runtime`'s `build_resource_access_registry`.

@@ -3,14 +3,15 @@ use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_render::engine::{GraphicsBlitQueue, ImageTexture};
 use acacia_render::render_texture_asset::RenderTextureAsset;
-use acacia_render::{Graphics, GraphicsError};
+use acacia_render::{CameraRenderers, Graphics, GraphicsError, RenderConfigError};
 use acacia_rhi::Handle;
 use acacia_script_host::ctx::ScriptCtx;
 
 use crate::RenderTexture;
 use crate::engine::render_texture_handle;
 
-/// Script-facing GPU blit method for [`Graphics`], matching C# `Graphics.Blit`.
+/// Script-facing GPU blit and quality-level methods for [`Graphics`], matching
+/// C# `Graphics.Blit` and `Graphics.QualityLevel`.
 pub trait GraphicsScriptExt: crate::engine::Sealed {
     /// Queue a GPU blit of `source` into `dest`, run in call order by the host
     /// in `Phase::PreRender` before the frame's compute dispatches.
@@ -24,6 +25,16 @@ pub trait GraphicsScriptExt: crate::engine::Sealed {
     /// Refuses a nil source, a source equal to `dest`, a dead runtime or
     /// render texture handle, or an asset that is not loaded.
     fn blit(ctx: &mut ScriptCtx<'_>, source: TextureRef, dest: &RenderTexture) -> Result<(), GraphicsError>;
+
+    /// The index of the render pipeline quality level set for the cameras, or
+    /// `None` while automatic selection picks the highest level the device's
+    /// capabilities meet (or when the renderers are not assembled).
+    fn quality_level(ctx: &ScriptCtx<'_>) -> Option<usize>;
+
+    /// Draw at quality `level`, an index into the project's quality levels, or
+    /// at the one automatic selection picks for `None`, from the start of the
+    /// next frame. Refuses an unknown level or unassembled camera renderers.
+    fn set_quality_level(ctx: &mut ScriptCtx<'_>, level: Option<usize>) -> Result<(), GraphicsError>;
 }
 
 impl GraphicsScriptExt for Graphics {
@@ -87,6 +98,23 @@ impl GraphicsScriptExt for Graphics {
             .ok_or(GraphicsError::MissingResource("GraphicsBlitQueue"))?;
         queue.enqueue(source, dest_handle);
         Ok(())
+    }
+
+    fn quality_level(ctx: &ScriptCtx<'_>) -> Option<usize> {
+        ctx.resource::<CameraRenderers>()
+            .and_then(|renderers| renderers.quality_level())
+    }
+
+    fn set_quality_level(ctx: &mut ScriptCtx<'_>, level: Option<usize>) -> Result<(), GraphicsError> {
+        let mut renderers = ctx
+            .resource_mut::<CameraRenderers>()
+            .ok_or(GraphicsError::RenderersNotAssembled)?;
+        renderers.set_quality_level(level).map_err(|error| match error {
+            RenderConfigError::UnknownQualityLevel { level, count } => {
+                GraphicsError::UnknownQualityLevel { level, count }
+            }
+            _ => GraphicsError::RenderersNotAssembled,
+        })
     }
 }
 

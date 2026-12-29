@@ -1,5 +1,6 @@
 namespace Acacia.Engine.Rendering;
 
+[NoRustTwin("Abstract C# base class forwarding Node.RenderLayers; Rust ECS components have no inheritance.")]
 public abstract partial class Renderer : Component
 {
     internal Renderer(Entity entity)

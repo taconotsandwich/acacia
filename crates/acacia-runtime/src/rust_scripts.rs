@@ -498,9 +498,13 @@ mod wiring {
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::Graphics>();
         #[cfg(feature = "acacia-rendering")]
+        resources.register::<acacia_render::CameraRenderers>();
+        #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::engine::GraphicsBlitQueue>();
         #[cfg(feature = "acacia-rendering")]
         resources.register::<acacia_render::ColorVision>();
+        #[cfg(feature = "acacia-rendering2d")]
+        resources.register::<acacia_render2d::PixelsPerUnit>();
         #[cfg(feature = "acacia-post")]
         resources.register::<acacia_post::AntiAliasing>();
         #[cfg(feature = "acacia-rendering3d")]

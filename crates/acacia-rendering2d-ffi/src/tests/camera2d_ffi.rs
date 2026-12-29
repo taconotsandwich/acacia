@@ -543,3 +543,24 @@ fn deferred_camera_writes_share_fifo_with_other_domain_commands() {
     assert_eq!(live_camera(&world, entity).priority(), 5);
     assert!(take_domain_commands().is_empty());
 }
+
+#[test]
+fn pixels_per_unit_get_reads_resource_defaults_when_absent_and_rejects_null() {
+    let mut ppu = -1.0_f32;
+    assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::InternalError);
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_pixels_per_unit_get(Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::Ok);
+        assert_eq!(ppu, acacia_render2d::DEFAULT_PIXELS_PER_UNIT);
+    })
+    .expect("no world is bound");
+
+    world.insert_resource(PixelsPerUnit::new(32.0));
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::Ok);
+        assert_eq!(ppu, 32.0);
+    })
+    .expect("no world is bound");
+}

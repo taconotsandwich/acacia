@@ -49,8 +49,9 @@ fn map_blit_error(error: GraphicsError) -> StatusCode {
         | GraphicsError::StaleBlitDestination
         | GraphicsError::UnsupportedBlitTexture
         | GraphicsError::InvalidRenderScale { .. }
-        | GraphicsError::InvalidBrightness { .. } => StatusCode::InvalidArgument,
-        GraphicsError::BlitAssetNotLoaded => StatusCode::NotReady,
+        | GraphicsError::InvalidBrightness { .. }
+        | GraphicsError::UnknownQualityLevel { .. } => StatusCode::InvalidArgument,
+        GraphicsError::BlitAssetNotLoaded | GraphicsError::RenderersNotAssembled => StatusCode::NotReady,
         GraphicsError::MissingResource(_) | GraphicsError::GpuUnavailable => StatusCode::InternalError,
         _ => StatusCode::InternalError,
     }

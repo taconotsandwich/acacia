@@ -137,3 +137,77 @@ fn the_options_need_the_graphics_resource_and_an_output() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn quality_level_reads_sets_rejects_unknown_and_handles_missing_world() {
+    use acacia_loader::{BakedQualityLevel, RendererManifest};
+    use acacia_render::config::assemble_renderers;
+
+    assert_eq!(acacia_graphics_get_quality_level(), -1);
+    assert_eq!(acacia_graphics_set_quality_level(0), StatusCode::InternalError);
+
+    let mut bare = World::new();
+    enter_world(&mut bare, |_| {
+        assert_eq!(acacia_graphics_get_quality_level(), -1);
+        assert_eq!(acacia_graphics_set_quality_level(0), StatusCode::NotReady);
+    })
+    .expect("no world is bound");
+
+    let manifest = RendererManifest {
+        quality_levels: vec![BakedQualityLevel::default(), BakedQualityLevel::default()],
+        ..RendererManifest::default()
+    };
+    let mut world = World::new();
+    assemble_renderers(&mut world, &manifest).unwrap();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_graphics_get_quality_level(), -1);
+        assert_eq!(acacia_graphics_set_quality_level(1), StatusCode::Ok);
+        assert_eq!(acacia_graphics_get_quality_level(), 1);
+        assert_eq!(acacia_graphics_set_quality_level(-1), StatusCode::Ok);
+        assert_eq!(acacia_graphics_get_quality_level(), -1);
+        for level in [2, -2, i32::MIN] {
+            assert_eq!(acacia_graphics_set_quality_level(level), StatusCode::InvalidArgument);
+            assert!(!peek_last_error().is_empty());
+        }
+        assert_eq!(acacia_graphics_get_quality_level(), -1);
+    })
+    .expect("no world is bound");
+}
+
+#[test]
+fn screen_size_reads_resource_defaults_when_absent_and_rejects_null() {
+    let mut width = 99;
+    let mut height = 88;
+    assert_eq!(
+        acacia_screen_size_get((&mut width).into(), (&mut height).into()),
+        StatusCode::InternalError
+    );
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_screen_size_get(Out::null(), (&mut height).into()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_screen_size_get((&mut width).into(), Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_screen_size_get((&mut width).into(), (&mut height).into()),
+            StatusCode::Ok
+        );
+        assert_eq!((width, height), (0, 0));
+    })
+    .expect("no world is bound");
+
+    world.insert_resource(ScreenSize::new(1920, 1080));
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_screen_size_get((&mut width).into(), (&mut height).into()),
+            StatusCode::Ok
+        );
+        assert_eq!((width, height), (1920, 1080));
+    })
+    .expect("no world is bound");
+}

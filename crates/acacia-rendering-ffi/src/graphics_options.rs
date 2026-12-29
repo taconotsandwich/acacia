@@ -4,9 +4,10 @@
 //! of the output each option reaches.
 
 use acacia_ffi_abi::{ArgError, Out};
-use acacia_render::{Graphics, MsaaSampleCount, engine};
+use acacia_render::{CameraRenderers, Graphics, MsaaSampleCount, ScreenSize, engine};
 use acacia_scripting_core::checked_write::{read_resource, write_resource};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::ffi::access::{read_world, write_world_status};
 use acacia_scripting_core::{StatusCode, report};
 
 const GRAPHICS_OVERLAY: &str = "graphics";
@@ -105,6 +106,83 @@ pub extern "C" fn acacia_graphics_set_brightness(brightness: f32) -> StatusCode 
             |graphics| engine::check_set_brightness(graphics, brightness),
             engine::apply_set_brightness,
         )
+    })
+}
+
+/// Draw at the quality level at index `level`, or at the one automatic
+/// selection picks for -1, from the start of the next frame.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_graphics_set_quality_level(level: i32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let level = match level {
+            -1 => None,
+            level => match usize::try_from(level) {
+                Ok(level) => Some(level),
+                Err(_) => {
+                    set_last_error("level must be a quality level index, or -1 to select it automatically");
+                    return StatusCode::InvalidArgument;
+                }
+            },
+        };
+        let set = write_world_status(|world| {
+            let Some(mut renderers) = world.get_resource_mut::<CameraRenderers>() else {
+                set_last_error("the camera renderers are not assembled, so they have no quality levels");
+                return Err(StatusCode::NotReady);
+            };
+            renderers.set_quality_level(level).map_err(|error| {
+                set_last_error(&error.to_string());
+                StatusCode::InvalidArgument
+            })
+        });
+        set.map_or_else(|status| status, |()| StatusCode::Ok)
+    })
+}
+
+/// The index of the quality level set for the cameras, or -1 while automatic
+/// selection picks it or the cameras are not assembled.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_graphics_get_quality_level() -> i32 {
+    acacia_ffi_abi::guard(|| {
+        read_world(|world| {
+            world
+                .get_resource::<CameraRenderers>()
+                .and_then(|renderers| renderers.quality_level())
+                .and_then(|level| i32::try_from(level).ok())
+                .unwrap_or(-1)
+        })
+        .unwrap_or(-1)
+    })
+}
+
+/// Read the active [`ScreenSize`] resource into `out_width` and `out_height`
+/// (writes 0x0 when no [`ScreenSize`] resource is inserted).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_screen_size_get(out_width: Out<'_, u32>, out_height: Out<'_, u32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_width.is_null() {
+            return report("out_width", ArgError::Null { len: None });
+        }
+        if out_height.is_null() {
+            return report("out_height", ArgError::Null { len: None });
+        }
+        match read_world(|world| {
+            world
+                .get_resource::<ScreenSize>()
+                .map_or(ScreenSize::default(), |size| *size)
+        }) {
+            Some(size) => {
+                out_width.write(size.width());
+                out_height.write(size.height());
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
     })
 }
 

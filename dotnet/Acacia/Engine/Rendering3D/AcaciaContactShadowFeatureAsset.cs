@@ -3,6 +3,7 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Rendering3D;
 
+[NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
 public sealed class AcaciaContactShadowFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField, Group("Contact Shadows"), InspectorName("Length"), InspectorOrder(10)]
