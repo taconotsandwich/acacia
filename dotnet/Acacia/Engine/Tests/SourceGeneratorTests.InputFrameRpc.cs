@@ -161,6 +161,7 @@ namespace Game
     private const string ServerFrameRpcScript = """
 using System;
 using Acacia.Engine;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Demo;
 
