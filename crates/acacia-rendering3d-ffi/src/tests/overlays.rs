@@ -58,15 +58,13 @@ fn mesh_component_and_color_writes_merge_in_both_orders() {
     let entity = Entity::new(43, 1);
     begin_script_overlay();
     overlay_record_mesh_renderer_color(entity, [0.5; 4]);
-    overlay_record_mesh_renderer(entity, [1; 16], 2, 3, 1, 0, 4.0);
+    overlay_record_mesh_renderer(entity, [1; 16], 2, 3, 1);
     let pending = overlay_get_mesh_renderer(entity).unwrap();
     assert_eq!(pending.color, Some([0.5; 4]));
     assert_eq!(pending.material, Some([1; 16]));
     assert_eq!(pending.sort_order, Some(2));
     assert_eq!(pending.sort_layer, Some(3));
     assert_eq!(pending.casts_shadows, Some(1));
-    assert_eq!(pending.global_illumination, Some(0));
-    assert_eq!(pending.lightmap_scale, Some(4.0));
     overlay_record_mesh_renderer_color(entity, [0.25; 4]);
     let pending = overlay_get_mesh_renderer(entity).unwrap();
     assert_eq!(pending.color, Some([0.25; 4]));

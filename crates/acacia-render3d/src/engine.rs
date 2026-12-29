@@ -9,9 +9,10 @@ use acacia_render::camera::AcaciaRenderer3DId;
 
 use crate::camera_lens::CameraLens;
 use crate::camera3d::Camera3D;
-use crate::components::MeshFilter;
+use crate::components::{MeshFilter, MeshRenderer};
 use crate::environment_passes::CloudQuality;
 use crate::exposure::ExposureMetering;
+use crate::global_illumination::GlobalIllumination;
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::skinned_mesh::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
@@ -127,6 +128,18 @@ pub fn mesh_filter_with_lod_meshes(mut filter: MeshFilter, lod_meshes: Vec<Handl
 /// Resolve `filter`'s asset mesh handle for LOD `level`.
 pub fn mesh_filter_lod_mesh(filter: &MeshFilter, level: u8) -> &Handle<Mesh> {
     filter.lod_mesh_handle(level)
+}
+
+/// Set `renderer`'s baked global illumination mode. Scripts cannot change bake
+/// layout at runtime.
+pub fn set_mesh_renderer_global_illumination(renderer: &mut MeshRenderer, global_illumination: GlobalIllumination) {
+    renderer.global_illumination = global_illumination;
+}
+
+/// Set `renderer`'s lightmap texel-density scale. Scripts cannot change bake
+/// layout at runtime.
+pub fn set_mesh_renderer_lightmap_scale(renderer: &mut MeshRenderer, lightmap_scale: f32) {
+    renderer.lightmap_scale = lightmap_scale;
 }
 
 /// Active morph target set bound to `renderer`, if any.

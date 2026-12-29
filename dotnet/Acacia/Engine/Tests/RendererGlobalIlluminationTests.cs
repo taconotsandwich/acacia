@@ -6,17 +6,16 @@ namespace Acacia.Engine.Tests;
 public class RendererGlobalIlluminationTests
 {
     [Fact]
-    public void InvalidGiValuesFailBeforeNativeCalls()
+    public void BakeLayoutPropertiesAreReadOnly()
     {
-        var entity = new Entity(1);
-        var mesh = new MeshRenderer(entity);
-        var skinned = new SkinnedMeshRenderer(entity);
-        Assert.Throws<ArgumentOutOfRangeException>(() => mesh.GlobalIllumination = (GlobalIllumination)255);
-        Assert.Throws<ArgumentOutOfRangeException>(() => skinned.GlobalIllumination = (GlobalIllumination)255);
-        foreach (float value in new[] { 0f, -1f, float.NaN, float.PositiveInfinity })
+        foreach (Type rendererType in new[] { typeof(MeshRenderer), typeof(SkinnedMeshRenderer) })
         {
-            Assert.Throws<ArgumentOutOfRangeException>(() => mesh.LightmapScale = value);
-            Assert.Throws<ArgumentOutOfRangeException>(() => skinned.LightmapScale = value);
+            var gi = rendererType.GetProperty(nameof(MeshRenderer.GlobalIllumination))!;
+            var scale = rendererType.GetProperty(nameof(MeshRenderer.LightmapScale))!;
+            Assert.True(gi.CanRead, $"{rendererType.Name}.GlobalIllumination must be readable");
+            Assert.Null(gi.SetMethod);
+            Assert.True(scale.CanRead, $"{rendererType.Name}.LightmapScale must be readable");
+            Assert.Null(scale.SetMethod);
         }
     }
 }

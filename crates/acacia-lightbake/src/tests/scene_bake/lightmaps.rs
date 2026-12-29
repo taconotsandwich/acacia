@@ -26,12 +26,10 @@ fn target(world: &mut World, mesh: Mesh, scale: f32) -> Entity {
     acacia_loader::engine::handle_set_loading(&handle);
     assert!(acacia_loader::engine::handle_set_loaded(&handle, mesh));
     world.add_component(entity, acacia_render3d::engine::mesh_filter_from_handle(handle));
-    world.add_component(
-        entity,
-        MeshRenderer::default()
-            .with_global_illumination(GlobalIllumination::Lightmap)
-            .with_lightmap_scale(scale),
-    );
+    let mut renderer = MeshRenderer::default();
+    acacia_render3d::engine::set_mesh_renderer_global_illumination(&mut renderer, GlobalIllumination::Lightmap);
+    acacia_render3d::engine::set_mesh_renderer_lightmap_scale(&mut renderer, scale);
+    world.add_component(entity, renderer);
     entity
 }
 

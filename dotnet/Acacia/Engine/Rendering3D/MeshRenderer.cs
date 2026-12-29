@@ -34,31 +34,9 @@ public sealed partial class MeshRenderer : Renderer3D
         }
     }
 
-    public GlobalIllumination GlobalIllumination
-    {
-        get => ReadData().GlobalIllumination;
-        set
-        {
-            if (value != GlobalIllumination.ProbeVolumes && value != GlobalIllumination.Lightmap)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            FfiMeshRenderer data = ReadData();
-            data.GlobalIllumination = value;
-            WriteData(data);
-        }
-    }
+    public GlobalIllumination GlobalIllumination => ReadData().GlobalIllumination;
 
-    public float LightmapScale
-    {
-        get => ReadData().LightmapScale;
-        set
-        {
-            if (!float.IsFinite(value) || value <= 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            FfiMeshRenderer data = ReadData();
-            data.LightmapScale = value;
-            WriteData(data);
-        }
-    }
+    public float LightmapScale => ReadData().LightmapScale;
 
     /// <summary>The sort layer the renderer draws in: a lower layer draws first.</summary>
     public SortLayer SortLayer

@@ -264,28 +264,8 @@ impl MeshRenderer {
         self.global_illumination
     }
 
-    pub fn set_global_illumination(&mut self, global_illumination: GlobalIllumination) {
-        self.global_illumination = global_illumination;
-    }
-
-    #[must_use]
-    pub const fn with_global_illumination(mut self, global_illumination: GlobalIllumination) -> Self {
-        self.global_illumination = global_illumination;
-        self
-    }
-
     pub const fn lightmap_scale(&self) -> f32 {
         self.lightmap_scale
-    }
-
-    pub fn set_lightmap_scale(&mut self, lightmap_scale: f32) {
-        self.lightmap_scale = lightmap_scale;
-    }
-
-    #[must_use]
-    pub const fn with_lightmap_scale(mut self, lightmap_scale: f32) -> Self {
-        self.lightmap_scale = lightmap_scale;
-        self
     }
 }
 

@@ -7517,16 +7517,12 @@ acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	scrip
 acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	material	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_casts_shadows	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	set_global_illumination	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	set_lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_material	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_order	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_order	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_casts_shadows	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	with_global_illumination	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	with_lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_material	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_order	self	script

@@ -36,31 +36,9 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    public GlobalIllumination GlobalIllumination
-    {
-        get => ReadRendererData().GlobalIllumination;
-        set
-        {
-            if (value != GlobalIllumination.ProbeVolumes && value != GlobalIllumination.Lightmap)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            FfiMeshRenderer data = ReadRendererData();
-            data.GlobalIllumination = value;
-            WriteRendererData(data);
-        }
-    }
+    public GlobalIllumination GlobalIllumination => ReadRendererData().GlobalIllumination;
 
-    public float LightmapScale
-    {
-        get => ReadRendererData().LightmapScale;
-        set
-        {
-            if (!float.IsFinite(value) || value <= 0)
-                throw new ArgumentOutOfRangeException(nameof(value));
-            FfiMeshRenderer data = ReadRendererData();
-            data.LightmapScale = value;
-            WriteRendererData(data);
-        }
-    }
+    public float LightmapScale => ReadRendererData().LightmapScale;
 
     /// <summary>The sort layer the renderer draws in: a lower layer draws first.</summary>
     public SortLayer SortLayer

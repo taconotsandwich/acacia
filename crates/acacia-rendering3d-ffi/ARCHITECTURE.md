@@ -47,9 +47,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    each optional channel (normals, UVs, colors, tangents) one value per
    position or none. `acacia_mesh_filter_set` decodes and validates `FfiMeshRef`
    through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
-   overlay or command queue. Skin influences arrive as two arrays, a count per
-   vertex and the influences, and go through `SkinInfluences::new` before any
-   write.
+   overlay or command queue. `acacia_mesh_renderer_set` preserves an existing
+   `MeshRenderer`'s `global_illumination` and `lightmap_scale` bake layout on
+   both immediate and deferred paths. Skin influences arrive as two arrays, a
+   count per vertex and the influences, and go through `SkinInfluences::new`
+   before any write.
 4. Each light kind and the reflection probe has its own get and set pair
    and record, with no kind tag; `ProbeVolume` has a read-only get record
    (including `count_x/y/z`) plus `acacia_probe_volume_set_blend_distance`

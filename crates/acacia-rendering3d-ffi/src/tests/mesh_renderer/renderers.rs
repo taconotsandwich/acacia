@@ -45,8 +45,8 @@
             assert_eq!(out.sort_layer, 3);
             assert_eq!(out.sort_order, 42);
             assert_eq!(out.casts_shadows, 1);
-            assert_eq!(out.global_illumination, 1);
-            assert_eq!(out.lightmap_scale, 2.5);
+            assert_eq!(out.global_illumination, 0);
+            assert_eq!(out.lightmap_scale, 1.0);
         })
         .expect("no world is bound");
     }
@@ -68,8 +68,8 @@
                 sort_order: 9,
                 sort_layer: 2,
                 casts_shadows: 0,
-                global_illumination: 1,
-                lightmap_scale: 2.5,
+                global_illumination: 0,
+                lightmap_scale: 1.0,
             };
 
             enter_deferred();
@@ -94,9 +94,9 @@
                 assert_eq!(live.sort_order(), acacia_app::SortOrder::new(9));
                 assert_eq!(
                     live.global_illumination(),
-                    acacia_render3d::GlobalIllumination::Lightmap
+                    acacia_render3d::GlobalIllumination::ProbeVolumes
                 );
-                assert_eq!(live.lightmap_scale(), 2.5);
+                assert_eq!(live.lightmap_scale(), 1.0);
             });
         })
         .expect("no world is bound");
@@ -353,37 +353,81 @@
     }
 
     #[test]
-    fn mesh_renderer_rejects_invalid_gi_before_mutation() {
-    crate::register();
+    fn mesh_renderer_set_preserves_authored_bake_layout_immediate_and_deferred() {
+        crate::register();
+        use acacia_scripting_core::script_commands::{
+            begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred,
+        };
+
         let mut world = setup_world();
+        let entity = world.spawn();
+        let initial_material = uuid::Uuid::new_v4();
+        let mut authored = MeshRenderer::default().with_material(acacia_render3d::MaterialId(
+            acacia_core::AssetId::from_uuid(initial_material),
+        ));
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut authored,
+            acacia_render3d::GlobalIllumination::Lightmap,
+        );
+        acacia_render3d::engine::set_mesh_renderer_lightmap_scale(&mut authored, 2.5);
+        world.add_component(entity, authored);
+
         enter_world(&mut world, |scope| {
-            let entity = acacia_entity_create();
-            for (global_illumination, lightmap_scale) in [
-                (2, 1.0),
-                (0, 0.0),
-                (1, -1.0),
-                (1, f32::NAN),
-                (1, f32::INFINITY),
-            ] {
-                let value = FfiMeshRenderer {
-                    material: [0; 16],
-                    sort_order: 0,
-                    sort_layer: 0,
-                    casts_shadows: 1,
-                    global_illumination,
-                    lightmap_scale,
-                };
-                assert_eq!(
-                    acacia_mesh_renderer_set(entity, Some(&value)),
-                    StatusCode::InvalidArgument
-                );
-            }
+            let next_material = uuid::Uuid::new_v4();
+            let attempt = FfiMeshRenderer {
+                material: *next_material.as_bytes(),
+                sort_order: 7,
+                sort_layer: 2,
+                casts_shadows: 0,
+                global_illumination: 0,
+                lightmap_scale: 4.0,
+            };
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&attempt)), StatusCode::Ok);
+
+            let mut out = blank_mesh_renderer();
+            assert_eq!(
+                acacia_mesh_renderer_get(entity.into(), Out::from(&mut out)),
+                StatusCode::Ok
+            );
+            assert_eq!(out.material, *next_material.as_bytes());
+            assert_eq!(out.sort_order, 7);
+            assert_eq!(out.sort_layer, 2);
+            assert_eq!(out.casts_shadows, 0);
+            assert_eq!(out.global_illumination, 1);
+            assert_eq!(out.lightmap_scale, 2.5);
+
+            enter_deferred();
+            begin_script_overlay();
+            let deferred_attempt = FfiMeshRenderer {
+                sort_order: 11,
+                global_illumination: 0,
+                lightmap_scale: 8.0,
+                ..attempt
+            };
+            assert_eq!(
+                acacia_mesh_renderer_set(entity.into(), Some(&deferred_attempt)),
+                StatusCode::Ok
+            );
+            let mut overlaid = blank_mesh_renderer();
+            assert_eq!(
+                acacia_mesh_renderer_get(entity.into(), Out::from(&mut overlaid)),
+                StatusCode::Ok
+            );
+            assert_eq!(overlaid.sort_order, 11);
+            assert_eq!(overlaid.global_illumination, 1);
+            assert_eq!(overlaid.lightmap_scale, 2.5);
+            end_script_overlay();
+            exit_deferred();
+            scope.with_mut(acacia_scripting_ffi::domain_commands::flush_domain_commands);
+
             scope.with_mut(|world| {
-                assert!(
-                    world
-                        .get_component::<MeshRenderer>(entity.into())
-                        .is_none()
-                )
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert_eq!(live.sort_order(), acacia_app::SortOrder::new(11));
+                assert_eq!(
+                    live.global_illumination(),
+                    acacia_render3d::GlobalIllumination::Lightmap
+                );
+                assert_eq!(live.lightmap_scale(), 2.5);
             });
         })
         .expect("no world is bound");
