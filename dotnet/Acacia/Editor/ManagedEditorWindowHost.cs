@@ -101,7 +101,7 @@ internal sealed partial class ManagedEditorWindowHost
                 StringComparer.Ordinal
             );
 
-    internal EditorWindowSnapshot Snapshot() =>
+    internal EditorWindowSnapshot Snapshot(ulong declarationRevision = 0) =>
         new(
             GetRegisteredWindows()
                 .Select(descriptor => new EditorWindowDeclaration(
@@ -118,7 +118,8 @@ internal sealed partial class ManagedEditorWindowHost
                 .Values.Select(open => open.PendingClose)
                 .OfType<EditorWindowClosePrompt>()
                 .OrderBy(prompt => prompt.Request)
-                .ToArray()
+                .ToArray(),
+            declarationRevision
         );
 
     /// <summary>

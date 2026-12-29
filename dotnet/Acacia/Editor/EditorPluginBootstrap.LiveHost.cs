@@ -226,6 +226,9 @@ internal static partial class EditorPluginBootstrap
     private static byte[]? _windowSnapshot;
 
     [ThreadStatic]
+    private static byte[]? _declarationsSnapshot;
+
+    [ThreadStatic]
     private static byte[]? _overlaySnapshot;
 
     [ThreadStatic]
@@ -286,8 +289,23 @@ internal static partial class EditorPluginBootstrap
             output,
             capacity,
             ref _windowSnapshot,
-            session => JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(), JsonOptions),
+            session =>
+                JsonSerializer.SerializeToUtf8Bytes(session.Windows.Snapshot(session.DeclarationRevision), JsonOptions),
             "window"
+        );
+
+    /// <summary>
+    /// Read the active session's current declaration document as camelCase JSON,
+    /// in the same two calls as <see cref="ReadStartupWindows"/>.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupDeclarations))]
+    public static unsafe int ReadStartupDeclarations(byte* output, int capacity) =>
+        ReadStartupSnapshot(
+            output,
+            capacity,
+            ref _declarationsSnapshot,
+            session => JsonSerializer.SerializeToUtf8Bytes(session.CurrentDeclarations(), JsonOptions),
+            "declarations"
         );
 
     /// <summary>

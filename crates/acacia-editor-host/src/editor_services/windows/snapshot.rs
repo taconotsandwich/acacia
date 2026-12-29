@@ -3,7 +3,65 @@ use super::*;
 impl EditorServices {
     pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), super::super::ExtensionServiceError> {
         let _scope = self.extension_scope();
-        let (snapshot, invocations) = self.provider_window_snapshot()?;
+        let snapshots = self.fetch_provider_window_snapshots()?;
+        let coreclr_revision = snapshots
+            .iter()
+            .find(|(provider, _)| *provider == ExtensionProvider::CoreClr)
+            .map(|(_, snapshot)| snapshot.declaration_revision);
+        let revision_changed =
+            coreclr_revision.is_some_and(|revision| revision != self.managed_declaration_revision.get());
+        let mut declarations_refreshed = false;
+        let (mut declarations, mut invocations) = if revision_changed {
+            match self.compose_managed_declarations() {
+                Ok((declarations, invocations)) => {
+                    self.managed_declarations_rejected.set(false);
+                    declarations_refreshed = true;
+                    (declarations, invocations)
+                }
+                Err(error) => {
+                    self.managed_declarations_rejected.set(true);
+                    self.session
+                        .borrow_mut()
+                        .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                            format!("Runtime editor declarations were ignored: {error}"),
+                            "editor extensions",
+                        ));
+                    self.session.borrow_mut().publish_snapshot();
+                    (
+                        self.managed_editor.borrow().clone(),
+                        self.extension_invocations.borrow().clone(),
+                    )
+                }
+            }
+        } else {
+            (
+                self.managed_editor.borrow().clone(),
+                self.extension_invocations.borrow().clone(),
+            )
+        };
+        let snapshots = if self.managed_declarations_rejected.get() {
+            snapshots
+                .into_iter()
+                .map(|(provider, mut snapshot)| {
+                    if provider == ExtensionProvider::CoreClr {
+                        snapshot.registered.clear();
+                        snapshot.open.retain(|id, content| {
+                            invocations.window(&content.declaration_id).ok() == Some(ExtensionProvider::CoreClr)
+                                && !invocations
+                                    .window(id)
+                                    .is_ok_and(|owner| owner != ExtensionProvider::CoreClr)
+                        });
+                        snapshot
+                            .close_prompts
+                            .retain(|prompt| snapshot.open.contains_key(&prompt.id));
+                    }
+                    (provider, snapshot)
+                })
+                .collect()
+        } else {
+            snapshots
+        };
+        let snapshot = self.merge_provider_window_snapshots(snapshots, &mut invocations)?;
         for prompt in &snapshot.close_prompts {
             if !snapshot
                 .open
@@ -13,7 +71,6 @@ impl EditorServices {
                 return Err(super::super::ExtensionServiceError::InvalidClosePromptInstance { id: prompt.id.clone() });
             }
         }
-        let mut declarations = self.managed_editor.borrow().clone();
         for registered in snapshot.registered {
             if let Some(existing) = declarations
                 .windows
@@ -28,6 +85,9 @@ impl EditorServices {
         acacia_script_manifest::editor::validate_declarations(&declarations)?;
         *self.managed_editor.borrow_mut() = declarations;
         *self.extension_invocations.borrow_mut() = invocations;
+        if let Some(revision) = coreclr_revision.filter(|_| revision_changed) {
+            self.managed_declaration_revision.set(revision);
+        }
         {
             let mut windows = self.extension_windows.borrow_mut();
             let key = |prompt: &WindowClosePrompt| (prompt.id.clone(), prompt.instance, prompt.request);
@@ -47,32 +107,74 @@ impl EditorServices {
             .managed_open
             .replace(open.clone())
             .unwrap_or_default();
-        let mut dock = self.dock.borrow_mut();
-        let mut panels = crate::managed_editor::presentation::managed_window_panels(&self.managed_editor.borrow());
-        for (id, content) in &open {
-            if id != &content.declaration_id
-                && let Some(template) = panels.iter().find(|panel| panel.id == content.declaration_id).cloned()
-            {
-                panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
-                    id: id.clone(),
-                    ..template
-                });
+        {
+            let mut dock = self.dock.borrow_mut();
+            let mut panels = crate::managed_editor::presentation::managed_window_panels(&self.managed_editor.borrow());
+            for (id, content) in &open {
+                if id != &content.declaration_id
+                    && let Some(template) = panels.iter().find(|panel| panel.id == content.declaration_id).cloned()
+                {
+                    panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor {
+                        id: id.clone(),
+                        ..template
+                    });
+                }
             }
-        }
-        dock.set_managed_panels(panels);
-        for id in open.keys() {
-            if !dock.is_panel_mounted(id) && self.extension_window_provider(id).is_ok() {
-                dock.open_or_select_panel(id);
-                self.extension_windows.borrow_mut().attempted.insert(id.clone(), Ok(()));
+            if declarations_refreshed {
+                let live_ids: BTreeSet<_> = panels.iter().map(|panel| panel.id.clone()).collect();
+                for id in dock.mounted_extension_panels() {
+                    if !live_ids.contains(&id) {
+                        dock.toggle_panel(&id);
+                        self.extension_windows.borrow_mut().attempted.remove(&id);
+                    }
+                }
             }
-        }
-        for id in previous.keys().filter(|id| !open.contains_key(*id)) {
-            if dock.is_panel_mounted(id) {
-                dock.toggle_panel(id);
+            dock.set_managed_panels(panels);
+            for id in open.keys() {
+                if !dock.is_panel_mounted(id) && self.extension_window_provider(id).is_ok() {
+                    dock.open_or_select_panel(id);
+                    self.extension_windows.borrow_mut().attempted.insert(id.clone(), Ok(()));
+                }
             }
-            self.extension_windows.borrow_mut().attempted.remove(id);
+            for id in previous.keys().filter(|id| !open.contains_key(*id)) {
+                if dock.is_panel_mounted(id) {
+                    dock.toggle_panel(id);
+                }
+                self.extension_windows.borrow_mut().attempted.remove(id);
+            }
+            dock.resolve();
         }
-        dock.resolve();
+        if declarations_refreshed {
+            let declarations = self.managed_editor.borrow().clone();
+            let linked_plugins = self.linked_plugins.borrow().clone();
+            self.apply_declared_tools_for(&declarations, &linked_plugins);
+            self.install_asset_preview_providers();
+            self.editor_events.invalidate_menu_state();
+            self.sync_viewport_overlays();
+            self.session.borrow_mut().publish_snapshot();
+        }
         Ok(())
+    }
+
+    fn compose_managed_declarations(
+        &self,
+    ) -> Result<
+        (
+            crate::managed_editor::ManagedEditorDeclarations,
+            crate::managed_editor::ExtensionInvocations,
+        ),
+        super::super::ExtensionServiceError,
+    > {
+        let managed = managed_editor::managed_declarations()?;
+        acacia_script_manifest::editor::validate_declarations(&managed)?;
+        let mut composed = managed_editor::LoadedEditorDeclarations::from_provider(managed, ExtensionProvider::CoreClr);
+        if let Some(linked) = self.linked_declarations.borrow().clone() {
+            let mut linked_loaded =
+                managed_editor::LoadedEditorDeclarations::from_provider(linked, ExtensionProvider::Linked);
+            linked_loaded.linked_plugins = self.linked_plugins.borrow().clone();
+            composed.append(linked_loaded, "managed editor", "package editors")?;
+        }
+        self.add_native_commands(&mut composed);
+        Ok((composed.document, composed.invocations))
     }
 }

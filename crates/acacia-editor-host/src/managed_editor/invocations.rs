@@ -59,6 +59,7 @@ pub struct LoadedEditorDeclarations {
     pub invocations: ExtensionInvocations,
     /// The linked package editor plugins the session runs.
     pub linked_plugins: BTreeSet<String>,
+    pub(crate) linked_document: Option<ManagedEditorDeclarations>,
     pub(crate) window_state: Option<super::WindowStateRead>,
 }
 
@@ -109,10 +110,12 @@ impl LoadedEditorDeclarations {
         for preview in &document.asset_preview_providers {
             insert(&mut invocations.asset_preview_providers, &preview.id, Ok(provider));
         }
+        let linked_document = (provider == ExtensionProvider::Linked).then(|| document.clone());
         Self {
             document,
             invocations,
             linked_plugins: BTreeSet::new(),
+            linked_document,
             window_state: None,
         }
     }
@@ -125,6 +128,12 @@ impl LoadedEditorDeclarations {
         let own_drawers = self.document.field_drawers.clone();
         self.document.append(other.document, producer, other_producer)?;
         self.linked_plugins.extend(other.linked_plugins);
+        if let Some(linked) = other.linked_document {
+            match &mut self.linked_document {
+                Some(existing) => existing.append(linked, producer, other_producer)?,
+                None => self.linked_document = Some(linked),
+            }
+        }
         if other.window_state.is_some() {
             self.window_state = other.window_state;
         }

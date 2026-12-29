@@ -78,6 +78,24 @@ internal static partial class EditorPluginBootstrap
 
         public EditorStartupDeclarations Declarations { get; private set; } = null!;
 
+        internal ulong DeclarationRevision => _host.DeclarationRevision;
+
+        internal EditorStartupDeclarations CurrentDeclarations()
+        {
+            Declarations = CreateDeclarations(
+                _assemblies,
+                _hooks,
+                _gizmos,
+                _settingsPages,
+                ComponentEditors,
+                _buildProcessors.Types,
+                _assetPostprocessors.Types,
+                _graphs,
+                Routes.Declarations
+            );
+            return Declarations;
+        }
+
         internal ManagedEditorWindowHost Windows => _host.Windows;
 
         internal bool HasProject => _projectIdentity is not null;
@@ -262,17 +280,7 @@ internal static partial class EditorPluginBootstrap
                 _host.Windows.CompleteInitialization();
                 _notifyWrites = true;
 
-                Declarations = CreateDeclarations(
-                    _assemblies,
-                    _hooks,
-                    _gizmos,
-                    _settingsPages,
-                    ComponentEditors,
-                    _buildProcessors.Types,
-                    _assetPostprocessors.Types,
-                    _graphs,
-                    Routes.Declarations
-                );
+                CurrentDeclarations();
                 _host.ResetDeclarationRevision();
             });
         }
