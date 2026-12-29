@@ -61,8 +61,7 @@ and shader scene integration suites.
   timing of frames and the check that a picture shows what a case times.
 - `benches/water_passes.rs`, `benches/water_draw_prep.rs`: `water-pass-costs`
   and `water-draw-prep` (`acacia-water`), over the sea of
-  `benches/water_scene.rs`, with the same helpers. `benches/water_cascades.rs`
-  times the wave cascades, which are no pass of the frame.
+  `benches/water_scene.rs`, with the same helpers.
 
 ## Key types
 

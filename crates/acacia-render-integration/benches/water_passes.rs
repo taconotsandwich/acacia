@@ -1,21 +1,21 @@
-//! What water costs the GPU at 1920x1080: the update of its wave cascades,
-//! its passes, and the whole frame with an ocean and without.
+//! What water costs the GPU at 1920x1080: its passes, and the whole frame with
+//! an ocean and without.
 //!
-//! The cascades are no pass of the frame, so the frame cases leave them out.
+//! The update of the wave cascades is no pass of the frame, so the GPU
+//! profiler does not see it and the frame cases leave it out.
 
 use std::time::Duration;
 
 use acacia_app::App;
-use acacia_benchmark_support::{criterion_case, criterion_parameterized_cases, record_measurement};
+use acacia_benchmark_support::criterion_parameterized_cases;
 use acacia_gpu::GpuDevice;
-use criterion::{Bencher, Criterion, SamplingMode, criterion_group};
+use criterion::{Criterion, SamplingMode, criterion_group};
 
 mod frame_device;
 #[allow(dead_code, reason = "the frame helpers serve several benchmarks")]
 mod frame_room;
 #[allow(dead_code, reason = "the scenes serve several benchmarks, and each draws its own")]
 mod render_pass_scenes;
-mod water_cascades;
 mod water_scene;
 
 use frame_room::Picture;
@@ -49,33 +49,6 @@ fn start(gpu: &GpuDevice, water: bool) -> App {
         assert!(picture.light() > 20.0, "the floor must be lit, is {}", picture.light());
     }
     app
-}
-
-/// Time the one submission the water makes for its cascades, after a check
-/// that the clock counts little when a frame without water makes none.
-fn time_cascades(b: &mut Bencher<'_>, gpu: &GpuDevice) {
-    let [(_, dry), (mut app, ocean)] = [false, true].map(|water| {
-        let mut app = water_scene::sea(gpu, water);
-        water_cascades::install_clock(&mut app, gpu);
-        frame_room::warm_up(&mut app, gpu, |_| {});
-        let between = u64::from(water);
-        let mut times = [0.0; 9].map(|_| water_cascades::next_frame(&mut app, gpu, between));
-        times.sort_by(f64::total_cmp);
-        (app, times[times.len() / 2])
-    });
-    assert!(
-        ocean > 2.0 * dry,
-        "the clock counts {ocean} ns with the cascades and {dry} ns without"
-    );
-    b.iter_custom(|frames| {
-        let mut total = 0.0;
-        for _ in 0..frames {
-            let nanos = water_cascades::next_frame(&mut app, gpu, 1);
-            record_measurement("gpu-nanoseconds", nanos);
-            total += nanos;
-        }
-        Duration::from_secs_f64(total / 1e9)
-    });
 }
 
 fn benchmark_suite(c: &mut Criterion) {
@@ -119,7 +92,6 @@ fn benchmark_suite(c: &mut Criterion) {
             );
         },
     );
-    criterion_case!(group, "water-pass.cascades.1-ocean", |b| time_cascades(b, &gpu));
     group.finish();
     drop(scene);
 
