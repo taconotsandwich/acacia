@@ -27,7 +27,8 @@ Package: `acacia-window`. Zone: runtime.
 - Under the `input` feature, `Cursor::set_cursor` writes a custom cursor
   `TextureRef` into `CursorState` (or clears both `CursorState` and
   `Input` at once for `TextureRef::nil()`) through `acacia-input`'s
-  `check_set_cursor` and `apply_set_cursor_*` helpers.
+  `check_set_cursor`, `apply_set_cursor` and `clear_cursor_request`
+  helpers.
 - Holds no state of its own: a `Window` is a `WindowId`, a `Cursor` nothing.
 
 ## Layout
@@ -61,19 +62,20 @@ Package: `acacia-window`. Zone: runtime.
    last applied, so they change only once it has.
 4. `Cursor::set_icon` in a world with an `Input` checks the shape with
    `acacia_input::engine::check_set_cursor_icon`, posts it with
-   `apply_set_cursor_icon_input`, and withdraws any pending or active
-   picture on `CursorState` with `apply_set_cursor_icon_state`, as the C
-   ABI's `acacia_cursor_set_icon` does. The input system weighs it with
-   the UI's requests and asks the window. Without the `input` feature, or
-   in a world without an `Input`, the shape is a `SetCursorIcon` write to
+   `apply_set_cursor_icon`, and withdraws any pending or active picture
+   on `CursorState` with `withdraw_cursor_picture`, as the C ABI's
+   `acacia_cursor_set_icon` does. The input system weighs it with the
+   UI's requests and asks the window. Without the `input` feature, or in
+   a world without an `Input`, the shape is a `SetCursorIcon` write to
    the main window by steps 1 to 3.
 5. `Cursor::set_cursor` (under `input`) checks the hotspot, `CursorMode`,
-   `TextureRef` kind and `PointerCapabilities` with `check_set_cursor`,
-   writes `CursorState` with `apply_set_cursor_state`, and for
-   `TextureRef::nil()` clears `Input`'s script cursor request immediately
-   with `apply_clear_cursor_request`. The host's
-   `resolve_script_cursor_picture` system turns pending texture references
-   into `WindowCursorImage`s before `input_poll`.
+   `TextureRef` kind, `PointerCapabilities` and whether the host
+   installed a cursor picture resolver with `check_set_cursor`, writes
+   `CursorState` with `apply_set_cursor`, and for `TextureRef::nil()`
+   clears `Input`'s script cursor request immediately with
+   `clear_cursor_request`. The host's `resolve_script_cursor_picture`
+   system turns pending texture references into `WindowCursorImage`s
+   when the next frame starts, before `input_poll`.
 
 ## Invariants and decisions
 
@@ -82,8 +84,8 @@ Package: `acacia-window`. Zone: runtime.
    whole `World`, so a plugin image runs the same calls as the host.
 2. The context lends one resource for writing at a time, so a write runs
    the engine's check and apply halves one resource after another, in the
-   order `acacia_window::engine::write_window` and
-   `acacia_input::engine::apply_set_cursor` run them on a `World`.
+   order `acacia_window::engine::write_window` and `acacia_input::engine`
+   run them on a `World`.
 3. `Cursor` exposes `set_icon` in every build and `set_cursor` under the
    `input` feature (because `acacia-input` owns `CursorState` and cursor
    request arbitration), taking `TextureRef` for texture assets and runtime

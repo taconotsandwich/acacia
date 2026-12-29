@@ -10218,6 +10218,7 @@ acacia-window-script	Acacia.Engine	variant	CursorError	CustomImagesUnsupported	u
 acacia-window-script	Acacia.Engine	variant	CursorError	MissingResource	data	script
 acacia-window-script	Acacia.Engine	variant	CursorError	NoCpuPixels	data	script
 acacia-window-script	Acacia.Engine	variant	CursorError	NonFiniteHotspot	unit	script
+acacia-window-script	Acacia.Engine	variant	CursorError	RenderingUnavailable	unit	script
 acacia-window-script	Acacia.Engine	variant	CursorError	SoftwareCursorUnsupported	unit	script
 acacia-zone	Acacia.Engine	attribute		zone_field	derive_helper	script
 acacia-zone	Acacia.Engine	attribute		zone_override	derive_helper	script

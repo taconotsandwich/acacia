@@ -2,8 +2,8 @@ use acacia_ffi_abi::{In, copy_truncating, query_out_slice};
 use acacia_input::CursorError;
 use acacia_input::cursor::{CursorIcon, CursorMode};
 use acacia_input::engine::{
-    apply_clear_cursor_request, apply_set_cursor_icon_input, apply_set_cursor_icon_state, apply_set_cursor_state,
-    check_set_cursor, check_set_cursor_icon, check_set_cursor_values,
+    apply_set_cursor, apply_set_cursor_icon, check_set_cursor, check_set_cursor_icon, check_set_cursor_values,
+    clear_cursor_request, withdraw_cursor_picture,
 };
 use acacia_input::pointer::{PointerCapabilities, UnsupportedPointerOperation};
 use acacia_scripting_core::conversions::texture_ref;
@@ -30,7 +30,9 @@ fn cursor_error_status(error: CursorError) -> StatusCode {
     set_last_error(&error.to_string());
     match error {
         CursorError::NonFiniteHotspot | CursorError::NoCpuPixels(_) => StatusCode::InvalidArgument,
-        CursorError::SoftwareCursorUnsupported | CursorError::CustomImagesUnsupported => StatusCode::Unsupported,
+        CursorError::SoftwareCursorUnsupported
+        | CursorError::CustomImagesUnsupported
+        | CursorError::RenderingUnavailable => StatusCode::Unsupported,
         CursorError::MissingResource(_) => StatusCode::InternalError,
         _ => StatusCode::InvalidArgument,
     }
@@ -71,10 +73,15 @@ fn ensure_cursor_state(world: &mut acacia_ecs::world::World) -> acacia_ecs::MutR
 /// or a runtime texture. Pass the empty reference to restore the default OS
 /// cursor at once.
 ///
-/// The host resolves the reference into a cursor picture before window cursors
-/// are weighed. Render texture kinds hold no CPU pixels and are refused with
-/// `InvalidArgument`; `ForceSoftware` and a pointer that draws no pictures are
-/// `Unsupported`.
+/// The host resolves the reference into a cursor picture when the next frame
+/// starts, before window cursors are weighed. A runtime texture must therefore
+/// stay alive until the next frame starts (destroying it first falls back to
+/// the default cursor with a warning); edits made before the next frame starts
+/// reach the cursor, while edits made after it has resolved do not.
+///
+/// Render texture kinds hold no CPU pixels and are refused with
+/// `InvalidArgument`; `ForceSoftware`, a pointer that draws no pictures, and a
+/// game without `acacia-rendering` are `Unsupported`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_cursor_set(
@@ -96,8 +103,13 @@ pub extern "C" fn acacia_cursor_set(
             return cursor_error_status(error);
         }
         match with_world_mut(|world| {
+            let resolver_installed = world
+                .get_resource::<acacia_input::CursorState>()
+                .as_deref()
+                .is_some_and(acacia_input::CursorState::has_picture_resolver);
             let checked = match check_set_cursor(
                 pointer_capabilities(world),
+                resolver_installed,
                 texture,
                 [hotspot_x, hotspot_y],
                 cursor_mode,
@@ -109,10 +121,10 @@ pub extern "C" fn acacia_cursor_set(
             let is_clear = checked.is_clear();
             {
                 let mut cursor = ensure_cursor_state(world);
-                apply_set_cursor_state(&mut cursor, primary_window, checked);
+                apply_set_cursor(&mut cursor, primary_window, checked);
             }
             if is_clear && let Some(mut input) = world.get_resource_mut::<acacia_input::Input>() {
-                apply_clear_cursor_request(&mut input, primary_window);
+                clear_cursor_request(&mut input, primary_window);
             }
             StatusCode::Ok
         }) {
@@ -149,12 +161,12 @@ pub extern "C" fn acacia_cursor_set_icon(icon: u8) -> StatusCode {
             if world.get_resource::<acacia_input::Input>().is_none() {
                 world.insert_resource(acacia_input::Input::new());
             }
-            apply_set_cursor_icon_input(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
+            apply_set_cursor_icon(&mut world.resource_mut::<acacia_input::Input>(), primary_window(), icon);
             if world
                 .get_resource::<acacia_input::CursorState>()
                 .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
             {
-                apply_set_cursor_icon_state(&mut world.resource_mut::<acacia_input::CursorState>(), primary_window());
+                withdraw_cursor_picture(&mut world.resource_mut::<acacia_input::CursorState>(), primary_window());
             }
             StatusCode::Ok
         }) {

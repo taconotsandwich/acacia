@@ -22,7 +22,7 @@ fn every_pointer_capability() -> PointerCapabilities {
 /// Ask for `icon` as a script does, on a pointer that can show any shape.
 fn set_icon(input: &mut Input, icon: CursorIcon) {
     let checked = check_set_cursor_icon(every_pointer_capability(), icon).expect("the pointer takes every shape");
-    apply_set_cursor_icon(input, None, WINDOW, checked);
+    apply_set_cursor_icon(input, WINDOW, checked);
 }
 
 /// What the requests on `input` resolve to for the window since the last
@@ -209,46 +209,59 @@ fn check_set_cursor_refuses_non_finite_hotspot_software_mode_render_kinds_and_un
         [0.0, f32::NEG_INFINITY],
     ] {
         assert_eq!(
-            check_set_cursor(caps, asset, bad_hotspot, CursorMode::Auto),
+            check_set_cursor(caps, true, asset, bad_hotspot, CursorMode::Auto),
             Err(CursorError::NonFiniteHotspot),
             "{bad_hotspot:?}"
         );
     }
 
     assert_eq!(
-        check_set_cursor(caps, TextureRef::nil(), [0.0, 0.0], CursorMode::ForceSoftware),
+        check_set_cursor(caps, true, TextureRef::nil(), [0.0, 0.0], CursorMode::ForceSoftware),
         Err(CursorError::SoftwareCursorUnsupported)
     );
     assert_eq!(
-        check_set_cursor(caps, asset, [0.0, 0.0], CursorMode::ForceSoftware),
+        check_set_cursor(caps, true, asset, [0.0, 0.0], CursorMode::ForceSoftware),
         Err(CursorError::SoftwareCursorUnsupported)
     );
 
     assert_eq!(
-        check_set_cursor(caps, render, [0.0, 0.0], CursorMode::Auto),
+        check_set_cursor(caps, true, render, [0.0, 0.0], CursorMode::Auto),
         Err(CursorError::NoCpuPixels(TextureKind::Render))
     );
     assert_eq!(
-        check_set_cursor(caps, render_asset, [0.0, 0.0], CursorMode::Auto),
+        check_set_cursor(caps, true, render_asset, [0.0, 0.0], CursorMode::Auto),
         Err(CursorError::NoCpuPixels(TextureKind::RenderAsset))
     );
 
     let no_images = PointerCapabilities::default();
     assert_eq!(
-        check_set_cursor(no_images, asset, [0.0, 0.0], CursorMode::Auto),
+        check_set_cursor(no_images, true, asset, [0.0, 0.0], CursorMode::Auto),
         Err(CursorError::CustomImagesUnsupported)
     );
     assert_eq!(
-        check_set_cursor(no_images, runtime, [0.0, 0.0], CursorMode::Auto),
+        check_set_cursor(no_images, true, runtime, [0.0, 0.0], CursorMode::Auto),
         Err(CursorError::CustomImagesUnsupported)
     );
     assert!(
-        check_set_cursor(no_images, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).is_ok(),
+        check_set_cursor(no_images, true, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).is_ok(),
         "clearing back to the OS cursor needs no custom image capability"
     );
 
-    assert!(check_set_cursor(caps, asset, [4.0, 8.0], CursorMode::Auto).is_ok());
-    assert!(check_set_cursor(caps, runtime, [0.0, 0.0], CursorMode::Auto).is_ok());
+    assert_eq!(
+        check_set_cursor(caps, false, asset, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::RenderingUnavailable)
+    );
+    assert_eq!(
+        check_set_cursor(caps, false, runtime, [0.0, 0.0], CursorMode::Auto),
+        Err(CursorError::RenderingUnavailable)
+    );
+    assert!(
+        check_set_cursor(caps, false, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).is_ok(),
+        "clearing back to the OS cursor needs no rendering package"
+    );
+
+    assert!(check_set_cursor(caps, true, asset, [4.0, 8.0], CursorMode::Auto).is_ok());
+    assert!(check_set_cursor(caps, true, runtime, [0.0, 0.0], CursorMode::Auto).is_ok());
 }
 
 #[test]
@@ -259,13 +272,14 @@ fn apply_set_cursor_nil_clears_at_once_and_last_call_wins_with_shape() {
     let mut cursor = CursorState::new();
 
     // Order 1: unresolved picture first, then shape -> shape withdraws pending picture.
-    let picture_req = check_set_cursor(caps, asset, [3.0, 5.0], CursorMode::Auto).unwrap();
-    apply_set_cursor(&mut cursor, Some(&mut input), WINDOW, picture_req);
+    let picture_req = check_set_cursor(caps, true, asset, [3.0, 5.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, picture_req);
     assert_eq!(cursor.texture, asset);
     assert!(cursor.is_picture_pending());
 
     let shape_req = check_set_cursor_icon(caps, CursorIcon::Crosshair).unwrap();
-    apply_set_cursor_icon(&mut input, Some(&mut cursor), WINDOW, shape_req);
+    apply_set_cursor_icon(&mut input, WINDOW, shape_req);
+    withdraw_cursor_picture(&mut cursor, WINDOW);
     assert!(!cursor.is_picture_pending());
     assert_eq!(cursor.texture, TextureRef::nil());
     assert_eq!(
@@ -275,13 +289,14 @@ fn apply_set_cursor_nil_clears_at_once_and_last_call_wins_with_shape() {
 
     // Order 2: shape first, then picture -> picture stays pending for the host resolver,
     // while nil clears the shape at once.
-    let picture_req = check_set_cursor(caps, asset, [1.0, 2.0], CursorMode::Auto).unwrap();
-    apply_set_cursor(&mut cursor, Some(&mut input), WINDOW, picture_req);
+    let picture_req = check_set_cursor(caps, true, asset, [1.0, 2.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, picture_req);
     assert!(cursor.is_picture_pending());
     assert_eq!(cursor.texture, asset);
 
-    let clear_req = check_set_cursor(caps, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).unwrap();
-    apply_set_cursor(&mut cursor, Some(&mut input), WINDOW, clear_req);
+    let clear_req = check_set_cursor(caps, true, TextureRef::nil(), [0.0, 0.0], CursorMode::Auto).unwrap();
+    apply_set_cursor(&mut cursor, WINDOW, clear_req);
+    clear_cursor_request(&mut input, WINDOW);
     assert!(!cursor.is_picture_pending());
     assert_eq!(cursor.texture, TextureRef::nil());
     assert_eq!(InputState::of(&input).script_cursor_request(WINDOW), None);

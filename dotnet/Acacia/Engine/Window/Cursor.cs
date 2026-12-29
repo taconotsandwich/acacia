@@ -12,8 +12,14 @@ public static class Cursor
 {
     /// <summary>
     /// Set a custom cursor image from a texture asset or runtime texture. Pass <see cref="TextureRef.Empty"/> to
-    /// restore the OS default cursor.
+    /// restore the OS default cursor at once.
     /// </summary>
+    /// <remarks>
+    /// The host reads a runtime texture's pixels when the next frame starts, before window cursors are weighed. Keep
+    /// a runtime texture alive until the next frame starts: disposing it before then falls back to the default cursor
+    /// with a warning. Edits made to the runtime texture before the next frame starts reach the cursor; edits made
+    /// after it has resolved do not.
+    /// </remarks>
     /// <param name="texture">
     /// Texture reference for the cursor image (RGBA8, max 256x256; recommended 32x32 or 64x64). Render textures hold
     /// no CPU pixels and are refused.
@@ -23,6 +29,10 @@ public static class Cursor
     /// Auto lets the platform draw the cursor. ForceSoftware is unsupported, because the engine draws no cursor of its
     /// own.
     /// </param>
+    /// <exception cref="PlatformNotSupportedException">
+    /// <paramref name="mode"/> is <see cref="CursorMode.ForceSoftware"/>, the platform's pointer does not support
+    /// custom cursor images, or the game does not include the <c>acacia-rendering</c> package.
+    /// </exception>
     public static unsafe void SetCursor(TextureRef texture, Vector2 hotspot, CursorMode mode = CursorMode.Auto)
     {
         EnumGuards.ThrowIfUndefined(mode, nameof(mode));

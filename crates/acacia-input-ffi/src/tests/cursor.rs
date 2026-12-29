@@ -263,8 +263,33 @@ mod window {
             custom_images: true,
             ..PointerCapabilities::default()
         });
+        let mut cursor = acacia_input::CursorState::new();
+        cursor.enable_picture_resolver();
+        world.insert_resource(cursor);
         world.insert_resource(WindowCommands::default());
         world
+    }
+
+    #[test]
+    fn without_picture_resolver_custom_cursor_is_unsupported_while_empty_succeeds() {
+        let mut world = World::new();
+        world.insert_resource(PointerCapabilities {
+            icons: true,
+            custom_images: true,
+            ..PointerCapabilities::default()
+        });
+        world.insert_resource(acacia_input::CursorState::new());
+        let runtime = ffi_ref(TextureRefParts::Runtime(42));
+        let asset = ffi_ref(TextureRefParts::Asset(AssetId::new()));
+        let empty = ffi_nil();
+
+        enter_world(&mut world, |_| {
+            assert_eq!(acacia_cursor_set(Some(&runtime), 0.0, 0.0, 0), StatusCode::Unsupported);
+            assert!(peek_last_error().contains("acacia-rendering"), "{}", peek_last_error());
+            assert_eq!(acacia_cursor_set(Some(&asset), 0.0, 0.0, 0), StatusCode::Unsupported);
+            assert_eq!(acacia_cursor_set(Some(&empty), 0.0, 0.0, 0), StatusCode::Ok);
+        })
+        .expect("no world is bound");
     }
 
     fn queued(world: &mut World) -> Vec<WindowCommand> {

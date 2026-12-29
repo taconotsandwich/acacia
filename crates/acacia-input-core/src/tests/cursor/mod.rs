@@ -11,6 +11,7 @@ fn new_returns_defaults() {
     assert_eq!(state.lock_mode, CursorLockMode::None);
     assert!(!state.dirty);
     assert!(!state.is_picture_pending());
+    assert!(!state.has_picture_resolver());
     assert_eq!(state.pending_picture(), None);
     assert!(state.visible);
 }
@@ -19,7 +20,7 @@ fn new_returns_defaults() {
 fn set_custom_updates_fields_and_marks_dirty() {
     let mut state = CursorState::new();
     let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
-    state.set_custom(texture, 10.0, 20.0, CursorMode::ForceSoftware);
+    state.set_custom(0, texture, 10.0, 20.0, CursorMode::ForceSoftware);
     assert_eq!(state.texture, texture);
     assert_eq!(state.hotspot, (10.0, 20.0));
     assert_eq!(state.mode, CursorMode::ForceSoftware);
@@ -39,7 +40,7 @@ fn set_custom_updates_fields_and_marks_dirty() {
 fn reset_restores_defaults_and_marks_dirty() {
     let mut state = CursorState::new();
     let texture = texture_ref_from_parts(TextureRefParts::Runtime(42));
-    state.set_custom(texture, 10.0, 20.0, CursorMode::ForceSoftware);
+    state.set_custom(0, texture, 10.0, 20.0, CursorMode::ForceSoftware);
     state.dirty = false;
     state.reset();
     assert_eq!(state.texture, TextureRef::nil());
@@ -52,8 +53,11 @@ fn reset_restores_defaults_and_marks_dirty() {
 #[test]
 fn finish_and_withdraw_picture_track_pending_resolution() {
     let mut state = CursorState::new();
+    assert!(!state.has_picture_resolver());
+    state.enable_picture_resolver();
+    assert!(state.has_picture_resolver());
     let texture = texture_ref_from_parts(TextureRefParts::Runtime(7));
-    state.set_custom_for_window(3, texture, 2.0, 4.0, CursorMode::Auto);
+    state.set_custom(3, texture, 2.0, 4.0, CursorMode::Auto);
     assert_eq!(
         state.pending_picture(),
         Some(PendingCursorPicture {
@@ -99,13 +103,14 @@ fn cursor_lock_mode_from_u8() {
 fn set_custom_with_nil_texture_acts_as_reset_texture() {
     let mut state = CursorState::new();
     state.set_custom(
+        0,
         texture_ref_from_parts(TextureRefParts::Runtime(42)),
         10.0,
         20.0,
         CursorMode::Auto,
     );
     state.dirty = false;
-    state.set_custom(TextureRef::nil(), 0.0, 0.0, CursorMode::Auto);
+    state.set_custom(0, TextureRef::nil(), 0.0, 0.0, CursorMode::Auto);
     assert_eq!(state.texture, TextureRef::nil());
     assert!(!state.is_picture_pending());
     assert!(state.dirty);

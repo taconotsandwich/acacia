@@ -63,7 +63,7 @@ fn a_script_shape_reaches_the_sessions_window_and_ends_with_play() {
         let world = backend.play_session_mut().unwrap().world_mut();
         let capabilities = *world.resource::<PointerCapabilities>();
         let icon = check_set_cursor_icon(capabilities, icon).expect("the session's window takes the shape");
-        apply_set_cursor_icon(&mut world.resource_mut::<Input>(), None, GAME_WINDOW, icon);
+        apply_set_cursor_icon(&mut world.resource_mut::<Input>(), GAME_WINDOW, icon);
     };
     let held = |backend: &mut RuntimePlayBackend| {
         backend.step(1).unwrap();

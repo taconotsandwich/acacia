@@ -32,8 +32,13 @@ struct ScriptCursorPictureState {
 
 impl Resource for ScriptCursorPictureState {}
 
-/// Schedule [`resolve_script_cursor_picture`] ahead of `input_poll`.
+/// Schedule [`resolve_script_cursor_picture`] ahead of `input_poll` and mark
+/// [`CursorState`] so scripts know custom cursor pictures can resolve.
 pub(crate) fn install_script_cursor_resolver(app: &mut App) {
+    if app.world.get_resource::<CursorState>().is_none() {
+        app.add_resource(CursorState::new());
+    }
+    app.world.resource_mut::<CursorState>().enable_picture_resolver();
     app.add_exclusive_system_to_set(
         Phase::EarlyUpdate,
         SCRIPT_CURSOR_RESOLVE_SET,

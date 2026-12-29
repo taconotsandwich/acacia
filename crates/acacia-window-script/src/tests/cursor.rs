@@ -259,7 +259,9 @@ mod input {
             ..PointerCapabilities::default()
         };
         let (mut harness, node) = harness_with_input(caps);
-        harness.insert_resource(CursorState::new());
+        let mut cursor_state = CursorState::new();
+        cursor_state.enable_picture_resolver();
+        harness.insert_resource(cursor_state);
         let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
         let runtime = texture_ref_from_parts(TextureRefParts::Runtime(42));
 
@@ -331,7 +333,9 @@ mod input {
             ..PointerCapabilities::default()
         };
         let (mut harness, node) = harness_with_input(caps);
-        harness.insert_resource(CursorState::new());
+        let mut cursor_state = CursorState::new();
+        cursor_state.enable_picture_resolver();
+        harness.insert_resource(cursor_state);
         let asset = texture_ref_from_parts(TextureRefParts::Asset(AssetId::new()));
         let runtime = texture_ref_from_parts(TextureRefParts::Runtime(7));
         let render = texture_ref_from_parts(TextureRefParts::Render(7));
@@ -361,8 +365,27 @@ mod input {
             assert!(ctx.resource::<CursorState>().unwrap().texture.is_nil());
         });
 
+        let (mut no_rendering, no_rendering_node) = harness_with_input(caps);
+        no_rendering.insert_resource(CursorState::new());
+        no_rendering.ctx(no_rendering_node, |ctx| {
+            assert_eq!(
+                Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::RenderingUnavailable)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, runtime, Vec2::ZERO, CursorMode::Auto),
+                Err(CursorError::RenderingUnavailable)
+            );
+            assert_eq!(
+                Cursor::set_cursor(ctx, TextureRef::nil(), Vec2::ZERO, CursorMode::Auto),
+                Ok(())
+            );
+        });
+
         let (mut no_images, no_images_node) = harness_with_input(PointerCapabilities::default());
-        no_images.insert_resource(CursorState::new());
+        let mut no_images_cursor = CursorState::new();
+        no_images_cursor.enable_picture_resolver();
+        no_images.insert_resource(no_images_cursor);
         no_images.ctx(no_images_node, |ctx| {
             assert_eq!(
                 Cursor::set_cursor(ctx, asset, Vec2::ZERO, CursorMode::Auto),

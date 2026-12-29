@@ -8,7 +8,10 @@ use acacia_ecs::{IntoSystemConfig, Phase, World, resource_changed};
 use acacia_gpu::{RuntimeTextureRegistry, TextureFormat};
 use acacia_image::{ATEX_MAGIC, ATEX_VERSION, ImageFormat, ImageLoader, Texture};
 use acacia_input::cursor::{CursorIcon, CursorMode, CursorRequest, CursorState, WindowCursorImage};
-use acacia_input::engine::{InputState, apply_set_cursor, check_set_cursor, check_set_cursor_icon};
+use acacia_input::engine::{
+    InputState, apply_set_cursor, apply_set_cursor_icon, check_set_cursor, check_set_cursor_icon, clear_cursor_request,
+    withdraw_cursor_picture,
+};
 use acacia_input::pointer::PointerCapabilities;
 use acacia_input::{Input, InputPlugin};
 use acacia_loader::{AssetServer, BinaryCatalog, Bytes, BytesLoader, CatalogEntry, GroupDescriptor, GroupId};
@@ -69,22 +72,26 @@ fn custom_image_caps() -> PointerCapabilities {
 }
 
 fn set_picture(world: &mut World, texture: TextureRef, hotspot: [f32; 2]) {
-    let checked = check_set_cursor(custom_image_caps(), texture, hotspot, CursorMode::Auto).unwrap();
+    let resolver_installed = world.resource::<CursorState>().has_picture_resolver();
+    let checked = check_set_cursor(
+        custom_image_caps(),
+        resolver_installed,
+        texture,
+        hotspot,
+        CursorMode::Auto,
+    )
+    .unwrap();
     let is_clear = checked.is_clear();
-    acacia_input::engine::apply_set_cursor_state(
-        &mut world.resource_mut::<CursorState>(),
-        PRIMARY_WINDOW_ID.0,
-        checked,
-    );
+    apply_set_cursor(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.0, checked);
     if is_clear && let Some(mut input) = world.get_resource_mut::<Input>() {
-        acacia_input::engine::apply_clear_cursor_request(&mut input, PRIMARY_WINDOW_ID.0);
+        clear_cursor_request(&mut input, PRIMARY_WINDOW_ID.0);
     }
 }
 
 fn set_shape(world: &mut World, icon: CursorIcon) {
     let checked = check_set_cursor_icon(custom_image_caps(), icon).unwrap();
-    acacia_input::engine::apply_set_cursor_icon_input(&mut world.resource_mut::<Input>(), PRIMARY_WINDOW_ID.0, checked);
-    acacia_input::engine::apply_set_cursor_icon_state(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.0);
+    apply_set_cursor_icon(&mut world.resource_mut::<Input>(), PRIMARY_WINDOW_ID.0, checked);
+    withdraw_cursor_picture(&mut world.resource_mut::<CursorState>(), PRIMARY_WINDOW_ID.0);
 }
 
 fn app_with_cursor_resolver() -> App {
@@ -369,6 +376,82 @@ fn a_later_edit_to_a_runtime_texture_does_not_change_a_cursor_already_set() {
 }
 
 #[test]
+fn a_runtime_texture_destroyed_before_the_next_frame_gives_default_cursor_and_warns_once() {
+    let mut app = app_with_cursor_resolver();
+    let handle = {
+        let mut registry = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let handle = registry
+            .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+            .unwrap();
+        assert!(registry.set_pixels(handle, &[55u8; 16]));
+        handle
+    };
+    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+
+    set_shape(&mut app.world, CursorIcon::Crosshair);
+    app.run_once();
+    assert_eq!(
+        app.world
+            .resource::<CursorState>()
+            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .map(|state| state.icon),
+        Some(CursorIcon::Crosshair)
+    );
+
+    let warnings = capture_warnings(|| {
+        set_picture(&mut app.world, texture, [0.0, 0.0]);
+        assert!(app.world.resource_mut::<RuntimeTextureRegistry>().destroy(handle));
+        app.update();
+    });
+
+    assert_eq!(
+        app.world
+            .resource::<CursorState>()
+            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .map(|state| (state.icon, state.image.clone())),
+        Some((CursorIcon::Default, None)),
+        "destroying the runtime texture before the next frame starts gives the default cursor"
+    );
+    assert_eq!(warnings.len(), 1, "expected one warning, got {warnings:?}");
+    assert!(warnings[0].contains("no live texture"), "{}", warnings[0]);
+}
+
+#[test]
+fn a_runtime_texture_edited_before_the_next_frame_reaches_the_cursor() {
+    let mut app = app_with_cursor_resolver();
+    let initial = [10u8; 16];
+    let edited_same_frame = [77u8; 16];
+    let handle = {
+        let mut registry = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let handle = registry
+            .create(2, 2, TextureFormat::Rgba8Unorm, &GraphicsLimits::default())
+            .unwrap();
+        assert!(registry.set_pixels(handle, &initial));
+        handle
+    };
+    let texture = texture_ref_from_parts(TextureRefParts::Runtime(handle.value()));
+
+    app.run_once();
+    set_picture(&mut app.world, texture, [1.0, 0.0]);
+    assert!(
+        app.world
+            .resource_mut::<RuntimeTextureRegistry>()
+            .set_pixels(handle, &edited_same_frame)
+    );
+    app.update();
+
+    let expected = WindowCursorImage::new(edited_same_frame.into(), 2, 2, [1, 0]).unwrap();
+    assert_eq!(
+        app.world
+            .resource::<CursorState>()
+            .window_appearance(PRIMARY_WINDOW_ID.0)
+            .and_then(|state| state.image.clone()),
+        Some(expected),
+        "edits made before the next frame starts reach the cursor"
+    );
+}
+
+#[test]
 fn an_idle_frame_leaves_cursor_state_and_input_change_stamps_alone() {
     let cursor_changes = Arc::new(AtomicUsize::new(0));
     let input_changes = Arc::new(AtomicUsize::new(0));
@@ -565,10 +648,18 @@ fn player_composition_resolves_a_script_cursor_picture_within_the_frame() {
         .resource::<AssetServer>()
         .load_from_bytes::<Texture>(asset_id, &atex(2, 2, ImageFormat::Rgba8, &pixels));
     let texture = TextureRef::from(AssetRef::<Texture>::new(asset_id));
-    let checked = check_set_cursor(custom_image_caps(), texture, [1.0, 0.0], CursorMode::Auto).unwrap();
+    let resolver_installed = app.world.resource::<CursorState>().has_picture_resolver();
+    assert!(resolver_installed);
+    let checked = check_set_cursor(
+        custom_image_caps(),
+        resolver_installed,
+        texture,
+        [1.0, 0.0],
+        CursorMode::Auto,
+    )
+    .unwrap();
     apply_set_cursor(
         &mut app.world.resource_mut::<CursorState>(),
-        None,
         PRIMARY_WINDOW_ID.0,
         checked,
     );
@@ -586,4 +677,53 @@ fn player_composition_resolves_a_script_cursor_picture_within_the_frame() {
         InputState::of(&input).script_cursor_request(PRIMARY_WINDOW_ID.0),
         Some(CursorRequest::Image { .. })
     ));
+}
+
+#[cfg(any(feature = "scripting", feature = "scripting-rs"))]
+#[test]
+fn player_composition_without_rendering_refuses_custom_cursor_pictures() {
+    let mut app = App::new();
+    app.add_plugins(MinimalPlugins);
+    let composition = PlayerComposition::new(
+        vec!["acacia-input".to_owned(), "acacia-window".to_owned()],
+        Default::default(),
+        PlayerOutput::Headless,
+    );
+    composition.add_plugins(&mut app, PlayerGraphics::Open).unwrap();
+    app.world.resource_mut::<PointerCapabilities>().custom_images = true;
+
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(7));
+    let resolver_installed = app.world.resource::<CursorState>().has_picture_resolver();
+    assert!(!resolver_installed);
+    assert_eq!(
+        check_set_cursor(
+            custom_image_caps(),
+            resolver_installed,
+            runtime_ref,
+            [0.0, 0.0],
+            CursorMode::Auto,
+        ),
+        Err(acacia_input::CursorError::RenderingUnavailable)
+    );
+
+    let runtime = acacia_scripting_core::types::FfiTextureRef::from(runtime_ref);
+    let empty = acacia_scripting_core::types::FfiTextureRef::from(TextureRef::nil());
+    acacia_scripting_core::ffi::world_ptr::enter_world(&mut app.world, |_| {
+        assert_eq!(
+            acacia_input_ffi::acacia_cursor_set(Some(&runtime), 0.0, 0.0, 0),
+            acacia_scripting_core::StatusCode::Unsupported,
+            "without acacia-rendering, custom cursor pictures must be refused as Unsupported"
+        );
+        assert!(
+            acacia_scripting_core::error_buffer::peek_last_error().contains("acacia-rendering"),
+            "{}",
+            acacia_scripting_core::error_buffer::peek_last_error()
+        );
+        assert_eq!(
+            acacia_input_ffi::acacia_cursor_set(Some(&empty), 0.0, 0.0, 0),
+            acacia_scripting_core::StatusCode::Ok,
+            "clearing back to the OS default cursor still works without acacia-rendering"
+        );
+    })
+    .expect("no world is bound");
 }

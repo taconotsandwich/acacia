@@ -170,6 +170,8 @@ pub struct CursorState {
     picture_window: u64,
     /// Whether `texture` still needs to be resolved into a cursor picture.
     picture_pending: bool,
+    /// Whether the host installed the system that resolves script cursor pictures.
+    picture_resolver_installed: bool,
     /// Resolved per-window cursor icon/image state.
     windows: BTreeMap<u64, WindowCursorState>,
 }
@@ -185,24 +187,23 @@ impl CursorState {
             visible: true,
             picture_window: 0,
             picture_pending: false,
+            picture_resolver_installed: false,
             windows: BTreeMap::new(),
         }
     }
 
-    /// Set a custom cursor texture with hotspot and rendering mode for the primary window.
-    pub fn set_custom(&mut self, texture: TextureRef, hotspot_x: f32, hotspot_y: f32, mode: CursorMode) {
-        self.set_custom_for_window(0, texture, hotspot_x, hotspot_y, mode);
+    /// Record that the host installed the system that resolves custom cursor pictures.
+    pub fn enable_picture_resolver(&mut self) {
+        self.picture_resolver_installed = true;
+    }
+
+    /// Whether the host installed the system that resolves custom cursor pictures.
+    pub fn has_picture_resolver(&self) -> bool {
+        self.picture_resolver_installed
     }
 
     /// Set a custom cursor texture with hotspot and rendering mode for `window`.
-    pub fn set_custom_for_window(
-        &mut self,
-        window: u64,
-        texture: TextureRef,
-        hotspot_x: f32,
-        hotspot_y: f32,
-        mode: CursorMode,
-    ) {
+    pub fn set_custom(&mut self, window: u64, texture: TextureRef, hotspot_x: f32, hotspot_y: f32, mode: CursorMode) {
         self.texture = texture;
         self.hotspot = (hotspot_x, hotspot_y);
         self.mode = mode;

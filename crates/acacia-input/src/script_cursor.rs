@@ -20,6 +20,8 @@ pub enum CursorError {
     NoCpuPixels(TextureKind),
     #[error("this window backend does not support custom cursor images")]
     CustomImagesUnsupported,
+    #[error("custom cursor textures require the acacia-rendering package")]
+    RenderingUnavailable,
     #[error("setting a cursor picture needs the {0} resource")]
     MissingResource(&'static str),
 }
@@ -67,12 +69,15 @@ pub fn check_set_cursor_values(texture: TextureRef, hotspot: [f32; 2], mode: Cur
     Ok(())
 }
 
-/// Check a custom cursor picture request against its values and `capabilities`.
+/// Check a custom cursor picture request against its values, `capabilities`,
+/// and whether the host installed a cursor picture resolver (provided by
+/// `acacia-rendering`).
 ///
 /// The nil reference restores the OS cursor, so a pointer that draws no
-/// pictures still accepts it.
+/// pictures or a game without `acacia-rendering` still accepts it.
 pub fn check_set_cursor(
     capabilities: PointerCapabilities,
+    resolver_installed: bool,
     texture: TextureRef,
     hotspot: [f32; 2],
     mode: CursorMode,
@@ -83,29 +88,17 @@ pub fn check_set_cursor(
             reset: texture.is_nil(),
         })
         .map_err(|_| CursorError::CustomImagesUnsupported)?;
+    if !texture.is_nil() && !resolver_installed {
+        return Err(CursorError::RenderingUnavailable);
+    }
     Ok(CheckedCursorPicture { texture, hotspot, mode })
 }
 
-/// Write `checked` to `cursor`, and when it is the nil reference clear the
-/// script's cursor request on `input` and reset `window`'s appearance at once.
-pub fn apply_set_cursor(
-    cursor: &mut CursorState,
-    input: Option<&mut Input>,
-    window: u64,
-    checked: CheckedCursorPicture,
-) {
-    apply_set_cursor_state(cursor, window, checked);
-    if checked.is_clear()
-        && let Some(input) = input
-    {
-        apply_clear_cursor_request(input, window);
-    }
-}
-
-/// The [`CursorState`] half of [`apply_set_cursor`], for callers that borrow
-/// one resource at a time.
-pub fn apply_set_cursor_state(cursor: &mut CursorState, window: u64, checked: CheckedCursorPicture) {
-    cursor.set_custom_for_window(
+/// Write `checked` to `cursor`, resetting `window`'s appearance at once when
+/// `checked` is the nil reference. Callers also call [`clear_cursor_request`]
+/// on [`Input`] when `checked.is_clear()`.
+pub fn apply_set_cursor(cursor: &mut CursorState, window: u64, checked: CheckedCursorPicture) {
+    cursor.set_custom(
         window,
         checked.texture,
         checked.hotspot[0],
@@ -118,7 +111,7 @@ pub fn apply_set_cursor_state(cursor: &mut CursorState, window: u64, checked: Ch
 }
 
 /// Clear the script's standing cursor request on `input` for `window`.
-pub fn apply_clear_cursor_request(input: &mut Input, window: u64) {
+pub fn clear_cursor_request(input: &mut Input, window: u64) {
     input.state.set_script_cursor_request(window, None);
 }
 
@@ -139,33 +132,19 @@ pub fn check_set_cursor_icon(
 }
 
 /// Make `icon` what the script asks of `window`'s pointer, in place of the
-/// shape or picture it asked for before. Withdraws any unresolved or active
-/// picture on `cursor` for `window` so the shape wins. The request stands
-/// until the script changes it, and is weighed with the window's others each
-/// time cursors resolve: an element of the UI that owns the pointer outranks
-/// it. The default shape is no request at all, which gives the pointer back.
-pub fn apply_set_cursor_icon(
-    input: &mut Input,
-    cursor: Option<&mut CursorState>,
-    window: u64,
-    icon: CheckedCursorIcon,
-) {
-    apply_set_cursor_icon_input(input, window, icon);
-    if let Some(cursor) = cursor {
-        apply_set_cursor_icon_state(cursor, window);
-    }
-}
-
-/// The [`Input`] half of [`apply_set_cursor_icon`], for callers that borrow
-/// one resource at a time.
-pub fn apply_set_cursor_icon_input(input: &mut Input, window: u64, icon: CheckedCursorIcon) {
+/// shape or picture it asked for before. Callers also call
+/// [`withdraw_cursor_picture`] on [`CursorState`] so any pending or active
+/// picture yields to the shape. The request stands until the script changes
+/// it, and is weighed with the window's others each time cursors resolve: an
+/// element of the UI that owns the pointer outranks it. The default shape is
+/// no request at all, which gives the pointer back.
+pub fn apply_set_cursor_icon(input: &mut Input, window: u64, icon: CheckedCursorIcon) {
     let request = (icon.0 != CursorIcon::Default).then_some(CursorRequest::Icon(icon.0));
     input.state.set_script_cursor_request(window, request);
 }
 
-/// The [`CursorState`] half of [`apply_set_cursor_icon`], withdrawing any
-/// pending or active custom picture on `window`.
-pub fn apply_set_cursor_icon_state(cursor: &mut CursorState, window: u64) {
+/// Withdraw any pending or active custom picture for `window` on `cursor`.
+pub fn withdraw_cursor_picture(cursor: &mut CursorState, window: u64) {
     cursor.withdraw_picture(window);
 }
 
