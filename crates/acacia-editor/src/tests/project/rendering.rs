@@ -323,6 +323,19 @@ fn data_asset_engine_type_skips_build_prompt_even_with_empty_manifest() {
 }
 
 #[test]
+fn data_asset_editor_type_skips_build_prompt() {
+    let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
+        Some(&data_manifest_fixture()),
+        "assets/data/editor_tool.acaciadata",
+        "type = \"Acacia.Editor.UnknownEditorDataAsset\"\n",
+    );
+    let rows = inspector_rows_for(&state, &asset_id);
+    let hint = rows.iter().find(|f| f.group == DATA_HINT_GROUP).unwrap();
+    assert!(hint.value.contains("engine-defined data type"));
+    assert!(!hint.value.contains("Build Scripts"));
+}
+
+#[test]
 fn renderer_asset_uses_builtin_engine_schema_without_script_manifest() {
     let (_temp, state, _service, asset_id, _file) = project_with_data_asset(
         None,

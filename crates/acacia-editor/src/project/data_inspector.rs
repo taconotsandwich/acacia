@@ -94,12 +94,12 @@ pub(super) fn data_inspector_fields(
     }
 }
 
-/// Whether `type_header` names an engine-defined `AcaciaData` type. Engine data
-/// types live in the `Acacia.Engine` namespace, so a fully-qualified header under
-/// that namespace is engine-side and will never be harvested into a project's
-/// script manifest — a `Build Scripts` prompt for it never clears.
+/// Whether `type_header` names an engine- or editor-defined `AcaciaData` type.
+/// Built-in data types live under `Acacia.Engine` or `Acacia.Editor`, so a
+/// fully-qualified header under either namespace is never harvested into a
+/// project's script manifest — a `Build Scripts` prompt for it never clears.
 fn is_engine_data_type(type_header: &str) -> bool {
-    type_header.starts_with("Acacia.Engine.")
+    type_header.starts_with("Acacia.Engine.") || type_header.starts_with("Acacia.Editor.")
 }
 
 /// Read the source for `registry_path` and return its `type` header plus the

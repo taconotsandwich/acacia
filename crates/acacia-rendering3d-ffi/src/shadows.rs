@@ -123,8 +123,8 @@ pub extern "C" fn acacia_shadows_get_filter(out: Out<'_, i32>) -> StatusCode {
         read_shadows(out, |shadows| match shadows.filter() {
             None => -1,
             Some(ShadowFilter::Hard) => 0,
-            Some(ShadowFilter::Pcf) => 1,
             Some(ShadowFilter::Pcss) => 2,
+            Some(_) => 1,
         })
     })
 }

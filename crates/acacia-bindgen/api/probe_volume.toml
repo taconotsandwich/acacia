@@ -53,14 +53,3 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "priority", type = "i32" },
 ]
-
-[[functions]]
-name = "acacia_probe_volume_data_values"
-package = "acacia-rendering3d"
-returns = "i32"
-params = [
-    { name = "handle", type = "u64" },
-    { name = "out_dimensions", type = "*mut u32", web_fixed_elements = 3 },
-    { name = "out_ptr", type = "*mut u16" },
-    { name = "out_len", type = "i32" },
-]

@@ -173,8 +173,8 @@ impl acacia_render3d::EnvironmentPassBuilder for ProbePasses {
     /// Names its pass after the update it was given.
     fn build_frame(&self, graph: &mut RhiRenderGraph, _world: &World, update: SkyEnvironmentUpdate) {
         let name = match update {
-            SkyEnvironmentUpdate::OnChange => "environment_probe",
             SkyEnvironmentUpdate::EveryFrame => "environment_probe_every_frame",
+            _ => "environment_probe",
         };
         graph.import_texture("environment_probe_target", GpuTextureId::PLACEHOLDER);
         graph.add_pass(name, |b| {

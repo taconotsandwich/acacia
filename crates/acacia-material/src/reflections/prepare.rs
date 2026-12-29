@@ -84,6 +84,7 @@ fn prepare_images(
                     };
                     (None, ProbeImage::Realtime(image))
                 }
+                _ => return,
             };
             candidates.push((
                 probe.clone(),
@@ -182,3 +183,7 @@ fn prepare_images(
     state.table = table;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "../tests/reflections/prepare.rs"]
+mod tests;

@@ -48,8 +48,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    position or none. `acacia_mesh_filter_set` and
    `acacia_instanced_mesh_renderer_set` decode and validate `FfiMeshRef`
    through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
-   overlay or command queue. `instanced_mesh` validates every transform write
-   against `MAX_INSTANCED_MESH_INSTANCES` and finite components, records
+   overlay or command queue. `acacia_mesh_renderer_set` preserves an existing
+   `MeshRenderer`'s `global_illumination` and `lightmap_scale` bake layout on
+   both immediate and deferred paths. `instanced_mesh` validates every transform
+   write against `MAX_INSTANCED_MESH_INSTANCES` and finite components, records
    `InstancedMeshError` for `acacia_instanced_mesh_renderer_last_error`, and
    stages deferred slot edits in `PendingInstancedMesh` without cloning full
    transform buffers. Skin influences arrive as two arrays, a count per vertex

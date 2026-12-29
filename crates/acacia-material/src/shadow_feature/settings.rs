@@ -302,8 +302,8 @@ fn options_settings(world: &World) -> Table {
     if let Some(filter) = shadows.filter() {
         let index = match filter {
             ShadowFilter::Hard => 0,
-            ShadowFilter::Pcf => 1,
             ShadowFilter::Pcss => 2,
+            _ => 1,
         };
         settings.insert("filter".to_owned(), Value::Integer(index));
     }

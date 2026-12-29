@@ -44,7 +44,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `skinned_mesh` | `SkinnedMeshRenderer`, `AcaciaSkinnedMeshDeformFeature`, `SkinnedMeshGpuStore`, `SkinnedMeshPipelineError`; `morph` (`MorphTargetSet`), `inputs` (each entity's input buffer: a start word per drawn vertex and one past the last, a joint and a weight word per skin influence, then morph weights and skin matrices; a skinned vertex without weight leaves the renderer undeformed), `shared`, `static_morph`, `position_stream`, `topology`, `pipeline` |
 | `environment_passes`, `global_illumination`, `volumetric_medium` | `EnvironmentPasses` and `EnvironmentPrepareError` the environment hands the sky feature; `GlobalIllumination`; `VolumetricMedium` |
 | `shader_registry` | `VARIANT_SETS`: `gpu_cull`, `skinned_deform` and `skinned_surface_frame` (with `shader-authoring`) |
-| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `InstancedMeshRenderer`, `MeshRef` wire, morph, exposure and cloud helpers |
+| `src/script.rs`, `src/engine.rs` | Explicit script API re-exports; engine-facing camera, `MeshFilter`, `MeshRenderer` bake layout, `InstancedMeshRenderer`, `MeshRef` wire, morph, exposure and cloud helpers |
 
 ## Key types
 

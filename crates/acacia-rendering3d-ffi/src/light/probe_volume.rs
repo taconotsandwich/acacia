@@ -1,6 +1,6 @@
 use crate::ffi_types::FfiProbeVolume;
 use crate::ffi_types::FfiProbeVolumeMode;
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
+use acacia_ffi_abi::{ArgError, Out};
 use acacia_light3d::{Light3DError, ProbeVolume, ProbeVolumeMode, engine};
 use acacia_scripting_core::checked_write::read_component;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -19,6 +19,7 @@ fn encode(volume: &ProbeVolume) -> FfiProbeVolume {
     FfiProbeVolume {
         mode: match volume.mode() {
             ProbeVolumeMode::Baked => FfiProbeVolumeMode::BAKED,
+            _ => unreachable!("unsupported probe volume mode"),
         },
         size_x: size.x,
         size_y: size.y,
@@ -155,39 +156,6 @@ pub extern "C" fn acacia_probe_volume_set_priority(entity: FfiEntity, priority: 
             |volume, value| volume.priority() == *value,
             |volume, value| volume.set_priority(value),
         )
-    })
-}
-
-/// # Safety
-/// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_probe_volume_data_values(
-    handle: u64,
-    out_dimensions: Out<'_, [u32; 3]>,
-    out_ptr: *mut u16,
-    out_len: i32,
-) -> i32 {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
-        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-            Ok(out) => out,
-            Err(err) => {
-                report("out_ptr", err);
-                return -1;
-            }
-        };
-        let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ProbeVolumeData>(handle) else {
-            set_last_error("handle is not loaded probes data");
-            return -1;
-        };
-        let channels = data.rgba16_float();
-        if !out.is_empty() && out.len() < channels.len() {
-            set_last_error("lighting data output is too small");
-            return -1;
-        }
-        out_dimensions.write(data.counts());
-        copy_exact(out, channels).required as i32
     })
 }
 

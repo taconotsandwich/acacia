@@ -164,6 +164,24 @@ public sealed partial class ImportSafetyTests
         Assert.Contains("Imported.OnlyData", shipped.DataManifestJson, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Import_batch_excludes_first_party_editor_assembly_with_generated_data()
+    {
+        string staged = CreateGeneratedDataOnlyAssembly(includeFacade: false, assemblyName: "Acacia.Editor");
+        string cacheDir = ScratchDirectory.Create("acacia-import-first-party-editor-");
+        string originalsOut = Path.Combine(cacheDir, "originals.txt");
+        string wovensOut = Path.Combine(cacheDir, "wovens.txt");
+        string metadataOut = Path.Combine(cacheDir, "metadata.txt");
+
+        ImportBatch.Run(
+            new ImportBatchOptions([staged], ReferencePaths, cacheDir, originalsOut, wovensOut, metadataOut)
+        );
+
+        Assert.Empty(NonEmptyLines(originalsOut));
+        Assert.Empty(NonEmptyLines(wovensOut));
+        Assert.Empty(NonEmptyLines(metadataOut));
+    }
+
     private static string StageFixture()
     {
         var dir = ScratchDirectory.Create("acacia-import-safety-");
@@ -290,12 +308,12 @@ public sealed partial class ImportSafetyTests
         assembly.Write(dll);
     }
 
-    private static string CreatePureDataAssembly(bool nested, bool isAbstract)
+    private static string CreatePureDataAssembly(bool nested, bool isAbstract, string assemblyName = "PureData")
     {
         string directory = ScratchDirectory.Create("acacia-import-pure-data-");
-        string path = Path.Combine(directory, "PureData.dll");
-        var name = new AssemblyNameDefinition("PureData", new Version(1, 0, 0, 0));
-        using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(name, "PureData", ModuleKind.Dll);
+        string path = Path.Combine(directory, $"{assemblyName}.dll");
+        var name = new AssemblyNameDefinition(assemblyName, new Version(1, 0, 0, 0));
+        using AssemblyDefinition assembly = AssemblyDefinition.CreateAssembly(name, assemblyName, ModuleKind.Dll);
         ModuleDefinition module = assembly.MainModule;
         using AssemblyDefinition engine = AssemblyDefinition.ReadAssembly(ReferencePaths[0]);
         var engineReference = new AssemblyNameReference(engine.Name.Name, engine.Name.Version);
@@ -325,9 +343,9 @@ public sealed partial class ImportSafetyTests
         return path;
     }
 
-    private static string CreateGeneratedDataOnlyAssembly(bool includeFacade)
+    private static string CreateGeneratedDataOnlyAssembly(bool includeFacade, string assemblyName = "PureData")
     {
-        string path = CreatePureDataAssembly(nested: false, isAbstract: false);
+        string path = CreatePureDataAssembly(nested: false, isAbstract: false, assemblyName: assemblyName);
         using var assembly = AssemblyDefinition.ReadAssembly(path, new ReaderParameters { InMemory = true });
         ModuleDefinition module = assembly.MainModule;
         const string dataFullName = "Imported.OnlyData";

@@ -1,6 +1,7 @@
 use acacia_binary::Value;
 use acacia_node::{DescriptorField, NodeError};
 
+#[non_exhaustive]
 #[repr(u8)]
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum GlobalIllumination {

@@ -68,28 +68,37 @@ impl From<MeshRenderer> for FfiMeshRenderer {
     }
 }
 
-impl TryFrom<FfiMeshRenderer> for MeshRenderer {
-    type Error = StatusCode;
-    fn try_from(ffi: FfiMeshRenderer) -> Result<Self, Self::Error> {
-        validate_mesh_renderer(&ffi)?;
-        Ok(MeshRenderer::default()
-            .with_material(MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))))
-            .with_sort_order(SortOrder::new(ffi.sort_order))
-            .with_sort_layer(SortLayer::new(ffi.sort_layer))
-            .with_casts_shadows(ffi.casts_shadows != 0)
-            .with_global_illumination(if ffi.global_illumination == 1 {
-                acacia_render3d::GlobalIllumination::Lightmap
-            } else {
-                acacia_render3d::GlobalIllumination::ProbeVolumes
-            })
-            .with_lightmap_scale(ffi.lightmap_scale))
-    }
-}
-
 pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_core::Entity, data: &FfiMeshRenderer) {
+    let material = MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(data.material)));
+    let sort_order = SortOrder::new(data.sort_order);
+    let sort_layer = SortLayer::new(data.sort_layer);
+    let casts_shadows = data.casts_shadows != 0;
+    let existing_changed = world.get_component::<MeshRenderer>(entity).map(|existing| {
+        existing.material() != material
+            || existing.sort_order() != sort_order
+            || existing.sort_layer() != sort_layer
+            || existing.casts_shadows() != casts_shadows
+    });
+    match existing_changed {
+        Some(false) => return,
+        Some(true) => {
+            if let Some(mut existing) = world.get_component_mut::<MeshRenderer>(entity) {
+                existing.set_material(material);
+                existing.set_sort_order(sort_order);
+                existing.set_sort_layer(sort_layer);
+                existing.set_casts_shadows(casts_shadows);
+            }
+            return;
+        }
+        None => {}
+    }
     world.add_component(
         entity,
-        MeshRenderer::try_from(*data).expect("mesh renderer writes validate their fields"),
+        MeshRenderer::default()
+            .with_material(material)
+            .with_sort_order(sort_order)
+            .with_sort_layer(sort_layer)
+            .with_casts_shadows(casts_shadows),
     );
 }
 
@@ -97,12 +106,6 @@ pub(super) use acacia_scripting_core::ffi::validation::bool_from_u8 as require_b
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
     require_bool_byte(data.casts_shadows, "casts_shadows")?;
-    if data.global_illumination > 1 || !data.lightmap_scale.is_finite() || data.lightmap_scale <= 0.0 {
-        set_last_error(
-            "global_illumination must be ProbeVolumes or Lightmap and lightmap_scale must be finite and positive",
-        );
-        return Err(StatusCode::InvalidArgument);
-    }
     Ok(())
 }
 
@@ -117,8 +120,8 @@ pub(super) fn ffi_from_pending_mesh_renderer(
             sort_order: pending.sort_order?,
             sort_layer: pending.sort_layer?,
             casts_shadows: pending.casts_shadows?,
-            global_illumination: pending.global_illumination?,
-            lightmap_scale: pending.lightmap_scale?,
+            global_illumination: acacia_render3d::GlobalIllumination::ProbeVolumes as u8,
+            lightmap_scale: 1.0,
         },
     };
     if let Some(material) = pending.material {
@@ -132,12 +135,6 @@ pub(super) fn ffi_from_pending_mesh_renderer(
     }
     if let Some(casts_shadows) = pending.casts_shadows {
         out.casts_shadows = casts_shadows;
-    }
-    if let Some(value) = pending.global_illumination {
-        out.global_illumination = value;
-    }
-    if let Some(value) = pending.lightmap_scale {
-        out.lightmap_scale = value;
     }
     Some(out)
 }

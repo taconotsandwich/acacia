@@ -112,7 +112,7 @@ public static class ImportBatch
 
         using AssemblyDefinition assembly = AssemblyDefinition.ReadAssembly(path, readerParameters);
         ModuleDefinition module = assembly.MainModule;
-        if (ImportFacadePass.IsEngineAssembly(module))
+        if (ImportFacadePass.IsEngineAssembly(module) || ImportFacadePass.IsEditorAssembly(module))
         {
             return ImportCandidateKind.Excluded;
         }

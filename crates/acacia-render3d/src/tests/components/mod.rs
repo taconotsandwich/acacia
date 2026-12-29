@@ -62,3 +62,14 @@ fn component_names_match_3d_public_api() {
 fn billboard_indices_expand_per_quad() {
     assert_eq!(billboard_indices(2), vec![0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4]);
 }
+
+#[test]
+fn mesh_renderer_bake_layout_updates_through_engine_helpers() {
+    let mut renderer = MeshRenderer::default();
+    assert_eq!(renderer.global_illumination(), GlobalIllumination::ProbeVolumes);
+    assert_eq!(renderer.lightmap_scale(), 1.0);
+    crate::engine::set_mesh_renderer_global_illumination(&mut renderer, GlobalIllumination::Lightmap);
+    crate::engine::set_mesh_renderer_lightmap_scale(&mut renderer, 2.5);
+    assert_eq!(renderer.global_illumination(), GlobalIllumination::Lightmap);
+    assert_eq!(renderer.lightmap_scale(), 2.5);
+}

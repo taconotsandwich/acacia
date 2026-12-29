@@ -104,15 +104,14 @@ fn render(
     authored_emission: bool,
 ) -> (Vec<Vec3>, f32) {
     let wall = scene.wall_entity();
-    scene
-        .world_mut()
-        .get_component_mut::<MeshRenderer>(wall)
-        .unwrap()
-        .set_global_illumination(if baked {
+    acacia_render3d::engine::set_mesh_renderer_global_illumination(
+        &mut scene.world_mut().get_component_mut::<MeshRenderer>(wall).unwrap(),
+        if baked {
             GlobalIllumination::Lightmap
         } else {
             GlobalIllumination::ProbeVolumes
-        });
+        },
+    );
     scene.paint(
         PbrMaterial::default()
             .with_base_color(acacia_core::Color::from_linear(albedo.extend(1.0)))

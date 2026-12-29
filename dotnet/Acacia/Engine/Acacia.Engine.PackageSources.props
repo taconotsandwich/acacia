@@ -1881,7 +1881,6 @@
     <Compile Include="Lighting3D/ProbeVolume.cs" />
     <Compile Include="Lighting3D/ProbeVolumeDataAsset.cs" />
     <Compile Include="Lighting3D/LightmapDataAsset.cs" />
-    <Compile Include="Lighting3D/LightingBakeProfileAsset.cs" />
     <Compile Include="Enablement/ProbeVolume.g.cs" />
     <Compile Include="Lighting3D/RectLight.cs" />
     <Compile Include="Enablement/RectLight.g.cs" />

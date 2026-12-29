@@ -73,6 +73,7 @@
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />
     <Compile Include="EditorLighting.cs" />
+    <Compile Include="LightingBakeProfileAsset.cs" />
     <Compile Include="EditorReports.cs" />
     <Compile Include="EditorSessionContext.cs" />
     <Compile Include="RouteIds.g.cs" />

@@ -73,11 +73,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             &mut scene.world_mut().get_component_mut::<MeshFilter>(wall).unwrap(),
             loaded(mesh),
         );
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(wall)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::Lightmap);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(wall).unwrap(),
+            GlobalIllumination::Lightmap,
+        );
 
         let environment = crate::lighting::fixture::reflection_sky(gpu, Vec3::ZERO);
         let mut sh = [[0.0_f32; 4]; 9];
@@ -148,18 +147,16 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         );
         scene.set_exposure(0.0);
 
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(wall)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::ProbeVolumes);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(wall).unwrap(),
+            GlobalIllumination::ProbeVolumes,
+        );
         let ordinary = scene.render();
         assert!(ordinary.pixel(ordinary.width / 2, ordinary.height / 2).max_element() < 0.0001);
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(wall)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::Lightmap);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(wall).unwrap(),
+            GlobalIllumination::Lightmap,
+        );
         scene
             .world_mut()
             .get_component_mut::<NodeInstanceSource>(wall)
@@ -240,11 +237,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             split.pre_exposure,
             "shared material right instance",
         );
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(right)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::ProbeVolumes);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(right).unwrap(),
+            GlobalIllumination::ProbeVolumes,
+        );
         let changed = scene.render();
         close(
             changed.pixel(changed.width / 4, changed.height / 2),
@@ -254,11 +250,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
         );
         assert!(changed.pixel(changed.width * 3 / 4, changed.height / 2).max_element() < 0.0001);
         println!("li41 {role} {config}: shared-material per-instance GI selection reached");
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(right)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::Lightmap);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(right).unwrap(),
+            GlobalIllumination::Lightmap,
+        );
         if role == "portable" && config.path == RenderingPath::Forward && config.samples == 1 && config.scale == 1.0 {
             scene.paint(PbrMaterial::default().with_alpha_mode(AlphaMode::Blend));
             let blended_material = scene
@@ -354,11 +349,10 @@ fn check_lightmaps(gpu: &GpuDevice, role: &str) {
             static_frame.pre_exposure,
             "static right GI",
         );
-        scene
-            .world_mut()
-            .get_component_mut::<MeshRenderer>(right)
-            .unwrap()
-            .set_global_illumination(GlobalIllumination::ProbeVolumes);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut scene.world_mut().get_component_mut::<MeshRenderer>(right).unwrap(),
+            GlobalIllumination::ProbeVolumes,
+        );
         let static_changed = scene.render();
         close(
             static_changed.pixel(static_changed.width / 4, static_changed.height / 2),

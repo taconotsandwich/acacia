@@ -43,9 +43,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
             .with_material(MaterialId(material_id))
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(2))
-            .with_casts_shadows(true)
-            .with_global_illumination(acacia_render3d::GlobalIllumination::ProbeVolumes)
-            .with_lightmap_scale(1.0),
+            .with_casts_shadows(true),
     );
     app.world.add_component(entity, vertical_collider());
     app.world.add_component(entity, Rigidbody3D::default());

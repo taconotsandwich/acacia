@@ -45,6 +45,7 @@ public sealed partial class ImportFacadePass : IWeaverPass
     private static readonly ulong FieldlessScriptLayoutId = ShippedMetadataCanonicalizer.FieldlessScriptLayoutId;
     private static readonly string SystemAssemblyName = typeof(NonSerializedAttribute).Assembly.GetName().Name!;
     private const string EngineAssemblyName = "Acacia.Engine";
+    private const string EditorAssemblyName = "Acacia.Editor";
     private const string ScriptRuntimeFullName = ManagedTypeNames.ScriptRuntime;
     private const string AcaciaScriptFullName = ManagedTypeNames.AcaciaScript;
     private const string AcaciaDataAssetFullName = ManagedTypeNames.AcaciaDataAsset;
@@ -95,6 +96,9 @@ public sealed partial class ImportFacadePass : IWeaverPass
 
     /// <summary>The engine assembly itself, which is woven by a different path.</summary>
     public static bool IsEngineAssembly(ModuleDefinition module) => module.Assembly.Name.Name == EngineAssemblyName;
+
+    /// <summary>The first-party editor assembly, which is never import-woven as a game library.</summary>
+    public static bool IsEditorAssembly(ModuleDefinition module) => module.Assembly.Name.Name == EditorAssemblyName;
 
     /// <summary>
     /// The concrete, non-generic <c>AcaciaScript</c> subclasses in
