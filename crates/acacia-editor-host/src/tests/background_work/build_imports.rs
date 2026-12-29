@@ -141,17 +141,26 @@ impl Fixture {
         )
     }
 
-    pub(super) fn until(&self, mut ready: impl FnMut() -> bool) {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while !ready() {
-            assert!(Instant::now() < deadline, "background work did not settle");
-            self.tick();
-            std::thread::sleep(Duration::from_millis(2));
-        }
+    pub(super) fn until(&self, ready: impl FnMut() -> bool) {
+        wait_until(
+            |_| {
+                self.tick();
+            },
+            ready,
+        );
     }
 
     fn waiting(&self) -> bool {
         self.session.borrow().jobs().iter().any(|job| job.message == WAITING)
+    }
+}
+
+pub(super) fn wait_until(mut tick: impl FnMut(Instant), mut ready: impl FnMut() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    while !ready() {
+        assert!(Instant::now() < deadline, "background work did not settle");
+        tick(Instant::now());
+        std::thread::sleep(Duration::from_millis(2));
     }
 }
 
