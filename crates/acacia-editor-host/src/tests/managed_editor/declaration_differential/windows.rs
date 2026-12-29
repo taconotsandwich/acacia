@@ -377,6 +377,7 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
     let closed = RegisteredWindowView {
         id: "main".into(),
         declaration_id: "main".into(),
+        title: "first main".into(),
         ..Default::default()
     };
     assert_eq!(view("main"), closed);

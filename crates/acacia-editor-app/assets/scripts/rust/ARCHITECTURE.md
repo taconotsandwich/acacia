@@ -55,7 +55,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `dock`, `shell_dock` | `EditorDock`, the dock view in `src/dock/view.rs` |
 | `hierarchy`, `tree_drag`, `tree_input`, `rename` | Hierarchy rows, drag and drop, keyboard and rename |
 | `inspector`, `component_guis`, `component_icons` | Inspector rows, drafts, pickers, menus, pointer scrubbing (`src/inspector/scrub.rs`) and component editor GUIs |
-| `command_palette` | `CommandPalette` and the `PaletteTarget` it runs |
+| `command_palette` | `CommandPalette` (menu and declared non-menu commands, titled dock/managed panels, nodes, assets) and the `PaletteTarget` it runs |
 | `asset_browser`, `asset_actions`, `asset_drag`, `asset_preview`, `asset_structure` | Asset panels and their actions (including declared `Assets/` extension-filtered context items and Sprite 9-slice/pivot drags in `asset_preview`) |
 | `viewport` | Viewport and Game View pointer, keyboard, text input, toolbar (including 2D `1/PPU` pixel snap and Game View integer scale) and overlays |
 | `play_games` | The running games of Play: which has the focus, which is next to it, and moving there |

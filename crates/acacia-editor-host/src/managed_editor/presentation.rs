@@ -165,6 +165,31 @@ fn menu_entries<'a>(
     entries.into_iter().map(|(_, _, entry)| entry).collect::<Vec<_>>()
 }
 
+/// Every declared command, with its global shortcut when one is declared.
+pub fn managed_command_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
+    let mut entries = declarations
+        .commands
+        .iter()
+        .map(|command| {
+            let title = if command.display_name.trim().is_empty() {
+                command.id.clone()
+            } else {
+                command.display_name.clone()
+            };
+            ManagedMenuEntry {
+                title,
+                command_id: command.id.clone(),
+                unavailable: None,
+                enabled: true,
+                shortcut: global_shortcut(declarations, &command.id),
+                extensions: Vec::new(),
+            }
+        })
+        .collect::<Vec<_>>();
+    entries.sort_by(|a, b| a.title.cmp(&b.title).then_with(|| a.command_id.cmp(&b.command_id)));
+    entries
+}
+
 fn global_shortcut(declarations: &ManagedEditorDeclarations, command_id: &str) -> Option<ShortcutChord> {
     declarations
         .shortcuts
@@ -230,6 +255,8 @@ pub struct EditorDeclarationSnapshot {
     pub menus: Vec<ManagedMenuEntry>,
     /// The `Assets/...` menu entries, for the top Assets menu.
     pub asset_menus: Vec<ManagedMenuEntry>,
+    /// Every declared command, for command palette search beyond menus.
+    pub commands: Vec<ManagedMenuEntry>,
     pub shortcuts: Vec<ShortcutEntry>,
     pub windows: Vec<RegisteredWindowView>,
     /// The overlays each open viewport holds.
@@ -242,12 +269,33 @@ pub struct EditorDeclarationSnapshot {
 pub struct RegisteredWindowView {
     pub id: String,
     pub declaration_id: String,
+    /// The human-readable title shown in tabs and the command palette.
+    pub title: String,
     pub instance: u64,
     pub error: Option<String>,
     /// The project-relative document the open window presents in its panel.
     pub document: Option<String>,
     /// How many repaints the open window requested; a change republishes it.
     pub repaints: u64,
+}
+
+fn resolved_window_title(
+    declarations: &ManagedEditorDeclarations,
+    id: &str,
+    declaration_id: &str,
+    runtime_title: &str,
+) -> String {
+    if !runtime_title.trim().is_empty() {
+        return runtime_title.to_owned();
+    }
+    declarations
+        .windows
+        .iter()
+        .find(|window| window.id == declaration_id)
+        .map(|window| window.title.as_str())
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or(id)
+        .to_owned()
 }
 
 impl EditorDeclarationSnapshot {
@@ -268,12 +316,15 @@ impl EditorDeclarationSnapshot {
                 .into_iter()
                 .map(|id| {
                     let content = services.extension_window_content(&id).unwrap_or_default();
+                    let declaration_id = if content.declaration_id.is_empty() {
+                        id.clone()
+                    } else {
+                        content.declaration_id
+                    };
+                    let title = resolved_window_title(&declarations, &id, &declaration_id, &content.title);
                     RegisteredWindowView {
-                        declaration_id: if content.declaration_id.is_empty() {
-                            id.clone()
-                        } else {
-                            content.declaration_id
-                        },
+                        title,
+                        declaration_id,
                         error: services.extension_window_error(&id),
                         id,
                         instance: content.instance,
@@ -300,6 +351,7 @@ impl EditorDeclarationSnapshot {
                 .into_iter()
                 .map(menu)
                 .collect(),
+            commands: managed_command_entries(&declarations).into_iter().map(menu).collect(),
             overlays: services.viewport_overlays(),
             settings_page: services.settings_page(),
             shortcuts: shortcut_entries(&declarations)
@@ -316,6 +368,76 @@ impl EditorDeclarationSnapshot {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::managed_editor::{CommandDeclaration, EditorWindowDeclaration, ShortcutDeclaration};
+
+    #[test]
+    fn managed_command_entries_carry_titles_and_global_shortcuts() {
+        let declarations = ManagedEditorDeclarations {
+            commands: vec![
+                CommandDeclaration {
+                    id: "studio.beta".into(),
+                    display_name: "Beta Action".into(),
+                    category: "Tools".into(),
+                    description: String::new(),
+                },
+                CommandDeclaration {
+                    id: "studio.blank".into(),
+                    display_name: "   ".into(),
+                    category: "Tools".into(),
+                    description: String::new(),
+                },
+            ],
+            shortcuts: vec![
+                ShortcutDeclaration {
+                    command_id: "studio.beta".into(),
+                    shortcut: "F9".into(),
+                    context: None,
+                },
+                ShortcutDeclaration {
+                    command_id: "studio.blank".into(),
+                    shortcut: "F8".into(),
+                    context: Some("studio.window".into()),
+                },
+            ],
+            ..Default::default()
+        };
+
+        let entries = managed_command_entries(&declarations);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].title, "Beta Action");
+        assert_eq!(entries[0].command_id, "studio.beta");
+        assert_eq!(entries[0].shortcut, Some(ShortcutChord::parse("F9").unwrap()));
+        assert_eq!(entries[1].title, "studio.blank");
+        assert_eq!(entries[1].shortcut, None);
+    }
+
+    #[test]
+    fn resolved_window_title_prefers_runtime_then_declared_then_id() {
+        let declarations = ManagedEditorDeclarations {
+            windows: vec![EditorWindowDeclaration {
+                id: "studio.tool".into(),
+                title: "Declared Tool".into(),
+                category: "Tools".into(),
+                default_dock_area: "Right".into(),
+                instances: Default::default(),
+                opens: Vec::new(),
+            }],
+            ..Default::default()
+        };
+
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.tool#2", "studio.tool", "Runtime Title"),
+            "Runtime Title"
+        );
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.tool#2", "studio.tool", "   "),
+            "Declared Tool"
+        );
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.unknown", "studio.unknown", ""),
+            "studio.unknown"
+        );
+    }
 
     #[test]
     fn asset_path_matches_extensions_handles_slashes_case_and_empty_filters() {
