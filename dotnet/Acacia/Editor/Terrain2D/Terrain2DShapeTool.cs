@@ -2,10 +2,10 @@ using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Undo;
-using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Curves;
+using Acacia.Engine.Gizmos;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Terrain2D;
 
@@ -19,6 +19,8 @@ namespace Acacia.Editor.Terrain2D;
 )]
 internal sealed partial class Terrain2DShapeTool : EditorTool
 {
+    private const ulong TangentHandleIdBase = 1UL << 32;
+
     public static Terrain2DShapeTool? Active { get; private set; }
     public IReadOnlyList<int> SelectedPoints => Array.AsReadOnly(_selected.ToArray());
     public event Action? SelectionChanged;
@@ -40,6 +42,8 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     private Gesture _gesture;
     private int _handle;
     private bool _leftHandle;
+    private bool _ignoreHandleDrag;
+    private Vector2 _dragStartLocal;
     private Vector2 _down;
     private Vector2 _boxStart;
     private Vector2 _boxEnd;
@@ -52,6 +56,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         None,
         Points,
         Tangent,
+        InsertedPoint,
         Box,
     }
 
@@ -203,12 +208,12 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     /// <summary>The fewest points the terrain draws with: three when closed, two when open.</summary>
     private int MinimumPoints => _closed ? 3 : 2;
 
-    private void BeginGesture(Gesture kind)
+    private void BeginInsertedGesture()
     {
         _before = (_points.ToArray(), _styles.ToArray());
         _dragPoints = _points.ToArray();
-        _operation = EditorUndo.BeginOperationScope("Move shape points");
-        _gesture = kind;
+        _operation = EditorUndo.BeginOperationScope("Insert terrain point");
+        _gesture = Gesture.InsertedPoint;
     }
 
     private void EndGesture()
@@ -217,13 +222,206 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         _operation = null;
         _before = null;
         _dragPoints = null;
+        _ignoreHandleDrag = false;
         _gesture = Gesture.None;
         scope?.Dispose();
+    }
+
+    private static ulong VertexHandleId(int index) => (ulong)(index + 1);
+
+    private static ulong TangentHandleId(int index, bool left) =>
+        TangentHandleIdBase + ((ulong)index << 1) + (left ? 0UL : 1UL);
+
+    private static bool TryParseVertexHandleId(ulong id, out int index)
+    {
+        if (id >= 1UL && id < TangentHandleIdBase)
+        {
+            index = (int)(id - 1UL);
+            return true;
+        }
+
+        index = -1;
+        return false;
+    }
+
+    private static bool TryParseTangentHandleId(ulong id, out int index, out bool left)
+    {
+        if (id >= TangentHandleIdBase)
+        {
+            ulong offset = id - TangentHandleIdBase;
+            index = (int)(offset >> 1);
+            left = (offset & 1UL) == 0UL;
+            return true;
+        }
+
+        index = -1;
+        left = false;
+        return false;
     }
 
     private Vector2 World(Vector2 local) => Vector2.Transform(local, _localToWorld);
 
     private Vector3 World3(Vector2 local) => new(World(local), 0);
+
+    protected override void OnHandle(in ToolHandleEvent e)
+    {
+        if (TryParseVertexHandleId(e.Id, out int vertexIndex))
+        {
+            HandleVertexEvent(vertexIndex, in e);
+            return;
+        }
+
+        if (TryParseTangentHandleId(e.Id, out int pointIndex, out bool left))
+            HandleTangentEvent(pointIndex, left, in e);
+    }
+
+    private void HandleVertexEvent(int index, in ToolHandleEvent e)
+    {
+        switch (e.Phase)
+        {
+            case ToolHandlePhase.Started:
+                _preview = null;
+                if (
+                    _node is null
+                    || !_invertible
+                    || index < 0
+                    || index >= _points.Length
+                    || e.Value is not ToolHandleValue.Position2D start
+                )
+                {
+                    _ignoreHandleDrag = true;
+                    return;
+                }
+
+                _ignoreHandleDrag = false;
+                if (e.Modifiers.HasFlag(ToolModifiers.Shift))
+                {
+                    Select(
+                        _selected.Contains(index)
+                            ? _selected.Where(item => item != index).ToArray()
+                            : _selected.Append(index)
+                    );
+                    if (!_selected.Contains(index))
+                    {
+                        _ignoreHandleDrag = true;
+                        return;
+                    }
+                }
+                else if (!_selected.Contains(index))
+                    Select(new[] { index });
+
+                _handle = index;
+                _dragPoints = _points.ToArray();
+                _dragStartLocal = Vector2.Transform(start.Value, _worldToLocal);
+                _gesture = Gesture.Points;
+                break;
+
+            case ToolHandlePhase.Changed:
+                if (
+                    _ignoreHandleDrag
+                    || _gesture != Gesture.Points
+                    || _dragPoints is null
+                    || e.Value is not ToolHandleValue.Position2D current
+                )
+                    return;
+
+                var delta = Vector2.Transform(current.Value, _worldToLocal) - _dragStartLocal;
+                var next = _dragPoints.ToArray();
+                foreach (int selectedIndex in _selected)
+                {
+                    if (selectedIndex < next.Length)
+                    {
+                        next[selectedIndex] = _dragPoints[selectedIndex] with
+                        {
+                            Position = _dragPoints[selectedIndex].Position + delta,
+                        };
+                    }
+                }
+
+                Write(next);
+                break;
+
+            case ToolHandlePhase.Ended:
+                _dragPoints = null;
+                _ignoreHandleDrag = false;
+                _gesture = Gesture.None;
+                break;
+
+            case ToolHandlePhase.Cancelled:
+                _dragPoints = null;
+                _ignoreHandleDrag = false;
+                _gesture = Gesture.None;
+                Refresh();
+                break;
+        }
+    }
+
+    private void HandleTangentEvent(int index, bool left, in ToolHandleEvent e)
+    {
+        switch (e.Phase)
+        {
+            case ToolHandlePhase.Started:
+                _preview = null;
+                if (
+                    _node is null
+                    || !_invertible
+                    || index < 0
+                    || index >= _points.Length
+                    || !HasHandles(_points[index])
+                    || e.Value is not ToolHandleValue.Position2D start
+                )
+                {
+                    _ignoreHandleDrag = true;
+                    return;
+                }
+
+                _ignoreHandleDrag = false;
+                _handle = index;
+                _leftHandle = left;
+                _dragPoints = _points.ToArray();
+                _dragStartLocal = Vector2.Transform(start.Value, _worldToLocal);
+                _gesture = Gesture.Tangent;
+                break;
+
+            case ToolHandlePhase.Changed:
+                if (
+                    _ignoreHandleDrag
+                    || _gesture != Gesture.Tangent
+                    || _dragPoints is null
+                    || _handle >= _dragPoints.Length
+                    || e.Value is not ToolHandleValue.Position2D current
+                )
+                    return;
+
+                var delta = Vector2.Transform(current.Value, _worldToLocal) - _dragStartLocal;
+                var next = _dragPoints.ToArray();
+                var point = _dragPoints[_handle];
+                var tangent = (_leftHandle ? point.InTangent : point.OutTangent) + delta;
+                var opposite = _leftHandle ? point.OutTangent : point.InTangent;
+                if (point.Mode == SplineTangentMode.Continuous && tangent.LengthSquared() > 0)
+                    opposite = -Vector2.Normalize(tangent) * opposite.Length();
+                next[_handle] = point with
+                {
+                    InTangent = _leftHandle ? tangent : opposite,
+                    OutTangent = _leftHandle ? opposite : tangent,
+                };
+                Write(next);
+                break;
+
+            case ToolHandlePhase.Ended:
+                _dragPoints = null;
+                _ignoreHandleDrag = false;
+                _gesture = Gesture.None;
+                break;
+
+            case ToolHandlePhase.Cancelled:
+                _dragPoints = null;
+                _ignoreHandleDrag = false;
+                _gesture = Gesture.None;
+                Refresh();
+                break;
+        }
+    }
 
     protected override ToolResponse OnKey(in ToolKeyEvent e)
     {
@@ -306,8 +504,8 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         if (_node is null)
             return;
-        // The editor theme's accent, and its dim text color for points that
-        // are not selected.
+        // The editor theme's accent for the spline outline, and its dim text color
+        // for unselected vertices and tangent connector lines.
         var accent = new Color(0x6e / 255f, 0x94 / 255f, 0xcc / 255f, 1f);
         var neutral = new Color(0xa8 / 255f, 0xa5 / 255f, 0xb2 / 255f, 1f);
         for (int index = 1; index < _outline.Length; index++)
@@ -317,14 +515,33 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         for (int index = 0; index < _points.Length; index++)
         {
             var point = _points[index];
-            draw.ScreenSquare(World3(point.Position), 8, _selected.Contains(index) ? accent : neutral);
-            if (!_selected.Contains(index) || !HasHandles(point))
+            bool selected = _selected.Contains(index);
+            draw.Handle(
+                ToolHandle.FreeMove2D(
+                    VertexHandleId(index),
+                    World(point.Position),
+                    sizePx: 8f,
+                    shape: GizmoMarkerShape.Square,
+                    color: selected ? null : neutral,
+                    label: "Move shape points"
+                )
+            );
+            if (!selected || !HasHandles(point))
                 continue;
-            foreach (var tangent in new[] { point.InTangent, point.OutTangent })
+            foreach (bool left in new[] { true, false })
             {
-                var at = World3(point.Position + tangent);
-                draw.Line(World3(point.Position), at, neutral);
-                draw.ScreenDisc(at, 6, accent);
+                var tangent = left ? point.InTangent : point.OutTangent;
+                var worldPos = World(point.Position + tangent);
+                draw.Line(World3(point.Position), new Vector3(worldPos, 0), neutral);
+                draw.Handle(
+                    ToolHandle.FreeMove2D(
+                        TangentHandleId(index, left),
+                        worldPos,
+                        sizePx: 6f,
+                        shape: GizmoMarkerShape.Dot,
+                        label: "Move shape tangent"
+                    )
+                );
             }
         }
         if (_preview is { } insertion)
@@ -363,10 +580,10 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         }
         if (e.Phase == ToolPointerPhase.Down)
             return BeginPointer(e, local);
-        if (_gesture == Gesture.None)
+        if (_gesture is not (Gesture.Box or Gesture.InsertedPoint))
             return ToolResponse.Handled;
         if (e.Phase == ToolPointerPhase.Drag || e.Phase == ToolPointerPhase.Up)
-            Drag(e, local);
+            DragPointer(e, local);
         if (e.Phase == ToolPointerPhase.Up)
             EndGesture();
         return ToolResponse.Handled;
@@ -376,42 +593,6 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         _preview = null;
         _down = local;
-        for (int index = 0; index < _points.Length; index++)
-        {
-            if (Vector2.Distance(Screen(_points[index].Position), e.Position) > 8)
-                continue;
-            if (e.Modifiers.HasFlag(ToolModifiers.Shift))
-            {
-                Select(
-                    _selected.Contains(index)
-                        ? _selected.Where(item => item != index).ToArray()
-                        : _selected.Append(index)
-                );
-                if (!_selected.Contains(index))
-                    return ToolResponse.Handled;
-            }
-            else if (!_selected.Contains(index))
-                Select(new[] { index });
-            _handle = index;
-            BeginGesture(Gesture.Points);
-            return ToolResponse.Captured;
-        }
-        foreach (int index in _selected)
-        {
-            var point = _points[index];
-            if (!HasHandles(point))
-                continue;
-            foreach (bool left in new[] { true, false })
-            {
-                var tangent = left ? point.InTangent : point.OutTangent;
-                if (Vector2.Distance(Screen(point.Position + tangent), e.Position) > 6)
-                    continue;
-                _handle = index;
-                _leftHandle = left;
-                BeginGesture(Gesture.Tangent);
-                return ToolResponse.Captured;
-            }
-        }
         if (
             Nearest(local, out float fraction, out _)
             && _spline.TrySplit(fraction, out var split)
@@ -424,7 +605,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             )
         )
         {
-            BeginGesture(Gesture.Points);
+            BeginInsertedGesture();
             var styles = _styles.ToList();
             styles.Insert(inserted, style);
             _handle = inserted;
@@ -440,7 +621,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         return ToolResponse.Captured;
     }
 
-    private void Drag(in ToolPointerEvent e, Vector2 local)
+    private void DragPointer(in ToolPointerEvent e, Vector2 local)
     {
         if (_gesture == Gesture.Box)
         {
@@ -468,39 +649,8 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             Write(next);
             return;
         }
-        var snap = new Viewport(new ViewportId("world")).SnapSettings;
-        if (snap.Enabled && float.IsFinite(snap.MoveStep) && snap.MoveStep > 0)
-        {
-            var anchor =
-                original[_handle].Position
-                + (
-                    _gesture == Gesture.Tangent
-                        ? (_leftHandle ? original[_handle].InTangent : original[_handle].OutTangent)
-                        : Vector2.Zero
-                );
-            var world = World(anchor + delta);
-            world =
-                new Vector2(MathF.Round(world.X / snap.MoveStep), MathF.Round(world.Y / snap.MoveStep)) * snap.MoveStep;
-            delta = Vector2.Transform(world, _worldToLocal) - anchor;
-        }
-        if (_gesture == Gesture.Points)
-        {
-            foreach (int index in _selected)
-                next[index] = original[index] with { Position = original[index].Position + delta };
-        }
-        else
-        {
-            var point = original[_handle];
-            var tangent = (_leftHandle ? point.InTangent : point.OutTangent) + delta;
-            var opposite = _leftHandle ? point.OutTangent : point.InTangent;
-            if (point.Mode == SplineTangentMode.Continuous && tangent.LengthSquared() > 0)
-                opposite = -Vector2.Normalize(tangent) * opposite.Length();
-            next[_handle] = point with
-            {
-                InTangent = _leftHandle ? tangent : opposite,
-                OutTangent = _leftHandle ? opposite : tangent,
-            };
-        }
+        foreach (int index in _selected)
+            next[index] = original[index] with { Position = original[index].Position + delta };
         Write(next);
     }
 

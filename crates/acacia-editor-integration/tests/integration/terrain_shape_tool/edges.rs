@@ -137,8 +137,32 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
         !tools.with(|services| services.draw_extension_tool()),
         "drawing must not dispatch editor queries every frame"
     );
-    assert!(tools.shapes.lock().unwrap().iter().any(|shape| matches!(shape,
-        ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0)));
+    let vertex_handles = tools
+        .handles
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|handle| {
+            matches!(
+                handle.spec,
+                ToolHandleKind::FreeMove2D {
+                    size_px,
+                    shape: GizmoMarkerShape::Square,
+                    ..
+                } if (size_px - 8.0).abs() < 1e-4
+            )
+        })
+        .count();
+    assert_eq!(vertex_handles, 4, "expected 4 declarative FreeMove2D vertex handles");
+    assert!(
+        !tools
+            .shapes
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|shape| matches!(shape, ToolShape::ScreenSquare { .. })),
+        "vertices must be declared as ToolHandles, not ScreenSquare tool shapes"
+    );
 }
 
 #[test]
