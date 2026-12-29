@@ -5,7 +5,7 @@ use half::f16;
 use std::path::{Path, PathBuf};
 use uuid::Uuid;
 
-use crate::probe_volume::MAX_PROBES_PER_AXIS;
+use crate::probe_volume::ProbeVolume;
 
 /// Rgba16Float texels each probe stores.
 pub const PROBE_VOLUME_TEXELS_PER_PROBE: usize = 5;
@@ -152,7 +152,7 @@ pub(crate) fn encode_channel(value: f32) -> u16 {
 fn probe_count(counts: [u32; 3]) -> Option<usize> {
     counts
         .iter()
-        .all(|count| (2..=MAX_PROBES_PER_AXIS).contains(count))
+        .all(|count| (2..=ProbeVolume::MAX_PROBES_PER_AXIS).contains(count))
         .then(|| counts.iter().map(|&count| count as usize).product())
 }
 

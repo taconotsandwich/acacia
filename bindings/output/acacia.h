@@ -452,6 +452,9 @@ typedef uint8_t acacia_light3_d_error;
 #define ACACIA_LIGHT3_D_ERROR_CENTER_OUT_OF_RANGE 10
 #define ACACIA_LIGHT3_D_ERROR_BLEND_DISTANCE_OUT_OF_RANGE 11
 #define ACACIA_LIGHT3_D_ERROR_SPACING_OUT_OF_RANGE 12
+#define ACACIA_LIGHT3_D_ERROR_NOT_REALTIME_PROBE 13
+#define ACACIA_LIGHT3_D_ERROR_MISSING_REFLECTION_PROBE 14
+#define ACACIA_LIGHT3_D_ERROR_MISSING_REFLECTION_PROBE_REQUESTS 15
 
 typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
@@ -460,6 +463,7 @@ typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_FALLOFF_OUT_OF_RANGE 3
 #define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
 #define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 5
+#define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 6
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -2346,6 +2350,9 @@ struct acacia_probe_volume {
     float spacing;
     float blend_distance;
     int32_t priority;
+    uint32_t count_x;
+    uint32_t count_y;
+    uint32_t count_z;
 };
 
 struct acacia_reflection_probe {
@@ -4696,8 +4703,8 @@ acacia_status_code acacia_directional_light2d_get(acacia_entity entity, acacia_d
 acacia_status_code acacia_directional_light2d_set(acacia_entity entity, const acacia_directional_light2_d* data);
 acacia_status_code acacia_ambient_light_get(acacia_entity entity, acacia_ambient_light* out);
 acacia_status_code acacia_ambient_light_set(acacia_entity entity, const acacia_ambient_light* data);
-size_t acacia_shadow_caster_get(acacia_entity entity, acacia_vec2* buf, size_t cap);
-acacia_status_code acacia_shadow_caster_set(acacia_entity entity, const acacia_vec2* verts, size_t len);
+acacia_status_code acacia_shadow_caster_get_shape(acacia_entity entity, acacia_vec2* buf, size_t cap, size_t* total);
+acacia_status_code acacia_shadow_caster_set_shape(acacia_entity entity, const acacia_vec2* verts, size_t len);
 acacia_status_code acacia_shadow_caster_clear(acacia_entity entity);
 int32_t acacia_lightmap_data_values(uint64_t handle, uint32_t* out_dimensions, uint16_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_line_renderer_set_point_count(acacia_entity entity, int32_t count);
@@ -5061,7 +5068,8 @@ acacia_status_code acacia_physics2d_depenetration(uint32_t world_id, const acaci
 acacia_status_code acacia_physics_debug_set_enabled(uint8_t enabled);
 acacia_status_code acacia_physics_debug_set_flags(uint32_t flags);
 acacia_status_code acacia_probe_volume_get(acacia_entity entity, acacia_probe_volume* out);
-acacia_status_code acacia_probe_volume_set(acacia_entity entity, const acacia_probe_volume* data);
+acacia_status_code acacia_probe_volume_set_blend_distance(acacia_entity entity, float blend_distance);
+acacia_status_code acacia_probe_volume_set_priority(acacia_entity entity, int32_t priority);
 int32_t acacia_probe_volume_data_values(uint64_t handle, uint32_t* out_dimensions, uint16_t* out_ptr, int32_t out_len);
 acacia_status_code acacia_profiler_begin_scope(const uint8_t* name_ptr, uint32_t name_len);
 acacia_status_code acacia_profiler_end_scope(void);

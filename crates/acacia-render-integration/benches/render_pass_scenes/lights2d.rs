@@ -112,12 +112,14 @@ fn spawn_lights(app: &mut App, count: usize, shadowed: bool) {
                 let caster = place(app, position + way * 60.0);
                 app.world.add_component(
                     caster,
-                    ShadowCaster::default().with_shape(vec![
-                        Vec2::new(-20.0, -20.0),
-                        Vec2::new(20.0, -20.0),
-                        Vec2::new(20.0, 20.0),
-                        Vec2::new(-20.0, 20.0),
-                    ]),
+                    ShadowCaster::default()
+                        .with_shape(vec![
+                            Vec2::new(-20.0, -20.0),
+                            Vec2::new(20.0, -20.0),
+                            Vec2::new(20.0, 20.0),
+                            Vec2::new(-20.0, 20.0),
+                        ])
+                        .expect("shadow caster vertices are finite"),
                 );
             }
         }

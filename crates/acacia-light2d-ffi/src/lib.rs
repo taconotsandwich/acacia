@@ -6,7 +6,7 @@ pub use component::{
 };
 
 mod shadow_caster;
-pub use shadow_caster::{acacia_shadow_caster_clear, acacia_shadow_caster_get, acacia_shadow_caster_set};
+pub use shadow_caster::{acacia_shadow_caster_clear, acacia_shadow_caster_get_shape, acacia_shadow_caster_set_shape};
 
 pub(crate) mod commands;
 mod component_probe;
@@ -24,8 +24,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_directional_light2d_set,
         acacia_ambient_light_get,
         acacia_ambient_light_set,
-        acacia_shadow_caster_get,
-        acacia_shadow_caster_set,
+        acacia_shadow_caster_get_shape,
+        acacia_shadow_caster_set_shape,
         acacia_shadow_caster_clear,
     ],
 }

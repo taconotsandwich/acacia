@@ -500,7 +500,10 @@ mod wiring {
         #[cfg(feature = "acacia-post")]
         resources.register::<acacia_post::AntiAliasing>();
         #[cfg(feature = "acacia-rendering3d")]
-        resources.register::<acacia_light3d::Shadows>();
+        {
+            resources.register::<acacia_light3d::Shadows>();
+            resources.register::<acacia_light3d::ReflectionProbeRequests>();
+        }
         #[cfg(all(feature = "acacia-rendering", not(feature = "server")))]
         {
             resources.register::<acacia_gizmos::GizmoConfig>();

@@ -30,6 +30,9 @@ variants = [
     "CenterOutOfRange",
     "BlendDistanceOutOfRange",
     "SpacingOutOfRange",
+    "NotRealtimeProbe",
+    "MissingReflectionProbe",
+    "MissingReflectionProbeRequests",
 ]
 
 [[types]]

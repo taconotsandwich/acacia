@@ -55,7 +55,7 @@ pub use probe_atlas::{
     GpuProbeVolume, GpuProbeVolumeTable, MAX_PROBE_VOLUMES, ProbeVolumeAtlas, ProbeVolumeAtlasEntry,
     ProbeVolumeAtlasError, ProbeVolumeAtlasGpu,
 };
-pub use probe_volume::{MAX_PROBES_PER_AXIS, ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor};
+pub use probe_volume::{ProbeVolume, ProbeVolumeMode, register_probe_volume_descriptor};
 pub use probe_volume_data::{PROBE_VOLUME_TEXELS_PER_PROBE, ProbeVolumeData, ProbeVolumeSample};
 pub use reflection::{
     ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeRequests, ReflectionProbeUpdate,
@@ -88,6 +88,9 @@ impl Plugin for LightPlugin3D {
         app.world.register_component::<DiscLight>("DiscLight");
         app.world.register_component::<ReflectionProbe>("ReflectionProbe");
         app.world.register_component::<ProbeVolume>("ProbeVolume");
+        if app.world.get_resource::<ReflectionProbeRequests>().is_none() {
+            app.add_resource(ReflectionProbeRequests::default());
+        }
         if app.world.get_resource::<acacia_loader::AssetServer>().is_none() {
             app.add_resource(acacia_loader::AssetServer::new());
         }

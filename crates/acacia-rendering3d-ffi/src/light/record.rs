@@ -13,6 +13,14 @@ thread_local! {
     static REFUSED: Cell<Option<Light3DError>> = const { Cell::new(None) };
 }
 
+pub(super) fn clear_refused() {
+    REFUSED.set(None);
+}
+
+pub(super) fn set_refused(error: Option<Light3DError>) {
+    REFUSED.set(error);
+}
+
 /// Why a record is refused.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RecordError {

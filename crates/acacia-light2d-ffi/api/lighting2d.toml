@@ -15,6 +15,7 @@ variants = [
     "FalloffOutOfRange",
     "DirectionOutOfRange",
     "DitherOutOfRange",
+    "ShapeOutOfRange",
 ]
 
 [[types]]
@@ -123,16 +124,17 @@ params = [
 doc = "Replace the AmbientLight component an entity already has."
 
 [[functions]]
-name = "acacia_shadow_caster_get"
-returns = "usize"
+name = "acacia_shadow_caster_get_shape"
+returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "buf", type = "*mut Vec2" },
     { name = "cap", type = "usize" },
+    { name = "total", type = "*mut usize", web_single_value = true },
 ]
 
 [[functions]]
-name = "acacia_shadow_caster_set"
+name = "acacia_shadow_caster_set_shape"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },

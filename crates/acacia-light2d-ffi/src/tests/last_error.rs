@@ -55,6 +55,7 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
             FfiLight2DError::DIRECTION_OUT_OF_RANGE,
         ),
         (Light2DError::DitherOutOfRange, FfiLight2DError::DITHER_OUT_OF_RANGE),
+        (Light2DError::ShapeOutOfRange, FfiLight2DError::SHAPE_OUT_OF_RANGE),
     ] {
         assert_eq!(error as u8, twin.0, "{error:?}");
     }

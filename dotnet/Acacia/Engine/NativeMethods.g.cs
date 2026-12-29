@@ -32408,47 +32408,47 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_get")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_get_shape")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial nuint acacia_shadow_caster_get_native(Entity entity, IntPtr buf, nuint cap);
+    private static partial StatusCode acacia_shadow_caster_get_shape_native(Entity entity, IntPtr buf, nuint cap, IntPtr total);
 
-    internal static nuint acacia_shadow_caster_get(Entity entity, IntPtr buf, nuint cap)
+    internal static StatusCode acacia_shadow_caster_get_shape(Entity entity, IntPtr buf, nuint cap, IntPtr total)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shadow_caster_get_native(entity, buf, cap);
+            return acacia_shadow_caster_get_shape_native(entity, buf, cap, total);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shadow_caster_get_native(entity, buf, cap);
+            return acacia_shadow_caster_get_shape_native(entity, buf, cap, total);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_get", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_get_shape", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_shadow_caster_set_shape")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_shadow_caster_set_native(Entity entity, IntPtr verts, nuint len);
+    private static partial StatusCode acacia_shadow_caster_set_shape_native(Entity entity, IntPtr verts, nuint len);
 
-    internal static StatusCode acacia_shadow_caster_set(Entity entity, IntPtr verts, nuint len)
+    internal static StatusCode acacia_shadow_caster_set_shape(Entity entity, IntPtr verts, nuint len)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_shadow_caster_set_native(entity, verts, len);
+            return acacia_shadow_caster_set_shape_native(entity, verts, len);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_shadow_caster_set_native(entity, verts, len);
+            return acacia_shadow_caster_set_shape_native(entity, verts, len);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_set", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_shadow_caster_set_shape", __ffiStart);
         }
     }
 
@@ -41049,24 +41049,47 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_set")]
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_set_blend_distance")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_probe_volume_set_native(Entity entity, IntPtr data);
+    private static partial StatusCode acacia_probe_volume_set_blend_distance_native(Entity entity, float blend_distance);
 
-    internal static StatusCode acacia_probe_volume_set(Entity entity, IntPtr data)
+    internal static StatusCode acacia_probe_volume_set_blend_distance(Entity entity, float blend_distance)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_probe_volume_set_native(entity, data);
+            return acacia_probe_volume_set_blend_distance_native(entity, blend_distance);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_probe_volume_set_native(entity, data);
+            return acacia_probe_volume_set_blend_distance_native(entity, blend_distance);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_probe_volume_set", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_probe_volume_set_blend_distance", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_probe_volume_set_priority")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_probe_volume_set_priority_native(Entity entity, int priority);
+
+    internal static StatusCode acacia_probe_volume_set_priority(Entity entity, int priority)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_probe_volume_set_priority_native(entity, priority);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_probe_volume_set_priority_native(entity, priority);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_probe_volume_set_priority", __ffiStart);
         }
     }
 

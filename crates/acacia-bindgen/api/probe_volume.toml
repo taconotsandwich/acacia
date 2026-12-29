@@ -22,6 +22,9 @@ fields = [
     { name = "spacing", type = "f32" },
     { name = "blend_distance", type = "f32" },
     { name = "priority", type = "i32" },
+    { name = "count_x", type = "u32" },
+    { name = "count_y", type = "u32" },
+    { name = "count_z", type = "u32" },
 ]
 
 [[functions]]
@@ -34,12 +37,21 @@ params = [
 ]
 
 [[functions]]
-name = "acacia_probe_volume_set"
+name = "acacia_probe_volume_set_blend_distance"
 package = "acacia-rendering3d"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "data", type = "*const ProbeVolume" },
+    { name = "blend_distance", type = "f32" },
+]
+
+[[functions]]
+name = "acacia_probe_volume_set_priority"
+package = "acacia-rendering3d"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "priority", type = "i32" },
 ]
 
 [[functions]]

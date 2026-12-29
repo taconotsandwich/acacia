@@ -51,7 +51,7 @@ fn reflection_probe_round_trips_settings_discovery_and_deferred_writes() {
         .unwrap()
         .with_box_projection(false)
         .with_importance(5)
-        .with_culling_mask(0x1234);
+        .with_culling_mask(RenderLayerMask::new(0x1234));
     let mut data = encode(&authored);
     enter_world(&mut world, |scope| {
         assert_eq!(acacia_reflection_probe_set(entity.into(), Some(&data)), StatusCode::Ok);
@@ -187,10 +187,18 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
             acacia_reflection_probe_request_capture(entity.into()),
             StatusCode::ComponentNotFound
         );
+        assert_eq!(
+            crate::light::acacia_light3d_last_error(),
+            acacia_light3d::Light3DError::MissingReflectionProbe as u8
+        );
         scope.with_mut(|world| world.add_component(entity, ReflectionProbe::default()));
         assert_eq!(
             acacia_reflection_probe_request_capture(entity.into()),
             StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            crate::light::acacia_light3d_last_error(),
+            acacia_light3d::Light3DError::NotRealtimeProbe as u8
         );
         let mut data = encode(&ReflectionProbe::default().with_mode(ReflectionProbeMode::Realtime));
         script_commands::enter_deferred();
@@ -230,11 +238,16 @@ fn reflection_capture_requests_follow_immediate_and_deferred_probe_lifecycle() {
             acacia_reflection_probe_request_capture(entity.into()),
             StatusCode::InvalidArgument
         );
+        assert_eq!(
+            crate::light::acacia_light3d_last_error(),
+            acacia_light3d::Light3DError::NotRealtimeProbe as u8
+        );
         scope.with_mut(|world| world.despawn(entity));
         assert_eq!(
             acacia_reflection_probe_request_capture(entity.into()),
             StatusCode::EntityDead
         );
+        assert_eq!(crate::light::acacia_light3d_last_error(), 255);
     })
     .expect("no world is bound");
 }

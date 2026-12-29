@@ -231,7 +231,8 @@ fn spawn_probe_volumes(app: &mut App, count: u32) {
     const SCENE: &str = "project://assets/room.acacianode";
     let across = count.div_ceil(2);
     let size = (VIEW / Vec2::new(across as f32, (count / across) as f32) + 2.0).extend(14.0);
-    let volume = ProbeVolume::default().with_size(size).expect("a valid probe volume");
+    let mut volume = ProbeVolume::default();
+    acacia_light3d::engine::set_probe_volume_size(&mut volume, size).expect("a valid probe volume");
     let probes = volume.probe_counts().iter().product::<u32>();
     let samples: Vec<_> = (0..probes)
         .map(|probe| ProbeVolumeSample {

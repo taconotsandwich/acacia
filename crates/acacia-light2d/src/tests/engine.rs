@@ -100,3 +100,18 @@ fn a_directional_light_needs_a_direction_it_can_normalize() {
     let light = start.with_direction(Vec2::new(1.0e-3, 0.0)).unwrap();
     assert_eq!(light.direction(), Vec2::new(1.0e-3, 0.0));
 }
+
+#[test]
+fn a_shadow_caster_refuses_non_finite_points_and_keeps_its_shape() {
+    let start = ShadowCaster::default().with_shape(vec![Vec2::ZERO, Vec2::X]).unwrap();
+    for bad in [
+        vec![Vec2::new(f32::NAN, 0.0)],
+        vec![Vec2::ZERO, Vec2::new(0.0, f32::INFINITY)],
+        vec![Vec2::new(f32::NEG_INFINITY, 1.0)],
+    ] {
+        refuses(&start, Light2DError::ShapeOutOfRange, |caster| caster.set_shape(bad));
+    }
+    let mut caster = start;
+    caster.set_shape(Vec::new()).unwrap();
+    assert!(caster.shape().is_empty());
+}

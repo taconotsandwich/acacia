@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Editor.Testing;
 using Acacia.Engine.Lighting3D;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 using Acacia.Testing;
 using Xunit;
 
@@ -68,11 +69,11 @@ public sealed class Light3DExceptionTests
         });
         WithComponent<ProbeVolume>(volume =>
         {
-            volume.Spacing = 2;
-            Refuses(Light3DError.SizeOutOfRange, () => volume.Size = new Vector3(1, 0, 1));
-            Refuses(Light3DError.SpacingOutOfRange, () => volume.Spacing = 0);
+            volume.BlendDistance = 2;
+            volume.Priority = 7;
             Refuses(Light3DError.BlendDistanceOutOfRange, () => volume.BlendDistance = -1);
-            Assert.Equal(2f, volume.Spacing);
+            Assert.Equal((2f, 7), (volume.BlendDistance, volume.Priority));
+            Assert.Equal((11u, 11u, 11u), volume.ProbeCounts);
         });
     }
 
@@ -83,6 +84,31 @@ public sealed class Light3DExceptionTests
         {
             light.Color = new Color(1f, 0.5f, 0f, 0.25f);
             Assert.Equal(new Color(1f, 0.5f, 0f), light.Color);
+        });
+    }
+
+    [Fact]
+    public void ReflectionProbeCullingMaskRoundTripsAsRenderLayerMask()
+    {
+        WithComponent<ReflectionProbe>(probe =>
+        {
+            Assert.Equal(RenderLayerMask.All, probe.CullingMask);
+            var mask = new RenderLayerMask(0b1010_0101u);
+            probe.CullingMask = mask;
+            Assert.Equal(mask, probe.CullingMask);
+        });
+    }
+
+    [Fact]
+    public void ReflectionProbeRequestCaptureMatchesRustErrors()
+    {
+        WithComponent<ReflectionProbe>(probe =>
+        {
+            Refuses(Light3DError.NotRealtimeProbe, () => probe.RequestCapture());
+            probe.Mode = ReflectionProbeMode.Realtime;
+            probe.RequestCapture();
+            var missing = new ReflectionProbe(World.CreateNode(NodeDimension.D3).Entity);
+            Refuses(Light3DError.MissingReflectionProbe, () => missing.RequestCapture());
         });
     }
 

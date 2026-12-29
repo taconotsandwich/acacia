@@ -28,7 +28,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `LightPlugin2D`, `add_light_2d_render_features` |
 | `components` | The light and caster components (private fields with accessors), `LightActive2D`, `LightViewport2D` |
-| `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field, and the caster shape write for `acacia-light2d-ffi`; `Light2DError`, one variant per rule |
+| `engine`, `error` | The `check_set_*` / `apply_set_*` pair of each light field and `ShadowCaster` shape; `Light2DError`, one variant per rule |
 | `node_descriptors` | Node descriptors; the colour and direction key groups (`src/node_descriptors/lights.rs`) and the caster's shape key |
 | `light_buffer`, `frame_prep` | `GpuLight2D`, `LightBuffer2D`; `prepare_lights_2d` and point-light culling |
 | `shadow`, `shadow_pass` | `prepare_shadow_frame`, `GeneratedShadowOccluders2D` and `ShadowPreparedFrame`; the `shadow2d` compute pass, `ShadowMap2D` |
@@ -95,8 +95,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 6. Descriptor keys stay in the `acacia.render2d.*` namespace, since
    authored node files carry them.
 7. Each checked field's rule has one copy, its `check_set_*` in `engine`,
-   whose value `apply_set_*` writes. Its `set_*` and `with_*` on the
-   light run the pair and return `Light2DError`; the C ABI and Rust
+   whose value `apply_set_*` writes. Its `set_*` and `with_*` on each light
+   and caster run the pair and return `Light2DError`; the C ABI and Rust
    scripts write through them. A refused write changes nothing. A light
    read from a file meets no rule. Nothing in `engine` adds a component.
 8. Light colors are encoded in sRGB: `color()` and `set_color` move the

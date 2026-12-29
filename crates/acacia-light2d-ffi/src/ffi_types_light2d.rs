@@ -11,6 +11,7 @@ impl FfiLight2DError {
     pub const FALLOFF_OUT_OF_RANGE: Self = Self(3);
     pub const DIRECTION_OUT_OF_RANGE: Self = Self(4);
     pub const DITHER_OUT_OF_RANGE: Self = Self(5);
+    pub const SHAPE_OUT_OF_RANGE: Self = Self(6);
 }
 
 #[repr(C)]

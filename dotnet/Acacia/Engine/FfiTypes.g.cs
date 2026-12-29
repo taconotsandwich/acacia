@@ -2386,6 +2386,9 @@ internal struct FfiProbeVolume
     public float Spacing;
     public float BlendDistance;
     public int Priority;
+    public uint CountX;
+    public uint CountY;
+    public uint CountZ;
 }
 
 [StructLayout(LayoutKind.Sequential)]

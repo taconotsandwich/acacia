@@ -167,6 +167,9 @@ impl FfiLight3DError {
     pub const CENTER_OUT_OF_RANGE: Self = Self(10);
     pub const BLEND_DISTANCE_OUT_OF_RANGE: Self = Self(11);
     pub const SPACING_OUT_OF_RANGE: Self = Self(12);
+    pub const NOT_REALTIME_PROBE: Self = Self(13);
+    pub const MISSING_REFLECTION_PROBE: Self = Self(14);
+    pub const MISSING_REFLECTION_PROBE_REQUESTS: Self = Self(15);
 }
 
 #[repr(C)]
@@ -423,9 +426,12 @@ pub struct FfiProbeVolume {
     pub spacing: f32,
     pub blend_distance: f32,
     pub priority: i32,
+    pub count_x: u32,
+    pub count_y: u32,
+    pub count_z: u32,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiProbeVolume>() == 28);
+    assert!(core::mem::size_of::<FfiProbeVolume>() == 40);
     assert!(core::mem::offset_of!(FfiProbeVolume, mode) == 0);
     assert!(core::mem::offset_of!(FfiProbeVolume, size_x) == 4);
     assert!(core::mem::offset_of!(FfiProbeVolume, size_y) == 8);
@@ -433,6 +439,9 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiProbeVolume, spacing) == 16);
     assert!(core::mem::offset_of!(FfiProbeVolume, blend_distance) == 20);
     assert!(core::mem::offset_of!(FfiProbeVolume, priority) == 24);
+    assert!(core::mem::offset_of!(FfiProbeVolume, count_x) == 28);
+    assert!(core::mem::offset_of!(FfiProbeVolume, count_y) == 32);
+    assert!(core::mem::offset_of!(FfiProbeVolume, count_z) == 36);
 };
 
 #[repr(C)]

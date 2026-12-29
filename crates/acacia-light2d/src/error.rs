@@ -16,4 +16,6 @@ pub enum Light2DError {
     DirectionOutOfRange,
     #[error("2D point light dither must be finite and in 0..=1")]
     DitherOutOfRange,
+    #[error("2D shadow caster points must be finite")]
+    ShapeOutOfRange,
 }

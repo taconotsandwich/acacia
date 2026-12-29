@@ -76,12 +76,14 @@ impl Game {
                 let half = 0.5;
                 game.app.world.insert(
                     caster,
-                    ShadowCaster::default().with_shape(vec![
-                        Vec2::new(-half, -half),
-                        Vec2::new(half, -half),
-                        Vec2::new(half, half),
-                        Vec2::new(-half, half),
-                    ]),
+                    ShadowCaster::default()
+                        .with_shape(vec![
+                            Vec2::new(-half, -half),
+                            Vec2::new(half, -half),
+                            Vec2::new(half, half),
+                            Vec2::new(-half, half),
+                        ])
+                        .expect("shadow caster vertices are finite"),
                 );
                 game.casters.push(caster);
             }

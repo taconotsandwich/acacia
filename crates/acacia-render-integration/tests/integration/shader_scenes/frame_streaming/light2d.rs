@@ -57,12 +57,14 @@ fn spawn_wall(app: &mut App) {
     let wall = app.world.spawn();
     app.world.add_component(
         wall,
-        ShadowCaster::default().with_shape(vec![
-            Vec2::new(-1.0, -8.0),
-            Vec2::new(1.0, -8.0),
-            Vec2::new(1.0, 8.0),
-            Vec2::new(-1.0, 8.0),
-        ]),
+        ShadowCaster::default()
+            .with_shape(vec![
+                Vec2::new(-1.0, -8.0),
+                Vec2::new(1.0, -8.0),
+                Vec2::new(1.0, 8.0),
+                Vec2::new(-1.0, 8.0),
+            ])
+            .unwrap(),
     );
     app.world.add_component(wall, WorldTransform2D::default());
 }

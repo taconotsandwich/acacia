@@ -347,9 +347,11 @@ fn probes_above_an_emissive_floor_see_it_below_them() {
     let names = HashMap::from([(floor, "Floor".to_string())]);
     let scene = gather_scene(&app.world, &names).unwrap();
     assert_eq!(scene.triangle_count(), 2);
+    let mut probe_volume = ProbeVolume::default();
+    acacia_light3d::engine::set_probe_volume_size(&mut probe_volume, Vec3::ONE).unwrap();
     let volume = VolumeToBake {
         node: Uuid::from_u128(7),
-        volume: ProbeVolume::default().with_size(Vec3::ONE).unwrap(),
+        volume: probe_volume,
         position: Vec3::new(0.0, 1.5, 0.0),
         rotation: Quat::IDENTITY,
     };
@@ -401,9 +403,11 @@ fn probes_in_walls_move_out_or_take_the_light_around_them() {
     wall(&mut scene, 0.0, 100.0, 100.0);
     closed_box(&mut scene, Vec3::new(-2.0, -0.5, 1.0), 0.2, false);
     closed_box(&mut scene, Vec3::new(1.0, -0.5, 1.0), 0.8, false);
+    let mut probe_volume = ProbeVolume::default();
+    acacia_light3d::engine::set_probe_volume_size(&mut probe_volume, Vec3::new(4.0, 1.0, 1.0)).unwrap();
     let volume = VolumeToBake {
         node: Uuid::from_u128(8),
-        volume: ProbeVolume::default().with_size(Vec3::new(4.0, 1.0, 1.0)).unwrap(),
+        volume: probe_volume,
         position: Vec3::new(0.0, 0.0, 1.5),
         rotation: Quat::IDENTITY,
     };
@@ -538,13 +542,12 @@ fn a_saved_scene_bakes_its_enabled_volumes_beside_it() {
 fn baked_static_indirect_does_not_freeze_the_sky() {
     let mut scene = BakeScene::new();
     scene.environment = Vec3::splat(10.0);
+    let mut probe_volume = ProbeVolume::default();
+    acacia_light3d::engine::set_probe_volume_size(&mut probe_volume, Vec3::ONE).unwrap();
+    acacia_light3d::engine::set_probe_volume_spacing(&mut probe_volume, 1.0).unwrap();
     let volumes = [VolumeToBake {
         node: Uuid::from_u128(1),
-        volume: ProbeVolume::default()
-            .with_size(Vec3::ONE)
-            .unwrap()
-            .with_spacing(1.0)
-            .unwrap(),
+        volume: probe_volume,
         position: Vec3::ZERO,
         rotation: Quat::IDENTITY,
     }];

@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_ecs::Component;
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
@@ -72,6 +73,18 @@ impl acacia_ecs::Resource for ReflectionProbeRequests {}
 impl ReflectionProbeRequests {
     pub fn contains(&self, entity: acacia_core::Entity) -> bool {
         self.0.contains(&entity)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    pub(crate) fn insert(&mut self, entity: acacia_core::Entity) {
+        self.0.insert(entity);
+    }
+
+    pub(crate) fn take(&mut self) -> Self {
+        Self(std::mem::take(&mut self.0))
     }
 }
 
@@ -230,35 +243,24 @@ impl ReflectionProbe {
         self
     }
 
-    pub fn culling_mask(&self) -> u32 {
-        self.culling_mask
+    pub fn culling_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.culling_mask)
     }
 
-    pub fn set_culling_mask(&mut self, culling_mask: u32) {
-        self.culling_mask = culling_mask;
+    pub fn set_culling_mask(&mut self, culling_mask: RenderLayerMask) {
+        self.culling_mask = culling_mask.value();
     }
 
     #[must_use]
-    pub fn with_culling_mask(mut self, culling_mask: u32) -> Self {
-        self.culling_mask = culling_mask;
+    pub fn with_culling_mask(mut self, culling_mask: RenderLayerMask) -> Self {
+        self.culling_mask = culling_mask.value();
         self
     }
-
-    /// Request a complete realtime capture, coalescing repeated requests. An
-    /// in-progress cycle finishes before the next requested cycle begins.
-    pub(crate) fn request_capture(world: &mut acacia_ecs::World, entity: acacia_core::Entity) -> bool {
-        if !world
-            .get_component::<Self>(entity)
-            .is_some_and(|probe| probe.mode == ReflectionProbeMode::Realtime)
-        {
-            return false;
-        }
-        let mut requests = world.remove_resource::<ReflectionProbeRequests>().unwrap_or_default();
-        requests.0.insert(entity);
-        world.insert_resource(requests);
-        true
-    }
 }
+
+#[cfg(feature = "native-scripts")]
+#[path = "reflection/script_world.rs"]
+mod script_world;
 
 pub(crate) fn register_descriptor(registry: &mut acacia_node::NodeComponentRegistry) {
     use acacia_api_desc as desc;

@@ -10,8 +10,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - Exports one get and set pair per 2D light, `acacia_point_light2d_*`,
   `acacia_directional_light2d_*` and `acacia_ambient_light_*`, each with
-  its own record, and `acacia_shadow_caster_get`,
-  `acacia_shadow_caster_set` and `acacia_shadow_caster_clear` for
+  its own record, and `acacia_shadow_caster_get_shape`,
+  `acacia_shadow_caster_set_shape` and `acacia_shadow_caster_clear` for
   `ShadowCaster` vertices.
 - Exports `acacia_light2d_last_error`: the `Light2DError` for which the
   last light set on the thread was refused, or 255.
@@ -55,8 +55,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
 3. In a deferred callback a write records an overlay under its own key,
    so a later read in the same callback sees it, and applies at the
    flush.
-4. `acacia_shadow_caster_get` with no buffer returns the vertex count;
-   it returns `usize::MAX` on error, with the reason as the last error.
+4. `acacia_shadow_caster_get_shape` writes up to `cap` vertices into `buf`
+   and always writes the full vertex count to `total`; a null `buf` queries
+   only the count. `acacia_shadow_caster_set_shape` validates through
+   `check_set_shadow_caster_shape`, records `Light2DError::ShapeOutOfRange`
+   on refusal, and skips unchanged writes (as does `clear`).
 
 ## Dependencies
 

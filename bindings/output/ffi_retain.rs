@@ -3159,7 +3159,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_probe_volume_get();
         #[cfg(feature = "acacia-rendering3d")]
-        fn acacia_probe_volume_set();
+        fn acacia_probe_volume_set_blend_distance();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_probe_volume_set_priority();
         fn acacia_profiler_begin_scope();
         fn acacia_profiler_counter();
         fn acacia_profiler_end_scope();
@@ -3525,9 +3527,9 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-lighting2d")]
         fn acacia_shadow_caster_clear();
         #[cfg(feature = "acacia-lighting2d")]
-        fn acacia_shadow_caster_get();
+        fn acacia_shadow_caster_get_shape();
         #[cfg(feature = "acacia-lighting2d")]
-        fn acacia_shadow_caster_set();
+        fn acacia_shadow_caster_set_shape();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_shadows_get_atlas_size();
         #[cfg(feature = "acacia-rendering3d")]
@@ -7978,7 +7980,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_probe_volume_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
-    black_box(acacia_probe_volume_set as *const () as usize);
+    black_box(acacia_probe_volume_set_blend_distance as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_probe_volume_set_priority as *const () as usize);
     black_box(acacia_profiler_begin_scope as *const () as usize);
     black_box(acacia_profiler_counter as *const () as usize);
     black_box(acacia_profiler_end_scope as *const () as usize);
@@ -8344,9 +8348,9 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-lighting2d")]
     black_box(acacia_shadow_caster_clear as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
-    black_box(acacia_shadow_caster_get as *const () as usize);
+    black_box(acacia_shadow_caster_get_shape as *const () as usize);
     #[cfg(feature = "acacia-lighting2d")]
-    black_box(acacia_shadow_caster_set as *const () as usize);
+    black_box(acacia_shadow_caster_set_shape as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_shadows_get_atlas_size as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

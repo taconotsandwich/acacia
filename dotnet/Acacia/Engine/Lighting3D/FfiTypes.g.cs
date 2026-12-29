@@ -26,6 +26,9 @@ public enum Light3DError : byte
     CenterOutOfRange = 10,
     BlendDistanceOutOfRange = 11,
     SpacingOutOfRange = 12,
+    NotRealtimeProbe = 13,
+    MissingReflectionProbe = 14,
+    MissingReflectionProbeRequests = 15,
 }
 
 public enum ProbeVolumeMode : byte

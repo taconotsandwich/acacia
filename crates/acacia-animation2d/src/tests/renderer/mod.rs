@@ -581,7 +581,7 @@ fn shadow_occluders_preserve_authored_caster_and_clear_on_disable_or_remove() {
     world.add_component(entity, animator);
     world.add_component(entity, SkeletonRenderer::new());
     world.add_component(entity, SkeletonShadowCaster::new());
-    world.add_component(entity, ShadowCaster::default().with_shape(authored.clone()));
+    world.add_component(entity, ShadowCaster::default().with_shape(authored.clone()).unwrap());
 
     let light = world.spawn();
     world.add_component(light, WorldTransform2D::default());

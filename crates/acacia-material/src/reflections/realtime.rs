@@ -1,7 +1,7 @@
 use super::bake::{self, PendingBake, Readback, ReflectionBakeError, ReflectionBakeEvent};
 use super::*;
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, TextureStore};
-use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE, ReflectionProbeRequests};
+use acacia_light3d::{IblFilter, IblPrefilteredEnv, PREFILTER_BASE_SIZE};
 use acacia_render::RenderFrame;
 use acacia_rhi::Handle as GpuHandle;
 use std::collections::HashMap;
@@ -210,7 +210,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
     state.runtime.probes.retain(|entity, _| {
         state.runtime.bakes.contains_key(entity) || candidates.iter().any(|(candidate, _, _)| candidate == entity)
     });
-    let requests = world.remove_resource::<ReflectionProbeRequests>().unwrap_or_default();
+    let requests = acacia_light3d::engine::take_reflection_probe_requests(world);
     let mut jobs = Vec::new();
     for (entity, probe, transform) in candidates {
         let entry = state.runtime.probes.entry(entity).or_insert_with(|| RuntimeProbe {
@@ -220,7 +220,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         });
         let key = CaptureKey {
             position: transform.position(),
-            culling_mask: probe.culling_mask(),
+            culling_mask: probe.culling_mask().value(),
         };
         if entry.cycle.plan(key, probe.update(), requests.contains(entity)) {
             let budget = if probe.time_sliced() { 1 } else { 6 };
@@ -228,7 +228,13 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
                 .cycle
                 .planned_faces(budget)
                 .map(|face| {
-                    crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask(), face)
+                    crate::systems::plan_probe_face(
+                        world,
+                        entity,
+                        transform.position(),
+                        probe.culling_mask().value(),
+                        face,
+                    )
                 })
                 .collect();
             jobs.push(CaptureJob { entity, faces });
@@ -251,7 +257,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
         });
         let key = CaptureKey {
             position: transform.position(),
-            culling_mask: probe.culling_mask(),
+            culling_mask: probe.culling_mask().value(),
         };
         if !bake.started {
             entry.cycle.restart(key);
@@ -265,7 +271,7 @@ fn plan_capture(world: &mut World) -> Option<CapturePlan> {
             .cycle
             .planned_faces(1)
             .map(|face| {
-                crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask(), face)
+                crate::systems::plan_probe_face(world, entity, transform.position(), probe.culling_mask().value(), face)
             })
             .collect();
         jobs.push(CaptureJob { entity, faces });

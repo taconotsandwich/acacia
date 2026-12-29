@@ -46,15 +46,18 @@ Package: `acacia-rendering3d`. Zone: runtime.
    triangles, and each optional channel one value per position or none.
    Skin influences arrive as two arrays, a count per vertex and the
    influences, and go through `SkinInfluences::new` before any write.
-4. Each light kind, the reflection probe and the probe volume has its own
-   get and set pair and record, with no kind tag. A set goes through
+4. Each light kind and the reflection probe has its own get and set pair
+   and record, with no kind tag; `ProbeVolume` has a read-only get record
+   (including `count_x/y/z`) plus `acacia_probe_volume_set_blend_distance`
+   and `acacia_probe_volume_set_priority`. Light and probe sets go through
    `set_record` (`light::record`), which builds the next component with the
    kind's checked `with_*` builders and assigns it through
    `checked_write::write_component_with_status` under the kind's own overlay
    key: on an entity without the component it fails with
    `ComponentNotFound` and adds nothing. Rect and disc luminance and range
    are derived, so they have read-only getters and no record field.
-5. A set refuses with `InvalidArgument`. When a builder refused the value,
+5. A set or capture request refuses with `InvalidArgument` (or
+   `ComponentNotFound` for a missing probe). When a rule refused it,
    `acacia_light3d_last_error` returns its `Light3DError` by position; an
    undefined enum or flag byte is this crate's own refusal and leaves 255.
 6. The material tween fixtures publish one built-in PBR material and one

@@ -38,7 +38,7 @@ fn check_editor_bake(gpu: &GpuDevice) {
                 .with_mode(ReflectionProbeMode::Baked)
                 .with_update(ReflectionProbeUpdate::OnDemand)
                 .with_importance(-10)
-                .with_culling_mask(2),
+                .with_culling_mask(acacia_app::RenderLayerMask::new(2)),
             WorldTransform3D::default(),
         );
         assert!(

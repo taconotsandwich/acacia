@@ -146,6 +146,15 @@ pub fn apply_set_ambient_light_intensity(target: &mut AmbientLight, intensity: f
     target.intensity = intensity;
 }
 
+/// Refuses a shadow caster polygon containing any non-finite point.
+pub fn check_set_shadow_caster_shape(_current: &ShadowCaster, shape: Vec<Vec2>) -> Result<Vec<Vec2>, Light2DError> {
+    if shape.iter().all(|point| point.is_finite()) {
+        Ok(shape)
+    } else {
+        Err(Light2DError::ShapeOutOfRange)
+    }
+}
+
 /// Apply a replacement polygon shape to a [`ShadowCaster`].
 pub fn apply_set_shadow_caster_shape(caster: &mut ShadowCaster, shape: Vec<Vec2>) {
     caster.shape = shape;
