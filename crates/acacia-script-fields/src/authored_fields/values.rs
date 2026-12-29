@@ -143,18 +143,15 @@ pub(super) fn bounded_int_value(
     }
 }
 
-/// A `u64`: a non-negative integer, or - for values above `i64::MAX` that a
-/// signed integer literal cannot express - a decimal string. Mirrors the managed
-/// path's large-`u64` escape hatch.
+/// A `u64` decoded via [`acacia_binary::value_to_u64`], preserving
+/// field-specific [`AuthoredFieldError::TypeMismatch`] diagnostics.
 pub(super) fn u64_value(value: &Value, slot: Slot<'_>) -> Result<u64, AuthoredFieldError> {
+    if let Some(parsed) = acacia_binary::value_to_u64(value) {
+        return Ok(parsed);
+    }
     match value {
-        Value::Integer(n) => {
-            u64::try_from(*n).map_err(|_| mismatch(slot, "u64", format!("value {n} is out of range for u64")))
-        }
-        Value::String(s) => s
-            .trim_ascii()
-            .parse::<u64>()
-            .map_err(|_| mismatch(slot, "u64", format!("string {s:?} is not a u64 in decimal"))),
+        Value::Integer(n) => Err(mismatch(slot, "u64", format!("value {n} is out of range for u64"))),
+        Value::String(s) => Err(mismatch(slot, "u64", format!("string {s:?} is not a u64 in decimal"))),
         other => Err(mismatch(
             slot,
             "u64",

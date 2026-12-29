@@ -27,7 +27,7 @@ pub fn register_tilemap_animator_descriptor(registry: &mut NodeComponentRegistry
             "Clip".into(),
             acacia_binary::Value::String(animator.clip().id().to_string()),
         );
-        table.insert("Speed".into(), acacia_binary::Value::Float(animator.speed() as f64));
+        table.insert("Speed".into(), acacia_binary::f32_to_value(animator.speed()));
         table.insert("Autoplay".into(), acacia_binary::Value::Boolean(animator.autoplay()));
         Ok(Some(acacia_binary::Value::Table(table)))
     });

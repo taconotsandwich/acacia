@@ -6,7 +6,7 @@ use alloc::vec::{self, Vec};
 use core::fmt;
 
 use serde::de::{
-    self, DeserializeSeed, Deserializer, EnumAccess, Error as _, IntoDeserializer, MapAccess, SeqAccess, VariantAccess,
+    DeserializeSeed, Deserializer, EnumAccess, Error as _, IntoDeserializer, MapAccess, SeqAccess, VariantAccess,
     Visitor,
 };
 use serde::{Deserialize, forward_to_deserialize_any};
@@ -30,13 +30,8 @@ impl<'de> Visitor<'de> for ValueVisitor {
         Ok(Value::Integer(value))
     }
 
-    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E>
-    where
-        E: de::Error,
-    {
-        i64::try_from(value)
-            .map(Value::Integer)
-            .map_err(|_| E::custom(format!("integer {value} exceeds the Acacia value range")))
+    fn visit_u64<E>(self, value: u64) -> Result<Self::Value, E> {
+        Ok(super::u64_to_value(value))
     }
 
     fn visit_f64<E>(self, value: f64) -> Result<Self::Value, E> {
@@ -191,8 +186,18 @@ impl<'de> Deserializer<'de> for Value {
         visitor.visit_unit()
     }
 
+    fn deserialize_u64<V>(self, visitor: V) -> Result<V::Value, Self::Error>
+    where
+        V: Visitor<'de>,
+    {
+        match super::value_to_u64(&self) {
+            Some(value) => visitor.visit_u64(value),
+            None => self.deserialize_any(visitor),
+        }
+    }
+
     forward_to_deserialize_any! {
-        bool i8 i16 i32 i64 u8 u16 u32 u64 f32 f64 char str string
+        bool i8 i16 i32 i64 u8 u16 u32 f32 f64 char str string
         bytes byte_buf seq tuple tuple_struct map struct identifier
     }
 }

@@ -8,7 +8,7 @@ use super::super::types::{
     DYNAMIC_TAG_BOOL, DYNAMIC_TAG_CHAR, DYNAMIC_TAG_F32, DYNAMIC_TAG_F64, DYNAMIC_TAG_I8, DYNAMIC_TAG_I16,
     DYNAMIC_TAG_I32, DYNAMIC_TAG_I64, DYNAMIC_TAG_QUATERNION, DYNAMIC_TAG_STRING, DYNAMIC_TAG_U8, DYNAMIC_TAG_U16,
     DYNAMIC_TAG_U32, DYNAMIC_TAG_U64, DYNAMIC_TAG_VECTOR2, DYNAMIC_TAG_VECTOR3, DYNAMIC_TAG_VECTOR4,
-    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID, u64_to_value, value_to_u64,
+    FIELD_TAG_ASSET_REF, FIELD_TAG_NODE_REF, FIELD_TAG_REFERENCE_RID, MAX_REFERENCE_RID,
 };
 use super::{is_null_value, null_value};
 
@@ -51,7 +51,7 @@ pub(super) fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &acacia_bi
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_U64 => {
-            let v = value_to_u64(value)?;
+            let v = acacia_binary::value_to_u64(value)?;
             out.extend_from_slice(&v.to_le_bytes());
         }
         DYNAMIC_TAG_VECTOR2 => write_dynamic_float_vector(out, value, 2)?,
@@ -115,7 +115,7 @@ pub(super) fn write_dynamic_scalar(out: &mut Vec<u8>, tag: u8, value: &acacia_bi
 
 pub(super) fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option<acacia_binary::Value> {
     match tag {
-        DYNAMIC_TAG_F32 => Some(acacia_binary::Value::Float(read_f32(cursor)? as f64)),
+        DYNAMIC_TAG_F32 => Some(acacia_binary::f32_to_value(read_f32(cursor)?)),
         DYNAMIC_TAG_I32 => Some(acacia_binary::Value::Integer(read_i32(cursor)? as i64)),
         DYNAMIC_TAG_BOOL => Some(acacia_binary::Value::Boolean(read_u8(cursor)? != 0)),
         DYNAMIC_TAG_F64 => Some(acacia_binary::Value::Float(read_f64(cursor)?)),
@@ -124,7 +124,7 @@ pub(super) fn read_dynamic_scalar(cursor: &mut Cursor<&[u8]>, tag: u8) -> Option
         DYNAMIC_TAG_U32 => Some(acacia_binary::Value::Integer(read_u32(cursor)? as i64)),
         DYNAMIC_TAG_U64 => {
             let v = read_u64(cursor)?;
-            Some(u64_to_value(v))
+            Some(acacia_binary::u64_to_value(v))
         }
         DYNAMIC_TAG_VECTOR2 => read_dynamic_float_vector(cursor, 2),
         DYNAMIC_TAG_VECTOR3 => read_dynamic_float_vector(cursor, 3),
@@ -164,7 +164,7 @@ fn write_dynamic_float_vector(out: &mut Vec<u8>, value: &acacia_binary::Value, c
 fn read_dynamic_float_vector(cursor: &mut Cursor<&[u8]>, component_count: usize) -> Option<acacia_binary::Value> {
     let mut components = Vec::with_capacity(component_count);
     for _ in 0..component_count {
-        components.push(acacia_binary::Value::Float(read_f32(cursor)? as f64));
+        components.push(acacia_binary::f32_to_value(read_f32(cursor)?));
     }
     Some(acacia_binary::Value::Array(components))
 }

@@ -22,6 +22,7 @@ use serde::{Deserialize, Deserializer};
 use serde::{Serialize, Serializer};
 use uuid::Uuid;
 
+pub use self::fields::normalize_component_field_value;
 use self::fields::{encode_component_fields, field_path_by_id, set_nested_value};
 use self::metadata::{component_fields_without_metadata, component_table_enabled, validate_component_table_metadata};
 #[cfg(feature = "dimension-2d")]

@@ -67,8 +67,8 @@ fn emitter_fields() -> Vec<desc::FieldDescriptor> {
         field("max_particles", "Max Particles", desc::FieldType::U32),
         field("auto_play", "Auto Play", desc::FieldType::Bool),
         field("simulation_speed", "Simulation Speed", desc::FieldType::F32),
-        field("sort_layer", "Sort Layer", desc::FieldType::U32),
-        field("sort_order", "Sort Order", desc::FieldType::I32),
+        field("sort_layer", "Sort Layer", desc::FieldType::U8),
+        field("sort_order", "Sort Order", desc::FieldType::I16),
         enum_field!("finished_action", "Finished Action", &["None", "Disable", "Destroy"]),
         field(
             "parameters",

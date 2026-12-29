@@ -3,7 +3,7 @@ use acacia_api_desc::FieldType;
 use super::command_state::EditorCommand;
 use super::component_field_commands::apply_owner_array_op;
 use super::console::ConsoleEntry;
-use super::field_hints::clamp_to_range;
+use super::field_hints::clamp_and_normalize_field_value;
 use super::field_path::{ComponentArrayOp, array_at_path, resolve_leaf_type, set_field_path_value};
 use super::field_values::{invalid_script_field, parse_component_field_value, parse_script_field_value};
 use super::reference_field_commands::ReferenceFieldOwner;
@@ -104,7 +104,7 @@ impl EditorState {
             .find_script_behavior(script)
             .expect("the field type resolved its script");
         canonicalize_script_segments(&behavior.descriptor.fields, &mut segments);
-        let value = clamp_to_range(&behavior.descriptor.fields, &segments, build(&ty)?);
+        let value = clamp_and_normalize_field_value(&behavior.descriptor.fields, &segments, &ty, build(&ty)?);
         self.write_script_field_edit(&node, script, field, ScriptFieldEdit { segments, value }, "")
     }
 
@@ -249,7 +249,7 @@ impl EditorState {
                     invalid_script_field(script, field, value, "field path does not match the script's shape")
                 })?;
                 let parsed = parse_component_field_value(leaf_ty, value, script, field)?;
-                clamp_to_range(fields, &segments, parsed)
+                clamp_and_normalize_field_value(fields, &segments, leaf_ty, parsed)
             }
             None => {
                 if nested {

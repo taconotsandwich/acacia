@@ -641,3 +641,55 @@ fn descriptor_accepts_a_named_editor_icon() {
         }) if icon == "editor:unknown"
     ));
 }
+
+#[test]
+#[cfg(feature = "authoring")]
+fn narrow_integer_field_types_round_trip_at_schema_zero() {
+    let key = DescriptorKey::new("acacia.test.NarrowInts").unwrap();
+    let json = serde_json::json!({
+        "id": key.descriptor_id(),
+        "key": key,
+        "name": "NarrowInts",
+        "displayName": "Narrow Ints",
+        "category": "core",
+        "dimension": "any",
+        "classification": {
+            "authoring": true,
+            "runtimeOnly": false,
+            "hidden": false,
+            "serializable": true,
+            "scriptVisible": true
+        },
+        "fields": [
+            {
+                "name": "SignedByte",
+                "displayName": "Signed Byte",
+                "ty": { "kind": "i8" },
+                "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+            },
+            {
+                "name": "SignedShort",
+                "displayName": "Signed Short",
+                "ty": { "kind": "i16" },
+                "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+            },
+            {
+                "name": "UnsignedByte",
+                "displayName": "Unsigned Byte",
+                "ty": { "kind": "u8" },
+                "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+            },
+            {
+                "name": "UnsignedShort",
+                "displayName": "Unsigned Short",
+                "ty": { "kind": "u16" },
+                "visibility": { "serializable": true, "editorVisible": true, "scriptVisible": true }
+            }
+        ]
+    });
+
+    let descriptor: ComponentDescriptor = serde_json::from_value(json.clone()).unwrap();
+    descriptor.validate().unwrap();
+    let encoded = serde_json::to_value(&descriptor).unwrap();
+    assert_eq!(encoded, json);
+}

@@ -6,6 +6,27 @@ use serde::Deserialize;
 ))]
 use serde::Serialize;
 
+#[cfg(all(feature = "dimension-2d", any(feature = "authoring", all(test, feature = "std"))))]
+fn serialize_f32_decimal<S: serde::Serializer>(value: &f32, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_f64(acacia_binary::f32_to_decimal_f64(*value))
+}
+
+#[cfg(all(
+    any(feature = "dimension-2d", feature = "dimension-3d"),
+    any(feature = "authoring", all(test, feature = "std"))
+))]
+fn serialize_f32_array<S: serde::Serializer, const N: usize>(
+    values: &[f32; N],
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    use serde::ser::SerializeSeq;
+    let mut seq = serializer.serialize_seq(Some(N))?;
+    for value in values {
+        seq.serialize_element(&acacia_binary::f32_to_decimal_f64(*value))?;
+    }
+    seq.end()
+}
+
 /// Transform data as stored in TOML.
 #[cfg(feature = "dimension-3d")]
 #[derive(Deserialize, Debug, Clone, PartialEq)]
@@ -13,10 +34,22 @@ use serde::Serialize;
 #[serde(deny_unknown_fields)]
 pub struct TransformData3D {
     #[serde(default = "default_position")]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_array")
+    )]
     pub position: [f32; 3],
     #[serde(default = "default_rotation")]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_array")
+    )]
     pub rotation: [f32; 4],
     #[serde(default = "default_scale")]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_array")
+    )]
     pub scale: [f32; 3],
 }
 
@@ -51,11 +84,23 @@ fn default_scale() -> [f32; 3] {
 #[serde(deny_unknown_fields)]
 pub struct TransformData2D {
     #[serde(default = "default_position_2d")]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_array")
+    )]
     pub position: [f32; 2],
     /// Rotation in radians (on the wire; Rust uses radians, C# wrappers convert to degrees).
     #[serde(default)]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_decimal")
+    )]
     pub rotation: f32,
     #[serde(default = "default_scale_2d")]
+    #[cfg_attr(
+        any(feature = "authoring", all(test, feature = "std")),
+        serde(serialize_with = "serialize_f32_array")
+    )]
     pub scale: [f32; 2],
 }
 

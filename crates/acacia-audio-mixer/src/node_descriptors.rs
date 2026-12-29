@@ -99,13 +99,16 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             table.insert("Sound".to_string(), Value::String(sound_id.to_string()));
         }
         table.insert("Bus".to_string(), Value::Integer(value.bus.0 as i64));
-        table.insert("Volume".to_string(), Value::Float(value.volume as f64));
-        table.insert("PlaybackRate".to_string(), Value::Float(value.playback_rate as f64));
-        table.insert("Pan".to_string(), Value::Float(value.pan as f64));
-        table.insert("Tempo".into(), Value::Float(f64::from(value.time_stretch.tempo)));
+        table.insert("Volume".to_string(), acacia_binary::f32_to_value(value.volume));
+        table.insert(
+            "PlaybackRate".to_string(),
+            acacia_binary::f32_to_value(value.playback_rate),
+        );
+        table.insert("Pan".to_string(), acacia_binary::f32_to_value(value.pan));
+        table.insert("Tempo".into(), acacia_binary::f32_to_value(value.time_stretch.tempo));
         table.insert(
             "TransposeSemitones".into(),
-            Value::Float(f64::from(value.time_stretch.transpose_semitones)),
+            acacia_binary::f32_to_value(value.time_stretch.transpose_semitones),
         );
         table.insert(
             "TimeStretchQuality".into(),
@@ -127,10 +130,16 @@ impl DescriptorFieldGroup for AudioSourceSettingsFields {
             ("Occlusion", value.occlusion.occlusion),
             ("Obstruction", value.occlusion.obstruction),
         ] {
-            table.insert(key.into(), Value::Float(f64::from(value)));
+            table.insert(key.into(), acacia_binary::f32_to_value(value));
         }
-        table.insert("MinDistance".to_string(), Value::Float(value.min_distance as f64));
-        table.insert("MaxDistance".to_string(), Value::Float(value.max_distance as f64));
+        table.insert(
+            "MinDistance".to_string(),
+            acacia_binary::f32_to_value(value.min_distance),
+        );
+        table.insert(
+            "MaxDistance".to_string(),
+            acacia_binary::f32_to_value(value.max_distance),
+        );
         table.insert(
             "AudioAttenuationMode".to_string(),
             Value::String(attenuation_model_to_str(&value.attenuation_model).to_string()),

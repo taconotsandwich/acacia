@@ -107,7 +107,14 @@ pub enum ComponentArrayOp {
 pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
     match ty {
         FieldType::Bool => acacia_binary::Value::Boolean(false),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => acacia_binary::Value::Integer(0),
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => acacia_binary::Value::Integer(0),
         FieldType::F32 | FieldType::F64 => acacia_binary::Value::Float(0.0),
         FieldType::String | FieldType::AssetRef { .. } | FieldType::EntityRef | FieldType::ComponentRef { .. } => {
             acacia_binary::Value::String(String::new())

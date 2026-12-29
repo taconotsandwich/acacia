@@ -458,4 +458,26 @@ public sealed partial class ShippedMetadataTests
         WeaverException fieldError = Assert.Throws<WeaverException>(() => ShippedMetadataCompiler.Merge([wrongField]));
         Assert.Contains("invalid field", fieldError.Message, StringComparison.Ordinal);
     }
+
+    [Theory]
+    [InlineData("i8")]
+    [InlineData("i16")]
+    [InlineData("u8")]
+    [InlineData("u16")]
+    public void Merge_accepts_narrow_integer_descriptor_field_kinds(string kind)
+    {
+        const string scriptName = "NarrowKinds.Script";
+        ulong typeId = CanonicalTypeId(scriptName);
+        JsonObject descriptor = ValidDescriptorManifest(scriptName);
+        descriptor["components"]![0]!["fields"]![0]!["ty"] = new JsonObject { ["kind"] = kind };
+        ShippedAssemblyMetadata assembly = ShippedMetadataCompiler.Extract(
+            CreateAssembly(
+                "NarrowKinds",
+                ScriptManifest(scriptName, typeId),
+                descriptorManifest: descriptor.ToJsonString()
+            )
+        );
+        var merged = ShippedMetadataCompiler.Merge([assembly]);
+        Assert.Contains($"\"kind\":\"{kind}\"", merged.DescriptorManifest, StringComparison.Ordinal);
+    }
 }

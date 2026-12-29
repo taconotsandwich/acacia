@@ -230,7 +230,14 @@ fn field_display_name(field: &FieldDescriptor) -> &str {
 fn inspector_field_kind(ty: &FieldType) -> &'static str {
     match ty {
         FieldType::Bool => "Bool",
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => "Int",
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => "Int",
         FieldType::F32 | FieldType::F64 => "Float",
         FieldType::String => "String",
         FieldType::Vec2 => "Vector2",
@@ -251,8 +258,12 @@ fn inspector_field_kind(ty: &FieldType) -> &'static str {
 fn inspector_type_name(ty: &FieldType) -> String {
     match ty {
         FieldType::Bool => "bool".to_string(),
+        FieldType::I8 => "i8".to_string(),
+        FieldType::I16 => "i16".to_string(),
         FieldType::I32 => "i32".to_string(),
         FieldType::I64 => "i64".to_string(),
+        FieldType::U8 => "u8".to_string(),
+        FieldType::U16 => "u16".to_string(),
         FieldType::U32 => "u32".to_string(),
         FieldType::U64 => "u64".to_string(),
         FieldType::F32 => "f32".to_string(),
@@ -331,8 +342,12 @@ fn field_is_inline_editable(ty: &FieldType) -> bool {
     matches!(
         ty,
         FieldType::Bool
+            | FieldType::I8
+            | FieldType::I16
             | FieldType::I32
             | FieldType::I64
+            | FieldType::U8
+            | FieldType::U16
             | FieldType::U32
             | FieldType::U64
             | FieldType::F32

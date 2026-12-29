@@ -545,3 +545,32 @@ fn rust_set_and_dictionary_fields_lower_to_arrays_of_elements_and_rows() {
     let parsed: acacia_api_desc::ComponentDescriptor = serde_json::from_value(descriptor.clone()).unwrap();
     parsed.validate().unwrap();
 }
+
+#[test]
+fn native_script_narrow_integer_fields_keep_their_exact_widths() {
+    let mut script = mover();
+    script.fields = ["i8", "i16", "u8", "u16"]
+        .into_iter()
+        .map(|kind| FieldJson {
+            name: format!("f_{kind}"),
+            kind: kind.into(),
+            container: FieldContainer::Single,
+            asset_type: None,
+            default: Some(serde_json::json!(0)),
+            attributes: Vec::new(),
+            former_names: Vec::new(),
+            fields: Vec::new(),
+            variants: Vec::new(),
+        })
+        .collect();
+    let descriptor = behavior_descriptor(script).unwrap();
+    let kinds: Vec<&str> = descriptor["fields"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|field| field["ty"]["kind"].as_str().unwrap())
+        .collect();
+    assert_eq!(kinds, ["i8", "i16", "u8", "u16"]);
+    let parsed: acacia_api_desc::ComponentDescriptor = serde_json::from_value(descriptor).unwrap();
+    parsed.validate().unwrap();
+}

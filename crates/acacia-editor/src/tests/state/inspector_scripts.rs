@@ -404,6 +404,66 @@ fn thirty_two_bit_fields_refuse_whole_numbers_outside_their_range() {
 }
 
 #[test]
+fn narrow_integer_fields_refuse_whole_numbers_outside_their_range() {
+    let field_type =
+        |kind: &str| -> FieldType { serde_json::from_value(serde_json::json!({ "kind": kind })).expect(kind) };
+    for (kind, widget, refused, bounds) in [
+        ("i8", "text", ["-129", "128", "99999999999999999999"], ["-128", "127"]),
+        (
+            "i16",
+            "text",
+            ["-32769", "32768", "-99999999999999999999"],
+            ["-32768", "32767"],
+        ),
+        ("u8", "int", ["-1", "256", "99999999999999999999"], ["0", "255"]),
+        ("u16", "int", ["-1", "65536", "99999999999999999999"], ["0", "65535"]),
+    ] {
+        let ty = field_type(kind);
+        assert_eq!(editor_kind_for_field(&ty).0, widget, "{kind}");
+        assert!(editor_kind_for_field(&ty).2, "{kind}");
+        for value in refused {
+            let message = parse_component_field_value(&ty, value, "C", "f")
+                .expect_err(value)
+                .to_string();
+            let range = format!("from {} to {}", bounds[0], bounds[1]);
+            assert!(message.contains(&range), "{kind} {value}: {message}");
+        }
+        for value in bounds {
+            let parsed = parse_component_field_value(&ty, value, "C", "f").unwrap();
+            assert_eq!(
+                parsed,
+                acacia_binary::Value::Integer(value.parse().unwrap()),
+                "{kind} {value}"
+            );
+            assert_eq!(format_component_value(&ty, &parsed), value, "{kind} {value}");
+        }
+    }
+}
+
+#[test]
+fn f32_backed_fields_refuse_finite_numbers_outside_f32_range() {
+    let expected_range = format!("from {:e} to {:e}", f32::MIN, f32::MAX);
+    for (ty, refused) in [
+        (FieldType::F32, ["1e40", "-1e40"]),
+        (FieldType::Vec2, ["1e40, 0", "0, -1e40"]),
+        (FieldType::Vec3, ["1e40, 0, 0", "0, -1e40, 0"]),
+        (FieldType::Vec4, ["1e40, 0, 0, 0", "0, 0, 0, -1e40"]),
+        (FieldType::Quat, ["1e40, 0, 0, 1", "0, 0, -1e40, 1"]),
+        (FieldType::Color, ["1e40, 0, 0, 1", "0, -1e40, 0"]),
+    ] {
+        for value in refused {
+            let message = parse_component_field_value(&ty, value, "C", "f")
+                .expect_err(&format!("{ty:?} {value} must be refused"))
+                .to_string();
+            assert!(
+                message.contains(&expected_range),
+                "{ty:?} {value}: expected '{expected_range}' in '{message}'"
+            );
+        }
+    }
+}
+
+#[test]
 fn script_inspector_rows_are_typed_and_editable_per_field() {
     let (state, _) = scripted_state();
     let snapshot = state.snapshot();

@@ -115,7 +115,7 @@ fn hand_written_registration() -> NodeComponentDescriptor {
         .push(desc::field_descriptor!("Speed", "Speed", desc::FieldType::F32,));
     component_descriptor
         .fields
-        .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+        .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
     let mask_field = {
         let mut mask_field = desc::field_descriptor!("Mask", "Layer Mask", desc::FieldType::U32);
         mask_field.attributes.push(desc::FieldAttribute::marker("Flags"));
@@ -299,6 +299,107 @@ fn narrow_integer_fields_reject_out_of_range_values() {
     );
 }
 
+#[test]
+fn narrow_integer_descriptor_fields_keep_their_exact_widths() {
+    for (actual, expected_ty, expected_kind) in [
+        (
+            <i8 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::I8,
+            "i8",
+        ),
+        (
+            <i16 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::I16,
+            "i16",
+        ),
+        (
+            <u8 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::U8,
+            "u8",
+        ),
+        (
+            <u16 as DescriptorField>::descriptor_field_type(),
+            desc::FieldType::U16,
+            "u16",
+        ),
+    ] {
+        assert_eq!(actual, expected_ty);
+        assert_eq!(
+            serde_json::to_value(actual).unwrap(),
+            serde_json::json!({ "kind": expected_kind })
+        );
+    }
+}
+
+#[test]
+fn u64_component_fields_round_trip_above_i64_max() {
+    #[derive(Debug, Clone, PartialEq, crate::NodeComponent, acacia_ecs::Component)]
+    #[node_component(key = "acacia.test.U64Derived", category = Core)]
+    struct U64Derived {
+        #[node_component(rename = "Seed", default = u64::MAX)]
+        seed: u64,
+    }
+
+    #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, acacia_ecs::Component)]
+    struct U64Serde {
+        seed: u64,
+    }
+    impl Default for U64Serde {
+        fn default() -> Self {
+            Self { seed: u64::MAX }
+        }
+    }
+
+    for sample in [0_u64, i64::MAX as u64, i64::MAX as u64 + 1, u64::MAX] {
+        let encoded = sample.encode_field();
+        if let Ok(signed) = i64::try_from(sample) {
+            assert_eq!(encoded, acacia_binary::Value::Integer(signed));
+        } else {
+            assert_eq!(encoded, acacia_binary::Value::String(sample.to_string()));
+        }
+        assert_eq!(u64::decode_field("U64Derived", "Seed", &encoded).unwrap(), sample);
+
+        let derived = U64Derived { seed: sample };
+        assert_eq!(
+            U64Derived::decode_component(&derived.encode_component()).unwrap(),
+            derived
+        );
+
+        let mut descriptor = desc::component_descriptor!(
+            desc::DescriptorKey::new("acacia.test.U64Serde").unwrap(),
+            "U64Serde",
+            "U64 Serde",
+            desc::ComponentCategory::Core,
+            desc::ComponentClassification::authoring(),
+            desc::ComponentDimension::Any,
+        );
+        descriptor
+            .fields
+            .push(desc::field_descriptor!("seed", "Seed", desc::FieldType::U64));
+        let serde_reg = NodeComponentDescriptor::serde_with_default::<U64Serde>("U64Serde", descriptor);
+        let mut world = World::new();
+        world.register_component::<U64Serde>("U64Serde");
+        let entity = world.spawn();
+        world.add_component(entity, U64Serde { seed: sample });
+        let serialized = (serde_reg.serialize_fn.as_ref().unwrap())(&world, entity)
+            .unwrap()
+            .unwrap();
+        let target = world.spawn();
+        (serde_reg.deserialize_fn)(&mut world, target, &serialized).unwrap();
+        assert_eq!(world.get_component::<U64Serde>(target).unwrap().seed, sample);
+    }
+
+    assert!(u64::decode_field("U64Derived", "Seed", &acacia_binary::Value::Integer(-1)).is_err());
+    assert!(
+        u64::decode_field(
+            "U64Derived",
+            "Seed",
+            &acacia_binary::Value::String("18446744073709551616".to_string())
+        )
+        .is_err()
+    );
+}
+
 struct ProbeAsset;
 
 impl acacia_core::Resource for ProbeAsset {}
@@ -445,8 +546,8 @@ fn sort_layer_and_order_fields_are_authored_as_integers() {
     use acacia_app::{SortLayer, SortOrder};
     use acacia_binary::Value;
 
-    assert_eq!(SortLayer::descriptor_field_type(), desc::FieldType::U32);
-    assert_eq!(SortOrder::descriptor_field_type(), desc::FieldType::I32);
+    assert_eq!(SortLayer::descriptor_field_type(), desc::FieldType::U8);
+    assert_eq!(SortOrder::descriptor_field_type(), desc::FieldType::I16);
     assert_eq!(SortLayer::descriptor_default(), SortLayer::new(0));
     assert_eq!(SortOrder::descriptor_default(), SortOrder::new(0));
     assert_eq!(SortLayer::new(3).encode_field(), Value::Integer(3));

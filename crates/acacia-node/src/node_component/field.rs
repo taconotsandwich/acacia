@@ -17,8 +17,7 @@ use crate::error::NodeError;
 
 /// A field type a derived component descriptor can describe and transcode.
 pub trait DescriptorField: Sized {
-    /// The schema type this field reports; `u8` and `u16` both widen to `U32`
-    /// because the authored schema has no narrow integer kinds.
+    /// The schema type this field reports.
     fn descriptor_field_type() -> FieldType;
 
     /// The value the decoder substitutes when the authored table has no entry
@@ -213,7 +212,7 @@ impl<T: Asset> DescriptorField for AssetRef<T> {
 }
 
 macro_rules! float_field {
-    ($ty:ty, $field_type:expr) => {
+    ($ty:ty, $field_type:expr, $encode:expr) => {
         impl DescriptorField for $ty {
             fn descriptor_field_type() -> FieldType {
                 $field_type
@@ -224,7 +223,7 @@ macro_rules! float_field {
             }
 
             fn encode_field(&self) -> Value {
-                Value::Float(*self as f64)
+                ($encode)(*self)
             }
 
             fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
@@ -238,8 +237,8 @@ macro_rules! float_field {
     };
 }
 
-float_field!(f32, FieldType::F32);
-float_field!(f64, FieldType::F64);
+float_field!(f32, FieldType::F32, acacia_binary::f32_to_value);
+float_field!(f64, FieldType::F64, Value::Float);
 
 impl DescriptorField for [f32; 2] {
     fn descriptor_field_type() -> FieldType {
@@ -337,14 +336,32 @@ macro_rules! integer_field {
     };
 }
 
-integer_field!(u8, FieldType::U32, 0, u8::MAX as i64);
-integer_field!(u16, FieldType::U32, 0, u16::MAX as i64);
+integer_field!(u8, FieldType::U8, 0, u8::MAX as i64);
+integer_field!(u16, FieldType::U16, 0, u16::MAX as i64);
 integer_field!(u32, FieldType::U32, 0, u32::MAX as i64);
-integer_field!(u64, FieldType::U64, 0, i64::MAX);
-integer_field!(i8, FieldType::I32, i8::MIN as i64, i8::MAX as i64);
-integer_field!(i16, FieldType::I32, i16::MIN as i64, i16::MAX as i64);
+integer_field!(i8, FieldType::I8, i8::MIN as i64, i8::MAX as i64);
+integer_field!(i16, FieldType::I16, i16::MIN as i64, i16::MAX as i64);
 integer_field!(i32, FieldType::I32, i32::MIN as i64, i32::MAX as i64);
 integer_field!(i64, FieldType::I64, i64::MIN, i64::MAX);
+
+impl DescriptorField for u64 {
+    fn descriptor_field_type() -> FieldType {
+        FieldType::U64
+    }
+
+    fn descriptor_default() -> Self {
+        0
+    }
+
+    fn encode_field(&self) -> Value {
+        acacia_binary::u64_to_value(*self)
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        acacia_binary::value_to_u64(value)
+            .ok_or_else(|| field_error(component, field, format!("must be between 0 and {}", u64::MAX)))
+    }
+}
 
 /// Authored as the layer's index, an integer from 0 to 255.
 impl DescriptorField for SortLayer {

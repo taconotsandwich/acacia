@@ -299,9 +299,12 @@ pub(super) fn json_scalar_to_value(value: &JsonValue, tag: u8) -> io::Result<aca
 
     match tag {
         DYNAMIC_TAG_F32 => {
-            let value = value.as_f64().filter(|value| (*value as f32).is_finite());
+            let value = value
+                .as_f64()
+                .map(|value| value as f32)
+                .filter(|value| value.is_finite());
             value
-                .map(acacia_binary::Value::Float)
+                .map(acacia_binary::f32_to_value)
                 .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a finite f32"))
         }
         DYNAMIC_TAG_I32 => integer_in_range::<i32>(value, tag),
@@ -322,7 +325,7 @@ pub(super) fn json_scalar_to_value(value: &JsonValue, tag: u8) -> io::Result<aca
         DYNAMIC_TAG_U32 => unsigned_in_range::<u32>(value, tag),
         DYNAMIC_TAG_U64 => value
             .as_u64()
-            .map(super::super::types::u64_to_value)
+            .map(acacia_binary::u64_to_value)
             .ok_or_else(|| invalid_dynamic_scalar(tag, "must be a u64")),
         DYNAMIC_TAG_VECTOR2 => json_float_vector_to_value(value, tag, 2),
         DYNAMIC_TAG_VECTOR3 => json_float_vector_to_value(value, tag, 3),
@@ -373,7 +376,7 @@ pub(super) fn json_float_vector_to_value(
             .map(|component| component as f32)
             .filter(|component| component.is_finite())
             .ok_or_else(|| invalid_dynamic_scalar(tag, "contains a component outside the finite f32 range"))?;
-        values.push(acacia_binary::Value::Float(component as f64));
+        values.push(acacia_binary::f32_to_value(component));
     }
     Ok(acacia_binary::Value::Array(values))
 }

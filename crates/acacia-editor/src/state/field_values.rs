@@ -49,20 +49,18 @@ pub(crate) fn parse_component_field_value(
                 "expected 'true' or 'false'",
             )),
         },
+        FieldType::I8 => parse_integer_in(i64::from(i8::MIN)..=i64::from(i8::MAX), value, component, field),
+        FieldType::I16 => parse_integer_in(i64::from(i16::MIN)..=i64::from(i16::MAX), value, component, field),
         FieldType::I32 => parse_integer_in(i64::from(i32::MIN)..=i64::from(i32::MAX), value, component, field),
         FieldType::I64 => parse_integer_in(i64::MIN..=i64::MAX, value, component, field),
+        FieldType::U8 => parse_integer_in(0..=i64::from(u8::MAX), value, component, field),
+        FieldType::U16 => parse_integer_in(0..=i64::from(u16::MAX), value, component, field),
         FieldType::U32 => parse_integer_in(0..=i64::from(u32::MAX), value, component, field),
-        FieldType::U64 => {
-            let parsed = value
-                .trim()
-                .parse::<u64>()
-                .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
-            let signed = i64::try_from(parsed).map_err(|_| {
-                invalid_component_input(component, field, value, "value exceeds supported integer range")
-            })?;
-            Ok(acacia_binary::Value::Integer(signed))
-        }
-        FieldType::F32 | FieldType::F64 => value
+        FieldType::U64 => parse_u64(value, component, field),
+        FieldType::F32 => parse_f32_checked(value)
+            .map(acacia_binary::f32_to_value)
+            .map_err(|message| invalid_component_input(component, field, value, message)),
+        FieldType::F64 => value
             .trim()
             .parse::<f64>()
             .map(acacia_binary::Value::Float)
@@ -92,10 +90,9 @@ pub(crate) fn parse_component_field_value(
             }
             let mut items = Vec::with_capacity(parts.len());
             for part in parts {
-                let parsed = part.trim().parse::<f64>().map_err(|_| {
-                    invalid_component_input(component, field, value, "expected 3 or 4 numeric color components")
-                })?;
-                items.push(acacia_binary::Value::Float(parsed));
+                let parsed = parse_f32_checked_or(part, "expected 3 or 4 numeric color components")
+                    .map_err(|message| invalid_component_input(component, field, value, message))?;
+                items.push(acacia_binary::f32_to_value(parsed));
             }
             Ok(acacia_binary::Value::Array(items))
         }
@@ -126,6 +123,25 @@ pub(crate) fn parse_component_field_value(
     }
 }
 
+fn parse_u64(value: &str, component: &str, field: &str) -> Result<acacia_binary::Value, EditorStateError> {
+    let trimmed = value.trim();
+    match trimmed.parse::<u64>() {
+        Ok(parsed) => Ok(acacia_binary::u64_to_value(parsed)),
+        Err(_) if is_whole_number_text(trimmed) => Err(invalid_component_input(
+            component,
+            field,
+            value,
+            format!("expected a whole number from 0 to {}", u64::MAX),
+        )),
+        Err(err) => Err(invalid_component_input(component, field, value, err.to_string())),
+    }
+}
+
+fn is_whole_number_text(trimmed: &str) -> bool {
+    let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
+    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+}
+
 /// Parse a whole number for an integer field whose type holds `range`. The
 /// stored value is an `i64` whatever the field's width, so a number outside
 /// `range` is refused when it is written rather than stored for the field.
@@ -135,19 +151,44 @@ fn parse_integer_in(
     component: &str,
     field: &str,
 ) -> Result<acacia_binary::Value, EditorStateError> {
-    let parsed = value
-        .trim()
-        .parse::<i64>()
-        .map_err(|err| invalid_component_input(component, field, value, err.to_string()))?;
-    if !range.contains(&parsed) {
-        return Err(invalid_component_input(
+    let trimmed = value.trim();
+    let out_of_range = || {
+        invalid_component_input(
             component,
             field,
             value,
             format!("expected a whole number from {} to {}", range.start(), range.end()),
-        ));
+        )
+    };
+    let parsed = match trimmed.parse::<i64>() {
+        Ok(parsed) => parsed,
+        Err(_) if is_whole_number_text(trimmed) => return Err(out_of_range()),
+        Err(err) => return Err(invalid_component_input(component, field, value, err.to_string())),
+    };
+    if !range.contains(&parsed) {
+        return Err(out_of_range());
     }
     Ok(acacia_binary::Value::Integer(parsed))
+}
+
+fn parse_f32_checked(text: &str) -> Result<f32, String> {
+    let parsed = text.trim().parse::<f32>().map_err(|err| err.to_string())?;
+    if !parsed.is_finite() {
+        return Err(f32_range_error());
+    }
+    Ok(parsed)
+}
+
+fn parse_f32_checked_or(text: &str, syntax_message: &str) -> Result<f32, String> {
+    let parsed = text.trim().parse::<f32>().map_err(|_| syntax_message.to_string())?;
+    if !parsed.is_finite() {
+        return Err(f32_range_error());
+    }
+    Ok(parsed)
+}
+
+pub(crate) fn f32_range_error() -> String {
+    format!("expected a finite number from {:e} to {:e}", f32::MIN, f32::MAX)
 }
 
 fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>, String> {
@@ -161,8 +202,8 @@ fn parse_float_array(value: &str, n: usize) -> Result<Vec<acacia_binary::Value>,
 
     let mut items = Vec::with_capacity(n);
     for part in parts {
-        let parsed = part.trim().parse::<f64>().map_err(|err| err.to_string())?;
-        items.push(acacia_binary::Value::Float(parsed));
+        let parsed = parse_f32_checked(part)?;
+        items.push(acacia_binary::f32_to_value(parsed));
     }
     Ok(items)
 }

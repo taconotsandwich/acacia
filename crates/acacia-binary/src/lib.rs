@@ -22,7 +22,9 @@ pub mod script;
 pub mod typed_payload;
 pub mod value;
 
-pub use value::{Table, Value, ValueError, from_value, to_value};
+pub use value::{
+    Table, Value, ValueError, f32_to_decimal_f64, f32_to_value, from_value, to_value, u64_to_value, value_to_u64,
+};
 
 /// Errors produced while encoding or decoding a binary payload.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]

@@ -101,7 +101,7 @@ field 42 ZoneAnchor
 /// orthographic-only key is absent.
 pub(super) const DEFAULT_VALUE_PIN: &str = "\
 table
-  Aspect = float 1.7777777910232544
+  Aspect = float 1.7777778
   ClearColorA = float 1.0
   ClearColorB = float 0.0
   ClearColorG = float 0.0
@@ -123,19 +123,19 @@ table
   ExposureMinEv100 = float -4.0
   ExposureMode = string \"ProjectDefault\"
   Iso = float 100.0
-  LensAperture = float 2.799999952316284
+  LensAperture = float 2.8
   LensBladeCount = int 5
   LensBladeRotation = float 0.0
   LensFarClip = float 1000.0
-  LensFieldOfView = float 60.000003814697266
+  LensFieldOfView = float 60.000004
   LensFocusDistance = float 10.0
-  LensNearClip = float 0.10000000149011612
+  LensNearClip = float 0.1
   LensSensorHeight = float 24.0
   Priority = int 0
   ProjectionType = string \"Perspective\"
   RenderType = string \"Base\"
   Renderer = string \"00000000-0000-0000-0000-000000000000\"
-  ShutterTime = float 0.019999999552965164
+  ShutterTime = float 0.02
   TargetTexture = string \"\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0

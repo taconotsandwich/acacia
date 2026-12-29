@@ -29,12 +29,21 @@ fn property_value_from_toml(
 ) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None)
-        }
-        FieldType::F32 | FieldType::F64 => {
-            property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None)
-        }
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(Value::Int(value.as_integer().unwrap_or(0)), None),
+        FieldType::F32 => property_canonical_value(
+            Value::Float(acacia_binary::f32_to_decimal_f64(
+                toml_number(value).unwrap_or(0.0) as f32
+            )),
+            None,
+        ),
+        FieldType::F64 => property_canonical_value(Value::Float(toml_number(value).unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(toml_vec2(value).unwrap_or(Vec2::ZERO)), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(toml_vec3(value).unwrap_or(Vec3::ZERO)), None),
@@ -88,7 +97,14 @@ fn property_value_from_toml(
 fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(value.as_bool().unwrap_or(false)), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => property_canonical_value(
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(
             Value::Int(
                 value
                     .as_i64()
@@ -96,7 +112,11 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
             ),
             None,
         ),
-        FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
+        FieldType::F32 => property_canonical_value(
+            Value::Float(acacia_binary::f32_to_decimal_f64(value.as_f64().unwrap_or(0.0) as f32)),
+            None,
+        ),
+        FieldType::F64 => property_canonical_value(Value::Float(value.as_f64().unwrap_or(0.0)), None),
         FieldType::String => property_canonical_value(Value::String(value.as_str().unwrap_or_default().into()), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(json_vec2(value).unwrap_or(Vec2::ZERO)), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(json_vec3(value).unwrap_or(Vec3::ZERO)), None),
@@ -142,9 +162,14 @@ fn property_value_from_json(ty: &FieldType, value: &serde_json::Value) -> Editor
 fn property_default_value(ty: &FieldType) -> EditorHostValue {
     match ty {
         FieldType::Bool => property_canonical_value(Value::Bool(false), None),
-        FieldType::I32 | FieldType::I64 | FieldType::U32 | FieldType::U64 => {
-            property_canonical_value(Value::Int(0), None)
-        }
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::U8
+        | FieldType::U16
+        | FieldType::U32
+        | FieldType::U64 => property_canonical_value(Value::Int(0), None),
         FieldType::F32 | FieldType::F64 => property_canonical_value(Value::Float(0.0), None),
         FieldType::Vec2 => property_canonical_value(Value::Vec2(Vec2::ZERO), None),
         FieldType::Vec3 => property_canonical_value(Value::Vec3(Vec3::ZERO), None),
@@ -417,7 +442,44 @@ pub(in crate::host::routes::inspection) fn property_value_to_edit_string(
     }
 }
 
+fn check_canonical_f32_range(raw: &EditorHostValue) -> Result<(), String> {
+    let EditorHostValue::Object(entries) = raw else {
+        return Ok(());
+    };
+    let check_number = |value: &EditorHostValue| -> Result<(), String> {
+        if let EditorHostValue::F64(number) = value
+            && number.is_finite()
+            && !(*number as f32).is_finite()
+        {
+            return Err(crate::state::f32_range_error());
+        }
+        Ok(())
+    };
+    for (key, payload) in entries {
+        match (key.as_str(), payload) {
+            ("vec2" | "vec3" | "vec4" | "quat", EditorHostValue::List(items)) => {
+                for item in items {
+                    check_number(item)?;
+                }
+            }
+            ("color", EditorHostValue::Object(channels)) => {
+                for value in channels.values() {
+                    check_number(value)?;
+                }
+            }
+            ("length", EditorHostValue::Object(fields)) => {
+                if let Some(value) = fields.get("value") {
+                    check_number(value)?;
+                }
+            }
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
 fn canonical_value_to_edit_string(raw: &EditorHostValue) -> Result<String, String> {
+    check_canonical_f32_range(raw)?;
     let json = serde_json::to_value(raw).map_err(|err| format!("Invalid property value payload: {err}"))?;
     let parsed: Value = serde_json::from_value(json).map_err(|err| format!("Invalid property value payload: {err}"))?;
     if !parsed.is_finite() {

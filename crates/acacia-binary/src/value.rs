@@ -305,6 +305,49 @@ where
     T::deserialize(value)
 }
 
+/// Convert an `f32` to the `f64` parsed from its shortest round-trip decimal
+/// representation (for example `0.3_f32` becomes `0.3_f64`), so decimal text
+/// formats emit the minimal `f32` literal while `(out as f32)` preserves the
+/// exact `f32` bit pattern.
+#[must_use]
+pub fn f32_to_decimal_f64(value: f32) -> f64 {
+    if value.is_finite()
+        && let Ok(parsed) = value.to_string().parse::<f64>()
+        && (parsed as f32).to_bits() == value.to_bits()
+    {
+        return parsed;
+    }
+    f64::from(value)
+}
+
+/// Encode a `u64` in the value tree: values up to `i64::MAX` use
+/// [`Value::Integer`], and values above `i64::MAX` use their exact decimal
+/// [`Value::String`].
+#[must_use]
+pub fn u64_to_value(value: u64) -> Value {
+    match i64::try_from(value) {
+        Ok(value) => Value::Integer(value),
+        Err(_) => Value::String(value.to_string()),
+    }
+}
+
+/// Decode a `u64` written by [`u64_to_value`], accepting non-negative integers
+/// and ASCII-trimmed decimal strings.
+#[must_use]
+pub fn value_to_u64(value: &Value) -> Option<u64> {
+    match value {
+        Value::Integer(value) => u64::try_from(*value).ok(),
+        Value::String(value) => value.trim_ascii().parse::<u64>().ok(),
+        _ => None,
+    }
+}
+
+/// Encode an `f32` in a [`Value`] through [`f32_to_decimal_f64`].
+#[must_use]
+pub fn f32_to_value(value: f32) -> Value {
+    Value::Float(f32_to_decimal_f64(value))
+}
+
 #[cfg(test)]
 #[path = "tests/value/mod.rs"]
 mod tests;

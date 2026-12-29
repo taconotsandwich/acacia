@@ -129,7 +129,7 @@ impl DescriptorFieldGroup for PoseBoneCountKey {
     type Value = Vec<BoneTransform>;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        vec![field_descriptor(field, _display, desc::FieldType::U32)]
+        vec![field_descriptor(field, _display, desc::FieldType::U16)]
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
@@ -148,7 +148,7 @@ impl DescriptorFieldGroup for SkinningBoneCountKey {
     type Value = Vec<glam::Mat4>;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
-        vec![field_descriptor(field, _display, desc::FieldType::U32)]
+        vec![field_descriptor(field, _display, desc::FieldType::U16)]
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
@@ -186,7 +186,7 @@ impl DescriptorFieldGroup for MorphWeightsTable {
         for (name, weight) in value {
             let mut entry = Table::new();
             entry.insert("Name".to_string(), Value::String(name.clone()));
-            entry.insert("Weight".to_string(), Value::Float(*weight as f64));
+            entry.insert("Weight".to_string(), acacia_binary::f32_to_value(*weight));
             weights.push(Value::Table(entry));
         }
         table.insert(field.to_string(), Value::Array(weights));
@@ -237,7 +237,7 @@ impl DescriptorFieldGroup for RagdollBonesTable {
             desc::FieldType::Array {
                 element: Box::new(desc::FieldType::Table {
                     fields: vec![
-                        field_descriptor("BoneIndex", "Bone", desc::FieldType::U32),
+                        field_descriptor("BoneIndex", "Bone", desc::FieldType::U16),
                         field_descriptor("Body", "Body", desc::FieldType::EntityRef),
                         field_descriptor("PhysicsWeight", "Physics Weight", desc::FieldType::F32),
                     ],

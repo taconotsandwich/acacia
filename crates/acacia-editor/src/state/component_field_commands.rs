@@ -6,7 +6,7 @@ use super::classification_fields::validate_tags;
 use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
-use super::field_hints::clamp_to_range;
+use super::field_hints::clamp_and_normalize_field_value;
 use super::field_path::{
     ComponentArrayOp, array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value,
 };
@@ -111,8 +111,8 @@ impl EditorState {
         let descriptor = self
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
-        let parsed = {
-            let root_ty = &descriptor
+        let (root_ty, parsed) = {
+            let root_ty = descriptor
                 .fields
                 .iter()
                 .find(|candidate| candidate.name == root_field)
@@ -120,8 +120,9 @@ impl EditorState {
                     component: component.to_string(),
                     field: root_field.clone(),
                 })?
-                .ty;
-            let leaf_ty = resolve_leaf_type(root_ty, &segments[1..]).ok_or_else(|| {
+                .ty
+                .clone();
+            let leaf_ty = resolve_leaf_type(&root_ty, &segments[1..]).ok_or_else(|| {
                 invalid_component_input(
                     component,
                     field,
@@ -130,13 +131,21 @@ impl EditorState {
                 )
             })?;
             let parsed = build(leaf_ty)?;
-            clamp_to_range(&descriptor.fields, &segments, parsed)
+            (
+                root_ty.clone(),
+                clamp_and_normalize_field_value(&descriptor.fields, &segments, leaf_ty, parsed),
+            )
         };
 
         let mut next_node = self.nodes[index].clone();
         {
             let table = ensure_component_table(&mut next_node.components, component);
-            if !nested && table.get(&root_field) == Some(&parsed) {
+            if !nested
+                && table
+                    .get(&root_field)
+                    .map(|existing| acacia_node::normalize_component_field_value(&root_ty, existing))
+                    == Some(parsed.clone())
+            {
                 return Ok(());
             }
             if nested {

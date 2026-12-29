@@ -146,3 +146,50 @@ fn integer_and_boolean_map_keys_become_string_keys() {
         "Acacia table keys must be strings"
     );
 }
+
+#[test]
+fn u64_serde_round_trips_across_signed_boundary() {
+    for small in [0_u64, 42, i64::MAX as u64] {
+        let encoded = u64_to_value(small);
+        assert_eq!(encoded, Value::Integer(small as i64));
+        assert_eq!(value_to_u64(&encoded), Some(small));
+        assert_eq!(to_value(small).unwrap(), encoded);
+        assert_eq!(from_value::<u64>(encoded).unwrap(), small);
+    }
+    for large in [i64::MAX as u64 + 1, u64::MAX] {
+        let encoded = u64_to_value(large);
+        assert_eq!(encoded, Value::String(large.to_string()));
+        assert_eq!(value_to_u64(&encoded), Some(large));
+        assert_eq!(to_value(large).unwrap(), encoded);
+        assert_eq!(from_value::<u64>(encoded).unwrap(), large);
+    }
+    assert_eq!(value_to_u64(&Value::String(" 42 ".to_owned())), Some(42));
+    assert_eq!(value_to_u64(&Value::String("\u{a0}42".to_owned())), None);
+    assert_eq!(value_to_u64(&Value::Integer(-1)), None);
+    assert!(from_value::<u64>(Value::Integer(-1)).is_err());
+    assert!(from_value::<u64>(Value::String("18446744073709551616".to_owned())).is_err());
+}
+
+#[test]
+fn f32_to_decimal_f64_preserves_shortest_decimal_and_f32_bits() {
+    assert_eq!(f32_to_decimal_f64(0.1_f32), 0.1_f64);
+    assert_eq!(f32_to_decimal_f64(0.3_f32), 0.3_f64);
+    assert_eq!(f32_to_decimal_f64(-1.2_f32), -1.2_f64);
+    assert_eq!(to_value(0.3_f32).unwrap(), Value::Float(0.3_f64));
+    assert_eq!(to_value(f64::from(0.3_f32)).unwrap(), Value::Float(f64::from(0.3_f32)));
+    for sample in [
+        0.0_f32,
+        -0.0_f32,
+        0.1_f32,
+        0.3_f32,
+        -1.2_f32,
+        f32::from_bits(1),
+        -f32::from_bits(1),
+        f32::MIN_POSITIVE,
+        f32::MAX,
+        f32::MIN,
+    ] {
+        let converted = f32_to_decimal_f64(sample);
+        assert_eq!((converted as f32).to_bits(), sample.to_bits(), "{sample}");
+    }
+}

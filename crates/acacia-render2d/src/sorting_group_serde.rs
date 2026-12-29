@@ -68,9 +68,9 @@ pub fn register_sorting_group_descriptor(registry: &mut NodeComponentRegistry) {
         )
         .with_icon(desc::EditorIcons::SQUARE_2_STACK);
         cd.fields
-            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
         cd.fields
-            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32,));
+            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I16,));
         cd
     };
 

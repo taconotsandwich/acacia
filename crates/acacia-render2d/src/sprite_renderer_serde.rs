@@ -39,16 +39,16 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         };
         let mut t = acacia_binary::Table::new();
         t.insert("Sprite".into(), acacia_binary::Value::String(r.sprite.id().to_string()));
-        t.insert("PivotX".into(), acacia_binary::Value::Float(r.pivot.x as f64));
-        t.insert("PivotY".into(), acacia_binary::Value::Float(r.pivot.y as f64));
-        t.insert("ColorR".into(), acacia_binary::Value::Float(r.color.r as f64));
-        t.insert("ColorG".into(), acacia_binary::Value::Float(r.color.g as f64));
-        t.insert("ColorB".into(), acacia_binary::Value::Float(r.color.b as f64));
-        t.insert("ColorA".into(), acacia_binary::Value::Float(r.color.a as f64));
-        t.insert("FillR".into(), acacia_binary::Value::Float(r.fill.r as f64));
-        t.insert("FillG".into(), acacia_binary::Value::Float(r.fill.g as f64));
-        t.insert("FillB".into(), acacia_binary::Value::Float(r.fill.b as f64));
-        t.insert("FillA".into(), acacia_binary::Value::Float(r.fill.a as f64));
+        t.insert("PivotX".into(), acacia_binary::f32_to_value(r.pivot.x));
+        t.insert("PivotY".into(), acacia_binary::f32_to_value(r.pivot.y));
+        t.insert("ColorR".into(), acacia_binary::f32_to_value(r.color.r));
+        t.insert("ColorG".into(), acacia_binary::f32_to_value(r.color.g));
+        t.insert("ColorB".into(), acacia_binary::f32_to_value(r.color.b));
+        t.insert("ColorA".into(), acacia_binary::f32_to_value(r.color.a));
+        t.insert("FillR".into(), acacia_binary::f32_to_value(r.fill.r));
+        t.insert("FillG".into(), acacia_binary::f32_to_value(r.fill.g));
+        t.insert("FillB".into(), acacia_binary::f32_to_value(r.fill.b));
+        t.insert("FillA".into(), acacia_binary::f32_to_value(r.fill.a));
         t.insert(
             "SortLayer".into(),
             acacia_binary::Value::Integer(r.sort_layer.index() as i64),
@@ -68,8 +68,8 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
             "DrawMode".into(),
             acacia_binary::Value::String(r.draw_mode.as_str().to_string()),
         );
-        t.insert("SizeX".into(), acacia_binary::Value::Float(r.size.x as f64));
-        t.insert("SizeY".into(), acacia_binary::Value::Float(r.size.y as f64));
+        t.insert("SizeX".into(), acacia_binary::f32_to_value(r.size.x));
+        t.insert("SizeY".into(), acacia_binary::f32_to_value(r.size.y));
         t.insert(
             "FilterMode".into(),
             acacia_binary::Value::String(r.filter_mode.as_str().to_string()),
@@ -282,9 +282,9 @@ pub fn register_sprite_renderer_descriptor(registry: &mut NodeComponentRegistry)
         cd.fields
             .push(desc::field_descriptor!("FillA", "Fill A", desc::FieldType::F32,));
         cd.fields
-            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U32,));
+            .push(desc::field_descriptor!("SortLayer", "Sort Layer", desc::FieldType::U8,));
         cd.fields
-            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I32,));
+            .push(desc::field_descriptor!("SortOrder", "Sort Order", desc::FieldType::I16,));
         cd.fields
             .push(desc::field_descriptor!("Visible", "Visible", desc::FieldType::Bool,));
         cd.fields

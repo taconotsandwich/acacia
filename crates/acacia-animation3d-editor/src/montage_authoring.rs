@@ -248,8 +248,7 @@ pub(crate) fn shorten_floats(table: &mut Table) {
 fn shorten_float(value: &mut Value) {
     match value {
         Value::Float(float) => {
-            let shortest = (*float.value() as f32).to_string();
-            *value = shortest.parse::<f64>().expect("a printed f32 parses").into();
+            *value = acacia_binary::f32_to_decimal_f64(*float.value() as f32).into();
         }
         Value::Array(array) => array.iter_mut().for_each(shorten_float),
         Value::InlineTable(table) => table.iter_mut().for_each(|(_, value)| shorten_float(value)),

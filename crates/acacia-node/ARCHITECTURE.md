@@ -31,7 +31,7 @@ Package: `acacia-core`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `file` | `NodeFile`, `NodeData`, `UI_DOCUMENT_COMPONENT`, `transforms`, `metadata`, `fields`, reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
+| `file` | `NodeFile`, `NodeData`, `UI_DOCUMENT_COMPONENT`, `transforms`, `metadata`, `fields` (`normalize_component_field_value`), reference tables (`SerializedReferenceError`), `stable_node_uuid`, `stable_component_payload` and `ComponentPayloadError` |
 | `binary` | Packed format; `read`, `write` (`authoring`), `layout`, `read_layout`, `read_fault`, `entries`, `value_intern`, `references` (`node-references`), `scripts` |
 | `node_component` | `NodeComponent`, `DescriptorField` (a `Color` is an RGBA array, white when absent), `DescriptorFieldGroup` with `OptionalEntityRefField` and `OptionalCurveField` (a scalar `Curve` in its serde table, absent when unset), the derive's registration glue; `with_optional_entity_ref`, `with_entity_ref_list` and `with_entity_ref_rows` wrap a registration so one `Entity` field, a list of them or one key of every row of a list of tables saves as node UUIDs, which spawning points at the copy's nodes, and resolves through `World::lookup_by_id`, an id naming no node failing the component |
 | `registry` | `NodeComponentDescriptor`, `NodeComponentRegistry` (`get_by_stored_key` finds a component by any identity a file stores it under), `add_default_component` |

@@ -19,10 +19,14 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
         // instead of leaving them to fail at commit time. Signed integers keep
         // the free-text field (a leading minus must stay typeable) and the
         // commit parse still enforces whole numbers.
-        FieldType::U32 | FieldType::U64 => ("int", Vec::new(), true),
-        FieldType::I32 | FieldType::I64 | FieldType::F32 | FieldType::F64 | FieldType::String => {
-            ("text", Vec::new(), true)
-        }
+        FieldType::U8 | FieldType::U16 | FieldType::U32 | FieldType::U64 => ("int", Vec::new(), true),
+        FieldType::I8
+        | FieldType::I16
+        | FieldType::I32
+        | FieldType::I64
+        | FieldType::F32
+        | FieldType::F64
+        | FieldType::String => ("text", Vec::new(), true),
         FieldType::Vec2 => ("vec2", Vec::new(), true),
         FieldType::Vec3 => ("vec3", Vec::new(), true),
         FieldType::Vec4 => ("vec4", Vec::new(), true),
@@ -146,7 +150,11 @@ pub fn editor_kind_for_descriptor_field(field: &FieldDescriptor) -> (&'static st
             true,
         );
     }
-    if matches!(field.ty, FieldType::U32 | FieldType::U64) && flags_attribute_names(field).is_some() {
+    if matches!(
+        field.ty,
+        FieldType::U8 | FieldType::U16 | FieldType::U32 | FieldType::U64
+    ) && flags_attribute_names(field).is_some()
+    {
         return ("flags", Vec::new(), true);
     }
     editor_kind_for_field(&field.ty)

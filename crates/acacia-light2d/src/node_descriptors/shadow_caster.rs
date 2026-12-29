@@ -34,7 +34,12 @@ impl DescriptorFieldGroup for ShadowShapeKey {
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
         let points = value
             .iter()
-            .map(|point| Value::Array(vec![Value::Float(f64::from(point.x)), Value::Float(f64::from(point.y))]))
+            .map(|point| {
+                Value::Array(vec![
+                    acacia_binary::f32_to_value(point.x),
+                    acacia_binary::f32_to_value(point.y),
+                ])
+            })
             .collect();
         table.insert(field.to_string(), Value::Array(points));
     }
