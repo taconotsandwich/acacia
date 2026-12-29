@@ -9,7 +9,7 @@ impl EditorShell {
         text_focused: bool,
         metrics: Option<acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics>,
     ) -> (bool, crate::key_claims::KeyClaims) {
-        let (actions, claimed) = self.take_menu_actions(cx, window, text_focused);
+        let (actions, claimed) = self.take_menu_actions(cx, session, window, text_focused);
         let mut changed = false;
         for action in actions {
             if cx

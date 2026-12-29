@@ -1,4 +1,5 @@
 using Acacia.Editor.Authoring;
+using Acacia.Editor.Windows;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -81,6 +82,16 @@ public sealed class EditorMenuDeclarationsTests
                 )
             );
             Assert.Equal(before + 1, DeclaredMenuRoots.Reimports);
+
+            const string inspect = "menu:" + DeclaredMenuRoots.InspectImagePath;
+            var filtered = Assert.Single(session.Declarations.AssetActions, entry => entry.Id == inspect);
+            Assert.Equal(new[] { ".jpg", ".png" }, filtered.Extensions);
+            var assetId = Acacia.Engine.AssetId.New();
+            AssetActionRegistry.Execute(
+                new AssetActionContext(inspect, assetId, "assets/icon.png", new Dictionary<string, string>())
+            );
+            Assert.Equal($"{inspect}|{assetId}|assets/icon.png", DeclaredMenuRoots.LastInspected);
+            Assert.Throws<EditorHostException>(() => EditorCommands.Execute(inspect));
         });
     }
 }

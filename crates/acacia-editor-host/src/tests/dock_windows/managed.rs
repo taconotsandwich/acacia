@@ -397,3 +397,127 @@ public sealed class CtorPropsWindow : EditorWindow
     );
     services.shutdown_with_host();
 }
+
+#[test]
+fn asset_menu_item_receives_selected_asset_action_context() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (fixture, services, _) = window_fixture(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty")]
+public sealed class AssetActionWindow : EditorWindow { }
+public static class AssetMenuProbe
+{
+    [MenuItem("Assets/Inspect Note")]
+    public static void Inspect(AssetActionContext context) =>
+        System.IO.File.WriteAllText(MARKER, $"{context.ActionId}|{context.Asset}|{context.Path}");
+}
+"#,
+    );
+    let error = services
+        .execute_extension_command("menu:Assets/Inspect Note")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("requires a selected asset"), "{error}");
+
+    let asset_id = acacia_core::AssetId::new().to_string();
+    let asset_path = "assets/notes/readme.txt".to_string();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_assets(vec![acacia_editor::state::AssetEntry::new(
+        asset_id.clone(),
+        "readme",
+        "text",
+        asset_path.clone(),
+    )]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    assert!(session.select_asset(&asset_id).is_success());
+    *services.session().borrow_mut() = session;
+    services.execute_extension_command("menu:Assets/Inspect Note").unwrap();
+    let recorded = std::fs::read_to_string(fixture.path().join("close.txt")).unwrap();
+    assert_eq!(recorded, format!("menu:Assets/Inspect Note|{asset_id}|{asset_path}"));
+    services.shutdown_with_host();
+}
+
+#[test]
+fn asset_menu_item_enforces_extensions_on_execution() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (fixture, services, _) = window_fixture(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty")]
+public sealed class AssetFilterWindow : EditorWindow { }
+public static class AssetFilterProbe
+{
+    [MenuItem("Assets/Inspect Filtered", Extensions = new[] { ".txt" })]
+    public static void InspectFiltered(AssetActionContext context) =>
+        System.IO.File.AppendAllText(MARKER, $"inspect:{context.Path}\n");
+
+    [MenuItem("Assets/Touch Filtered", Extensions = new[] { ".txt" })]
+    public static void TouchFiltered() =>
+        System.IO.File.AppendAllText(MARKER, "touch\n");
+
+    [MenuItem("Assets/Inspect Unfiltered")]
+    public static void InspectUnfiltered(AssetActionContext context) =>
+        System.IO.File.AppendAllText(MARKER, $"any:{context.Path}\n");
+}
+"#,
+    );
+    let marker = fixture.path().join("close.txt");
+
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Inspect Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Touch Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    let unfiltered_error = services
+        .execute_extension_command("menu:Assets/Inspect Unfiltered")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        unfiltered_error.contains("requires a selected asset"),
+        "{unfiltered_error}"
+    );
+    assert!(!marker.exists(), "refused asset actions must not invoke C# handlers");
+
+    let png_id = acacia_core::AssetId::new().to_string();
+    let txt_id = acacia_core::AssetId::new().to_string();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_assets(vec![
+        acacia_editor::state::AssetEntry::new(png_id.clone(), "logo", "image", "assets/icons/logo.png"),
+        acacia_editor::state::AssetEntry::new(txt_id.clone(), "readme", "text", "assets/notes/readme.txt"),
+    ]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    assert!(session.select_asset(&png_id).is_success());
+    *services.session().borrow_mut() = session;
+
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Inspect Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Touch Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(
+        !marker.exists(),
+        "extension-filtered asset actions must refuse a selected .png without running C#"
+    );
+
+    assert!(services.session().borrow_mut().select_asset(&txt_id).is_success());
+    services
+        .execute_extension_command("menu:Assets/Inspect Filtered")
+        .unwrap();
+    services
+        .execute_extension_command("menu:Assets/Touch Filtered")
+        .unwrap();
+    let recorded = std::fs::read_to_string(&marker).unwrap();
+    assert_eq!(recorded, "inspect:assets/notes/readme.txt\ntouch\n");
+    services.shutdown_with_host();
+}

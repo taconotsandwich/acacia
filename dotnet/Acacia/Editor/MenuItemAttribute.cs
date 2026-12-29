@@ -27,4 +27,9 @@ public sealed class MenuItemAttribute : Attribute
 
     /// <summary>A chord that runs the item anywhere in the editor, as in <c>Ctrl+Shift+B</c>.</summary>
     public string? Shortcut { get; set; }
+
+    /// <summary>
+    /// Optional file extensions (for example <c>.glb</c>) limiting an <c>Assets/</c> item to matching assets.
+    /// </summary>
+    public string[]? Extensions { get; set; }
 }

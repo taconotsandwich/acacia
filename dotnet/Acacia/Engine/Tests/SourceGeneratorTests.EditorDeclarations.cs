@@ -169,6 +169,140 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void AssetMenuItems_SupportAssetActionContextAndExtensions()
+    {
+        const string source = """
+            using Acacia.Editor;
+            using Acacia.Editor.Authoring;
+
+            namespace Studio
+            {
+                public static class AssetTools
+                {
+                    public static string? LastPath;
+                    public static string? LastPrivateAction;
+                    public static int ExportRuns;
+
+                    [MenuItem("Assets/Inspect Model", Order = 2, Extensions = new[] { ".GLB", "gltf" })]
+                    public static void Inspect(AssetActionContext context) => LastPath = context.Path;
+
+                    [MenuItem("Assets/Inspect Private", Extensions = new[] { ".png" })]
+                    private static void InspectPrivate(AssetActionContext context) =>
+                        LastPrivateAction = context.ActionId + ":" + context.Path;
+
+                    [MenuItem("Assets/Export Model", Extensions = new[] { ".fbx" })]
+                    public static void Export() => ExportRuns++;
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    "command menu:Assets/Export Model|Export Model|Assets|",
+                    "asset menu:Assets/Export Model|Assets/Export Model|Export Model|0|.fbx",
+                    "command menu:Assets/Inspect Model|Inspect Model|Assets|",
+                    "asset menu:Assets/Inspect Model|Assets/Inspect Model|Inspect Model|2|.glb,.gltf",
+                    "command menu:Assets/Inspect Private|Inspect Private|Assets|",
+                    "asset menu:Assets/Inspect Private|Assets/Inspect Private|Inspect Private|0|.png",
+                },
+                declared.Entries
+            );
+
+            declared.Runs[0]();
+            Assert.Equal(1, declared.StaticField("Studio.AssetTools", "ExportRuns"));
+            Assert.Throws<InvalidOperationException>(() => declared.Runs[1]());
+
+            Assert.Equal(2, declared.AssetActions.Count);
+            declared.InvokeAssetAction(0, "menu:Assets/Inspect Model", "assets/hero.glb");
+            Assert.Equal("assets/hero.glb", declared.StaticField("Studio.AssetTools", "LastPath"));
+            declared.InvokeAssetAction(1, "menu:Assets/Inspect Private", "assets/icon.png");
+            Assert.Equal(
+                "menu:Assets/Inspect Private:assets/icon.png",
+                declared.StaticField("Studio.AssetTools", "LastPrivateAction")
+            );
+        });
+    }
+
+    [Fact]
+    public void BadAssetMenuItemExtensionsAndParameters_AreCompileErrors()
+    {
+        const string source = """
+            using Acacia.Editor;
+            using Acacia.Editor.Authoring;
+
+            public static class BadAssetMenus
+            {
+                [MenuItem("Tools/Not Asset", Extensions = new[] { ".png" })]
+                public static void NotAsset() { }
+
+                [MenuItem("Assets/Valid")]
+                public static void Valid() { }
+
+                [MenuItem("Assets/Valid", Validate = true, Extensions = new[] { ".png" })]
+                public static bool ValidatorWithExtensions() => true;
+
+                [MenuItem("Assets/Empty Ext", Extensions = new[] { " " })]
+                public static void EmptyExt() { }
+
+                [MenuItem("Assets/Compound Ext", Extensions = new[] { ".tar.gz" })]
+                public static void CompoundExt() { }
+
+                [MenuItem("Assets/Double Dot Ext", Extensions = new[] { "..png" })]
+                public static void DoubleDotExt() { }
+
+                [MenuItem("Assets/Symbol Ext", Extensions = new[] { "p$g" })]
+                public static void SymbolExt() { }
+
+                [MenuItem("Assets/Non Ascii Ext", Extensions = new[] { ".p\u00f1g" })]
+                public static void NonAsciiExt() { }
+
+                [MenuItem("Assets/Dup Ext", Extensions = new[] { ".png", "PNG" })]
+                public static void DupExt() { }
+
+                [MenuItem("Assets/Bad Param")]
+                public static void BadParam(string wrong) { }
+
+                [MenuItem("Tools/Context On Non Asset")]
+                public static void ContextOnNonAsset(AssetActionContext context) { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] messages = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        const string extRule = "must be ASCII letters, digits, '-' or '_' after an optional leading '.'.";
+        string[] expected =
+        {
+            "[MenuItem] on 'BadAssetMenus.NotAsset()': Extensions is only supported on Assets/ menu items.",
+            "[MenuItem] validator 'BadAssetMenus.ValidatorWithExtensions()' must not name Extensions; give them to "
+                + "the item it validates.",
+            $"[MenuItem] on 'BadAssetMenus.EmptyExt()': extension ' ' {extRule}",
+            $"[MenuItem] on 'BadAssetMenus.CompoundExt()': extension '.tar.gz' {extRule}",
+            $"[MenuItem] on 'BadAssetMenus.DoubleDotExt()': extension '..png' {extRule}",
+            $"[MenuItem] on 'BadAssetMenus.SymbolExt()': extension 'p$g' {extRule}",
+            $"[MenuItem] on 'BadAssetMenus.NonAsciiExt()': extension '.p\u00f1g' {extRule}",
+            "[MenuItem] on 'BadAssetMenus.DupExt()': extension '.png' is declared more than once.",
+            "[MenuItem] method 'BadAssetMenus.BadParam(string)' must be static, return void and take either no "
+                + "parameters or a single Acacia.Editor.Authoring.AssetActionContext parameter.",
+            "[MenuItem] method 'BadAssetMenus.ContextOnNonAsset(Acacia.Editor.Authoring.AssetActionContext)' must "
+                + "be static, return void and take no parameters.",
+        };
+        Assert.Equal(
+            expected.OrderBy(message => message, StringComparer.Ordinal),
+            messages.OrderBy(message => message, StringComparer.Ordinal)
+        );
+    }
+
+    [Fact]
     public void WrongHookSignature_IsCompileError()
     {
         const string source = """
@@ -622,9 +756,11 @@ public partial class SourceGeneratorTests
                 check(
                     new DeclaredTable(
                         fixture,
+                        editor,
                         (List<string>)tableType.GetField("Entries")!.GetValue(table)!,
                         (List<Action>)tableType.GetField("Runs")!.GetValue(table)!,
-                        (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!
+                        (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!,
+                        (System.Collections.IList)tableType.GetField("AssetActions")!.GetValue(table)!
                     )
                 );
             }
@@ -638,12 +774,27 @@ public partial class SourceGeneratorTests
 
     private sealed record DeclaredTable(
         Assembly Fixture,
+        Assembly Editor,
         List<string> Entries,
         List<Action> Runs,
-        List<Func<bool>> Validators
+        List<Func<bool>> Validators,
+        System.Collections.IList AssetActions
     )
     {
         public object? StaticField(string typeName, string fieldName) =>
             Fixture.GetType(typeName, throwOnError: true)!.GetField(fieldName)!.GetValue(null);
+
+        public void InvokeAssetAction(int index, string actionId, string path)
+        {
+            Type contextType = Editor.GetType("Acacia.Editor.Authoring.AssetActionContext", throwOnError: true)!;
+            object context = Activator.CreateInstance(
+                contextType,
+                actionId,
+                "asset-id",
+                path,
+                new Dictionary<string, string>()
+            )!;
+            ((Delegate)AssetActions[index]!).DynamicInvoke(context);
+        }
     }
 }

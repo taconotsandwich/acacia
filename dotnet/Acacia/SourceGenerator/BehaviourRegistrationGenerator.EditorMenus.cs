@@ -16,18 +16,29 @@ namespace Acacia.SourceGenerator
     {
         private sealed class EditorMenuItemModel : EditorDeclarationModel
         {
-            public EditorMenuItemModel(string path, int order, string? shortcut, string run)
+            public EditorMenuItemModel(
+                string path,
+                int order,
+                string? shortcut,
+                string run,
+                string[] extensions,
+                string? assetHandler
+            )
             {
                 Path = path;
                 Order = order;
                 Shortcut = shortcut;
                 Run = run;
+                Extensions = extensions;
+                AssetHandler = assetHandler;
             }
 
             public string Path { get; }
             public int Order { get; }
             public string? Shortcut { get; }
             public string Run { get; }
+            public string[] Extensions { get; }
+            public string? AssetHandler { get; }
         }
 
         private sealed class EditorMenuValidatorModel : EditorDeclarationModel
@@ -84,15 +95,7 @@ namespace Acacia.SourceGenerator
             const string label = "[MenuItem]";
             bool validate = NamedArgument(attribute, "Validate") is true;
             string? shortcut = NamedArgument(attribute, "Shortcut") as string;
-            string? run = StaticDelegateExpression(
-                compilation,
-                scan,
-                method,
-                validate ? "[MenuItem(Validate = true)]" : label,
-                validate
-            );
-            if (run is null)
-                return;
+            bool hasExtensions = HasNonNullNamedArgument(attribute, "Extensions", out TypedConstant extensionsArgument);
 
             string? path =
                 attribute.ConstructorArguments.Length == 1 ? attribute.ConstructorArguments[0].Value as string : null;
@@ -116,13 +119,63 @@ namespace Acacia.SourceGenerator
                     return;
                 }
 
+                if (hasExtensions)
+                {
+                    ReportEditorDeclaration(
+                        scan,
+                        method,
+                        $"{label} validator '{method.ToDisplayString()}' must not name Extensions; give them to the "
+                            + "item it validates."
+                    );
+                    return;
+                }
+
+                string? predicate = StaticDelegateExpression(
+                    compilation,
+                    scan,
+                    method,
+                    "[MenuItem(Validate = true)]",
+                    predicate: true
+                );
+                if (predicate is null)
+                    return;
+
                 menus.Validators.Add(
                     new KeyValuePair<IMethodSymbol, EditorMenuValidatorModel>(
                         method,
-                        scan.Owned(new EditorMenuValidatorModel(path!, run), method)
+                        scan.Owned(new EditorMenuValidatorModel(path!, predicate), method)
                     )
                 );
                 return;
+            }
+
+            bool isAssetMenu = path!.StartsWith("Assets/", StringComparison.Ordinal);
+            if (hasExtensions && !isAssetMenu)
+            {
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{method.ToDisplayString()}': Extensions is only supported on Assets/ menu items."
+                );
+                return;
+            }
+
+            string[] extensions = Array.Empty<string>();
+            if (hasExtensions && !TryReadMenuExtensions(scan, method, extensionsArgument, label, out extensions))
+                return;
+
+            string? run;
+            string? assetHandler = null;
+            if (isAssetMenu)
+            {
+                if (!TryBindAssetMenuMethod(compilation, scan, method, label, path!, out run, out assetHandler))
+                    return;
+            }
+            else
+            {
+                run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
+                if (run is null)
+                    return;
             }
 
             if (shortcut is not null && string.IsNullOrWhiteSpace(shortcut))
@@ -156,7 +209,160 @@ namespace Acacia.SourceGenerator
             }
 
             int order = NamedArgument(attribute, "Order") is int value ? value : 0;
-            scan.MenuItems.Add(scan.Owned(new EditorMenuItemModel(path!, order, shortcut, run), method));
+            scan.MenuItems.Add(
+                scan.Owned(new EditorMenuItemModel(path!, order, shortcut, run!, extensions, assetHandler), method)
+            );
+        }
+
+        private static bool HasNonNullNamedArgument(AttributeData attribute, string name, out TypedConstant value)
+        {
+            foreach (KeyValuePair<string, TypedConstant> argument in attribute.NamedArguments)
+            {
+                if (argument.Key == name)
+                {
+                    value = argument.Value;
+                    return !argument.Value.IsNull;
+                }
+            }
+
+            value = default;
+            return false;
+        }
+
+        private static bool TryReadMenuExtensions(
+            EditorDeclarationScan scan,
+            IMethodSymbol method,
+            TypedConstant argument,
+            string label,
+            out string[] extensions
+        )
+        {
+            extensions = Array.Empty<string>();
+            if (argument.Kind != TypedConstantKind.Array)
+            {
+                ReportEditorDeclaration(
+                    scan,
+                    method,
+                    $"{label} on '{method.ToDisplayString()}': Extensions must be a string array."
+                );
+                return false;
+            }
+
+            var normalized = new List<string>(argument.Values.Length);
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (TypedConstant element in argument.Values)
+            {
+                string? raw = element.Value as string;
+                if (!TryNormalizeExtensionToken(raw, out string bareLower))
+                {
+                    ReportEditorDeclaration(
+                        scan,
+                        method,
+                        $"{label} on '{method.ToDisplayString()}': extension '{raw}' must be ASCII letters, digits, "
+                            + "'-' or '_' after an optional leading '.'."
+                    );
+                    return false;
+                }
+
+                string value = "." + bareLower;
+                if (!seen.Add(value))
+                {
+                    ReportEditorDeclaration(
+                        scan,
+                        method,
+                        $"{label} on '{method.ToDisplayString()}': extension '{value}' is declared more than once."
+                    );
+                    return false;
+                }
+
+                normalized.Add(value);
+            }
+
+            normalized.Sort(StringComparer.Ordinal);
+            extensions = normalized.ToArray();
+            return true;
+        }
+
+        // Matches the importer extension rule (`acacia_asset::normalize_importer_extension`):
+        // strip at most one leading '.', allow non-empty ASCII letters/digits/'-'/'_', lowercase.
+        private static bool TryNormalizeExtensionToken(string? raw, out string bareLower)
+        {
+            bareLower = string.Empty;
+            if (raw is null || raw.Length == 0)
+                return false;
+            string bare = raw.StartsWith(".", StringComparison.Ordinal) ? raw.Substring(1) : raw;
+            if (bare.Length == 0)
+                return false;
+            for (int index = 0; index < bare.Length; index++)
+            {
+                char c = bare[index];
+                bool asciiAlphaNum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
+                if (!asciiAlphaNum && c != '-' && c != '_')
+                    return false;
+            }
+
+            bareLower = bare.ToLowerInvariant();
+            return true;
+        }
+
+        private static bool TryBindAssetMenuMethod(
+            Compilation compilation,
+            EditorDeclarationScan scan,
+            IMethodSymbol method,
+            string label,
+            string path,
+            out string? run,
+            out string? assetHandler
+        )
+        {
+            run = null;
+            assetHandler = null;
+            if (method.Parameters.Length == 0)
+            {
+                run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
+                return run is not null;
+            }
+
+            string name = method.ToDisplayString();
+            INamedTypeSymbol? contextType = compilation.GetTypeByMetadataName(
+                EditorNamespace + ".Authoring.AssetActionContext"
+            );
+            bool validContextParam =
+                method.Parameters.Length == 1
+                && method.Parameters[0].RefKind == RefKind.None
+                && contextType is not null
+                && SymbolEqualityComparer.Default.Equals(method.Parameters[0].Type, contextType);
+            string? error = null;
+            if (!method.IsStatic || !method.ReturnsVoid || !validContextParam)
+                error =
+                    $"{label} method '{name}' must be static, return void and take either no parameters or a single "
+                    + "Acacia.Editor.Authoring.AssetActionContext parameter.";
+            else if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
+                error = $"{label} method '{name}' must not be generic or declared in a generic type.";
+            else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
+                error =
+                    $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a "
+                    + "private or protected nested type.";
+
+            if (error is not null)
+            {
+                ReportEditorDeclaration(scan, method, error);
+                return false;
+            }
+
+            string type = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            run =
+                "global::Acacia.Editor.EditorDeclarationTable.MissingAssetActionContext("
+                + MenuCommandLiteral(path)
+                + ")";
+            assetHandler = compilation.IsSymbolAccessibleWithin(method, compilation.Assembly)
+                ? "static context => " + type + "." + method.Name + "(context)"
+                : "global::Acacia.Editor.EditorDeclarationTable.StaticAssetAction(typeof("
+                    + type
+                    + "), "
+                    + SymbolDisplay.FormatLiteral(method.Name, true)
+                    + ")";
+            return true;
         }
 
         private static void AddEditorShortcut(
@@ -351,8 +557,30 @@ namespace Acacia.SourceGenerator
                             .Append(", ")
                             .Append(displayName)
                             .Append(", ")
-                            .Append(order)
-                            .AppendLine(");");
+                            .Append(order);
+                        if (item.Extensions.Length > 0 || item.AssetHandler is not null)
+                        {
+                            sb.Append(", ");
+                            if (item.Extensions.Length == 0)
+                            {
+                                sb.Append("null");
+                            }
+                            else
+                            {
+                                sb.Append("new string[] { ");
+                                for (int index = 0; index < item.Extensions.Length; index++)
+                                {
+                                    if (index > 0)
+                                        sb.Append(", ");
+                                    sb.Append(SymbolDisplay.FormatLiteral(item.Extensions[index], true));
+                                }
+                                sb.Append(" }");
+                            }
+
+                            if (item.AssetHandler is not null)
+                                sb.Append(", ").Append(item.AssetHandler);
+                        }
+                        sb.AppendLine(");");
                         break;
                     case "Create":
                         sb.Append(TableCall(item))

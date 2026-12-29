@@ -21,6 +21,40 @@ pub struct ManagedMenuEntry {
     pub enabled: bool,
     /// The chord that runs the command anywhere in the editor.
     pub shortcut: Option<ShortcutChord>,
+    /// Optional asset file extensions (lowercased with leading `.`) that limit
+    /// an `Assets/...` entry to matching assets.
+    pub extensions: Vec<String>,
+}
+
+/// Whether `path` matches one of `extensions`. An empty `extensions` slice
+/// matches every path (including no selection); non-empty filters require a
+/// selected path whose filename ends with one of the declared extensions.
+pub fn asset_path_matches_extensions(extensions: &[String], path: Option<&str>) -> bool {
+    if extensions.is_empty() {
+        return true;
+    }
+    let Some(path) = path else {
+        return false;
+    };
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_ascii_lowercase();
+    extensions.iter().any(|extension| {
+        let lower = extension.to_ascii_lowercase();
+        let suffix = if lower.starts_with('.') {
+            lower
+        } else {
+            format!(".{lower}")
+        };
+        file_name.len() > suffix.len() && file_name.ends_with(&suffix)
+    })
+}
+
+impl ManagedMenuEntry {
+    /// Whether this entry applies to `path`. Entries without extension filters
+    /// match every path (including no selection); filtered entries require a
+    /// selected path whose filename ends with one of the declared extensions.
+    pub fn matches_asset_path(&self, path: Option<&str>) -> bool {
+        asset_path_matches_extensions(&self.extensions, path)
+    }
 }
 
 /// A declared shortcut: its command, its chord, and the window it is limited
@@ -88,7 +122,7 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
     let items = declarations
         .menu_items
         .iter()
-        .map(|item| (item.order, &item.path, &item.command_id));
+        .map(|item| (item.order, &item.path, &item.command_id, &[][..]));
     menu_entries(declarations, items)
 }
 
@@ -96,18 +130,23 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
 pub fn managed_asset_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
     let items = declarations.asset_actions.iter().filter_map(|action| {
         let command_id = action.command_id.as_ref()?;
-        Some((action.order, &action.menu_path, command_id))
+        Some((
+            action.order,
+            &action.menu_path,
+            command_id,
+            action.extensions.as_slice(),
+        ))
     });
     menu_entries(declarations, items)
 }
 
 fn menu_entries<'a>(
     declarations: &ManagedEditorDeclarations,
-    items: impl Iterator<Item = (i32, &'a String, &'a String)>,
+    items: impl Iterator<Item = (i32, &'a String, &'a String, &'a [String])>,
 ) -> Vec<ManagedMenuEntry> {
     let mut entries = items
-        .filter(|(_, _, command_id)| declarations.commands.iter().any(|command| &command.id == *command_id))
-        .map(|(order, path, command_id)| {
+        .filter(|(_, _, command_id, _)| declarations.commands.iter().any(|command| &command.id == *command_id))
+        .map(|(order, path, command_id, extensions)| {
             (
                 order,
                 path.clone(),
@@ -117,6 +156,7 @@ fn menu_entries<'a>(
                     unavailable: None,
                     enabled: true,
                     shortcut: global_shortcut(declarations, command_id),
+                    extensions: extensions.to_vec(),
                 },
             )
         })
@@ -270,5 +310,24 @@ impl EditorDeclarationSnapshot {
                 })
                 .collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn asset_path_matches_extensions_handles_slashes_case_and_empty_filters() {
+        let empty: Vec<String> = Vec::new();
+        assert!(asset_path_matches_extensions(&empty, None));
+        assert!(asset_path_matches_extensions(&empty, Some("assets/icon.png")));
+
+        let filters = vec![".txt".to_string(), "md".to_string()];
+        assert!(!asset_path_matches_extensions(&filters, None));
+        assert!(!asset_path_matches_extensions(&filters, Some("assets/.txt")));
+        assert!(!asset_path_matches_extensions(&filters, Some("assets/icon.png")));
+        assert!(asset_path_matches_extensions(&filters, Some("assets/notes/README.TXT")));
+        assert!(asset_path_matches_extensions(&filters, Some("assets\\notes\\guide.md")));
     }
 }

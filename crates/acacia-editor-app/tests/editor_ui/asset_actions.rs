@@ -398,3 +398,94 @@ fn an_item_clicked_while_a_sibling_submenu_is_open_runs() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn declared_asset_actions_filter_by_extension_in_top_and_context_menus() {
+    use acacia_editor_host::managed_editor::{
+        AssetActionDeclaration, CommandDeclaration, presentation::EditorDeclarationSnapshot,
+    };
+    use acacia_editor_ui::authoring::EditorAuthoring;
+    use acacia_window::WindowMenus;
+
+    let (_temp, mut app, thread, entity) = live_project();
+    app.world.resource_mut::<WindowMenus>().set_native(true);
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            let mut managed = services.managed_editor().borrow_mut();
+            for (id, path, name, extensions) in [
+                (
+                    "menu:Assets/Inspect Html",
+                    "Assets/Inspect Html",
+                    "Inspect Html",
+                    vec![".html".to_string()],
+                ),
+                (
+                    "menu:Assets/Inspect Model",
+                    "Assets/Inspect Model",
+                    "Inspect Model",
+                    vec![".glb".to_string()],
+                ),
+            ] {
+                managed.commands.push(CommandDeclaration {
+                    id: id.into(),
+                    display_name: name.into(),
+                    category: "Assets".into(),
+                    description: String::new(),
+                });
+                managed.asset_actions.push(AssetActionDeclaration {
+                    id: id.into(),
+                    menu_path: path.into(),
+                    display_name: name.into(),
+                    extensions,
+                    icon_id: "document".into(),
+                    order: 0,
+                    command_id: Some(id.into()),
+                });
+            }
+            drop(managed);
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+
+    let snapshot = thread.handle().read().snapshot;
+    let html_asset = snapshot
+        .assets
+        .iter()
+        .find(|asset| asset.path.ends_with(".html"))
+        .expect("fixture has an html asset");
+    assert!(
+        menu_items::item(&app, "managed:menu:Assets/Inspect Html")
+            .expect("html action in top Assets menu")
+            .enabled
+    );
+    assert!(
+        !menu_items::item(&app, "managed:menu:Assets/Inspect Model")
+            .expect("model action in top Assets menu")
+            .enabled,
+        "non-matching extension action must be disabled in top Assets menu"
+    );
+
+    context(&mut app, entity, Some(&html_asset.id));
+    let request = app
+        .world
+        .resource_mut::<WindowMenus>()
+        .take_context_requests()
+        .pop()
+        .unwrap();
+    assert!(
+        request
+            .menu
+            .item("managed:menu:Assets/Inspect Html")
+            .is_some_and(|item| item.enabled),
+        "matching declared asset action must appear enabled in right-click context menu"
+    );
+    assert!(
+        request.menu.item("managed:menu:Assets/Inspect Model").is_none(),
+        "non-matching declared asset action must be hidden from right-click context menu"
+    );
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

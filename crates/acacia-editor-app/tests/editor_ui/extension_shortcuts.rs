@@ -332,3 +332,83 @@ fn a_window_shortcut_replaces_the_builtin_chord_in_its_context() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn extension_filtered_asset_shortcut_only_fires_for_matching_asset() {
+    use acacia_editor::{
+        session::EditorSession,
+        state::{AssetEntry, EditorState},
+    };
+    use acacia_editor_host::managed_editor::AssetActionDeclaration;
+
+    let png_id = acacia_core::AssetId::new().to_string();
+    let txt_id = acacia_core::AssetId::new().to_string();
+    let mut state = EditorState::default();
+    state.set_assets(vec![
+        AssetEntry::new(png_id.clone(), "icon", "image", "assets/icons/icon.png"),
+        AssetEntry::new(txt_id.clone(), "readme", "text", "assets/notes/readme.txt"),
+    ]);
+    let mut session = EditorSession::from_state(state);
+    assert!(session.select_asset(&png_id).is_success());
+    let (mut app, thread, entity) = service_fixture_with(session);
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: vec![CommandDeclaration {
+                            id: "menu:Assets/Inspect Note".into(),
+                            display_name: "Inspect Note".into(),
+                            category: "Assets".into(),
+                            description: String::new(),
+                        }],
+                        asset_actions: vec![AssetActionDeclaration {
+                            id: "menu:Assets/Inspect Note".into(),
+                            menu_path: "Assets/Inspect Note".into(),
+                            display_name: "Inspect Note".into(),
+                            extensions: vec![".txt".into()],
+                            icon_id: "document".into(),
+                            order: 0,
+                            command_id: Some("menu:Assets/Inspect Note".into()),
+                        }],
+                        shortcuts: vec![ShortcutDeclaration {
+                            command_id: "menu:Assets/Inspect Note".into(),
+                            shortcut: "F9".into(),
+                            context: None,
+                        }],
+                        ..Default::default()
+                    },
+                    ExtensionProvider::Linked,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.selected_asset_id, png_id);
+
+    f9(&mut app);
+    assert!(
+        notifications::toasts(&app, entity).is_empty(),
+        "extension-filtered Assets shortcut must not fire when a non-matching .png is selected"
+    );
+
+    let txt_selected = txt_id.clone();
+    thread
+        .handle()
+        .with_session(move |session| {
+            assert!(session.select_asset(&txt_selected).is_success());
+        })
+        .unwrap();
+    run_until_idle(&mut app);
+    assert_eq!(thread.handle().read().snapshot.selected_asset_id, txt_id);
+
+    f9(&mut app);
+    let toasts = notifications::toasts(&app, entity);
+    assert_eq!(toasts.len(), 1, "{toasts:?}");
+    assert!(toasts[0].0.contains("no executable Rust command handler"), "{toasts:?}");
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

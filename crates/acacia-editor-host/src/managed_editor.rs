@@ -144,6 +144,34 @@ pub fn execute_command(command_id: &str) -> Result<(), ManagedEditorInvokeError>
     invoke_startup_string("ExecuteStartupCommand", command_id)
 }
 
+pub(crate) fn execute_asset_action(
+    action_id: &str,
+    asset_id: &str,
+    path: &str,
+) -> Result<(), ManagedEditorInvokeError> {
+    use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue, routes::api};
+    use std::collections::BTreeMap;
+
+    let context = BTreeMap::from([
+        ("actionId".to_string(), EditorHostValue::String(action_id.to_string())),
+        ("asset".to_string(), EditorHostValue::String(asset_id.to_string())),
+        ("path".to_string(), EditorHostValue::String(path.to_string())),
+        ("arguments".to_string(), EditorHostValue::Object(BTreeMap::new())),
+    ]);
+    let request = EditorHostRequest::new(api::EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE)
+        .with_argument("context", EditorHostValue::Object(context));
+    let encoded =
+        acacia_editor_protocol::encode_request(&request).map_err(|_| ManagedEditorInvokeError::InvalidInput)?;
+    let response: EditorHostResponse = invoke_startup_json("DispatchStartupRoute", &encoded)?;
+    match response.error {
+        None => Ok(()),
+        Some(error) => Err(ManagedEditorInvokeError::BootstrapFailed {
+            code: -1,
+            detail: error.message,
+        }),
+    }
+}
+
 pub fn open_window(window_id: &str) -> Result<(), ManagedEditorInvokeError> {
     invoke_startup_string("OpenStartupWindow", window_id)
 }

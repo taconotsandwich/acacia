@@ -4,7 +4,13 @@ use acacia_ui_api::UIEvent;
 use acacia_ui_mount::dom::Document;
 use acacia_window::{WindowMenu, WindowMenuEntry as Entry, WindowMenuItem};
 
-use crate::{actions, authoring, menus, platform::PlatformRequest, ui_event};
+use crate::{
+    actions,
+    authoring::{self, EditorAuthoring},
+    menus,
+    platform::PlatformRequest,
+    ui_event,
+};
 
 #[derive(Clone)]
 struct Target {
@@ -76,10 +82,14 @@ impl AssetActions {
         &mut self,
         key: &str,
         session: &SessionHandle,
+        authoring: &EditorAuthoring,
     ) -> Result<Option<PlatformRequest>, crate::actions::ShellActionError> {
         let snapshot = session.read().snapshot;
         let allowed = self.target.as_ref().is_some_and(|target| target.matches(&snapshot))
-            && self.menu(&snapshot).item(key).is_some_and(|item| item.enabled);
+            && self
+                .menu(&snapshot, authoring)
+                .item(key)
+                .is_some_and(|item| item.enabled);
         self.target = None;
         if !allowed {
             return Err(crate::actions::ShellActionError::refused(
@@ -89,24 +99,39 @@ impl AssetActions {
         execute(key, session)
     }
 
-    pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot) -> WindowMenu {
+    pub(crate) fn menu(&self, snapshot: &EditorPanelSnapshot, authoring: &EditorAuthoring) -> WindowMenu {
         let valid = self.target.as_ref().is_some_and(|target| target.matches(snapshot));
-        if self.target.as_ref().is_some_and(|target| target.asset.is_some()) {
+        if let Some(target) = self.target.as_ref().filter(|target| target.asset.is_some()) {
             // Slint gates only Instantiate, on the asset kind; the session
             // refuses what Play or a missing world does not allow.
             let node_asset = selected_asset(snapshot).is_some_and(acacia_editor::authoring_source::is_node_asset);
-            return WindowMenu::new(
-                "asset-context",
-                "Asset",
-                vec![
-                    item("asset-open", "Open", valid),
-                    item("asset-reveal", "Reveal in File Manager", valid),
-                    item("asset-instantiate", "Instantiate", valid && node_asset),
-                    item("asset-reimport", "Reimport", valid),
-                    item("asset-move", "Move", valid),
-                    item("asset-delete", "Delete", valid),
-                ],
-            );
+            let asset_path = target.asset.as_ref().map(|(_, path)| path.as_str());
+            let mut entries = vec![
+                item("asset-open", "Open", valid),
+                item("asset-reveal", "Reveal in File Manager", valid),
+                item("asset-instantiate", "Instantiate", valid && node_asset),
+                item("asset-reimport", "Reimport", valid),
+                item("asset-move", "Move", valid),
+                item("asset-delete", "Delete", valid),
+            ];
+            let declared: Vec<_> = authoring
+                .declarations
+                .asset_menus
+                .iter()
+                .filter(|entry| entry.matches_asset_path(asset_path))
+                .collect();
+            if !declared.is_empty() {
+                entries.push(Entry::Separator);
+                for entry in declared {
+                    let label = entry.title.strip_prefix("Assets/").unwrap_or(&entry.title);
+                    entries.push(item(
+                        &format!("managed:{}", entry.command_id),
+                        label,
+                        valid && entry.enabled,
+                    ));
+                }
+            }
+            return WindowMenu::new("asset-context", "Asset", entries);
         }
         let capabilities = acacia_editor::project_capabilities::editor_package_capabilities_for_project(
             std::path::Path::new(&snapshot.project_path),
