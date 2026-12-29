@@ -1,7 +1,9 @@
-//! What particles cost that the GPU simulates itself: the CPU's work to record
-//! the simulation and sort dispatches, the pass that draws the particles at
-//! 1920x1080, and a whole frame against the same scene without its effects, at
-//! the scales `render_pass_costs` draws CPU emitters at.
+//! What particles cost that the GPU simulates itself: the simulation and sort
+//! dispatches, the CPU's work to record those, the pass that draws the
+//! particles at 1920x1080, and a whole frame against the same scene without
+//! its effects. Simulation cases keep at most 24 emitters so submissions stay
+//! below the amdgpu driver's 33-submission queue blocking threshold; the draw
+//! and frame cases run at the scales `render_pass_costs` draws CPU emitters at.
 
 use std::time::{Duration, Instant};
 
@@ -34,8 +36,20 @@ const DT: f32 = 1.0 / 60.0;
 const FILL_DT: f32 = 1.0 / 30.0;
 const FILL_STEPS: usize = 75;
 
+/// The particles of [`scenes::PARTICLES_AA`] and [`scenes::PARTICLES_AAA`] in
+/// at most 24 emitters so per-emitter uploads never hit a driver's 33rd
+/// pending submission block.
+const SIMULATED_32K: ParticleScale = ParticleScale {
+    emitters: 16,
+    particles: 2048,
+};
+const SIMULATED_98K: ParticleScale = ParticleScale {
+    emitters: 24,
+    particles: 4096,
+};
+
 fn gpu_or_exit() -> GpuDevice {
-    match GpuDevice::new(None) {
+    match GpuDevice::new_with_config(&acacia_gpu_test_support::gpu_test_graphics_config()) {
         Ok(gpu) => gpu,
         Err(GpuError::NoAdapter(_)) => {
             eprintln!("{GPU_UNAVAILABLE}");
@@ -257,10 +271,51 @@ fn effects_2d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
     })
 }
 
+/// Report the GPU time of the dispatches that simulate and sort each frame,
+/// recorded by `GpuProfiler` in the same submission as the compute passes.
+fn time_simulation(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevice) {
+    let before = scene.positions();
+    bencher.iter_custom(|frames| {
+        let dropped = scene.app.world.resource::<GpuProfiler>().dropped_frames();
+        let mut micros = 0.0;
+        for _ in 0..frames {
+            update(&mut scene.app, DT);
+            run_gpu_particles(&mut scene.app.world);
+            gpu.poll_wait().expect("the simulation completes");
+            let mut resolved =
+                std::mem::take(&mut scene.app.world.resource_mut::<acacia_app::PendingGpuPassTimings>().0);
+            resolved.extend(scene.app.world.resource_mut::<GpuProfiler>().resolve(gpu).unwrap());
+            let passes: Vec<(String, f64)> = resolved
+                .into_iter()
+                .flat_map(|frame| frame.passes)
+                .map(|pass| (pass.name, pass.duration_us))
+                .collect();
+            assert!(
+                passes.iter().any(|(name, _)| name == "vfx_gpu_simulate"),
+                "the GPU particle simulation pass must be timed: {passes:?}"
+            );
+            let frame = scenes::pass_time(&passes, |name| matches!(name, "vfx_gpu_simulate" | "vfx_gpu_sort"));
+            assert!(frame > 0.0, "the simulation must take the GPU some time");
+            record_measurement("gpu-nanoseconds", frame * 1_000.0);
+            micros += frame;
+        }
+        assert_eq!(
+            scene.app.world.resource::<GpuProfiler>().dropped_frames(),
+            dropped,
+            "a timed simulation frame lost its times"
+        );
+        Duration::from_secs_f64(micros / 1e6)
+    });
+    for (before, after) in before.iter().zip(&scene.positions()) {
+        assert_ne!(before, after, "an emitter was not simulated");
+    }
+}
+
 /// Report the CPU time the executor takes to record and submit each frame's
 /// dispatches while the GPU is idle.
 fn time_recording(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevice) {
     let before = scene.positions();
+    let profiler = scene.app.world.remove_resource::<GpuProfiler>();
     bencher.iter_custom(|frames| {
         let mut elapsed = Duration::ZERO;
         for _ in 0..frames {
@@ -274,6 +329,9 @@ fn time_recording(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevic
         }
         elapsed
     });
+    if let Some(profiler) = profiler {
+        scene.app.world.insert_resource(profiler);
+    }
     for (before, after) in before.iter().zip(&scene.positions()) {
         assert_ne!(before, after, "an emitter was not simulated");
     }
@@ -315,6 +373,19 @@ fn benchmark_suite(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_millis(50));
     group.measurement_time(Duration::from_millis(50));
+
+    criterion_case!(group, "gpu-particles.simulate.3d.2048", |b| {
+        time_simulation(b, &mut effects_3d(gpu, scenes::PARTICLES_INDIE), gpu);
+    });
+    criterion_case!(group, "gpu-particles.simulate.3d.32768", |b| {
+        time_simulation(b, &mut effects_3d(gpu, SIMULATED_32K), gpu);
+    });
+    criterion_case!(group, "gpu-particles.simulate.3d.98304", |b| {
+        time_simulation(b, &mut effects_3d(gpu, SIMULATED_98K), gpu);
+    });
+    criterion_case!(group, "gpu-particles.simulate.2d.32768", |b| {
+        time_simulation(b, &mut effects_2d(gpu, SIMULATED_32K), gpu);
+    });
 
     // Each scene is built by the first of its cases that runs, so a process
     // the runner filters to one case builds one scene.

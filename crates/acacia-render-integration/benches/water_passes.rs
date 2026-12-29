@@ -1,8 +1,5 @@
-//! What water costs the GPU at 1920x1080: its passes, and the whole frame with
-//! an ocean and without.
-//!
-//! The update of the wave cascades is no pass of the frame, so the GPU
-//! profiler does not see it and the frame cases leave it out.
+//! What water costs the GPU at 1920x1080: the update of its wave cascades,
+//! its render passes, and the whole frame with an ocean and without.
 
 use std::time::Duration;
 
@@ -39,7 +36,7 @@ fn draw(gpu: &GpuDevice, water: bool) -> (App, Picture) {
 /// floor, or that the dry frame has none of them and shows the lit floor.
 fn start(gpu: &GpuDevice, water: bool) -> App {
     let (app, picture) = draw(gpu, water);
-    for pass in ["water_scene", "water"] {
+    for pass in ["water_cascades", "water_scene", "water"] {
         assert_eq!(picture.has_pass(|name| name == pass), water, "the pass `{pass}`");
     }
     if water {
@@ -71,6 +68,7 @@ fn benchmark_suite(c: &mut Criterion) {
             ("water-pass.frame-ocean.1080p", Case::OceanFrame),
             ("water-pass.surface.1080p", Case::Pass("water")),
             ("water-pass.scene-copy.1080p", Case::Pass("water_scene")),
+            ("water-pass.cascades.1-ocean", Case::Pass("water_cascades")),
         ],
         |b, &case| {
             let water = case != Case::DryFrame;
