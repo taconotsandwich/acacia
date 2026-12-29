@@ -50,12 +50,10 @@ and shader scene integration suites.
   benchmark suite (`gpu-timings`, `acacia-rendering2d`, `acacia-rendering3d`,
   `acacia-particles3d`, `acacia-tilemap`, `acacia-animation3d`, `acacia-cloth`)
   plus shared scene harness reused by `shader_scenes::render_pass_scenes`.
-- `benches/gpu_particle_costs.rs`: `gpu-particle-costs`, the simulation, the
-  CPU's recording of it and the draw of 2D and 3D GPU emitters over scenes
-  of the shared harness. The
-  particle executor submits outside the render graph, so the simulation
-  cases take their own timestamps, after copies that keep the GPU busy while
-  the CPU records the dispatches.
+- `benches/gpu_particle_costs.rs`: `gpu-particle-costs`, the CPU's recording
+  of GPU particle simulation dispatches and the draw and frame costs of 2D
+  and 3D GPU emitters over scenes of the shared harness. Simulation passes
+  submit outside the render graph and are not timed here.
 - `examples/game_frame.rs`, `examples/game_frame/worlds.rs`: `game-frame`
   benchmark (`game-frame` feature) and the worlds it draws through
   `acacia_runtime::PlayerComposition`. It includes `package_shaders.rs` by
@@ -84,8 +82,7 @@ and shader scene integration suites.
 - All engine-package domain and `*-shader-aot` crates are optional
   dependencies gated behind package-named features matching `packages.toml`.
 - `[dev-dependencies]` supplies `acacia-benchmark-support` and `criterion` for
-  the benches and `examples/game_frame.rs`, and `acacia-profiler` for the
-  timestamps of `benches/gpu_particle_costs.rs`.
+  the benches and `examples/game_frame.rs`.
 - The `game-frame` and `acacia-compute` features turn on `acacia-runtime`,
   without its defaults; `game-frame` alone turns on `acacia-profiler`.
 

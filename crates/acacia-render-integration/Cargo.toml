@@ -290,7 +290,6 @@ wgpu = { workspace = true, features = ["dx12", "metal", "vulkan"] }
 
 [dev-dependencies]
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
-acacia-profiler = { path = "../acacia-profiler" }
 criterion.workspace = true
 
 [lints]

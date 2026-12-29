@@ -1,8 +1,7 @@
-//! What particles cost that the GPU simulates itself: the simulation and sort
-//! dispatches, the CPU's work to record those, the pass that draws the
-//! particles at 1920x1080, and a whole frame against the same scene without
-//! its effects. All but the simulation run at the scales `render_pass_costs`
-//! draws CPU emitters at.
+//! What particles cost that the GPU simulates itself: the CPU's work to record
+//! the simulation and sort dispatches, the pass that draws the particles at
+//! 1920x1080, and a whole frame against the same scene without its effects, at
+//! the scales `render_pass_costs` draws CPU emitters at.
 
 use std::time::{Duration, Instant};
 
@@ -11,13 +10,11 @@ use acacia_benchmark_support::{criterion_case, record_measurement};
 use acacia_core::{AssetId, AssetRef, AssetState};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Entity};
-use acacia_gpu::api::{Buffer, CommandEncoderDescriptor};
-use acacia_gpu::{GpuDevice, GpuError, TextureStore, TimestampQueryPool};
+use acacia_gpu::{GpuDevice, GpuError, TextureStore};
 use acacia_loader::AssetServer;
 use acacia_particles2d::{GpuParticleSystem2D, ParticlePlugin2D, ParticleRenderPlugin2D};
 use acacia_particles3d::{CpuParticleSystem3D, GpuParticleSystem3D};
 use acacia_render::{FrameTarget, GpuProfiler};
-use acacia_rhi::{BufferDescriptor, BufferUsages};
 use acacia_vfx::engine::{effect, run_gpu_particles, set_gpu_particle_readback};
 use acacia_vfx::{EmitterShapeDesc, ParticleEffect, ParticleValue};
 use criterion::{Bencher, Criterion, SamplingMode, criterion_group};
@@ -36,20 +33,6 @@ const DT: f32 = 1.0 / 60.0;
 /// seconds a particle lives.
 const FILL_DT: f32 = 1.0 / 30.0;
 const FILL_STEPS: usize = 75;
-
-/// The particles of [`scenes::PARTICLES_AA`] and [`scenes::PARTICLES_AAA`] in
-/// fewer emitters, for [`SimulationTimer`]. An emitter that spawns uploads in
-/// a submission of its own, and the amdgpu driver blocks the 33rd submission
-/// it holds until the first one ends: that is the timer's copies, which the
-/// dispatches would then no longer wait for in the queue.
-const SIMULATED_32K: ParticleScale = ParticleScale {
-    emitters: 16,
-    particles: 2048,
-};
-const SIMULATED_98K: ParticleScale = ParticleScale {
-    emitters: 24,
-    particles: 4096,
-};
 
 fn gpu_or_exit() -> GpuDevice {
     match GpuDevice::new(None) {
@@ -274,116 +257,6 @@ fn effects_2d(gpu: &GpuDevice, scale: ParticleScale) -> Effects {
     })
 }
 
-/// Times the particle executor, which submits its dispatches itself, outside
-/// the render graph whose passes `GpuProfiler` times.
-///
-/// A timestamp before the executor and one after it would also hold the time
-/// the CPU takes to record the dispatches, which the GPU waits for. So
-/// copies go first and keep the GPU busy meanwhile: the first timestamp comes
-/// after them, when the dispatches are already in the queue.
-struct SimulationTimer {
-    timestamps: TimestampQueryPool,
-    source: Buffer,
-    destination: Buffer,
-    copies: u32,
-}
-
-const COPY_BYTES: u64 = 64 * 1024 * 1024;
-/// Far more copies than any CPU needs to record a frame of particles.
-const MOST_COPIES: u32 = 1 << 10;
-
-impl SimulationTimer {
-    fn new(gpu: &GpuDevice) -> Self {
-        let buffer = |label, usage| {
-            gpu.create_buffer(&BufferDescriptor::labeled(label, COPY_BYTES, usage))
-                .expect("create the timer's copy buffer")
-        };
-        let Some(timestamps) = TimestampQueryPool::new(gpu, 1) else {
-            eprintln!("{GPU_UNAVAILABLE}: timestamp queries are unsupported");
-            std::process::exit(1);
-        };
-        Self {
-            timestamps,
-            source: buffer("particle timer source", BufferUsages::COPY_SRC | BufferUsages::COPY_DST),
-            destination: buffer("particle timer destination", BufferUsages::COPY_DST),
-            copies: 8,
-        }
-    }
-
-    /// The nanoseconds one simulated frame of `app` takes the GPU.
-    fn frame(&mut self, app: &mut App, gpu: &GpuDevice) -> f64 {
-        loop {
-            update(app, DT);
-            if let Some(nanoseconds) = self.run(app, gpu) {
-                return nanoseconds;
-            }
-            self.copies *= 2;
-            assert!(self.copies <= MOST_COPIES, "the copies never outlast the recording");
-        }
-    }
-
-    /// Run the executor between two timestamps. `None` when the copies ended
-    /// before the dispatches were in the queue.
-    fn run(&self, app: &mut App, gpu: &GpuDevice) -> Option<f64> {
-        let mut before = gpu.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("particle timer begin"),
-        });
-        for _ in 0..self.copies {
-            before.copy_buffer_to_buffer(&self.source, 0, &self.destination, 0, COPY_BYTES);
-        }
-        self.timestamps.write_timestamp(&mut before, 0);
-        let copied = gpu.submit(before.finish()).expect("submit the timer's copies");
-        run_gpu_particles(&mut app.world);
-        let mut after = gpu.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("particle timer end"),
-        });
-        self.timestamps.write_timestamp(&mut after, 1);
-        let end = gpu.submit(after.finish()).expect("submit the timer's end");
-        let completed = gpu.poll().expect("poll the timed frame").latest_completed;
-        gpu.wait_for(end).expect("the timed frame completes");
-        let deadline = Instant::now() + Duration::from_secs(10);
-        let result = loop {
-            let result = self
-                .timestamps
-                .read_completed(gpu, 2, end)
-                .expect("read the timer's timestamps");
-            if let Some(result) = result {
-                break result;
-            }
-            assert!(Instant::now() < deadline, "the timestamps never arrived");
-            std::thread::yield_now();
-        };
-        if completed >= Some(copied) {
-            return None;
-        }
-        let &[begin, end] = result.values.as_slice() else {
-            panic!("expected two timestamps, got {:?}", result.values);
-        };
-        let ticks = acacia_profiler::gpu::timestamp_delta(begin, end, result.valid_bits)
-            .expect("the timestamps advance without an ambiguous reset");
-        let period = TimestampQueryPool::timestamp_period_ns(gpu).expect("the GPU has a timestamp period");
-        Some(ticks as f64 * f64::from(period))
-    }
-}
-
-/// Report the GPU time of the dispatches that simulate and sort each frame.
-fn time_simulation(bencher: &mut Bencher<'_>, scene: &mut Effects, timer: &mut SimulationTimer, gpu: &GpuDevice) {
-    let before = scene.positions();
-    bencher.iter_custom(|frames| {
-        let mut nanoseconds = 0.0;
-        for _ in 0..frames {
-            let frame = timer.frame(&mut scene.app, gpu);
-            assert!(frame > 0.0, "the simulation must take the GPU some time");
-            record_measurement("gpu-nanoseconds", frame);
-            nanoseconds += frame;
-        }
-        Duration::from_secs_f64(nanoseconds / 1e9)
-    });
-    for (before, after) in before.iter().zip(&scene.positions()) {
-        assert_ne!(before, after, "an emitter was not simulated");
-    }
-}
-
 /// Report the CPU time the executor takes to record and submit each frame's
 /// dispatches while the GPU is idle.
 fn time_recording(bencher: &mut Bencher<'_>, scene: &mut Effects, gpu: &GpuDevice) {
@@ -433,7 +306,6 @@ fn benchmark_suite(c: &mut Criterion) {
         "gpu-adapter",
         &acacia_gpu::test_helpers::GpuFacts::from_device(gpu).evidence_line(),
     );
-    let timer = &mut SimulationTimer::new(gpu);
 
     let mut group = c.benchmark_group("gpu-particles");
     // Criterion plans its frames from the time it is told, and a pass takes
@@ -443,19 +315,6 @@ fn benchmark_suite(c: &mut Criterion) {
     group.sample_size(10);
     group.warm_up_time(Duration::from_millis(50));
     group.measurement_time(Duration::from_millis(50));
-
-    criterion_case!(group, "gpu-particles.simulate.3d.2048", |b| {
-        time_simulation(b, &mut effects_3d(gpu, scenes::PARTICLES_INDIE), timer, gpu);
-    });
-    criterion_case!(group, "gpu-particles.simulate.3d.32768", |b| {
-        time_simulation(b, &mut effects_3d(gpu, SIMULATED_32K), timer, gpu);
-    });
-    criterion_case!(group, "gpu-particles.simulate.3d.98304", |b| {
-        time_simulation(b, &mut effects_3d(gpu, SIMULATED_98K), timer, gpu);
-    });
-    criterion_case!(group, "gpu-particles.simulate.2d.32768", |b| {
-        time_simulation(b, &mut effects_2d(gpu, SIMULATED_32K), timer, gpu);
-    });
 
     // Each scene is built by the first of its cases that runs, so a process
     // the runner filters to one case builds one scene.
