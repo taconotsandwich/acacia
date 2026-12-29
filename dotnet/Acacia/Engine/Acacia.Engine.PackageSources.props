@@ -1902,8 +1902,6 @@
     <Compile Include="Rendering3D/PbrMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/StylizedMaterialKeys.g.cs" />
     <Compile Include="Rendering3D/UnlitMaterialKeys.g.cs" />
-    <Compile Include="Rendering3D/PrimitiveKind.cs" />
-    <Compile Include="Rendering3D/PrimitiveMesh.cs" />
     <Compile Include="Rendering3D/ProjectMaterial.cs" />
     <Compile Include="Rendering3D/AcaciaMotionBlurFeatureAsset.cs" />
     <Compile Include="Rendering3D/AcaciaContactShadowFeatureAsset.cs" />

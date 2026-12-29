@@ -1,5 +1,4 @@
 use super::*;
-use acacia_core::AssetState;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::{Out, out_value};
 use acacia_loader::AssetServer;
@@ -19,100 +18,6 @@ fn setup_world() -> World {
     world.insert_resource(server);
     world.insert_resource(RuntimeMeshRegistry::new());
     world
-}
-
-#[test]
-fn create_primitive_registers_renderable_mesh() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |scope| {
-        let id = uuid::Uuid::new_v4();
-        let bytes = id.into_bytes();
-        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, Some(&bytes));
-        assert_eq!(status, StatusCode::Ok);
-
-        let asset_id = AssetId::from_uuid(id);
-        scope.with_mut(|world| {
-            let server = world.get_resource::<AssetServer>().unwrap();
-            let handle = server.get_handle::<Mesh>(asset_id).expect("handle exists");
-            assert_eq!(handle.state(), AssetState::Loaded);
-            let mesh = handle.get().expect("mesh loaded");
-            assert_eq!(mesh.vertex_count(), 24);
-            assert_eq!(mesh.index_count(), 36);
-        });
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_primitive_sphere_uses_subdivisions() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |scope| {
-        let id = uuid::Uuid::new_v4();
-        let bytes = id.into_bytes();
-        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_SPHERE, 16, 8, Some(&bytes));
-        assert_eq!(status, StatusCode::Ok);
-
-        scope.with_mut(|world| {
-            let server = world.get_resource::<AssetServer>().unwrap();
-            let handle = server
-                .get_handle::<Mesh>(AssetId::from_uuid(id))
-                .expect("handle exists");
-            assert_eq!(handle.state(), AssetState::Loaded);
-            assert_eq!(handle.get().unwrap().vertex_count(), (16 + 1) * (8 + 1));
-        });
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_primitive_plane_registers_renderable_mesh() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |scope| {
-        let id = uuid::Uuid::new_v4();
-        let bytes = id.into_bytes();
-        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_PLANE, 0, 0, Some(&bytes));
-        assert_eq!(status, StatusCode::Ok);
-
-        scope.with_mut(|world| {
-            let server = world.get_resource::<AssetServer>().unwrap();
-            let handle = server
-                .get_handle::<Mesh>(AssetId::from_uuid(id))
-                .expect("handle exists");
-            assert_eq!(handle.state(), AssetState::Loaded);
-            let mesh = handle.get().expect("mesh loaded");
-            assert_eq!(mesh.vertex_count(), 4);
-            assert_eq!(mesh.index_count(), 6);
-        });
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_primitive_rejects_unknown_kind() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let id = uuid::Uuid::new_v4();
-        let bytes = id.into_bytes();
-        let status = acacia_mesh_create_primitive(99, 0, 0, Some(&bytes));
-        assert_eq!(status, StatusCode::InvalidArgument);
-    })
-    .expect("no world is bound");
-}
-
-#[test]
-fn create_primitive_rejects_null_pointer() {
-    crate::register();
-    let mut world = setup_world();
-    enter_world(&mut world, |_| {
-        let status = acacia_mesh_create_primitive(PRIMITIVE_KIND_CUBE, 0, 0, None);
-        assert_eq!(status, StatusCode::InvalidArgument);
-        assert_eq!(peek_last_error(), "asset_id_ptr: null pointer");
-    })
-    .expect("no world is bound");
 }
 
 // -- RuntimeMesh FFI ---------------------------------------------------

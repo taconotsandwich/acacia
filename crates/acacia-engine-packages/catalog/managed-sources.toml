@@ -2033,8 +2033,6 @@ files = [
   "Rendering3D/PbrMaterialKeys.g.cs",
   "Rendering3D/StylizedMaterialKeys.g.cs",
   "Rendering3D/UnlitMaterialKeys.g.cs",
-  "Rendering3D/PrimitiveKind.cs",
-  "Rendering3D/PrimitiveMesh.cs",
   "Rendering3D/ProjectMaterial.cs",
   "Rendering3D/AcaciaMotionBlurFeatureAsset.cs",
   "Rendering3D/AcaciaContactShadowFeatureAsset.cs",

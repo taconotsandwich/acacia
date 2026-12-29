@@ -33350,30 +33350,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
-    /// <summary>Build a primitive mesh (0=cube, 1=plane, 2=sphere, 3=capsule) and register it with the AssetServer under the given UUID. param0/param1 are subdivision counts for sphere (sectors, rings) and capsule (sectors, half_stacks).</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_mesh_create_primitive")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_mesh_create_primitive_native(byte kind, uint param0, uint param1, IntPtr asset_id_ptr);
-
-    internal static StatusCode acacia_mesh_create_primitive(byte kind, uint param0, uint param1, IntPtr asset_id_ptr)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_mesh_create_primitive_native(kind, param0, param1, asset_id_ptr);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_mesh_create_primitive", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
     /// <summary>Create a RuntimeMesh from caller-supplied vertex channels and a triangle-list index buffer, storing it in RuntimeMeshRegistry without touching AssetServer and writing its generational handle to out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_runtime_mesh_create")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -39154,54 +39130,6 @@ internal static partial class NativeMethods
         }
     }
 
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Attach a default ParallaxLayer component to an entity. Returns AlreadyExists when one is already present.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_add")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_parallax_layer_add_native(Entity entity);
-
-    internal static StatusCode acacia_parallax_layer_add(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_parallax_layer_add_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_parallax_layer_add_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_add", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Remove an entity's ParallaxLayer component. Returns ComponentNotFound when absent.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_parallax_layer_remove_native(Entity entity);
-
-    internal static StatusCode acacia_parallax_layer_remove(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_parallax_layer_remove_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_parallax_layer_remove_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_parallax_layer_remove", __ffiStart);
-        }
-    }
-
-#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the entity's ParallaxLayer scroll_factor, repeat_size, and autoscroll fields.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_parallax_layer_get")]
@@ -46676,54 +46604,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_get_fill", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Add a SpriteRenderer at runtime. Duplicate components return AlreadyExists.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_add")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_sprite_renderer_add_native(Entity entity, IntPtr asset_id_ptr);
-
-    internal static StatusCode acacia_sprite_renderer_add(Entity entity, IntPtr asset_id_ptr)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_sprite_renderer_add_native(entity, asset_id_ptr);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_sprite_renderer_add_native(entity, asset_id_ptr);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_add", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
-    /// <summary>Remove a SpriteRenderer at runtime. Missing components return ComponentNotFound.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_sprite_renderer_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_sprite_renderer_remove_native(Entity entity);
-
-    internal static StatusCode acacia_sprite_renderer_remove(Entity entity)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_sprite_renderer_remove_native(entity);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_sprite_renderer_remove_native(entity);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_sprite_renderer_remove", __ffiStart);
         }
     }
 

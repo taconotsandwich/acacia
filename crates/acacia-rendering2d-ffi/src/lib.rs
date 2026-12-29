@@ -15,9 +15,8 @@ use camera2d::{
     acacia_camera2d_world_to_screen,
 };
 use parallax_layer::{
-    acacia_parallax_layer_add, acacia_parallax_layer_get, acacia_parallax_layer_get_clock,
-    acacia_parallax_layer_last_error, acacia_parallax_layer_remove, acacia_parallax_layer_set,
-    acacia_parallax_layer_set_clock,
+    acacia_parallax_layer_get, acacia_parallax_layer_get_clock, acacia_parallax_layer_last_error,
+    acacia_parallax_layer_set, acacia_parallax_layer_set_clock,
 };
 use sorting_group::{
     acacia_sorting_group_get_sort_layer, acacia_sorting_group_get_sort_order, acacia_sorting_group_set_sort_layer,
@@ -38,12 +37,11 @@ use sprite_mask::{
     acacia_sprite_mask_set_is_custom_range_active, acacia_sprite_mask_set_sprite,
 };
 use sprite_renderer::{
-    acacia_sprite_renderer_add, acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_draw_mode,
-    acacia_sprite_renderer_get_fill, acacia_sprite_renderer_get_filter_mode, acacia_sprite_renderer_get_flip_x,
-    acacia_sprite_renderer_get_flip_y, acacia_sprite_renderer_get_mask_interaction,
-    acacia_sprite_renderer_get_material, acacia_sprite_renderer_get_size, acacia_sprite_renderer_get_sort_layer,
-    acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite, acacia_sprite_renderer_get_visible,
-    acacia_sprite_renderer_last_error, acacia_sprite_renderer_remove, acacia_sprite_renderer_set_color,
+    acacia_sprite_renderer_get_color, acacia_sprite_renderer_get_draw_mode, acacia_sprite_renderer_get_fill,
+    acacia_sprite_renderer_get_filter_mode, acacia_sprite_renderer_get_flip_x, acacia_sprite_renderer_get_flip_y,
+    acacia_sprite_renderer_get_mask_interaction, acacia_sprite_renderer_get_material, acacia_sprite_renderer_get_size,
+    acacia_sprite_renderer_get_sort_layer, acacia_sprite_renderer_get_sort_order, acacia_sprite_renderer_get_sprite,
+    acacia_sprite_renderer_get_visible, acacia_sprite_renderer_last_error, acacia_sprite_renderer_set_color,
     acacia_sprite_renderer_set_draw_mode, acacia_sprite_renderer_set_fill, acacia_sprite_renderer_set_filter_mode,
     acacia_sprite_renderer_set_flip_x, acacia_sprite_renderer_set_flip_y, acacia_sprite_renderer_set_mask_interaction,
     acacia_sprite_renderer_set_material, acacia_sprite_renderer_set_size, acacia_sprite_renderer_set_sort_layer,
@@ -58,8 +56,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_camera2d_screen_to_world,
         acacia_camera2d_world_to_screen,
         acacia_camera2d_fit_zoom,
-        acacia_parallax_layer_add,
-        acacia_parallax_layer_remove,
         acacia_parallax_layer_get,
         acacia_parallax_layer_set,
         acacia_parallax_layer_get_clock,
@@ -91,8 +87,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_sprite_mask_get_back_sort_order,
         acacia_sprite_mask_set_back_sort_order,
         acacia_sprite_mask_last_error,
-        acacia_sprite_renderer_add,
-        acacia_sprite_renderer_remove,
         acacia_sprite_renderer_get_color,
         acacia_sprite_renderer_get_draw_mode,
         acacia_sprite_renderer_get_fill,

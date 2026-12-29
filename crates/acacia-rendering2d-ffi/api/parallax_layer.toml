@@ -1,16 +1,4 @@
 [[functions]]
-name = "acacia_parallax_layer_add"
-returns = "StatusCode"
-params = [{ name = "entity", type = "Entity" }]
-doc = "Attach a default ParallaxLayer component to an entity. Returns AlreadyExists when one is already present."
-
-[[functions]]
-name = "acacia_parallax_layer_remove"
-returns = "StatusCode"
-params = [{ name = "entity", type = "Entity" }]
-doc = "Remove an entity's ParallaxLayer component. Returns ComponentNotFound when absent."
-
-[[functions]]
 name = "acacia_parallax_layer_get"
 returns = "StatusCode"
 params = [

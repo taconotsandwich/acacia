@@ -41,8 +41,6 @@ use glam::Vec2;
 
 mod color;
 
-mod lifecycle;
-
 /// The sprite id `get_sprite` writes, or the status it fails with.
 fn sprite_of(entity: FfiEntity) -> Result<[u8; 16], StatusCode> {
     let mut out = [0_u8; 16];

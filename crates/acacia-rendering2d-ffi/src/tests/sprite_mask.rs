@@ -10,8 +10,7 @@ use acacia_scripting_core::script_commands::{
 use acacia_scripting_ffi::ffi::component_probe::managed_component_exists;
 
 use crate::sprite_renderer::{
-    acacia_sprite_renderer_add, acacia_sprite_renderer_get_mask_interaction,
-    acacia_sprite_renderer_set_mask_interaction,
+    acacia_sprite_renderer_get_mask_interaction, acacia_sprite_renderer_set_mask_interaction,
 };
 
 fn setup() -> World {
@@ -134,7 +133,9 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
         assert_eq!((fl, fo, bl, bo), (5, 20, 2, -10));
 
         // SpriteRenderer mask interaction immediate round-trip & validation.
-        assert_eq!(acacia_sprite_renderer_add(ffi_entity, Some(&sprite_a)), StatusCode::Ok);
+        scope.with_mut(|w| {
+            w.add_component(entity, SpriteRenderer::new(acacia_loader::Handle::new(sprite_a_id)));
+        });
         let mut interaction = 99_u8;
         assert_eq!(
             acacia_sprite_renderer_get_mask_interaction(ffi_entity, Out::from(&mut interaction)),
@@ -167,6 +168,7 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
     // Deferred read-your-writes & flush.
     let e2 = world.spawn();
     world.add_component(e2, SpriteMask::default());
+    world.add_component(e2, SpriteRenderer::new(acacia_loader::Handle::new(sprite_a_id)));
     let ffi_e2 = FfiEntity::from(e2);
     enter_world(&mut world, |scope| {
         begin_script_overlay();
@@ -181,7 +183,6 @@ fn immediate_and_deferred_sprite_mask_and_renderer_mask_interaction() {
         assert_eq!(acacia_sprite_mask_set_front_sort_order(ffi_e2, 8), StatusCode::Ok);
         assert_eq!(acacia_sprite_mask_set_back_sort_layer(ffi_e2, 1), StatusCode::Ok);
         assert_eq!(acacia_sprite_mask_set_back_sort_order(ffi_e2, -4), StatusCode::Ok);
-        assert_eq!(acacia_sprite_renderer_add(ffi_e2, Some(&sprite_a)), StatusCode::Ok);
         assert_eq!(acacia_sprite_renderer_set_mask_interaction(ffi_e2, 2), StatusCode::Ok);
         scope.with_mut(|w| assert_eq!(managed_component_exists(w, e2, 89), Some(true)));
 

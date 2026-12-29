@@ -13,28 +13,6 @@ public sealed class SpriteRenderer : Renderer2D
     internal SpriteRenderer(Entity entity)
         : base(entity) { }
 
-    /// <summary>Add a sprite renderer with white tint, visible, on sort layer and order zero.</summary>
-    public static unsafe SpriteRenderer Add(Entity entity, AssetRef<SpriteAsset> sprite)
-    {
-        RuntimeReferenceGuards.RequireAssetId(sprite.Id, nameof(sprite));
-        EntityGuards.EnsureAlive(entity);
-        byte* idBytes = stackalloc byte[16];
-        UuidConvert.ToBigEndian(sprite.Id.Value, new Span<byte>(idBytes, 16));
-        ThrowIfFailed(NativeMethods.acacia_sprite_renderer_add(entity, (nint)idBytes));
-        return (SpriteRenderer)
-            NativeComponentCache.GetOrCreate(entity, ManagedComponentKind.SpriteRenderer, () =>
-                new SpriteRenderer(entity)
-            )!;
-    }
-
-    /// <summary>Remove the renderer while preserving the entity and its other components.</summary>
-    public static void Remove(Entity entity)
-    {
-        EntityGuards.EnsureAlive(entity);
-        ThrowIfFailed(NativeMethods.acacia_sprite_renderer_remove(entity));
-        NativeComponentCache.Remove(entity, ManagedComponentKind.SpriteRenderer);
-    }
-
     /// <summary>Return the entity's native SpriteRenderer wrapper, throwing if absent.</summary>
     public static SpriteRenderer Of(Entity entity) =>
         ComponentRegistry.TryGet<SpriteRenderer>(entity, out var renderer)

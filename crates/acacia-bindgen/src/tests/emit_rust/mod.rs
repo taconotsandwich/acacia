@@ -741,7 +741,7 @@ fn inferred_ffi_package_matches_each_disjunction_prefix() {
         Some("acacia-rendering2d")
     );
     assert_eq!(
-        inferred_ffi_package("acacia_sprite_renderer_add"),
+        inferred_ffi_package("acacia_sprite_renderer_set_sprite"),
         Some("acacia-rendering2d")
     );
     assert_eq!(

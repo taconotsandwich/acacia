@@ -62,8 +62,8 @@ use material_overrides::{
     acacia_material_overrides_set_uniform, acacia_project_material_get_texture, acacia_project_material_get_uniform,
 };
 use mesh::{
-    acacia_mesh_create_primitive, acacia_runtime_mesh_create, acacia_runtime_mesh_destroy,
-    acacia_runtime_mesh_generate_normals, acacia_runtime_mesh_get_info, acacia_runtime_mesh_update,
+    acacia_runtime_mesh_create, acacia_runtime_mesh_destroy, acacia_runtime_mesh_generate_normals,
+    acacia_runtime_mesh_get_info, acacia_runtime_mesh_update,
 };
 use mesh_renderer::{
     acacia_billboard_renderer_get, acacia_billboard_renderer_set, acacia_decal_get, acacia_decal_set,
@@ -152,7 +152,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_material_overrides_clear_all,
         acacia_project_material_get_uniform,
         acacia_project_material_get_texture,
-        acacia_mesh_create_primitive,
         acacia_runtime_mesh_create,
         acacia_runtime_mesh_update,
         acacia_runtime_mesh_get_info,

@@ -6846,7 +6846,6 @@ acacia-render	Acacia.Engine	method	RenderGraph	camera_ldr	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	create_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	create_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	frame_output	self|fallible	script
-acacia-render	Acacia.Engine	method	RenderGraph	import_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	keep_history	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	publish_scene_color	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	read_history	self|fallible	script
@@ -7113,7 +7112,6 @@ acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	pass		s
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::OrphanWriter	resource		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::SameSourceAndDestination	target		script
 acacia-render	Acacia.Engine	variant_field	RenderGraphError::UnsupportedOperation	reason		script
-acacia-render2d	Acacia.Engine	const		FLAG_VISIBLE	mods=render2d,renderer	script
 acacia-render2d	Acacia.Engine	data_enum	PivotMode			script
 acacia-render2d	Acacia.Engine	enum	ParallaxLayerError			script
 acacia-render2d	Acacia.Engine	enum	PixelFramingMode			script

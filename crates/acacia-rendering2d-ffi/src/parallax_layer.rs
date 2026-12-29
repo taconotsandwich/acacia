@@ -47,12 +47,7 @@ const fn error_ordinal(err: ParallaxLayerError) -> u8 {
     }
 }
 
-enum LookupState {
-    Present(ParallaxLayer),
-    Absent,
-}
-
-fn lookup_parallax_layer(entity: Entity) -> Result<LookupState, StatusCode> {
+fn read_parallax_layer(entity: Entity) -> Result<ParallaxLayer, StatusCode> {
     read_world(|world| {
         if !world.is_alive(entity) {
             set_last_error("entity is not alive");
@@ -66,30 +61,20 @@ fn lookup_parallax_layer(entity: Entity) -> Result<LookupState, StatusCode> {
         if is_deferred()
             && let Some(pending) = overlay_get_parallax_layer(entity)
         {
-            return Ok(match pending.layer {
-                Some(layer) => LookupState::Present(layer),
-                None => LookupState::Absent,
-            });
+            return Ok(pending.layer);
         }
-        Ok(match world.get_component::<ParallaxLayer>(entity) {
-            Some(layer) => LookupState::Present(*layer),
-            None => LookupState::Absent,
-        })
+        match world.get_component::<ParallaxLayer>(entity) {
+            Some(layer) => Ok(*layer),
+            None => {
+                set_last_error("entity has no ParallaxLayer");
+                Err(StatusCode::ComponentNotFound)
+            }
+        }
     })
     .unwrap_or_else(|| {
         set_last_error("no world pointer set");
         Err(StatusCode::InternalError)
     })
-}
-
-fn read_parallax_layer(entity: Entity) -> Result<ParallaxLayer, StatusCode> {
-    match lookup_parallax_layer(entity)? {
-        LookupState::Present(layer) => Ok(layer),
-        LookupState::Absent => {
-            set_last_error("entity has no ParallaxLayer");
-            Err(StatusCode::ComponentNotFound)
-        }
-    }
 }
 
 fn mutate_parallax_layer<V>(
@@ -111,7 +96,7 @@ where
     if is_deferred() {
         let mut updated = current;
         apply(&mut updated, validated);
-        overlay_record_parallax_layer(entity, Some(updated));
+        overlay_record_parallax_layer(entity, updated);
         push_world_command(move |world| {
             if world.is_alive(entity)
                 && let Some(mut layer) = world.get_component_mut::<ParallaxLayer>(entity)
@@ -182,57 +167,6 @@ fn apply_scalars(target: &mut ParallaxLayer, valid: ValidatedScalars) {
 pub extern "C" fn acacia_parallax_layer_last_error() -> u8 {
     acacia_ffi_abi::guard(|| {
         LAST_PARALLAX_LAYER_ERROR.with(|slot| slot.get().map_or(PARALLAX_LAYER_NO_ERROR, error_ordinal))
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_parallax_layer_add(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        clear_last_parallax_error();
-        let e = Entity::from(entity);
-        match lookup_parallax_layer(e) {
-            Ok(LookupState::Present(_)) => {
-                set_last_error("entity already has a ParallaxLayer");
-                return StatusCode::AlreadyExists;
-            }
-            Ok(LookupState::Absent) => {}
-            Err(status) => return status,
-        }
-        let add = move |world: &mut acacia_ecs::World| {
-            if world.is_alive(e) && world.get_component::<ParallaxLayer>(e).is_none() {
-                world.add_component(e, ParallaxLayer::default());
-            }
-        };
-        if is_deferred() {
-            overlay_record_parallax_layer(e, Some(ParallaxLayer::default()));
-            push_world_command(add);
-        } else {
-            write_world(add);
-        }
-        StatusCode::Ok
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_parallax_layer_remove(entity: FfiEntity) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        clear_last_parallax_error();
-        let e = Entity::from(entity);
-        if let Err(status) = read_parallax_layer(e) {
-            return status;
-        }
-        let remove = move |world: &mut acacia_ecs::World| {
-            world.remove_component::<ParallaxLayer>(e);
-        };
-        if is_deferred() {
-            overlay_record_parallax_layer(e, None);
-            push_world_command(remove);
-        } else {
-            write_world(remove);
-        }
-        StatusCode::Ok
     })
 }
 

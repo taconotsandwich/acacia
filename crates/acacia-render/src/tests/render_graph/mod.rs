@@ -281,7 +281,7 @@ fn history_and_imports_and_compute_pass_compile() {
     graph.keep_history("prev_frame", curr).unwrap();
 
     let ext_tex = crate::engine::render_graph_import_texture(&mut graph, "external_rt", 42).unwrap();
-    let ext_buf = graph.import_buffer("external_cb", 99).unwrap();
+    let ext_buf = crate::engine::render_graph_import_buffer(&mut graph, "external_cb", 99).unwrap();
     let out = graph.frame_output().unwrap();
 
     assert!(matches!(

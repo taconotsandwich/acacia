@@ -221,6 +221,15 @@ pub fn render_graph_import_texture(
     graph.import_texture_raw(name, texture)
 }
 
+/// Import a compute buffer into `graph` by its raw handle bits, for the C ABI.
+pub fn render_graph_import_buffer(
+    graph: &mut RenderGraph,
+    name: &str,
+    buffer: u64,
+) -> Result<RenderBufferHandle, RenderGraphError> {
+    graph.import_buffer_raw(name, buffer)
+}
+
 /// Validate a texture handle against `graph` for immediate FFI boundary checks.
 pub fn validate_texture_handle(graph: &RenderGraph, handle: RenderTextureHandle) -> Result<(), RenderGraphError> {
     graph.validate_texture_handle(handle).map(|_| ())

@@ -147,4 +147,4 @@ Package: `acacia-rendering2d`. Zone: runtime.
   `ParallaxLayerError`, `PivotMode`, `SortingGroup`, `Sprite`,
   `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMask`, `SpriteMaskError`,
   `SpriteMaskInteraction`, `SpriteRenderer`, `SpriteRendererError`,
-  `FLAG_VISIBLE`, `PixelsPerUnit`, `TextureAtlas`.
+  `PixelsPerUnit`, `TextureAtlas`.
