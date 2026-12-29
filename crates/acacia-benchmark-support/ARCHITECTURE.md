@@ -29,7 +29,7 @@ Package: none. Zone: runtime.
 | crate root (`src/lib.rs`) | `BenchmarkSamples`, `BenchmarkSampleError` and the `criterion_case!`, `criterion_parameterized_cases!` and `criterion_parameterized_cases_with_setup!` macros |
 | `record` | `set_case`, `record_measurement`, `record_context` |
 | `instructions` | `Instructions`, a Criterion `Measurement` that starts and stops Callgrind around each iteration, and `instruction_group!` |
-| `counting_alloc` | `ThreadCountingAllocator` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations`, `refusing_allocations_over` |
+| `counting_alloc` | `ThreadCountingAllocator`, `MemoryOperations` and `allocations_during`, `bytes_allocated_during`, `measure_memory_operations`, `memory_operations_during`, `refusing_allocations_over` |
 | `counting_alloc` (`src/counting_alloc/process.rs`) | `ProcessCountingAllocator` and `Heap` |
 | `audio_plugin` | `AudioPluginFixture`: builds `src/audio_plugin_fixture.rs` into a shared library with `rustc`, from embedded copies of the fixture and `acacia-audio-plugin-api` |
 | `audio_processor_fixture`, `wav_fixture`, `midi_dls_fixture`, `midi_file_fixture`, `reflection_fixture`, `soundfield_fixture` | Audio test inputs and reference helpers |

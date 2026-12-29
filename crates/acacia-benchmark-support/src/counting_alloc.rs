@@ -146,6 +146,10 @@ fn measured_during<T>(run: impl FnOnce() -> T) -> (T, MemoryOperations) {
     (result, operations)
 }
 
+pub fn memory_operations_during<T>(run: impl FnOnce() -> T) -> (T, MemoryOperations) {
+    measured_during(run)
+}
+
 pub fn measure_memory_operations(run: impl FnOnce()) -> MemoryOperations {
     measured_during(run).1
 }

@@ -15,7 +15,8 @@ use acacia_asset::{AssetRegistryError, ProjectImportStore};
 pub mod counting_alloc;
 
 pub use counting_alloc::{
-    ThreadCountingAllocator, allocations_during, bytes_allocated_during, refusing_allocations_over,
+    MemoryOperations, ThreadCountingAllocator, allocations_during, bytes_allocated_during, measure_memory_operations,
+    memory_operations_during, refusing_allocations_over,
 };
 
 const ENVIRONMENT: &str = "ACACIA_BENCH_SAMPLES";
