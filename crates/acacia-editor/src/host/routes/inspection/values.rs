@@ -64,13 +64,18 @@ impl EditorSession {
             });
             return command_response(result, None);
         }
+        let component = match self.inspector_component_name(&component) {
+            Ok(component) => component,
+            Err(response) => return response,
+        };
+        let named = Some(LiveNodeEdit::ComponentFields(component.clone()));
         if self.is_running_only_node(&entity) {
-            let result = self.edit_running_node_with_editors(&entity, None, Some(&path), |state| {
+            let result = self.edit_running_node_with_editors(&entity, named, Some(&path), |state| {
                 state.mutate_node_component_array(&entity, &component, &path, op)
             });
             return command_response(result, None);
         }
-        let result = self.acting_on_game(&entity, None, |session| {
+        let result = self.acting_on_game(&entity, named, |session| {
             session.mutate_node_component_array(&entity, &component, &path, op)
         });
         command_response(result, None)

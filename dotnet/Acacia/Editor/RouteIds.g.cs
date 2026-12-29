@@ -169,6 +169,7 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D = "Acacia.Editor.Session.WorldNodes.GetTransform3D";
     internal const string EDITOR_SESSION_WORLD_NODES_SET_TRANSFORM3D = "Acacia.Editor.Session.WorldNodes.SetTransform3D";
     internal const string EDITOR_SESSION_WORLD_NODES_FIND_BY_NAME = "Acacia.Editor.Session.WorldNodes.FindByName";
+    internal const string EDITOR_SESSION_WORLD_NODES_FIND_ALL_BY_NAME = "Acacia.Editor.Session.WorldNodes.FindAllByName";
     internal const string EDITOR_SESSION_NODE_ASSETS_INSTANTIATE = "Acacia.Editor.Session.NodeAssets.Instantiate";
     internal const string EDITOR_SESSION_NODE_ASSETS_CREATE_NODE_ASSET = "Acacia.Editor.Session.NodeAssets.CreateNodeAsset";
     internal const string EDITOR_SESSION_WORLD_INSPECTOR_SET_COMPONENT_FIELD = "Acacia.Editor.Session.WorldInspector.SetComponentField";

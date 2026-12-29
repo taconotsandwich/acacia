@@ -110,6 +110,7 @@ fn registry_requirements_match_optional_and_hard_inspector_capabilities() {
         api::EDITOR_SESSION_SELECTION_CLEAR,
         api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES,
         api::EDITOR_SESSION_WORLD_NODES_FIND_BY_NAME,
+        api::EDITOR_SESSION_WORLD_NODES_FIND_ALL_BY_NAME,
     ] {
         assert!(requirements(api).is_empty());
     }
@@ -134,6 +135,8 @@ fn registry_routes_without_hard_world_requirements_dispatch_before_project_open(
         EditorHostRequest::new(api::EDITOR_SESSION_SELECTION_CLEAR),
         EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_GET_ROOT_NODES),
         EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_FIND_BY_NAME).with_argument("name", "missing".into()),
+        EditorHostRequest::new(api::EDITOR_SESSION_WORLD_NODES_FIND_ALL_BY_NAME)
+            .with_argument("name", "missing".into()),
     ] {
         let response = host.dispatch(request);
         assert!(response.is_success(), "{response:?}");

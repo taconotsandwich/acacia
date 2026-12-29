@@ -299,6 +299,20 @@ route_group! {
         refresh: [],
         notes: [],
     }
+    EDITOR_SESSION_WORLD_NODES_FIND_ALL_BY_NAME => WorldWorldNodesFindAllByName {
+        api: "Acacia.Editor.Session.WorldNodes.FindAllByName",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "Find all world nodes with a name, in hierarchy order.",
+        arguments: [
+            ("name", "string", true, "Node name."),
+        ],
+        result: "list<string NodeId>",
+        requirements: [],
+        refresh: [],
+        notes: [],
+    }
     EDITOR_SESSION_NODE_ASSETS_INSTANTIATE => WorldNodeAssetsInstantiate {
         api: "Acacia.Editor.Session.NodeAssets.Instantiate",
         kind: CommandValue,
