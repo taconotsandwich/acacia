@@ -282,7 +282,7 @@
     <Delete Files="$(IntermediateOutputPath)acacia-import-originals.txt;$(IntermediateOutputPath)acacia-import-wovens.txt;$(IntermediateOutputPath)acacia-import-metadata.txt" />
     <ItemGroup>
       <_AcaciaImportCandidate Include="@(ReferencePath)"
-          Condition="'%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine'" />
+          Condition="'%(ReferencePath.Extension)' == '.dll' And '%(ReferencePath.Filename)' != 'Acacia.Engine' And '%(ReferencePath.Filename)' != 'Acacia.Editor'" />
     </ItemGroup>
     <WriteLinesToFile File="$(IntermediateOutputPath)acacia-import-candidates.txt"
                       Lines="@(_AcaciaImportCandidate)"
