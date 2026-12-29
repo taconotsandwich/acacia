@@ -429,11 +429,7 @@ fn imported_wall_coverage(scene: &str, fbx: &str, packages: &[&str], tag: &str) 
     // The importer rejects a non-canonical asset root, and macOS hands out
     // `/var/...` temp paths that are symlinks into `/private/var/...`.
     let project = std::fs::canonicalize(project_dir.path()).expect("canonicalize project root");
-    std::fs::write(
-        project.join("test-project.acaprj"),
-        project_manifest("imported-fbx-render-test", packages),
-    )
-    .expect("write project manifest");
+    std::fs::write(project.join("test-project.acaprj"), project_manifest(packages)).expect("write project manifest");
     import_wall_fbx(&project, fbx);
 
     let mut backend = RuntimePlayBackend::new(&["acacia-rendering3d", "acacia-post", "acacia-animation3d"]);

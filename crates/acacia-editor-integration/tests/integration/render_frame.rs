@@ -194,7 +194,7 @@ fn shares_textures(gpu: &acacia_gpu::GpuDevice) -> bool {
 
 /// A project manifest enabling `packages`, on the adapter the GPU tests run
 /// on.
-fn project_manifest(name: &str, packages: &[&str]) -> String {
+fn project_manifest(packages: &[&str]) -> String {
     let software_adapter =
         if acacia_gpu::test_helpers::gpu_test_adapter_policy() == acacia_core::SoftwareAdapterPolicy::Require {
             "require"
@@ -224,11 +224,8 @@ software_adapter = "{software_adapter}"
 /// An empty project enabling `packages`.
 fn scratch_project(packages: &[&str]) -> tempfile::TempDir {
     let project = tempfile::tempdir().expect("create temp project");
-    std::fs::write(
-        project.path().join("test-project.acaprj"),
-        project_manifest("render-test", packages),
-    )
-    .expect("write project manifest");
+    std::fs::write(project.path().join("test-project.acaprj"), project_manifest(packages))
+        .expect("write project manifest");
     acacia_editor_runtime::test_support::publish_empty_editor_imports(project.path());
     project
 }
