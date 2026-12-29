@@ -43,6 +43,7 @@ fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
         field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
         field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
         field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+        layer_mask_field(),
     ]
 }
 
@@ -65,6 +66,7 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("angular_diameter", "Angular Diameter (deg)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                layer_mask_field(),
             ],
         ),
     );
@@ -85,6 +87,7 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                layer_mask_field(),
             ],
         ),
     );
@@ -107,6 +110,7 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                layer_mask_field(),
             ],
         ),
     );
@@ -145,6 +149,17 @@ fn dimensioned_component_display_name(name: &'static str, display_name: &'static
 
 fn field(name: &'static str, _display_name: &'static str, ty: desc::FieldType) -> desc::FieldDescriptor {
     desc::field_descriptor!(name, _display_name, ty)
+}
+
+fn layer_mask_field() -> desc::FieldDescriptor {
+    let field = desc::field_descriptor!("layer_mask", "Layer Mask", desc::FieldType::U32);
+    #[cfg(feature = "authoring")]
+    let field = {
+        let mut field = field;
+        field.attributes.push(desc::FieldAttribute::marker("RenderLayers"));
+        field
+    };
+    field
 }
 
 #[cfg(test)]

@@ -100,6 +100,42 @@ public sealed class Light3DExceptionTests
     }
 
     [Fact]
+    public void LightsRoundTripLayerMaskAsRenderLayerMask()
+    {
+        var mask = new RenderLayerMask(0b1010_0101u);
+        WithComponent<DirectionalLight3D>(light =>
+        {
+            Assert.Equal(RenderLayerMask.All, light.LayerMask);
+            light.LayerMask = mask;
+            Assert.Equal(mask, light.LayerMask);
+        });
+        WithComponent<PointLight3D>(light =>
+        {
+            Assert.Equal(RenderLayerMask.All, light.LayerMask);
+            light.LayerMask = mask;
+            Assert.Equal(mask, light.LayerMask);
+        });
+        WithComponent<SpotLight3D>(light =>
+        {
+            Assert.Equal(RenderLayerMask.All, light.LayerMask);
+            light.LayerMask = mask;
+            Assert.Equal(mask, light.LayerMask);
+        });
+        WithComponent<RectLight>(light =>
+        {
+            Assert.Equal(RenderLayerMask.All, light.LayerMask);
+            light.LayerMask = mask;
+            Assert.Equal(mask, light.LayerMask);
+        });
+        WithComponent<DiscLight>(light =>
+        {
+            Assert.Equal(RenderLayerMask.All, light.LayerMask);
+            light.LayerMask = mask;
+            Assert.Equal(mask, light.LayerMask);
+        });
+    }
+
+    [Fact]
     public void ReflectionProbeRequestCaptureMatchesRustErrors()
     {
         WithComponent<ReflectionProbe>(probe =>

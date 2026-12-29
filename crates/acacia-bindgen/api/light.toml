@@ -49,6 +49,7 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "angular_diameter", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
     { name = "atmosphere_light", type = "AtmosphereLight" },
@@ -69,6 +70,7 @@ fields = [
     { name = "range", type = "f32" },
     { name = "source_radius", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
 ]
@@ -90,6 +92,7 @@ fields = [
     { name = "outer_angle", type = "f32" },
     { name = "source_radius", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
 ]
@@ -109,6 +112,7 @@ fields = [
     { name = "size_x", type = "f32" },
     { name = "size_y", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
 ]
@@ -127,6 +131,7 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
+    { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
 ]

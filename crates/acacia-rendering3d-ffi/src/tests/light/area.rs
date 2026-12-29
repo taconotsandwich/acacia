@@ -32,6 +32,7 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
             size_x: 2.0,
             size_y: 3.0,
             shadow_resolution: 512,
+            layer_mask: 0b0011,
             casts_shadows: 0,
             contact_shadows: 1,
         };
@@ -108,7 +109,9 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
         exit_deferred();
         scope.with_mut(|world| {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
-            assert_eq!(world.get_component::<RectLight>(entity).unwrap().intensity(), 0.0);
+            let live = world.get_component::<RectLight>(entity).unwrap();
+            assert_eq!(live.intensity(), 0.0);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0011));
         });
     })
     .expect("no world is bound");
@@ -128,6 +131,7 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
             intensity: power,
             radius: 2.0,
             shadow_resolution: 512,
+            layer_mask: 0b1110,
             casts_shadows: 1,
             contact_shadows: 0,
         };
@@ -183,7 +187,9 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
         exit_deferred();
         scope.with_mut(|world| {
             assert_eq!(flush_core_commands(world), StatusCode::Ok);
-            assert_eq!(world.get_component::<DiscLight>(entity).unwrap().radius(), 3.0);
+            let live = world.get_component::<DiscLight>(entity).unwrap();
+            assert_eq!(live.radius(), 3.0);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b1110));
         });
     })
     .expect("no world is bound");

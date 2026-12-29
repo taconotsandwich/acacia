@@ -1,6 +1,7 @@
 #nullable enable
 
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Lighting3D;
 
@@ -193,6 +194,19 @@ public sealed partial class SpotLight3D : Component3D
                 data.ShadowResolution = value;
                 WriteData(data);
             }
+        }
+    }
+
+    public RenderLayerMask LayerMask
+    {
+        get => new(ReadData().LayerMask);
+        set
+        {
+            var data = ReadData();
+            if (data.LayerMask == value.Value)
+                return;
+            data.LayerMask = value.Value;
+            WriteData(data);
         }
     }
 

@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 use acacia_ecs::Component;
 use glam::Vec3;
@@ -29,6 +30,8 @@ pub struct DirectionalLight3D {
     pub(crate) angular_diameter: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Render layers lit by this light (`RenderLayerMask` bits).
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for DirectionalLight3D {
@@ -41,6 +44,7 @@ impl Default for DirectionalLight3D {
             contact_shadows: false,
             angular_diameter: 0.53,
             shadow_resolution: 1024,
+            layer_mask: u32::MAX,
         }
     }
 }
@@ -156,6 +160,23 @@ impl DirectionalLight3D {
         self.set_shadow_resolution(shadow_resolution)?;
         Ok(self)
     }
+
+    /// Render layers lit by this light.
+    pub fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
+    }
+
+    /// Set the render layers lit by this light.
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
+    }
+
+    /// This light with the given render layers.
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
+        self
+    }
 }
 
 /// Point light component. Emits light in all directions from a single point.
@@ -174,6 +195,8 @@ pub struct PointLight3D {
     pub(crate) source_radius: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Render layers lit by this light (`RenderLayerMask` bits).
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for PointLight3D {
@@ -186,6 +209,7 @@ impl Default for PointLight3D {
             contact_shadows: false,
             source_radius: 0.0,
             shadow_resolution: 1024,
+            layer_mask: u32::MAX,
         }
     }
 }
@@ -304,6 +328,23 @@ impl PointLight3D {
         self.set_shadow_resolution(shadow_resolution)?;
         Ok(self)
     }
+
+    /// Render layers lit by this light.
+    pub fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
+    }
+
+    /// Set the render layers lit by this light.
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
+    }
+
+    /// This light with the given render layers.
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
+        self
+    }
 }
 
 /// Spot light component. Emits light in a cone from a single point.
@@ -326,6 +367,8 @@ pub struct SpotLight3D {
     pub(crate) source_radius: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Render layers lit by this light (`RenderLayerMask` bits).
+    pub(crate) layer_mask: u32,
 }
 
 impl Default for SpotLight3D {
@@ -340,6 +383,7 @@ impl Default for SpotLight3D {
             contact_shadows: false,
             source_radius: 0.0,
             shadow_resolution: 1024,
+            layer_mask: u32::MAX,
         }
     }
 }
@@ -493,6 +537,23 @@ impl SpotLight3D {
     pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Result<Self, Light3DError> {
         self.set_shadow_resolution(shadow_resolution)?;
         Ok(self)
+    }
+
+    /// Render layers lit by this light.
+    pub fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
+    }
+
+    /// Set the render layers lit by this light.
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
+    }
+
+    /// This light with the given render layers.
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
+        self
     }
 }
 

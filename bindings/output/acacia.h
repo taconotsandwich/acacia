@@ -1064,6 +1064,7 @@ struct acacia_directional_light3_d {
     float intensity;
     float angular_diameter;
     uint32_t shadow_resolution;
+    uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
     acacia_atmosphere_light atmosphere_light;
@@ -1077,6 +1078,7 @@ struct acacia_point_light3_d {
     float range;
     float source_radius;
     uint32_t shadow_resolution;
+    uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
 };
@@ -1091,6 +1093,7 @@ struct acacia_spot_light3_d {
     float outer_angle;
     float source_radius;
     uint32_t shadow_resolution;
+    uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
 };
@@ -1103,6 +1106,7 @@ struct acacia_rect_light {
     float size_x;
     float size_y;
     uint32_t shadow_resolution;
+    uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
 };
@@ -1114,6 +1118,7 @@ struct acacia_disc_light {
     float intensity;
     float radius;
     uint32_t shadow_resolution;
+    uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
 };

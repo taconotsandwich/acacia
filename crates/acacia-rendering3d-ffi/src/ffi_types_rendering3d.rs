@@ -181,21 +181,23 @@ pub struct FfiDirectionalLight3D {
     pub intensity: f32,
     pub angular_diameter: f32,
     pub shadow_resolution: u32,
+    pub layer_mask: u32,
     pub casts_shadows: u8,
     pub contact_shadows: u8,
     pub atmosphere_light: FfiAtmosphereLight,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 28);
+    assert!(core::mem::size_of::<FfiDirectionalLight3D>() == 32);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, color_b) == 8);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, intensity) == 12);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, angular_diameter) == 16);
     assert!(core::mem::offset_of!(FfiDirectionalLight3D, shadow_resolution) == 20);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, casts_shadows) == 24);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, contact_shadows) == 25);
-    assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 26);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, layer_mask) == 24);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, casts_shadows) == 28);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, contact_shadows) == 29);
+    assert!(core::mem::offset_of!(FfiDirectionalLight3D, atmosphere_light) == 30);
 };
 
 #[repr(C)]
@@ -208,11 +210,12 @@ pub struct FfiPointLight3D {
     pub range: f32,
     pub source_radius: f32,
     pub shadow_resolution: u32,
+    pub layer_mask: u32,
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiPointLight3D>() == 32);
+    assert!(core::mem::size_of::<FfiPointLight3D>() == 36);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiPointLight3D, color_b) == 8);
@@ -220,8 +223,9 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiPointLight3D, range) == 16);
     assert!(core::mem::offset_of!(FfiPointLight3D, source_radius) == 20);
     assert!(core::mem::offset_of!(FfiPointLight3D, shadow_resolution) == 24);
-    assert!(core::mem::offset_of!(FfiPointLight3D, casts_shadows) == 28);
-    assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 29);
+    assert!(core::mem::offset_of!(FfiPointLight3D, layer_mask) == 28);
+    assert!(core::mem::offset_of!(FfiPointLight3D, casts_shadows) == 32);
+    assert!(core::mem::offset_of!(FfiPointLight3D, contact_shadows) == 33);
 };
 
 #[repr(C)]
@@ -236,11 +240,12 @@ pub struct FfiSpotLight3D {
     pub outer_angle: f32,
     pub source_radius: f32,
     pub shadow_resolution: u32,
+    pub layer_mask: u32,
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiSpotLight3D>() == 40);
+    assert!(core::mem::size_of::<FfiSpotLight3D>() == 44);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiSpotLight3D, color_b) == 8);
@@ -250,8 +255,9 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiSpotLight3D, outer_angle) == 24);
     assert!(core::mem::offset_of!(FfiSpotLight3D, source_radius) == 28);
     assert!(core::mem::offset_of!(FfiSpotLight3D, shadow_resolution) == 32);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, casts_shadows) == 36);
-    assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 37);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, layer_mask) == 36);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, casts_shadows) == 40);
+    assert!(core::mem::offset_of!(FfiSpotLight3D, contact_shadows) == 41);
 };
 
 #[repr(C)]
@@ -264,11 +270,12 @@ pub struct FfiRectLight {
     pub size_x: f32,
     pub size_y: f32,
     pub shadow_resolution: u32,
+    pub layer_mask: u32,
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiRectLight>() == 32);
+    assert!(core::mem::size_of::<FfiRectLight>() == 36);
     assert!(core::mem::offset_of!(FfiRectLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiRectLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiRectLight, color_b) == 8);
@@ -276,8 +283,9 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiRectLight, size_x) == 16);
     assert!(core::mem::offset_of!(FfiRectLight, size_y) == 20);
     assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 24);
-    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 28);
-    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 29);
+    assert!(core::mem::offset_of!(FfiRectLight, layer_mask) == 28);
+    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 32);
+    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 33);
 };
 
 #[repr(C)]
@@ -289,19 +297,21 @@ pub struct FfiDiscLight {
     pub intensity: f32,
     pub radius: f32,
     pub shadow_resolution: u32,
+    pub layer_mask: u32,
     pub casts_shadows: u8,
     pub contact_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDiscLight>() == 28);
+    assert!(core::mem::size_of::<FfiDiscLight>() == 32);
     assert!(core::mem::offset_of!(FfiDiscLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiDiscLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiDiscLight, color_b) == 8);
     assert!(core::mem::offset_of!(FfiDiscLight, intensity) == 12);
     assert!(core::mem::offset_of!(FfiDiscLight, radius) == 16);
     assert!(core::mem::offset_of!(FfiDiscLight, shadow_resolution) == 20);
-    assert!(core::mem::offset_of!(FfiDiscLight, casts_shadows) == 24);
-    assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 25);
+    assert!(core::mem::offset_of!(FfiDiscLight, layer_mask) == 24);
+    assert!(core::mem::offset_of!(FfiDiscLight, casts_shadows) == 28);
+    assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 29);
 };
 
 #[repr(C)]
