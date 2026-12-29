@@ -37,7 +37,7 @@ fn reflection_radiance(world_position: vec3<f32>, direction: vec3<f32>, lod: f32
     var list = LightList(0u, reflection_probes.count, false);
     if light_cluster_params.cluster_count_z != 0u {
         let depth = -(camera.view * vec4<f32>(world_position, 1.0)).z;
-        let cluster = light_clusters[light_cluster_index(frag_xy, depth)];
+        let cluster = read_light_cluster(light_cluster_index(frag_xy, depth));
         list = LightList(cluster.probe_offset, cluster.probe_count, true);
     }
     var result = vec3<f32>(0.0);

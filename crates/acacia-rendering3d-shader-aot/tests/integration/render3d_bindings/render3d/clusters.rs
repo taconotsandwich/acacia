@@ -4,12 +4,11 @@
 use super::*;
 use geometry::SIZE;
 
-/// The params, clusters and light indices of one cluster listing some of
+/// The params and packed cluster/index buffer of one cluster listing some of
 /// the fixture's lights.
 pub struct Clusters {
     params: api::Buffer,
     clusters: api::Buffer,
-    indices: api::Buffer,
 }
 
 impl Clusters {
@@ -42,24 +41,17 @@ impl Clusters {
             ],
             acacia_rhi::BufferUsages::UNIFORM,
         );
-        let clusters = buffer(
-            "test_light_clusters",
-            &[0, count, 0, 0],
-            acacia_rhi::BufferUsages::STORAGE,
-        );
-        let indices = if lights.is_empty() { &[0][..] } else { lights };
-        let indices = buffer("test_light_cluster_indices", indices, acacia_rhi::BufferUsages::STORAGE);
-        Self {
-            params,
-            clusters,
-            indices,
-        }
+        let mut words = Vec::with_capacity(4 + lights.len());
+        words.extend_from_slice(&[4, count, 0, 0]);
+        words.extend_from_slice(lights);
+        let clusters = buffer("test_light_clusters", &words, acacia_rhi::BufferUsages::STORAGE);
+        Self { params, clusters }
     }
 
     /// The fixture's lights, clustered by these buffers.
     pub fn sources<'a>(&'a self, fixture: &'a Fixture) -> LightingSources<'a> {
         LightingSources {
-            clusters: Some([&self.params, &self.clusters, &self.indices]),
+            clusters: Some([&self.params, &self.clusters]),
             ..fixture.light_sources()
         }
     }

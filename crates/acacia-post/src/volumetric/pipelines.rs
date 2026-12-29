@@ -117,12 +117,11 @@ impl VolumetricScatterPipeline {
             },
             compute_buffer_entry(5, BufferBindingType::Uniform),
         ];
-        // The clustered variant adds bindings 6..8: the uniform copy of
-        // forward_plus_params, then the Forward+ clusters and light indices.
+        // The clustered variant adds bindings 6..7: the uniform copy of
+        // forward_plus_params, then the packed Forward+ cluster buffer.
         if clustered {
             entries.push(compute_buffer_entry(6, BufferBindingType::Uniform));
             entries.push(compute_buffer_entry(7, storage_read));
-            entries.push(compute_buffer_entry(8, storage_read));
         }
         for (binding, dimension) in [
             (9, TextureViewDimension::D2Array),

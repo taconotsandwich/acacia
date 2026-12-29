@@ -7,14 +7,11 @@
 #import "cluster_types.wgsl"
 #import "reflection_types.wgsl"
 
-@group(2) @binding(3) var<uniform> reflection_probes: ReflectionProbeTable;
-
 @group(2) @binding(0)
 var<storage, read> cluster_params: LightClusterParams;
 @group(2) @binding(1)
-var<storage, read_write> clusters: array<LightCluster>;
-@group(2) @binding(2)
-var<storage, read_write> cluster_indices: array<u32>;
+var<storage, read_write> clusters: array<u32>;
+@group(2) @binding(2) var<uniform> reflection_probes: ReflectionProbeTable;
 
 fn cluster_z_range(z_slice: u32) -> vec2<f32> {
     let near_plane = max(cluster_params.near_plane, 0.0001);
@@ -125,21 +122,22 @@ fn cs_main(@builtin(global_invocation_id) global_id: vec3<u32>) {
     );
     let z_slice = cluster_index / (tile_count_x * tile_count_y);
     let max_count = cluster_params.max_lights_per_cluster;
-    let offset = cluster_index * (max_count + cluster_params.reflection_probe_count);
+    let header_words = cluster_count * 4u;
+    let offset = header_words + cluster_index * (max_count + cluster_params.reflection_probe_count);
     var count = 0u;
     let light_count = min(light_buffer.count, cluster_params.light_count);
     let bounds = cluster_bounds(tile_xy, z_slice);
 
     for (var i = 0u; i < light_count && count < max_count; i = i + 1u) {
         if (light_buffer.lights[i].direction_type.w < 0.5) {
-            cluster_indices[offset + count] = i;
+            clusters[offset + count] = i;
             count = count + 1u;
         }
     }
     for (var i = 0u; i < light_count && count < max_count; i = i + 1u) {
         let light = light_buffer.lights[i];
         if (light.direction_type.w >= 0.5 && light_overlaps_cluster(light, bounds)) {
-            cluster_indices[offset + count] = i;
+            clusters[offset + count] = i;
             count = count + 1u;
         }
     }
@@ -151,9 +149,13 @@ fn cs_main(@builtin(global_invocation_id) global_id: vec3<u32>) {
         let centre = (camera.view * vec4<f32>(bound.xyz, 1.0)).xyz;
         let gap = centre - clamp(centre, bounds.box_min, bounds.box_max);
         if dot(gap, gap) <= bound.w * bound.w {
-            cluster_indices[probe_offset + probe_count] = i;
+            clusters[probe_offset + probe_count] = i;
             probe_count++;
         }
     }
-    clusters[cluster_index] = LightCluster(offset, count, select(0u, probe_offset, probe_count > 0u), probe_count);
+    let header_base = cluster_index * 4u;
+    clusters[header_base] = offset;
+    clusters[header_base + 1u] = count;
+    clusters[header_base + 2u] = select(0u, probe_offset, probe_count > 0u);
+    clusters[header_base + 3u] = probe_count;
 }

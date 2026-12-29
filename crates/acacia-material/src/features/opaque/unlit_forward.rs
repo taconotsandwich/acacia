@@ -66,8 +66,8 @@ impl AcaciaOpaqueFeature {
             },
         };
 
-        let cluster_handles: Option<[acacia_render::RenderBufferHandle; 3]> =
-            ["light_cluster_params", "light_clusters", "light_cluster_indices"]
+        let cluster_handles: Option<[acacia_render::RenderBufferHandle; 2]> =
+            ["light_cluster_params", "light_clusters"]
                 .iter()
                 .map(|name| acacia_render::engine::buffer_handle(graph, name))
                 .collect::<Option<Vec<_>>>()

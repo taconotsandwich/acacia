@@ -2,8 +2,8 @@
 //!
 //! Every binding is fragment-only:
 //! - 0: the lights (`LightBuffer3D`, the public lighting ABI)
-//! - 1-3: the light clusters (params, clusters, light indices); placeholders
-//!   while the frame has none
+//! - 1-2: the light clusters (params and packed cluster/index buffer);
+//!   placeholders while the frame has none
 //! - 4-9, [`LightingVariant::Shadowed`] only: the shadow uniforms, the atlas,
 //!   the cascade array, the point-light cube array, the spot array and the
 //!   comparison sampler
@@ -51,7 +51,7 @@ const PBR_TEXTURES: u32 = 3;
 const LOOKUP_TEXTURES: u32 = 1;
 const CLOUD_SHADOW_TEXTURES: u32 = 1;
 /// The graph buffers that hold the light clusters, in binding order.
-const CLUSTER_BUFFERS: [&str; 3] = ["light_cluster_params", "light_clusters", "light_cluster_indices"];
+const CLUSTER_BUFFERS: [&str; 2] = ["light_cluster_params", "light_clusters"];
 
 /// The bindings a pipeline's lighting group declares.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -192,7 +192,7 @@ fn layout_entries(variant: LightingVariant) -> Vec<BindGroupLayoutEntry> {
     let filtering = BindingType::Sampler(SamplerBindingType::Filtering);
     let storage = buffer(BufferBindingType::Storage { read_only: true });
 
-    let mut entries: Vec<_> = (0..4)
+    let mut entries: Vec<_> = (0..3)
         .map(|binding| {
             entry(
                 binding,
@@ -276,8 +276,8 @@ pub struct Environment<'a> {
 #[derive(Clone, Copy)]
 pub struct LightingSources<'a> {
     pub lights: &'a Buffer,
-    /// The cluster params, clusters and light indices.
-    pub clusters: Option<[&'a Buffer; 3]>,
+    /// The cluster params and packed cluster/index buffer.
+    pub clusters: Option<[&'a Buffer; 2]>,
     pub shadows: ShadowMaps<'a>,
     pub environment: Option<Environment<'a>>,
     /// The screen-space ambient occlusion: an R32Float view where 1 is
@@ -315,7 +315,7 @@ struct EnvironmentPlaceholders {
 /// frame has no clusters, shadow maps or environment.
 pub struct LightingGroup {
     pub layouts: LightingLayouts,
-    clusters: [Buffer; 3],
+    clusters: [Buffer; 2],
     shadow_uniforms: Buffer,
     shadows: Option<ShadowPlaceholders>,
     environment: EnvironmentPlaceholders,
@@ -351,7 +351,7 @@ impl LightingGroup {
             })
         };
         let storage = acacia_rhi::BufferUsages::STORAGE;
-        // One cluster params record and one element of each array.
+        // One cluster params record and one packed cluster header.
         let clusters = [
             zeroed(
                 "lighting_cluster_params_placeholder",
@@ -359,7 +359,6 @@ impl LightingGroup {
                 acacia_rhi::BufferUsages::UNIFORM,
             )?,
             zeroed("lighting_clusters_placeholder", 16, storage)?,
-            zeroed("lighting_light_indices_placeholder", 16, storage)?,
         ];
         let shadow_uniforms = zeroed(
             "lighting_shadow_uniforms_placeholder",
@@ -461,15 +460,11 @@ impl LightingGroup {
                 environment.is_some_and(|env| env.prefiltered.is_some()) || sources.screen_reflections.is_some(),
             )]
         });
-        let [params, clusters, indices] =
-            sources
-                .clusters
-                .unwrap_or([&self.clusters[0], &self.clusters[1], &self.clusters[2]]);
+        let [params, clusters] = sources.clusters.unwrap_or([&self.clusters[0], &self.clusters[1]]);
         let mut entries = vec![
             buffer_entry(0, sources.lights),
             buffer_entry(1, params),
             buffer_entry(2, clusters),
-            buffer_entry(3, indices),
             buffer_entry(20, &transmittance),
             buffer_entry(
                 15,

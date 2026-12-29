@@ -174,7 +174,6 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
         acacia_render::engine::run_feature_passes(&feature, &mut graph, &app.world);
         assert!(graph.try_set_output("light_cluster_params").is_ok());
         assert!(graph.try_set_output("light_clusters").is_ok());
-        assert!(graph.try_set_output("light_cluster_indices").is_ok());
         frames.execute(&gpu, &mut graph, &app.world);
     };
     draw();

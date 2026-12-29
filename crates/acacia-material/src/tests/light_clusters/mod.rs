@@ -89,7 +89,6 @@ fn build_creates_cluster_buffers() {
 
     assert!(graph.try_set_output("light_cluster_params").is_ok());
     assert!(graph.try_set_output("light_clusters").is_ok());
-    assert!(graph.try_set_output("light_cluster_indices").is_ok());
 }
 
 #[test]

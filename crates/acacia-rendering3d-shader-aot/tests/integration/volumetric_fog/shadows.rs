@@ -29,8 +29,7 @@ pub(super) fn build(graph: &mut RhiRenderGraph, world: &World) {
     let params = [SIZE, 1, 1, 1, 1, 1, SIZE, SIZE, NEAR.to_bits(), FAR.to_bits(), 0, 0];
     for (name, words) in [
         ("light_cluster_params", params.to_vec()),
-        ("light_clusters", vec![0, 1, 0, 0]),
-        ("light_cluster_indices", vec![0]),
+        ("light_clusters", vec![4, 1, 0, 0, 0]),
     ] {
         let bytes: Vec<u8> = words.iter().flat_map(|word| word.to_le_bytes()).collect();
         graph.add_compute_pass(name, |b| {

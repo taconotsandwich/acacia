@@ -34,8 +34,7 @@ struct SkyIrradiance { coefficients: array<vec4<f32>, 9>, };
 #import "../light/cluster_types.wgsl"
 
 @group(0) @binding(6) var<uniform> forward_plus_params: LightClusterParams;
-@group(0) @binding(7) var<storage, read> forward_plus_clusters: array<LightCluster>;
-@group(0) @binding(8) var<storage, read> forward_plus_light_indices: array<u32>;
+@group(0) @binding(7) var<storage, read> forward_plus_clusters: array<u32>;
 
 fn volumetric_cluster_index(pixel_xy: vec2<f32>, view_z: f32) -> u32 {
     return light_cluster_index_for(forward_plus_params, pixel_xy, -view_z);
@@ -191,9 +190,11 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     // to in-bounds tiles/slices via `volumetric_cluster_index`.
     let pixel_xy = (vec2<f32>(gid.xy) + 0.5) / vec2<f32>(grid_size.xy)
         * params.froxel.viewport_size;
-    let cluster = forward_plus_clusters[volumetric_cluster_index(pixel_xy, view_depth)];
-    for (var i = 0u; i < cluster.count; i = i + 1u) {
-        let light_index = forward_plus_light_indices[cluster.offset + i];
+    let cluster_base = volumetric_cluster_index(pixel_xy, view_depth) * 4u;
+    let cluster_offset = forward_plus_clusters[cluster_base];
+    let cluster_count = forward_plus_clusters[cluster_base + 1u];
+    for (var i = 0u; i < cluster_count; i = i + 1u) {
+        let light_index = forward_plus_clusters[cluster_offset + i];
         let light = light_buffer.lights[light_index];
         if light.direction_type.w >= 0.5 {
             inscatter += scatter_light(light, world_pos, view_depth, shadows_on);

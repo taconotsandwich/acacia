@@ -18,7 +18,7 @@ const OCCLUSION: &str = "ao_blurred";
 /// each shadow map the frame renders and the screen-space ambient occlusion.
 #[derive(Clone, Debug, Default)]
 pub struct LightingInputs {
-    clusters: Option<[VirtualResourceId; 3]>,
+    clusters: Option<[VirtualResourceId; 2]>,
     atlas: Option<VirtualResourceId>,
     cascades: Option<VirtualResourceId>,
     point_cubes: Option<VirtualResourceId>,
@@ -94,7 +94,7 @@ impl LightingInputs {
         let lights = res.buffers.get(light_buffer.buffer).ok()?;
         let clusters = if let Some(cluster_ids) = self.clusters {
             match cluster_ids.map(|id| res.allocations.buffer(id, res.buffers)) {
-                [Some(params), Some(clusters), Some(indices)] => Some([params, clusters, indices]),
+                [Some(params), Some(clusters)] => Some([params, clusters]),
                 _ => {
                     tracing::warn!("lighting: cluster buffers missing; binding empty clusters");
                     None
