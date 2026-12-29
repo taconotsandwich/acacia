@@ -54,7 +54,14 @@ default = [
     "acacia-particles3d",
     "acacia-water",
 ]
-build = ["dep:acacia-asset", "dep:acacia-build", "dep:acacia-import", "dep:acacia-project", "dep:acacia-run"]
+build = [
+    "dep:acacia-asset",
+    "dep:acacia-build",
+    "dep:acacia-import",
+    "dep:acacia-project",
+    "dep:acacia-run",
+    "acacia-core",
+]
 acacia-core = ["acacia-build?/acacia-core"]
 scripting = [
     "acacia-core",

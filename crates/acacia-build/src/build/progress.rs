@@ -11,8 +11,27 @@ use super::BuildError;
 
 const PLAYER_BUILD_STAGE_COUNT: usize = 16;
 
+/// Error contract for stages driven through [`BuildProgress::run`].
+pub trait BuildStageError {
+    /// Whether this error represents a canceled build rather than a failure.
+    fn is_canceled(&self) -> bool;
+
+    /// Converts a pre-stage cancellation or deadline check failure.
+    fn from_cancellation(error: acacia_process_supervisor::ProcessRunError) -> Self;
+}
+
+impl BuildStageError for BuildError {
+    fn is_canceled(&self) -> bool {
+        Self::is_canceled(self)
+    }
+
+    fn from_cancellation(error: acacia_process_supervisor::ProcessRunError) -> Self {
+        Self::from(error)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub(super) enum BuildStage {
+pub enum BuildStage {
     ResolvePackages,
     ImportAssets,
     MergePackageAssets,
@@ -30,6 +49,8 @@ pub(super) enum BuildStage {
     StagePlayer,
     BundlePlayer,
     MeasureBundle,
+    CompileTestImage,
+    PublishTestImage,
 }
 
 impl BuildStage {
@@ -52,6 +73,8 @@ impl BuildStage {
             Self::StagePlayer => "stage_player",
             Self::BundlePlayer => "bundle_player",
             Self::MeasureBundle => "measure_bundle",
+            Self::CompileTestImage => "compile_test_image",
+            Self::PublishTestImage => "publish_test_image",
         }
     }
 
@@ -68,6 +91,7 @@ impl BuildStage {
             Self::PackNodes => "scene",
             Self::GenerateCatalog => "catalog",
             Self::StagePlayer | Self::BundlePlayer | Self::MeasureBundle => "player",
+            Self::CompileTestImage | Self::PublishTestImage => "test",
         }
     }
 
@@ -90,16 +114,19 @@ impl BuildStage {
             Self::StagePlayer => "stage runtime and scripts",
             Self::BundlePlayer => "bundle target package",
             Self::MeasureBundle => "measure bundle size",
+            Self::CompileTestImage => "compile test image",
+            Self::PublishTestImage => "publish test image",
         }
     }
 }
 
-pub(super) struct BuildProgress<W> {
+pub struct BuildProgress<W> {
     output: W,
     completed: usize,
     total: usize,
     stages: Vec<BuildStageTiming>,
     cancellation: Option<Arc<AtomicBool>>,
+    deadline: Option<Instant>,
 }
 
 /// The canceled process error of a build whose flag is set.
@@ -112,25 +139,34 @@ pub(super) fn check_cancellation(description: &str, cancellation: Option<&Arc<At
 
 impl BuildProgress<std::io::Stderr> {
     pub(super) fn stderr(measure_bundle: bool, cancellation: Option<Arc<AtomicBool>>) -> Self {
-        Self {
-            cancellation,
-            ..Self::new(
-                std::io::stderr(),
-                PLAYER_BUILD_STAGE_COUNT + usize::from(measure_bundle),
-            )
-        }
+        Self::new(
+            std::io::stderr(),
+            PLAYER_BUILD_STAGE_COUNT + usize::from(measure_bundle),
+        )
+        .with_cancellation(cancellation)
     }
 }
 
 impl<W: Write> BuildProgress<W> {
-    pub(super) fn new(output: W, total: usize) -> Self {
+    pub fn new(output: W, total: usize) -> Self {
         Self {
             output,
             completed: 0,
             total,
             stages: Vec::with_capacity(total),
             cancellation: None,
+            deadline: None,
         }
+    }
+
+    pub fn with_cancellation(mut self, cancellation: Option<Arc<AtomicBool>>) -> Self {
+        self.cancellation = cancellation;
+        self
+    }
+
+    pub fn with_deadline(mut self, deadline: Option<Instant>) -> Self {
+        self.deadline = deadline;
+        self
     }
 
     pub(super) fn into_stages(self) -> Vec<BuildStageTiming> {
@@ -138,12 +174,17 @@ impl<W: Write> BuildProgress<W> {
     }
 
     /// Runs one stage and times it. A canceled build starts no further stage.
-    pub(super) fn run<T>(
+    pub fn run<T, E: BuildStageError>(
         &mut self,
         stage: BuildStage,
-        operation: impl FnOnce() -> Result<T, BuildError>,
-    ) -> Result<T, BuildError> {
-        check_cancellation(stage.action(), self.cancellation.as_ref())?;
+        operation: impl FnOnce() -> Result<T, E>,
+    ) -> Result<T, E> {
+        acacia_process_supervisor::check_cancellation(stage.action(), self.deadline, &|| {
+            self.cancellation
+                .as_ref()
+                .is_some_and(|flag| flag.load(Ordering::Acquire))
+        })
+        .map_err(E::from_cancellation)?;
         let index = self.completed + 1;
         let _ = writeln!(
             self.output,
