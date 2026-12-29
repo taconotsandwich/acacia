@@ -183,7 +183,14 @@ impl RenderGraph {
     }
 
     /// Import an external `ComputeBuffer` (by raw handle bits) into the graph.
-    pub fn import_buffer(&mut self, name: &str, buffer: u64) -> Result<RenderBufferHandle, RenderGraphError> {
+    ///
+    /// Exposed to the C ABI through `crate::engine::render_graph_import_buffer`
+    /// so scripts never pass raw buffer handles directly.
+    pub(crate) fn import_buffer_raw(
+        &mut self,
+        name: &str,
+        buffer: u64,
+    ) -> Result<RenderBufferHandle, RenderGraphError> {
         if name.trim().is_empty() {
             return Err(RenderGraphError::InvalidTargetName { name: name.to_owned() });
         }

@@ -6846,7 +6846,6 @@ acacia-render	Acacia.Engine	method	RenderGraph	camera_ldr	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	create_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	create_texture	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	frame_output	self|fallible	script
-acacia-render	Acacia.Engine	method	RenderGraph	import_buffer	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	keep_history	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	publish_scene_color	self|fallible	script
 acacia-render	Acacia.Engine	method	RenderGraph	read_history	self|fallible	script

@@ -712,12 +712,14 @@ pub unsafe extern "C" fn acacia_render_graph_import_buffer(
             Ok(name) => name,
             Err(err) => return report("name_ptr", err),
         };
-        with_active_graph_mut(|entry| match entry.graph_mut().import_buffer(name, buffer_handle) {
-            Ok(handle) => {
-                out_handle.write(buffer_handle_to_raw(handle));
-                StatusCode::Ok
+        with_active_graph_mut(|entry| {
+            match acacia_render::engine::render_graph_import_buffer(entry.graph_mut(), name, buffer_handle) {
+                Ok(handle) => {
+                    out_handle.write(buffer_handle_to_raw(handle));
+                    StatusCode::Ok
+                }
+                Err(error) => record_graph_error(error),
             }
-            Err(error) => record_graph_error(error),
         })
         .unwrap_or_else(no_active_graph)
     })
