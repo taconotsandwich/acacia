@@ -4787,10 +4787,6 @@ acacia-light3d	Acacia.Engine	method	DiscLight	with_contact_shadows	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_intensity	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_radius	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_shadow_resolution	self|fallible	script
-acacia-light3d	Acacia.Engine	method	LightmapData	baked_path	assoc	script
-acacia-light3d	Acacia.Engine	method	LightmapData	new	assoc|fallible	script
-acacia-light3d	Acacia.Engine	method	LightmapData	rgba16_float	self	script
-acacia-light3d	Acacia.Engine	method	LightmapData	size	self	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	color	self	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	contact_shadows	self	script
@@ -4822,10 +4818,6 @@ acacia-light3d	Acacia.Engine	method	ProbeVolume	size	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	spacing	self	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	with_blend_distance	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ProbeVolume	with_priority	self	script
-acacia-light3d	Acacia.Engine	method	ProbeVolumeData	baked_path	assoc	script
-acacia-light3d	Acacia.Engine	method	ProbeVolumeData	counts	self	script
-acacia-light3d	Acacia.Engine	method	ProbeVolumeData	new	assoc|fallible	script
-acacia-light3d	Acacia.Engine	method	ProbeVolumeData	rgba16_float	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	color	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	contact_shadows	self	script
@@ -4880,11 +4872,6 @@ acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_radius	self|fallible	sc
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_size	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_time_sliced	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	with_update	self	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbeData	baked_path	assoc	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbeData	face_size	self	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbeData	mip_count	self	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbeData	new	assoc|fallible	script
-acacia-light3d	Acacia.Engine	method	ReflectionProbeData	rgba16_float	self	script
 acacia-light3d	Acacia.Engine	method	Shadows	atlas_size	self|fallible	script
 acacia-light3d	Acacia.Engine	method	Shadows	cascade_count	self|fallible	script
 acacia-light3d	Acacia.Engine	method	Shadows	filter	self|fallible	script
@@ -4923,13 +4910,10 @@ acacia-light3d	Acacia.Engine	method	SpotLight3D	with_source_radius	self|fallible
 acacia-light3d	Acacia.Engine	struct	DirectionalLight3D			script
 acacia-light3d	Acacia.Engine	struct	DiscLight			script
 acacia-light3d	Acacia.Engine	struct	LightingBakeProfile		pub_fields=samples,bounces,seed,lightmap_texels_per_unit,lightmap_max_size,denoise_lightmaps	script
-acacia-light3d	Acacia.Engine	struct	LightmapData			script
 acacia-light3d	Acacia.Engine	struct	PointLight3D			script
 acacia-light3d	Acacia.Engine	struct	ProbeVolume			script
-acacia-light3d	Acacia.Engine	struct	ProbeVolumeData			script
 acacia-light3d	Acacia.Engine	struct	RectLight			script
 acacia-light3d	Acacia.Engine	struct	ReflectionProbe			script
-acacia-light3d	Acacia.Engine	struct	ReflectionProbeData			script
 acacia-light3d	Acacia.Engine	struct	Shadows			script
 acacia-light3d	Acacia.Engine	struct	SpotLight3D			script
 acacia-light3d	Acacia.Engine	variant	AtmosphereLight	None	unit	script

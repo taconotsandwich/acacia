@@ -139,4 +139,4 @@ Package: `acacia-rendering3d`. Zone: runtime.
   `register_probe_volume_descriptor`.
 - `shader_registry::VARIANT_SETS`, collected by
   `acacia-rendering3d-shader-aot`.
-- `script`: opt-in script surface re-exporting 3D light, probe, shadow and baked lighting asset types.
+- `script`: opt-in script surface re-exporting 3D light, probe, shadow and bake profile types.

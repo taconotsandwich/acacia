@@ -3,7 +3,7 @@ use crate::ffi_types::FfiReflectionProbeInfluence;
 use crate::ffi_types::FfiReflectionProbeMode;
 use crate::ffi_types::FfiReflectionProbeUpdate;
 use acacia_app::RenderLayerMask;
-use acacia_ffi_abi::{ArgError, In, Out, copy_exact, query_out_slice};
+use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::engine;
 use acacia_light3d::{ReflectionProbe, ReflectionProbeInfluence, ReflectionProbeMode, ReflectionProbeUpdate};
 use acacia_scripting_core::checked_write::read_component;
@@ -151,40 +151,6 @@ pub extern "C" fn acacia_reflection_probe_request_capture(entity: FfiEntity) -> 
             Ok(StatusCode::Ok)
         })
         .unwrap_or_else(|status| status)
-    })
-}
-
-/// # Safety
-/// `out_ptr` is null for a size query, or points to `out_len` writable u16 slots.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn acacia_reflection_probe_data_values(
-    handle: u64,
-    out_dimensions: Out<'_, [u32; 2]>,
-    out_ptr: *mut u16,
-    out_len: i32,
-) -> i32 {
-    acacia_ffi_abi::guard(|| {
-        // SAFETY: C# passes `out_ptr` as `out_len` writable u16 slots, or null to query the count.
-        let out = match unsafe { query_out_slice(out_ptr, out_len) } {
-            Ok(out) => out,
-            Err(err) => {
-                report("out_ptr", err);
-                return -1;
-            }
-        };
-        let Some(data) = acacia_scripting_core::assets::loaded_asset::<acacia_light3d::ReflectionProbeData>(handle)
-        else {
-            set_last_error("handle is not loaded reflection data");
-            return -1;
-        };
-        let channels = data.rgba16_float();
-        if !out.is_empty() && out.len() < channels.len() {
-            set_last_error("lighting data output is too small");
-            return -1;
-        }
-        out_dimensions.write([data.face_size(), data.mip_count()]);
-        copy_exact(out, channels).required as i32
     })
 }
 

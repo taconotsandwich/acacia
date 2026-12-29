@@ -232,9 +232,6 @@ fn full_api_fixed_arrays_cover_every_element() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let model = ApiModel::load_workspace(&root).unwrap();
     for (function, parameter, bytes) in [
-        ("acacia_lightmap_data_values", "out_dimensions", 8),
-        ("acacia_probe_volume_data_values", "out_dimensions", 12),
-        ("acacia_reflection_probe_data_values", "out_dimensions", 8),
         ("acacia_asset_reload_ref", "asset_id_ptr", 16),
         ("acacia_mesh_asset_bounds", "out_ptr", 24),
         ("acacia_material_asset_base_color", "out_ptr", 16),
