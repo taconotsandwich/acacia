@@ -35,10 +35,10 @@ Package: `acacia-core`. Zone: runtime.
 - `script`: `Update` and the other lifecycle traits, `ScriptCtx`,
   `ResourceSet` (the tuples `ScriptCtx::resources_mut` lends), `Behavior`,
   `Events`, `World`, `ReparentMode`, `Application`, `Debug`, `NodeId`,
-  `Options`, `OptionsType`, `SaveSystem`, `Profiler`, `Time`, and the macros.
-  `OptionsType` is the bound of every options call: `#[options]` implements
-  it, so `get` refuses a `#[serializable]` type that is not an options type at
-  compile time.
+  `Options`, `OptionsType`, `ProjectSettings`, `ProjectSettingsType`,
+  `SaveSystem`, `AssetError`, `DataError`, `Profiler`, `Time`, and the macros.
+  `OptionsType` and `ProjectSettingsType` bound `Options` and `ProjectSettings`
+  calls at compile time via `#[options]` and `#[project_settings("key")]`.
 - `__private`: the names the derive output expands to; not a public API.
 
 ## Invariants and decisions
@@ -83,4 +83,4 @@ Package: `acacia-core`. Zone: runtime.
 ## Entry points
 
 - Macros `script`, `data`, `script_methods`, `serializable`, `options`,
-  `inspector_attribute` through `script`.
+  `project_settings`, `inspector_attribute` through `script`.

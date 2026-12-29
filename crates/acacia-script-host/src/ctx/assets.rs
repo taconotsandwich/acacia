@@ -79,6 +79,7 @@ mod group;
 mod handle;
 
 pub use data::DataError;
+pub(super) use data::read_payload;
 pub use group::{AssetGroupHandle, AssetLoadError};
 pub use handle::AssetHandle;
 

@@ -37,7 +37,7 @@ pub mod script;
 #[doc(hidden)]
 pub mod __private {
     pub use acacia_api_desc::EditorIcons;
-    pub use acacia_script_host::ctx::{OptionsType, PersistenceTypeSchema, ScriptCtx};
+    pub use acacia_script_host::ctx::{OptionsType, PersistenceTypeSchema, ProjectSettingsType, ScriptCtx};
     pub use acacia_script_host::editor::{
         EDITOR_CALLBACKS, EDITOR_DECLARATIONS, EDITOR_GIZMO_CALLBACKS, EditorAssetAction, EditorAssetPostprocessor,
         EditorAssetPreviewProvider, EditorBuildProcessor, EditorCallback, EditorCommand, EditorComponentEditor,

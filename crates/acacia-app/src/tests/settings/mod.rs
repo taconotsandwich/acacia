@@ -745,5 +745,53 @@ fn decode_settings_table_accepts_binary_and_rejects_text() {
     assert!(decode_settings_table(b"value = 7\n").is_err());
 }
 
+#[test]
+fn load_settings_tables_populates_project_settings_tables_and_strips_metadata() {
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    world.insert_resource(registry);
+
+    let mut table = Table::new();
+    table.insert(
+        SETTINGS_TYPE_KEY.to_string(),
+        Value::String("TestSettingsAsset".to_string()),
+    );
+    table.insert(SETTINGS_TABLE_ORDER_KEY.to_string(), Value::Array(Vec::new()));
+    table.insert("value".to_string(), Value::Integer(99));
+    table.insert("name".to_string(), Value::String("staged".to_string()));
+
+    let report = load_settings_tables(&mut world, vec![("test".to_string(), table)]);
+    assert!(report.is_success());
+
+    let id = acacia_core::AssetId::from_stable_name("settings://test");
+    let tables = world.resource::<ProjectSettingsTables>();
+    let bytes = tables.get(id).expect("staged settings table bytes");
+    let decoded = decode_settings_table(bytes).expect("valid encoded settings table");
+    assert!(!decoded.contains_key(SETTINGS_TYPE_KEY));
+    assert!(!decoded.contains_key(SETTINGS_TABLE_ORDER_KEY));
+    assert_eq!(decoded.get("value"), Some(&Value::Integer(99)));
+    assert_eq!(decoded.get("name"), Some(&Value::String("staged".to_string())));
+}
+
+#[test]
+fn load_settings_tables_failure_leaves_project_settings_tables_untouched() {
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    registry.register::<RejectingConfig>();
+    world.insert_resource(registry);
+
+    let mut ok_table = Table::new();
+    ok_table.insert("value".to_string(), Value::Integer(11));
+
+    let report = load_settings_tables(
+        &mut world,
+        vec![("test".to_string(), ok_table), ("rejecting".to_string(), Table::new())],
+    );
+    assert!(!report.is_success());
+    assert!(world.get_resource::<ProjectSettingsTables>().is_none());
+}
+
 #[cfg(feature = "std")]
 include!("order.rs");

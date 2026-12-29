@@ -6,13 +6,14 @@ use alloc::{
 #[cfg(feature = "std")]
 use std::path::Path;
 
-use super::SettingsRegistry;
 use super::files::SettingsScope;
 #[cfg(feature = "std")]
 use super::files::{SettingsFile, SettingsScan, scan_settings_dir_report};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 use super::files::{is_authoring_only_settings, scan_authored_settings_dir_report};
+use super::{ProjectSettingsTables, SettingsRegistry, encode_settings_table, settings_asset_id};
 use acacia_binary::Table;
+use acacia_core::AssetId;
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct SettingsLoadReport {
@@ -164,9 +165,16 @@ fn load_matching_settings_tables(
     }
 
     let mut prepared = Vec::with_capacity(to_load.len());
+    let mut encoded = Vec::with_capacity(to_load.len());
     for (prepare, key, table) in to_load {
         match prepare(world, &table) {
-            Ok(apply) => prepared.push(apply),
+            Ok(apply) => match encode_settings_table(&table) {
+                Ok(bytes) => {
+                    prepared.push(apply);
+                    encoded.push((AssetId::from_stable_name(&settings_asset_id(&key)), bytes));
+                }
+                Err(error) => errors.push(format!("Failed to encode settings '{key}': {error}")),
+            },
             Err(error) => errors.push(format!("Failed to load settings '{key}': {error}")),
         }
     }
@@ -176,6 +184,15 @@ fn load_matching_settings_tables(
 
     for apply in prepared {
         apply(world);
+    }
+    if !encoded.is_empty() {
+        if world.get_resource::<ProjectSettingsTables>().is_none() {
+            world.insert_resource(ProjectSettingsTables::new());
+        }
+        let mut tables = world.resource_mut::<ProjectSettingsTables>();
+        for (id, bytes) in encoded {
+            tables.insert_bytes(id, bytes);
+        }
     }
 
     SettingsLoadReport { errors }

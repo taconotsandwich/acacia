@@ -58,7 +58,7 @@ impl ScriptCtx<'_> {
 
 /// A data asset read from the bytes it is stored as: one table whose `type`
 /// key names the asset's type and whose other keys are its fields.
-pub(crate) fn read_payload<T: TreeObject>(bytes: &[u8]) -> Result<T, TreeError> {
+pub(in crate::ctx) fn read_payload<T: TreeObject>(bytes: &[u8]) -> Result<T, TreeError> {
     let mut table = decode_table(bytes).map_err(|error| TreeError::new(error.to_string()))?;
     table.remove(DATA_TYPE_KEY);
     acacia_tree::read_data_asset(&table)

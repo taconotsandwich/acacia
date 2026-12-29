@@ -271,7 +271,13 @@ public partial class SourceGeneratorTests
         string exactRegistration = Assert
             .Single(exactResult.GeneratedSources, source => source.HintName == "DataRegistration.g.cs")
             .SourceText.ToString();
-        Assert.Contains("exact-settings", exactRegistration, StringComparison.Ordinal);
+        Assert.Contains(
+            "global::Acacia.Engine.CompilerServices.DataAssetRegistration"
+                + ".RegisterProjectSettings<global::Game.ExactData>(\"exact-settings\")",
+            exactRegistration,
+            StringComparison.Ordinal
+        );
+        Assert.DoesNotContain("ProjectSettings.RegisterGenerated", exactRegistration, StringComparison.Ordinal);
         string exactManifestSource = Assert
             .Single(exactResult.GeneratedSources, source => source.HintName == "DataAssetManifest.g.cs")
             .SourceText.ToString();

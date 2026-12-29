@@ -22,8 +22,7 @@ public static class ProjectSettings
         return new T { Id = assetId };
     }
 
-    [System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)]
-    public static void RegisterGenerated<T>(string name)
+    internal static void RegisterGenerated<T>(string name)
         where T : AcaciaDataAsset, new()
     {
         ProjectSettingsSlot<T>.Register(AssetId.FromStableName($"settings://{name}"));

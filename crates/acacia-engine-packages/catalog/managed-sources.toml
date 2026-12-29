@@ -407,6 +407,7 @@ files = [
   "Serialization/AvalDatetime.cs",
   "Serialization/BinaryValueReader.cs",
   "Serialization/BinaryValueWriter.cs",
+  "CompilerServices/DataAssetRegistration.cs",
   "CompilerServices/DataValueReader.cs",
   "Serialization/UnknownEnumNameException.cs",
   "Serialization/IgnoreUnknownKeysAttribute.cs",

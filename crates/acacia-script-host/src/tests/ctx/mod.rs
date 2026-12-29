@@ -42,6 +42,7 @@ mod hierarchy;
 mod instantiate;
 mod lifecycle;
 mod persistence;
+mod project_settings;
 mod resources;
 mod scoped_borrows;
 mod violation_diagnostics;

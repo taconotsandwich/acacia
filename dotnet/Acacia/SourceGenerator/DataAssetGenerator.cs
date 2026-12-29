@@ -344,7 +344,8 @@ namespace Acacia.SourceGenerator
                 if (d.ProjectSettingsName != null)
                 {
                     sb.AppendLine(
-                        $"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\""
+                        "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
+                            + $".RegisterProjectSettings<{d.CodeQualifiedName}>(\""
                             + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
                     );
                 }

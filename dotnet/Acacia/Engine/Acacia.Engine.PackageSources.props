@@ -390,6 +390,7 @@
     <Compile Include="Serialization/AvalDatetime.cs" />
     <Compile Include="Serialization/BinaryValueReader.cs" />
     <Compile Include="Serialization/BinaryValueWriter.cs" />
+    <Compile Include="CompilerServices/DataAssetRegistration.cs" />
     <Compile Include="CompilerServices/DataValueReader.cs" />
     <Compile Include="Serialization/UnknownEnumNameException.cs" />
     <Compile Include="Serialization/IgnoreUnknownKeysAttribute.cs" />

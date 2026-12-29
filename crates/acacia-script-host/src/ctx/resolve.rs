@@ -61,7 +61,7 @@ use acacia_ecs::{Component, ComponentRegistry, ComponentTypeId, Event, Resource}
 use crate::access::{
     EventAccessRegistry, EventAccessor, ResourceAccessRegistry, ResourceAccessor, event_name, resource_name,
 };
-use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam};
+use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, SettingsSeam};
 
 /// Resolves a Rust component type to its host-issued [`ComponentTypeId`] by
 /// component name, caching the result per Rust type.
@@ -324,6 +324,7 @@ pub struct ScriptSeams {
     assets: AssetSeam,
     persistence: PersistenceSeam,
     debug: DebugSeam,
+    settings: SettingsSeam,
 }
 
 impl ScriptSeams {
@@ -338,6 +339,7 @@ impl ScriptSeams {
             assets: AssetSeam::default(),
             persistence: PersistenceSeam::default(),
             debug: DebugSeam::default(),
+            settings: SettingsSeam::default(),
         }
     }
 
@@ -382,6 +384,13 @@ impl ScriptSeams {
         self
     }
 
+    /// Point [`ProjectSettings`](super::ProjectSettings) lookups at `settings`
+    /// instead of this image's own world resource lookup.
+    pub fn with_settings(mut self, settings: SettingsSeam) -> Self {
+        self.settings = settings;
+        self
+    }
+
     /// The component-id resolver.
     pub fn components(&self) -> &ComponentIds {
         &self.components
@@ -420,6 +429,12 @@ impl ScriptSeams {
     pub fn debug(&self) -> &DebugSeam {
         &self.debug
     }
+
+    /// The settings seam: the image whose [`ProjectSettingsTables`](acacia_app::ProjectSettingsTables)
+    /// resource [`ProjectSettings`](super::ProjectSettings) reads through.
+    pub fn settings(&self) -> &SettingsSeam {
+        &self.settings
+    }
 }
 
 impl Default for ScriptSeams {
@@ -435,6 +450,7 @@ impl Default for ScriptSeams {
             assets: AssetSeam::default(),
             persistence: PersistenceSeam::default(),
             debug: DebugSeam::default(),
+            settings: SettingsSeam::default(),
         }
     }
 }

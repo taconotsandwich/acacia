@@ -64,8 +64,9 @@ pub use settings::{
     decode_authored_settings_table,
 };
 pub use settings::{
-    PreparedSettingsApply, SettingsDecodeError, SettingsError, SettingsLoadReport, SettingsProvider, SettingsRegistry,
-    SettingsScope, SettingsTableOrderError, decode_settings_table, load_scoped_settings_tables, settings_asset_id,
+    PreparedSettingsApply, ProjectSettingsTables, SettingsDecodeError, SettingsError, SettingsLoadReport,
+    SettingsProvider, SettingsRegistry, SettingsScope, SettingsTableOrderError, decode_settings_table,
+    load_scoped_settings_tables, settings_asset_id,
 };
 #[cfg(feature = "std")]
 pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};

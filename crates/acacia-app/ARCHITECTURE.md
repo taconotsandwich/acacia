@@ -18,8 +18,8 @@ Package: `acacia-core`. Zone: runtime.
 - Owns `FrameDemand` and `FrameWork`, the update and render demand a
   host loop reads to decide whether to run a frame.
 - Owns the settings pipeline: `SettingsProvider`, `SettingsRegistry`,
-  `SettingsScope`, the scan and load functions and, with `authoring`, the
-  schema types the editor's settings UI reads.
+  `ProjectSettingsTables`, `SettingsScope`, the scan and load functions and,
+  with `authoring`, the schema types the editor's settings UI reads.
 - Owns the engine's own settings (`PlayerSettings`, `TagSettings`,
   `RenderLayerSettings`, `CollisionSettings`, `ZoneLayerSettings` and, with
   `authoring`, `TestingSettings`), `RenderLayerMask`, whose name lookups

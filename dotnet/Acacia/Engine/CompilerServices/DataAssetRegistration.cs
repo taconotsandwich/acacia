@@ -1,0 +1,13 @@
+using System.ComponentModel;
+
+namespace Acacia.Engine.CompilerServices;
+
+/// <summary>Registration hooks emitted by the data-asset source generator.</summary>
+[EditorBrowsable(EditorBrowsableState.Never)]
+[NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
+public static class DataAssetRegistration
+{
+    /// <summary>Bind a <c>[ProjectSettings]</c> data asset type to its settings key.</summary>
+    public static void RegisterProjectSettings<T>(string name)
+        where T : AcaciaDataAsset, new() => ProjectSettings.RegisterGenerated<T>(name);
+}
