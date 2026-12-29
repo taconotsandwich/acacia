@@ -25,7 +25,6 @@ dependencies = [
  "acacia-animation2d",
  "acacia-animation3d",
  "acacia-app",
- "acacia-asset",
  "acacia-audio",
  "acacia-behavior",
  "acacia-cloth",
@@ -2008,17 +2007,13 @@ dependencies = [
 name = "acacia-dylib"
 version = "0.1.0"
 dependencies = [
- "acacia-asset",
  "acacia-ffi-abi",
  "acacia-fs",
- "acacia-import-protocol",
- "acacia-script-rs-derive",
  "acacia-tracing-test-support",
  "insta",
  "libloading 0.9.0",
  "linkme",
  "object",
- "serde_json",
  "spin 0.12.3",
  "tempfile",
  "thiserror 2.0.21",

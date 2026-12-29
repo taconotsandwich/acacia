@@ -11,7 +11,6 @@ fn full_import_prunes_deleted_sources_and_subassets_from_every_target() {
                 "acacia-core".to_owned(),
                 crate::worker::test_importers::PACKAGE_MULTI_OUTPUT.to_owned(),
             ],
-            Vec::new(),
         )
         .unwrap();
         ProjectImportService::fixture(

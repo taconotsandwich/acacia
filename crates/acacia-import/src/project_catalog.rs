@@ -110,7 +110,7 @@ fn project_worker_initialization(
     let manifest = ProjectManifest::load(project_dir)?;
     let engine_packages = manifest.resolve_engine_packages()?.enabled().to_vec();
     let script_crates = script_crates_below_assets(project_dir, &manifest);
-    let initialization = WorkerInitialization::new(manifest.engine.version, target.clone(), engine_packages, Vec::new())
+    let initialization = WorkerInitialization::new(manifest.engine.version, target.clone(), engine_packages)
         .map_err(ProjectImporterCatalogError::Initialization)?
         .with_script_crates(script_crates);
     Ok(initialization)

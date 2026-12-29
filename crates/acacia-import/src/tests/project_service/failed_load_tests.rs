@@ -13,7 +13,6 @@ fn stale_format_service(project_root: &Path, cache_retry: ImportCacheRetry) -> P
             "acacia-core".to_string(),
             crate::worker::test_importers::PACKAGE_STALE_FORMAT.to_string(),
         ],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture_with_modes(

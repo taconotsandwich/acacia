@@ -18,7 +18,6 @@ fn discovery_never_reads_a_script_crate_below_the_assets() {
         "acacia-test-engine",
         acacia_asset::ImportTarget::default(),
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture worker initialization must be valid")
     .with_script_crates(vec![

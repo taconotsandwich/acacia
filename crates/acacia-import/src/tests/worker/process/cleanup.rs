@@ -110,7 +110,6 @@ fn failed_handshake_stops_driver_while_the_command_sender_remains_open() {
                 "test-engine",
                 ImportTarget::default(),
                 vec!["acacia-core".into()],
-                Vec::new(),
             )
             .unwrap(),
             "test-worker".into(),

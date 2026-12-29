@@ -60,8 +60,6 @@ pub mod curves {
 /// crate but this one. Not an API: its paths change with the macros.
 #[doc(hidden)]
 pub mod __private {
-    #[cfg(feature = "editor-assets")]
-    pub use acacia_dylib::__private as plugin;
     #[cfg(feature = "acacia-input")]
     pub use acacia_input::__private as input;
     #[cfg(feature = "acacia-networking")]
@@ -123,24 +121,6 @@ pub mod compute {
     pub use acacia_shader::script::Shader;
 }
 
-/// `Acacia.Editor`: the API of importer plugins, with `editor-assets`. The
-/// editor's own API is C#.
-#[cfg(feature = "editor-assets")]
-pub mod editor {
-    /// `Acacia.Editor.Assets`: the importer API.
-    pub mod assets {
-        pub use acacia_asset::script::{
-            AssetKey, AssetRegistryError, AssetUriError, ImportActionIdentity, ImportActionIdentityError,
-            ImportAnalysis, ImportAnalysisError, ImportAnalyzeRequest, ImportAnalyzeRequestError,
-            ImportAssetDependency, ImportExecuteRequest, ImportExecuteRequestError, ImportOutput, ImportPrimaryInput,
-            ImportProgressSink, ImportProgressUpdate, ImportProgressUpdateError, ImportResult, ImportRole,
-            ImportSourceInput, ImportTarget, ImportValidateSettingsRequest, Importer, ImporterActionIdentity,
-            ImporterImplementation, ImporterMetadata, ImporterRequest, ImporterResponse, ImporterSettingField,
-            ImporterSettingType, ImporterSettings, ImporterSettingsError, ImporterSettingsSchema, RuntimeRole,
-            Sha256Digest, Sha256DigestParseError, TextureFormatOverride, invoke_importer,
-        };
-    }
-}
 #[cfg(feature = "acacia-environment3d")]
 pub use acacia_environment::script as environments;
 #[cfg(feature = "acacia-rendering")]

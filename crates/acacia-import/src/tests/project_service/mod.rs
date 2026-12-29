@@ -33,7 +33,6 @@ fn concurrent_service_clones_publish_complete_persistent_generations() {
         "acacia-test-engine",
         target.clone(),
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture(
@@ -106,7 +105,6 @@ importer_id = "image"
         "acacia-test-engine",
         target,
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let strict = ProjectImportService::fixture(
@@ -160,7 +158,6 @@ importer_id = "image"
         "acacia-test-engine",
         target,
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture initialization");
 
@@ -277,7 +274,6 @@ fn dependency_query_reads_only_the_published_registry() {
         "acacia-test-engine",
         target,
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let service = ProjectImportService::fixture(
@@ -445,7 +441,6 @@ impl ActivationFixture {
             "acacia-test-engine",
             target.clone(),
             vec!["acacia-core".to_owned()],
-            Vec::new(),
         )
         .expect("fixture initialization");
         let service = ProjectImportService::fixture(

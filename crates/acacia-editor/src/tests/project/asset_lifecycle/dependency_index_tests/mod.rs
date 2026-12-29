@@ -40,7 +40,6 @@ fn fixture_worker_service(project_root: &Path, packages: &[&str]) -> ProjectImpo
         "test-engine",
         ImportTarget::default(),
         enabled_packages.into_iter().collect(),
-        Vec::new(),
     )
     .expect("construct fixture worker initialization");
     acacia_import::start_project_import_service_fixture(

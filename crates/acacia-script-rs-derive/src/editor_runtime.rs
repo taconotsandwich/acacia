@@ -3,7 +3,7 @@ use quote::quote;
 use syn::{Expr, ItemImpl, parse::Parser};
 
 use crate::editor::{Args, declaration, named_argument, string_value};
-use crate::paths::{EDITOR_API, PLUGIN_API, SCRIPT_API};
+use crate::paths::{EDITOR_API, SCRIPT_API};
 use crate::syn_ext::{expand_keeping_item, non_empty_trimmed_str_lit, order_value, parse_concrete_impl};
 
 pub fn tool(attr: TokenStream, item: TokenStream) -> TokenStream {
@@ -351,39 +351,6 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
             }))
         });
         Ok(quote!(#item #data #(#callbacks)*))
-    })
-}
-
-/// `#[asset_importer]`: the importer manifest symbol over a
-/// `NativeImporterExport` of the type, and the plugin export, named after the
-/// crate, that lists it.
-pub fn importer(attr: TokenStream, item: TokenStream) -> TokenStream {
-    expand_keeping_item(&item, || {
-        if !attr.is_empty() {
-            return Err(syn::Error::new_spanned(
-                attr,
-                "#[asset_importer] takes no arguments: the declaration comes from metadata() and settings_schema()",
-            ));
-        }
-        let input = implementation(&item, "Importer")?;
-        let ty = &input.self_ty;
-        Ok(quote! {
-            #item
-            const _: () = {
-                static IMPORTER: #PLUGIN_API::NativeImporterExport<#ty> = #PLUGIN_API::NativeImporterExport::new();
-
-                #[unsafe(no_mangle)]
-                pub extern "C-unwind" fn _acacia_importers() -> #PLUGIN_API::NativeImporterManifest {
-                    IMPORTER.manifest()
-                }
-
-                #PLUGIN_API::export_plugin! {
-                    name: ::core::env!("CARGO_CRATE_NAME"),
-                    version: ::core::env!("CARGO_PKG_VERSION"),
-                    exports: [_acacia_importers],
-                }
-            };
-        })
     })
 }
 

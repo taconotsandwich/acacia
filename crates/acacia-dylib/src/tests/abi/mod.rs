@@ -22,16 +22,3 @@ fn plugin_descriptors_take_their_auto_traits_from_raw_pointer_fields() {
     <PluginExport as AmbiguousIfSend<_>>::probe();
     <PluginExport as AmbiguousIfSync<_>>::probe();
 }
-
-#[cfg(feature = "native-importer")]
-#[test]
-fn native_importer_descriptors_take_their_auto_traits_from_raw_pointer_fields() {
-    use crate::native_importer::{NativeBytes, NativeImporterDeclaration, NativeImporterManifest};
-
-    <NativeBytes as AmbiguousIfSend<_>>::probe();
-    <NativeBytes as AmbiguousIfSync<_>>::probe();
-    <NativeImporterDeclaration as AmbiguousIfSend<_>>::probe();
-    <NativeImporterDeclaration as AmbiguousIfSync<_>>::probe();
-    <NativeImporterManifest as AmbiguousIfSend<_>>::probe();
-    <NativeImporterManifest as AmbiguousIfSync<_>>::probe();
-}

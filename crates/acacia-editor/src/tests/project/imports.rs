@@ -88,7 +88,6 @@ fn atomic_source_batch_resolves_suppressed_claimed_selection_from_published_regi
             "acacia-core".to_string(),
             "acacia-test-import-selection-graph".to_string(),
         ],
-        Vec::new(),
     )
     .unwrap();
     let service = acacia_import::start_project_import_service_fixture(

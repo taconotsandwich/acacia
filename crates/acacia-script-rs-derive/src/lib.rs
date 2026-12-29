@@ -362,14 +362,4 @@ pub fn asset_postprocessor(attr: TokenStream, item: TokenStream) -> TokenStream 
     editor_runtime::processor("AssetPostprocessor", attr.into(), item.into()).into()
 }
 
-/// Declare a Default-constructible Importer implementation as the importer of
-/// a native importer plugin: its declaration comes from `metadata()` and
-/// `settings_schema()`, each request gets a fresh value, and the attribute
-/// exports the manifest and the plugin, named after the crate. One crate
-/// declares one importer and no `export_plugin!` of its own.
-#[proc_macro_attribute]
-pub fn asset_importer(attr: TokenStream, item: TokenStream) -> TokenStream {
-    editor_runtime::importer(attr.into(), item.into()).into()
-}
-
 mod editor_window_state;

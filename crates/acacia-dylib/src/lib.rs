@@ -33,8 +33,6 @@ pub mod last_error;
 pub mod linked;
 #[cfg(feature = "loader")]
 pub(crate) mod loader;
-#[cfg(feature = "native-importer")]
-pub mod native_importer;
 #[cfg(feature = "importer-validation")]
 pub mod prebuilt_library;
 pub mod profiler;
@@ -73,30 +71,8 @@ pub use last_error::{get_last_error, set_last_error};
 #[cfg(feature = "std")]
 #[doc(hidden)]
 pub use linkme as __linkme;
-#[cfg(feature = "native-importer")]
-pub use native_importer::{
-    LoadedNativeImporter, NATIVE_IMPORTER_ABI, NATIVE_IMPORTER_MANIFEST_SYMBOL, NATIVE_IMPORTER_RESPONSE_ERROR,
-    NATIVE_IMPORTER_RESPONSE_OK, NativeBytes, NativeImporterCallback, NativeImporterDeclaration,
-    NativeImporterManifest, NativeImporterManifestCallback, NativeImporterReleaseCallback, NativeImporterResponse,
-    release_owned_native_importer_response,
-};
 #[cfg(feature = "loader")]
 pub use registry::{FunctionRegistry, LoadedLibrary};
-
-// What `#[asset_importer]` expands to, and the raw native importer ABI under
-// it, which a plugin reaches as `acacia::__private::plugin` and never names by
-// hand: the attribute builds the declaration, callback, manifest and export.
-#[cfg(feature = "native-importer")]
-#[doc(hidden)]
-pub mod __private {
-    pub use crate::export_plugin;
-    pub use crate::native_importer::{
-        NATIVE_IMPORTER_ABI, NativeBytes, NativeImporterCallback, NativeImporterDeclaration, NativeImporterExport,
-        NativeImporterManifest, NativeImporterReleaseCallback, NativeImporterResponse,
-        release_owned_native_importer_response,
-    };
-    pub use acacia_import_protocol::{decode_importer_request, encode_importer_response};
-}
 #[cfg(feature = "hot-reload")]
 pub use watcher::{LibWatcher, WatchEvent};
 

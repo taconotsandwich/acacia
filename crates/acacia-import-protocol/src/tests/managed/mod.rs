@@ -15,7 +15,7 @@ fn runtime(assemblies: Vec<ManagedImporterAssembly>) -> Result<ManagedImporterRu
 }
 
 fn initialization() -> WorkerInitialization {
-    WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new(), Vec::new()).unwrap()
+    WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new()).unwrap()
 }
 
 fn managed_ready(assembly_sha256: Sha256Digest) -> WorkerReady {

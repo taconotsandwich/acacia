@@ -140,7 +140,6 @@ fn selected_import_leaves_other_targets_unmaterialized() {
         "acacia-test-engine",
         target.clone(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .unwrap();
     let other = ProjectImportService::fixture(

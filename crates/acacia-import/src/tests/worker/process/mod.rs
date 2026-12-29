@@ -265,7 +265,6 @@ fn supervisor_initialization() -> WorkerInitialization {
             "acacia-core".to_string(),
             crate::worker::test_importers::PACKAGE_SUPERVISOR_PROBE.to_string(),
         ],
-        Vec::new(),
     )
     .unwrap()
 }
@@ -318,7 +317,6 @@ fn initialization() -> WorkerInitialization {
         "test-engine",
         ImportTarget::default(),
         vec!["acacia-core".to_string()],
-        Vec::new(),
     )
     .unwrap()
 }

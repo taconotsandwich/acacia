@@ -24,7 +24,6 @@ fn current_prerequisite_sources_resolves_published_claim_owner_by_asset_id_only(
         "acacia-test-engine",
         target.clone(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .expect("fixture initialization");
     let registry = ImporterRegistry::start_worker(

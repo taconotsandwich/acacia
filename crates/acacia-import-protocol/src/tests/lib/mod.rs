@@ -154,34 +154,20 @@ fn progress_frame_roundtrips_with_its_request_id_and_update() {
 
 #[test]
 fn initialization_requires_exact_engine_identity_and_sorted_engine_packages() {
-    let artifact = NativeImporterArtifact::new(
-        "model-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model.dylib",
-        Sha256Digest::from_bytes([4; 32]),
-    )
-    .unwrap();
     let initialization = WorkerInitialization::new(
         "engine-build-42",
         ImportTarget::default(),
         vec!["core-package".to_string(), "render-package".to_string()],
-        vec![artifact.clone()],
     )
     .unwrap();
 
     assert_eq!(initialization.engine_identity(), "engine-build-42");
     assert_eq!(initialization.engine_packages()[1], "render-package");
-    assert_eq!(
-        initialization.native_importers()[0].sha256(),
-        &Sha256Digest::from_bytes([4; 32])
-    );
     assert!(matches!(
         WorkerInitialization::new(
             "engine-build-42",
             ImportTarget::default(),
             vec!["render-package".to_string(), "core-package".to_string()],
-            vec![artifact.clone()],
         ),
         Err(WorkerInitializationError::UnsortedEnginePackages { .. })
     ));
@@ -190,190 +176,10 @@ fn initialization_requires_exact_engine_identity_and_sorted_engine_packages() {
             " engine-build-42 ",
             ImportTarget::default(),
             vec!["core-package".to_string()],
-            vec![artifact],
         )
         .unwrap_err(),
         WorkerInitializationError::NonCanonicalEngineIdentity
     );
-}
-
-#[test]
-fn initialization_rejects_duplicate_artifact_identity_and_path() {
-    let artifact = NativeImporterArtifact::new(
-        "model-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model.dylib",
-        Sha256Digest::from_bytes([4; 32]),
-    )
-    .unwrap();
-    let duplicate_key = NativeImporterArtifact::new(
-        "model-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model-copy.dylib",
-        Sha256Digest::from_bytes([5; 32]),
-    )
-    .unwrap();
-    assert!(matches!(
-        WorkerInitialization::new(
-            "engine-build-42",
-            ImportTarget::default(),
-            Vec::new(),
-            vec![artifact.clone(), duplicate_key],
-        ),
-        Err(WorkerInitializationError::DuplicateArtifact { .. })
-    ));
-
-    let duplicate_path = NativeImporterArtifact::new(
-        "other-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model.dylib",
-        Sha256Digest::from_bytes([6; 32]),
-    )
-    .unwrap();
-    assert!(matches!(
-        WorkerInitialization::new(
-            "engine-build-42",
-            ImportTarget::default(),
-            Vec::new(),
-            vec![artifact, duplicate_path],
-        ),
-        Err(WorkerInitializationError::DuplicateArtifactPath { .. })
-    ));
-
-    let duplicate_provenance = NativeImporterArtifact::new(
-        "other-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model-copy.dylib",
-        Sha256Digest::from_bytes([4; 32]),
-    )
-    .unwrap();
-    assert!(matches!(
-        WorkerInitialization::new(
-            "engine-build-42",
-            ImportTarget::default(),
-            Vec::new(),
-            vec![
-                NativeImporterArtifact::new(
-                    "model-import",
-                    "model-package",
-                    RuntimeRole::Client,
-                    "/plugins/model.dylib",
-                    Sha256Digest::from_bytes([4; 32]),
-                )
-                .unwrap(),
-                duplicate_provenance,
-            ],
-        ),
-        Err(WorkerInitializationError::DuplicateArtifactProvenance { .. })
-    ));
-}
-
-#[test]
-fn initialization_binds_native_artifact_role_to_the_exact_target() {
-    let artifact = NativeImporterArtifact::new(
-        "model-import",
-        "model-package",
-        RuntimeRole::Client,
-        "/plugins/model.dylib",
-        Sha256Digest::from_bytes([4; 32]),
-    )
-    .unwrap();
-    let server_target = ImportTarget::standard("linux", acacia_asset::ImportRole::Server).unwrap();
-
-    assert!(matches!(
-        WorkerInitialization::new("engine-build-42", server_target, Vec::new(), vec![artifact],),
-        Err(WorkerInitializationError::ArtifactRoleTargetMismatch { .. })
-    ));
-}
-
-#[test]
-fn a_native_artifact_serves_the_import_roles_that_run_its_runtime() {
-    use acacia_asset::ImportRole;
-
-    for host_role in [RuntimeRole::Client, RuntimeRole::Server] {
-        let artifact = NativeImporterArtifact::new(
-            "model-import",
-            "model-package",
-            host_role,
-            "/plugins/model.dylib",
-            Sha256Digest::from_bytes([4; 32]),
-        )
-        .unwrap();
-        for import_role in [ImportRole::Editor, ImportRole::Client, ImportRole::Server] {
-            let target = ImportTarget::standard("linux", import_role).unwrap();
-            let initialization =
-                WorkerInitialization::new("engine-build-42", target, Vec::new(), vec![artifact.clone()]);
-            if import_role.runtime_role() == host_role {
-                initialization.unwrap();
-            } else {
-                assert_eq!(
-                    initialization.unwrap_err(),
-                    WorkerInitializationError::ArtifactRoleTargetMismatch {
-                        artifact_key: "model-import".to_string(),
-                        host_role: host_role.as_str(),
-                        target_role: import_role.as_str(),
-                    }
-                );
-            }
-        }
-    }
-}
-
-#[test]
-fn native_artifact_host_roles_keep_their_lowercase_wire_names() {
-    let digest = Sha256Digest::from_bytes([4; 32]);
-    for (host_role, name) in [(RuntimeRole::Client, "client"), (RuntimeRole::Server, "server")] {
-        let encoded = format!(
-            concat!(
-                r#"{{"artifact_key":"model-import","package":"model-package","host_role":"{name}","#,
-                r#""library_path":"/plugins/model.dylib","sha256":"{digest}"}}"#,
-            ),
-            name = name,
-            digest = digest,
-        );
-        let artifact = serde_json::from_str::<NativeImporterArtifact>(&encoded).unwrap();
-        assert_eq!(artifact.host_role(), host_role);
-        assert_eq!(serde_json::to_string(&artifact).unwrap(), encoded);
-    }
-}
-
-#[test]
-fn native_artifact_paths_are_absolute_and_control_free() {
-    assert!(matches!(
-        NativeImporterArtifact::new(
-            "model-import",
-            "model-package",
-            RuntimeRole::Client,
-            "plugins/model.dylib",
-            Sha256Digest::from_bytes([4; 32]),
-        ),
-        Err(WorkerInitializationError::NonAbsoluteArtifactPath { .. })
-    ));
-    assert!(matches!(
-        NativeImporterArtifact::new(
-            "model-import",
-            "model-package",
-            RuntimeRole::Client,
-            "/plugins/model\n.dylib",
-            Sha256Digest::from_bytes([4; 32]),
-        ),
-        Err(WorkerInitializationError::ArtifactPathContainsControl { .. })
-    ));
-}
-
-#[test]
-fn initialization_wire_requires_artifact_digest() {
-    let encoded = br#"{
-        "artifact_key":"model-import",
-        "package":"model-package",
-        "host_role":"client",
-        "library_path":"/plugins/model.dylib"
-    }"#;
-    assert!(serde_json::from_slice::<NativeImporterArtifact>(encoded).is_err());
 }
 
 #[test]
@@ -388,42 +194,20 @@ fn ready_requires_worker_build_identity() {
 
 #[test]
 fn ready_catalog_provenance_matches_exact_worker_initialization() {
-    let native_digest = Sha256Digest::from_bytes([4; 32]);
     let initialization = WorkerInitialization::new(
         "engine-build-42",
         ImportTarget::default(),
         vec!["core-package".to_string()],
-        vec![
-            NativeImporterArtifact::new(
-                "model-import",
-                "model-package",
-                RuntimeRole::Client,
-                "/plugins/model.dylib",
-                native_digest.clone(),
-            )
-            .unwrap(),
-        ],
     )
     .unwrap();
     let ready = WorkerReady::new(
-        ImporterCatalog::new(vec![
-            catalog_entry(
-                "image",
-                "core-package",
-                "png",
-                "engine-build-42",
-                ImporterImplementation::BuiltIn,
-            ),
-            catalog_entry(
-                "model",
-                "model-package",
-                "fbx",
-                "engine-build-42",
-                ImporterImplementation::Native {
-                    library_sha256: native_digest,
-                },
-            ),
-        ])
+        ImporterCatalog::new(vec![catalog_entry(
+            "image",
+            "core-package",
+            "png",
+            "engine-build-42",
+            ImporterImplementation::BuiltIn,
+        )])
         .unwrap(),
         "worker-build-42",
     )
@@ -435,7 +219,7 @@ fn ready_catalog_provenance_matches_exact_worker_initialization() {
 #[test]
 fn ready_catalog_keeps_out_the_script_crates_the_host_named() {
     let crates = vec![AssetKey::project("assets/scripts/rust").unwrap()];
-    let initialization = WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new(), Vec::new())
+    let initialization = WorkerInitialization::new("engine-build-42", ImportTarget::default(), Vec::new())
         .unwrap()
         .with_script_crates(crates.clone());
     let initialization: WorkerInitialization =
@@ -456,21 +240,11 @@ fn ready_catalog_keeps_out_the_script_crates_the_host_named() {
 }
 
 #[test]
-fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
+fn ready_catalog_provenance_rejects_wrong_engine_package() {
     let initialization = WorkerInitialization::new(
         "engine-build-42",
         ImportTarget::default(),
         vec!["core-package".to_string()],
-        vec![
-            NativeImporterArtifact::new(
-                "model-import",
-                "model-package",
-                RuntimeRole::Client,
-                "/plugins/model.dylib",
-                Sha256Digest::from_bytes([4; 32]),
-            )
-            .unwrap(),
-        ],
     )
     .unwrap();
 
@@ -502,34 +276,11 @@ fn ready_catalog_provenance_rejects_wrong_engine_package_and_native_artifact() {
                 package: "render-package".to_string(),
             },
         ),
-        (
-            catalog_entry(
-                "model",
-                "model-package",
-                "fbx",
-                "engine-build-42",
-                ImporterImplementation::Native {
-                    library_sha256: Sha256Digest::from_bytes([5; 32]),
-                },
-            ),
-            WorkerCatalogProvenanceError::UndeclaredNativeArtifact {
-                importer_id: "model".to_string(),
-                package: "model-package".to_string(),
-                library_sha256: Sha256Digest::from_bytes([5; 32]),
-            },
-        ),
     ] {
         let ready = WorkerReady::new(ImporterCatalog::new(vec![entry]).unwrap(), "worker-build-42").unwrap();
         let error = ready.validate_catalog_provenance(&initialization).unwrap_err();
         assert_eq!(error, expected);
     }
-
-    assert!(matches!(
-        WorkerReady::new(ImporterCatalog::empty(), "worker-build-42")
-            .unwrap()
-            .validate_catalog_provenance(&initialization),
-        Err(WorkerCatalogProvenanceError::MissingNativeArtifact { .. })
-    ));
 }
 
 #[test]

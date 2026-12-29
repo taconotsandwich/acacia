@@ -45,7 +45,6 @@ fn blocked_stages(cancel: bool) {
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".into(), "acacia-video".into()],
-        Vec::new(),
     )
     .unwrap();
     let registry = Arc::new(

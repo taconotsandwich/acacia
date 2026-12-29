@@ -70,19 +70,6 @@ fn dimension_3d_facade_selection_stays_isolated() {
     );
 }
 
-/// An importer plugin names `acacia` alone for its API, and its features
-/// leave the script API off, so the plugin loads as a library.
-#[test]
-#[ignore = "compiles an importer plugin API probe crate offline; run by fast.rust-facade"]
-fn importer_plugins_reach_their_api_through_the_facade() {
-    let execution = execute_probe(false, &["editor-assets"], "plugin_api.rs", CargoAction::Build);
-    assert_imports_only_acacia(&execution.source);
-    execution
-        .metadata
-        .assert_only_direct_first_party_dependency(&crates_root());
-    execution.metadata.assert_facade_feature_off("script");
-}
-
 /// A game's tests drive its scripts and declare their cases through
 /// `acacia::testing`, which `test-harness` turns on with the script API they
 /// run: `#[acacia_test]` expands through the facade alone.

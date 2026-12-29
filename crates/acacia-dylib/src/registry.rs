@@ -3,60 +3,14 @@ use core::sync::atomic::{AtomicU64, Ordering};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-#[cfg(feature = "native-importer")]
-use acacia_asset::{Sha256Digest, hash_file};
-
 use crate::abi::LibMeta;
 use crate::dynamic::DynamicLibrary;
 use crate::error::DylibError;
 use crate::loader;
-#[cfg(feature = "native-importer")]
-use crate::native_importer::{self, LoadedNativeImporter};
 
 static RELOAD_COPY_COUNTER: AtomicU64 = AtomicU64::new(0);
 
-#[cfg(feature = "native-importer")]
-struct LibrarySnapshot {
-    _directory: tempfile::TempDir,
-    path: PathBuf,
-}
-
-#[cfg(feature = "native-importer")]
-impl LibrarySnapshot {
-    fn create(source_path: &Path) -> Result<Self, DylibError> {
-        let directory = tempfile::Builder::new()
-            .prefix("acacia-dylib-")
-            .tempdir()
-            .map_err(|source| DylibError::IO {
-                path: std::env::temp_dir(),
-                source,
-            })?;
-        let file_name = source_path.file_name().ok_or_else(|| DylibError::IO {
-            path: source_path.to_path_buf(),
-            source: std::io::Error::new(
-                std::io::ErrorKind::InvalidInput,
-                "dynamic library path must name a file",
-            ),
-        })?;
-        let path = directory.path().join(file_name);
-        std::fs::copy(source_path, &path).map_err(|source| DylibError::IO {
-            path: source_path.to_path_buf(),
-            source,
-        })?;
-        Ok(Self {
-            _directory: directory,
-            path,
-        })
-    }
-
-    fn path(&self) -> &Path {
-        &self.path
-    }
-}
-
 enum TemporaryLibraryImage {
-    #[cfg(feature = "native-importer")]
-    VerifiedSnapshot(LibrarySnapshot),
     ReloadShadow(PathBuf),
 }
 
@@ -69,8 +23,6 @@ pub struct LoadedLibrary {
     meta: LibMeta,
     path: PathBuf,
     temporary_image: Option<TemporaryLibraryImage>,
-    #[cfg(feature = "native-importer")]
-    library_sha256: Option<Sha256Digest>,
 }
 
 impl core::fmt::Debug for LoadedLibrary {
@@ -85,29 +37,10 @@ impl core::fmt::Debug for LoadedLibrary {
 }
 
 impl LoadedLibrary {
-    #[cfg(all(test, feature = "native-importer"))]
-    pub(crate) fn test_stub(name: &str) -> Self {
-        Self {
-            library: None,
-            unload: None,
-            exports: Vec::new(),
-            functions: Vec::new(),
-            meta: LibMeta {
-                name: name.to_owned(),
-                version: "0.1.0".to_owned(),
-            },
-            path: PathBuf::new(),
-            temporary_image: None,
-            library_sha256: None,
-        }
-    }
-
     fn cleanup_temporary_image(&mut self) {
         drop(self.library.take());
         if let Some(image) = self.temporary_image.take() {
             match image {
-                #[cfg(feature = "native-importer")]
-                TemporaryLibraryImage::VerifiedSnapshot(snapshot) => drop(snapshot),
                 TemporaryLibraryImage::ReloadShadow(path) => {
                     let _ = std::fs::remove_file(path);
                 }
@@ -121,37 +54,9 @@ impl LoadedLibrary {
 
     pub fn loaded_image_path(&self) -> &Path {
         match self.temporary_image.as_ref() {
-            #[cfg(feature = "native-importer")]
-            Some(TemporaryLibraryImage::VerifiedSnapshot(snapshot)) => snapshot.path(),
             Some(TemporaryLibraryImage::ReloadShadow(path)) => path,
-            _ => &self.path,
+            None => &self.path,
         }
-    }
-
-    #[cfg(feature = "native-importer")]
-    pub fn native_importers(
-        self: &Arc<Self>,
-        engine_identity: impl Into<String>,
-        expected_package: impl Into<String>,
-    ) -> Result<Option<Vec<LoadedNativeImporter>>, DylibError> {
-        let library_sha256 =
-            self.library_sha256
-                .clone()
-                .ok_or_else(|| DylibError::UnverifiedNativeImporterLibrary {
-                    library: self.meta.name.clone(),
-                    path: self.path.clone(),
-                })?;
-        native_importer::load_native_importers(
-            Arc::clone(self),
-            engine_identity.into(),
-            expected_package.into(),
-            library_sha256,
-        )
-    }
-
-    #[cfg(feature = "native-importer")]
-    pub fn library_sha256(&self) -> Option<&Sha256Digest> {
-        self.library_sha256.as_ref()
     }
 
     /// Resolve an optional copyable function pointer or value from this
@@ -230,15 +135,7 @@ impl FunctionRegistry {
     pub unsafe fn load(&mut self, path: &Path) -> Result<Arc<LoadedLibrary>, DylibError> {
         // SAFETY: the caller upholds this function's `# Safety` contract for
         // `path`, which is the one `load_inner` requires.
-        unsafe {
-            self.load_inner(
-                path,
-                path,
-                None,
-                #[cfg(feature = "native-importer")]
-                None,
-            )
-        }
+        unsafe { self.load_inner(path, path, None) }
     }
 
     /// Load an immutable generation for consumers that retain native imports.
@@ -257,45 +154,12 @@ impl FunctionRegistry {
                 &load_path,
                 path,
                 Some(TemporaryLibraryImage::ReloadShadow(load_path.clone())),
-                #[cfg(feature = "native-importer")]
-                None,
             )
         };
         if result.is_err() {
             let _ = std::fs::remove_file(load_path);
         }
         result
-    }
-
-    /// Load a native plugin only when the file matches the host-attested
-    /// library digest.
-    ///
-    /// # Safety
-    ///
-    /// The contract of [`load`](Self::load). The digest check proves the file
-    /// is the one the host attested, not that its code is sound: the library
-    /// with `expected_library_sha256` must be a trusted acacia native plugin
-    /// whose initializers, entry function, `load` and `unload` are sound to run.
-    #[cfg(feature = "native-importer")]
-    pub unsafe fn load_verified(
-        &mut self,
-        path: &Path,
-        expected_library_sha256: &Sha256Digest,
-    ) -> Result<Arc<LoadedLibrary>, DylibError> {
-        let snapshot = LibrarySnapshot::create(path)?;
-        verify_library_digest(snapshot.path(), path, expected_library_sha256)?;
-        crate::importer_dependencies::validate_importer_dependencies(snapshot.path())?;
-        let load_path = snapshot.path().to_path_buf();
-        // SAFETY: the snapshot at `load_path` has the digest the caller vouched
-        // for under this function's `# Safety` contract.
-        unsafe {
-            self.load_inner(
-                &load_path,
-                path,
-                Some(TemporaryLibraryImage::VerifiedSnapshot(snapshot)),
-                Some(expected_library_sha256.clone()),
-            )
-        }
     }
 
     /// # Safety
@@ -306,7 +170,6 @@ impl FunctionRegistry {
         load_path: &Path,
         source_path: &Path,
         temporary_image: Option<TemporaryLibraryImage>,
-        #[cfg(feature = "native-importer")] library_sha256: Option<Sha256Digest>,
     ) -> Result<Arc<LoadedLibrary>, DylibError> {
         // SAFETY: the caller upholds the `load` contract for `load_path`, which
         // is the one `load_library` requires.
@@ -328,8 +191,6 @@ impl FunctionRegistry {
             meta: description.meta,
             path: source_path.to_path_buf(),
             temporary_image,
-            #[cfg(feature = "native-importer")]
-            library_sha256,
         });
         self.libraries.insert(name.clone(), Arc::clone(&loaded));
 
@@ -417,8 +278,6 @@ impl FunctionRegistry {
             meta: plugin.description.meta,
             path: path.to_path_buf(),
             temporary_image: Some(TemporaryLibraryImage::ReloadShadow(load_path)),
-            #[cfg(feature = "native-importer")]
-            library_sha256: None,
         });
         self.libraries.insert(loaded_name, Arc::clone(&replacement));
         Ok(replacement)
@@ -479,23 +338,6 @@ impl FunctionRegistry {
         // unchanged; `loaded` is borrowed from `self.libraries`, so it cannot be unloaded during
         // the call.
         unsafe { loaded.symbol_value::<T>(symbol) }
-    }
-}
-
-#[cfg(feature = "native-importer")]
-fn verify_library_digest(snapshot_path: &Path, source_path: &Path, expected: &Sha256Digest) -> Result<(), DylibError> {
-    let actual = hash_file(snapshot_path).map_err(|source| DylibError::IO {
-        path: source_path.to_path_buf(),
-        source,
-    })?;
-    if &actual == expected {
-        Ok(())
-    } else {
-        Err(DylibError::LibraryDigestMismatch {
-            path: source_path.to_path_buf(),
-            expected: expected.clone(),
-            actual,
-        })
     }
 }
 

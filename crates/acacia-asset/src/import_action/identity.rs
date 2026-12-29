@@ -218,7 +218,6 @@ impl From<ImportAssetDependency> for ImportAssetDependencyFields {
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ImporterImplementation {
     BuiltIn,
-    Native { library_sha256: Sha256Digest },
     Managed { assembly_sha256: Sha256Digest },
 }
 

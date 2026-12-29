@@ -3,7 +3,6 @@
 mod failure;
 mod framing;
 mod managed;
-mod native;
 mod provenance;
 mod session;
 
@@ -21,11 +20,8 @@ pub use framing::{
     write_coordinator_frame, write_session_token, write_worker_frame, write_worker_hello,
 };
 pub use managed::{ManagedImporterAssembly, ManagedImporterRuntime, ManagedImporterRuntimeError};
-pub use native::NativeImporterArtifact;
 pub use provenance::WorkerCatalogProvenanceError;
 pub use session::{HelloError, SessionToken, WorkerHello};
-
-use native::{validate_artifact_roles, validate_sorted_artifacts};
 
 pub const IMPORT_PROTOCOL_IDENTITY: &str = "acacia.import.worker.complete-action";
 
@@ -35,7 +31,6 @@ pub struct WorkerInitialization {
     engine_identity: String,
     target: ImportTarget,
     engine_packages: Vec<String>,
-    native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
     script_crates: Vec<AssetKey>,
 }
@@ -46,7 +41,6 @@ struct WorkerInitializationFields {
     engine_identity: String,
     target: ImportTarget,
     engine_packages: Vec<String>,
-    native_importers: Vec<NativeImporterArtifact>,
     managed_importers: Option<ManagedImporterRuntime>,
     script_crates: Vec<AssetKey>,
 }
@@ -56,27 +50,23 @@ impl WorkerInitialization {
         engine_identity: impl Into<String>,
         target: ImportTarget,
         engine_packages: Vec<String>,
-        native_importers: Vec<NativeImporterArtifact>,
     ) -> Result<Self, WorkerInitializationError> {
         let engine_identity = engine_identity.into();
         if acacia_asset::validate_engine_identity(&engine_identity).is_err() {
             return Err(WorkerInitializationError::NonCanonicalEngineIdentity);
         }
         validate_sorted_engine_packages(&engine_packages)?;
-        validate_sorted_artifacts(&native_importers)?;
-        validate_artifact_roles(&target, &native_importers)?;
         Ok(Self {
             engine_identity,
             target,
             engine_packages,
-            native_importers,
             managed_importers: None,
             script_crates: Vec::new(),
         })
     }
 
     /// Hosts the importers the given managed assemblies declare, after the
-    /// built-in and native ones.
+    /// built-in ones.
     pub fn with_managed_importers(mut self, runtime: ManagedImporterRuntime) -> Self {
         self.managed_importers = Some(runtime);
         self
@@ -103,10 +93,6 @@ impl WorkerInitialization {
         &self.engine_packages
     }
 
-    pub fn native_importers(&self) -> &[NativeImporterArtifact] {
-        &self.native_importers
-    }
-
     pub fn managed_importers(&self) -> Option<&ManagedImporterRuntime> {
         self.managed_importers.as_ref()
     }
@@ -120,13 +106,8 @@ impl TryFrom<WorkerInitializationFields> for WorkerInitialization {
     type Error = WorkerInitializationError;
 
     fn try_from(fields: WorkerInitializationFields) -> Result<Self, Self::Error> {
-        let initialization = Self::new(
-            fields.engine_identity,
-            fields.target,
-            fields.engine_packages,
-            fields.native_importers,
-        )?
-        .with_script_crates(fields.script_crates);
+        let initialization = Self::new(fields.engine_identity, fields.target, fields.engine_packages)?
+            .with_script_crates(fields.script_crates);
         Ok(match fields.managed_importers {
             Some(runtime) => initialization.with_managed_importers(runtime),
             None => initialization,
@@ -140,7 +121,6 @@ impl From<WorkerInitialization> for WorkerInitializationFields {
             engine_identity: initialization.engine_identity,
             target: initialization.target,
             engine_packages: initialization.engine_packages,
-            native_importers: initialization.native_importers,
             managed_importers: initialization.managed_importers,
             script_crates: initialization.script_crates,
         }
@@ -157,36 +137,6 @@ pub enum WorkerInitializationError {
     UnsortedEnginePackages { previous: String, current: String },
     #[error("worker engine package `{package}` is listed more than once")]
     DuplicateEnginePackage { package: String },
-    #[error("native importer package `{package}` is malformed")]
-    MalformedNativePackage { package: String },
-    #[error("native importer artifact key `{artifact_key}` is malformed")]
-    MalformedArtifactKey { artifact_key: String },
-    #[error("native importer artifact `{artifact_key}` has an empty library path")]
-    EmptyArtifactPath { artifact_key: String },
-    #[error("native importer artifact `{artifact_key}` path contains control characters")]
-    ArtifactPathContainsControl { artifact_key: String },
-    #[error("native importer artifact `{artifact_key}` path `{library_path}` must be absolute")]
-    NonAbsoluteArtifactPath { artifact_key: String, library_path: String },
-    #[error("native importer artifacts must be strictly sorted; `{previous}` precedes `{current}`")]
-    UnsortedArtifacts { previous: String, current: String },
-    #[error("native importer artifact key `{artifact_key}` is listed more than once")]
-    DuplicateArtifact { artifact_key: String },
-    #[error("native importer artifact path `{library_path}` is listed more than once")]
-    DuplicateArtifactPath { library_path: String },
-    #[error("native importer artifact `{artifact_key}` duplicates provenance `{package}` at {sha256}")]
-    DuplicateArtifactProvenance {
-        artifact_key: String,
-        package: String,
-        sha256: Sha256Digest,
-    },
-    #[error(
-        "native importer artifact `{artifact_key}` host role `{host_role}` does not match target role `{target_role}`"
-    )]
-    ArtifactRoleTargetMismatch {
-        artifact_key: String,
-        host_role: &'static str,
-        target_role: &'static str,
-    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

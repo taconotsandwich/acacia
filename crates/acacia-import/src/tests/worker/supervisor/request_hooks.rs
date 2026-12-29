@@ -19,7 +19,6 @@ fn hooked_supervisor() -> WorkerSupervisor {
         ENGINE_IDENTITY,
         ImportTarget::default(),
         vec!["acacia-core".to_string(), PACKAGE_ID.to_string()],
-        Vec::new(),
     )
     .unwrap();
     let mut hooks = WorkerRequestHooks::default();

@@ -100,7 +100,7 @@ without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuil
    its cache directory and an unchanged engine (`PlayImageError::EngineChanged`),
    an editor native image its project and plugin set; a mismatch asks for a
    rebuild instead of loading stale code. Project open never compiles a Play image.
-7. Importer and editor plugin libraries are published as immutable snapshots
+7. Editor plugin libraries are published as immutable snapshots
    by digest; one linking dependencies the loader cannot use is refused first.
 8. `apply_changes` checks every file holds the expected bytes first, writes atomically and rolls back on error; reversed changes undo it.
 9. Bundle and Play staging share platform filters and destination reservations
@@ -110,8 +110,7 @@ without scripts. `acacia-build` and `acacia-test-runner` drive `ProjectImageBuil
     `vendor/` without its download caches. A missing tracked file or `vendor/`,
     or a source or identity that changes while copying fails it.
 11. A runtime project's `[native_plugins]` crates of every kind name no
-    engine crate but `acacia`: importer plugins use `acacia::editor::assets`
-    beside `acacia::plugin`. `engine_dependencies::check` reads the manifests
+    engine crate but `acacia`: plugins use `acacia::plugin`. `engine_dependencies::check` reads the manifests
     of every path crate reached through normal and build dependencies,
     without Cargo, before any build; dev-dependencies, `acacia-tests`-only
     ones and tool projects are exempt. The refusal names the facade modules and

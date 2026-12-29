@@ -15,7 +15,7 @@ fn undeclared_ui_importers_require_editor_target_and_editor_folder_scope() {
                 } else {
                     ImportTarget::standard("linux", role).unwrap()
                 };
-                let initialization = WorkerInitialization::new("test-engine", target, Vec::new(), Vec::new()).unwrap();
+                let initialization = WorkerInitialization::new("test-engine", target, Vec::new()).unwrap();
                 let mut entry = ImporterCatalogEntry::new(
                     ImporterDeclaration::new(
                         ImporterMetadata::new("document", "1", package, ["html"]),

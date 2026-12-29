@@ -14,7 +14,7 @@ Package: `acacia-core`. Zone: runtime.
 - Opens plugin libraries, checks their descriptions, runs `load` and
   `unload`, and keeps the export table engine Rust code calls through.
 - Loads plugins linked into the executable, hot-reloads libraries, and
-  checks native importer, editor plugin and prebuilt libraries.
+  checks editor plugin and prebuilt libraries.
 - Builds as `no_std` with `std` off, for plugins on bare-metal targets.
 
 ## Layout
@@ -26,15 +26,13 @@ Package: `acacia-core`. Zone: runtime.
 | `description`, `host` | Checking a description and running `load` (`PluginFault`); the static `HOST` table and `register_service` |
 | `exports`, `linked` | The export table engine Rust code looks plugin functions up in; plugins linked into the executable (`LINKED_PLUGINS`, `LinkedPlugins`) |
 | `dynamic`, `error`, `loader` | `DynamicLibrary` over libloading; `DylibError` and `format_error_chain`; opening a file and checking its plugin (`load_library`) |
-| `registry` | `FunctionRegistry` and `LoadedLibrary`: load, digest-checked load, unload, leak and reload |
+| `registry` | `FunctionRegistry` and `LoadedLibrary`: load, unload, leak and reload |
 | `host_symbol` | `main_program_symbol_value`: a symbol of the main program, for an embedded host |
-| `importer_dependencies`, `prebuilt_library` | Dependency checks for native importers and editor plugins; name and image checks for prebuilt libraries |
-| `native_importer` | The native importer manifest and response ABI, `LoadedNativeImporter`; `NativeImporterExport`, the manifest of an `#[asset_importer]` plugin, with a fresh importer per request |
+| `importer_dependencies`, `prebuilt_library` | Dependency checks for editor plugins; name and image checks for prebuilt libraries |
 | `watcher` | `LibWatcher` and `WatchEvent`: library file changes for hot reload |
-| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts and, with `native-importer`, `#[asset_importer]`; the editor service table stays C-only (`acacia_plugin.h`), as the editor's typed API is C# |
+| `script` | The script API (`acacia::plugin`): `export_plugin!`, `PluginExport`, `PluginHost`, `PLUGIN_OK` and `set_last_error` for a game crate that exports C functions beside its scripts; the editor service table stays C-only (`acacia_plugin.h`), as the editor's typed API is C# |
 
-`src/lib.rs` holds `export_plugin!`, `dylib_filename`, `is_engine_import_name` and, with `native-importer`,
-`__private` (`acacia::__private::plugin`): what `#[asset_importer]` expands to, the raw importer ABI and codec.
+`src/lib.rs` holds `export_plugin!`, `dylib_filename` and `is_engine_import_name`.
 
 ## Key types
 
@@ -87,18 +85,15 @@ and only then unloads the old image.
    `unload`; on any failure the old library stays registered.
 8. `leak_library` keeps a library's code resident for the process, since
    the script host holds raw pointers into a plugin's Rust script thunks.
-9. The host copies a `NativeImporterResponse`, then releases it once.
-10. Native importer and editor plugin images link only system libraries
-    (editor plugins also public macOS frameworks), with no forwarded
-    exports and no embedded search paths.
-11. `tempfile` outside `native-importer` is a dev-dependency only, keeping
-    it out of the `hot-reload` graph that ships in dev player builds.
+9. Editor plugin images link only system libraries (also public macOS
+   frameworks), with no forwarded exports and no embedded search paths.
+10. `tempfile` is a dev-dependency only, keeping it out of the `hot-reload`
+    graph that ships in dev player builds.
 
 ## Dependencies
 
 - `acacia-ffi-abi` for the shared export guard and checked table and string reads;
-  `acacia-fs` (`watch`) for `hot-reload`; `acacia-asset` (`authoring`), `acacia-import-protocol` and
-  `acacia-script-rs-derive` (`asset_importer`) for `native-importer`. Third-party:
+  `acacia-fs` (`watch`) for `hot-reload`. Third-party:
   `libloading`, `linkme`, `object`, `spin`, `thiserror`.
 - Dependents: `acacia-app`, `acacia-runtime`, `acacia-script-host`,
   `acacia-editor-rs`, `acacia-script-cs`, `acacia-import`,
@@ -121,23 +116,20 @@ and only then unloads the old image.
   `acacia-project`.
 - `hot-reload`: `FunctionRegistry::reload` and `watcher`; `hot-reload` in
   `acacia-app` and `acacia-runtime`.
-- `native-importer`: `native_importer` and the digest-checked
-  `load_verified`; `acacia-import`.
 
 ## Testing
 
 - `src/tests/`: unit tests per module.
-- `tests/integration/` (needs `loader`): `plugin_description`, `plugin_lifecycle`, `linked_plugins`,
-  `native_importer_provenance` and the reload tests in `main.rs`; `support` builds each fixture with cargo and the C
+- `tests/integration/` (needs `loader`): `plugin_description`, `plugin_lifecycle`, `linked_plugins`
+  and the reload tests in `main.rs`; `support` builds each fixture with cargo and the C
   fixture against `include/`.
 - `tests/fixtures/`: one plugin per case. The `script-*` fixtures are built by `acacia-editor-runtime` tests.
   `script-plugin` is a game's runtime plugin, so it names only the `acacia` facade; the image that publishes its
-  script manifest is the `emit` package beside it. `test-plugin`, an importer plugin, and `linked-plugin-b` name the
-  facade without `script`, so they load as libraries (`test-plugin` with `editor-assets`, and `NativeImporterExport`
-  beside its own export table; the table acacia-bindgen generates for `linked-plugin-b` names `acacia::plugin`). acacia-bindgen's
+  script manifest is the `emit` package beside it. `test-plugin` and `linked-plugin-b` name the
+  facade without `script`, so they load as libraries (the table acacia-bindgen generates for `linked-plugin-b` names `acacia::plugin`). acacia-bindgen's
   `generated_fixtures_match_their_api_files` checks the committed bindings of `c-plugin`, `linked-host` and
   `test-plugin`.
-- Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.native-importer`, `breadth.acacia-dylib.hot-reload` (runs
+- Steps: `breadth.acacia-dylib`, `breadth.acacia-dylib.hot-reload` (runs
   `test_reload` by name), `isolation.engine-no-std-aarch64-check`.
 
 ## Entry points

@@ -100,7 +100,6 @@ public sealed class LargeErrorImporter : AssetImporter
         "acacia-test-engine",
         ImportTarget::default(),
         vec!["acacia-core".to_owned()],
-        Vec::new(),
     )
     .expect("create worker initialization")
     .with_managed_importers(runtime);
