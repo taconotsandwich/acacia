@@ -432,3 +432,80 @@
         })
         .expect("no world is bound");
     }
+
+    #[test]
+    fn mesh_renderer_set_updates_each_writable_field_and_skips_unchanged() {
+        crate::register();
+        use acacia_core::Entity;
+        use acacia_ecs::query::filter::Changed;
+        use acacia_ecs::query::policy::Active;
+
+        let mut world = setup_world();
+        let entity = world.spawn();
+        let mat_a = uuid::Uuid::new_v4();
+        let mat_b = uuid::Uuid::new_v4();
+        let mut authored = MeshRenderer::default()
+            .with_material(acacia_render3d::MaterialId(acacia_core::AssetId::from_uuid(mat_a)))
+            .with_sort_order(acacia_app::SortOrder::new(1))
+            .with_sort_layer(acacia_app::SortLayer::new(2))
+            .with_casts_shadows(true);
+        acacia_render3d::engine::set_mesh_renderer_global_illumination(
+            &mut authored,
+            acacia_render3d::GlobalIllumination::Lightmap,
+        );
+        acacia_render3d::engine::set_mesh_renderer_lightmap_scale(&mut authored, 3.0);
+        world.add_component(entity, authored);
+        let mut reader = acacia_ecs::change_detection::ChangeReader::from_cursor(world.change_cursor());
+
+        enter_world(&mut world, |scope| {
+            let base = FfiMeshRenderer {
+                material: *mat_a.as_bytes(),
+                sort_order: 1,
+                sort_layer: 2,
+                casts_shadows: 1,
+                global_illumination: 0,
+                lightmap_scale: 9.0,
+            };
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&base)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let mut changed = 0;
+                world.query_each_tracked::<Entity, Active, Changed<MeshRenderer>>(&mut reader, |_| changed += 1);
+                assert_eq!(changed, 0, "unchanged writable fields must not mark changed");
+            });
+
+            let mut next = base;
+            next.material = *mat_b.as_bytes();
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert_eq!(live.material().0.value(), mat_b);
+            });
+
+            next.sort_order = 5;
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert_eq!(live.sort_order(), acacia_app::SortOrder::new(5));
+            });
+
+            next.sort_layer = 6;
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert_eq!(live.sort_layer(), acacia_app::SortLayer::new(6));
+            });
+
+            next.casts_shadows = 0;
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert!(!live.casts_shadows());
+                assert_eq!(
+                    live.global_illumination(),
+                    acacia_render3d::GlobalIllumination::Lightmap
+                );
+                assert_eq!(live.lightmap_scale(), 3.0);
+            });
+        })
+        .expect("no world is bound");
+    }
