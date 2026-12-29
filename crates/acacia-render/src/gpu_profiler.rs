@@ -1,15 +1,22 @@
 use std::collections::VecDeque;
 
+use acacia_ecs::World;
 use acacia_ecs::resource::Resource;
 use acacia_gpu::{GpuDevice, GpuError, TimestampQueryPool};
 use acacia_profiler::GpuFrameTimings;
 use acacia_rhi::SubmissionId;
 
 use crate::TimestampFrame;
+use crate::timestamp_frame::GpuPassRecorder;
 
 mod setup;
 
 pub(crate) use setup::prepare_gpu_profiler;
+
+/// Default timestamp query slots in flight. Multiple submissions can happen
+/// within one frame (particle simulation, water cascades, and render graphs),
+/// so three frames in flight need more than three slots.
+const DEFAULT_FRAMES_IN_FLIGHT: usize = 12;
 
 struct PendingFrame {
     slot: usize,
@@ -39,7 +46,7 @@ impl GpuProfiler {
     }
 
     pub fn with_capacity(gpu: &GpuDevice, capacity: u32) -> Option<Self> {
-        Self::with_limits(gpu, capacity, 3)
+        Self::with_limits(gpu, capacity, DEFAULT_FRAMES_IN_FLIGHT)
     }
 
     /// Configure passes per frame and the maximum number of outstanding frames.
@@ -145,6 +152,68 @@ impl GpuProfiler {
         }
         Ok(completed)
     }
+}
+
+pub(crate) struct ProfilingRequest {
+    pub(crate) frame_number: Option<u64>,
+    pub(crate) configured: bool,
+    pub(crate) enabled: bool,
+}
+
+pub(crate) fn profiling_request(world: &World) -> ProfilingRequest {
+    let frame_number = acacia_app::profiler_frame_number(world);
+    let config = world.get_resource::<acacia_app::ProfilerConfigRes>();
+    let configured = config
+        .as_ref()
+        .is_some_and(|config| config.0.enabled && config.0.gpu_profiling && frame_number.is_some());
+    let enabled = config.is_none() || configured;
+    ProfilingRequest {
+        frame_number,
+        configured,
+        enabled,
+    }
+}
+
+pub(crate) fn resolve_into_pending(world: &mut World, gpu: &GpuDevice, profiler: &mut GpuProfiler) {
+    match profiler.resolve(gpu) {
+        Ok(completed) => {
+            if !completed.is_empty()
+                && let Some(mut pending) = world.get_resource_mut::<acacia_app::PendingGpuPassTimings>()
+            {
+                pending.0.extend(completed);
+            }
+        }
+        Err(error) => tracing::warn!("GPU profiling disabled: {error}"),
+    }
+}
+
+pub(crate) fn profile_gpu_submission<T, E>(
+    world: &mut World,
+    gpu: &GpuDevice,
+    run: impl FnOnce(&mut GpuPassRecorder<'_>) -> Result<(Option<SubmissionId>, T), E>,
+) -> Result<T, E> {
+    let request = profiling_request(world);
+    prepare_gpu_profiler(world, gpu, request.configured);
+    let mut run = Some(run);
+    if let Some(result) = world.resource_scope::<GpuProfiler, _>(|world, mut profiler| {
+        resolve_into_pending(world, gpu, &mut profiler);
+        let pool = request
+            .enabled
+            .then(|| profiler.begin_frame(request.frame_number).map(TimestampFrame::pool))
+            .flatten();
+        let mut recorder = GpuPassRecorder::new(pool);
+        let result = run.take().expect("profiled closure runs once")(&mut recorder);
+        let labels = recorder.into_labels();
+        match &result {
+            Ok((submission, _)) => profiler.submitted(*submission, labels),
+            Err(_) => profiler.cancel_frame(),
+        }
+        result.map(|(_, value)| value)
+    }) {
+        return result;
+    }
+    let mut recorder = GpuPassRecorder::inactive();
+    run.take().expect("fallback closure runs once")(&mut recorder).map(|(_, value)| value)
 }
 
 #[cfg(test)]

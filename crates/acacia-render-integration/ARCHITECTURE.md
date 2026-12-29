@@ -41,9 +41,8 @@ benchmarks.
   `benches/light2d_pass_costs.rs`, `benches/gpu_particle_costs.rs`, and
   `benches/gpu_timing.rs`: shared GPU timing and scene harness for
   `render-pass-costs`, `light2d-pass-costs` (comparing lit vs unlit pixels),
-  `gpu-particle-costs` (CPU dispatch recording, draw and frame costs of 2D/3D
-  GPU emitters; simulation submits outside the render graph and is not timed
-  here), and `shader_scenes::render_pass_scenes`.
+  `gpu-particle-costs` (simulation, CPU dispatch recording, draw and frame
+  costs of 2D/3D GPU emitters), and `shader_scenes::render_pass_scenes`.
 - `benches/post_effects.rs`, `benches/lighting_costs.rs`,
   `benches/frame_room.rs`, `benches/frame_device.rs`, `benches/frame_cpu.rs`:
   `post-effects`, `lighting-costs` (point/spot lights, probe volumes,

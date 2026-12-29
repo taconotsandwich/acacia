@@ -672,3 +672,73 @@ fn dispatch_executes_compute_pipeline_with_dynamic_offset() {
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&indirect_bytes), &[6, 0, 0, 0, 0]);
     assert_eq!(bytemuck::cast_slice::<u8, u32>(&dead_bytes), &[0, 0]);
 }
+
+#[test]
+fn prepare_gpu_particles_records_simulate_and_sort_in_gpu_profiler() {
+    use acacia_render::GpuProfiler;
+    use acacia_rhi::{BackendId, GraphicsFeatures};
+    use acacia_shader::ShaderVariantCache;
+
+    use crate::effect::SortMode;
+    use crate::test_support::components::TestGpuSystem;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let required = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    if !gpu.features().contains(required) {
+        return;
+    }
+    let backend = match gpu.backend().id {
+        id if id == BackendId::METAL => acacia_core::ShaderBackend::Metal,
+        id if id == BackendId::WGPU => acacia_core::ShaderBackend::Wgpu,
+        _ => acacia_core::ShaderBackend::Ash,
+    };
+    let shaders = acacia_shader_aot::build_shader_library(
+        &[
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+            ("acacia-vfx", crate::shader_registry::SHADER_VARIANT_SETS),
+        ],
+        &[backend],
+    )
+    .expect("vfx and render shaders bake");
+
+    let mut effect = crate::test_support::rate_effect(120.0, 2.0);
+    effect.render.sort = SortMode::ByDistance;
+    let compiled_effect = CompiledEffect::compile(&effect);
+    let effect_id = AssetId::new();
+    let mut server = AssetServer::new();
+    server.register_loader(crate::loader::ParticleEffectLoader);
+    let value = acacia_binary::to_value(effect).expect("effect serializes");
+    let bytes = acacia_binary::binary_value::encode(&value).unwrap();
+    let handle = server.load_from_bytes::<ParticleEffect>(effect_id, &bytes);
+    assert_eq!(handle.state(), acacia_core::AssetState::Loaded);
+
+    let mut emitter = TestGpuSystem::from_ref(AssetRef::new(effect_id));
+    let inputs = crate::simulate::core::StepInputs::standalone(crate::space::EmitterTransform::default(), 1, 100);
+    emitter.simulate_compiled(&compiled_effect, 0.1, inputs);
+
+    let mut world = World::new();
+    world.register_component::<TestGpuSystem>("TestGpuSystem");
+    crate::test_support::components::register_gpu_executor(&mut world);
+    crate::test_support::components::register_view(&mut world);
+    crate::engine::set_gpu_particle_readback(&mut world, false);
+    world.insert_resource(gpu.clone());
+    world.insert_resource(ShaderVariantCache::new(Arc::new(shaders)));
+    world.insert_resource(server);
+    world.insert_resource(GpuProfiler::new(&gpu).expect("GPU profiler requires timestamps"));
+
+    let entity = world.spawn();
+    world.add_component(entity, emitter);
+
+    prepare_gpu_particles_system(&mut world);
+    gpu.poll_wait().expect("GPU particle simulation completes");
+
+    let frames = world.resource_mut::<GpuProfiler>().resolve(&gpu).unwrap();
+    let names: Vec<&str> = frames
+        .iter()
+        .flat_map(|frame| frame.passes.iter().map(|pass| pass.name.as_str()))
+        .collect();
+    assert_eq!(names, ["vfx_gpu_simulate", "vfx_gpu_sort"]);
+    assert_eq!(world.resource::<GpuProfiler>().dropped_frames(), 0);
+}

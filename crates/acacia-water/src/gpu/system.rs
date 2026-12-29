@@ -46,6 +46,7 @@ struct PlacedField {
 impl WaterGpuFields {
     fn update(
         &mut self,
+        world: &mut World,
         gpu: &GpuDevice,
         library: &ShaderLibrary,
         surfaces: Vec<(Entity, WaterSurface, Vec3)>,
@@ -77,9 +78,7 @@ impl WaterGpuFields {
         }
         let pipelines = self.pipelines.as_ref().expect("water pipelines built");
         let layout = self.surface_layout.as_ref().expect("water layout built");
-        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
-            label: Some("water cascades"),
-        });
+        let mut ordered = Vec::with_capacity(surfaces.len());
         for (entity, authored, origin) in surfaces {
             let rebuild = self
                 .fields
@@ -109,16 +108,26 @@ impl WaterGpuFields {
                 // The same waves: only the optics may have changed.
                 placed.authored = authored;
             }
-            let placed = self.fields.get_mut(&entity).expect("water field placed");
-            placed.field.encode(&mut encoder, pipelines, time)?;
-            let previous_origin = resets.get(&entity).copied().unwrap_or(placed.origin);
-            placed
-                .binding
-                .write(&mut encoder, &placed.authored, origin, previous_origin);
-            placed.origin = origin;
+            ordered.push((entity, origin));
         }
-        gpu.submit(encoder.finish())?;
-        Ok(())
+        acacia_render::engine::profile_gpu_submission(world, gpu, |recorder| {
+            let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+                label: Some("water cascades"),
+            });
+            recorder.begin_pass(&mut encoder, "water_cascades");
+            for (entity, origin) in ordered {
+                let placed = self.fields.get_mut(&entity).expect("water field placed");
+                placed.field.encode(&mut encoder, pipelines, time)?;
+                let previous_origin = resets.get(&entity).copied().unwrap_or(placed.origin);
+                placed
+                    .binding
+                    .write(&mut encoder, &placed.authored, origin, previous_origin);
+                placed.origin = origin;
+            }
+            recorder.end_pass(&mut encoder);
+            let submission = gpu.submit(encoder.finish())?;
+            Ok((Some(submission), ()))
+        })
     }
 
     /// Copy the scene colour and depth for the water to read.
@@ -302,14 +311,15 @@ pub(crate) fn update_gpu_water(world: &mut World) {
                 .collect()
         })
         .unwrap_or_default();
-    let drawn = {
-        let mut fields = world.resource_mut::<WaterGpuFields>();
-        if let Err(error) = fields.update(&gpu, &library, surfaces, time, &resets) {
-            tracing::error!("water cascades failed: {error}");
-        }
-        let draws_water = fields.surface_layout.is_some() && fields.scene.is_some() && !fields.fields.is_empty();
-        fields.drawn.store(draws_water, Ordering::Relaxed);
-        Arc::clone(&fields.drawn)
-    };
+    let drawn = world
+        .resource_scope::<WaterGpuFields, _>(|world, mut fields| {
+            if let Err(error) = fields.update(world, &gpu, &library, surfaces, time, &resets) {
+                tracing::error!("water cascades failed: {error}");
+            }
+            let draws_water = fields.surface_layout.is_some() && fields.scene.is_some() && !fields.fields.is_empty();
+            fields.drawn.store(draws_water, Ordering::Relaxed);
+            Arc::clone(&fields.drawn)
+        })
+        .expect("WaterGpuFields resource is registered");
     add_water_feature(world, &drawn);
 }

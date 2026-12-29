@@ -137,3 +137,57 @@ fn physical_cascades_match_cpu_field() {
         }
     }
 }
+
+#[test]
+fn update_gpu_water_records_water_cascades_in_gpu_profiler() {
+    use std::sync::Arc;
+
+    use acacia_ecs::{World, WorldTransform3D};
+    use acacia_render::GpuProfiler;
+    use acacia_rhi::GraphicsFeatures;
+    use acacia_shader::ShaderVariantCache;
+
+    use crate::gpu::{WaterGpuFields, update_gpu_water};
+    use crate::{Water, WaterSurface};
+
+    let Some(gpu) = linked_gpu() else { return };
+    let required = GraphicsFeatures::TIMESTAMP_QUERY | GraphicsFeatures::TIMESTAMP_QUERY_INSIDE_ENCODERS;
+    if !gpu.features().contains(required) {
+        return;
+    }
+    let backends = ShaderBackend::tool_backends_for_target_os(std::env::consts::OS);
+    let library = build_shader_library(&[("acacia-water", crate::shader_registry::variant_sets())], &backends)
+        .expect("bake water shaders");
+
+    let mut world = World::new();
+    world.register_component::<WaterSurface>("WaterSurface");
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    world.insert_resource(gpu.clone());
+    world.insert_resource(ShaderVariantCache::new(Arc::new(library)));
+    world.insert_resource(Water::default());
+    world.insert_resource(WaterGpuFields::default());
+    world.insert_resource(GpuProfiler::new(&gpu).expect("GPU profiler requires timestamps"));
+
+    let entity = world.spawn();
+    world.add_component(entity, WaterSurface::default());
+    world.add_component(entity, WorldTransform3D::default());
+
+    update_gpu_water(&mut world);
+    gpu.poll_wait().expect("water cascades complete");
+    let frames = world.resource_mut::<GpuProfiler>().resolve(&gpu).unwrap();
+    let names: Vec<&str> = frames
+        .iter()
+        .flat_map(|frame| frame.passes.iter().map(|pass| pass.name.as_str()))
+        .collect();
+    assert!(
+        names.contains(&"water_cascades"),
+        "expected water_cascades timing, got {names:?}"
+    );
+    assert_eq!(world.resource::<GpuProfiler>().dropped_frames(), 0);
+
+    assert!(world.despawn(entity));
+    update_gpu_water(&mut world);
+    gpu.poll_wait().expect("dry water frame completes");
+    let dry = world.resource_mut::<GpuProfiler>().resolve(&gpu).unwrap();
+    assert!(dry.is_empty(), "dry frames must not record water_cascades: {dry:?}");
+}

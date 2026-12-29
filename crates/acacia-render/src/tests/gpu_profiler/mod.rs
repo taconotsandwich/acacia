@@ -295,3 +295,123 @@ fn configured_setup_preserves_a_manually_inserted_collector() {
     assert_eq!(fixture.raw.state().queries.len(), allocated);
     fixture.assert_no_blocking_calls();
 }
+
+#[test]
+fn default_collector_holds_multiple_submissions_per_frame_without_dropping() {
+    let fixture = Fixture::new();
+    let mut profiler = GpuProfiler::new(&fixture.gpu).expect("default GPU profiler");
+    let mut pending = Vec::new();
+    for frame_number in 0..3_u64 {
+        for pass in ["vfx_gpu_simulate", "water_cascades", "gbuffer"] {
+            let (submission, _) = record(&fixture, &mut profiler, Some(frame_number), &[pass]);
+            pending.push(submission);
+        }
+    }
+    assert_eq!(
+        profiler.dropped_frames(),
+        0,
+        "three multi-submission frames in flight must fit without drops"
+    );
+    for (index, submission) in pending.into_iter().enumerate() {
+        let start = (index as u64 + 1) * 100;
+        ready(&fixture, submission, &[start, start + 50]);
+    }
+    let completed = profiler.resolve(&fixture.gpu).unwrap();
+    assert_eq!(completed.len(), 9);
+    assert_eq!(profiler.dropped_frames(), 0);
+    fixture.assert_no_blocking_calls();
+}
+
+#[test]
+fn profile_gpu_submission_records_encoder_passes_and_merges_same_frame() {
+    use acacia_gpu::api::CommandEncoderDescriptor;
+
+    let fixture = Fixture::new();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(GpuProfiler::new(&fixture.gpu).unwrap());
+    world.insert_resource(acacia_app::PendingGpuPassTimings(Vec::new()));
+
+    let first = crate::engine::profile_gpu_submission(&mut world, &fixture.gpu, |recorder| {
+        let mut encoder = fixture
+            .gpu
+            .create_command_encoder(&CommandEncoderDescriptor { label: Some("vfx") });
+        recorder.begin_pass(&mut encoder, "vfx_gpu_simulate");
+        recorder.end_pass(&mut encoder);
+        recorder.begin_pass(&mut encoder, "vfx_gpu_sort");
+        recorder.end_pass(&mut encoder);
+        let submission = fixture.gpu.submit(encoder.finish())?;
+        Ok::<_, GpuError>((Some(submission), submission))
+    })
+    .unwrap();
+
+    let second = crate::engine::profile_gpu_submission(&mut world, &fixture.gpu, |recorder| {
+        let mut encoder = fixture
+            .gpu
+            .create_command_encoder(&CommandEncoderDescriptor { label: Some("water") });
+        recorder.begin_pass(&mut encoder, "water_cascades");
+        recorder.end_pass(&mut encoder);
+        let submission = fixture.gpu.submit(encoder.finish())?;
+        Ok::<_, GpuError>((Some(submission), submission))
+    })
+    .unwrap();
+
+    assert_eq!(fixture.raw.writes(first).len(), 4);
+    assert_eq!(fixture.raw.writes(second).len(), 2);
+    ready(&fixture, first, &[100, 250, 300, 400]);
+    ready(&fixture, second, &[500, 700]);
+    let completed = world.resource_mut::<GpuProfiler>().resolve(&fixture.gpu).unwrap();
+    let names: Vec<&str> = completed
+        .iter()
+        .flat_map(|frame| frame.passes.iter().map(|pass| pass.name.as_str()))
+        .collect();
+    assert_eq!(names, ["vfx_gpu_simulate", "vfx_gpu_sort", "water_cascades"]);
+    assert_eq!(world.resource::<GpuProfiler>().dropped_frames(), 0);
+    fixture.assert_no_blocking_calls();
+}
+
+#[test]
+fn profile_gpu_submission_cancels_on_error_and_respects_config_toggle() {
+    use acacia_gpu::api::CommandEncoderDescriptor;
+
+    let fixture = Fixture::new();
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(GpuProfiler::with_limits(&fixture.gpu, 4, 1).unwrap());
+    world.insert_resource(acacia_app::PendingGpuPassTimings(Vec::new()));
+
+    let err: Result<(), &'static str> = crate::engine::profile_gpu_submission(&mut world, &fixture.gpu, |recorder| {
+        let mut encoder = fixture
+            .gpu
+            .create_command_encoder(&CommandEncoderDescriptor { label: Some("fail") });
+        recorder.begin_pass(&mut encoder, "vfx_gpu_simulate");
+        Err("boom")
+    });
+    assert_eq!(err, Err("boom"));
+    assert_eq!(
+        world.resource::<GpuProfiler>().free.len(),
+        1,
+        "failed submission must release its slot"
+    );
+
+    let config = acacia_profiler::ProfilerConfig {
+        enabled: true,
+        gpu_profiling: false,
+        ..Default::default()
+    };
+    world.insert_resource(acacia_app::ProfilerConfigRes(config));
+    let skipped = crate::engine::profile_gpu_submission(&mut world, &fixture.gpu, |recorder| {
+        let mut encoder = fixture.gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("disabled"),
+        });
+        recorder.begin_pass(&mut encoder, "water_cascades");
+        recorder.end_pass(&mut encoder);
+        let submission = fixture.gpu.submit(encoder.finish())?;
+        Ok::<_, GpuError>((Some(submission), submission))
+    })
+    .unwrap();
+    assert!(
+        fixture.raw.writes(skipped).is_empty(),
+        "disabled GPU profiling must not write timestamps"
+    );
+    assert_eq!(world.resource::<GpuProfiler>().free.len(), 1);
+    fixture.assert_no_blocking_calls();
+}
