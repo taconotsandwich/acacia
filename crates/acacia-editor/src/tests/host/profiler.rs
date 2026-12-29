@@ -531,3 +531,49 @@ fn session_passes_its_waker_to_every_connected_remote_inspection_transport() {
     session.wake_on_remote_inspection(Waker::from(Arc::clone(&next_count)));
     assert_eq!(next_count.0.load(Ordering::SeqCst), 1);
 }
+
+#[test]
+fn profiler_inspection_session_key_tracks_active_play_and_remote_sessions() {
+    let play_world = Arc::new(Mutex::new(InspectedApp::new(&[1])));
+    let remote_world = Arc::new(Mutex::new(InspectedApp::new(&[2])));
+    let mut session = world_session(MockPlayBackend(Arc::clone(&play_world)));
+
+    for target in [
+        ProfilerTarget::EditorViewport,
+        ProfilerTarget::PlayMode,
+        ProfilerTarget::Remote,
+    ] {
+        assert!(!session.has_profiler_inspection_session(target));
+        assert_eq!(session.profiler_inspection_session_key(target), None);
+    }
+
+    session.connect_remote_inspection_transport("127.0.0.1:45123", MockRemoteTransport(Arc::clone(&remote_world)));
+    assert!(!session.has_profiler_inspection_session(ProfilerTarget::EditorViewport));
+    assert!(!session.has_profiler_inspection_session(ProfilerTarget::PlayMode));
+    assert!(session.has_profiler_inspection_session(ProfilerTarget::Remote));
+    let remote_key = session
+        .profiler_inspection_session_key(ProfilerTarget::Remote)
+        .expect("connected remote session has a key");
+    assert!(!remote_key.is_empty());
+
+    session.enter_play_mode().unwrap();
+    assert!(session.has_profiler_inspection_session(ProfilerTarget::PlayMode));
+    let first_play_key = session
+        .profiler_inspection_session_key(ProfilerTarget::PlayMode)
+        .expect("running play session has a key");
+    assert_ne!(first_play_key, remote_key);
+
+    session.exit_play_mode().unwrap();
+    assert!(!session.has_profiler_inspection_session(ProfilerTarget::PlayMode));
+    assert_eq!(session.profiler_inspection_session_key(ProfilerTarget::PlayMode), None);
+
+    session.enter_play_mode().unwrap();
+    let second_play_key = session
+        .profiler_inspection_session_key(ProfilerTarget::PlayMode)
+        .expect("restarted play session has a key");
+    assert_ne!(second_play_key, first_play_key);
+
+    session.disconnect_remote_inspection();
+    assert!(!session.has_profiler_inspection_session(ProfilerTarget::Remote));
+    assert_eq!(session.profiler_inspection_session_key(ProfilerTarget::Remote), None);
+}

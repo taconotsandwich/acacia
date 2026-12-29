@@ -302,3 +302,173 @@ fn console_entry_received_reaches_managed_subscribers_with_recorded_fields() {
     );
     services.shutdown_with_host();
 }
+
+/// Subscribes to `ProfilerFrameReceived` and writes every payload section.
+fn profiler_events_source(marker: &Path) -> String {
+    let marker = literal(marker);
+    format!(
+        r#"
+using System.Globalization;
+using Acacia.Editor;
+using Acacia.Editor.Diagnostics;
+public static class ProfilerEventsFixture {{
+    private static void Log(string line) => System.IO.File.AppendAllText({marker}, line + "\n");
+    [OnCodeInitializing]
+    private static void Subscribe() {{
+        EditorEvents.ProfilerFrameReceived += frame => {{
+            var system = frame.Systems[0];
+            var span = frame.Spans[0];
+            var counter = frame.Counters[0];
+            var gauge = frame.Gauges[0];
+            var pass = frame.GpuPasses[0];
+            Log(string.Join("|",
+                frame.FrameNumber.ToString(CultureInfo.InvariantCulture),
+                frame.TotalUs.ToString("0.0", CultureInfo.InvariantCulture),
+                frame.DroppedSpans.ToString(CultureInfo.InvariantCulture),
+                frame.Phases.UpdateUs.ToString("0.0", CultureInfo.InvariantCulture),
+                frame.Phases.FixedUpdateIterations.ToString(CultureInfo.InvariantCulture),
+                system.Name + ":" + system.Phase + ":" + system.ThreadIndex.ToString(CultureInfo.InvariantCulture),
+                span.Name + ":" + span.Depth.ToString(CultureInfo.InvariantCulture)
+                    + ":" + span.ThreadId.ToString(CultureInfo.InvariantCulture),
+                counter.Name + "=" + counter.Value.ToString(CultureInfo.InvariantCulture),
+                gauge.Name + "=" + gauge.Value.ToString("0.0", CultureInfo.InvariantCulture),
+                pass.Name + "=" + pass.DurationUs.ToString("0.0", CultureInfo.InvariantCulture)));
+        }};
+    }}
+}}
+"#
+    )
+}
+
+#[test]
+fn profiler_frame_received_reaches_managed_subscribers_without_profiler_panel() {
+    use crate::world_view::WorldView;
+    use std::time::Duration;
+
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let dotnet = managed_editor_dir();
+    let fixture = tempfile::tempdir().unwrap();
+    let marker = fixture.path().join("profiler.txt");
+    let assembly = build_fixture_assembly(&dotnet, fixture.path(), &profiler_events_source(&marker));
+    let mut viewport = crate::test_support::world_view::TestWorldView::new(1, 1);
+    viewport
+        .reload_world(&acacia_node::NodeFile {
+            header: acacia_node::NodeHeader {
+                id: uuid::Uuid::new_v4(),
+                name: "World".into(),
+                format_version: acacia_node::NODE_FILE_FORMAT,
+                settings: acacia_node::NodeSettings::default(),
+            },
+            nodes: vec![acacia_node::NodeData {
+                id: uuid::Uuid::new_v4(),
+                name: "World".into(),
+                order: 0,
+                parent: None,
+                dimension: Some("3d".into()),
+                transform_3d: Some(acacia_node::TransformData3D::default()),
+                transform_2d: None,
+                components: acacia_binary::Table::new(),
+                scripts: acacia_binary::Table::new(),
+                refs: Default::default(),
+                instance: None,
+                overrides: None,
+            }],
+        })
+        .unwrap();
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = std::rc::Rc::new(
+        crate::editor_services::EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(acacia_editor::test_play_backend::session(
+                Backend::default(),
+            ))),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: Some(crate::world_view::WorldViews {
+                viewport: Box::new(viewport),
+                asset_preview: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+                game_view: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+                thumbnails: Box::new(crate::test_support::world_view::TestWorldView::new(1, 1)),
+            }),
+            logs,
+        })
+        .unwrap(),
+    );
+    assert!(!services.dock().borrow().is_profiler_visible());
+
+    let push_frame = |frame_number: u64| {
+        services.render().with_viewport(|viewport| {
+            let world = viewport.world_mut().expect("fixture viewport has a world");
+            if world.get_resource::<acacia_app::ProfilerStateRes>().is_none() {
+                world.insert_resource(acacia_app::ProfilerConfigRes(acacia_profiler::ProfilerConfig::default()));
+                world.insert_resource(acacia_app::ProfilerStateRes(
+                    acacia_profiler::ProfilerState::with_target(64, acacia_profiler::ProfilerTarget::EditorViewport),
+                ));
+            }
+            world
+                .resource_mut::<acacia_app::ProfilerStateRes>()
+                .0
+                .push(acacia_profiler::ProfilerFrame {
+                    frame_number,
+                    total_us: 2_500.0,
+                    dropped_spans: 1,
+                    phases: acacia_profiler::PhaseTimings {
+                        update: Duration::from_micros(1_200),
+                        fixed_update_iterations: 2,
+                        ..Default::default()
+                    },
+                    systems: vec![acacia_profiler::SystemTiming {
+                        name: "movement".into(),
+                        phase: "Update".into(),
+                        start_us: 100.0,
+                        duration_us: 400.0,
+                        thread_index: 1,
+                        exclusive: false,
+                    }],
+                    spans: vec![acacia_profiler::SpanRecord {
+                        name: "physics".into(),
+                        start_us: 50.0,
+                        duration_us: 200.0,
+                        depth: 2,
+                        thread_id: 7,
+                    }],
+                    counters: vec![acacia_profiler::CounterRecord {
+                        name: "draws".into(),
+                        value: 19,
+                    }],
+                    gauges: vec![acacia_profiler::GaugeRecord {
+                        name: "fps".into(),
+                        value: 60.5,
+                    }],
+                    gpu_passes: vec![acacia_profiler::GpuPassTiming {
+                        name: "main".into(),
+                        duration_us: 320.5,
+                    }],
+                });
+        });
+    };
+
+    // Frame 10 existed before extensions loaded and must not replay on connect.
+    push_frame(10);
+    {
+        let _host = services.extension_scope();
+        install(&services, &assembly).unwrap();
+        services.observe_profiler_events(None);
+        services.deliver_editor_events();
+        assert_eq!(std::fs::read_to_string(&marker).unwrap_or_default(), "");
+
+        push_frame(11);
+        services.observe_profiler_events(None);
+        services.deliver_editor_events();
+    }
+
+    let lines: Vec<String> = std::fs::read_to_string(&marker)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert_eq!(
+        lines,
+        ["11|2500.0|1|1200.0|2|movement:Update:1|physics:2:7|draws=19|fps=60.5|main=320.5"]
+    );
+    services.shutdown_with_host();
+}

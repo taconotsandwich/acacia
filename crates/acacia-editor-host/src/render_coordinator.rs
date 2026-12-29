@@ -488,6 +488,66 @@ impl RenderCoordinator {
         })
     }
 
+    /// Most recently captured viewport profiler frame number, if any.
+    pub fn latest_profiler_frame_number(&self) -> Option<u64> {
+        self.views(|views| {
+            if let Some(world) = views.viewport.world()
+                && let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>()
+            {
+                return state.0.latest().map(|frame| frame.frame_number);
+            }
+            views
+                .viewport
+                .profiler_snapshot(None)
+                .summaries
+                .last()
+                .map(|summary| summary.frame_number)
+        })
+    }
+
+    /// Viewport profiler frames captured after `last_seen`, oldest first,
+    /// together with the updated cursor. Resets to `None` when the ring buffer
+    /// is empty, and emits all buffered frames when the counter restarted below
+    /// `last_seen`.
+    pub fn profiler_frames_after(&self, last_seen: Option<u64>) -> (Option<u64>, Vec<acacia_profiler::ProfilerFrame>) {
+        self.views(|views| {
+            if let Some(world) = views.viewport.world()
+                && let Some(state) = world.get_resource::<acacia_app::ProfilerStateRes>()
+            {
+                let Some(newest) = state.0.latest().map(|frame| frame.frame_number) else {
+                    return (None, Vec::new());
+                };
+                if last_seen == Some(newest) {
+                    return (Some(newest), Vec::new());
+                }
+                let frames = match last_seen {
+                    Some(last) if newest > last => state
+                        .0
+                        .frames()
+                        .iter()
+                        .filter(|frame| frame.frame_number > last)
+                        .cloned()
+                        .collect(),
+                    _ => state.0.frames().iter().cloned().collect(),
+                };
+                return (Some(newest), frames);
+            }
+            let snapshot = views.viewport.profiler_snapshot(None);
+            let Some(newest) = snapshot.summaries.last().map(|summary| summary.frame_number) else {
+                return (None, Vec::new());
+            };
+            if last_seen == Some(newest) {
+                return (Some(newest), Vec::new());
+            }
+            let frames = snapshot
+                .selected_frame
+                .filter(|frame| frame.frame_number == newest)
+                .into_iter()
+                .collect();
+            (Some(newest), frames)
+        })
+    }
+
     fn trace_snapshot(&self) -> String {
         self.views(|views| views.viewport.export_trace())
     }

@@ -450,3 +450,175 @@ fn live_services_dispatch_editor_profiler_routes_on_viewport() {
         ProfilerDetailLevel::Detailed
     );
 }
+
+fn push_inspected_frame(target: &Arc<Mutex<InspectedTarget>>, frame_number: u64) {
+    target
+        .lock()
+        .unwrap()
+        .app
+        .world
+        .resource_mut::<ProfilerStateRes>()
+        .0
+        .push(ProfilerFrame {
+            frame_number,
+            total_us: 3_500.0,
+            dropped_spans: 0,
+            phases: PhaseTimings::default(),
+            systems: vec![],
+            spans: vec![],
+            counters: vec![],
+            gauges: vec![],
+            gpu_passes: vec![],
+        });
+}
+
+fn profiler_frame_numbers(code: &crate::test_support::editor_events::Recorder) -> Vec<u64> {
+    code.take()
+        .into_iter()
+        .filter_map(|json| {
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            (value["kind"] == "profilerFrameReceived").then(|| value["frame"]["frameNumber"].as_u64().unwrap())
+        })
+        .collect()
+}
+
+#[test]
+fn profiler_frame_received_streams_across_viewport_play_and_remote_without_profiler_panel() {
+    crate::initialize_editor_registry();
+    let play_world = Arc::new(Mutex::new(InspectedTarget::new(77)));
+    let remote_world = Arc::new(Mutex::new(InspectedTarget::new(333)));
+
+    let mut session = acacia_editor::test_play_backend::session(PlayBackend(Arc::clone(&play_world)));
+    session.connect_remote_inspection_transport("127.0.0.1:46000", RemoteTransport(Arc::clone(&remote_world)));
+
+    let services = Rc::new(services_with(session, viewport_with_profiler(11)));
+    assert!(!services.dock().borrow().is_profiler_visible());
+    assert!(!services.observes_remote_profiler());
+
+    let code = crate::test_support::editor_events::Recorder::new(services.session());
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+    services
+        .editor_events
+        .seed_profiler_viewport(services.render().latest_profiler_frame_number());
+
+    // Pre-existing viewport frame 11 is not replayed on connect.
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), Vec::<u64>::new());
+
+    // A new viewport frame arrives with the Profiler panel closed.
+    services.render().with_viewport(|viewport| {
+        viewport
+            .world_mut()
+            .unwrap()
+            .resource_mut::<ProfilerStateRes>()
+            .0
+            .push(ProfilerFrame {
+                frame_number: 12,
+                total_us: 1_500.0,
+                dropped_spans: 0,
+                phases: PhaseTimings::default(),
+                systems: vec![],
+                spans: vec![],
+                counters: vec![],
+                gauges: vec![],
+                gpu_passes: vec![],
+            });
+    });
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [12]);
+
+    // Entering Play auto-switches the target to PlayMode and streams Play frames without the panel open.
+    {
+        let mut session = services.session().borrow_mut();
+        session
+            .install_play_backend(PlayBackend(Arc::clone(&play_world)))
+            .unwrap();
+        session.enter_play_mode().unwrap();
+        session.sync_profiler_target_with_play();
+    }
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [77]);
+
+    // When the Profiler panel is open and pinned to frame 77 (follow_live = false),
+    // new frames 78..=79 (burst) and 80 (single pinned frame) still emit in order.
+    services.dock().borrow_mut().open_or_select_panel(PROFILER);
+    services
+        .session()
+        .borrow_mut()
+        .presentation_mut()
+        .profiler
+        .select_frame(77);
+    push_inspected_frame(&play_world, 78);
+    push_inspected_frame(&play_world, 79);
+    let metrics = EditorSurfaceMetrics {
+        world: None,
+        asset_preview: None,
+        game_view: None,
+    };
+    let published = services.session().borrow().publish_snapshot();
+    let burst_tick = services.render().tick_visible(
+        &mut services.session().borrow_mut(),
+        &published,
+        &services.dock().borrow(),
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    assert!(!burst_tick.profiler.as_ref().unwrap().follow_live);
+    services.observe_profiler_events(burst_tick.profiler.as_ref());
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [78, 79]);
+
+    push_inspected_frame(&play_world, 80);
+    let published = services.session().borrow().publish_snapshot();
+    let single_pinned_tick = services.render().tick_visible(
+        &mut services.session().borrow_mut(),
+        &published,
+        &services.dock().borrow(),
+        &ViewportInput::default(),
+        metrics,
+        Instant::now(),
+    );
+    services.observe_profiler_events(single_pinned_tick.profiler.as_ref());
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [80]);
+
+    // Exiting Play returns to EditorViewport without re-emitting viewport frame 12.
+    {
+        let mut session = services.session().borrow_mut();
+        session.exit_play_mode().unwrap();
+        session.sync_profiler_target_with_play();
+    }
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), Vec::<u64>::new());
+
+    // Switching to Remote with Profiler panel closed streams Remote frames and reports remote polling active.
+    services.dock().borrow_mut().toggle_panel(PROFILER);
+    assert!(!services.dock().borrow().is_profiler_visible());
+    services.set_profiler_target(ProfilerTarget::Remote);
+    assert!(services.observes_remote_profiler());
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [333]);
+
+    // A restarted remote inspection session starting at frame 0 resets the remote cursor.
+    {
+        let mut guard = remote_world.lock().unwrap();
+        guard.session = Some(PlaySessionId::fresh());
+        guard.app.world.resource_mut::<ProfilerStateRes>().0.clear();
+    }
+    push_inspected_frame(&remote_world, 0);
+    services.observe_profiler_events(None);
+    services.deliver_editor_events();
+    assert_eq!(profiler_frame_numbers(&code), [0]);
+
+    services.session().borrow_mut().disconnect_remote_inspection();
+    assert!(!services.observes_remote_profiler());
+    services.shutdown();
+}

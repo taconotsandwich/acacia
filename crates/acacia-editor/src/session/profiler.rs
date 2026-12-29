@@ -57,6 +57,26 @@ impl EditorSession {
         self.presentation.profiler.target
     }
 
+    /// Whether `target` currently has an active inspection session.
+    pub fn has_profiler_inspection_session(&self, target: ProfilerTarget) -> bool {
+        match target {
+            ProfilerTarget::EditorViewport => false,
+            ProfilerTarget::PlayMode => self.play_inspection_session().is_some(),
+            ProfilerTarget::Remote => self.remote_inspection_session().is_some(),
+        }
+    }
+
+    /// Opaque identity of the active inspection session for `target`, when one
+    /// is connected.
+    pub fn profiler_inspection_session_key(&self, target: ProfilerTarget) -> Option<String> {
+        let session = match target {
+            ProfilerTarget::EditorViewport => None,
+            ProfilerTarget::PlayMode => self.play_inspection_session(),
+            ProfilerTarget::Remote => self.remote_inspection_session(),
+        };
+        session.map(|id| id.to_string())
+    }
+
     pub fn set_profiler_target(&mut self, target: ProfilerTarget) {
         self.presentation.profiler.set_target(target, true);
         self.publish_snapshot();

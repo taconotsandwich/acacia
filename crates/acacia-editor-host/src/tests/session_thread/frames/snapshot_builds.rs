@@ -262,3 +262,82 @@ fn a_play_tick_that_changes_nothing_publishes_nothing() {
         "the step compares one snapshot and the tick's own check another"
     );
 }
+
+#[test]
+fn a_tick_delivers_profiler_frames_without_the_profiler_panel_open() {
+    let mut state = window_state();
+    let services = state.services().unwrap().clone();
+    assert!(!services.dock().borrow().is_profiler_visible());
+
+    let code = crate::test_support::editor_events::Recorder::new(services.session());
+    services
+        .editor_events
+        .connect(code.clone(), &services.session().borrow());
+    services
+        .editor_events
+        .seed_profiler_viewport(services.render().latest_profiler_frame_number());
+
+    services.render().with_viewport(|viewport| {
+        viewport
+            .reload_world(&acacia_node::NodeFile {
+                header: acacia_node::NodeHeader {
+                    id: uuid::Uuid::new_v4(),
+                    name: "World".into(),
+                    format_version: acacia_node::NODE_FILE_FORMAT,
+                    settings: acacia_node::NodeSettings::default(),
+                },
+                nodes: vec![acacia_node::NodeData {
+                    id: uuid::Uuid::new_v4(),
+                    name: "World".into(),
+                    order: 0,
+                    parent: None,
+                    dimension: Some("3d".into()),
+                    transform_3d: Some(acacia_node::TransformData3D::default()),
+                    transform_2d: None,
+                    components: acacia_binary::Table::new(),
+                    scripts: acacia_binary::Table::new(),
+                    refs: Default::default(),
+                    instance: None,
+                    overrides: None,
+                }],
+            })
+            .unwrap();
+        let world = viewport.world_mut().expect("fixture viewport has a world");
+        if world.get_resource::<acacia_app::ProfilerStateRes>().is_none() {
+            world.insert_resource(acacia_app::ProfilerConfigRes(acacia_profiler::ProfilerConfig::default()));
+            world.insert_resource(acacia_app::ProfilerStateRes(
+                acacia_profiler::ProfilerState::with_target(64, acacia_profiler::ProfilerTarget::EditorViewport),
+            ));
+        }
+        world
+            .resource_mut::<acacia_app::ProfilerStateRes>()
+            .0
+            .push(acacia_profiler::ProfilerFrame {
+                frame_number: 25,
+                total_us: 900.0,
+                dropped_spans: 0,
+                phases: acacia_profiler::PhaseTimings::default(),
+                systems: vec![],
+                spans: vec![],
+                counters: vec![],
+                gauges: vec![],
+                gpu_passes: vec![],
+            });
+    });
+
+    let snapshots = services.session().borrow().snapshot_handle();
+    let published = snapshots.read().snapshot;
+    {
+        let _host = state.managed_scope();
+        state.tick_at(&published, Instant::now());
+    }
+    let frames: Vec<u64> = code
+        .take()
+        .into_iter()
+        .filter_map(|json| {
+            let value: serde_json::Value = serde_json::from_str(&json).unwrap();
+            (value["kind"] == "profilerFrameReceived").then(|| value["frame"]["frameNumber"].as_u64().unwrap())
+        })
+        .collect();
+    assert_eq!(frames, [25]);
+}

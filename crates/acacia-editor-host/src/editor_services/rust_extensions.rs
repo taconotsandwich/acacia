@@ -225,6 +225,8 @@ impl EditorServices {
         };
         if code.managed.is_some() || !code.rust.is_empty() || code.native.has_subscriptions() {
             self.editor_events.connect(Rc::new(code), &self.session.borrow());
+            self.editor_events
+                .seed_profiler_viewport(self.render.latest_profiler_frame_number());
         } else {
             self.editor_events.disconnect();
         }

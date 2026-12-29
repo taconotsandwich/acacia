@@ -539,3 +539,211 @@ fn utc_rfc3339_formats_epoch_leap_day_and_subsecond_ticks() {
         "2026-10-20T00:00:00Z"
     );
 }
+
+fn sample_profiler_frame(frame_number: u64) -> acacia_profiler::ProfilerFrame {
+    use std::time::Duration;
+    acacia_profiler::ProfilerFrame {
+        frame_number,
+        total_us: 2_500.0,
+        dropped_spans: 1,
+        phases: acacia_profiler::PhaseTimings {
+            early_update: Duration::from_micros(100),
+            fixed_update: Duration::from_micros(200),
+            update: Duration::from_micros(1_200),
+            late_update: Duration::from_micros(150),
+            pre_render: Duration::from_micros(50),
+            render: Duration::from_micros(700),
+            post_render: Duration::from_micros(100),
+            fixed_update_iterations: 2,
+        },
+        systems: vec![acacia_profiler::SystemTiming {
+            name: "movement".into(),
+            phase: "Update".into(),
+            start_us: 300.0,
+            duration_us: 450.0,
+            thread_index: 1,
+            exclusive: false,
+        }],
+        spans: vec![acacia_profiler::SpanRecord {
+            name: "physics_step".into(),
+            start_us: 100.0,
+            duration_us: 200.0,
+            depth: 2,
+            thread_id: 9,
+        }],
+        counters: vec![acacia_profiler::CounterRecord {
+            name: "draw_calls".into(),
+            value: 42,
+        }],
+        gauges: vec![acacia_profiler::GaugeRecord {
+            name: "fps".into(),
+            value: 120.5,
+        }],
+        gpu_passes: vec![acacia_profiler::GpuPassTiming {
+            name: "shadow_pass".into(),
+            duration_us: 310.25,
+        }],
+    }
+}
+
+fn viewport_render_with_profiler() -> crate::render_coordinator::RenderCoordinator {
+    use crate::render_coordinator::{RenderCoordinator, VisibleRenderers};
+    use crate::test_support::world_view::TestWorldView;
+    use crate::world_view::WorldView;
+
+    let mut viewport = TestWorldView::new(1, 1);
+    let world_file = acacia_node::NodeFile {
+        header: acacia_node::NodeHeader {
+            id: uuid::Uuid::new_v4(),
+            name: "World".into(),
+            format_version: acacia_node::NODE_FILE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: uuid::Uuid::new_v4(),
+            name: "World".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("3d".into()),
+            transform_3d: Some(acacia_node::TransformData3D::default()),
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts: acacia_binary::Table::new(),
+            refs: Default::default(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+    viewport.reload_world(&world_file).unwrap();
+    let mut app = acacia_app::App::new();
+    app.add_plugin(acacia_app::ProfilerPlugin);
+    if let Some(world) = viewport.world_mut() {
+        let config = app.world.remove_resource::<acacia_app::ProfilerConfigRes>().unwrap();
+        let state = app.world.remove_resource::<acacia_app::ProfilerStateRes>().unwrap();
+        world.insert_resource(config);
+        world.insert_resource(state);
+    }
+    RenderCoordinator::new(
+        Some(VisibleRenderers {
+            viewport: Box::new(viewport),
+            asset_preview: Box::new(TestWorldView::new(1, 1)),
+            game_view: Box::new(TestWorldView::new(1, 1)),
+        }),
+        0,
+    )
+}
+
+fn push_viewport_frame(render: &crate::render_coordinator::RenderCoordinator, frame: acacia_profiler::ProfilerFrame) {
+    render.with_viewport(|viewport| {
+        viewport
+            .world_mut()
+            .unwrap()
+            .resource_mut::<acacia_app::ProfilerStateRes>()
+            .0
+            .push(frame);
+    });
+}
+
+#[test]
+fn profiler_frames_raise_profiler_frame_received_even_with_profiler_panel_closed() {
+    let session = editor();
+    let render = viewport_render_with_profiler();
+    let events = EditorEvents::default();
+    let code = Recorder::new(&session);
+    events.connect(code.clone(), &session.borrow());
+    events.seed_profiler_viewport(render.latest_profiler_frame_number());
+
+    push_viewport_frame(&render, sample_profiler_frame(0));
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+
+    let heard: Vec<serde_json::Value> = code
+        .take()
+        .iter()
+        .map(|json| serde_json::from_str(json).unwrap())
+        .collect();
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    assert_eq!(heard[0]["kind"], "profilerFrameReceived");
+    assert_eq!(heard[0]["frame"]["frameNumber"], 0);
+    assert_eq!(heard[0]["frame"]["totalUs"], 2_500.0);
+    assert_eq!(heard[0]["frame"]["droppedSpans"], 1);
+    assert_eq!(heard[0]["frame"]["phases"]["updateUs"], 1_200.0);
+    assert_eq!(heard[0]["frame"]["phases"]["fixedUpdateIterations"], 2);
+    assert_eq!(heard[0]["frame"]["systems"][0]["name"], "movement");
+    assert_eq!(heard[0]["frame"]["systems"][0]["threadIndex"], 1);
+    assert_eq!(heard[0]["frame"]["spans"][0]["name"], "physics_step");
+    assert_eq!(heard[0]["frame"]["spans"][0]["depth"], 2);
+    assert_eq!(heard[0]["frame"]["counters"][0]["value"], 42);
+    assert_eq!(heard[0]["frame"]["gauges"][0]["value"], 120.5);
+    assert_eq!(heard[0]["frame"]["gpuPasses"][0]["name"], "shadow_pass");
+
+    // Multi-frame burst arrives oldest first.
+    push_viewport_frame(&render, sample_profiler_frame(1));
+    push_viewport_frame(&render, sample_profiler_frame(2));
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    let burst_ids: Vec<u64> = code
+        .take()
+        .iter()
+        .map(|json| {
+            serde_json::from_str::<serde_json::Value>(json).unwrap()["frame"]["frameNumber"]
+                .as_u64()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(burst_ids, [1, 2]);
+
+    // Reconnecting seeds the viewport cursor so pre-existing buffered frames do not replay.
+    events.connect(code.clone(), &session.borrow());
+    events.seed_profiler_viewport(render.latest_profiler_frame_number());
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    assert!(code.take().is_empty());
+
+    // Clearing the ring buffer and restarting at frame 0 emits frame 0 again.
+    render.clear_profiler();
+    events.observe_viewport_profiler(&render);
+    push_viewport_frame(&render, sample_profiler_frame(0));
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    let after_clear: Vec<u64> = code
+        .take()
+        .iter()
+        .map(|json| {
+            serde_json::from_str::<serde_json::Value>(json).unwrap()["frame"]["frameNumber"]
+                .as_u64()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(after_clear, [0]);
+
+    // Clearing and pushing a restarted frame before the next observation also emits it.
+    push_viewport_frame(&render, sample_profiler_frame(5));
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    let _ = code.take();
+    render.clear_profiler();
+    push_viewport_frame(&render, sample_profiler_frame(0));
+    events.observe_viewport_profiler(&render);
+    events.deliver(&session);
+    let restarted: Vec<u64> = code
+        .take()
+        .iter()
+        .map(|json| {
+            serde_json::from_str::<serde_json::Value>(json).unwrap()["frame"]["frameNumber"]
+                .as_u64()
+                .unwrap()
+        })
+        .collect();
+    assert_eq!(restarted, [0]);
+
+    // Non-finite floats serialize cleanly as 0.0 instead of failing JSON encoding.
+    let mut non_finite = sample_profiler_frame(6);
+    non_finite.gauges[0].value = f64::NAN;
+    let encoded: serde_json::Value =
+        serde_json::from_str(&EditorEvent::ProfilerFrameReceived(Box::new(non_finite)).to_json()).unwrap();
+    assert_eq!(encoded["frame"]["gauges"][0]["value"], 0.0);
+    render.shutdown();
+}

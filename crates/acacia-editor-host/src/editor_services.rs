@@ -317,6 +317,40 @@ impl EditorServices {
         }
     }
 
+    /// Observe newly recorded profiler frames for the active target so
+    /// subscribers receive `ProfilerFrameReceived` even when the Profiler panel
+    /// is closed. Reuses `panel_update` when it already polled the same target
+    /// cleanly on this tick.
+    pub fn observe_profiler_events(&self, panel_update: Option<&crate::render_coordinator::tick::ProfilerPanelUpdate>) {
+        if !self.editor_events.is_connected() {
+            return;
+        }
+        let target = self.session.borrow().profiler_target();
+        match target {
+            acacia_profiler::ProfilerTarget::EditorViewport => {
+                self.editor_events.observe_viewport_profiler(&self.render);
+            }
+            acacia_profiler::ProfilerTarget::PlayMode | acacia_profiler::ProfilerTarget::Remote => {
+                let panel_snapshot = panel_update
+                    .filter(|update| update.target == target && update.target_note.is_none())
+                    .map(|update| &update.snapshot);
+                self.editor_events
+                    .observe_inspected_profiler(&self.session, target, panel_snapshot);
+            }
+        }
+    }
+
+    /// Whether connected editor code needs remote profiler polling even while
+    /// the Profiler panel is closed.
+    pub(crate) fn observes_remote_profiler(&self) -> bool {
+        if !self.editor_events.is_connected() {
+            return false;
+        }
+        let session = self.session.borrow();
+        session.profiler_target() == acacia_profiler::ProfilerTarget::Remote
+            && session.has_profiler_inspection_session(acacia_profiler::ProfilerTarget::Remote)
+    }
+
     /// Start a player build of the selected target once its build
     /// preprocessors pass. Call with no session borrow held.
     pub fn start_player_build(&self, run: bool) -> crate::builds::ScriptBuildStart {

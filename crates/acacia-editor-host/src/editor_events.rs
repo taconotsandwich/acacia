@@ -25,9 +25,12 @@ use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use acacia_editor::EditorTransactionId;
+use acacia_editor::host::profiler_routes;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::ConsoleEntry;
+use acacia_editor_protocol::EditorHostValue;
 use acacia_editor_protocol::events::EditorEventKind;
+use acacia_profiler::{ProfilerFrame, ProfilerSnapshot, ProfilerTarget};
 
 use crate::builds::{BuildStage, PlayerBuild, PlayerBuildReport};
 use crate::import_watcher::ImportedAssetChanges;
@@ -81,6 +84,8 @@ pub enum EditorEvent {
     AssetsChanged(ImportedAssetChanges),
     /// A console entry was pushed to the session.
     ConsoleEntryReceived { id: u64, entry: Box<ConsoleEntry> },
+    /// A completed profiler frame was recorded for the active target.
+    ProfilerFrameReceived(Box<ProfilerFrame>),
 }
 
 impl EditorEvent {
@@ -97,6 +102,7 @@ impl EditorEvent {
             Self::BuildFinished(_) => EditorEventKind::BuildFinished,
             Self::AssetsChanged(_) => EditorEventKind::AssetsChanged,
             Self::ConsoleEntryReceived { .. } => EditorEventKind::ConsoleEntryReceived,
+            Self::ProfilerFrameReceived(_) => EditorEventKind::ProfilerFrameReceived,
         }
     }
 
@@ -132,8 +138,28 @@ impl EditorEvent {
                 "kind": kind,
                 "entry": console_entry_event_json(*id, entry),
             }),
+            Self::ProfilerFrameReceived(frame) => serde_json::json!({
+                "kind": kind,
+                "frame": host_value_to_json(profiler_routes::profiler_frame_value(frame)),
+            }),
         }
         .to_string()
+    }
+}
+
+fn host_value_to_json(value: EditorHostValue) -> serde_json::Value {
+    match value {
+        EditorHostValue::Null => serde_json::Value::Null,
+        EditorHostValue::Bool(v) => serde_json::Value::Bool(v),
+        EditorHostValue::I64(v) => serde_json::Value::Number(v.into()),
+        EditorHostValue::U64(v) => serde_json::Value::Number(v.into()),
+        EditorHostValue::F64(v) => serde_json::Number::from_f64(if v.is_finite() { v } else { 0.0 })
+            .map_or(serde_json::Value::Null, serde_json::Value::Number),
+        EditorHostValue::String(v) => serde_json::Value::String(v),
+        EditorHostValue::List(values) => serde_json::Value::Array(values.into_iter().map(host_value_to_json).collect()),
+        EditorHostValue::Object(fields) => {
+            serde_json::Value::Object(fields.into_iter().map(|(k, v)| (k, host_value_to_json(v))).collect())
+        }
     }
 }
 
@@ -343,6 +369,29 @@ impl Observed {
     }
 }
 
+#[derive(Default)]
+struct InspectedProfilerCursor {
+    session: Option<String>,
+    last_frame: Option<u64>,
+}
+
+#[derive(Default)]
+struct ProfilerCursor {
+    viewport_last: Option<u64>,
+    play: InspectedProfilerCursor,
+    remote: InspectedProfilerCursor,
+}
+
+impl ProfilerCursor {
+    fn inspected_mut(&mut self, target: ProfilerTarget) -> Option<&mut InspectedProfilerCursor> {
+        match target {
+            ProfilerTarget::EditorViewport => None,
+            ProfilerTarget::PlayMode => Some(&mut self.play),
+            ProfilerTarget::Remote => Some(&mut self.remote),
+        }
+    }
+}
+
 /// Connects the editor to the editor code that is loaded. With none
 /// connected, hooks and events go nowhere and nothing is observed.
 #[derive(Default)]
@@ -352,6 +401,7 @@ pub struct EditorEvents {
     menu_stale: Cell<bool>,
     /// Events the editor raised rather than observed, in order.
     pending: RefCell<Vec<EditorEvent>>,
+    profiler: RefCell<ProfilerCursor>,
     building: Cell<bool>,
 }
 
@@ -362,6 +412,7 @@ impl EditorEvents {
         *self.connected.borrow_mut() = Some((code, Observed::of(session)));
         self.disabled.borrow_mut().clear();
         self.pending.borrow_mut().clear();
+        *self.profiler.borrow_mut() = ProfilerCursor::default();
         self.menu_stale.set(true);
     }
 
@@ -369,7 +420,138 @@ impl EditorEvents {
         self.connected.borrow_mut().take();
         self.disabled.borrow_mut().clear();
         self.pending.borrow_mut().clear();
+        *self.profiler.borrow_mut() = ProfilerCursor::default();
         self.menu_stale.set(false);
+    }
+
+    /// Whether editor code is currently connected to receive events.
+    pub fn is_connected(&self) -> bool {
+        self.connected.borrow().is_some()
+    }
+
+    /// Record the viewport's latest profiler frame on connect so pre-existing
+    /// buffered frames are not replayed as newly captured events.
+    pub fn seed_profiler_viewport(&self, latest: Option<u64>) {
+        if self.is_connected() {
+            self.profiler.borrow_mut().viewport_last = latest;
+        }
+    }
+
+    /// Queue `ProfilerFrameReceived` for any new viewport frames since the
+    /// last observation.
+    pub fn observe_viewport_profiler(&self, render: &crate::render_coordinator::RenderCoordinator) {
+        if !self.is_connected() {
+            return;
+        }
+        let last_seen = self.profiler.borrow().viewport_last;
+        let (next_cursor, frames) = render.profiler_frames_after(last_seen);
+        self.profiler.borrow_mut().viewport_last = next_cursor;
+        for frame in frames {
+            self.raise_later(EditorEvent::ProfilerFrameReceived(Box::new(frame)));
+        }
+    }
+
+    /// Queue `ProfilerFrameReceived` for any new frames from an inspected
+    /// `PlayMode` or `Remote` target, reusing `panel_snapshot` when the
+    /// Profiler panel already polled that target on this tick.
+    pub fn observe_inspected_profiler(
+        &self,
+        session: &RefCell<EditorSession>,
+        target: ProfilerTarget,
+        panel_snapshot: Option<&ProfilerSnapshot>,
+    ) {
+        if !self.is_connected() || target == ProfilerTarget::EditorViewport {
+            return;
+        }
+        let session_key = session.borrow().profiler_inspection_session_key(target);
+        let Some(session_key) = session_key else {
+            if let Some(slot) = self.profiler.borrow_mut().inspected_mut(target) {
+                slot.session = None;
+                slot.last_frame = None;
+            }
+            return;
+        };
+        let last_seen = {
+            let mut cursor = self.profiler.borrow_mut();
+            let Some(slot) = cursor.inspected_mut(target) else {
+                return;
+            };
+            if slot.session.as_deref() != Some(session_key.as_str()) {
+                slot.session = Some(session_key.clone());
+                slot.last_frame = None;
+            }
+            slot.last_frame
+        };
+        let owned_snapshot;
+        let snapshot = match panel_snapshot {
+            Some(snapshot) => snapshot,
+            None => {
+                let Ok((_, snapshot)) = session.borrow_mut().inspect_profiler_snapshot(target, None, 2) else {
+                    return;
+                };
+                owned_snapshot = snapshot;
+                &owned_snapshot
+            }
+        };
+        let Some(newest) = snapshot.summaries.last().map(|summary| summary.frame_number) else {
+            let mut cursor = self.profiler.borrow_mut();
+            if let Some(slot) = cursor.inspected_mut(target)
+                && slot.session.as_deref() == Some(session_key.as_str())
+            {
+                slot.last_frame = None;
+            }
+            return;
+        };
+        if last_seen == Some(newest) {
+            return;
+        }
+        let prev_summary = snapshot
+            .summaries
+            .len()
+            .checked_sub(2)
+            .map(|index| snapshot.summaries[index].frame_number);
+        let single_unseen = match (last_seen, prev_summary) {
+            (_, None) => true,
+            (Some(last), Some(prev)) if newest > last && last >= prev => true,
+            _ => false,
+        };
+        let frames = if single_unseen {
+            if snapshot
+                .selected_frame
+                .as_ref()
+                .is_some_and(|frame| frame.frame_number == newest)
+            {
+                snapshot.selected_frame.clone().into_iter().collect()
+            } else {
+                match session.borrow_mut().inspect_profiler_frame(target, newest) {
+                    Ok(frame) => frame.into_iter().collect(),
+                    Err(_) => return,
+                }
+            }
+        } else {
+            let start_frame = match last_seen {
+                Some(last) if newest > last => last.saturating_add(1),
+                _ => 0,
+            };
+            match session
+                .borrow_mut()
+                .inspect_profiler_frames(target, start_frame, newest)
+            {
+                Ok(frames) => frames,
+                Err(_) => return,
+            }
+        };
+        if let Some(last) = frames.last().map(|frame| frame.frame_number) {
+            let mut cursor = self.profiler.borrow_mut();
+            if let Some(slot) = cursor.inspected_mut(target)
+                && slot.session.as_deref() == Some(session_key.as_str())
+            {
+                slot.last_frame = Some(last);
+            }
+        }
+        for frame in frames {
+            self.raise_later(EditorEvent::ProfilerFrameReceived(Box::new(frame)));
+        }
     }
 
     /// Read the menu state again on the next delivery, as after a command
@@ -489,9 +671,10 @@ impl EditorEvents {
 
     /// Tell the code what changed since it last heard, in a fixed order:
     /// play mode, world, hierarchy, selection, undo, console entries, then
-    /// build and asset events raised since. Handlers call back into the editor,
-    /// so no session borrow may be held. A change a handler makes is told on
-    /// the next delivery. Returns whether handlers or validators ran.
+    /// build, asset, package and profiler events raised since. Handlers call
+    /// back into the editor, so no session borrow may be held. A change a
+    /// handler makes is told on the next delivery. Returns whether handlers
+    /// or validators ran.
     pub fn deliver(&self, session: &RefCell<EditorSession>) -> bool {
         let (code, events) = {
             let mut connected = self.connected.borrow_mut();
