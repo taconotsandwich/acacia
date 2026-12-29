@@ -35,6 +35,35 @@ fn asset_preview_provider_accepts_order_and_extensions_without_name() {
 }
 
 #[test]
+fn asset_preview_provider_accepts_optional_leading_dot_and_rejects_malformed_extensions() {
+    let valid = asset_preview_provider(
+        quote!("acme.audio", extensions = ["wav", ".OGG", "tsv-1_2"]),
+        quote!(
+            impl AssetPreviewProvider for AudioPreview {}
+        ),
+    )
+    .to_string();
+    assert!(!valid.contains("compile_error"), "{valid}");
+    assert!(valid.contains("\"wav\""), "{valid}");
+    assert!(valid.contains("\".OGG\""), "{valid}");
+    assert!(valid.contains("\"tsv-1_2\""), "{valid}");
+
+    for bad in ["", ".", "..wav", ".tar.gz", "tar.gz", " .wav", ".wav "] {
+        let invalid = asset_preview_provider(
+            quote!("acme.bad", extensions = [#bad]),
+            quote!(
+                impl AssetPreviewProvider for BadPreview {}
+            ),
+        )
+        .to_string();
+        assert!(
+            invalid.contains("compile_error"),
+            "expected compile_error for extension {bad:?}, got: {invalid}"
+        );
+    }
+}
+
+#[test]
 fn processor_emits_declaration_and_callbacks() {
     let tokens = processor(
         "BuildProcessor",

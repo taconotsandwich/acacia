@@ -466,6 +466,22 @@ pub const EDITOR_DIMENSIONS: &[&str] = &["general", "2d", "3d"];
 /// Placements supported by node-creation items.
 pub const EDITOR_PLACEMENTS: &[&str] = &["none", "transform2d", "transform3d"];
 
+/// Why an asset extension is invalid, if it is.
+///
+/// Matches `acacia_asset::normalize_importer_extension`: non-empty ASCII
+/// letters, digits, `-` or `_` after at most one leading `.`.
+pub fn asset_extension_error(extension: &str) -> Option<&'static str> {
+    let bare = extension.strip_prefix('.').unwrap_or(extension);
+    if bare.is_empty()
+        || !bare
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'-' | b'_'))
+    {
+        return Some("the extension must be ASCII letters, digits, '-' or '_' after an optional leading '.'");
+    }
+    None
+}
+
 /// Why `placement` is invalid for a node-creation item of `dimension`, if it is.
 pub fn node_creation_placement_error(dimension: &str, placement: &str) -> Option<&'static str> {
     if !EDITOR_PLACEMENTS.contains(&placement) {
@@ -651,6 +667,30 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
             });
         }
     }
+    for declaration in &declarations.asset_actions {
+        for extension in &declaration.extensions {
+            if let Some(reason) = asset_extension_error(extension) {
+                return Err(DeclarationError::InvalidAssetExtension {
+                    kind: "asset action",
+                    id: declaration.id.clone(),
+                    extension: extension.clone(),
+                    reason,
+                });
+            }
+        }
+    }
+    for declaration in &declarations.asset_preview_providers {
+        for extension in &declaration.extensions {
+            if let Some(reason) = asset_extension_error(extension) {
+                return Err(DeclarationError::InvalidAssetExtension {
+                    kind: "asset preview provider",
+                    id: declaration.id.clone(),
+                    extension: extension.clone(),
+                    reason,
+                });
+            }
+        }
+    }
     Ok(())
 }
 
@@ -687,6 +727,13 @@ pub enum DeclarationError {
     },
     #[error("editor tool '{id}' has an empty component target")]
     EmptyToolTarget { id: String },
+    #[error("editor {kind} '{id}' has invalid extension '{extension}': {reason}")]
+    InvalidAssetExtension {
+        kind: &'static str,
+        id: String,
+        extension: String,
+        reason: &'static str,
+    },
     #[error("editor shortcut '{shortcut}' for command '{command_id}' is not a chord: {reason}")]
     InvalidShortcut {
         command_id: String,

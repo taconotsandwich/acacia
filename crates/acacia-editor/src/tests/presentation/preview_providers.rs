@@ -127,6 +127,19 @@ fn an_asset_without_a_data_type_selects_by_extension() {
 }
 
 #[test]
+fn malformed_declared_extensions_never_match_an_asset() {
+    let providers = [
+        provider("double-dot", &[], &["..ogg"], 0),
+        provider("multi-part", &[], &[".tar.gz"], 1),
+        provider("padded", &[], &[".ogg "], 2),
+    ];
+    let ogg = AssetEntry::new("a", "a", "acacia.audio", "assets/a.ogg");
+    let gz = AssetEntry::new("b", "b", "acacia.archive", "assets/a.tar.gz");
+    assert_eq!(asset_preview_provider_for(&providers, &ogg, false), None);
+    assert_eq!(asset_preview_provider_for(&providers, &gz, false), None);
+}
+
+#[test]
 fn the_lowest_order_then_the_lowest_id_previews_an_asset() {
     let asset = typed_asset("a", WAVE);
     let providers = [

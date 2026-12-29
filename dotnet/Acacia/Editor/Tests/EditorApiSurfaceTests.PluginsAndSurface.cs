@@ -432,6 +432,65 @@ public sealed partial class EditorApiSurfaceTests
         }
     }
 
+    [Fact]
+    public void AssetPreviewProvidersAndActions_UseTheImporterExtensionRule()
+    {
+        var host = new NativeEditorHost(new RecordingTransport(), () => { });
+        using (EditorApi.InstallBridge(new EditorHostBridge(host)))
+        {
+            using var preview = AssetPreviewProviderRegistry.Register(() =>
+                new ExtensionTestPreviewProvider("acacia.tests.ext.valid", new[] { "swatch", ".SWATCH-1_2" })
+            );
+            using var action = AssetActionRegistry.Register(
+                new AssetActionDescriptor(
+                    "acacia.tests.action.valid",
+                    "Tests/Valid",
+                    "Valid",
+                    new[] { "txt", ".JSON-1_0" },
+                    "document",
+                    0
+                ),
+                _ => { }
+            );
+
+            Assert.Equal(
+                new[] { "swatch", ".SWATCH-1_2" },
+                Assert.Single(AssetPreviewProviderRegistry.GetRegisteredProviders()).Extensions
+            );
+            Assert.Equal(
+                new[] { "txt", ".JSON-1_0" },
+                Assert.Single(AssetActionRegistry.GetRegisteredActions()).Extensions
+            );
+
+            foreach (string bad in new[] { "", ".", "..png", ".tar.gz", "tar.gz", " .png", ".png " })
+            {
+                Assert.Throws<ArgumentException>(() =>
+                    AssetPreviewProviderRegistry.Register(() =>
+                        new ExtensionTestPreviewProvider("acacia.tests.ext.bad", new[] { bad })
+                    )
+                );
+                Assert.Throws<ArgumentException>(() =>
+                    AssetActionRegistry.Register(
+                        new AssetActionDescriptor(
+                            "acacia.tests.action.bad",
+                            "Tests/Bad",
+                            "Bad",
+                            new[] { bad },
+                            "document",
+                            0
+                        ),
+                        _ => { }
+                    )
+                );
+            }
+        }
+    }
+
+    private sealed class ExtensionTestPreviewProvider(string id, IReadOnlyList<string> extensions) : TestPreviewProvider
+    {
+        public override AssetPreviewProviderDescriptor Descriptor => new(id, "Extensions", extensions, 0);
+    }
+
     private sealed class BlankDataTypePreviewProvider : TestPreviewProvider
     {
         public override AssetPreviewProviderDescriptor Descriptor =>
