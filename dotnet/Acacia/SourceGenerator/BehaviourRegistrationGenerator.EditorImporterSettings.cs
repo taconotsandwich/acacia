@@ -100,7 +100,8 @@ namespace Acacia.SourceGenerator
                     ReportEditorDeclaration(
                         scan,
                         field,
-                        $"Asset importer '{importerType.Name}' has more than one setting field stored under key '{key}'."
+                        $"Asset importer '{importerType.Name}' has more than one setting field stored under "
+                            + $"key '{key}'."
                     );
                     valid = false;
                     continue;

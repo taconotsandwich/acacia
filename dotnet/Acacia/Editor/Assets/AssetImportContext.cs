@@ -4,16 +4,62 @@ namespace Acacia.Editor.Assets;
 public sealed class AssetImportContext
 {
     private readonly List<AssetImportOutput> _outputs = new();
+    private readonly Func<string, byte[]>? _readDependency;
+    private readonly int _ownerThreadId;
     private AssetImportOutput? _main;
+    private bool _active = true;
 
-    internal AssetImportContext(string sourcePath) => SourcePath = sourcePath;
+    internal AssetImportContext(
+        string sourcePath,
+        string assetPath = "",
+        IReadOnlyList<string>? sourceInputs = null,
+        Func<string, byte[]>? readDependency = null
+    )
+    {
+        SourcePath = sourcePath;
+        AssetPath = assetPath;
+        SourceInputs = sourceInputs is null ? Array.Empty<string>() : sourceInputs.ToArray();
+        _readDependency = readDependency;
+        _ownerThreadId = Environment.CurrentManagedThreadId;
+    }
 
     /// <summary>Absolute path of the source file being imported.</summary>
     public string SourcePath { get; }
 
+    /// <summary>
+    /// Project-relative path of the asset being imported, such as <c>assets/data/items.csv</c>.
+    /// </summary>
+    public string AssetPath { get; }
+
+    /// <summary>
+    /// Absolute paths of the additional source inputs declared by
+    /// <see cref="AssetImporter.Analyze"/>.
+    /// </summary>
+    public IReadOnlyList<string> SourceInputs { get; }
+
     internal AssetImportOutput? Main => _main;
 
     internal IReadOnlyList<AssetImportOutput> Outputs => _outputs;
+
+    internal void Finish() => _active = false;
+
+    /// <summary>
+    /// Reads the imported bytes of a dependency declared during <see cref="AssetImporter.Analyze"/>,
+    /// addressed as <c>assets/data/items.csv</c>, <c>assets/data/items.csv#part</c>, or a URI with a scheme.
+    /// </summary>
+    public byte[] ReadDependency(string assetPath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(assetPath);
+        EnsureActiveOnOwnerThread(nameof(ReadDependency));
+        if (_readDependency is null)
+        {
+            throw new InvalidOperationException(
+                $"Asset dependency '{assetPath}' was not declared by Analyze or cannot be read in this context."
+            );
+        }
+
+        return _readDependency(assetPath);
+    }
 
     /// <summary>Sets the imported asset's text. Every import sets its main asset exactly once.</summary>
     public void SetMain(string text)
@@ -43,6 +89,19 @@ public sealed class AssetImportContext
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(bytes);
         Add(new AssetImportOutput(name, false, (byte[])bytes.Clone()));
+    }
+
+    private void EnsureActiveOnOwnerThread(string member)
+    {
+        if (!_active)
+        {
+            throw new InvalidOperationException($"{member} cannot be called after Import has returned.");
+        }
+
+        if (Environment.CurrentManagedThreadId != _ownerThreadId)
+        {
+            throw new InvalidOperationException($"{member} must be called on the thread running Import.");
+        }
     }
 
     private void SetMain(AssetImportOutput output)

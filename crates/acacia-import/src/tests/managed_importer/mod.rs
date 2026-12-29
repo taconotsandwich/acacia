@@ -14,6 +14,7 @@ use crate::pipeline::ImportPipeline;
 use crate::registry::ImporterRegistry;
 use crate::test_support::fixture_worker_path;
 
+mod analyze;
 mod identity;
 mod settings;
 

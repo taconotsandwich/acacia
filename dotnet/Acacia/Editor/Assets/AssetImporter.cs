@@ -7,5 +7,10 @@ namespace Acacia.Editor.Assets;
 /// </summary>
 public abstract class AssetImporter
 {
+    /// <summary>
+    /// Declares additional source inputs and asset dependencies before <see cref="Import"/> runs.
+    /// </summary>
+    public virtual void Analyze(AssetImportAnalysisContext context) { }
+
     public abstract void Import(AssetImportContext context);
 }

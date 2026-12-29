@@ -364,10 +364,19 @@ public partial class SourceGeneratorTests
                 public string[] Extensions { get; set; } = Array.Empty<string>();
             }
 
+            public sealed class AssetImportAnalysisContext
+            {
+                public string SourcePath => "";
+                public string AssetPath => "";
+                public void AddSourceInput(string path) { }
+                public void AddDependency(string assetPath) { }
+            }
+
             public sealed class AssetImportContext { }
 
             public abstract class AssetImporter
             {
+                public virtual void Analyze(AssetImportAnalysisContext context) { }
                 public abstract void Import(AssetImportContext context);
             }
 

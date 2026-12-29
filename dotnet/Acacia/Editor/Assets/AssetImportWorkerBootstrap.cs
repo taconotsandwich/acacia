@@ -11,7 +11,16 @@ namespace Acacia.Editor.Assets;
 internal static class AssetImportWorkerBootstrap
 {
     private sealed record LoadedImporter(AssetImporterEntry Entry, JsonElement? SettingsSchema);
-    private sealed record WorkerImportRequest(string SourcePath);
+    private sealed record WorkerAnalyzeRequest(string SourcePath, string AssetPath);
+    private sealed record WorkerAnalysisResult(
+        IReadOnlyList<string> SourceInputs,
+        IReadOnlyList<string> Dependencies
+    );
+    private sealed record WorkerImportRequest(
+        string SourcePath,
+        string AssetPath,
+        IReadOnlyList<string> SourceInputs
+    );
 
     private static readonly object Gate = new();
     private static readonly List<LoadedImporter> Importers = new();
@@ -20,6 +29,7 @@ internal static class AssetImportWorkerBootstrap
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
     };
 
+    private static unsafe delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> _readDependencyCallback;
     private static GCHandle _resultHandle;
     private static byte[]? _error;
 
@@ -98,6 +108,63 @@ internal static class AssetImportWorkerBootstrap
         }
     }
 
+    /// <summary>Registers the worker callback used by <see cref="AssetImportContext.ReadDependency"/>.</summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(SetReadDependencyCallback))]
+    public static unsafe void SetReadDependencyCallback(
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> callback
+    )
+    {
+        lock (Gate)
+        {
+            _readDependencyCallback = callback;
+        }
+    }
+
+    /// <summary>
+    /// Runs <see cref="AssetImporter.Analyze"/> for <paramref name="handle"/> on one
+    /// framed request and returns JSON with its declared source inputs and dependencies.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(Analyze))]
+    public static unsafe int Analyze(
+        int handle,
+        byte* requestPtr,
+        int requestLen,
+        byte** resultPtr,
+        int* resultLen
+    )
+    {
+        lock (Gate)
+        {
+            if (!Begin(resultPtr, resultLen))
+            {
+                return -1;
+            }
+
+            try
+            {
+                if (handle < 0 || handle >= Importers.Count)
+                {
+                    throw new ArgumentOutOfRangeException(nameof(handle), handle, "Unknown asset importer handle.");
+                }
+
+                var loaded = Importers[handle];
+                DecodeFramedRequest(requestPtr, requestLen, out WorkerAnalyzeRequest request, out var settingsAval);
+                var importer = CreateConfiguredImporter(loaded, settingsAval);
+                var context = new AssetImportAnalysisContext(request.SourcePath, request.AssetPath);
+                importer.Analyze(context);
+                var payload = JsonSerializer.SerializeToUtf8Bytes(
+                    new WorkerAnalysisResult(context.SourceInputs, context.Dependencies),
+                    JsonOptions
+                );
+                return Publish(payload, resultPtr, resultLen);
+            }
+            catch (Exception ex)
+            {
+                return Fail(ex);
+            }
+        }
+    }
+
     /// <summary>
     /// Runs the importer <paramref name="handle"/> names on one framed import
     /// request (little-endian JSON header length, JSON metadata and AVAL
@@ -130,8 +197,21 @@ internal static class AssetImportWorkerBootstrap
                 var loaded = Importers[handle];
                 DecodeFramedRequest(requestPtr, requestLen, out WorkerImportRequest request, out var settingsAval);
                 var importer = CreateConfiguredImporter(loaded, settingsAval);
-                var context = new AssetImportContext(request.SourcePath);
-                importer.Import(context);
+                var context = new AssetImportContext(
+                    request.SourcePath,
+                    request.AssetPath,
+                    request.SourceInputs,
+                    ReadDependencyNative
+                );
+                try
+                {
+                    importer.Import(context);
+                }
+                finally
+                {
+                    context.Finish();
+                }
+
                 var main = context.Main
                     ?? throw new InvalidOperationException(
                         $"Asset importer '{loaded.Entry.Descriptor.Id}' did not set its main asset."
@@ -393,6 +473,60 @@ internal static class AssetImportWorkerBootstrap
         }
 
         return result;
+    }
+
+    private static unsafe byte[] ReadDependencyNative(string assetPath)
+    {
+        var callback = _readDependencyCallback;
+        if (callback is null)
+        {
+            throw new InvalidOperationException("The import worker did not register its dependency reader.");
+        }
+
+        var pathBytes = Encoding.UTF8.GetBytes(assetPath);
+        int size;
+        fixed (byte* pathPtr = pathBytes)
+        {
+            size = callback(pathPtr, pathBytes.Length, null, 0);
+        }
+
+        if (size == 0)
+        {
+            return Array.Empty<byte>();
+        }
+
+        if (size > 0)
+        {
+            var data = new byte[size];
+            fixed (byte* dataPtr = data)
+            {
+                var copied = callback(null, 0, dataPtr, size);
+                if (copied != size)
+                {
+                    throw new InvalidOperationException(
+                        $"The import worker failed to copy dependency '{assetPath}'."
+                    );
+                }
+            }
+
+            return data;
+        }
+
+        var errSize = callback(null, -1, null, 0);
+        if (errSize > 0)
+        {
+            var errBytes = new byte[errSize];
+            fixed (byte* errPtr = errBytes)
+            {
+                var copied = callback(null, -1, errPtr, errSize);
+                if (copied == errSize)
+                {
+                    throw new InvalidOperationException(Encoding.UTF8.GetString(errBytes));
+                }
+            }
+        }
+
+        throw new InvalidOperationException($"Failed to read asset dependency '{assetPath}'.");
     }
 
     private static unsafe bool Begin(byte** resultPtr, int* resultLen)

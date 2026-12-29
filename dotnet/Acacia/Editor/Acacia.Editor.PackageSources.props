@@ -147,6 +147,7 @@
     <Compile Include="EditorPluginBootstrap.Routes.cs" />
     <Compile Include="Assets/AssetImporterAttribute.cs" />
     <Compile Include="Assets/AssetImporter.cs" />
+    <Compile Include="Assets/AssetImportAnalysisContext.cs" />
     <Compile Include="Assets/AssetImportContext.cs" />
     <Compile Include="Assets/AssetImportOutput.cs" />
     <Compile Include="Assets/AssetImporterEntry.cs" />

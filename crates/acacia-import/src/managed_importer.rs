@@ -5,13 +5,15 @@
 //! digest the coordinator sent and loads exactly those bytes, so the digest
 //! recorded in every import action names the code that produced it.
 
-use std::path::{Path, PathBuf};
+use std::cell::{Cell, RefCell};
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_asset::{
-    AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportExecuteRequest, ImportOutput, ImportProgressSink,
-    ImportResult, Importer, ImporterMetadata, ImporterSettingField, ImporterSettingType, ImporterSettingsSchema,
-    Sha256Digest, hash_bytes,
+    AssetKey, AssetRegistryError, ImportAnalysis, ImportAnalyzeRequest, ImportAssetDependency, ImportExecuteRequest,
+    ImportOutput, ImportProgressSink, ImportResult, Importer, ImporterMetadata, ImporterSettingField,
+    ImporterSettingType, ImporterSettingsSchema, Sha256Digest, hash_bytes,
 };
 use acacia_import_protocol::ManagedImporterRuntime;
 use acacia_script_cs::hosting::abi::ManagedHostKind;
@@ -23,9 +25,37 @@ const BOOTSTRAP_TYPE: &str = "Acacia.Editor.Assets.AssetImportWorkerBootstrap, A
 const MAX_ERROR_BYTES: i32 = 16 * 1024 * 1024;
 
 type LoadAssemblyFn = unsafe extern "C" fn(*const u8, i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
+type AnalyzeFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
 type ImportFn = unsafe extern "C" fn(i32, *const u8, i32, *mut *mut u8, *mut i32) -> i32;
+type ReadDependencyCallbackFn = unsafe extern "C" fn(*const u8, i32, *mut u8, i32) -> i32;
+type SetReadDependencyCallbackFn = unsafe extern "C" fn(ReadDependencyCallbackFn);
 type FreeResultFn = extern "C" fn();
 type ReadErrorFn = unsafe extern "C" fn(*mut u8, i32) -> i32;
+
+thread_local! {
+    static ACTIVE_EXECUTE_CTX: Cell<*const ImportExecuteRequest> = const { Cell::new(std::ptr::null()) };
+    static LAST_DEPENDENCY_BYTES: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
+    static LAST_DEPENDENCY_ERROR: RefCell<String> = const { RefCell::new(String::new()) };
+}
+
+struct ActiveExecuteGuard;
+
+impl ActiveExecuteGuard {
+    fn enter(ctx: &ImportExecuteRequest) -> Self {
+        ACTIVE_EXECUTE_CTX.set(std::ptr::from_ref(ctx));
+        LAST_DEPENDENCY_BYTES.with(|slot| slot.borrow_mut().clear());
+        LAST_DEPENDENCY_ERROR.with(|slot| slot.borrow_mut().clear());
+        Self
+    }
+}
+
+impl Drop for ActiveExecuteGuard {
+    fn drop(&mut self) {
+        ACTIVE_EXECUTE_CTX.set(std::ptr::null());
+        LAST_DEPENDENCY_BYTES.with(|slot| slot.borrow_mut().clear());
+        LAST_DEPENDENCY_ERROR.with(|slot| slot.borrow_mut().clear());
+    }
+}
 
 /// One importer a managed assembly declared, with that assembly's digest.
 pub(crate) struct LoadedManagedImporter {
@@ -122,8 +152,46 @@ impl Importer for ManagedImporter {
         self.settings_schema.clone()
     }
 
-    fn analyze(&self, _request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
-        Ok(ImportAnalysis::new(self.metadata.algorithm_version.clone())?)
+    fn analyze(&self, request: &ImportAnalyzeRequest) -> Result<ImportAnalysis, AssetRegistryError> {
+        let failed = |detail: String| {
+            AssetRegistryError::Import(format!(
+                "managed importer `{}` analyze failed: {detail}",
+                self.metadata.id
+            ))
+        };
+        let settings_aval = acacia_binary::binary_value::encode_table(request.settings().values())
+            .map_err(|error| failed(format!("failed to encode importer settings: {error}")))?;
+        let raw = self
+            .bootstrap
+            .analyze(
+                self.handle,
+                request.source_path(),
+                request.source_key().path_without_scheme(),
+                &settings_aval,
+            )
+            .map_err(failed)?;
+
+        let mut seen_inputs = HashSet::new();
+        let mut source_inputs = Vec::with_capacity(raw.source_inputs.len());
+        for input in raw.source_inputs {
+            let resolved = resolve_managed_source_input(request.source_path(), &input).map_err(failed)?;
+            if seen_inputs.insert(resolved.clone()) {
+                source_inputs.push(resolved);
+            }
+        }
+
+        let mut canonical_deps = Vec::with_capacity(raw.dependencies.len());
+        for dep in raw.dependencies {
+            let canonical = canonicalize_managed_asset_reference(&dep).map_err(failed)?;
+            if request.resolve_asset_reference(&canonical).is_none() {
+                return Err(failed(format!("declared unknown asset dependency `{dep}`")));
+            }
+            canonical_deps.push(canonical);
+        }
+
+        Ok(ImportAnalysis::new(self.metadata.algorithm_version.clone())?
+            .with_source_inputs(source_inputs)?
+            .with_resolved_asset_references(request, canonical_deps)?)
     }
 
     fn execute(
@@ -136,10 +204,24 @@ impl Importer for ManagedImporter {
         };
         let settings_aval = acacia_binary::binary_value::encode_table(ctx.settings().values())
             .map_err(|error| failed(format!("failed to encode importer settings: {error}")))?;
-        let result = self
-            .bootstrap
-            .import(self.handle, ctx.source_path(), &settings_aval)
-            .map_err(failed)?;
+        let source_inputs = execute_source_input_paths(ctx).map_err(failed)?;
+        let result = {
+            let _guard = ActiveExecuteGuard::enter(ctx);
+            self.bootstrap
+                .import(
+                    self.handle,
+                    ctx.source_path(),
+                    ctx.source_key().path_without_scheme(),
+                    &source_inputs,
+                    &settings_aval,
+                )
+                .map_err(failed)?
+        };
+        let dependencies: Vec<_> = ctx
+            .asset_dependencies()
+            .iter()
+            .map(ImportAssetDependency::asset_id)
+            .collect();
         let mut outputs = Vec::new();
         for (output, data) in decode_outputs(&result).map_err(failed)? {
             let (asset_id, subasset) = match output.name {
@@ -156,7 +238,7 @@ impl Importer for ManagedImporter {
                 subasset,
                 type_name: output.kind.type_name().to_string(),
                 output_path,
-                dependencies: Vec::new(),
+                dependencies: dependencies.clone(),
             });
         }
         Ok(ImportResult { outputs })
@@ -168,6 +250,7 @@ impl Importer for ManagedImporter {
 /// copied what it needs.
 struct Bootstrap {
     load_assembly: LoadAssemblyFn,
+    analyze: AnalyzeFn,
     import: ImportFn,
     free_result: FreeResultFn,
     read_error: ReadErrorFn,
@@ -191,9 +274,16 @@ impl Bootstrap {
         // `AssetImportWorkerBootstrap` whose native signature is the field's
         // type. The pointers stay valid while `_host`, dropped last, lives.
         unsafe {
+            let set_read_dependency: SetReadDependencyCallbackFn = clr
+                .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "SetReadDependencyCallback")
+                .map_err(ManagedImporterLoadError::Host)?;
+            set_read_dependency(read_dependency_native_callback);
             Ok(Self {
                 load_assembly: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "LoadAssembly")
+                    .map_err(ManagedImporterLoadError::Host)?,
+                analyze: clr
+                    .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "Analyze")
                     .map_err(ManagedImporterLoadError::Host)?,
                 import: clr
                     .get_function_pointer(&editor_dll, BOOTSTRAP_TYPE, "Import")
@@ -225,8 +315,44 @@ impl Bootstrap {
         decode_declarations(&framed)
     }
 
-    fn import(&self, handle: i32, source_path: &str, settings_aval: &[u8]) -> Result<Vec<u8>, String> {
-        let request = encode_framed_request(&ManagedImportRequest { source_path }, settings_aval)?;
+    fn analyze(
+        &self,
+        handle: i32,
+        source_path: &str,
+        asset_path: &str,
+        settings_aval: &[u8],
+    ) -> Result<ManagedAnalysisResult, String> {
+        let request = encode_framed_request(
+            &ManagedAnalyzeRequest {
+                source_path,
+                asset_path,
+            },
+            settings_aval,
+        )?;
+        let request_len = buffer_len(&request)?;
+        let json = self.call(|result, result_len| {
+            // SAFETY: the request buffer outlives the call; the managed side reads it synchronously.
+            unsafe { (self.analyze)(handle, request.as_ptr(), request_len, result, result_len) }
+        })?;
+        serde_json::from_slice(&json).map_err(|error| format!("managed analysis result is malformed: {error}"))
+    }
+
+    fn import(
+        &self,
+        handle: i32,
+        source_path: &str,
+        asset_path: &str,
+        source_inputs: &[String],
+        settings_aval: &[u8],
+    ) -> Result<Vec<u8>, String> {
+        let request = encode_framed_request(
+            &ManagedImportRequest {
+                source_path,
+                asset_path,
+                source_inputs,
+            },
+            settings_aval,
+        )?;
         let request_len = buffer_len(&request)?;
         self.call(|result, result_len| {
             // SAFETY: the request buffer outlives the call; the managed side reads it synchronously.
@@ -273,8 +399,206 @@ fn buffer_len(bytes: &[u8]) -> Result<i32, String> {
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
+struct ManagedAnalyzeRequest<'a> {
+    source_path: &'a str,
+    asset_path: &'a str,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct ManagedAnalysisResult {
+    source_inputs: Vec<String>,
+    dependencies: Vec<String>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
 struct ManagedImportRequest<'a> {
     source_path: &'a str,
+    asset_path: &'a str,
+    source_inputs: &'a [String],
+}
+
+fn canonicalize_managed_asset_reference(reference: &str) -> Result<String, String> {
+    let trimmed = reference.trim();
+    if trimmed.is_empty() || trimmed != reference {
+        return Err(format!("invalid asset dependency reference `{reference}`"));
+    }
+    let key = if reference.contains("://") {
+        AssetKey::parse(reference)
+    } else {
+        AssetKey::project(reference)
+    }
+    .map_err(|error| format!("invalid asset dependency `{reference}`: {error}"))?;
+    Ok(key.to_string())
+}
+
+fn resolve_managed_source_input(source_path: &str, raw: &str) -> Result<PathBuf, String> {
+    if raw.trim().is_empty() {
+        return Err("source input path must not be empty".to_string());
+    }
+    #[cfg(not(windows))]
+    if raw.contains('\\') {
+        return Err(format!("source input path `{raw}` must use forward slashes"));
+    }
+    let candidate = Path::new(raw);
+    let combined = if candidate.is_absolute() {
+        candidate.to_path_buf()
+    } else {
+        let parent = Path::new(source_path)
+            .parent()
+            .ok_or_else(|| format!("source path `{source_path}` has no parent directory"))?;
+        parent.join(candidate)
+    };
+    normalize_lexical_path(&combined, raw)
+}
+
+fn normalize_lexical_path(path: &Path, raw: &str) -> Result<PathBuf, String> {
+    let mut normalized = PathBuf::new();
+    let mut normal_depth = 0usize;
+    for component in path.components() {
+        match component {
+            Component::Prefix(prefix) => normalized.push(prefix.as_os_str()),
+            Component::RootDir => normalized.push(component.as_os_str()),
+            Component::CurDir => {}
+            Component::ParentDir => {
+                if normal_depth == 0 {
+                    return Err(format!("source input path `{raw}` escapes the filesystem root"));
+                }
+                normalized.pop();
+                normal_depth -= 1;
+            }
+            Component::Normal(part) => {
+                normalized.push(part);
+                normal_depth += 1;
+            }
+        }
+    }
+    if !normalized.is_absolute() {
+        return Err(format!("source input path `{raw}` did not resolve to an absolute path"));
+    }
+    Ok(normalized)
+}
+
+fn execute_source_input_paths(ctx: &ImportExecuteRequest) -> Result<Vec<String>, String> {
+    let asset_root = Path::new(ctx.asset_root());
+    let mut paths = Vec::with_capacity(ctx.source_inputs().len());
+    for input in ctx.source_inputs() {
+        let without_scheme = input.source_key().path_without_scheme();
+        let relative = without_scheme
+            .strip_prefix("assets/")
+            .ok_or_else(|| format!("source input `{}` is not under `assets/`", input.source_key()))?;
+        paths.push(asset_root.join(relative).to_string_lossy().into_owned());
+    }
+    Ok(paths)
+}
+
+unsafe extern "C" fn read_dependency_native_callback(
+    ref_ptr: *const u8,
+    ref_len: i32,
+    out_ptr: *mut u8,
+    out_cap: i32,
+) -> i32 {
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        read_dependency_native_inner(ref_ptr, ref_len, out_ptr, out_cap)
+    }))
+    .unwrap_or_else(|_| {
+        set_last_dependency_error("panic while reading managed asset dependency".to_string());
+        -1
+    })
+}
+
+fn set_last_dependency_error(message: String) {
+    LAST_DEPENDENCY_ERROR.with(|slot| *slot.borrow_mut() = message);
+}
+
+fn read_dependency_native_inner(ref_ptr: *const u8, ref_len: i32, out_ptr: *mut u8, out_cap: i32) -> i32 {
+    if ref_ptr.is_null() && ref_len == -1 {
+        return LAST_DEPENDENCY_ERROR.with(|slot| {
+            let mut message = slot.borrow_mut();
+            let bytes = message.as_bytes();
+            let Ok(len) = i32::try_from(bytes.len()) else {
+                return -1;
+            };
+            if out_ptr.is_null() && out_cap == 0 {
+                return len;
+            }
+            if out_ptr.is_null() || out_cap < len {
+                return -1;
+            }
+            // SAFETY: caller provides `out_cap >= len` writable bytes at `out_ptr`.
+            unsafe {
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len());
+            }
+            message.clear();
+            len
+        });
+    }
+
+    if ref_ptr.is_null() && ref_len == 0 {
+        return LAST_DEPENDENCY_BYTES.with(|slot| {
+            let mut bytes = slot.borrow_mut();
+            let Ok(len) = i32::try_from(bytes.len()) else {
+                return -1;
+            };
+            if out_ptr.is_null() || out_cap < len {
+                return -1;
+            }
+            if !bytes.is_empty() {
+                // SAFETY: caller provides `out_cap >= len` writable bytes at `out_ptr`.
+                unsafe {
+                    std::ptr::copy_nonoverlapping(bytes.as_ptr(), out_ptr, bytes.len());
+                }
+            }
+            bytes.clear();
+            len
+        });
+    }
+
+    if ref_ptr.is_null() || ref_len <= 0 || ref_len > MAX_ERROR_BYTES || !out_ptr.is_null() || out_cap != 0 {
+        set_last_dependency_error("invalid ReadDependency callback arguments".to_string());
+        return -1;
+    }
+
+    // SAFETY: caller guarantees `ref_ptr` holds `ref_len` readable UTF-8 bytes for this call.
+    let ref_bytes = unsafe { std::slice::from_raw_parts(ref_ptr, ref_len as usize) };
+    let Ok(raw_ref) = std::str::from_utf8(ref_bytes) else {
+        set_last_dependency_error("asset dependency path is not valid UTF-8".to_string());
+        return -1;
+    };
+
+    let ctx_ptr = ACTIVE_EXECUTE_CTX.get();
+    if ctx_ptr.is_null() {
+        set_last_dependency_error("ReadDependency can only be called while Import is running".to_string());
+        return -1;
+    }
+    // SAFETY: `ActiveExecuteGuard` on this thread's call stack owns the borrow of `ctx_ptr`.
+    let ctx = unsafe { &*ctx_ptr };
+
+    let canonical = match canonicalize_managed_asset_reference(raw_ref) {
+        Ok(canonical) => canonical,
+        Err(error) => {
+            set_last_dependency_error(error);
+            return -1;
+        }
+    };
+    let Some(asset_id) = ctx.resolve_asset_reference(&canonical) else {
+        set_last_dependency_error(format!("asset dependency `{raw_ref}` was not declared by Analyze"));
+        return -1;
+    };
+    let bytes = match ctx.read_asset_dependency(asset_id) {
+        Ok(bytes) => bytes,
+        Err(error) => {
+            set_last_dependency_error(error.to_string());
+            return -1;
+        }
+    };
+    let Ok(len) = i32::try_from(bytes.len()) else {
+        set_last_dependency_error(format!("asset dependency `{raw_ref}` exceeds 2 GiB"));
+        return -1;
+    };
+    LAST_DEPENDENCY_BYTES.with(|slot| *slot.borrow_mut() = bytes);
+    len
 }
 
 fn encode_framed_request<H: Serialize>(header: &H, payload: &[u8]) -> Result<Vec<u8>, String> {

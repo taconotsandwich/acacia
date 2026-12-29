@@ -290,17 +290,12 @@ public partial class SourceGeneratorTests
         Assert.Contains(messages, message => message.Contains("'Plain' has unsupported type"));
         Assert.Contains(messages, message => message.Contains("cyclic type"));
         Assert.Contains(messages, message => message.Contains("[Tooltip] on nested setting field"));
-        Assert.Contains(
-            messages,
-            message => message.Contains("[Range] on setting field 'BadRange' is only supported on numeric")
+        Assert.Contains(messages, message =>
+            message.Contains("[Range] on setting field 'BadRange' is only supported on numeric")
         );
-        Assert.Contains(
-            messages,
-            message => message.Contains("'[Group]' is not supported on asset importer setting")
-        );
-        Assert.Contains(
-            messages,
-            message => message.Contains("'[FormerlyNamed]' is not supported on asset importer setting")
+        Assert.Contains(messages, message => message.Contains("'[Group]' is not supported on asset importer setting"));
+        Assert.Contains(messages, message =>
+            message.Contains("'[FormerlyNamed]' is not supported on asset importer setting")
         );
         Assert.Contains(messages, message => message.Contains("reserved key 'settings_version'"));
     }
