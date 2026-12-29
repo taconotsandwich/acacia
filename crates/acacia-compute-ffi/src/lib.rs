@@ -4,6 +4,8 @@ mod buffers;
 mod parameters;
 #[path = "compute/shader.rs"]
 mod shader;
+#[cfg(feature = "test-fixtures")]
+mod test_fixtures;
 pub use buffers::{
     acacia_compute_buffer_create, acacia_compute_buffer_destroy, acacia_compute_buffer_get_count,
     acacia_compute_buffer_get_data, acacia_compute_buffer_get_stride, acacia_compute_buffer_set_data,
@@ -12,12 +14,14 @@ pub use buffers::{
 };
 pub use parameters::{
     acacia_compute_shader_set_buffer, acacia_compute_shader_set_float, acacia_compute_shader_set_int,
-    acacia_compute_shader_set_texture, acacia_compute_shader_set_vector,
+    acacia_compute_shader_set_storage_texture, acacia_compute_shader_set_texture, acacia_compute_shader_set_vector,
 };
 pub use shader::{
     acacia_compute_shader_destroy, acacia_compute_shader_dispatch, acacia_compute_shader_dispatch_indirect,
     acacia_compute_shader_find_kernel, acacia_compute_shader_instantiate,
 };
+#[cfg(feature = "test-fixtures")]
+pub use test_fixtures::{acacia_test_compute_render_texture_create, acacia_test_compute_shader_install};
 
 pub fn register() {
     struct Package;
@@ -42,6 +46,7 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_shader_set_buffer,
         acacia_compute_shader_set_float,
         acacia_compute_shader_set_int,
+        acacia_compute_shader_set_storage_texture,
         acacia_compute_shader_set_texture,
         acacia_compute_shader_set_vector,
         acacia_compute_shader_destroy,
@@ -49,6 +54,10 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_compute_shader_dispatch_indirect,
         acacia_compute_shader_find_kernel,
         acacia_compute_shader_instantiate,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_compute_shader_install,
+        #[cfg(feature = "test-fixtures")]
+        acacia_test_compute_render_texture_create,
     ],
 }
 

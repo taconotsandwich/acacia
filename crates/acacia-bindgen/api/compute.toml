@@ -74,9 +74,20 @@ params = [
     { name = "handle", type = "u64" },
     { name = "name_ptr", type = "*const u8" },
     { name = "name_len", type = "i32" },
-    { name = "texture_handle", type = "u64" },
+    { name = "texture", type = "*const TextureRef" },
 ]
-doc = "Bind a runtime texture resource by name for the next dispatch."
+doc = "Bind a sampled texture reference by name for the next dispatch."
+
+[[functions]]
+name = "acacia_compute_shader_set_storage_texture"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "name_ptr", type = "*const u8" },
+    { name = "name_len", type = "i32" },
+    { name = "render_texture", type = "u64" },
+]
+doc = "Bind an owned render texture to a write-only storage texture binding by name for the next dispatch."
 
 [[functions]]
 name = "acacia_compute_shader_dispatch"

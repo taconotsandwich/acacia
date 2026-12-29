@@ -1865,6 +1865,8 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_int();
         #[cfg(feature = "acacia-compute")]
+        fn acacia_compute_shader_set_storage_texture();
+        #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_texture();
         #[cfg(feature = "acacia-compute")]
         fn acacia_compute_shader_set_vector();
@@ -6277,6 +6279,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_compute_shader_set_float as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_int as *const () as usize);
+    #[cfg(feature = "acacia-compute")]
+    black_box(acacia_compute_shader_set_storage_texture as *const () as usize);
     #[cfg(feature = "acacia-compute")]
     black_box(acacia_compute_shader_set_texture as *const () as usize);
     #[cfg(feature = "acacia-compute")]

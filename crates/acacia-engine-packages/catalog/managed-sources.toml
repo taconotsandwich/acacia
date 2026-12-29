@@ -3402,6 +3402,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-compute"]]
+files = [
+  "ComputeShaderTextureBindingTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-environment3d"]]
 files = [
   "AtmosphereMediumTests.cs",
