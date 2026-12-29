@@ -265,11 +265,12 @@ impl Plugin for UnlitPlugin {
             .add_exclusive_system_to_set(Phase::PreRender, "BuildOpaqueBatches", build_opaque_batches);
 
         // Create/resize the scene-color snapshot pyramid for the forward
-        // transmissive pass. Exclusive (and registered after the systems
-        // above) so it observes CollectDrawLists' output and only allocates
-        // the pyramid when the frame actually has transmissive draws.
+        // transmissive pass, after CollectDrawLists: it only allocates the
+        // pyramid when this frame's lists have transmissive draws.
         app.schedule
-            .add_exclusive_system(Phase::PreRender, prepare_scene_color_target);
+            .add_exclusive_system_to_set(Phase::PreRender, "PrepareSceneColor", prepare_scene_color_target);
+        app.schedule
+            .configure_set_order(Phase::PreRender, "CollectDrawLists", "PrepareSceneColor");
 
         // Render each Camera3D, with the frame steps its outputs read, in the
         // one frame loop of the Render phase.

@@ -299,8 +299,8 @@ impl SceneColorTarget {
 /// PreRender (exclusive) system that creates or resizes the
 /// [`SceneColorTarget`] to match the current [`FrameTarget`].
 ///
-/// Exclusive so it runs after `CollectDrawLists` and can gate on the frame's
-/// transmissive draw list: the pyramid is only allocated once a scene
+/// Scheduled in `"PrepareSceneColor"`, after `"CollectDrawLists"`, to gate on
+/// the frame's transmissive draw list: the pyramid is only allocated once a scene
 /// actually contains a transmissive material (and then kept, so toggling
 /// glass on and off does not churn a multi-megabyte allocation). Headless
 /// worlds (no GPU, no frame target, no PBR pipelines) skip untouched.

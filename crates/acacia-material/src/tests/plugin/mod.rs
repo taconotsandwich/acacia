@@ -169,3 +169,34 @@ fn the_plugin_loads_diffusion_profiles_and_holds_their_table() {
 
     assert_eq!(profile.get().map(|profile| profile.ior), Some(1.5));
 }
+
+/// The scene color pyramid is made when this frame's draw lists have a
+/// transmissive draw, so its system runs after the lists are collected however
+/// late other orders push the collection.
+#[test]
+fn the_scene_color_target_is_prepared_after_the_draw_lists_are_collected() {
+    #[derive(Default)]
+    struct Order(Vec<&'static str>);
+    impl acacia_ecs::Resource for Order {}
+
+    let mut app = App::new();
+    app.add_resource(Order::default());
+    app.schedule
+        .add_exclusive_system_to_set(Phase::PreRender, "ProbeAfterSceneColor", |world: &mut World| {
+            world.resource_mut::<Order>().0.push("after scene color");
+        });
+    app.add_resource(AcaciaRenderer::new());
+    app.add_plugin(UnlitPlugin);
+    app.schedule
+        .add_exclusive_system_to_set(Phase::PreRender, "ProbeBeforeCollect", |world: &mut World| {
+            world.resource_mut::<Order>().0.push("before collect");
+        });
+    app.schedule
+        .configure_set_order(Phase::PreRender, "ProbeBeforeCollect", "CollectDrawLists");
+    app.schedule
+        .configure_set_order(Phase::PreRender, "PrepareSceneColor", "ProbeAfterSceneColor");
+
+    app.update();
+
+    assert_eq!(app.world.resource::<Order>().0, ["before collect", "after scene color"]);
+}
