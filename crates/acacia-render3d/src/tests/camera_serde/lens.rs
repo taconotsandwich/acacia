@@ -53,11 +53,11 @@ fn camera_lens_shutter_and_exposure_mode_round_trip() {
     // The field of view authors in degrees; the clip planes as they are.
     assert_eq!(
         table.get("LensFieldOfView").and_then(acacia_binary::Value::as_float),
-        Some(f64::from(0.75f32.to_degrees()))
+        Some(acacia_binary::f32_to_decimal_f64(0.75f32.to_degrees()))
     );
     assert_eq!(
         table.get("LensNearClip").and_then(acacia_binary::Value::as_float),
-        Some(0.3f32.into())
+        Some(0.3)
     );
     assert_eq!(
         table.get("LensFarClip").and_then(acacia_binary::Value::as_float),

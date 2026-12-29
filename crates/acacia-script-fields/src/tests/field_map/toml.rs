@@ -357,14 +357,7 @@ fn dynamic_binary_toml_round_trip() {
 #[test]
 fn dynamic_math_collections_round_trip_exact_nested_vectors() {
     fn vector(components: &[f32]) -> acacia_binary::Value {
-        acacia_binary::Value::Array(
-            components
-                .iter()
-                .copied()
-                .map(f64::from)
-                .map(acacia_binary::Value::Float)
-                .collect(),
-        )
+        acacia_binary::Value::Array(components.iter().copied().map(acacia_binary::f32_to_value).collect())
     }
 
     for (tag, value, width) in [
