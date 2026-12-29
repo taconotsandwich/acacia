@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | crate root | Re-exports, the editor attributes among them, and the `__private` items the macros expand to |
 | `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`, `EditorImage`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
-| `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing and handle interaction |
+| `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`) and handle interaction |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `PresentationOperation`: what a linked session asks of the editor; `EditorDomOp`, `SavedWindow` |

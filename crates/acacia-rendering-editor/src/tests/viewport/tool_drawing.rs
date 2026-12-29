@@ -339,28 +339,27 @@ fn extension_gizmos_queue_depth_tested_solids_markers_and_shapes_with_acacia_giz
     assert_eq!(point.markers[0].pos_size[3], SCRIPT_GIZMO_POINT_SIZE_PX * 2.0);
     assert_eq!(unpack_depth_mode_tag(point.markers[0].style_flags), 0);
 
-    for &name in &acacia_editor_protocol::viewport::GIZMO_MARKER_SHAPES {
-        let expected_shape = match name {
-            "dot" | "circle" => GizmoMarkerShape::Dot,
-            "ring" => GizmoMarkerShape::Ring,
-            "diamond" => GizmoMarkerShape::Diamond,
-            "cross" => GizmoMarkerShape::Cross,
-            "square" => GizmoMarkerShape::Square,
-            "squareOutline" => GizmoMarkerShape::SquareOutline,
-            other => panic!("GIZMO_MARKER_SHAPES entry '{other}' has no test mapping"),
+    for shape in acacia_editor_protocol::viewport::GizmoMarkerShape::ALL {
+        let expected_shape = match shape {
+            acacia_editor_protocol::viewport::GizmoMarkerShape::Dot => GizmoMarkerShape::Dot,
+            acacia_editor_protocol::viewport::GizmoMarkerShape::Ring => GizmoMarkerShape::Ring,
+            acacia_editor_protocol::viewport::GizmoMarkerShape::Diamond => GizmoMarkerShape::Diamond,
+            acacia_editor_protocol::viewport::GizmoMarkerShape::Cross => GizmoMarkerShape::Cross,
+            acacia_editor_protocol::viewport::GizmoMarkerShape::Square => GizmoMarkerShape::Square,
+            acacia_editor_protocol::viewport::GizmoMarkerShape::SquareOutline => GizmoMarkerShape::SquareOutline,
         };
         let batch = replay_one_gizmo_shape(
             1.5,
             GizmoShape::Marker {
                 position: [0.0; 3],
                 size_px: 10.0,
-                shape: name.into(),
+                shape,
                 color: red,
             },
         );
-        assert_eq!(batch.markers.len(), 1, "marker {name}");
-        assert_eq!(batch.markers[0].shape, expected_shape as u32, "marker {name}");
-        assert!((batch.markers[0].pos_size[3] - 15.0).abs() < 1e-4, "marker {name}");
+        assert_eq!(batch.markers.len(), 1, "marker {shape:?}");
+        assert_eq!(batch.markers[0].shape, expected_shape as u32, "marker {shape:?}");
+        assert!((batch.markers[0].pos_size[3] - 15.0).abs() < 1e-4, "marker {shape:?}");
         assert_eq!(unpack_depth_mode_tag(batch.markers[0].style_flags), 0);
     }
 

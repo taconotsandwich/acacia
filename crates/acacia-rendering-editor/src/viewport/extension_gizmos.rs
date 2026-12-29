@@ -1,5 +1,5 @@
 use acacia_core::{Color, NodePose3D};
-use acacia_editor_protocol::viewport::GizmoShape;
+use acacia_editor_protocol::viewport::{GizmoMarkerShape as ProtocolGizmoMarkerShape, GizmoShape};
 use acacia_editor_theme::viewport::{SCRIPT_GIZMO_POINT_SIZE_PX, rgba_f32};
 use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos3D};
 use glam::{Quat, Vec2, Vec3};
@@ -211,20 +211,17 @@ impl ViewportRenderer {
                         scoped.arrow(origin, origin + rotation * (axis * length), head, color);
                     }
                 }
-                GizmoShape::Marker {
+                &GizmoShape::Marker {
                     position,
                     size_px,
                     shape,
                     color,
                 } => {
-                    let Some(marker_shape) = marker_shape(shape) else {
-                        continue;
-                    };
                     scoped.marker(
-                        Vec3::from_array(*position),
-                        *size_px * scale,
-                        marker_shape,
-                        color_of(*color),
+                        Vec3::from_array(position),
+                        size_px * scale,
+                        marker_shape(shape),
+                        color_of(color),
                     );
                 }
                 GizmoShape::Label { position, text, color } => {
@@ -253,14 +250,13 @@ fn normalize_quat(rotation: [f32; 4]) -> Quat {
     }
 }
 
-fn marker_shape(name: &str) -> Option<GizmoMarkerShape> {
-    match name {
-        "dot" | "circle" => Some(GizmoMarkerShape::Dot),
-        "ring" => Some(GizmoMarkerShape::Ring),
-        "diamond" => Some(GizmoMarkerShape::Diamond),
-        "cross" => Some(GizmoMarkerShape::Cross),
-        "square" => Some(GizmoMarkerShape::Square),
-        "squareOutline" => Some(GizmoMarkerShape::SquareOutline),
-        _ => None,
+fn marker_shape(shape: ProtocolGizmoMarkerShape) -> GizmoMarkerShape {
+    match shape {
+        ProtocolGizmoMarkerShape::Dot => GizmoMarkerShape::Dot,
+        ProtocolGizmoMarkerShape::Ring => GizmoMarkerShape::Ring,
+        ProtocolGizmoMarkerShape::Diamond => GizmoMarkerShape::Diamond,
+        ProtocolGizmoMarkerShape::Cross => GizmoMarkerShape::Cross,
+        ProtocolGizmoMarkerShape::Square => GizmoMarkerShape::Square,
+        ProtocolGizmoMarkerShape::SquareOutline => GizmoMarkerShape::SquareOutline,
     }
 }

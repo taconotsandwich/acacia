@@ -12,7 +12,7 @@ use crate::render_coordinator::gizmos::{ExtensionGizmos, GizmoDrawing};
 use acacia_editor::panels::{GAME_VIEW, VIEWPORT};
 use acacia_editor::state::{EditorState, Node};
 use acacia_editor::test_play_backend::Backend;
-use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoShape};
+use acacia_editor_protocol::viewport::{GizmoBatch, GizmoBatchResult, GizmoMarkerShape, GizmoShape};
 use acacia_script_manifest::editor::GizmoDrawerDeclaration;
 
 const TURRET: &str = "Game.Turret";
@@ -371,13 +371,13 @@ fn invalid_gizmo_shapes_are_dropped_and_reported_once_while_valid_shapes_draw() 
                 GizmoShape::Marker {
                     position: [0.0; 3],
                     size_px: -4.0,
-                    shape: "diamond".into(),
+                    shape: GizmoMarkerShape::Diamond,
                     color: [1.0, 0.0, 0.0, 1.0],
                 },
                 GizmoShape::Marker {
-                    position: [0.0; 3],
+                    position: [f32::NAN, 0.0, 0.0],
                     size_px: 8.0,
-                    shape: "pentagon".into(),
+                    shape: GizmoMarkerShape::Dot,
                     color: [1.0, 0.0, 0.0, 1.0],
                 },
                 GizmoShape::Line {

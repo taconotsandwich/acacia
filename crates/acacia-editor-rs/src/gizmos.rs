@@ -7,6 +7,7 @@ use acacia_script_host::{
 };
 use serde_json::Value;
 
+pub use acacia_editor_protocol::viewport::GizmoMarkerShape;
 pub use acacia_script_host::editor::GizmoTarget;
 
 /// Why an [`EditorGizmos`] draw call was rejected.
@@ -273,11 +274,11 @@ impl EditorGizmos {
             length,
         })
     }
-    /// A screen-sized marker (`"dot"`, `"circle"`, `"ring"`, `"diamond"`, `"cross"`, `"square"`, `"squareOutline"`).
+    /// A screen-sized marker of `shape` at `position`.
     pub fn draw_marker(
         position: [f32; 3],
         size_px: f32,
-        shape: &str,
+        shape: GizmoMarkerShape,
         color: Option<[f32; 4]>,
     ) -> Result<(), GizmoDrawError> {
         finite(position)?;
@@ -285,7 +286,7 @@ impl EditorGizmos {
         add(GizmoShape::Marker {
             position,
             size_px,
-            shape: shape.to_owned(),
+            shape,
             color: color_or_default(color)?,
         })
     }

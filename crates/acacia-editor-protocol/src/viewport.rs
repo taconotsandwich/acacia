@@ -109,8 +109,30 @@ pub struct ToolView {
     pub size: [f32; 2],
 }
 
-/// Marker shape names accepted by [`GizmoShape::Marker`].
-pub const GIZMO_MARKER_SHAPES: [&str; 7] = ["dot", "circle", "ring", "diamond", "cross", "square", "squareOutline"];
+/// Screen-space marker glyph shape carried by [`GizmoShape::Marker`].
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum GizmoMarkerShape {
+    #[default]
+    Dot,
+    Ring,
+    Diamond,
+    Cross,
+    Square,
+    SquareOutline,
+}
+
+impl GizmoMarkerShape {
+    /// Every marker shape variant in declaration order.
+    pub const ALL: [Self; 6] = [
+        Self::Dot,
+        Self::Ring,
+        Self::Diamond,
+        Self::Cross,
+        Self::Square,
+        Self::SquareOutline,
+    ];
+}
 
 /// Why a [`ToolShape`] or [`GizmoShape`] was rejected by host validation.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
@@ -123,8 +145,6 @@ pub enum ShapeValidationError {
     NegativeValue { shape: &'static str, field: &'static str },
     #[error("{shape} mesh must name a valid non-nil mesh asset")]
     InvalidMeshAsset { shape: &'static str },
-    #[error("marker shape '{value}' is unknown")]
-    UnknownMarkerShape { value: String },
 }
 
 fn check_finite(shape: &'static str, field: &'static str, values: &[f32]) -> Result<(), ShapeValidationError> {
@@ -370,13 +390,12 @@ pub enum GizmoShape {
         rotation: [f32; 4],
         length: f32,
     },
-    /// A screen-sized marker at `position`. Accepted `shape` values:
-    /// `"dot"`, `"circle"`, `"ring"`, `"diamond"`, `"cross"`, `"square"`, `"squareOutline"`.
+    /// A screen-sized marker at `position`.
     Marker {
         position: [f32; 3],
         #[serde(rename = "sizePx")]
         size_px: f32,
-        shape: String,
+        shape: GizmoMarkerShape,
         color: [f32; 4],
     },
     /// A world-anchored label at `position`.
@@ -466,9 +485,9 @@ impl ToolShape {
 }
 
 impl GizmoShape {
-    /// Rejects non-finite coordinates, degenerate vectors, negative radii,
-    /// heights, lengths, head sizes or pixel sizes, and unknown marker shape
-    /// names. Box and rect sizes may be negative as long as they are finite.
+    /// Rejects non-finite coordinates, degenerate vectors, and negative radii,
+    /// heights, lengths, head sizes or pixel sizes. Box and rect sizes may be
+    /// negative as long as they are finite.
     pub fn validate(&self) -> Result<(), ShapeValidationError> {
         match self {
             Self::Line { from, to, color } => {
@@ -627,14 +646,11 @@ impl GizmoShape {
             Self::Marker {
                 position,
                 size_px,
-                shape,
                 color,
+                ..
             } => {
                 check_finite("marker", "position", position)?;
                 check_non_negative("marker", "sizePx", *size_px)?;
-                if !GIZMO_MARKER_SHAPES.contains(&shape.as_str()) {
-                    return Err(ShapeValidationError::UnknownMarkerShape { value: shape.clone() });
-                }
                 check_finite("marker", "color", color)
             }
             Self::Label { position, color, .. } => {
