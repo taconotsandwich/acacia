@@ -326,4 +326,92 @@ public sealed partial class EditorApiSurfaceTests
             scale = new[] { 1f, 1f, 1f },
             fields,
         };
+
+    [Fact]
+    public void GizmoTarget_UntypedReadsAuthoredTypesAndNestedPaths()
+    {
+        var drawer = new GizmoDrawerEntry(
+            Acacia.Editor.Inspection.ComponentTypes.Camera3DKey,
+            "Fixture",
+            "DrawCamera",
+            GizmoType.Selected,
+            GizmoDrawers.Bind(
+                (GizmoTarget target, GizmoType type) =>
+                {
+                    float near = target.Get<float>("near");
+                    var tint = target.Get<Color>("tint");
+                    var offset = target.Get<Vector3>("offset");
+                    var linked = target.Get<Acacia.Editor.World.NodeRef>("linked");
+                    int count = target.Get<int>("settings.Count");
+                    if (type == GizmoType.Selected && linked == new Acacia.Editor.World.NodeRef("node-9") && count == 3)
+                    {
+                        EditorGizmos.DrawWireSphere(target.Position + offset, near, tint);
+                    }
+                }
+            )
+        );
+        var missingDrawer = new GizmoDrawerEntry(
+            Acacia.Editor.Inspection.ComponentTypes.Camera3DKey,
+            "Fixture",
+            "DrawMissing",
+            GizmoType.Selected,
+            GizmoDrawers.Bind(
+                (GizmoTarget target, GizmoType _) =>
+                {
+                    target.Get<float>("absent");
+                }
+            )
+        );
+        var request = new
+        {
+            component = Acacia.Editor.Inspection.ComponentTypes.Camera3DKey,
+            targets = new[]
+            {
+                Target(
+                    "cam-1",
+                    selected: true,
+                    new[] { 1f, 2f, 3f },
+                    new
+                    {
+                        near = 0.5f,
+                        tint = new[] { 0.25f, 0.5f, 0.75f, 1f },
+                        offset = new[] { 2f, 0f, 0f },
+                        linked = "node-9",
+                        settings = new { Count = 3 },
+                    }
+                ),
+            },
+            runs = new[]
+            {
+                new
+                {
+                    typeName = "Fixture",
+                    method = "DrawCamera",
+                    targets = new[] { 0 },
+                },
+                new
+                {
+                    typeName = "Fixture",
+                    method = "DrawMissing",
+                    targets = new[] { 0 },
+                },
+            },
+        };
+        using var result = JsonDocument.Parse(
+            GizmoDrawers.Draw(new[] { drawer, missingDrawer }, JsonSerializer.SerializeToUtf8Bytes(request))
+        );
+
+        Assert.Equal(
+            """[{"kind":"wireSphere","color":[0.25,0.5,0.75,1],"center":[3,2,3],"radius":0.5}]""",
+            result.RootElement.GetProperty("shapes").GetRawText()
+        );
+        Assert.Equal(
+            new[]
+            {
+                "Gizmo drawer 'Fixture.DrawMissing' failed on node 'cam-1': KeyNotFoundException: "
+                    + "Node 'cam-1' has no authored value for field 'absent'.",
+            },
+            result.RootElement.GetProperty("errors").EnumerateArray().Select(error => error.GetString())
+        );
+    }
 }

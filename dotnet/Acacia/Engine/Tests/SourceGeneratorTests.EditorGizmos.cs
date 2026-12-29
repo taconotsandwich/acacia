@@ -124,6 +124,100 @@ public partial class SourceGeneratorTests
         Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
     }
 
+    [Fact]
+    public void DrawGizmo_WithDescriptorKey_ListsNonGenericDrawers()
+    {
+        const string source = """
+            using System.Collections.Generic;
+            using Acacia.Editor.Viewports;
+
+            namespace Studio
+            {
+                public static class Log
+                {
+                    public static readonly List<string> Calls = new List<string>();
+                }
+
+                public static class DescriptorDrawers
+                {
+                    [DrawGizmo("acacia.render3d.Camera3D", GizmoType.Selected)]
+                    public static void DrawCamera(GizmoTarget target, GizmoType type) =>
+                        Log.Calls.Add("DrawCamera " + type);
+
+                    [DrawGizmo("script://Rust/game::RustTurret", GizmoType.Selected | GizmoType.NotSelected)]
+                    private static void DrawRustTurret(GizmoTarget target, GizmoType type) =>
+                        Log.Calls.Add("DrawRustTurret " + type);
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    "gizmo acacia.render3d.Camera3D Studio.DescriptorDrawers DrawCamera 1",
+                    "gizmo script://Rust/game::RustTurret Studio.DescriptorDrawers DrawRustTurret 3",
+                },
+                declared.Entries
+            );
+
+            foreach (Action run in declared.Runs)
+                run();
+            Assert.Equal(
+                new[] { "DrawCamera Selected", "DrawRustTurret Selected, NotSelected" },
+                Assert.IsType<List<string>>(declared.StaticField("Studio.Log", "Calls"))
+            );
+        });
+    }
+
+    [Fact]
+    public void WrongDescriptorKeyDrawGizmoSignature_IsCompileError()
+    {
+        const string source = """
+            using Acacia.Editor.Viewports;
+
+            public sealed class Turret { }
+
+            public sealed class BadDescriptorDrawers
+            {
+                [DrawGizmo("acacia.render3d.Camera3D", GizmoType.Selected)]
+                public static void WrongTarget(GizmoTarget<Turret> target, GizmoType type) { }
+
+                [DrawGizmo("  ", GizmoType.Selected)]
+                public static void BlankKey(GizmoTarget target, GizmoType type) { }
+
+                [DrawGizmo("acacia.render3d.Camera3D", (GizmoType)0)]
+                public static void Never(GizmoTarget target, GizmoType type) { }
+
+                [DrawGizmo("acacia.render3d.Camera3D", GizmoType.Selected)]
+                public static void Generic<T>(GizmoTarget target, GizmoType type) { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.All(fixture.Errors, diagnostic => Assert.Equal("ACACIA701", diagnostic.Id));
+        string[] messages = fixture.Errors.Select(diagnostic => diagnostic.GetMessage()).ToArray();
+        Assert.Equal(4, messages.Length);
+        AssertMessage(
+            messages,
+            "'BadDescriptorDrawers.WrongTarget(",
+            "must be static, return void and take (GizmoTarget target, GizmoType type)"
+        );
+        AssertMessage(messages, "'BadDescriptorDrawers.BlankKey(", "non-empty component descriptor key");
+        AssertMessage(
+            messages,
+            "'BadDescriptorDrawers.Never(",
+            "must name GizmoType.Selected, GizmoType.NotSelected or both"
+        );
+        AssertMessage(messages, "'BadDescriptorDrawers.Generic<T>(", "must not be generic");
+        Assert.DoesNotContain("EditorDeclarations.g.cs", fixture.GeneratedFiles);
+    }
+
     private static void AssertMessage(string[] messages, string method, string error) =>
         Assert.Contains(messages, message =>
             message.StartsWith("[DrawGizmo]", StringComparison.Ordinal)

@@ -3,6 +3,7 @@ use std::hash::Hash;
 
 mod component_editor_structs;
 mod declared_menu_items;
+mod descriptor_targets;
 mod editor_events;
 mod graph_extensions;
 mod live_lifecycle;
