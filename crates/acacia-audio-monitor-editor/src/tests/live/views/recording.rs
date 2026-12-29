@@ -564,8 +564,14 @@ fn a_window_that_updates_before_its_canvas_mounts_has_nothing_to_write_and_does_
                 HostRequest::Editor { api, .. } if api == "Acacia.Editor.Session.Application.PlayModeState" => {
                     Ok(json!("Edit"))
                 }
-                HostRequest::Editor { api, .. } => Err(format!("unexpected host request {api}")),
-                _ => Err("unexpected host request".into()),
+                HostRequest::Editor { api, .. } => Err(acacia_editor_protocol::EditorHostError {
+                    kind: acacia_editor_protocol::EditorHostErrorKind::MissingRoute,
+                    message: format!("unexpected host request {api}"),
+                }),
+                _ => Err(acacia_editor_protocol::EditorHostError {
+                    kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                    message: "unexpected host request".into(),
+                }),
             }),
         )
         .unwrap();

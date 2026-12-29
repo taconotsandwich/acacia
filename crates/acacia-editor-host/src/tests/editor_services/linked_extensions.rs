@@ -177,7 +177,11 @@ impl LinkedEditors for StubLinkedEditors {
         _: &BTreeSet<String>,
         _: Option<&std::path::Path>,
         _: &serde_json::Value,
-        _: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<serde_json::Value, String>>,
+        _: Box<
+            dyn Fn(
+                acacia_editor_rs::native::HostRequest,
+            ) -> Result<serde_json::Value, acacia_editor_protocol::EditorHostError>,
+        >,
     ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
         unreachable!("initialize is not called by project_linked_plugins")
     }

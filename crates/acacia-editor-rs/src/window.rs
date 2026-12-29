@@ -367,14 +367,23 @@ impl EditorWindowRegistry {
 }
 
 pub(crate) fn dispatch(route: &str, arguments: &Value) -> Option<Result<Value, EditorContextError>> {
-    use acacia_editor_protocol::routes::api;
+    use acacia_editor_protocol::{EditorHostErrorKind, routes::api};
     let map_window = |error: EditorWindowError| match error {
         EditorWindowError::EditorContext(error) => error,
         EditorWindowError::SessionUnavailable | EditorWindowError::SessionRetiring => {
             EditorContextError::WindowSessionUnavailable
         }
         EditorWindowError::Retired => EditorContextError::WindowRetired,
-        other => EditorContextError::HostRejected(other.to_string()),
+        other @ (EditorWindowError::NonPositiveUpdateInterval | EditorWindowError::InvalidDeclaration(_)) => {
+            EditorContextError::HostRejected {
+                kind: EditorHostErrorKind::InvalidArguments,
+                message: other.to_string(),
+            }
+        }
+        other => EditorContextError::HostRejected {
+            kind: EditorHostErrorKind::HostFailure,
+            message: other.to_string(),
+        },
     };
     Some(match route {
         api::EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS => EditorWindowRegistry::get_registered_windows()

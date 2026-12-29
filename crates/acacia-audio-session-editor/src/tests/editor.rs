@@ -175,7 +175,10 @@ impl Editor {
         let tokens = Cell::new(1_u64 << 63);
         let host = Box::new(move |request| match request {
             HostRequest::Editor { api, arguments } => {
-                let answered = answer(&api, &arguments);
+                let answered = answer(&api, &arguments).map_err(|message| acacia_editor_protocol::EditorHostError {
+                    kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                    message,
+                });
                 asked.borrow_mut().push((api, arguments));
                 answered
             }
@@ -187,7 +190,15 @@ impl Editor {
                 let drained = std::mem::take(&mut *played.borrow_mut());
                 Ok(json!(drain_events(&drained)))
             }
-            HostRequest::Presentation { operation, .. } => presented.borrow_mut().answer(operation),
+            HostRequest::Presentation { operation, .. } => {
+                presented
+                    .borrow_mut()
+                    .answer(operation)
+                    .map_err(|message| acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::State,
+                        message,
+                    })
+            }
         });
         let linked = LinkedEditorSession::default();
         let failures = linked

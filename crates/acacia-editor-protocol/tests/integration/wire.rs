@@ -61,6 +61,19 @@ fn failure_uses_the_canonical_envelope() {
 }
 
 #[test]
+fn error_kinds_keep_canonical_wire_and_csharp_names() {
+    assert_eq!(EditorHostErrorKind::ALL.len(), 9);
+    for &kind in EditorHostErrorKind::ALL {
+        let encoded = serde_json::to_value(kind).unwrap();
+        assert_eq!(encoded, json!(kind.wire_name()));
+        assert_eq!(serde_json::from_value::<EditorHostErrorKind>(encoded).unwrap(), kind);
+        assert!(!kind.csharp_name().is_empty());
+    }
+    assert_eq!(EditorHostErrorKind::IO.wire_name(), "Io");
+    assert_eq!(EditorHostErrorKind::IO.csharp_name(), "IO");
+}
+
+#[test]
 fn incomplete_request_envelopes_are_rejected() {
     for incomplete in [r#"{"api":"X"}"#, r#"{"api":"X","arguments":null}"#] {
         assert!(

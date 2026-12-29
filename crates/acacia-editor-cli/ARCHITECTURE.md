@@ -15,9 +15,10 @@ Package: `acacia-editor`. Zone: tooling.
 - Links the package editor crates a headless session needs, per engine
   package, so their routes and Play presets reach the editor registry,
   which `initialize_editor_registry` loads for this process.
-- Writes `dotnet/Acacia/Editor/RouteIds.g.cs` from the registered
-  routes, or checks it for drift (`acacia-editor-routes`). A route of an
-  engine package sits in an `#if` block of that package's define.
+- Writes `dotnet/Acacia/Editor/RouteIds.g.cs` and
+  `dotnet/Acacia/Editor/EditorHostErrorKind.g.cs` from the protocol and
+  registered routes, or checks them for drift (`acacia-editor-routes`). A
+  route of an engine package sits in an `#if` block of that package's define.
 
 ## Layout
 
@@ -27,7 +28,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/editor.rs` | `InternalEditorAction`, `cmd_internal_editor`, `open_in_process`, `SessionDriver`, the component manifest for a project |
 | `src/scripts.rs` | A project path's scripts with no editor session: `create_project_script`, and `build_project_scripts`, stopped by a caller-owned flag |
 | `src/package_editors.rs` | Generated `register` calls of the package editor crates |
-| `src/bin/acacia-editor-routes.rs` | The C# route table generator and drift check |
+| `src/bin/acacia-editor-routes.rs` | The C# route table and error kind generator and drift check |
 | `src/error.rs` | `EditorCliError` |
 
 ## Key types
@@ -79,8 +80,8 @@ idle timeout.
   `route_threading_parity`, which runs a project workflow on the session
   thread and in-thread and compares them.
 - `src/tests/route_registry/`: descriptor, generated `RouteIds.g.cs`
-  parity and `route_schema` snapshot tests over the
-  linked core and package routes.
+  and `EditorHostErrorKind.g.cs` parity and `route_schema` snapshot tests
+  over the linked core and package routes.
 - Steps: `breadth.acacia-editor-cli`, `editor.cli-session`,
   `replay.cli-session-log`. `just check bindgen` runs the route table
   drift check.

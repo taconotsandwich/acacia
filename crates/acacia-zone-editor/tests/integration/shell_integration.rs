@@ -220,14 +220,21 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     let refused_ref = Rc::clone(&refused);
 
     let host = Box::new(move |request| match request {
-        HostRequest::Editor { api, .. } => Err(format!("No route '{api}'")),
+        HostRequest::Editor { api, .. } => Err(acacia_editor_protocol::EditorHostError {
+            kind: acacia_editor_protocol::EditorHostErrorKind::MissingRoute,
+            message: format!("No route '{api}'"),
+        }),
         HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
         HostRequest::Presentation { operation, .. } => execute(
             operation,
             &mut elements_ref.borrow_mut(),
             &mut texts_ref.borrow_mut(),
             &refused_ref.borrow(),
-        ),
+        )
+        .map_err(|message| acacia_editor_protocol::EditorHostError {
+            kind: acacia_editor_protocol::EditorHostErrorKind::State,
+            message,
+        }),
     });
 
     let session = LinkedEditorSession::default();

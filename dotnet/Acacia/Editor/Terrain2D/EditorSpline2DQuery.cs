@@ -11,10 +11,10 @@ namespace Acacia.Editor.Terrain2D;
 internal sealed class EditorSpline2DQuery : ISpline2DQuery
 {
     public void Validate(IReadOnlyList<SplinePoint2D> points) =>
-        EditorApi.Invoke(RouteIds.EDITOR_SESSION_SPLINE2D_VALIDATE, EditorApi.Arg("points", points));
+        EditorApi.InvokeRuntimeAdapter(RouteIds.EDITOR_SESSION_SPLINE2D_VALIDATE, EditorApi.Arg("points", points));
 
     public float Length(IReadOnlyList<SplinePoint2D> points, bool closed) =>
-        EditorApi.Invoke<float>(
+        EditorApi.InvokeRuntimeAdapter<float>(
             RouteIds.EDITOR_SESSION_SPLINE2D_LENGTH,
             EditorApi.Arg("points", points),
             EditorApi.Arg("closed", closed)
@@ -27,7 +27,7 @@ internal sealed class EditorSpline2DQuery : ISpline2DQuery
         bool byDistance
     )
     {
-        var sample = EditorApi.Invoke<EditorSpline2DSample>(
+        var sample = EditorApi.InvokeRuntimeAdapter<EditorSpline2DSample>(
             RouteIds.EDITOR_SESSION_SPLINE2D_SAMPLE,
             EditorApi.Arg("points", points),
             EditorApi.Arg("closed", closed),
@@ -44,7 +44,7 @@ internal sealed class EditorSpline2DQuery : ISpline2DQuery
         out SplineNearest2D nearest
     )
     {
-        var answer = EditorApi.Invoke<EditorSpline2DNearest>(
+        var answer = EditorApi.InvokeRuntimeAdapter<EditorSpline2DNearest>(
             RouteIds.EDITOR_SESSION_SPLINE2D_CLOSEST_POINT,
             EditorApi.Arg("points", points),
             EditorApi.Arg("closed", closed),
@@ -55,7 +55,7 @@ internal sealed class EditorSpline2DQuery : ISpline2DQuery
     }
 
     public SplinePoint2D[] Split(IReadOnlyList<SplinePoint2D> points, bool closed, float fraction) =>
-        EditorApi.Invoke<SplinePoint2D[]>(
+        EditorApi.InvokeRuntimeAdapter<SplinePoint2D[]>(
             RouteIds.EDITOR_SESSION_SPLINE2D_SPLIT,
             EditorApi.Arg("points", points),
             EditorApi.Arg("closed", closed),

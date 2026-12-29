@@ -277,7 +277,7 @@ values = [1.0]
                 }
                 let resp = EditorHost.dispatch(&mut sess_c.borrow_mut(), req);
                 if let Some(err) = resp.error {
-                    Err(err.message)
+                    Err(err)
                 } else {
                     Ok(resp
                         .value
@@ -289,7 +289,15 @@ values = [1.0]
                 operation: PresentationOperation::TakeEvents,
                 ..
             } => Ok(json!(std::mem::take(&mut *ev_c.borrow_mut()))),
-            HostRequest::Presentation { operation, .. } => dom_c.borrow_mut().answer(operation),
+            HostRequest::Presentation { operation, .. } => {
+                dom_c
+                    .borrow_mut()
+                    .answer(operation)
+                    .map_err(|message| acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::State,
+                        message,
+                    })
+            }
         });
 
         let linked = LinkedEditorSession::default();

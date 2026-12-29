@@ -69,7 +69,15 @@ impl Editor {
         let (asked, presented, played) = (Rc::clone(&play), Rc::clone(&written), Rc::clone(&events));
         let tokens = Cell::new(1_u64 << 62);
         let host = Box::new(move |request| match request {
-            HostRequest::Editor { api, arguments } => asked.borrow_mut().answer(&api, &arguments),
+            HostRequest::Editor { api, arguments } => {
+                asked
+                    .borrow_mut()
+                    .answer(&api, &arguments)
+                    .map_err(|message| acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                        message,
+                    })
+            }
             HostRequest::ClaimToken => Ok(json!(tokens.replace(tokens.get() + 1))),
             HostRequest::Presentation { operation, .. } => match operation {
                 PresentationOperation::TakeEvents => Ok(json!(played.take())),
@@ -78,7 +86,10 @@ impl Editor {
                     presented.borrow_mut().apply(op);
                     Ok(json!(Ok::<(), UICommandError>(())))
                 }
-                other => Err(format!("the window has no use for {other:?}")),
+                other => Err(acacia_editor_protocol::EditorHostError {
+                    kind: acacia_editor_protocol::EditorHostErrorKind::State,
+                    message: format!("the window has no use for {other:?}"),
+                }),
             },
         });
         let linked = LinkedEditorSession::default();

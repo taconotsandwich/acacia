@@ -98,7 +98,10 @@ pub(crate) fn dispatch(
                 EditorSessionError::CommandCallback { id, detail } => {
                     crate::EditorContextError::CommandCallback { id, detail }
                 }
-                other => crate::EditorContextError::HostRejected(other.to_string()),
+                other => crate::EditorContextError::HostRejected {
+                    kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+                    message: other.to_string(),
+                },
             }),
         ),
         method @ ("GetRegisteredCommands" | "Search" | "GetRegisteredMenuItems" | "GetRegisteredShortcuts") => {

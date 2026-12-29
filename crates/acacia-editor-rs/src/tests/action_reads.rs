@@ -182,7 +182,10 @@ fn session(pending: &Rc<RefCell<Vec<PresentationUIEvent>>>) -> EditorPluginSessi
             let drained = std::mem::take(&mut *pending.borrow_mut());
             Ok(json!(drained))
         }
-        _ => Err("the fixture host answers only event drains".into()),
+        _ => Err(acacia_editor_protocol::EditorHostError {
+            kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,
+            message: "the fixture host answers only event drains".into(),
+        }),
     })
 }
 

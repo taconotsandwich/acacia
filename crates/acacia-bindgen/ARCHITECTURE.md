@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | `emit_web_bridge` | The browser bridge in `#![no_std]` Rust, Emscripten JS library and host JS (`emitters::emit_web_bridge_rust`, `emitters::emit_web_bridge_js`), with `lowering` (`undeclared_web_length`), `types`, `audio_processors`, `runtime`, `rust_parts` and the JS files under `src/emit_web_bridge/` |
 | `emit_timeline`, `timeline_loader`, `timeline_validate` | Timeline track C# from `api/timeline/timeline.toml` |
 | `emit_ui_properties` | UI property id declarations (`UIPropertyId.g.cs`) from `acacia-ui-style`; per-call `acacia_ui_*` P/Invokes and `FfiDomRect`/`FfiUIEvent` come from `api/ui.toml` |
-| `emit_editor_routes` | Managed editor route constants from `RouteId`s, each package route inside an `#if` of its packages |
+| `emit_editor_routes` | Managed editor route constants (`RouteIds.g.cs`, each package route in its `#if`) and `EditorHostErrorKind.g.cs` |
 | `emit_plugin` | `PluginBindings` from one plugin API file |
 | `audio_bus_gen` | `load_audio_bus_config`, `next_available_project_bus_id`, `AudioBusEntry` |
 
@@ -105,7 +105,7 @@ output names. It never writes. `--plugin-api` writes one plugin's
 
 - `acacia-api-desc` (component descriptor keys),
   `acacia-audio-plugin-api` (`AUDIO_PROCESSOR_ABI_VERSION`, which the
-  browser bridge checks), `acacia-editor-protocol` (`RouteId`),
+  browser bridge checks), `acacia-editor-protocol` (`RouteId`, `EditorHostErrorKind`),
   `acacia-ui-api` (the UI contract), `acacia-ui-style` under `ui`.
   Third-party: `serde`, `toml`, `thiserror`, `xxhash-rust`.
 - Dependents: `acacia-build`, `acacia-editor-cli`, `acacia-audio-authoring-editor`,
@@ -144,6 +144,6 @@ output names. It never writes. `--plugin-api` writes one plugin's
   `--plugin-api` with `--plugin-key` and `--plugin-out`.
 - `just check bindgen` runs `--check`, then the `acacia-editor-routes`
   binary of `acacia-editor-cli`, which uses `emit_editor_routes` for
-  `dotnet/Acacia/Editor/RouteIds.g.cs`.
+  `RouteIds.g.cs` and `EditorHostErrorKind.g.cs` under `dotnet/Acacia/Editor/`.
 - `crates/acacia-build/src/build/web_bridge.rs` calls the web bridge
   emitters on `ApiModel::load_workspace`.

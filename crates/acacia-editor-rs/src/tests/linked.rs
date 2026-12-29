@@ -1,5 +1,6 @@
 use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use serde_json::{Value, json};
 
 use super::{CALLS, PROJECT, TEST_GATE};
@@ -15,7 +16,7 @@ fn plugins(names: &[&str]) -> BTreeSet<String> {
     names.iter().map(|name| (*name).to_owned()).collect()
 }
 
-fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Result<Value, String>> {
+fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>> {
     let requests = Rc::clone(requests);
     Box::new(move |request| match request {
         HostRequest::Editor { api, .. } => {
@@ -23,7 +24,10 @@ fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Resul
             Ok("linked".into())
         }
         HostRequest::ClaimToken => Ok(json!(1_u64 << 63)),
-        HostRequest::Presentation { .. } => Err("No presentation in this test".into()),
+        HostRequest::Presentation { .. } => Err(EditorHostError {
+            kind: EditorHostErrorKind::State,
+            message: "No presentation in this test".into(),
+        }),
     })
 }
 

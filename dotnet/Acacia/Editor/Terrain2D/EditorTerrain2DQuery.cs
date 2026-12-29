@@ -12,7 +12,7 @@ namespace Acacia.Editor.Terrain2D;
 internal sealed class EditorTerrain2DQuery : ITerrain2DQuery
 {
     public Vector2[] ComputeOutline(IReadOnlyList<SplinePoint2D> points, bool closed, int detail) =>
-        EditorApi.Invoke<Vector2[]>(
+        EditorApi.InvokeRuntimeAdapter<Vector2[]>(
             RouteIds.EDITOR_SESSION_TERRAIN2D_COMPUTE_OUTLINE,
             EditorApi.Arg("points", points),
             EditorApi.Arg("closed", closed),
@@ -28,7 +28,7 @@ internal sealed class EditorTerrain2DQuery : ITerrain2DQuery
         out ShapePointStyle style
     )
     {
-        var answer = EditorApi.Invoke<EditorTerrain2DSplitStyle>(
+        var answer = EditorApi.InvokeRuntimeAdapter<EditorTerrain2DSplitStyle>(
             RouteIds.EDITOR_SESSION_TERRAIN2D_SPLIT_STYLE,
             EditorApi.Arg("points", points),
             EditorApi.Arg("styles", pointStyles),

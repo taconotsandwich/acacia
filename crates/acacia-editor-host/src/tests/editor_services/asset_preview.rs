@@ -71,7 +71,9 @@ impl LinkedEditors for RecordingPreviews {
         _plugins: &BTreeSet<String>,
         _project: Option<&Path>,
         _state: &Value,
-        _host: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<Value, String>>,
+        _host: Box<
+            dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<Value, acacia_editor_protocol::EditorHostError>,
+        >,
     ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
         self.running.set(true);
         Ok(json!([]))

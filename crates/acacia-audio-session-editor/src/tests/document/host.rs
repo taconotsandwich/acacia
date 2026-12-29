@@ -55,7 +55,7 @@ fn undo_asks_the_editor_and_reports_its_refusal() {
     assert!(
         matches!(
             &error,
-            DocumentError::EditorContext(EditorContextError::HostRejected(message))
+            DocumentError::EditorContext(EditorContextError::HostRejected { message, .. })
                 if message.contains("Nothing to undo")
         ),
         "{error}"

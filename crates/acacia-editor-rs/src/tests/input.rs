@@ -1,5 +1,5 @@
 use crate::{EditorContext, native::HostRequest};
-use acacia_editor_protocol::routes::api;
+use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind, routes::api};
 use serde_json::json;
 use std::rc::Rc;
 
@@ -12,7 +12,10 @@ fn editor_context_reports_game_view_key_validation_errors() {
             };
             assert_eq!(route, api::EDITOR_WINDOW_GAME_VIEW_SEND_INPUT);
             assert_eq!(arguments, json!({"keys": ["KeyA"]}));
-            Err("game view key input failed: unknown keyboard control 'KeyA'".into())
+            Err(EditorHostError {
+                kind: EditorHostErrorKind::State,
+                message: "game view key input failed: unknown keyboard control 'KeyA'".into(),
+            })
         }),
         Default::default(),
         None,
@@ -25,8 +28,10 @@ fn editor_context_reports_game_view_key_validation_errors() {
         assert!(
             matches!(
                 error,
-                crate::EditorContextError::HostRejected(ref message)
-                    if message.contains("unknown keyboard control 'KeyA'")
+                crate::EditorContextError::HostRejected {
+                    kind: EditorHostErrorKind::State,
+                    ref message,
+                } if message.contains("unknown keyboard control 'KeyA'")
             ),
             "{error}"
         );

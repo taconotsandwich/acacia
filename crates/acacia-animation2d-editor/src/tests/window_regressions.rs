@@ -210,7 +210,7 @@ impl WindowHarness {
                     stats_c.borrow_mut().poll_bake_calls += 1;
                 }
                 if let Some(err) = resp.error {
-                    Err(err.message)
+                    Err(err)
                 } else {
                     let val = resp
                         .value
@@ -226,7 +226,15 @@ impl WindowHarness {
                 operation: PresentationOperation::TakeEvents,
                 ..
             } => Ok(json!(std::mem::take(&mut *ev_c.borrow_mut()))),
-            HostRequest::Presentation { operation, .. } => dom_c.borrow_mut().answer(operation),
+            HostRequest::Presentation { operation, .. } => {
+                dom_c
+                    .borrow_mut()
+                    .answer(operation)
+                    .map_err(|message| acacia_editor_protocol::EditorHostError {
+                        kind: acacia_editor_protocol::EditorHostErrorKind::State,
+                        message,
+                    })
+            }
         });
 
         let linked = LinkedEditorSession::default();

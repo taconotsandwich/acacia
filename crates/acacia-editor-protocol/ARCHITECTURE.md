@@ -9,8 +9,8 @@ Package: none. Zone: tooling.
 
 ## Responsibilities
 
-- Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`
-  and `EditorHostError` with their JSON encode and decode functions.
+- Defines `EditorHostRequest`, `EditorHostResponse`, `EditorHostValue`,
+  `EditorHostError` and `EditorHostErrorKind` (`ALL`, `wire_name`, `csharp_name`).
 - Declares every route once as a `RouteSpec`: constant, api name, kind, scope,
   agent and off-thread marks, requirements, arguments, result, refresh targets
   and `Route`. `compiled_with` names the engine packages a route is compiled

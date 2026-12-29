@@ -71,9 +71,11 @@ Package: none. Zone: tooling.
    nodes primary first (`show` refuses one that does not), and
    `FieldHandle::set_value` writes all of them in one route call.
 6. Engine-side APIs return typed `<Subject>Error` enums derived with
-   `thiserror`, while author-implemented extension traits and action
-   callbacks return `Result<_, Box<dyn std::error::Error + Send + Sync>>`
-   so extensions can propagate any error type with `?`.
+   `thiserror` (`EditorContextError::HostRejected` keeps
+   `acacia_editor_protocol::EditorHostErrorKind` and the host message),
+   while author-implemented extension traits and action callbacks return
+   `Result<_, Box<dyn std::error::Error + Send + Sync>>` so extensions
+   can propagate any error type with `?`.
 
 ## Dependencies
 

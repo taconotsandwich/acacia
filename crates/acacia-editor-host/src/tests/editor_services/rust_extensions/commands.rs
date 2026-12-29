@@ -83,7 +83,11 @@ impl acacia_editor_rs::LinkedEditors for LinkedValidators {
         _: &std::collections::BTreeSet<String>,
         _: Option<&std::path::Path>,
         _: &serde_json::Value,
-        _: Box<dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<serde_json::Value, String>>,
+        _: Box<
+            dyn Fn(
+                acacia_editor_rs::native::HostRequest,
+            ) -> Result<serde_json::Value, acacia_editor_protocol::EditorHostError>,
+        >,
     ) -> Result<serde_json::Value, acacia_editor_rs::LinkedEditorError> {
         unreachable!("only the validators are read")
     }
