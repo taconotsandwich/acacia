@@ -74,7 +74,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    key: on an entity without the component it fails with
    `ComponentNotFound` and adds nothing. Every light record carries
    `bake_mode` as a read-only field: light sets preserve the existing
-   component's `bake_mode` on both immediate and deferred paths. Rect and
+   component's `bake_mode` on both immediate and deferred paths. Directional,
+   point, spot and rect records carry `cookie` (plus `cookie_size_x/y` on
+   directional and `ies_profile` on point/spot), validating `FfiTextureRef`
+   via `texture_ref_from_wire` before writing. Rect and
    disc luminance and range are derived, so they have read-only getters
    and no record field.
 5. A set or capture request refuses with `InvalidArgument` (or

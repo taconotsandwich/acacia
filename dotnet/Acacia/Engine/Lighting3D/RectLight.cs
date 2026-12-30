@@ -252,6 +252,18 @@ public sealed partial class RectLight : Component3D
         }
     }
 
+    /// <summary>Emitter-face cookie texture; <see cref="TextureRef.Empty"/> means no cookie.</summary>
+    public TextureRef Cookie
+    {
+        get => TextureRef.FromFfi(ReadData().Cookie);
+        set
+        {
+            var data = ReadData();
+            data.Cookie = value.ToFfi();
+            WriteData(data);
+        }
+    }
+
     /// <summary>How this light splits direct and indirect lighting between runtime and baked GI.</summary>
     public LightBakeMode BakeMode => ReadData().BakeMode;
 

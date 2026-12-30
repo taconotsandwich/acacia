@@ -297,6 +297,30 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
+    /// <summary>Projected cone cookie texture; <see cref="TextureRef.Empty"/> means no cookie.</summary>
+    public TextureRef Cookie
+    {
+        get => TextureRef.FromFfi(ReadData().Cookie);
+        set
+        {
+            var data = ReadData();
+            data.Cookie = value.ToFfi();
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Photometric IES profile texture; <see cref="TextureRef.Empty"/> means uniform emission.</summary>
+    public TextureRef IesProfile
+    {
+        get => TextureRef.FromFfi(ReadData().IesProfile);
+        set
+        {
+            var data = ReadData();
+            data.IesProfile = value.ToFfi();
+            WriteData(data);
+        }
+    }
+
     /// <summary>How this light splits direct and indirect lighting between runtime and baked GI.</summary>
     public LightBakeMode BakeMode => ReadData().BakeMode;
 

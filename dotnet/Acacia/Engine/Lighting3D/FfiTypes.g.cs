@@ -32,6 +32,7 @@ public enum Light3DError : byte
     ColorTemperatureOutOfRange = 16,
     VolumetricIntensityOutOfRange = 17,
     ShadowBiasOutOfRange = 18,
+    CookieSizeOutOfRange = 19,
 }
 
 public enum ProbeVolumeMode : byte

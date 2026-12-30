@@ -3,12 +3,14 @@ use crate::ffi_types::{
     FfiSpotLight3D,
 };
 use acacia_app::RenderLayerMask;
-use acacia_core::Color;
+use acacia_core::engine::{asset_id_from_bytes, texture_ref_from_wire};
+use acacia_core::{Color, TextureRef};
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{
     AtmosphereLight, DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight, ShadowBias, SpotLight3D,
 };
 use acacia_scripting_core::checked_write::read_component;
+use acacia_scripting_core::types::FfiTextureRef;
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
@@ -70,6 +72,11 @@ fn encode_bake_mode(mode: LightBakeMode) -> FfiLightBakeMode {
     }
 }
 
+fn decode_texture_ref(field: &'static str, value: FfiTextureRef) -> Result<TextureRef, RecordError> {
+    texture_ref_from_wire(value.kind, value.handle, asset_id_from_bytes(value.asset_id))
+        .map_err(|error| RecordError::TextureRef(field, error))
+}
+
 fn decode_directional(
     current: &DirectionalLight3D,
     data: &FfiDirectionalLight3D,
@@ -86,6 +93,7 @@ fn decode_directional(
         FfiAtmosphereLight::SECONDARY => AtmosphereLight::Secondary,
         _ => return Err(RecordError::Undefined("invalid atmosphere light role")),
     };
+    let cookie = decode_texture_ref("cookie", data.cookie)?;
     let shadow_bias = decode_shadow_bias(
         has_shadow_bias,
         data.shadow_bias_depth,
@@ -104,15 +112,19 @@ fn decode_directional(
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
+        .with_cookie(cookie)
+        .with_cookie_size(Vec2::new(data.cookie_size_x, data.cookie_size_y))?
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLight3D {
     let color = light.color();
+    let cookie_size = light.cookie_size();
     let (has_shadow_bias, shadow_bias_depth, shadow_bias_slope, shadow_bias_normal) =
         encode_shadow_bias(light.shadow_bias());
     FfiDirectionalLight3D {
+        cookie: FfiTextureRef::from(light.cookie()),
         color_r: color.r,
         color_g: color.g,
         color_b: color.b,
@@ -123,6 +135,8 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
         shadow_bias_depth,
         shadow_bias_slope,
         shadow_bias_normal,
+        cookie_size_x: cookie_size.x,
+        cookie_size_y: cookie_size.y,
         shadow_resolution: light.shadow_resolution(),
         layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
@@ -145,6 +159,8 @@ fn decode_point(current: &PointLight3D, data: &FfiPointLight3D) -> Result<PointL
         data.use_color_temperature,
         data.has_shadow_bias,
     )?;
+    let cookie = decode_texture_ref("cookie", data.cookie)?;
+    let ies_profile = decode_texture_ref("ies_profile", data.ies_profile)?;
     let shadow_bias = decode_shadow_bias(
         has_shadow_bias,
         data.shadow_bias_depth,
@@ -163,6 +179,8 @@ fn decode_point(current: &PointLight3D, data: &FfiPointLight3D) -> Result<PointL
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
+        .with_cookie(cookie)
+        .with_ies_profile(ies_profile)
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
@@ -172,6 +190,8 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
     let (has_shadow_bias, shadow_bias_depth, shadow_bias_slope, shadow_bias_normal) =
         encode_shadow_bias(light.shadow_bias());
     FfiPointLight3D {
+        cookie: FfiTextureRef::from(light.cookie()),
+        ies_profile: FfiTextureRef::from(light.ies_profile()),
         color_r: color.r,
         color_g: color.g,
         color_b: color.b,
@@ -202,6 +222,8 @@ fn decode_spot(current: &SpotLight3D, data: &FfiSpotLight3D) -> Result<SpotLight
         data.use_color_temperature,
         data.has_shadow_bias,
     )?;
+    let cookie = decode_texture_ref("cookie", data.cookie)?;
+    let ies_profile = decode_texture_ref("ies_profile", data.ies_profile)?;
     let shadow_bias = decode_shadow_bias(
         has_shadow_bias,
         data.shadow_bias_depth,
@@ -223,6 +245,8 @@ fn decode_spot(current: &SpotLight3D, data: &FfiSpotLight3D) -> Result<SpotLight
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
         .with_volumetric_intensity(data.volumetric_intensity)?
+        .with_cookie(cookie)
+        .with_ies_profile(ies_profile)
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
@@ -232,6 +256,8 @@ pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
     let (has_shadow_bias, shadow_bias_depth, shadow_bias_slope, shadow_bias_normal) =
         encode_shadow_bias(light.shadow_bias());
     FfiSpotLight3D {
+        cookie: FfiTextureRef::from(light.cookie()),
+        ies_profile: FfiTextureRef::from(light.ies_profile()),
         color_r: color.r,
         color_g: color.g,
         color_b: color.b,
@@ -262,6 +288,7 @@ fn decode_rect(current: &RectLight, data: &FfiRectLight) -> Result<RectLight, Re
         data.use_color_temperature,
         data.has_shadow_bias,
     )?;
+    let cookie = decode_texture_ref("cookie", data.cookie)?;
     let shadow_bias = decode_shadow_bias(
         has_shadow_bias,
         data.shadow_bias_depth,
@@ -278,6 +305,7 @@ fn decode_rect(current: &RectLight, data: &FfiRectLight) -> Result<RectLight, Re
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
+        .with_cookie(cookie)
         .with_layer_mask(RenderLayerMask::new(data.layer_mask))
         .with_bake_mode(current.bake_mode()))
 }
@@ -288,6 +316,7 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
     let (has_shadow_bias, shadow_bias_depth, shadow_bias_slope, shadow_bias_normal) =
         encode_shadow_bias(light.shadow_bias());
     FfiRectLight {
+        cookie: FfiTextureRef::from(light.cookie()),
         color_r: color.r,
         color_g: color.g,
         color_b: color.b,
