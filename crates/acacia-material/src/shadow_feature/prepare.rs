@@ -1,4 +1,5 @@
 use super::*;
+use acacia_light3d::LightBakeMode;
 
 type ProjectedLightQueries<'w> = (
     Query<'w, (Entity, &'static SpotLight3D, &'static WorldTransform3D), Active>,
@@ -51,6 +52,7 @@ pub(crate) fn prepare_shadows(
         .any(|(entity, _, _)| ExclusiveCamera3D::admits(exclusive.as_deref(), entity));
     let csm_light = directional_lights
         .iter()
+        .filter(|(_, light, _)| light.bake_mode() != LightBakeMode::Baked)
         .take(MAX_LIGHTS_3D)
         .enumerate()
         .find(|(_, (_, light, _))| light.casts_shadows());
@@ -90,10 +92,17 @@ pub(crate) fn prepare_shadows(
     // Keep slot indices aligned with prepare_lights' directional/point/spot/rect/disc order.
     // Point, rect, and disc lights share MAX_POINT_SHADOWS (8) cubes in shadow_point_cubes;
     // spot lights own MAX_SPOT_SHADOWS (16) layers in shadow_spot_array.
-    let mut light_count = directional_lights.iter().count().min(MAX_LIGHTS_3D);
+    let mut light_count = directional_lights
+        .iter()
+        .filter(|(_, light, _)| light.bake_mode() != LightBakeMode::Baked)
+        .count()
+        .min(MAX_LIGHTS_3D);
     let mut next_slot = 0;
     let mut next_cube = 0;
     for (entity, light, transform) in point_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if light_count >= MAX_LIGHTS_3D {
             break;
         }
@@ -140,6 +149,9 @@ pub(crate) fn prepare_shadows(
     let mut next_spot = 0;
     let mut spot_window_vps = vec![Vec::new(); SPOT_MULTIVIEW_WINDOWS as usize];
     for (entity, light, transform) in spot_lights.iter() {
+        if light.bake_mode() == LightBakeMode::Baked {
+            continue;
+        }
         if light_count >= MAX_LIGHTS_3D {
             break;
         }
@@ -179,6 +191,7 @@ pub(crate) fn prepare_shadows(
 
     let area_lights = rect_lights
         .iter()
+        .filter(|(_, light, _)| light.bake_mode() != LightBakeMode::Baked)
         .map(|(entity, light, transform)| {
             (
                 entity,
@@ -188,15 +201,20 @@ pub(crate) fn prepare_shadows(
                 light.shadow_bias(),
             )
         })
-        .chain(disc_lights.iter().map(|(entity, light, transform)| {
-            (
-                entity,
-                transform,
-                light.casts_shadows(),
-                light.range(),
-                light.shadow_bias(),
-            )
-        }));
+        .chain(
+            disc_lights
+                .iter()
+                .filter(|(_, light, _)| light.bake_mode() != LightBakeMode::Baked)
+                .map(|(entity, light, transform)| {
+                    (
+                        entity,
+                        transform,
+                        light.casts_shadows(),
+                        light.range(),
+                        light.shadow_bias(),
+                    )
+                }),
+        );
     for (entity, transform, casts_shadows, range, bias) in area_lights {
         if light_count >= MAX_LIGHTS_3D {
             break;
