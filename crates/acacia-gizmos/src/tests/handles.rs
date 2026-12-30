@@ -492,6 +492,20 @@ fn declarative_drag_sessions_and_draw_helpers_cover_all_handle_kinds_with_snap()
     g2.collect_into(&GizmoConfigStore::new(), &mut batch2);
     assert!(!batch2.segments.is_empty());
     assert!(!batch2.markers.is_empty());
+    assert!(
+        batch2
+            .segments
+            .iter()
+            .all(|seg| crate::unpack_depth_mode_tag(seg.style_flags) == 2),
+        "2D handle segments must carry GizmoDepthMode::Overlay"
+    );
+    assert!(
+        batch2
+            .markers
+            .iter()
+            .all(|marker| crate::unpack_depth_mode_tag(marker.style_flags) == 2),
+        "2D handle markers must carry GizmoDepthMode::Overlay"
+    );
 
     // Custom gizmo_scale overrides the scale-factor denominator directly.
     let origin = Vec3::ZERO;

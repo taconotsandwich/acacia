@@ -102,9 +102,7 @@ pub(super) fn overlay_batch_for_camera(world: &World, space: RenderViewSpace) ->
                 }
             }
         };
-        if space == RenderViewSpace::World2D {
-            push_batch(&frame.batch_2d, true);
-        }
+        push_batch(&frame.batch_2d, space == RenderViewSpace::World2D);
         push_batch(&frame.batch_3d, false);
     }
 
@@ -125,7 +123,7 @@ pub(super) fn overlay_labels_for_camera(world: &World, space: RenderViewSpace) -
                 return false;
             }
             match space {
-                RenderViewSpace::World3D => !label.is_2d,
+                RenderViewSpace::World3D => !label.is_2d || label.depth_mode == GizmoDepthMode::Overlay,
                 RenderViewSpace::World2D => label.is_2d || label.depth_mode == GizmoDepthMode::Overlay,
             }
         })

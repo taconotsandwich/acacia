@@ -176,3 +176,117 @@ fn a_no_post_scene_view_switches_compositions_with_its_view_and_project() {
     acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
     direct(&mut renderer);
 }
+
+#[test]
+fn a_2d_view_draws_transform_gizmo_and_2d_handles_in_direct_and_mixed_projects() {
+    use acacia_core::GizmoTool;
+    use acacia_editor_host::world_view::ToolHandleOverlayVisual;
+    use acacia_editor_protocol::viewport::{GizmoMarkerShape, ToolHandle};
+
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, mut world)) = no_post_scene() else {
+        return;
+    };
+    world.nodes[1].transform_2d.as_mut().unwrap().position = [-0.16, -0.16];
+    let sprite_id = world.nodes[1].id.to_string();
+    renderer.reload_world(&world).unwrap();
+    renderer.set_selection(&[sprite_id]);
+    renderer.set_gizmo_tool(GizmoTool::Move);
+    renderer.set_tool_handles(
+        vec![
+            ToolHandle::free_move_2d(1, [0.16, 0.16])
+                .with_size_px(10.0)
+                .with_shape(GizmoMarkerShape::Square)
+                .with_color([1.0, 1.0, 0.0, 1.0]),
+        ],
+        ToolHandleOverlayVisual::default(),
+    );
+
+    let is_axis_x = |px: [u8; 4]| px[0] > 180 && px[1] < 140 && px[2] < 140;
+    let is_axis_y = |px: [u8; 4]| px[1] > 160 && px[1] > px[0].saturating_add(40);
+    let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 60;
+
+    let assert_gizmo_drawn = |renderer: &mut ViewportRenderer, label: &str| {
+        renderer.set_gizmo_visible(false);
+        let hidden = capture_scene(renderer, ViewportSurfaceKind::EditorWorld);
+        let hidden_x = scene_pixel(&hidden, 44, 48);
+        assert!(
+            !is_axis_x(hidden_x),
+            "{label}: X axis pixel at (44, 48) must be background when gizmo is hidden, got {hidden_x:?}"
+        );
+
+        renderer.set_gizmo_visible(true);
+        let visible = capture_scene(renderer, ViewportSurfaceKind::EditorWorld);
+        let axis_x_px = scene_pixel(&visible, 44, 48);
+        assert!(
+            is_axis_x(axis_x_px),
+            "{label}: 2D transform gizmo X axis must draw at (44, 48), got {axis_x_px:?}"
+        );
+        let axis_y_px = scene_pixel(&visible, 16, 20);
+        assert!(
+            is_axis_y(axis_y_px),
+            "{label}: 2D transform gizmo Y axis must draw at (16, 20), got {axis_y_px:?}"
+        );
+        let handle_px = scene_pixel(&visible, 48, 16);
+        assert!(
+            is_yellow(handle_px),
+            "{label}: 2D declarative tool handle must draw at (48, 16), got {handle_px:?}"
+        );
+    };
+
+    assert_gizmo_drawn(&mut renderer, "direct 2D-only project");
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    assert_gizmo_drawn(&mut renderer, "mixed 2D+3D project");
+}
+
+#[test]
+fn a_2d_view_draws_overlay_gizmos2d_labels_in_direct_and_mixed_projects() {
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    renderer
+        .app
+        .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DOverlayLabel", |world| {
+            let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
+            overlay.label(
+                glam::Vec2::new(0.16, 0.16),
+                "HI",
+                acacia_core::Color::new(1.0, 1.0, 0.0, 1.0),
+                14.0,
+            );
+        });
+    renderer.app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        "Test2DOverlayLabel",
+        acacia_gizmos::COLLECT_GIZMOS_SET,
+    );
+
+    let count_yellow = |pixels: &[u8]| {
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|px| px[0] > 120 && px[1] > 180 && px[2] < 80)
+            .count()
+    };
+
+    let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let direct_yellow = count_yellow(&direct_pixels);
+    assert!(
+        direct_yellow > 10,
+        "direct 2D-only project must draw Overlay Gizmos2D label over sprite (got {direct_yellow} yellow pixels)"
+    );
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    let mixed_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let mixed_yellow = count_yellow(&mixed_pixels);
+    assert!(
+        mixed_yellow > 10,
+        "mixed 2D+3D project in 2D view must draw Overlay Gizmos2D label over sprite (got {mixed_yellow} yellow pixels)"
+    );
+}

@@ -376,3 +376,65 @@ fn gizmo_label_matrix_projects_on_screen_and_rejects_behind_camera() {
         "anchor beyond the far plane must not project"
     );
 }
+
+#[test]
+fn world3d_overlay_includes_overlay_2d_primitives_and_labels_only() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: 0b0010,
+    });
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
+        s.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        s.marker(Vec2::ZERO, 8.0, acacia_gizmos::GizmoMarkerShape::Dot, CoreColor::WHITE);
+        s.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::WHITE);
+        s.label(Vec2::ZERO, "2d-depth", CoreColor::WHITE, 12.0);
+        s.with_depth_mode(GizmoDepthMode::Occluded(0.25))
+            .line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
+        let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
+        ov.line(Vec2::ZERO, Vec2::X, CoreColor::RED);
+        ov.marker(Vec2::X, 8.0, acacia_gizmos::GizmoMarkerShape::Square, CoreColor::GREEN);
+        ov.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::BLUE);
+        ov.label(Vec2::Y, "2d-overlay", CoreColor::WHITE, 12.0);
+    }
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0001));
+        let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
+        ov.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        ov.label(Vec2::ZERO, "2d-masked-overlay", CoreColor::WHITE, 12.0);
+    }
+
+    app.world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
+    crate::world_text::world_text_prepare_system(&mut app.world);
+
+    assert!(
+        depth_batches_for_camera(&app.world).is_none(),
+        "batch_2d primitives must not enter the 3D depth pass"
+    );
+
+    let overlay3 = overlay_batch_for_camera(&app.world, RenderViewSpace::World3D)
+        .expect("World3D overlay must include Overlay-tagged batch_2d");
+    assert_eq!(overlay3.segments.len(), 1);
+    assert_eq!(overlay3.markers.len(), 1);
+    assert_eq!(overlay3.triangles.len(), 1);
+
+    let labels3 = overlay_labels_for_camera(&app.world, RenderViewSpace::World3D);
+    assert_eq!(
+        labels3.len(),
+        1,
+        "World3D overlay must include only Overlay-tagged 2D labels matching the culling mask"
+    );
+
+    let overlay2 = overlay_batch_for_camera(&app.world, RenderViewSpace::World2D)
+        .expect("World2D overlay must include all unmasked batch_2d");
+    assert_eq!(overlay2.segments.len(), 3);
+    assert_eq!(overlay2.markers.len(), 2);
+    assert_eq!(overlay2.triangles.len(), 2);
+}

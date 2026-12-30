@@ -246,6 +246,7 @@ pub fn draw_free_move_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+    let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     gizmos.marker(position, camera.px(size_px), shape, draw_color);
 }
 
@@ -263,6 +264,7 @@ pub fn draw_radius_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+    let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     gizmos.circle(center, r, base);
     gizmos.marker(
         center + Vec2::X * r,
@@ -292,6 +294,7 @@ pub fn draw_bounds_2d(
         (3, Vec2::new(c.x, max.y)),
     ];
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+    let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     gizmos.aabb(bounds, base);
     for (idx, pt) in edges {
         let dc = handle_color(
@@ -319,6 +322,7 @@ pub fn draw_button_2d(
     let base = color.unwrap_or(palette.rect_border);
     let draw_color = handle_color(base, visual.active, visual.hovered, palette);
     let mut gizmos = gizmos.with_group(GizmoGroup::EDITOR_HANDLES);
+    let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
     gizmos.marker(position, camera.px(size_px), shape, draw_color);
 }
 
