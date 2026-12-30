@@ -176,6 +176,17 @@ const CUSTOM_BUILD_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-app build script exports acacia_* native symbols from Linux test executables and has no independent Cargo target selector; only this implementation target is excluded from target-level correctness mapping.",
     },
     ExclusionRow {
+        package: "acacia-editor-host",
+        target: "build-script-build",
+        target_kind: "custom-build",
+        target_class: "custom-build",
+        rationale: concat!(
+            "acacia-editor-host build script exports acacia_* native symbols from Linux ",
+            "test executables and has no independent Cargo target selector; only this ",
+            "implementation target is excluded from target-level correctness mapping.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-editor-integration",
         target: "build-script-build",
         target_kind: "custom-build",
