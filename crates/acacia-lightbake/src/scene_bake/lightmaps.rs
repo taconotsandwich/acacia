@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 
+use acacia_core::ShadowCastingMode;
 use acacia_ecs::{Entity, World};
 use acacia_light3d::{LightingBakeProfile, LightmapData, ProbeVolumeSample};
 use acacia_render3d::{GlobalIllumination, MeshFilter, MeshRenderer};
@@ -20,7 +21,10 @@ pub(super) fn bake(
 ) -> Result<Vec<BakedLightmap>, SceneBakeError> {
     control.checkpoint()?;
     let mut targets = gather::instances::<MeshRenderer, _>(world, Clone::clone);
-    targets.retain(|(_, renderer)| renderer.global_illumination() == GlobalIllumination::Lightmap);
+    targets.retain(|(_, renderer)| {
+        renderer.global_illumination() == GlobalIllumination::Lightmap
+            && renderer.shadow_casting_mode() != ShadowCastingMode::ShadowsOnly
+    });
     targets.sort_by_key(|(entity, _)| nodes.get(entity).copied());
     let mut static_scene = scene.clone();
     static_scene.environment = Vec3::ZERO;

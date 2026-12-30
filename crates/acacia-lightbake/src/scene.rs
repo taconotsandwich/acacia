@@ -61,6 +61,9 @@ pub(crate) struct Triangle {
     /// The unit front-face normal.
     pub(crate) normal: Vec3,
     pub(crate) material: u32,
+    /// Whether occlusion rays hit both sides of this triangle or only the
+    /// front face (`normal.dot(ray.direction) < 0`).
+    pub(crate) shadow_two_sided: bool,
 }
 
 /// Everything a bake sees.
@@ -68,9 +71,12 @@ pub(crate) struct Triangle {
 pub struct BakeScene {
     triangles: Vec<Triangle>,
     materials: Vec<BakeMaterial>,
-    /// The analytic lights. Probes see them only through a surface they
-    /// light, never directly.
+    /// Analytic lights baked into indirect bounce only (`Mixed` mode). Probes
+    /// and lightmaps see them only after a surface bounce, never directly.
     pub lights: Vec<BakeLight>,
+    /// Analytic lights baked into both direct and indirect illumination
+    /// (`Baked` mode).
+    pub baked_lights: Vec<BakeLight>,
     /// Radiance in cd/m² of every ray that leaves the scene.
     pub environment: Vec3,
 }
@@ -100,6 +106,19 @@ impl BakeScene {
         indices: &[u32],
         transform: Affine3A,
         material: MaterialId,
+    ) -> Result<usize, BakeSceneError> {
+        self.add_mesh_with_shadow_sidedness(positions, indices, transform, material, true)
+    }
+
+    /// Add an indexed triangle mesh with explicit shadow-ray sidedness for
+    /// occlusion queries.
+    pub(crate) fn add_mesh_with_shadow_sidedness(
+        &mut self,
+        positions: &[Vec3],
+        indices: &[u32],
+        transform: Affine3A,
+        material: MaterialId,
+        shadow_two_sided: bool,
     ) -> Result<usize, BakeSceneError> {
         if material.0 as usize >= self.materials.len() {
             return Err(BakeSceneError::UnknownMaterial(material));
@@ -134,6 +153,7 @@ impl BakeScene {
                 vertices,
                 normal,
                 material: material.0,
+                shadow_two_sided,
             });
         }
         Ok(self.triangles.len() - before)

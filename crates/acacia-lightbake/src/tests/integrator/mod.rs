@@ -227,4 +227,68 @@ fn no_samples_or_no_probes_bake_nothing() {
     assert!(bake(&scene, &[], settings(16, 3)).is_empty());
 }
 
+#[test]
+fn baked_lights_project_direct_and_bounce_deterministically() {
+    let mut scene = BakeScene::new();
+    let grey = scene.add_material(BakeMaterial::diffuse(Vec3::splat(0.5))).unwrap();
+    add_floor(&mut scene, 1.0e4, 0.0, grey);
+    scene.baked_lights.push(BakeLight::Directional {
+        direction: Vec3::NEG_Y,
+        color: Vec3::ONE,
+        illuminance: SUN_ILLUMINANCE,
+        angular_diameter: 0.0,
+    });
+
+    let [direct_only] = bake(&scene, &[Vec3::new(0.0, 1.0, 0.0)], settings(64, 0))[..] else {
+        panic!("one probe in, one probe out");
+    };
+    let up_direct = direct_only.irradiance(Vec3::Y).x;
+    assert!(
+        (up_direct - 0.75 * SUN_ILLUMINANCE).abs() < 1e-2,
+        "direct L1 irradiance facing sun: {up_direct}"
+    );
+
+    let [with_bounce] = bake(&scene, &[Vec3::new(0.0, 1.0, 0.0)], settings(512, 1))[..] else {
+        panic!("one probe in, one probe out");
+    };
+    assert!(
+        with_bounce.coefficients[0].x > direct_only.coefficients[0].x,
+        "Baked light must add bounce on top of direct light"
+    );
+
+    // Occluder blocks direct light from baked_lights as well as floor bounce.
+    let mut blocked = scene.clone();
+    let black = blocked
+        .add_material(BakeMaterial {
+            two_sided: true,
+            ..BakeMaterial::diffuse(Vec3::ZERO)
+        })
+        .unwrap();
+    add_floor(&mut blocked, 2.0e4, 2.0, black);
+    let [shadowed] = bake(&blocked, &[Vec3::new(0.0, 1.0, 0.0)], settings(64, 1))[..] else {
+        panic!("one probe in, one probe out");
+    };
+    assert_eq!(shadowed, ShL1::default());
+
+    // Determinism across thread counts with a soft baked light.
+    let mut soft = BakeScene::new();
+    soft.baked_lights.push(BakeLight::Point {
+        position: Vec3::new(0.0, 3.0, 0.0),
+        color: Vec3::ONE,
+        intensity: 800.0,
+        range: 20.0,
+        radius: 0.4,
+    });
+    let positions: Vec<Vec3> = (0..24).map(|i| Vec3::new(-3.0 + 0.25 * i as f32, 0.0, 0.0)).collect();
+    let seeded = |threads| BakeSettings {
+        samples: 32,
+        bounces: 0,
+        seed: 19,
+        threads,
+    };
+    let single = bake(&soft, &positions, seeded(1));
+    assert_eq!(bake(&soft, &positions, seeded(4)), single);
+    assert_eq!(bake(&soft, &positions, seeded(0)), single);
+}
+
 mod cancellation;
