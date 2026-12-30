@@ -8,7 +8,9 @@ use acacia_animation3d::ragdoll::{RagdollBoneBinding, RagdollControl, RagdollMap
 use acacia_animation3d::{AnimationRuntimePlugin, BoneTransform, Skeleton3D, SkinningData};
 use acacia_app::{App, DefaultPlugins, Time};
 use acacia_core::{Asset, AssetId, BodyType, Entity, Resource};
-use acacia_ecs::{FixedTimestep, FrameExecution, Transform3D, WorldTransform3D};
+use acacia_ecs::{
+    ExecutionPlacement, FixedTimestep, FrameExecution, Phase, ScheduleNodeKey, Transform3D, WorldTransform3D,
+};
 use acacia_loader::Handle;
 use acacia_physics3d::{PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D};
 use acacia_physics3d_rapier::PhysicsPlugin3D;
@@ -449,6 +451,137 @@ fn a_dynamic_body_that_moved_while_another_row_had_no_transform_follows_its_bone
     lower(&mut app, controller);
     tick(&mut app);
     assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_dynamic_body_given_its_first_world_transform_before_physics_sync_keeps_its_authored_offset() {
+    let mut app = app(true);
+    app.world.resource_mut::<PhysicsSettings3D>().gravity = Vec3::NEG_Y * 20.0;
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    app.world
+        .get_component_mut::<Rigidbody3D>(body)
+        .unwrap()
+        .set_gravity_scale(1.0);
+    assert!(app.world.remove_component::<Transform3D>(body));
+    assert!(app.world.remove_component::<WorldTransform3D>(body));
+    let local = Transform3D::identity()
+        .with_local_position(Vec3::new(3.0, 3.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(0.4))
+        .with_local_scale(Vec3::splat(2.0));
+    let authored = local.to_world();
+    let placed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let placed_in_system = placed.clone();
+    app.schedule.upsert_exclusive_system(
+        Phase::FixedUpdate,
+        ScheduleNodeKey::new(0x5241_4744_4f4c_4c01, 1),
+        "LateBodyTransform",
+        move |world| {
+            if !placed_in_system.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                world.insert(body, local);
+                world.insert(body, authored);
+            }
+        },
+    );
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "AnimationRagdollPrepare", "LateBodyTransform");
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "LateBodyTransform", "PhysicsSync3D");
+
+    // Tick 1: prepare sees no transform on `body`; LateBodyTransform inserts its first transform
+    // before PhysicsSync3D; gravity then moves the Dynamic body during PhysicsStep3D unless the
+    // mapping captured its authored placement before the first physics step.
+    tick(&mut app);
+    assert!(placed.load(std::sync::atomic::Ordering::Relaxed));
+    // Tick 2: the mapping derives offsets from the captured placement and switches the body to
+    // Kinematic on the animated pose.
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn inactive_controller_body_transformed_before_physics_sync_keeps_offset() {
+    let mut app = app(true);
+    app.world.resource_mut::<PhysicsSettings3D>().gravity = Vec3::NEG_Y * 20.0;
+    let (controller, body) = scene(&mut app, BodyType::Dynamic, 1.0);
+    app.world
+        .get_component_mut::<Rigidbody3D>(body)
+        .unwrap()
+        .set_gravity_scale(1.0);
+    assert!(app.world.remove_component::<Transform3D>(body));
+    assert!(app.world.remove_component::<WorldTransform3D>(body));
+    app.world.set_active(controller, false);
+    let local = Transform3D::identity()
+        .with_local_position(Vec3::new(3.0, 3.0, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(0.4))
+        .with_local_scale(Vec3::splat(2.0));
+    let authored = local.to_world();
+    let placed = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let placed_in_system = placed.clone();
+    app.schedule.upsert_exclusive_system(
+        Phase::FixedUpdate,
+        ScheduleNodeKey::new(0x5241_4744_4f4c_4c01, 3),
+        "LateInactiveBodyTransform",
+        move |world| {
+            if !placed_in_system.swap(true, std::sync::atomic::Ordering::Relaxed) {
+                world.insert(body, local);
+                world.insert(body, authored);
+            }
+        },
+    );
+    app.schedule.configure_set_order(
+        Phase::FixedUpdate,
+        "AnimationRagdollPrepare",
+        "LateInactiveBodyTransform",
+    );
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "LateInactiveBodyTransform", "PhysicsSync3D");
+
+    // Tick 1: controller is inactive and prepare sees no transform on `body`; then
+    // LateInactiveBodyTransform inserts its first transform before PhysicsSync3D, and gravity
+    // pulls the Dynamic body down during PhysicsStep3D unless inactive mappings also capture
+    // newly available placements before the first physics step.
+    tick(&mut app);
+    assert!(placed.load(std::sync::atomic::Ordering::Relaxed));
+    app.world.set_active(controller, true);
+    tick(&mut app);
+    lower(&mut app, controller);
+    tick(&mut app);
+    assert_on_the_lowered_bone(&app, body);
+}
+
+#[test]
+fn a_steady_state_ragdoll_does_not_mark_its_mapping_changed() {
+    use acacia_ecs::{Changed, IncludeInactive, Query};
+
+    let mut app = app(true);
+    let (_controller, _body) = scene(&mut app, BodyType::Kinematic, 1.0);
+    let changes = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let changes_in_system = changes.clone();
+    app.schedule.upsert_system(
+        Phase::FixedUpdate,
+        ScheduleNodeKey::new(0x5241_4744_4f4c_4c01, 2),
+        "ObserveMappingChange",
+        ExecutionPlacement::AnyWorker,
+        move |query: Query<Entity, IncludeInactive, Changed<RagdollMapping3D>>| {
+            changes_in_system.fetch_add(query.iter().count(), std::sync::atomic::Ordering::Relaxed);
+        },
+    );
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "AnimationPhysicsDrive", "ObserveMappingChange");
+    app.schedule
+        .configure_set_order(Phase::FixedUpdate, "ObserveMappingChange", "PhysicsStep3D");
+
+    tick(&mut app);
+    let after_first = changes.load(std::sync::atomic::Ordering::Relaxed);
+    assert_eq!(after_first, 1, "first tick places bodies and derives offsets");
+    tick(&mut app);
+    assert_eq!(
+        changes.load(std::sync::atomic::Ordering::Relaxed),
+        after_first,
+        "steady-state ticks must not mark RagdollMapping3D changed"
+    );
 }
 
 mod transitions;

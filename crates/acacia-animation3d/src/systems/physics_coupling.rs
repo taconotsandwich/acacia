@@ -3,9 +3,9 @@ use std::collections::{HashMap, HashSet};
 #[cfg(feature = "physics")]
 use acacia_core::BodyType;
 use acacia_core::Entity;
-use acacia_ecs::Active;
 use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::transform3d::WorldTransform3D;
+use acacia_ecs::{Active, IncludeInactive};
 use glam::{Mat4, Vec3};
 
 use crate::components::{Animator3D, PoseOutput, SkeletonRef};
@@ -34,6 +34,7 @@ pub(crate) struct AnimationPhysicsCache {
     pub(super) entries: HashMap<Entity, PhysicsPoseScratch>,
     body_types: HashMap<Entity, BodyType>,
     body_targets: BTreeMap<Entity, Option<(Vec3, Quat)>>,
+    late_globals: HashMap<Entity, Mat4>,
     drive_reports: HashSet<(Entity, String)>,
     blend_reports: HashSet<(Entity, String)>,
     pub(super) control_reports: HashSet<(Entity, String)>,
@@ -46,20 +47,60 @@ type PhysicsControllerQuery<'w> = Query<
     'w,
     (
         Entity,
-        &'static SkeletonRef,
-        &'static PoseOutput,
-        &'static RagdollMapping3D,
-        &'static WorldTransform3D,
-        &'static RagdollControl,
+        &'static mut RagdollMapping3D,
+        Option<&'static SkeletonRef>,
+        Option<&'static PoseOutput>,
+        Option<&'static WorldTransform3D>,
+        Option<&'static RagdollControl>,
     ),
-    Active,
+    IncludeInactive,
 >;
 
+/// Capture any unplaced ragdoll row whose body received its first world
+/// transform after `AnimationRagdollPrepare` and before `PhysicsSync3D` in the
+/// same tick, so `PhysicsStep3D` never moves a body before its authored offset
+/// is recorded. Uses `Deref` unless a new placement is ready so steady-state
+/// ticks never mark `RagdollMapping3D` changed.
+fn place_late_bodies(
+    controllers: &mut PhysicsControllerQuery<'_>,
+    globals: &Query<(Entity, &WorldTransform3D), IncludeInactive>,
+    late_globals: &mut HashMap<Entity, Mat4>,
+) {
+    let mut any_unplaced = false;
+    for (_, (_, mapping, ..)) in controllers.iter_mut() {
+        if !mapping.has_body_placements() {
+            any_unplaced = true;
+            break;
+        }
+    }
+    if !any_unplaced {
+        return;
+    }
+    late_globals.clear();
+    late_globals.extend(
+        globals
+            .iter()
+            .map(|(_, (entity, global))| (entity, global_transform_to_mat4(*global))),
+    );
+    for (_, (entity, mut mapping, ..)) in controllers.iter_mut() {
+        if !mapping.has_placeable_body(|body| late_globals.contains_key(&body)) {
+            continue;
+        }
+        let Some(&global) = late_globals.get(&entity) else {
+            continue;
+        };
+        let _ = mapping.place_bodies(Some(global), |body| late_globals.get(&body).copied());
+    }
+}
+
 /// Runs after PhysicsSync3D has created/updated bodies, before PhysicsStep3D.
-/// Using next-kinematic targets preserves solver velocity/contact semantics.
-/// Drives only the controllers `animation_prepare_ragdolls` planned this tick.
+/// Captures any unplaced body that received its first world transform before
+/// the step, then drives the controllers `animation_prepare_ragdolls` planned
+/// this tick using next-kinematic targets to preserve solver velocity/contact
+/// semantics.
 pub(crate) fn animation_drive_physics(
-    controllers: PhysicsControllerQuery<'_>,
+    mut controllers: PhysicsControllerQuery<'_>,
+    globals: Query<(Entity, &WorldTransform3D), IncludeInactive>,
     bodies: Query<(Entity, &Rigidbody3D), Active>,
     mut physics: Option<ResMut<PhysicsWorld3D>>,
     mut cache: ResMut<AnimationPhysicsCache>,
@@ -68,10 +109,12 @@ pub(crate) fn animation_drive_physics(
         cache.entries.clear();
         cache.body_types.clear();
         cache.body_targets.clear();
+        cache.late_globals.clear();
         cache.drive_reports.clear();
         cache.blend_reports.clear();
         return;
     };
+    place_late_bodies(&mut controllers, &globals, &mut cache.late_globals);
     cache.body_types.clear();
     cache
         .body_types
@@ -79,10 +122,14 @@ pub(crate) fn animation_drive_physics(
     cache.body_targets.clear();
     let mut seen = HashSet::new();
     let mut reports = HashSet::new();
-    for (entity, skeleton_ref, pose, mapping, global, control) in controllers.iter() {
-        if !cache.controlled_ready.contains(&entity) {
+    for (activity, (entity, mapping, skeleton_ref, pose, global, control)) in controllers.iter_mut() {
+        if !activity.is_active() || !cache.controlled_ready.contains(&entity) {
             continue;
         }
+        let (Some(skeleton_ref), Some(pose), Some(global), Some(control)) = (skeleton_ref, pose, global, control)
+        else {
+            continue;
+        };
         let Some(skeleton) = skeleton_ref.skeleton.get() else {
             continue;
         };
