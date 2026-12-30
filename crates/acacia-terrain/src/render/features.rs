@@ -42,6 +42,12 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                     .get_resource::<ShadowConfig>()
                     .map(|config| config.clone())
                     .unwrap_or_default();
+                let bias = acacia_light3d::engine::shadow_depth_bias_state(
+                    config.depth_bias,
+                    config.slope_bias,
+                    state.directional_bias,
+                    false,
+                );
                 let count = state.cascades.len() as u32;
                 let resolution = cascade_array_resolution(&config, count);
                 for (index, cascade) in state.cascades.iter().copied().enumerate() {
@@ -70,6 +76,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                                     [0, 0, resolution, resolution],
                                 ),
                                 TerrainUniformUse::Output,
+                                bias,
                             );
                         });
                     });
@@ -88,6 +95,16 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                     let Some(state) = world.get_resource::<ShadowState>() else {
                         return;
                     };
+                    let config = world
+                        .get_resource::<ShadowConfig>()
+                        .map(|config| config.clone())
+                        .unwrap_or_default();
+                    let bias = acacia_light3d::engine::shadow_depth_bias_state(
+                        config.depth_bias,
+                        config.slope_bias,
+                        state.directional_bias,
+                        false,
+                    );
                     let center = camera_xz(world);
                     for (index, cascade) in state.cascades.iter().enumerate() {
                         draw_terrain_shadow_view(
@@ -97,6 +114,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                             res.gpu,
                             (index, cascade.view_proj, center, cascade.viewport),
                             TerrainUniformUse::Output,
+                            bias,
                         );
                     }
                 });
@@ -136,6 +154,12 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                 if !graph.has_resource(resource) {
                     continue;
                 }
+                let bias = acacia_light3d::engine::shadow_depth_bias_state(
+                    config.depth_bias,
+                    config.slope_bias,
+                    shadow.bias,
+                    shadow.kind == LocalShadowKind::Area,
+                );
                 graph.add_pass(&name, move |builder| {
                     builder.read_depth(resource);
                     builder.write_depth_array_layer(resource, TextureFormat::Depth32Float, resolution, layers, layer);
@@ -151,6 +175,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                             res.gpu,
                             (MAX_CASCADES + index, shadow.view_proj, center, shadow.viewport),
                             TerrainUniformUse::FrameShadow(index),
+                            bias,
                         );
                     });
                 });
@@ -168,6 +193,7 @@ fn draw_terrain_shadow_view(
     gpu: &GpuDevice,
     view: (usize, Mat4, Vec2, [u32; 4]),
     uniform_use: TerrainUniformUse,
+    bias: acacia_rhi::DepthBiasState,
 ) {
     let (index, view_projection, center, [x, y, width, height]) = view;
     if width == 0 || height == 0 {
@@ -189,7 +215,11 @@ fn draw_terrain_shadow_view(
         world,
         resources,
         gpu,
-        TerrainPassKind::Shadow { center, uniform_use },
+        TerrainPassKind::Shadow {
+            center,
+            uniform_use,
+            bias,
+        },
         Some(&group),
         Some(view_projection),
     );

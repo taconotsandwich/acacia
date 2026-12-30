@@ -59,7 +59,7 @@ pub(crate) fn draw_terrain_passes(
     let pipeline = match kind {
         TerrainPassKind::Forward(pipeline) => pipeline.clone(),
         TerrainPassKind::GBuffer => resources.gbuffer_pipeline.clone(),
-        TerrainPassKind::Shadow { .. } => resources.shadow_pipeline.clone(),
+        TerrainPassKind::Shadow { bias, .. } => resources.shadow_pipeline_for(gpu, bias),
         TerrainPassKind::Debug(color_format) => {
             let Some(pipeline) = resources.debug_pipeline_for(gpu, color_format) else {
                 return;

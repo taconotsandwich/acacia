@@ -6,6 +6,7 @@
 struct PbrSurface {
     base_color: vec4<f32>,
     normal:     vec3<f32>,
+    geo_normal: vec3<f32>,
     metallic:   f32,
     roughness:  f32,
     occlusion:  f32,
@@ -78,6 +79,7 @@ fn pbr_surface_base(
 ) -> PbrSurface {
     return PbrSurface(
         base_color,
+        normal,
         normal,
         metallic,
         roughness,

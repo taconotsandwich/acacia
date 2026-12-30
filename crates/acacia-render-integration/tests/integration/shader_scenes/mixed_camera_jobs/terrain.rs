@@ -649,7 +649,6 @@ fn render_two_tile_shadow_center(gpu: &GpuDevice, clipmap_levels: u32, light_dir
             Vec3::ONE,
         ),
     );
-    app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0005;
 
     fill_green(&app, &target, gpu);
     let pixels = render(&mut app, &target, gpu);

@@ -493,8 +493,18 @@ fn scatter_inscatter_r_at(
     cells[0][0]
 }
 
+// Real 10 m orthographic cascade matrix mapping the default 1x1x1 froxel center
+// `(0, 0, +sqrt(10))` to clip `(0, 0, 0.5, 1)` so `cascade_depth_scale(vp) == 0.1`.
 fn constant_depth_half_vp() -> [[f32; 4]; 4] {
-    Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::new(0.0, 0.0, 0.5, 1.0)).to_cols_array_2d()
+    let froxel_z = 10.0_f32.sqrt();
+    let z_scale = 0.1_f32;
+    Mat4::from_cols(
+        Vec4::new(0.1, 0.0, 0.0, 0.0),
+        Vec4::new(0.0, 0.1, 0.0, 0.0),
+        Vec4::new(0.0, 0.0, z_scale, 0.0),
+        Vec4::new(0.0, 0.0, 0.5 - froxel_z * z_scale, 1.0),
+    )
+    .to_cols_array_2d()
 }
 
 fn base_shadow_buffer(use_cascade_array: u32, bias: f32, local_shadow_count: u32) -> ShadowBuffer {
@@ -635,43 +645,43 @@ fn volumetric_scatter_reads_per_slot_shadow_bias() {
         params: [1, u32::MAX, 0, 0],
         extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
     };
-    // Two cascades with opposite slot biases against cleared depth=0.0:
-    // cascade 0 has depth bias 0.0 (shadowed) and cascade 1 has depth bias 1.0 (unshadowed).
+    // Two cascades with opposite slot biases (in metres across the 10 m ortho depth range)
+    // against cleared depth=0.0: cascade 0 has 0.0 m (shadowed) and cascade 1 has 10.0 m (unshadowed).
     let mut shadows = base_shadow_buffer(1, 0.0, 0);
     shadows.cascade_count = 2;
     shadows.light_vp[1] = constant_depth_half_vp();
     shadows.cascade_uv_rects[1] = [0.0, 0.0, 1.0, 1.0];
     shadows.cascade_bias[0] = [0.0, 0.0, 0.0, 0.0];
-    shadows.cascade_bias[1] = [1.0, 0.0, 0.0, 0.0];
+    shadows.cascade_bias[1] = [10.0, 0.0, 0.0, 0.0];
 
     shadows.split_depths = [100.0, 100.0, 100.0, 100.0];
     let slot0_shadowed = scatter_inscatter_r(&gpu, directional, &shadows, ShadowTextureKind::Cascades);
     assert!(
         slot0_shadowed < 0.01,
-        "cascade 0 with depth bias 0.0 must stay shadowed even while cascade 1 has 1.0 (got {slot0_shadowed})"
+        "cascade 0 with depth bias 0.0 m must stay shadowed even while cascade 1 has 10.0 m (got {slot0_shadowed})"
     );
 
     shadows.split_depths = [0.0, 100.0, 100.0, 100.0];
     let slot1_lit = scatter_inscatter_r(&gpu, directional, &shadows, ShadowTextureKind::Cascades);
     assert!(
         slot1_lit > 0.5,
-        "cascade 1 with depth bias 1.0 must unshadow volumetric scatter (got {slot1_lit})"
+        "cascade 1 with depth bias 10.0 m must unshadow volumetric scatter (got {slot1_lit})"
     );
 
     // Swap the two slot biases and confirm the active cascade tracks its own slot.
-    shadows.cascade_bias[0] = [1.0, 0.0, 0.0, 0.0];
+    shadows.cascade_bias[0] = [10.0, 0.0, 0.0, 0.0];
     shadows.cascade_bias[1] = [0.0, 0.0, 0.0, 0.0];
     shadows.split_depths = [100.0, 100.0, 100.0, 100.0];
     let slot0_lit = scatter_inscatter_r(&gpu, directional, &shadows, ShadowTextureKind::Cascades);
     assert!(
         slot0_lit > 0.5,
-        "cascade 0 with depth bias 1.0 must unshadow volumetric scatter (got {slot0_lit})"
+        "cascade 0 with depth bias 10.0 m must unshadow volumetric scatter (got {slot0_lit})"
     );
     shadows.split_depths = [0.0, 100.0, 100.0, 100.0];
     let slot1_shadowed = scatter_inscatter_r(&gpu, directional, &shadows, ShadowTextureKind::Cascades);
     assert!(
         slot1_shadowed < 0.01,
-        "cascade 1 with depth bias 0.0 must stay shadowed (got {slot1_shadowed})"
+        "cascade 1 with depth bias 0.0 m must stay shadowed (got {slot1_shadowed})"
     );
 }
 
@@ -806,5 +816,69 @@ fn volumetric_local_shadow_bias_is_in_metres_for_spot_and_point() {
             "point volumetric at {distance} m with per-slot 10 cm bias must unshadow behind a 5 cm blocker \
              (got {point_slot_override_lit})"
         );
+    }
+}
+
+#[test]
+fn volumetric_directional_shadow_bias_is_in_metres_across_cascades() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let default_bias = ShadowConfig::default().depth_bias;
+    let directional = PackedLight {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [0.0, 0.0, -1.0, 0.0],
+        color_intensity: [1.0, 1.0, 1.0, 100.0],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [1, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
+    };
+
+    // Single froxel cell center sits at z = +6.0 (near = 4.0, far = 9.0 -> sqrt(36) = 6.0 m,
+    // along +Z where the identity Camera3D looks).
+    // Two cascades with vastly different orthographic depth ranges (20 m vs 400 m),
+    // both mapping z = +6.0 to normalized depth 0.5.
+    for (use_cascade_array, texture_kind) in [(0u32, ShadowTextureKind::Atlas), (1u32, ShadowTextureKind::Cascades)] {
+        for depth_range in [20.0_f32, 400.0_f32] {
+            let z_scale = 1.0 / depth_range;
+            // Column-major matrix mapping world (x, y, z, 1) -> clip (0, 0, 0.5 + (z - 6.0) / depth_range, 1).
+            // So vp[2].z = z_scale (length = z_scale) and at z = +6.0, ndc.z = 0.5.
+            let vp = Mat4::from_cols(
+                Vec4::ZERO,
+                Vec4::ZERO,
+                Vec4::new(0.0, 0.0, z_scale, 0.0),
+                Vec4::new(0.0, 0.0, 0.5 - 6.0 * z_scale, 1.0),
+            );
+            let mut shadows = base_shadow_buffer(use_cascade_array, default_bias, 0);
+            shadows.light_vp[0] = vp.to_cols_array_2d();
+
+            // Occluder 5 cm closer along the light ray (normalized depth = 0.5 - 0.05 / depth_range).
+            let occluder_5cm = 0.5 - 0.05 / depth_range;
+            let occluder_2mm = 0.5 - 0.002 / depth_range;
+
+            let shadowed = scatter_inscatter_r_at(&gpu, directional, &shadows, texture_kind, occluder_5cm, 4.0, 9.0);
+            assert!(
+                shadowed < 0.01,
+                "use_cascade_array={use_cascade_array} depth_range={depth_range} m: default bias {default_bias} m \
+                 must shadow behind a 5 cm closer occluder (got {shadowed})"
+            );
+
+            let lit = scatter_inscatter_r_at(&gpu, directional, &shadows, texture_kind, occluder_2mm, 4.0, 9.0);
+            assert!(
+                lit > 0.5,
+                "use_cascade_array={use_cascade_array} depth_range={depth_range} m: default bias {default_bias} m \
+                 must stay lit for a 2 mm closer occluder (got {lit})"
+            );
+
+            shadows.cascade_bias[0][0] = 0.1;
+            let override_lit =
+                scatter_inscatter_r_at(&gpu, directional, &shadows, texture_kind, occluder_5cm, 4.0, 9.0);
+            assert!(
+                override_lit > 0.5,
+                "use_cascade_array={use_cascade_array} depth_range={depth_range} m: 10 cm per-slot bias \
+                 must unshadow behind a 5 cm closer occluder (got {override_lit})"
+            );
+        }
     }
 }

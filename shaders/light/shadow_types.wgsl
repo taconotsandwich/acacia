@@ -48,6 +48,19 @@ fn shadow_project_clip(light_clip: vec4<f32>) -> ShadowProjected {
     return ShadowProjected(uv, ndc.z, valid);
 }
 
+// Orthographic cascade Z scale (`1 / depth_range` in 1/metres), derived from
+// the Z row of the cascade's view-projection matrix.
+fn cascade_depth_scale(vp: mat4x4<f32>) -> f32 {
+    return length(vec3<f32>(vp[0].z, vp[1].z, vp[2].z));
+}
+
+// Directional cascade depth bias is a distance in metres along the light ray,
+// converted to normalized cascade depth by the cascade's orthographic Z scale
+// so its world-space size stays constant across cascades.
+fn cascade_biased_depth(projected_depth: f32, vp: mat4x4<f32>, depth_bias: f32) -> f32 {
+    return projected_depth - depth_bias * cascade_depth_scale(vp);
+}
+
 fn shadow_slot_start(light: GpuLight3D) -> u32 {
     return u32(max(light.spot_angles.z, 0.0));
 }

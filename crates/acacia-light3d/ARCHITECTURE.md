@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`, plus volumetric intensity on directional, point and spot lights); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
-| `engine`, `error` | Decode, capture request, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
+| `engine`, `error` | Decode, capture request, `shadow_depth_bias_state`, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowBias`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `shadows` | `Shadows` (`ShadowsError`), the runtime shadow quality, atlas size, cascade count and filter a game sets over its renderer's; `acacia-material` lays them over the renderer's shadow settings |
@@ -70,8 +70,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    arithmetic.
 3. Cascades cover each frustum slice's bounding sphere and snap to whole
    texels (`compute_cascade_view_proj`), so turning or moving the camera
-   neither resizes texels nor makes edges crawl. Point faces follow the
-   WebGPU cube convention so hardware cube sampling reads the face written.
+   neither resizes texels nor makes edges crawl. Directional, spot and point
+   `ShadowBias::depth` values are in metres (`cascade_biased_depth` and
+   `local_project_biased_depth` in `shaders/light/shadow_types.wgsl`); area
+   maps keep a normalized depth fraction. Point faces follow the WebGPU cube
+   convention so hardware cube sampling reads the face written.
 4. Descriptor keys stay `acacia.render3d.*`: they are authored node-file
    data, so the crate a component lives in never renames them.
 5. Baked assets are strict: unknown fields are refused, sizes are checked

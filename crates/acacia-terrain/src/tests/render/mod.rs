@@ -158,6 +158,7 @@ fn feature_ids_are_stable_and_distinct() {
         TerrainPassKind::Shadow {
             center: Vec2::ZERO,
             uniform_use: TerrainUniformUse::Output,
+            bias: acacia_rhi::DepthBiasState::default(),
         },
         Some(shadow_view_proj),
     )

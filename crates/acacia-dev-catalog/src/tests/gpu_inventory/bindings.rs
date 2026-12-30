@@ -308,6 +308,13 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     (
         concat!(
             "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/sun_shadow_bias.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
             "shader_scenes/mixed_camera_jobs/rendering_path/terrain_shadows.rs",
         ),
         &["gpu.render-integration"],

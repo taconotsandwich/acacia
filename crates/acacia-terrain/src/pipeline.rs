@@ -440,6 +440,7 @@ pub fn create_shadow_pipeline(
     frame_ring_bgl: &BindGroupLayout,
     texture_bgl: &BindGroupLayout,
     depth_format: TextureFormat,
+    bias: DepthBiasState,
 ) -> Result<RenderPipeline, GpuError> {
     let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
         label: Some("acacia.terrain.shadow.pipeline_layout"),
@@ -471,7 +472,7 @@ pub fn create_shadow_pipeline(
             depth_write_enabled: Some(true),
             depth_compare: Some(CompareFunction::Less),
             stencil: StencilState::default(),
-            bias: DepthBiasState::default(),
+            bias,
         }),
         multisample: MultisampleState::default(),
         multiview_mask: None,

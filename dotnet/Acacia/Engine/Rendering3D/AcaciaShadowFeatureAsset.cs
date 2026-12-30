@@ -75,11 +75,10 @@ public sealed class AcaciaShadowFeatureAsset : AcaciaRenderFeature3DAsset
     }
 
     /// <summary>
-    /// Constant depth bias to reduce shadow acne. For spot and point lights,
-    /// this is a distance in metres along the map's forward axis subtracted
-    /// before projection; for directional cascades (the sun) and area lights,
-    /// it is a fraction of the normalized depth range subtracted after
-    /// projection.
+    /// Constant depth bias to reduce shadow acne. For directional cascades
+    /// (the sun), spot lights, and point lights, this is a distance in metres
+    /// along the map's forward axis; for area lights, it is a fraction of the
+    /// normalized depth range subtracted after projection.
     /// </summary>
     public float DepthBias
     {

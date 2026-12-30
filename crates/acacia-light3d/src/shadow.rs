@@ -89,12 +89,12 @@ pub enum ShadowFilter {
 pub struct ShadowBias {
     /// Constant depth bias to reduce shadow acne.
     ///
-    /// For spot and point lights, this is a distance in world metres along
-    /// the map's forward axis, subtracted from the receiver's distance before
-    /// projection. For directional cascades (the sun) and area lights, this is
-    /// a fraction of the map's normalized `[0, 1]` depth range subtracted
-    /// after projection. Also scaled by `1000` (rounded) for the shadow depth
-    /// pass's hardware constant bias.
+    /// For directional cascades (the sun), spot lights, and point lights, this
+    /// is a distance in world metres along the map's forward axis, subtracted
+    /// before projection (or divided by each cascade's depth range for
+    /// orthographic cascades). For area lights, this is a fraction of the map's
+    /// normalized `[0, 1]` depth range subtracted after projection. Also scaled
+    /// by `1000` (rounded) for the shadow depth pass's hardware constant bias.
     pub depth: f32,
     /// Hardware slope-scaled depth bias multiplier (`DepthBiasState::slope_scale`)
     /// applied during the shadow depth pass.
@@ -127,10 +127,10 @@ pub struct ShadowConfig {
     pub max_distance: f32,
     /// Constant depth bias to reduce shadow acne.
     ///
-    /// For spot and point lights, this is a distance in metres along the map's
-    /// forward axis, subtracted from the receiver's distance before projection.
-    /// For directional cascades (the sun) and area lights, this is a fraction
-    /// of the map's normalized depth range subtracted after projection.
+    /// For directional cascades (the sun), spot lights, and point lights, this
+    /// is a distance in metres along the map's forward axis. For area lights,
+    /// this is a fraction of the map's normalized depth range subtracted after
+    /// projection.
     pub depth_bias: f32,
     /// Slope-scaled depth bias.
     pub slope_bias: f32,

@@ -68,8 +68,8 @@ fn shade_light(
     }
     let thin_mask = surface_subsurface_mask(surface) * (1.0 - surface.metallic);
     let back_cosine = max(-dot(surface.normal, light_dir), 0.0);
-    var bias_normal = normal;
-    if thin_mask > 0.0 && back_cosine > 0.0 { bias_normal = -normal; }
+    var bias_normal = select(normal, surface.geo_normal, light_type < 0.5 && !hair);
+    if thin_mask > 0.0 && back_cosine > 0.0 { bias_normal = -bias_normal; }
     if (surface.receive_shadows != 0u) {
         attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, bias_normal);
     }

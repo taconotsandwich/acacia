@@ -35,6 +35,7 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     // materials leave the flag off, so this branch never runs for them.
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.geo_normal = -surface.geo_normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
     let coverage = alpha_coverage(surface, mat);
@@ -154,6 +155,7 @@ fn fs_forward_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     // materials leave the flag off, so this branch never runs for them.
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.geo_normal = -surface.geo_normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
     let coverage = alpha_coverage(surface, mat);
@@ -210,6 +212,7 @@ fn fs_transmissive(in: VertexOutput, @builtin(front_facing) front_facing: bool) 
     var surface = sample_pbr_surface(in, mat);
     if (material_double_sided() && !front_facing) {
         surface.normal = -surface.normal;
+        surface.geo_normal = -surface.geo_normal;
         surface.clearcoat_normal = -surface.clearcoat_normal;
     }
     let coverage = alpha_coverage(surface, mat);

@@ -54,6 +54,7 @@ fn henyey_greenstein(cos_theta: f32, g: f32) -> f32 {
 // silhouette.
 fn sample_projected_shadow_volumetric(
     light_clip: vec4<f32>,
+    vp: mat4x4<f32>,
     uv_rect: vec4<f32>,
     array_kind: u32,
     layer: u32,
@@ -64,7 +65,7 @@ fn sample_projected_shadow_volumetric(
         return 1.0;
     }
     let local_uv = projected.uv;
-    let compare_depth = projected.depth - depth_bias;
+    let compare_depth = cascade_biased_depth(projected.depth, vp, depth_bias);
     if array_kind == 1u {
         return textureSampleCompareLevel(shadow_cascades, shadow_sampler, local_uv, layer, compare_depth);
     }
@@ -78,10 +79,12 @@ fn sample_directional_shadow(world_pos: vec3<f32>, view_depth: f32) -> f32 {
         return 1.0;
     }
     let cascade_idx = shadow_cascade_index(shadow_uniforms.split_depths, shadow_uniforms.cascade_count, view_depth);
-    let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(world_pos, 1.0);
+    let vp = shadow_uniforms.light_vp[cascade_idx];
+    let light_clip = vp * vec4<f32>(world_pos, 1.0);
     let depth_bias = shadow_uniforms.cascade_bias[cascade_idx].x;
     return sample_projected_shadow_volumetric(
         light_clip,
+        vp,
         shadow_uniforms.cascade_uv_rects[cascade_idx],
         shadow_uniforms.use_cascade_array,
         cascade_idx,

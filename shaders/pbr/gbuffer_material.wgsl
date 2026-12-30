@@ -182,7 +182,8 @@ fn iris_offset(in: VertexOutput, normal: vec3<f32>, depth: f32, mat: PbrMaterial
 fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface {
     let uv = surface_uv(in, mat);
 
-    var normal = normalize(in.world_normal);
+    let geo_normal = normalize(in.world_normal);
+    var normal = geo_normal;
     if (has_texture(PBR_TEXTURE_NORMAL)) {
         normal = normal_from_map(in, uv, mat);
     }
@@ -369,6 +370,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
     return PbrSurface(
         base,
         normal,
+        geo_normal,
         saturate(metallic),
         max(roughness, 0.04),
         saturate(occlusion),

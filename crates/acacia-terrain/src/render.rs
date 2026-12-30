@@ -217,6 +217,7 @@ pub(crate) enum TerrainPassKind<'a> {
     Shadow {
         center: Vec2,
         uniform_use: TerrainUniformUse,
+        bias: acacia_rhi::DepthBiasState,
     },
     /// The LOD overlay, drawn into an output of this format.
     Debug(TextureFormat),
