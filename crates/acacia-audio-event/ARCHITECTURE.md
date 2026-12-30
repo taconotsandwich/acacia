@@ -88,9 +88,8 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 5. A device switch keeps live voices, taps, effects, mixer settings and
    the clock; when the device cannot open, the previous output keeps
    running.
-6. Route and listener changes that meet a full command queue are
-   retried per voice during update; a retried route does not restart
-   modulation.
+6. Listener and modulator-control changes that meet a full command queue
+   are retried per voice during update.
 7. Capturing an inspection consumes no notices.
 8. A cloned audio source starts without the original's voices.
 

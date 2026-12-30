@@ -14,23 +14,28 @@ impl AudioState {
         &mut self,
         clip: &AudioClip,
         order: AmbisonicOrder,
-        options: &AudioPlayOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
+        let base = options.borrow();
         order.validate()?;
         if clip.channels != order.channel_count() {
             return Err(invalid("clip channels must match the ambisonic order"));
         }
-        if options.mix_matrix.is_some() || options.ambisonic.is_some() || options.spatializer.is_some() {
+        if base.mix_matrix.is_some() || base.ambisonic.is_some() || base.spatializer.is_some() {
             return Err(invalid(
                 "soundfield playback owns channel decoding and cannot use a point spatializer or a custom mix matrix",
             ));
         }
         let decoder = self.soundfield_decoder(order, Quat::IDENTITY)?;
+        let decoded = AudioPlayOptions {
+            mix_matrix: Some(decoder),
+            ..base.clone()
+        };
         self.play(
             clip,
-            &AudioPlayOptions {
-                mix_matrix: Some(decoder),
-                ..options.clone()
+            &crate::source_graph::BorrowedPlayPreset {
+                options: &decoded,
+                preset: options.preset(),
             },
         )
     }

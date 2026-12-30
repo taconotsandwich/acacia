@@ -152,7 +152,7 @@ fn a_sine_reads_its_peak_and_rms() {
                 frequency: 1_000.0,
                 ..Default::default()
             },
-            &Default::default(),
+            &AudioPlayOptions::default(),
         )
         .unwrap();
     let output = mix.render(BLOCK);
@@ -494,7 +494,7 @@ fn the_section_stays_out_of_the_json_until_a_voice_sounds() {
 fn a_finished_voice_leaves_the_list() {
     let mut mix = Mix::new();
     let clip = AudioClip::buffered(Arc::from([0.5; 64]), 48_000, 1, 64, 64.0 / 48_000.0);
-    let done = mix.audio.play(&clip, &Default::default()).unwrap();
+    let done = mix.audio.play(&clip, &AudioPlayOptions::default()).unwrap();
     let held = mix.hold(0.25, Default::default());
     mix.render(BLOCK);
     let voices = mix.section().unwrap().voices;

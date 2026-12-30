@@ -132,7 +132,11 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError> {
+    pub(crate) fn set_effect_sidechain(
+        &mut self,
+        handle: AudioEffect,
+        key: Option<AudioBusId>,
+    ) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         if let Some(key) = key {
             self.bus_index(key)?;

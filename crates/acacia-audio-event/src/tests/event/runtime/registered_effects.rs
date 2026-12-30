@@ -178,7 +178,6 @@ fn registered_event_modulation_uses_registered_float_descriptors() {
         index: 1,
         amount: 1.0,
     };
-    assert!(h.events.set_modulator(id, 0, Some(modulator)).is_err());
     definition.modulators[0] = modulator;
     assert!(h.events.create(Arc::new(definition)).is_err());
     assert_eq!(counts.created.load(Ordering::Relaxed), 0);

@@ -4,6 +4,7 @@ use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioBusId, AudioError, channels::AudioSpeakerLayout, clip::AudioClip};
 use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{config::AudioMixerSettings, state::options::AudioPlayOptions};
+use acacia_audio_mixer_control::preset::PresetPlayOptions;
 use acacia_audio_voice::{
     voice::modulation::LfoWaveform, voice::modulation::Modulator, voice::preset::AudioEffectPreset,
     voice::preset::AudioPreset, voice::routing::VoiceSend,
@@ -54,10 +55,12 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
     let voice = audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                looping: true,
+            &PresetPlayOptions {
+                options: AudioPlayOptions {
+                    looping: true,
+                    ..Default::default()
+                },
                 preset: Some(preset.clone()),
-                ..Default::default()
             },
         )
         .unwrap();
@@ -121,9 +124,9 @@ fn presets_start_modulation_in_the_play_command_and_restart_or_clear_it_atomical
             audio
                 .play(
                     &clip(),
-                    &AudioPlayOptions {
+                    &PresetPlayOptions {
+                        options: AudioPlayOptions::default(),
                         preset: Some(invalid),
-                        ..Default::default()
                     }
                 )
                 .is_err()
@@ -152,10 +155,12 @@ fn playback_presets_are_installed_before_the_first_sample_and_replace_atomically
     let voice = audio
         .play(
             &clip(),
-            &AudioPlayOptions {
-                looping: true,
+            &PresetPlayOptions {
+                options: AudioPlayOptions {
+                    looping: true,
+                    ..Default::default()
+                },
                 preset: Some(preset(-6.0206)),
-                ..Default::default()
             },
         )
         .unwrap();
@@ -215,9 +220,9 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
     let voice = audio
         .play(
             &clip(),
-            &AudioPlayOptions {
+            &PresetPlayOptions {
+                options: AudioPlayOptions::default(),
                 preset: Some(preset(-6.0)),
-                ..Default::default()
             },
         )
         .unwrap();
@@ -251,9 +256,9 @@ fn rejected_presets_leave_playback_and_effect_handles_untouched() {
             audio
                 .play(
                     &clip(),
-                    &AudioPlayOptions {
+                    &PresetPlayOptions {
+                        options: AudioPlayOptions::default(),
                         preset: Some(invalid),
-                        ..Default::default()
                     }
                 )
                 .is_err()
@@ -282,10 +287,12 @@ fn serialized_presets_create_independently_controlled_effect_chains() {
     let (sender, commands) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(sender, &config);
     let mut engine = MixerEngine::new_from_config(&config);
-    let options = AudioPlayOptions {
-        looping: true,
+    let options = PresetPlayOptions {
+        options: AudioPlayOptions {
+            looping: true,
+            ..Default::default()
+        },
         preset: Some(restored),
-        ..Default::default()
     };
     let first = audio.play(&clip(), &options).unwrap();
     let second = audio.play(&clip(), &options).unwrap();

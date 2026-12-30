@@ -114,7 +114,7 @@ impl AudioState {
     pub fn play_oscillator(
         &mut self,
         oscillator: AudioOscillatorOptions,
-        options: &AudioPlayOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
         self.play_source(StartSource::Oscillator(oscillator), options)
     }

@@ -171,7 +171,17 @@ fn close(actual: f32, expected: f32) {
 fn reverb_zone_routes_preserve_manual_sends_and_fade_on_the_dsp_clock() {
     let mut h = Harness::new(16);
     h.audio
-        .set_send(h.voice, AudioBusId(9), 0.25, AudioSendTap::PostFader)
+        .apply_preset(
+            h.voice,
+            &acacia_audio_voice::voice::preset::AudioPreset {
+                sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                    bus: AudioBusId(9),
+                    level: 0.25,
+                    tap: AudioSendTap::PostFader,
+                }],
+                ..Default::default()
+            },
+        )
         .unwrap();
     h.zone_3d(1, 9, 0.5, 0.004, 0xFF);
     for (actual, expected) in h

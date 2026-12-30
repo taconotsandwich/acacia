@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `control::spectrum`, `control::constant_q`, `control::onset`, `control::loudness`, `control::envelope` | Analysis taps per bus; spectrum, constant-Q and onset need `analysis` |
 | `control::pcm`, `control::capture` | `subscribe_pcm`, `start_recording`, `reap_pcm`; WAV bus capture (`wav`) |
 | `control::internal` | `AudioMixerInternal`: graph reset, bus inspection, snapshot events, memory and render resources, and the bus structure edits, for engine crates |
-| `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
+| `preset`, `preset::assets` | `PreparedPreset`, `PlayPresetOptions`, `PresetPlayOptions`; `PendingAssets`, `PendingPresetLoad` (`convolution`) |
 | `inspection` | `AudioBusInspection`, `AudioVcaInspection`, `AudioEffectInspection`, `AudioEffectParameterInspection`, `AudioVoiceInspection` |
 | `fixture`, `test_effect`, `control::custom_effect_workload` | `MixerFixture`, a mixer without a device; a typed test effect; the custom effect workload (tests and `test-support`) |
 

@@ -261,8 +261,11 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    playback_rate: if modulated { 1.0 } else { 2.0 },
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        playback_rate: if modulated { 1.0 } else { 2.0 },
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
                         modulators: vec![modulated.then(|| fixed(2.0))],
                         effects: vec![
@@ -275,7 +278,6 @@ fn modulated_source_end_keeps_the_full_effect_tail_and_exact_finish_clock() {
                         ],
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
             .unwrap();

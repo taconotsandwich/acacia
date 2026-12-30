@@ -35,7 +35,7 @@ struct Harness {
 }
 
 impl Harness {
-    fn new(mut options: AudioPlayOptions, signal: &[f32]) -> Self {
+    fn new(mut options: acacia_audio_mixer_control::preset::PresetPlayOptions, signal: &[f32]) -> Self {
         let config = AudioMixerSettings {
             mix_layout: Some(acacia_audio_core::AudioSpeakerLayout::mono()),
             sample_rate: 1000,
@@ -66,7 +66,7 @@ impl Harness {
             signal.len() as u64,
             signal.len() as f64 / 1000.0,
         );
-        options.looping = true;
+        options.options.looping = true;
         let voice = audio.play(&clip, &options).unwrap();
         let pulses: Vec<f32> = (0..19).map(|i| f32::from(i == 13)).collect();
         let clip = AudioClip::buffered(Arc::from(pulses), 1000, 1, 19, 0.019);
@@ -102,8 +102,9 @@ impl Harness {
     }
 }
 
-fn options(target: ModulationTarget, source: ModulatorSource) -> AudioPlayOptions {
-    AudioPlayOptions {
+fn options(target: ModulationTarget, source: ModulatorSource) -> acacia_audio_mixer_control::preset::PresetPlayOptions {
+    acacia_audio_mixer_control::preset::PresetPlayOptions {
+        options: AudioPlayOptions::default(),
         preset: Some(AudioPreset {
             modulators: vec![Some(Modulator {
                 target,
@@ -116,7 +117,6 @@ fn options(target: ModulationTarget, source: ModulatorSource) -> AudioPlayOption
             })],
             ..Default::default()
         }),
-        ..Default::default()
     }
 }
 
@@ -223,7 +223,7 @@ fn sidechain_effect_and_send_targets_read_the_same_delayed_key() {
             };
             let mut options = options(target, source(false));
             if send {
-                options.bus = AudioBusId(41);
+                options.options.bus = AudioBusId(41);
                 options.preset.as_mut().unwrap().sends = vec![VoiceSend {
                     bus: AudioBusId(0),
                     tap: AudioSendTap::PreFader,
@@ -309,19 +309,21 @@ fn sidechain_pause_freezes_the_envelope_and_missing_keys_are_silent() {
     h.render(&mut output);
     assert!(output[0] > 0.9 && output[0] < 1.0);
     h.audio
-        .set_modulator(
+        .apply_preset(
             h.voice,
-            0,
-            Some(Modulator::volume(ModulatorSource::Sidechain {
-                key_bus: AudioBusId(u32::MAX),
-                attack: 0.0,
-                release: 0.0,
-                floor_db: -20.0,
-                ceiling_db: 0.0,
-                min: 0.25,
-                max: 0.75,
-                invert: false,
-            })),
+            &AudioPreset {
+                modulators: vec![Some(Modulator::volume(ModulatorSource::Sidechain {
+                    key_bus: AudioBusId(u32::MAX),
+                    attack: 0.0,
+                    release: 0.0,
+                    floor_db: -20.0,
+                    ceiling_db: 0.0,
+                    min: 0.25,
+                    max: 0.75,
+                    invert: false,
+                }))],
+                ..Default::default()
+            },
         )
         .unwrap();
     h.render(&mut output);

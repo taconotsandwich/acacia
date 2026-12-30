@@ -175,6 +175,5 @@ pub use acacia_audio_voice::voice::monitor::AudioVoiceMarker;
 pub use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 pub use acacia_audio_voice::voice::monitor::AudioVoiceStatus;
 pub use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
-pub use acacia_audio_voice::voice::preset::AudioPreset;
 pub use acacia_audio_voice::voice::source::AudioPlaybackState;
 pub use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;

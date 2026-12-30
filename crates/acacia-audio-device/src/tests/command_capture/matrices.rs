@@ -7,7 +7,7 @@ use acacia_audio_core::channels::AudioSpeakerLayout;
 fn command_capture_replays_live_matrix_replacements_with_unchanged_recorded_values() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run.audio.play(&clip(), &Default::default()).unwrap();
+    let voice = run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(31);
     let matrix = AudioChannelMixMatrix::new(1, 2, vec![-0.5, 1.5]).unwrap();
     run.audio.set_voice_mix_matrix(voice, Some(&matrix)).unwrap();

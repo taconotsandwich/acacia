@@ -1,10 +1,7 @@
 use super::AudioState;
 use acacia_audio_clock::AudioSendTap;
 use acacia_audio_core::{AudioBusId, AudioError, AudioVoiceId};
-use acacia_audio_mixer::command::AudioCommand;
 use acacia_audio_mixer::mixer::topology::config::GraphLayoutInternal;
-use acacia_audio_voice::voice::routing::VoiceSend;
-use acacia_audio_voice::voice::routing::update_send;
 
 impl AudioState {
     fn validate_send_voice(&self, voice: AudioVoiceId, target: AudioBusId) -> Result<(), AudioError> {
@@ -26,34 +23,6 @@ impl AudioState {
         })
     }
 
-    pub fn set_send(
-        &mut self,
-        voice: AudioVoiceId,
-        target: AudioBusId,
-        level: f32,
-        tap: AudioSendTap,
-    ) -> Result<(), AudioError> {
-        self.validate_send_voice(voice, target)?;
-        let mut sends = self.tracked_voices[&voice].sends;
-        let previous = acacia_audio_voice::voice::routing::send_slot(&sends, target, tap);
-        let send = VoiceSend {
-            bus: target,
-            level,
-            tap,
-        };
-        update_send(&mut sends, send)?;
-        self.command_sink()
-            .send(AudioCommand::SetVoiceSend { voice_id: voice, send })?;
-        let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
-        tracked.sends = sends;
-        if level == 0.0
-            && let Some(slot) = previous
-        {
-            tracked.automation[slot + 2] = Default::default();
-        }
-        Ok(())
-    }
-
     pub fn send_level(&self, voice: AudioVoiceId, target: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
         self.validate_send_voice(voice, target)?;
         Ok(self.tracked_voices[&voice]
@@ -62,15 +31,6 @@ impl AudioState {
             .flatten()
             .find(|send| send.bus == target && send.tap == tap)
             .map_or(0.0, |send| send.level))
-    }
-
-    pub fn remove_send(
-        &mut self,
-        voice: AudioVoiceId,
-        target: AudioBusId,
-        tap: AudioSendTap,
-    ) -> Result<(), AudioError> {
-        self.set_send(voice, target, 0.0, tap)
     }
 }
 

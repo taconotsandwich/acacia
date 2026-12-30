@@ -40,27 +40,28 @@ impl AudioState {
     pub fn play(
         &mut self,
         source: &(impl crate::AudioPlayable + ?Sized),
-        options: &AudioPlayOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
-        source.play_on(self, options)
+        source.play_on(self, options.borrow(), options.preset())
     }
 
     pub(crate) fn play_source(
         &mut self,
         source: StartSource<'_>,
-        options: &AudioPlayOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
-        options.concurrency.validate()?;
+        let base = options.borrow();
+        base.concurrency.validate()?;
         self.reconcile_voices();
         let storage = self.tracked_voices.prepare_growth(1, &self.memory())?;
         let sources = self
             .tracked_audio_sources
-            .prepare(placement_details(options.placement).1.into_iter(), &self.memory())?;
+            .prepare(placement_details(base.placement).1.into_iter(), &self.memory())?;
         let mut prepared = self.prepare_source(source, options, false)?;
         match self.send_concurrent_start(
             prepared.allocation.id,
             prepared.command.take().expect("prepared voice"),
-            &options.concurrency,
+            &base.concurrency,
             None,
         ) {
             Ok(ducking) => {

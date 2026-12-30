@@ -57,6 +57,7 @@ impl AudioState {
         key_off: bool,
         replacement: bool,
     ) -> Result<PreparedVoice, AudioError> {
+        let preset_config = options.preset();
         let parameters = options.preset_parameters();
         let virtualization = options.virtualization();
         let options = options.borrow();
@@ -118,10 +119,8 @@ impl AudioState {
         };
         options.time_stretch.validate()?;
         let time_stretch_format = source.clip().map(|clip| (clip.sample_rate, clip.channels));
-        let requires_transposition = options
-            .preset
-            .as_ref()
-            .is_some_and(|preset| preset.modulators.iter().flatten().any(|m| m.transposes()));
+        let requires_transposition =
+            preset_config.is_some_and(|preset| preset.modulators.iter().flatten().any(|m| m.transposes()));
         let time_stretch =
             self.prepare_time_stretch(options.time_stretch, time_stretch_format, requires_transposition)?;
         if options.marker_positions.len() > 4096
@@ -224,18 +223,11 @@ impl AudioState {
             .map(|name| NamedSpatializer::new(name, &self.memory()))
             .transpose()?;
         let preset = self.prepare_voice_preset(
-            options
-                .preset
-                .as_ref()
-                .unwrap_or(&acacia_audio_voice::voice::preset::AudioPreset::default()),
+            preset_config.unwrap_or(&acacia_audio_voice::voice::preset::AudioPreset::default()),
             parameters,
         )?;
         #[cfg(feature = "convolution")]
-        let (preset, pending_preset) = if options
-            .preset
-            .as_ref()
-            .is_some_and(acacia_audio_mixer_control::preset::needs_assets)
-        {
+        let (preset, pending_preset) = if preset_config.is_some_and(acacia_audio_mixer_control::preset::needs_assets) {
             (
                 acacia_audio_mixer_control::preset::PreparedPreset::default(),
                 Some(preset),
@@ -323,7 +315,7 @@ impl AudioState {
             };
             let load = crate::state::preset::loading::PresetLoad::new(
                 application,
-                options.preset.as_ref().expect("pending initial preset"),
+                preset_config.expect("pending initial preset"),
                 &tracked,
                 true,
                 self.banks(),

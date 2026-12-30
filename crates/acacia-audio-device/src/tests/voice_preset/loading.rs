@@ -29,13 +29,15 @@ impl Harness {
         let voice = audio
             .play(
                 &super::clip(),
-                &AudioPlayOptions {
-                    looping: true,
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        looping: true,
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
                         effects: vec![AudioEffectConfig::Gain { gain_db: -6.0206 }.into()],
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
             .unwrap();

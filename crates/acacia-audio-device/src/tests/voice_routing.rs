@@ -7,6 +7,7 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::{
     command::AudioCommand, config::AudioBusConfig, config::AudioMixerSettings, state::options::AudioPlayOptions,
 };
+use acacia_audio_voice::{voice::preset::AudioPreset, voice::routing::VoiceSend};
 use acacia_benchmark_support::counting_alloc::{MemoryOperations, measure_memory_operations};
 
 fn config() -> AudioMixerSettings {
@@ -55,14 +56,27 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     };
     let voice = state.play(&clip(), &options).unwrap();
     let dry_voice = state.play(&clip(), &options).unwrap();
+    let gain = AudioEffectConfig::Gain { gain_db: -6.0206 };
     state
-        .add_effect(voice, &AudioEffectConfig::Gain { gain_db: -6.0206 })
-        .unwrap();
-    state
-        .set_send(voice, AudioBusId(9), 0.5, AudioSendTap::PreFader)
-        .unwrap();
-    state
-        .set_send(voice, AudioBusId(9), 0.5, AudioSendTap::PostFader)
+        .apply_preset(
+            voice,
+            &AudioPreset {
+                effects: vec![gain.clone().into()],
+                sends: vec![
+                    VoiceSend {
+                        bus: AudioBusId(9),
+                        level: 0.5,
+                        tap: AudioSendTap::PreFader,
+                    },
+                    VoiceSend {
+                        bus: AudioBusId(9),
+                        level: 0.5,
+                        tap: AudioSendTap::PostFader,
+                    },
+                ],
+                ..Default::default()
+            },
+        )
         .unwrap();
     assert_eq!(
         state
@@ -87,7 +101,20 @@ fn voice_sends_keep_effects_and_spatial_gain_on_both_sides_of_the_volume_fader()
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [0.0; 4]);
     state.resume(voice).unwrap();
-    state.remove_send(voice, AudioBusId(9), AudioSendTap::PreFader).unwrap();
+    state
+        .apply_preset(
+            voice,
+            &AudioPreset {
+                effects: vec![gain.into()],
+                sends: vec![VoiceSend {
+                    bus: AudioBusId(9),
+                    level: 0.5,
+                    tap: AudioSendTap::PostFader,
+                }],
+                ..Default::default()
+            },
+        )
+        .unwrap();
     drain(&mut engine, &rx);
     engine.render(&mut output, 4, 1, 1_000);
     assert_eq!(output, [0.0; 4]);
@@ -108,8 +135,17 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &config);
     let voice = state.play(&clip(), &AudioPlayOptions::default()).unwrap();
+    let send = |bus, level, tap| VoiceSend {
+        bus: AudioBusId(bus),
+        level,
+        tap,
+    };
+    let preset_of = |sends| AudioPreset {
+        sends,
+        ..Default::default()
+    };
     assert!(matches!(
-        state.set_send(voice, AudioBusId(9), 0.5, AudioSendTap::PostFader),
+        state.apply_preset(voice, &preset_of(vec![send(9, 0.5, AudioSendTap::PostFader)])),
         Err(AudioError::CommandQueueFull)
     ));
     assert_eq!(
@@ -117,44 +153,37 @@ fn send_edits_validate_targets_capacity_and_queue_admission() {
         0.0
     );
     rx.recv().unwrap();
-    for bus in 100..108 {
-        state
-            .set_send(voice, AudioBusId(bus), 0.25, AudioSendTap::PreFader)
-            .unwrap();
-        rx.recv().unwrap();
-    }
+    let mut eight: Vec<_> = (100..108).map(|bus| send(bus, 0.25, AudioSendTap::PreFader)).collect();
+    state.apply_preset(voice, &preset_of(eight.clone())).unwrap();
+    rx.recv().unwrap();
+    let mut nine = eight.clone();
+    nine.push(send(108, 1.0, AudioSendTap::PreFader));
+    assert!(state.apply_preset(voice, &preset_of(nine)).is_err());
     assert!(
         state
-            .set_send(voice, AudioBusId(108), 1.0, AudioSendTap::PreFader)
+            .apply_preset(voice, &preset_of(vec![send(999, 1.0, AudioSendTap::PreFader)]))
             .is_err()
     );
     assert!(
         state
-            .set_send(voice, AudioBusId(999), 1.0, AudioSendTap::PreFader)
+            .apply_preset(voice, &preset_of(vec![send(100, f32::NAN, AudioSendTap::PreFader)]))
             .is_err()
     );
     assert!(
         state
-            .set_send(voice, AudioBusId(100), f32::NAN, AudioSendTap::PreFader)
-            .is_err()
-    );
-    assert!(
-        state
-            .set_send(voice, AudioBusId(100), -1.0, AudioSendTap::PreFader)
+            .apply_preset(voice, &preset_of(vec![send(100, -1.0, AudioSendTap::PreFader)]))
             .is_err()
     );
     assert!(rx.is_empty());
-    state
-        .remove_send(voice, AudioBusId(100), AudioSendTap::PreFader)
-        .unwrap();
+    eight.remove(0);
+    state.apply_preset(voice, &preset_of(eight.clone())).unwrap();
+    eight.push(send(108, 1.0, AudioSendTap::PreFader));
     assert!(matches!(
-        state.set_send(voice, AudioBusId(108), 1.0, AudioSendTap::PreFader),
+        state.apply_preset(voice, &preset_of(eight.clone())),
         Err(AudioError::CommandQueueFull)
     ));
     rx.recv().unwrap();
-    state
-        .set_send(voice, AudioBusId(108), 1.0, AudioSendTap::PreFader)
-        .unwrap();
+    state.apply_preset(voice, &preset_of(eight)).unwrap();
 }
 
 #[test]
@@ -174,7 +203,17 @@ fn routing_and_rendering_voice_sends_are_allocation_free() {
         .unwrap();
     drain(&mut engine, &rx);
     state
-        .set_send(voice, AudioBusId(9), 0.5, AudioSendTap::PreFader)
+        .apply_preset(
+            voice,
+            &AudioPreset {
+                sends: vec![VoiceSend {
+                    bus: AudioBusId(9),
+                    level: 0.5,
+                    tap: AudioSendTap::PreFader,
+                }],
+                ..Default::default()
+            },
+        )
         .unwrap();
     let command = rx.recv().unwrap();
     let mut output = [0.0; 512];

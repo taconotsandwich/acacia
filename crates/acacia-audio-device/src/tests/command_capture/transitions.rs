@@ -118,18 +118,21 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
         let old = old_voice(&mut run);
         run.render(31);
         let next = clip();
-        let options = AudioPlayOptions {
-            start_at: Some(80.into()),
-            start_time: 0.001,
-            looping: true,
-            fade_in: AudioFade::s_curve(13.7 / 48000.0),
-            volume: 0.35,
-            pan: 0.3,
-            playback_rate: 1.2,
-            time_stretch: AudioTimeStretchOptions {
-                tempo: 0.8,
-                transpose_semitones: 1.5,
-                quality: TimeStretchQuality::LowLatency,
+        let options = acacia_audio_mixer_control::preset::PresetPlayOptions {
+            options: AudioPlayOptions {
+                start_at: Some(80.into()),
+                start_time: 0.001,
+                looping: true,
+                fade_in: AudioFade::s_curve(13.7 / 48000.0),
+                volume: 0.35,
+                pan: 0.3,
+                playback_rate: 1.2,
+                time_stretch: AudioTimeStretchOptions {
+                    tempo: 0.8,
+                    transpose_semitones: 1.5,
+                    quality: TimeStretchQuality::LowLatency,
+                },
+                ..Default::default()
             },
             preset: Some(AudioPreset {
                 effects: vec![
@@ -147,7 +150,6 @@ fn command_capture_replay_preserves_prepared_transition_effects_modulation_fades
                 }))],
                 ..Default::default()
             }),
-            ..Default::default()
         };
         let (voices, _) = run
             .audio

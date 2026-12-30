@@ -97,7 +97,7 @@ fn command_capture_restores_prepared_time_stretch_pcm_and_source_mapping() {
 fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_installation() {
     let mut run = Run::new();
     let source = AudioClip::buffered(streams::pcm(4096, 2).into(), 48000, 2, 4096, 4096.0 / 48000.0);
-    let voice = run.audio.play(&source, &Default::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(31);
     let capture = run
         .audio
@@ -127,7 +127,7 @@ fn command_capture_bounds_prepared_time_stretch_state_without_losing_live_instal
 fn time_stretch_admission_failure_preserves_live_playback_and_control_state() {
     let mut run = Run::new();
     let source = AudioClip::buffered(streams::pcm(4096, 2).into(), 48000, 2, 4096, 4096.0 / 48000.0);
-    let voice = run.audio.play(&source, &Default::default()).unwrap();
+    let voice = run.audio.play(&source, &AudioPlayOptions::default()).unwrap();
     run.render(31);
     let before = run.mixer.active_voices.get(&voice).unwrap().playback_position;
     let memory = run.audio.memory();

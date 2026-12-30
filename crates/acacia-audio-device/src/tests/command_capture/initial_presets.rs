@@ -4,9 +4,12 @@ use acacia_audio_effects::effects::AudioEffectConfig;
 use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
 
-fn options() -> AudioPlayOptions {
-    AudioPlayOptions {
-        looping: true,
+fn options() -> acacia_audio_mixer_control::preset::PresetPlayOptions {
+    acacia_audio_mixer_control::preset::PresetPlayOptions {
+        options: AudioPlayOptions {
+            looping: true,
+            ..Default::default()
+        },
         preset: Some(AudioPreset {
             effects: vec![
                 AudioEffectConfig::ConvolutionReverb {
@@ -18,7 +21,6 @@ fn options() -> AudioPlayOptions {
             ],
             ..Default::default()
         }),
-        ..Default::default()
     }
 }
 

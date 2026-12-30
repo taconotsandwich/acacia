@@ -155,33 +155,47 @@ fn effect_order_queue_rejection_preserves_the_accepted_processing_order() {
 
 #[test]
 fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effect() {
+    let modulator = |slot| {
+        Modulator::effect_parameter(
+            slot,
+            AudioEffectKind::Gain,
+            0,
+            4.0,
+            ModulatorSource::Lfo {
+                waveform: LfoWaveform::Saw,
+                frequency_hz: 250.0,
+                phase: 0.0,
+                min: 0.0,
+                max: 1.0,
+            },
+        )
+    };
     for bus in [false, true] {
         let mut h = Harness::gain(bus);
-        let effect = h.effect;
-        add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
-        let points = [point(0, -12.0), point(20, 8.0)];
-        let curve = h.schedule(0, &points).unwrap();
-        if !bus {
+        if bus {
+            add(&mut h, AudioEffectConfig::Gain { gain_db: 0.0 });
+            h.mixer
+                .set_modulator(AudioBusId(0), 0, Some(modulator(h.effect.slot)))
+                .unwrap();
+        } else {
             h.audio
-                .set_modulator(
+                .apply_preset(
                     h.voice,
-                    0,
-                    Some(Modulator::effect_parameter(
-                        effect.slot,
-                        AudioEffectKind::Gain,
-                        0,
-                        4.0,
-                        ModulatorSource::Lfo {
-                            waveform: LfoWaveform::Saw,
-                            frequency_hz: 250.0,
-                            phase: 0.0,
-                            min: 0.0,
-                            max: 1.0,
-                        },
-                    )),
+                    &AudioPreset {
+                        effects: vec![
+                            AudioEffectConfig::Gain { gain_db: 3.0 }.into(),
+                            AudioEffectConfig::Gain { gain_db: 0.0 }.into(),
+                        ],
+                        modulators: vec![Some(modulator(0))],
+                        ..Default::default()
+                    },
                 )
                 .unwrap();
+            h.effect = h.audio.effect_handle(h.voice, 0).unwrap();
         }
+        let effect = h.effect;
+        let points = [point(0, -12.0), point(20, 8.0)];
+        let curve = h.schedule(0, &points).unwrap();
         for frame in 0..9 {
             if frame == 3 {
                 move_to(&mut h, effect, 1).unwrap();
@@ -189,15 +203,17 @@ fn effect_order_keeps_clock_automation_and_modulator_phase_on_the_original_effec
             if frame == 7 {
                 move_to(&mut h, effect, 0).unwrap();
             }
-            let offset = if bus { 0.0 } else { (frame % 4) as f32 };
+            let offset = (frame % 4) as f32;
             assert!((h.sample() - 0.1 * db(-12.0 + frame as f32 + offset)).abs() < 1e-6);
         }
         assert_eq!(h.points(curve).unwrap(), &points);
         h.cancel(curve).unwrap();
-        if !bus {
-            h.audio.set_modulator(h.voice, 0, None).unwrap();
+        if bus {
+            h.mixer.set_modulator(AudioBusId(0), 0, None).unwrap();
+            assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
+        } else {
+            assert!((h.sample() - 0.1 * db(4.0)).abs() < 1e-6);
         }
-        assert!((h.sample() - 0.1 * db(3.0)).abs() < 1e-6);
     }
 }
 

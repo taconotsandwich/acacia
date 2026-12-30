@@ -9,7 +9,9 @@ fn source_listener_changes_retry_without_advancing_the_accepted_selection() {
     let (tx, rx) = crossbeam_channel::bounded(1);
     let mut state = AudioState::new(tx, &AudioMixerSettings::default());
     let clip = acacia_audio_core::AudioClip::buffered(vec![0.25; 480].into(), 48_000, 1, 480, 0.01);
-    let voice = state.play(&clip, &Default::default()).unwrap();
+    let voice = state
+        .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
+        .unwrap();
     let mut settings = AudioSourceSettings {
         instances: vec![voice],
         listeners: acacia_audio_spatial::spatial::listeners::ListenerSelection {

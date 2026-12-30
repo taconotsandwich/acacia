@@ -154,7 +154,17 @@ fn command_capture_replays_compensation_budget_changes_and_format_mismatches() {
     mixer.set_latency_compensation(32).unwrap();
     let voice = play(&mut run);
     run.audio
-        .set_send(voice, AudioBusId(9), 0.4, AudioSendTap::PostFader)
+        .apply_preset(
+            voice,
+            &acacia_audio_voice::voice::preset::AudioPreset {
+                sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                    bus: AudioBusId(9),
+                    level: 0.4,
+                    tap: AudioSendTap::PostFader,
+                }],
+                ..Default::default()
+            },
+        )
         .unwrap();
     run.render(96);
     assert!(run.samples[..64].iter().all(|sample| *sample == 0.0));
@@ -256,7 +266,17 @@ fn command_capture_replays_reverb_return_slot_reuse_and_retired_fades() {
         })
         .unwrap();
     run.audio
-        .set_send(voice, AudioBusId(9), 0.1, AudioSendTap::PostFader)
+        .apply_preset(
+            voice,
+            &acacia_audio_voice::voice::preset::AudioPreset {
+                sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                    bus: AudioBusId(9),
+                    level: 0.1,
+                    tap: AudioSendTap::PostFader,
+                }],
+                ..Default::default()
+            },
+        )
         .unwrap();
     let mut revision = 1u64;
     let mut active_mask = 0xFFu8;

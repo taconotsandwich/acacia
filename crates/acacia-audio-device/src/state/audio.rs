@@ -10,7 +10,7 @@ use acacia_audio_codec::stream::buffers::{StreamBufferOptions, StreamBufferStatu
 use acacia_audio_core::{
     AudioBusId, AudioChannelMixMatrix, AudioClip, AudioError, AudioMemory, AudioSpeakerLayout, AudioVoiceId,
 };
-use acacia_audio_effects::effects::{AudioEffectConfig, AudioEffectKind, AudioEffectParameterValue};
+use acacia_audio_effects::effects::{AudioEffectKind, AudioEffectParameterValue};
 use acacia_audio_io::AudioOutputFormat;
 use acacia_audio_midi::bank::MidiSampleBank;
 use acacia_audio_midi::file::MidiFileTimeline;
@@ -37,7 +37,6 @@ use acacia_audio_voice::voice::granular::{GranularMonitor, GranularOptions};
 use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator};
 use acacia_audio_voice::voice::monitor::AudioVoiceMonitor;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
-use acacia_audio_voice::voice::preset::AudioPreset;
 use acacia_audio_voice::voice::source::AudioPlaybackState;
 use acacia_audio_voice::voice::time_stretch::AudioTimeStretchOptions;
 use glam::Quat;
@@ -322,27 +321,8 @@ impl Audio {
         self.state.set_voice_mix_matrix(voice_id, matrix)
     }
 
-    pub fn set_send(
-        &mut self,
-        voice: AudioVoiceId,
-        target: AudioBusId,
-        level: f32,
-        tap: AudioSendTap,
-    ) -> Result<(), AudioError> {
-        self.state.set_send(voice, target, level, tap)
-    }
-
     pub fn send_level(&self, voice: AudioVoiceId, target: AudioBusId, tap: AudioSendTap) -> Result<f32, AudioError> {
         self.state.send_level(voice, target, tap)
-    }
-
-    pub fn remove_send(
-        &mut self,
-        voice: AudioVoiceId,
-        target: AudioBusId,
-        tap: AudioSendTap,
-    ) -> Result<(), AudioError> {
-        self.state.remove_send(voice, target, tap)
     }
 
     pub fn set_bus_hdr(&mut self, bus: AudioBusId, config: Option<HdrConfig>) -> Result<(), AudioError> {
@@ -514,25 +494,12 @@ impl Audio {
         self.state.modulator(handle)
     }
 
-    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
-        self.state.remove_modulator(handle)
-    }
-
     pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.state.restart_modulator(handle)
     }
 
     pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.state.release_modulator(handle)
-    }
-
-    pub fn set_modulator(
-        &mut self,
-        voice: AudioVoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-    ) -> Result<Option<AudioModulation>, AudioError> {
-        self.state.set_modulator(voice, slot, modulator)
     }
 
     pub fn schedule_automation(
@@ -586,10 +553,6 @@ impl Audio {
         self.state.effect_position(handle)
     }
 
-    pub fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError> {
-        self.state.move_effect(handle, position)
-    }
-
     pub fn effect_count(&self, voice: AudioVoiceId) -> Result<usize, AudioError> {
         self.state.effect_count(voice)
     }
@@ -602,16 +565,6 @@ impl Audio {
         self.state.effect_param(handle, index)
     }
 
-    /// Add a built-in effect of `kind` at its default settings; set its
-    /// parameters by index with that kind's `Audio*Param` enum.
-    pub fn add_effect(&mut self, voice: AudioVoiceId, kind: AudioEffectKind) -> Result<AudioEffect, AudioError> {
-        self.state.add_effect(voice, &AudioEffectConfig::for_kind(kind)?)
-    }
-
-    pub fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {
-        self.state.remove_effect(handle)
-    }
-
     pub fn set_effect_param<'a>(
         &mut self,
         handle: AudioEffect,
@@ -621,20 +574,12 @@ impl Audio {
         self.state.set_effect_param(handle, index, value)
     }
 
-    pub fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError> {
-        self.state.set_effect_sidechain(handle, key)
-    }
-
     pub fn set_effect_bypass(&mut self, handle: AudioEffect, bypass: bool) -> Result<(), AudioError> {
         self.state.set_effect_bypass(handle, bypass)
     }
 
     pub fn set_impulse_response(&mut self, handle: AudioEffect, clip: &AudioClip) -> Result<(), AudioError> {
         self.state.set_impulse_response(handle, clip)
-    }
-
-    pub fn apply_preset(&mut self, voice: AudioVoiceId, preset: &AudioPreset) -> Result<(), AudioError> {
-        self.state.apply_preset(voice, preset)
     }
 
     pub fn play_oscillator(

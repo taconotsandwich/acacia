@@ -56,7 +56,7 @@ fn assert_level(output: &[f32], level: f32) {
 }
 
 #[test]
-fn authored_sends_start_atomically_with_modulation_and_live_edits_survive_restart() {
+fn authored_sends_start_atomically_with_modulation_and_survive_restart() {
     let mut h = harness(1);
     let mut definition = event();
     definition.modulators = vec![Modulator::send(
@@ -70,15 +70,18 @@ fn authored_sends_start_atomically_with_modulation_and_live_edits_survive_restar
         },
     )];
     let id = h.events.create(Arc::new(definition)).unwrap();
+    assert_eq!(
+        h.events.send_level(id, AudioBusId(9), AudioSendTap::PreFader).unwrap(),
+        0.5
+    );
+    assert_eq!(
+        h.events.send_level(id, AudioBusId(9), AudioSendTap::PostFader).unwrap(),
+        0.0
+    );
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
     assert_level(&h.render(8), 0.25);
-    h.events
-        .set_send(id, AudioBusId(9), 0.25, AudioSendTap::PreFader)
-        .unwrap();
-    h.tick();
-    assert_level(&h.render(8), 0.125);
     h.events.stop(id, AudioFade::NONE).unwrap();
     h.tick();
     h.render(1);
@@ -86,55 +89,15 @@ fn authored_sends_start_atomically_with_modulation_and_live_edits_survive_restar
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_eq!(h.receiver.len(), 1);
-    assert_level(&h.render(8), 0.125);
-    h.events.remove_send(id, AudioBusId(9), AudioSendTap::PreFader).unwrap();
-    h.tick();
-    assert_level(&h.render(8), 0.0);
+    assert_level(&h.render(8), 0.25);
     assert_eq!(
         h.events.send_level(id, AudioBusId(9), AudioSendTap::PreFader).unwrap(),
-        0.0
+        0.5
     );
 }
 
 #[test]
-fn queue_pressure_retries_every_event_voice_route_without_losing_accepted_edits() {
-    let mut h = harness(1);
-    let mut definition = event();
-    definition.instrument = Instrument::Scatterer {
-        clips: vec!["tone".into()],
-        interval_seconds: (0.0, 0.0),
-        spread: 0.0,
-        count: 2,
-    };
-    let id = h.events.create(Arc::new(definition)).unwrap();
-    h.events.start(id, Quantization::Immediate).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.5);
-    h.tick();
-    assert_level(&h.render(1), 1.0);
-    h.events
-        .set_send(id, AudioBusId(9), 0.25, AudioSendTap::PreFader)
-        .unwrap();
-    h.events
-        .set_send(id, AudioBusId(9), 0.5, AudioSendTap::PostFader)
-        .unwrap();
-    for level in [0.75, 1.25, 1.0, 1.5] {
-        h.tick();
-        assert_eq!(h.receiver.len(), 1);
-        assert_level(&h.render(1), level);
-    }
-    h.tick();
-    assert!(h.receiver.is_empty());
-    assert!(h.events.instance(id).unwrap().error().is_none());
-    h.events.remove_send(id, AudioBusId(9), AudioSendTap::PreFader).unwrap();
-    for level in [1.25, 1.0] {
-        h.tick();
-        assert_level(&h.render(1), level);
-    }
-}
-
-#[test]
-fn replacing_full_send_sets_removes_stale_routes_before_admitting_new_ones() {
+fn authored_full_send_sets_render_and_reject_invalid_definitions_and_released_queries() {
     let mut config = AudioMixerSettings::default();
     config.buses.push(AudioBusConfig {
         name: "Dry".into(),
@@ -161,51 +124,17 @@ fn replacing_full_send_sets_removes_stale_routes_before_admitting_new_ones() {
     h.events.start(id, Quantization::Immediate).unwrap();
     h.tick();
     assert_level(&h.render(1), 4.0);
-    assert!(
-        h.events
-            .set_send(id, AudioBusId(108), 0.5, AudioSendTap::PostFader)
-            .is_err()
-    );
-    assert!(
-        h.events
-            .set_send(id, AudioBusId(100), f32::NAN, AudioSendTap::PostFader)
-            .is_err()
-    );
-    assert!(
-        h.events
-            .set_send(id, AudioBusId(100), -1.0, AudioSendTap::PostFader)
-            .is_err()
-    );
     assert_eq!(
         h.events
             .send_level(id, AudioBusId(100), AudioSendTap::PostFader)
             .unwrap(),
         0.5
     );
-    h.events
-        .remove_send(id, AudioBusId(100), AudioSendTap::PostFader)
-        .unwrap();
-    h.events
-        .set_send(id, AudioBusId(108), 0.5, AudioSendTap::PostFader)
-        .unwrap();
-    h.tick();
-    assert_eq!(h.receiver.len(), 1);
-    assert_level(&h.render(1), 3.5);
-    h.tick();
-    assert_eq!(h.receiver.len(), 1);
-    assert_level(&h.render(1), 4.0);
-    h.tick();
-    assert!(h.receiver.is_empty());
     assert!(h.events.instance(id).unwrap().error().is_none());
     h.events.release(id).unwrap();
     assert!(
         h.events
             .send_level(id, AudioBusId(100), AudioSendTap::PostFader)
-            .is_err()
-    );
-    assert!(
-        h.events
-            .remove_send(id, AudioBusId(100), AudioSendTap::PostFader)
             .is_err()
     );
     let mut invalid = event();

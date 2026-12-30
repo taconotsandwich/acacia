@@ -6,7 +6,7 @@ use acacia_audio_midi::{
     bank::MidiSampleBank, file::MidiFileTimeline, message::MidiMessage, sampler::MidiSamplerMonitor,
     sampler::MidiSamplerOptions, sampler::SamplerInternal, sampler::queue::PacketInternal,
 };
-use acacia_audio_mixer::{command::AudioCommand, state::options::AudioPlayOptions};
+use acacia_audio_mixer::command::AudioCommand;
 
 pub(crate) struct TrackedMidi {
     pub options: MidiSamplerOptions,
@@ -25,7 +25,7 @@ impl AudioState {
         bank: &MidiSampleBank,
         timeline: Option<&MidiFileTimeline>,
         sampler: MidiSamplerOptions,
-        options: &AudioPlayOptions,
+        options: &impl acacia_audio_mixer_control::preset::PlayPresetOptions,
     ) -> Result<AudioVoiceId, AudioError> {
         self.play_source(StartSource::Midi(bank, timeline, sampler), options)
     }
