@@ -567,7 +567,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
                 } else {
                     let mut pending = acacia_window::engine::PendingOpenFiles::default();
                     pending.extend(paths);
-                    self.app.world.add_resource(pending);
+                    self.app.world.insert_resource(pending);
                 }
                 self.request_event_update();
             }
