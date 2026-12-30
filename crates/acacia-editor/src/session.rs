@@ -304,17 +304,10 @@ pub enum RenameOpenProjectError {
 }
 
 impl EditorSession {
-    /// The world viewport's current snap settings, defaulting to [`SnapSettings::default`].
-    pub fn viewport_snapping(&self) -> acacia_editor_protocol::viewport::SnapSettings {
-        self.viewport_snapping.map_or_else(
-            acacia_editor_protocol::viewport::SnapSettings::default,
-            |(enabled, [move_step, rotate_degrees, scale_step])| acacia_editor_protocol::viewport::SnapSettings {
-                enabled,
-                move_step,
-                rotate_degrees,
-                scale_step,
-            },
-        )
+    /// The world viewport's current snap settings as `(enabled, [move_step, rotate_degrees, scale_step])`,
+    /// or `None` when default settings are in effect.
+    pub fn viewport_snapping(&self) -> Option<(bool, [f32; 3])> {
+        self.viewport_snapping
     }
 
     /// Display name (manifest stem) of the currently open project.

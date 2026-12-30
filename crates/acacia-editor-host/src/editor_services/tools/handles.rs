@@ -179,7 +179,7 @@ impl EditorServices {
         let (settings, pixel_snap_2d) = {
             let session = self.session.borrow();
             (
-                session.viewport_snapping(),
+                acacia_editor::host::viewport_snap_settings(&session),
                 session.snapshot().presentation.pixel_snap_2d,
             )
         };

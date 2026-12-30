@@ -117,8 +117,9 @@ fn abortable_operation_scope_commits_one_step_or_aborts_to_zero_undo_steps() {
     let node_id = node_id.unwrap();
     assert!(session.select_node(&node_id).is_success());
 
-    // Default snap settings are exposed directly on EditorSession.
-    assert_eq!(session.viewport_snapping(), SnapSettings::default());
+    // Raw viewport snapping starts unset and converts to default wire SnapSettings on the host.
+    assert_eq!(session.viewport_snapping(), None);
+    assert_eq!(crate::host::viewport_snap_settings(&session), SnapSettings::default());
 
     // Clear prior creation history so undo stack starts empty.
     let clear = crate::host::EditorHost::new().dispatch(

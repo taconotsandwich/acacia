@@ -24,9 +24,24 @@ pub(crate) use runtime::render_frame_value;
 pub(crate) use scripts::{parse_script_change_policy, script_change_policy_label, script_reload_state_label};
 pub(crate) use snapshot::{asset_value, console_entry_value, snapshot_value, world_node_value_with_children};
 
+use crate::session::EditorSession;
 use crate::state::EditorPanelSnapshot;
 
+use acacia_editor_protocol::viewport::SnapSettings;
 use acacia_editor_protocol::{EditorHostResponse, EditorHostValue};
+
+/// Convert the session's world viewport snap tuple into wire [`SnapSettings`].
+pub fn viewport_snap_settings(session: &EditorSession) -> SnapSettings {
+    session.viewport_snapping().map_or_else(
+        SnapSettings::default,
+        |(enabled, [move_step, rotate_degrees, scale_step])| SnapSettings {
+            enabled,
+            move_step,
+            rotate_degrees,
+            scale_step,
+        },
+    )
+}
 
 pub(crate) fn node_file_to_host_value(node_file: &acacia_node::NodeFile) -> EditorHostValue {
     match serde_json::to_value(node_file) {
