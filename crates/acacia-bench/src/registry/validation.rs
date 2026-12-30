@@ -23,6 +23,12 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
         }
         .into());
     }
+    if target.runner != Runner::ProjectTest && (target.test_tag.is_some() || !target.test_ids.is_empty()) {
+        return Err(TargetValidationError::ProjectTestFieldsRequireProjectTestRunner {
+            target_id: target.id.clone(),
+        }
+        .into());
+    }
     for set in &target.sets {
         validate_id("set", set)?;
         if DERIVED_SETS.contains(&set.as_str()) {
@@ -102,6 +108,24 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
                 .into());
             }
         }
+        Runner::ProjectTest => {
+            if target
+                .project
+                .as_deref()
+                .is_none_or(|project| project.trim().is_empty())
+                || target.package.is_some()
+                || target.bench.is_some()
+                || target.example.is_some()
+                || target.filter.is_some()
+                || target.test_tag.as_deref().is_some_and(|tag| tag.trim().is_empty())
+                || target.test_ids.iter().any(|id| id.trim().is_empty())
+            {
+                return Err(TargetValidationError::InvalidProjectTestRunner {
+                    target_id: target.id.clone(),
+                }
+                .into());
+            }
+        }
     }
     if target.prepare
         && !matches!(
@@ -173,7 +197,7 @@ pub fn validate_target(target: &BenchmarkTarget, cases: &mut BTreeSet<String>) -
         }
         if !matches!(
             target.runner,
-            Runner::CargoExample | Runner::Command | Runner::DotnetExample
+            Runner::CargoExample | Runner::Command | Runner::DotnetExample | Runner::ProjectTest
         ) {
             return Err(TargetValidationError::WorkloadTimingRequiresMeasurementRunner {
                 target_id: target.id.clone(),
@@ -275,7 +299,7 @@ fn supports(target: &BenchmarkTarget, metric: &Metric, auxiliary: bool) -> bool 
                     .any(|mapping| mapping.unit == definition.unit && !mapping.counter_fields.is_empty())
         }
         Runner::DotnetExample => metric.time(),
-        Runner::CargoCriterion | Runner::CargoExample => !metric.instructions(),
+        Runner::CargoCriterion | Runner::CargoExample | Runner::ProjectTest => !metric.instructions(),
     }
 }
 

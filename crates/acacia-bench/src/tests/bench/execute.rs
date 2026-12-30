@@ -446,3 +446,97 @@ metric="nanoseconds"
     reduce_time_observations(&target, &mut all_breached);
     assert_eq!(all_breached.samples[0].values, [15.0]);
 }
+
+#[test]
+fn project_test_measurements_parse_native_and_managed_metrics_and_reject_failures() {
+    let target = crate::test_support::registry(
+        r#"
+sets=["perf"]
+[[targets]]
+id="scene-perf"
+sets=["perf"]
+runner="project-test"
+project="samples/sample-3d-minimal"
+cases=["combat.steady-state"]
+metric="bytes"
+"#,
+    )
+    .unwrap()
+    .targets
+    .remove("scene-perf")
+    .unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let results_path = dir.path().join("results.json");
+    let results_json = serde_json::json!({
+        "artifact_root": dir.path(),
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "passed",
+            "failures": [],
+            "measurements": [{
+                "name": "combat.steady-state",
+                "sample_frames": 100,
+                "median_frame_ms": 4.25,
+                "p95_frame_ms": 6.5,
+                "allocations_per_frame": 2,
+                "allocated_bytes_per_frame": 256,
+                "managed_allocated_bytes_per_frame": 512,
+                "peak_rss_bytes": 4194304
+            }]
+        }]
+    });
+    fs::write(&results_path, serde_json::to_vec(&results_json).unwrap()).unwrap();
+    let stdout = serde_json::to_vec(&serde_json::json!({
+        "artifact_root": dir.path(),
+        "results": []
+    }))
+    .unwrap();
+
+    let report_bytes = read_project_test_report(&stdout).unwrap();
+    let mut batch = Batch::default();
+    project_test_measurements(&target, &report_bytes, &mut batch).unwrap();
+    let by_id: BTreeMap<_, _> = batch
+        .samples
+        .iter()
+        .map(|sample| (sample.id.as_str(), (sample.metric.as_str(), sample.values[0])))
+        .collect();
+    assert_eq!(
+        by_id["combat.steady-state.frame_ms_median"],
+        ("nanoseconds", 4_250_000.0)
+    );
+    assert_eq!(by_id["combat.steady-state.frame_ms_p95"], ("nanoseconds", 6_500_000.0));
+    assert_eq!(by_id["combat.steady-state.allocations_per_frame"], ("count", 2.0));
+    assert_eq!(by_id["combat.steady-state.allocated_bytes_per_frame"], ("bytes", 256.0));
+    assert_eq!(
+        by_id["combat.steady-state.managed_allocated_bytes_per_frame"],
+        ("bytes", 512.0)
+    );
+    assert_eq!(by_id["combat.steady-state.peak_rss_bytes"], ("bytes", 4_194_304.0));
+
+    let budget_msg = "allocation budget exceeded: measured 12 allocations/frame > limit 0 over 60 frames";
+    let failed_report = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "failed",
+            "failures": [{ "message": budget_msg }],
+            "measurements": []
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &failed_report, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("perf::steady_state"), "{error}");
+    assert!(error.contains("allocation budget exceeded"), "{error}");
+
+    let empty_report = serde_json::to_vec(&serde_json::json!({
+        "results": [{
+            "descriptor": { "id": "perf::steady_state" },
+            "status": "passed",
+            "failures": [],
+            "measurements": []
+        }]
+    }))
+    .unwrap();
+    let error = project_test_measurements(&target, &empty_report, &mut Batch::default()).unwrap_err();
+    assert!(error.contains("contained no measurements"), "{error}");
+}

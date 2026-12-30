@@ -144,6 +144,29 @@ pub(super) fn validate_sources(registry: &BenchmarkRegistry, root: &Path) -> Res
                 );
                 source::validate(root, target, &path, None)?;
             }
+            Runner::ProjectTest => {
+                let project = root.join(target.project.as_deref().expect("validated project"));
+                let canonical = super::provenance::command_source(root, &project)
+                    .map_err(|error| format!("{}: {error}", target.id))?;
+                if !canonical.is_dir() {
+                    return Err(format!(
+                        "{}: project-test project {} is not a directory",
+                        target.id,
+                        canonical.display()
+                    ));
+                }
+                let has_manifest = fs::read_dir(&canonical)
+                    .map_err(|error| format!("{}: read project {}: {error}", target.id, canonical.display()))?
+                    .filter_map(Result::ok)
+                    .any(|entry| entry.path().extension().and_then(|ext| ext.to_str()) == Some("acaprj"));
+                if !has_manifest {
+                    return Err(format!(
+                        "{}: project-test project {} has no .acaprj manifest",
+                        target.id,
+                        canonical.display()
+                    ));
+                }
+            }
         }
     }
     for experiment in &registry.manual_experiments {

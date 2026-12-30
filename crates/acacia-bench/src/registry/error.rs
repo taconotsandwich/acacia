@@ -8,6 +8,12 @@ use super::{Metric, Runner, cargo::CargoRegistryError, cases::CasesError, metric
 pub enum TargetValidationError {
     #[error("{target_id}: build/command fields require command runner")]
     CommandFieldsRequireCommandRunner { target_id: String },
+    #[error("{target_id}: test_tag/test_ids fields require project-test runner")]
+    ProjectTestFieldsRequireProjectTestRunner { target_id: String },
+    #[error(
+        "{target_id}: project-test runner requires a project directory and accepts only optional test_tag/test_ids"
+    )]
+    InvalidProjectTestRunner { target_id: String },
     #[error("{target_id}: {set} membership is derived")]
     DerivedSet { target_id: String, set: String },
     #[error("{target_id}: args requires a Cargo workload")]

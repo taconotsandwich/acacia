@@ -40,8 +40,8 @@ Package: none. Zone: dev.
   targets, capabilities and fixtures. `DERIVED_SETS` are not in the file:
   `all`, and `instructions`, the targets that count instructions.
 - `Runner`: the execution adapter of a target (Criterion, Callgrind
-  instructions, counters, examples, .NET workloads or a command), which
-  fixes the metric categories it accepts.
+  instructions, counters, examples, .NET workloads, project tests or a
+  command), which fixes the metric categories it accepts.
 - `TimingSource`: whether timing is qualified on the host or trusted from
   the workload.
 
@@ -133,11 +133,9 @@ judge no sample, so a gate that passes has compared something.
   preparation and cache, runner, quiet, storage and baselines, command
   status, Callgrind function costs.
 - `tests/integration/`: command help, `--engine-profile` scoping and
-  cross-profile baseline refusal, separate processes sharing inputs
-  without pruning an active namespace, and the `all` set against
-  baselines with noisy timing limits and the values `run`, `show` and
-  `compare` print, and a gate against a recorded baseline, with
-  `tests/fixtures/command-workload.py` as a command workload.
+  cross-profile baseline refusal, concurrent namespaces, `project-test`
+  measurement collection and gating, and the `all` set against baselines
+  with noisy timing limits (`tests/fixtures/command-workload.py`).
 - Steps: `fast.dev-tests-bench`. No breadth step
   (`NAMED_STEP_PACKAGES`).
 

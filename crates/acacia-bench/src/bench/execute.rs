@@ -89,6 +89,12 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
     fs::write(raw.join("stderr.txt"), &output.stderr)
         .map_err(|e| format!("write {}/stderr.txt: {e}", raw.display()))?;
     if !output.status.success() {
+        if target.runner == Runner::ProjectTest
+            && let Ok(report_bytes) = read_project_test_report(&output.stdout)
+            && let Err(diagnostic) = project_test_measurements(target, &report_bytes, &mut Batch::default())
+        {
+            return Err(diagnostic);
+        }
         return Err(format!(
             "{} failed: {}\n{}\n{}",
             target.id,
@@ -117,6 +123,9 @@ fn collect_inner(target: &BenchmarkTarget, program: &Program, case: Option<&str>
         }
     } else if target.runner == Runner::CargoCounter {
         counters(target, &output.stdout, &mut batch)?;
+    } else if target.runner == Runner::ProjectTest {
+        let report_bytes = read_project_test_report(&output.stdout)?;
+        project_test_measurements(target, &report_bytes, &mut batch)?;
     } else {
         let data = fs::read(&result_file).map_err(|e| {
             format!(
@@ -258,6 +267,136 @@ fn measurements(output: &[u8], batch: &mut Batch) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+fn read_project_test_report(stdout: &[u8]) -> Result<Vec<u8>, String> {
+    let report: Value =
+        serde_json::from_slice(stdout).map_err(|error| format!("parse project-test report JSON: {error}"))?;
+    if let Some(artifact_root) = report["artifact_root"].as_str() {
+        let results_path = Path::new(artifact_root).join("results.json");
+        if results_path.is_file() {
+            return fs::read(&results_path).map_err(|error| format!("read {}: {error}", results_path.display()));
+        }
+    }
+    Ok(stdout.to_vec())
+}
+
+fn project_test_measurements(target: &BenchmarkTarget, data: &[u8], batch: &mut Batch) -> Result<(), String> {
+    let report: Value =
+        serde_json::from_slice(data).map_err(|error| format!("parse project-test results.json: {error}"))?;
+    let results = report["results"]
+        .as_array()
+        .ok_or("project-test results.json missing results array")?;
+    let time_metric = find_project_test_metric(target, "nanoseconds", |def| def.time());
+    let count_metric = find_project_test_metric(target, "count", |def| def.unit == "count");
+    let bytes_metric = find_project_test_metric(target, "bytes", |def| def.unit == "bytes");
+
+    let mut emitted = 0usize;
+    for result in results {
+        let test_id = result["descriptor"]["id"].as_str().unwrap_or("<unknown>");
+        let status = result["status"].as_str().unwrap_or("unknown");
+        let failures = result["failures"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+        if status != "passed" || !failures.is_empty() {
+            let messages = failures
+                .iter()
+                .filter_map(|failure| failure["message"].as_str())
+                .collect::<Vec<_>>()
+                .join("; ");
+            let detail = if messages.is_empty() {
+                format!("status {status}")
+            } else {
+                messages
+            };
+            return Err(format!("project test '{test_id}' failed: {detail}"));
+        }
+        let Some(measurements) = result["measurements"].as_array() else {
+            continue;
+        };
+        for item in measurements {
+            let name = item["name"]
+                .as_str()
+                .filter(|value| !value.is_empty())
+                .ok_or("project-test measurement missing name")?;
+            if let Some(metric) = &time_metric {
+                let factor = if metric.unit() == Some("ms") { 1.0 } else { 1_000_000.0 };
+                let median_ms = item["median_frame_ms"]
+                    .as_f64()
+                    .ok_or_else(|| format!("measurement '{name}' missing median_frame_ms"))?;
+                let p95_ms = item["p95_frame_ms"]
+                    .as_f64()
+                    .ok_or_else(|| format!("measurement '{name}' missing p95_frame_ms"))?;
+                row(
+                    batch,
+                    format!("{name}.frame_ms_median"),
+                    metric.clone(),
+                    median_ms * factor,
+                )?;
+                row(batch, format!("{name}.frame_ms_p95"), metric.clone(), p95_ms * factor)?;
+                emitted += 2;
+            }
+            if let Some(metric) = &count_metric {
+                let allocs = item["allocations_per_frame"]
+                    .as_u64()
+                    .ok_or_else(|| format!("measurement '{name}' missing allocations_per_frame"))?;
+                row(
+                    batch,
+                    format!("{name}.allocations_per_frame"),
+                    metric.clone(),
+                    allocs as f64,
+                )?;
+                emitted += 1;
+            }
+            if let Some(metric) = &bytes_metric {
+                let alloc_bytes = item["allocated_bytes_per_frame"]
+                    .as_u64()
+                    .ok_or_else(|| format!("measurement '{name}' missing allocated_bytes_per_frame"))?;
+                let peak_rss = item["peak_rss_bytes"]
+                    .as_u64()
+                    .ok_or_else(|| format!("measurement '{name}' missing peak_rss_bytes"))?;
+                row(
+                    batch,
+                    format!("{name}.allocated_bytes_per_frame"),
+                    metric.clone(),
+                    alloc_bytes as f64,
+                )?;
+                row(batch, format!("{name}.peak_rss_bytes"), metric.clone(), peak_rss as f64)?;
+                emitted += 2;
+                if let Some(managed) = item["managed_allocated_bytes_per_frame"].as_u64() {
+                    row(
+                        batch,
+                        format!("{name}.managed_allocated_bytes_per_frame"),
+                        metric.clone(),
+                        managed as f64,
+                    )?;
+                    emitted += 1;
+                }
+            }
+        }
+    }
+    if emitted == 0 {
+        return Err(format!(
+            "{}: project-test results.json contained no measurements",
+            target.id
+        ));
+    }
+    Ok(())
+}
+
+fn find_project_test_metric(
+    target: &BenchmarkTarget,
+    preferred: &str,
+    predicate: impl Fn(&acacia_bench::registry::MetricDefinition) -> bool,
+) -> Option<Metric> {
+    if let Some((metric, definition)) = target.metrics.get_key_value(&Metric::from(preferred))
+        && predicate(definition)
+    {
+        return metric.resolve(&target.metrics).ok();
+    }
+    target
+        .metrics
+        .iter()
+        .find(|(_, definition)| predicate(definition))
+        .and_then(|(metric, _)| metric.resolve(&target.metrics).ok())
 }
 
 fn counters(target: &BenchmarkTarget, output: &[u8], batch: &mut Batch) -> Result<(), String> {

@@ -148,6 +148,7 @@ pub(super) fn environment(root: &Path, selection: &BenchmarkSelection) -> Result
                 | acacia_bench::registry::Runner::CargoCallgrind
                 | acacia_bench::registry::Runner::CargoCounter
                 | acacia_bench::registry::Runner::CargoExample
+                | acacia_bench::registry::Runner::ProjectTest
         ) {
             fields.insert(
                 format!("{}rustc", target_prefix("tool", &target.id)),

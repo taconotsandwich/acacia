@@ -248,6 +248,44 @@ fn build_target(
             });
             continue;
         }
+        if target.runner == Runner::ProjectTest {
+            let destination = directory.join(&target.id);
+            let project_copy = destination.join("project");
+            let project_source = root.join(target.project.as_deref().ok_or("project-test project missing")?);
+            let project_source = super::provenance::command_source(root, &project_source)
+                .map_err(|error| format!("{}: {error}", target.id))?;
+            copy_fixture(&project_source, &project_copy, true)
+                .map_err(|error| format!("{}: copy project {}: {error}", target.id, project_source.display()))?;
+            let executable = resolve_project_test_binary(root, target, &destination, selected_profile)?;
+            let mut arguments = vec![
+                ProgramValue::from("test"),
+                ProgramValue::from("run"),
+                ProgramValue::from("--project"),
+                ProgramValue::path(&project_copy),
+                ProgramValue::from("--suite"),
+                ProgramValue::from("engine"),
+                ProgramValue::from("--format"),
+                ProgramValue::from("json"),
+            ];
+            if let Some(tag) = &target.test_tag {
+                arguments.push(ProgramValue::from("--tag"));
+                arguments.push(ProgramValue::from(tag.as_str()));
+            }
+            for id in &target.test_ids {
+                arguments.push(ProgramValue::from("--id"));
+                arguments.push(ProgramValue::from(id.as_str()));
+            }
+            let mut environment = sample_environment(target, &sample_root)?;
+            super::fixtures::prepare(root, target, &directory, &selection.fixtures, &mut environment)?;
+            programs.push(Program {
+                working_directory: destination,
+                target: target.id.clone(),
+                executable,
+                arguments,
+                environment,
+            });
+            continue;
+        }
         if matches!(target.runner, Runner::DotnetCallgrind | Runner::DotnetExample) {
             let destination = directory.join(&target.id);
             let project = target.project.as_deref().ok_or("missing managed project")?;
@@ -487,7 +525,12 @@ fn copy_fixture(source: &Path, destination: &Path, exclude_builds: bool) -> Resu
     {
         let entry =
             entry.map_err(|e| format!("copy fixture {} to {}: {e}", source.display(), destination.display()))?;
-        if exclude_builds && (entry.file_name() == "target" || entry.file_name() == ".git") {
+        if exclude_builds
+            && matches!(
+                entry.file_name().to_str(),
+                Some("target" | ".git" | "builds" | "caches")
+            )
+        {
             continue;
         }
         if entry
@@ -554,6 +597,76 @@ fn managed_callgrind_artifact(message: Value) -> Option<String> {
 #[cfg(all(test, unix))]
 #[path = "../tests/bench/prepare/workloads.rs"]
 mod tests;
+
+fn resolve_project_test_binary(
+    root: &Path,
+    target: &BenchmarkTarget,
+    destination: &Path,
+    selected_profile: &profile::SelectedEngineProfile,
+) -> Result<std::path::PathBuf, String> {
+    if let Some(override_bin) = env::var_os("ACACIA_BENCH_PROJECT_TEST_BIN") {
+        let path = std::path::PathBuf::from(override_bin);
+        if path.is_file() {
+            let retained = destination.join(format!("acacia{}", env::consts::EXE_SUFFIX));
+            fs::create_dir_all(destination)
+                .map_err(|error| format!("{}: create {}: {error}", target.id, destination.display()))?;
+            fs::copy(&path, &retained)
+                .map_err(|error| format!("{}: copy {}: {error}", target.id, retained.display()))?;
+            return Ok(retained);
+        }
+        return Err(format!(
+            "{}: ACACIA_BENCH_PROJECT_TEST_BIN does not exist: {}",
+            target.id,
+            path.display()
+        ));
+    }
+    let mut features = acacia_engine_packages::scoped_cargo_features(
+        acacia_engine_packages::CargoFeatureContext::Cli,
+        &selected_profile.packages,
+    );
+    for required in ["build", "run", "test", "import"] {
+        if !features.iter().any(|feature| feature == required) {
+            features.push(required.to_owned());
+        }
+    }
+    let output = Command::new("cargo")
+        .current_dir(root)
+        .env("CARGO_INCREMENTAL", "0")
+        .args([
+            "build",
+            "--locked",
+            "--release",
+            "--message-format=json",
+            "-p",
+            "acacia-cli",
+            "--no-default-features",
+            "--features",
+            &features.join(","),
+            "--bin",
+            "acacia",
+        ])
+        .output()
+        .map_err(|error| format!("{}: build acacia-cli: {error}", target.id))?;
+    eprint!("{}", String::from_utf8_lossy(&output.stderr));
+    if !output.status.success() {
+        return Err(format!("{}: build acacia-cli failed: {}", target.id, output.status));
+    }
+    let executable = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .find_map(|message| {
+            if message["reason"] != "compiler-artifact" || message["target"]["name"].as_str() != Some("acacia") {
+                return None;
+            }
+            message["executable"].as_str().map(str::to_owned)
+        })
+        .ok_or_else(|| format!("{}: acacia-cli build returned no executable", target.id))?;
+    let retained = destination.join(format!("acacia{}", env::consts::EXE_SUFFIX));
+    fs::create_dir_all(destination)
+        .map_err(|error| format!("{}: create {}: {error}", target.id, destination.display()))?;
+    fs::copy(&executable, &retained).map_err(|error| format!("{}: copy {}: {error}", target.id, retained.display()))?;
+    Ok(retained)
+}
 
 pub(super) fn resolve_program(target: &BenchmarkTarget, executable: &str) -> Result<std::path::PathBuf, String> {
     if Path::new(executable).is_absolute() {
