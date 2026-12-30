@@ -73,8 +73,11 @@ fn headless_compute_release_drains_dropped_shaders_buffers_and_readbacks() {
     app.add_resource(ComputeShaderRegistry::new());
     app.add_resource(ComputeBufferRegistry::new());
     app.add_resource(ReadbackRegistry::new());
-    app.schedule
-        .add_system_to_set(Phase::PreRender, "ComputeRelease", drain_dropped_compute_objects_system);
+    app.schedule.add_system_to_set(
+        Phase::PostRender,
+        "ComputeRelease",
+        drain_dropped_compute_objects_system,
+    );
 
     let shader = ShaderArtifactPackage::new(
         vec![ShaderDescriptor {

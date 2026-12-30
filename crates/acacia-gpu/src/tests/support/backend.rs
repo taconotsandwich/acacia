@@ -333,7 +333,9 @@ impl RhiDevice for TestDevice {
                                 rows_per_image: destination.layout.rows_per_image,
                             });
                         }
-                        TransferCommand::WriteBuffer { .. } | TransferCommand::WriteTexture { .. }
+                        TransferCommand::WriteBuffer { .. }
+                        | TransferCommand::WriteTexture { .. }
+                        | TransferCommand::CopyBufferToBuffer { .. }
                             if self.resources => {}
                         _ => panic!("unexpected transfer command"),
                     }

@@ -20,8 +20,8 @@ use crate::frame_upload_batch::FrameUploadBatch;
 #[cfg(any(feature = "compute", test))]
 use crate::pipeline_cache::PipelineCache;
 #[cfg(feature = "compute")]
-use crate::readback::ReadbackRegistry;
-use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
+use crate::readback::{BufferReadbackQueue, execute_buffer_readbacks};
+use crate::readback::{ReadbackRegistry, TextureReadbackQueue, execute_texture_readbacks};
 use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
 use crate::runtime_texture::RuntimeTextureRegistry;
@@ -109,26 +109,35 @@ impl Plugin for GpuComputePlugin {
         assert!(
             app.world.get_resource::<ComputeShaderRegistry>().is_none()
                 && app.world.get_resource::<ComputeBufferRegistry>().is_none()
-                && app.world.get_resource::<ComputeDispatchQueue>().is_none(),
+                && app.world.get_resource::<ComputeDispatchQueue>().is_none()
+                && app.world.get_resource::<BufferReadbackQueue>().is_none(),
             "GpuComputePlugin was installed more than once"
         );
 
         app.add_resource(ComputeShaderRegistry::new());
         app.add_resource(ComputeBufferRegistry::new());
         app.add_resource(ComputeDispatchQueue::new());
+        app.add_resource(BufferReadbackQueue::new());
         // Screen capture shares the registry, so rendering may have
         // installed it already.
-        if app.world.get_resource::<crate::readback::ReadbackRegistry>().is_none() {
-            app.add_resource(crate::readback::ReadbackRegistry::new());
+        if app.world.get_resource::<ReadbackRegistry>().is_none() {
+            app.add_resource(ReadbackRegistry::new());
         }
         app.schedule
             .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
         app.schedule
-            .add_system_to_set(Phase::PreRender, "ComputeRelease", drain_dropped_compute_objects_system);
+            .add_system_to_set(Phase::PostRender, "BufferReadback", execute_buffer_readbacks_system);
+        app.schedule.add_system_to_set(
+            Phase::PostRender,
+            "ComputeRelease",
+            drain_dropped_compute_objects_system,
+        );
         app.schedule
-            .configure_set_order(Phase::PreRender, "ComputeDispatch", "ComputeRelease");
+            .configure_set_order(Phase::PostRender, "BufferReadback", "ComputeRelease");
+        app.schedule
+            .configure_set_order(Phase::PostRender, "TextureReadback", "ComputeRelease");
     }
 }
 
@@ -177,11 +186,12 @@ fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUplo
     uploads.submit(&gpu).expect("validated frame buffer uploads");
 }
 
-/// Submit queued script render texture readbacks before dropped textures are
+/// Submit queued render texture readbacks before dropped textures are
 /// released.
 fn execute_texture_readbacks_system(
     mut queue: ResMut<TextureReadbackQueue>,
     mut render_textures: ResMut<RenderTextureRegistry>,
+    mut readbacks: Option<ResMut<ReadbackRegistry>>,
     gpu: Res<GpuDevice>,
     mut textures: ResMut<TextureStore>,
 ) {
@@ -190,7 +200,37 @@ fn execute_texture_readbacks_system(
     if queue.is_empty() {
         return;
     }
-    execute_texture_readbacks(&mut queue, &mut render_textures, &gpu, &mut textures);
+    execute_texture_readbacks(
+        &mut queue,
+        &mut render_textures,
+        readbacks.as_deref_mut(),
+        &gpu,
+        &mut textures,
+    );
+}
+
+/// Submit queued compute buffer readbacks after dispatches and rendering,
+/// before dropped compute objects are released.
+#[cfg(feature = "compute")]
+fn execute_buffer_readbacks_system(
+    mut queue: ResMut<BufferReadbackQueue>,
+    mut compute_buffers: ResMut<ComputeBufferRegistry>,
+    mut readbacks: Option<ResMut<ReadbackRegistry>>,
+    gpu: Res<GpuDevice>,
+    mut buffers: ResMut<BufferStore>,
+) {
+    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
+    // not mark these resources changed.
+    if queue.is_empty() {
+        return;
+    }
+    execute_buffer_readbacks(
+        &mut queue,
+        &mut compute_buffers,
+        readbacks.as_deref_mut(),
+        &gpu,
+        &mut buffers,
+    );
 }
 
 /// Destroy the runtime and render textures whose owners dropped them since

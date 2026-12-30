@@ -325,7 +325,7 @@ fn queued_readback_makes_no_gpu_submission_before_host_executes() {
     assert!(!request.done());
     assert!(!request.has_error());
 
-    execute_texture_readbacks(&mut queue, &mut rt_registry, &fixture.gpu, &mut textures);
+    execute_texture_readbacks(&mut queue, &mut rt_registry, None, &fixture.gpu, &mut textures);
 
     assert!(queue.is_empty());
     assert_eq!(fixture.raw.state().submissions.len(), before + 1);
@@ -398,7 +398,7 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
     let mut queue = TextureReadbackQueue::new();
     let dead_request = queue.enqueue(dead);
     let msaa_request = queue.enqueue(msaa);
-    execute_texture_readbacks(&mut queue, &mut rt_registry, &fixture.gpu, &mut textures);
+    execute_texture_readbacks(&mut queue, &mut rt_registry, None, &fixture.gpu, &mut textures);
 
     assert_eq!(fixture.raw.state().submissions.len(), before);
     assert!(dead_request.has_error());
@@ -410,4 +410,112 @@ fn queued_readback_fails_dead_and_multisampled_handles_without_submitting() {
             .gpu_backing
             .is_none()
     );
+}
+
+#[test]
+fn queued_registry_texture_readback_skips_released_handles_and_fails_dead_ones() {
+    use crate::readback::{ReadbackRegistry, ReadbackStatus, TextureReadbackQueue, execute_texture_readbacks};
+    use crate::render_texture::RenderTextureRegistry;
+    use crate::test_helpers::backend::Fixture;
+    use crate::texture_format::TextureFormat as GpuTexFormat;
+    use crate::texture_store::TextureStore;
+
+    let fixture = Fixture::with_resources();
+    let mut rt_registry = RenderTextureRegistry::new();
+    let mut textures = TextureStore::new();
+    let mut readbacks = ReadbackRegistry::new();
+    let live = rt_registry
+        .create_with_gpu(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb, &fixture.gpu, &mut textures)
+        .unwrap();
+    let dead = rt_registry.create(WIDTH, HEIGHT, GpuTexFormat::Rgba8UnormSrgb).unwrap();
+    assert!(rt_registry.destroy(dead));
+
+    let released_slot = readbacks.request_pending();
+    let live_slot = readbacks.request_pending();
+    let dead_slot = readbacks.request_pending();
+    assert!(readbacks.release(released_slot));
+
+    let before = fixture.raw.state().submissions.len();
+    let mut queue = TextureReadbackQueue::new();
+    queue.enqueue_registry(live, released_slot);
+    queue.enqueue_registry(live, live_slot);
+    queue.enqueue_registry(dead, dead_slot);
+
+    assert_eq!(fixture.raw.state().submissions.len(), before);
+    execute_texture_readbacks(
+        &mut queue,
+        &mut rt_registry,
+        Some(&mut readbacks),
+        &fixture.gpu,
+        &mut textures,
+    );
+
+    assert!(queue.is_empty());
+    assert_eq!(
+        fixture.raw.state().submissions.len(),
+        before + 1,
+        "only the live pending registry slot must submit a copy"
+    );
+    assert_eq!(readbacks.status(released_slot), None);
+    assert_eq!(readbacks.status(dead_slot), Some(ReadbackStatus::Error));
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn queued_buffer_readbacks_submit_in_post_render_before_compute_release() {
+    use crate::buffer_store::BufferStore;
+    use crate::compute_buffer::{ComputeBufferRegistry, ComputeBufferType};
+    use crate::readback::{BufferReadbackQueue, ReadbackRegistry, ReadbackStatus, execute_buffer_readbacks};
+    use crate::test_helpers::backend::Fixture;
+
+    let fixture = Fixture::with_resources();
+    let mut compute_buffers = ComputeBufferRegistry::new();
+    let mut buffers = BufferStore::new();
+    let mut readbacks = ReadbackRegistry::new();
+    let live = compute_buffers.create(4, 1, ComputeBufferType::Raw).unwrap();
+    assert!(compute_buffers.set_data(live, &[1, 2, 3, 4]));
+    assert!(
+        compute_buffers
+            .ensure_gpu_buffer(live, &fixture.gpu, &mut buffers)
+            .is_some()
+    );
+    let dead = compute_buffers.create(4, 1, ComputeBufferType::Raw).unwrap();
+    assert!(compute_buffers.destroy(dead));
+
+    let released_slot = readbacks.request_pending();
+    let live_slot = readbacks.request_pending();
+    let dead_slot = readbacks.request_pending();
+    assert!(readbacks.release(released_slot));
+
+    let before = fixture.raw.state().submissions.len();
+    let mut queue = BufferReadbackQueue::new();
+    let script_live = queue.enqueue(live);
+    let script_dead = queue.enqueue(dead);
+    let dropped_script = queue.enqueue(live);
+    drop(dropped_script);
+    queue.enqueue_registry(live, released_slot);
+    queue.enqueue_registry(live, live_slot);
+    queue.enqueue_registry(dead, dead_slot);
+
+    assert_eq!(fixture.raw.state().submissions.len(), before);
+    assert!(!script_live.done());
+    assert!(!script_live.has_error());
+
+    execute_buffer_readbacks(
+        &mut queue,
+        &mut compute_buffers,
+        Some(&mut readbacks),
+        &fixture.gpu,
+        &mut buffers,
+    );
+
+    assert!(queue.is_empty());
+    assert_eq!(
+        fixture.raw.state().submissions.len(),
+        before + 2,
+        "only the two live requests (script + registry) must submit a copy"
+    );
+    assert!(script_dead.has_error());
+    assert_eq!(readbacks.status(released_slot), None);
+    assert_eq!(readbacks.status(dead_slot), Some(ReadbackStatus::Error));
 }

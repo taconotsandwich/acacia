@@ -3,7 +3,7 @@ use std::sync::mpsc::{self, TryRecvError};
 
 use acacia_ecs::Resource;
 
-use super::TextureCopy;
+use super::{BufferCopy, TextureCopy};
 use crate::api::{Buffer, Texture};
 use crate::device::GpuDevice;
 use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
@@ -170,6 +170,20 @@ impl ReadbackRegistry {
         true
     }
 
+    /// Attach a submitted readback entry to the pending slot `handle`.
+    /// Returns `false` when `handle` is gone or no longer pending.
+    pub(crate) fn attach_entry(&mut self, handle: ReadbackHandle, gpu: &GpuDevice, entry: ReadbackEntry) -> bool {
+        self.device = Some(gpu.clone());
+        let Ok(request) = self.requests.get_mut(handle) else {
+            return false;
+        };
+        if request.status != ReadbackStatus::Pending || request.pending.is_some() {
+            return false;
+        }
+        *request = entry;
+        true
+    }
+
     /// Complete the pending request `handle` immediately with RGBA8 image
     /// `data` of `size`. False when there is no such request or it is no
     /// longer pending.
@@ -245,15 +259,19 @@ impl ReadbackEntry {
         }
     }
 
-    /// A request for the first `size` bytes of `source`, read on a worker
+    /// A request for the first `size` bytes of `source`. The GPU copy is
+    /// encoded and submitted before returning so later writes or buffer
+    /// destruction cannot race with it; only the map wait runs on a worker
     /// thread.
     pub(crate) fn from_buffer_read(gpu: &GpuDevice, source: &Buffer, size: u64) -> Self {
-        let gpu = gpu.clone();
-        let source = source.clone();
         let mut entry = Self::pending();
-        entry.wait_on_worker(move || {
-            pollster::block_on(gpu.read_buffer(&source, 0..size, None)).map_err(|error| error.to_string())
-        });
+        match BufferCopy::submit(gpu, source, size) {
+            Ok(copy) => {
+                let gpu = gpu.clone();
+                entry.wait_on_worker(move || pollster::block_on(copy.read(&gpu)).map_err(|error| error.to_string()));
+            }
+            Err(_) => entry.status = ReadbackStatus::Error,
+        }
         entry
     }
 

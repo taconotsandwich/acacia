@@ -809,12 +809,14 @@ fn idle_compute_plugin_frames_leave_compute_and_store_change_stamps_alone() {
     use acacia_ecs::system::IntoSystem;
     use acacia_ecs::{Resource, System, World};
 
-    struct Written([bool; 8]);
+    struct Written([bool; 10]);
     impl Resource for Written {}
 
     #[allow(clippy::too_many_arguments)]
     fn read_written(
         queue: Res<'_, ComputeDispatchQueue>,
+        buffer_readbacks: Res<'_, BufferReadbackQueue>,
+        readbacks: Res<'_, ReadbackRegistry>,
         shaders: Res<'_, ComputeShaderRegistry>,
         compute_buffers: Res<'_, ComputeBufferRegistry>,
         shader_modules: Res<'_, ShaderModuleStore>,
@@ -826,6 +828,8 @@ fn idle_compute_plugin_frames_leave_compute_and_store_change_stamps_alone() {
     ) {
         written.0 = [
             queue.is_changed(),
+            buffer_readbacks.is_changed(),
+            readbacks.is_changed(),
             shaders.is_changed(),
             compute_buffers.is_changed(),
             shader_modules.is_changed(),
@@ -840,7 +844,7 @@ fn idle_compute_plugin_frames_leave_compute_and_store_change_stamps_alone() {
     let mut app = App::new();
     GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
     app.add_plugin(GpuComputePlugin);
-    app.world.insert_resource(Written([false; 8]));
+    app.world.insert_resource(Written([false; 10]));
     let mut reader = read_written.into_system();
     reader.initialize(&mut app.world);
     let mut written = |world: &mut World| {
@@ -848,12 +852,12 @@ fn idle_compute_plugin_frames_leave_compute_and_store_change_stamps_alone() {
         world.resource::<Written>().0
     };
 
-    assert_eq!(written(&mut app.world), [true; 8]);
+    assert_eq!(written(&mut app.world), [true; 10]);
     app.update();
     assert_eq!(
         written(&mut app.world),
-        [false; 8],
-        "idle compute frame must leave compute registries and GPU stores unchanged"
+        [false; 10],
+        "idle compute frame must leave compute registries, readback queues and GPU stores unchanged"
     );
 }
 

@@ -1,5 +1,7 @@
 mod async_api;
 mod registry;
+#[cfg(feature = "compute")]
+pub use async_api::{BufferReadbackQueue, PendingBufferReadback, execute_buffer_readbacks};
 pub use async_api::{GpuReadbackRequest, PendingTextureReadback, TextureReadbackQueue, execute_texture_readbacks};
 pub use registry::{ReadbackEntry, ReadbackHandle, ReadbackRegistry, ReadbackStatus};
 
@@ -45,6 +47,76 @@ pub async fn read_texture_rgba8_into(
     TextureCopy::submit(gpu, texture, width, height)?
         .read_into(gpu, out, row_stride, false)
         .await
+}
+
+/// A copy of a buffer prefix in a mappable staging buffer, padded up to the
+/// four-byte copy alignment. The copy is encoded and submitted when this is
+/// made, so later writes or buffer destruction come after it; reading waits
+/// for that submission.
+pub(crate) struct BufferCopy {
+    copy: Option<(Buffer, SubmissionId, u64)>,
+    requested_size: usize,
+}
+
+impl BufferCopy {
+    /// Encode and submit a copy of the first `size` bytes of `source`.
+    pub(crate) fn submit(gpu: &GpuDevice, source: &Buffer, size: u64) -> Result<Self, GpuError> {
+        if size > source.size() {
+            return Err(GpuError::Command(format!(
+                "buffer readback size {size} exceeds the {}-byte buffer",
+                source.size()
+            )));
+        }
+        let requested_size =
+            usize::try_from(size).map_err(|_| GpuError::Command("buffer readback size exceeds usize".to_string()))?;
+        if size == 0 {
+            return Ok(Self {
+                copy: None,
+                requested_size: 0,
+            });
+        }
+        if !source.usage().contains(BufferUsages::COPY_SRC) {
+            return Err(GpuError::Command(
+                "buffer readback source lacks COPY_SRC usage".to_string(),
+            ));
+        }
+        let copy_size = size
+            .checked_add(3)
+            .map(|aligned| aligned & !3)
+            .ok_or_else(|| GpuError::Command("buffer readback size overflows".to_string()))?;
+        if copy_size > source.size() {
+            return Err(GpuError::Command(
+                "unaligned buffer tail cannot be copied for readback".to_string(),
+            ));
+        }
+        let staging = gpu.create_buffer(&BufferDescriptor::labeled(
+            "buffer readback staging",
+            copy_size,
+            BufferUsages::COPY_DST | BufferUsages::MAP_READ,
+        ))?;
+        let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
+            label: Some("buffer readback copy"),
+        });
+        encoder.copy_buffer_to_buffer(source, 0, &staging, 0, copy_size);
+        let submission = gpu.submit(encoder.finish())?;
+        Ok(Self {
+            copy: Some((staging, submission, copy_size)),
+            requested_size,
+        })
+    }
+
+    /// Wait for the copy submission and read the requested byte prefix.
+    pub(crate) async fn read(&self, gpu: &GpuDevice) -> Result<Vec<u8>, GpuError> {
+        let Some((staging, submission, copy_size)) = self.copy.as_ref() else {
+            return Ok(Vec::new());
+        };
+        let mut bytes = Vec::with_capacity(self.requested_size);
+        gpu.map_buffer(staging, 0..*copy_size, Some(*submission), |mapped| {
+            bytes.extend_from_slice(&mapped[..self.requested_size]);
+        })
+        .await?;
+        Ok(bytes)
+    }
 }
 
 /// A copy of a texture in a mappable staging buffer, its rows padded to
