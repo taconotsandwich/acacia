@@ -9,12 +9,17 @@ public sealed class TwinMismatchTests
     private static string Tsv(params string[] rows) =>
         string.Join("\n", ["# Columns: crate\ttarget\tkind\ttype_name\tmember_name\tdetail\tscript", .. rows]);
 
-    private static Task<ImmutableArray<Diagnostic>> RunAsync(string rustApi, string source) =>
+    private static Task<ImmutableArray<Diagnostic>> RunAsync(
+        string rustApi,
+        string source,
+        IEnumerable<string>? preprocessorSymbols = null
+    ) =>
         AnalyzerTestHarness.RunAsync(
             new TwinCheckAnalyzer(),
             [("/repo/dotnet/Acacia/Engine/Mismatch.cs", source)],
             assemblyName: "Acacia.Engine",
-            rustPublicApiTsv: rustApi
+            rustPublicApiTsv: rustApi,
+            preprocessorSymbols: preprocessorSymbols
         );
 
     [Fact]
@@ -331,6 +336,53 @@ public sealed class TwinMismatchTests
         Assert.Equal("ACAAPI010", only.Id);
         Assert.Contains("GraphEditorsError", only.GetMessage());
         Assert.Contains("GraphEditorError", only.GetMessage());
+    }
+
+    [Fact]
+    public async Task PackageFilteredCompilationSkipsDisabledRustTwinsAndAvoidsFalseMismatch()
+    {
+        string rustApi = Tsv(
+            "acacia-audio\tAcacia.Engine\tstruct\tAudioSpawnOptions\t\t\tscript",
+            "acacia-render\tAcacia.Engine\tstruct\tRenderTextureHandle\t\t\tscript",
+            "acacia-ui\tAcacia.Engine\tstruct\tUIImage\t\t\tscript",
+            "acacia-ui\tAcacia.Engine\tmethod\tUIImage\ttexture\tself\tscript",
+            "acacia-ui\tAcacia.Engine\tmethod\tUIImage\tsprite\tself\tscript"
+        );
+        const string source = """
+            namespace Acacia.Engine;
+            public readonly record struct SpawnOptions { }
+            public readonly record struct RenderTextureDescriptor { }
+            public readonly struct UIImage
+            {
+                public int Texture => 0;
+            #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
+                public int Sprite => 0;
+            #endif
+            }
+            """;
+
+        ImmutableArray<Diagnostic> unfiltered = await RunAsync(rustApi, source);
+        Assert.Contains(unfiltered, d =>
+            d.Id == "ACAAPI010"
+            && d.GetMessage().Contains("'SpawnOptions'")
+            && d.GetMessage().Contains("'AudioSpawnOptions'")
+        );
+        Assert.Contains(unfiltered, d =>
+            d.Id == "ACAAPI010"
+            && d.GetMessage().Contains("'RenderTextureDescriptor'")
+            && d.GetMessage().Contains("'RenderTextureHandle'")
+        );
+
+        ImmutableArray<Diagnostic> filtered = await RunAsync(
+            rustApi,
+            source,
+            preprocessorSymbols: ["ACACIA_ENGINE_PACKAGE_FILTERED", "ACACIA_ENGINE_PACKAGE_ACACIA_CORE"]
+        );
+        Assert.DoesNotContain(filtered, d => d.Id == "ACAAPI010");
+        Assert.DoesNotContain(filtered, d => d.Id == "ACAAPI008");
+        Assert.Equal(2, filtered.Length);
+        Assert.Contains(filtered, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'SpawnOptions'"));
+        Assert.Contains(filtered, d => d.Id == "ACAAPI007" && d.GetMessage().Contains("'RenderTextureDescriptor'"));
     }
 
     [Fact]
