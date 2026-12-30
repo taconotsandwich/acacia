@@ -171,9 +171,10 @@ impl GraphTemplate {
 
 impl GraphSchema {
     /// Check that every descriptor's id is its key's, that no key names two
-    /// different descriptors, that every template is a valid document of this
-    /// domain and version, and that every point surface names properties its
-    /// node kind declares.
+    /// different descriptors, that every port `data_type` and edge `port_types`
+    /// entry names a type declared in `self.types`, that every template is a
+    /// valid document of this domain and version, and that every point surface,
+    /// preview and subgraph names kinds and properties the schema declares.
     pub fn validate(&self) -> Result<(), GraphRegistryError> {
         validate_descriptor_ref(&self.domain)?;
         let mut types = GraphTypeRegistry::new();
@@ -183,10 +184,30 @@ impl GraphSchema {
         let mut edges = EdgeKindRegistry::new();
         for descriptor in &self.edges {
             edges.register(descriptor.clone())?;
+            for port_type in &descriptor.port_types {
+                validate_descriptor_ref(port_type)?;
+                if types.get_by_key(&port_type.key).is_none() {
+                    return Err(GraphRegistryError::EdgePortType {
+                        edge_kind: descriptor.reference.key.clone(),
+                        data_type: port_type.key.clone(),
+                    });
+                }
+            }
         }
         let mut nodes = NodeKindRegistry::new();
         for descriptor in &self.nodes {
             nodes.register(descriptor.clone())?;
+            for port in &descriptor.ports {
+                validate_descriptor_ref(&port.reference)?;
+                validate_descriptor_ref(&port.data_type)?;
+                if types.get_by_key(&port.data_type.key).is_none() {
+                    return Err(GraphRegistryError::NodePortType {
+                        node_kind: descriptor.reference.key.clone(),
+                        port: port.reference.key.clone(),
+                        data_type: port.data_type.key.clone(),
+                    });
+                }
+            }
         }
         let mut templates = std::collections::BTreeSet::new();
         for template in &self.templates {
