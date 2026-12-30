@@ -3949,6 +3949,7 @@ dependencies = [
  "acacia-navigation",
  "acacia-node",
  "acacia-physics2d",
+ "acacia-tracing-test-support",
  "criterion",
  "glam 0.34.2",
  "serde",

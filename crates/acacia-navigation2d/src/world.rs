@@ -27,6 +27,7 @@ pub struct NavigationWorld2D {
     queries: HashMap<NavAgentTypeId, NavMeshQuery2D>,
     base_meshes: HashMap<NavAgentTypeId, Arc<NavMesh2D>>,
     carved_footprints: HashMap<NavAgentTypeId, Vec<Vec<Vec2>>>,
+    failed_carve_footprints: HashMap<NavAgentTypeId, Vec<Vec<Vec2>>>,
     pub(crate) auto_baked: HashSet<NavAgentTypeId>,
     pub(crate) obstacles: HashMap<acacia_core::Entity, ObservedObstacle2D>,
     /// Bumped on every load and unload, so agents drop paths planned on an
@@ -44,6 +45,7 @@ impl Default for NavigationWorld2D {
             queries: HashMap::new(),
             base_meshes: HashMap::new(),
             carved_footprints: HashMap::new(),
+            failed_carve_footprints: HashMap::new(),
             auto_baked: HashSet::new(),
             obstacles: HashMap::new(),
             generations: HashMap::new(),
@@ -110,6 +112,7 @@ impl NavigationWorld2D {
         let nav_mesh = Arc::new(nav_mesh);
         self.base_meshes.insert(agent_type_id, nav_mesh.clone());
         self.carved_footprints.remove(&agent_type_id);
+        self.failed_carve_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
         let mut query = NavMeshQuery2D::new(nav_mesh);
         query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
@@ -124,6 +127,7 @@ impl NavigationWorld2D {
     pub(crate) fn unload_nav_mesh(&mut self, agent_type_id: NavAgentTypeId) {
         self.base_meshes.remove(&agent_type_id);
         self.carved_footprints.remove(&agent_type_id);
+        self.failed_carve_footprints.remove(&agent_type_id);
         self.auto_baked.remove(&agent_type_id);
         self.queries.remove(&agent_type_id);
         self.bump_generation(agent_type_id);
@@ -183,15 +187,30 @@ impl NavigationWorld2D {
 
     /// Subtract already-expanded world-space footprints from the original mesh.
     pub(crate) fn recarve(&mut self, agent_type_id: NavAgentTypeId, footprints: &[Vec<Vec2>]) {
+        self.recarve_with(agent_type_id, footprints, crate::bake_mesh::build_mesh);
+    }
+
+    fn recarve_with<F>(&mut self, agent_type_id: NavAgentTypeId, footprints: &[Vec<Vec2>], build: F)
+    where
+        F: FnOnce(NavAgentTypeId, Vec<(Vec<Vec2>, u8)>, u8) -> Result<NavMesh2D, BakeError2D>,
+    {
         if footprints.is_empty() {
             self.clear_carved(agent_type_id);
             return;
         }
         if self
+            .failed_carve_footprints
+            .get(&agent_type_id)
+            .is_some_and(|failed| footprints_equal(failed, footprints))
+        {
+            return;
+        }
+        if self
             .carved_footprints
             .get(&agent_type_id)
-            .is_some_and(|previous| previous == footprints)
+            .is_some_and(|previous| footprints_equal(previous, footprints))
         {
+            self.failed_carve_footprints.remove(&agent_type_id);
             return;
         }
         let Some(base) = self.base_meshes.get(&agent_type_id) else {
@@ -221,7 +240,7 @@ impl NavigationWorld2D {
                     .map(|points| (points, polygon.area)),
             );
         }
-        match crate::bake_mesh::build_mesh(agent_type_id, polygons, base.max_verts_per_poly) {
+        match build(agent_type_id, polygons, base.max_verts_per_poly) {
             Ok(mesh) => {
                 let mut query = NavMeshQuery2D::new(Arc::new(mesh));
                 query.set_area_costs(acacia_navigation::engine::area_costs_for_agent(
@@ -235,14 +254,17 @@ impl NavigationWorld2D {
             }
             Err(error) => {
                 tracing::warn!("2D navmesh carving failed for agent {}: {error}", agent_type_id.0);
+                self.failed_carve_footprints.insert(agent_type_id, footprints.to_vec());
                 return;
             }
         }
+        self.failed_carve_footprints.remove(&agent_type_id);
         self.carved_footprints.insert(agent_type_id, footprints.to_vec());
         self.bump_generation(agent_type_id);
     }
 
     pub(crate) fn clear_carved(&mut self, agent_type_id: NavAgentTypeId) {
+        self.failed_carve_footprints.remove(&agent_type_id);
         if self.carved_footprints.remove(&agent_type_id).is_none() {
             return;
         }
@@ -368,6 +390,18 @@ impl PathHandle2D {
             PathState::Pending(job) => job.wait().unwrap_or_else(|_| NavPath2D::empty()),
         }
     }
+}
+
+fn footprints_equal(left: &[Vec<Vec2>], right: &[Vec<Vec2>]) -> bool {
+    left.len() == right.len()
+        && left
+            .iter()
+            .zip(right)
+            .all(|(a, b)| a.len() == b.len() && a.iter().zip(b).all(|(p, q)| coord_eq(p.x, q.x) && coord_eq(p.y, q.y)))
+}
+
+fn coord_eq(a: f32, b: f32) -> bool {
+    a == b || (a.is_nan() && b.is_nan())
 }
 
 #[cfg(test)]

@@ -258,6 +258,16 @@ pub struct NavMeshStats2D {
     pub bounds_max: Vec2,
 }
 
+/// Twice the signed area of `points` in `f64`, translated to `points[0]` so
+/// small polygons away from the origin do not lose precision to cancellation.
+fn twice_area_f64(points: &[Vec2]) -> f64 {
+    let origin = points[0].as_dvec2();
+    points[1..]
+        .windows(2)
+        .map(|pair| (pair[0].as_dvec2() - origin).perp_dot(pair[1].as_dvec2() - origin))
+        .sum()
+}
+
 /// Whether `points` form a convex polygon with positive area, wound
 /// counter-clockwise. Collinear vertices are allowed.
 fn is_convex_ccw(points: &[Vec2]) -> bool {
@@ -265,15 +275,16 @@ fn is_convex_ccw(points: &[Vec2]) -> bool {
     if count < 3 || !points.iter().all(|point| point.is_finite()) {
         return false;
     }
-    let twice_area: f32 = (0..count).map(|i| points[i].perp_dot(points[(i + 1) % count])).sum();
-    if twice_area <= 0.0 {
+    if twice_area_f64(points) <= 0.0 {
         return false;
     }
     (0..count).all(|i| {
-        let a = points[i];
-        let edge = points[(i + 1) % count] - a;
-        let tolerance = -EDGE_EPSILON * edge.length();
-        points.iter().all(|&point| edge.perp_dot(point - a) >= tolerance)
+        let a = points[i].as_dvec2();
+        let edge = points[(i + 1) % count].as_dvec2() - a;
+        let tolerance = -f64::from(EDGE_EPSILON) * edge.length();
+        points
+            .iter()
+            .all(|&point| edge.perp_dot(point.as_dvec2() - a) >= tolerance)
     })
 }
 
