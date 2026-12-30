@@ -108,11 +108,17 @@ fn a_refused_edit_or_unloaded_handler_is_a_state_error_and_draws_nothing() {
 
     let missing = Editor::new(EditorHostResponse::error(
         EditorHostErrorKind::MissingRoute,
-        "unknown route",
+        "nested capability unavailable",
     ));
     let response = dispatch_live(&missing, route(api), &EditorHostRequest::new(api)).unwrap();
     let error = response.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(error.message.contains("Terrain2D shape tool"), "{}", error.message);
+    assert!(
+        error.message.contains("nested capability unavailable"),
+        "{}",
+        error.message
+    );
     assert!(!error.message.to_ascii_lowercase().contains("unknown route"));
     assert_eq!(*missing.frames.borrow(), 0);
 }

@@ -2,7 +2,7 @@ use crate::host::values::NavBakeRequest;
 use crate::session::{EditorJobId, EditorSession};
 use crate::state::EditorPanelSnapshot;
 use acacia_editor_protocol::routes::PackageRoute;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 pub struct PackageRouteHandler {
     pub package: &'static str,
@@ -71,6 +71,37 @@ pub trait LiveRouteServices {
 }
 
 impl dyn LiveRouteServices + '_ {
+    /// Forward a package route `request` through loaded C# editor code,
+    /// requesting a viewport frame on success when `request_frame` is true.
+    /// A `MissingRoute` reply becomes a `State` error naming `handler` while
+    /// preserving the original error text.
+    pub fn forward_managed_route(
+        &self,
+        handler: &str,
+        request: &EditorHostRequest,
+        request_frame: bool,
+    ) -> EditorHostResponse {
+        let response = self.dispatch_managed_route(request);
+        if response.is_success() {
+            if request_frame {
+                self.request_viewport_frame();
+            }
+            return response;
+        }
+        if let Some(error) = &response.error
+            && error.kind == EditorHostErrorKind::MissingRoute
+        {
+            let detail = error.message.trim();
+            let message = if detail.is_empty() {
+                format!("{handler} is unavailable.")
+            } else {
+                format!("{handler} is unavailable: {detail}")
+            };
+            return EditorHostResponse::error(EditorHostErrorKind::State, message);
+        }
+        response
+    }
+
     /// Raise a package wire event `kind`, optionally requesting a viewport
     /// frame, and acknowledge the notification.
     pub fn notify_tool_event(&self, kind: &str, request_frame: bool) -> EditorHostResponse {

@@ -72,31 +72,6 @@ fn dispatch(_session: &mut EditorSession, route: PackageRoute, request: &EditorH
     answer(operation, request)
 }
 
-fn dispatch_shape_tool(
-    services: &dyn LiveRouteServices,
-    request: &EditorHostRequest,
-    request_frame: bool,
-) -> EditorHostResponse {
-    let response = services.dispatch_managed_route(request);
-    if response.is_success() {
-        if request_frame {
-            services.request_viewport_frame();
-        }
-        return response;
-    }
-    if response
-        .error
-        .as_ref()
-        .is_some_and(|error| error.kind == EditorHostErrorKind::MissingRoute)
-    {
-        return EditorHostResponse::error(
-            EditorHostErrorKind::State,
-            "The Terrain2D shape tool handler is not loaded.",
-        );
-    }
-    response
-}
-
 /// The shape tool's routes reach the managed tool; the geometry queries go to
 /// the session handler, as in a bare session.
 fn dispatch_live(
@@ -107,11 +82,13 @@ fn dispatch_live(
     let operation = Terrain2DRoute::from_operation(route.operation)?;
     match operation {
         Terrain2DRoute::ShapeToolSelectionChanged => Some(services.notify_tool_event(POINT_SELECTION_CHANGED, false)),
-        Terrain2DRoute::ShapeToolGetState | Terrain2DRoute::ShapeToolSetSelectedPoint => Some(dispatch_shape_tool(
-            services,
-            request,
-            operation == Terrain2DRoute::ShapeToolSetSelectedPoint,
-        )),
+        Terrain2DRoute::ShapeToolGetState | Terrain2DRoute::ShapeToolSetSelectedPoint => {
+            Some(services.forward_managed_route(
+                "The Terrain2D shape tool handler",
+                request,
+                operation == Terrain2DRoute::ShapeToolSetSelectedPoint,
+            ))
+        }
         _ => None,
     }
 }

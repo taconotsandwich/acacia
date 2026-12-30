@@ -52,11 +52,11 @@ Package: `acacia-terrain2d`. Zone: tooling.
    installs the managed queries that send them here while an editor bridge
    is installed.
 2. Shape tool routes need a live editor: they dispatch through
-   `LiveRouteServices::dispatch_managed_route` to the managed tool's
+   `LiveRouteServices::forward_managed_route` to the managed tool's
    registered route handlers, and an accepted edit requests a viewport
-   frame. A refused edit, an unloaded handler, or a bare session answers a
-   state error. A selection change raises `terrain2dPointSelectionChanged`
-   without asking the tool.
+   frame. A refused edit, an unavailable handler, or a bare session answers
+   an error without redrawing. A selection change raises
+   `terrain2dPointSelectionChanged` without asking the tool.
 3. Picking places a Terrain2D as the 2D pass draws it (at the origin with
    no transform), hit-tests its fill and edge triangles, and orders hits by
    the pass's sort key. A degenerate transform is a miss.

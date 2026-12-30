@@ -15,8 +15,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
   `Tileset.GetTiles` to registered `TilemapDimensionHandler` entries in
   `EditorRegistry` (passing `LiveRouteServices` to live `TileData.Query`
   calls), and forwards brush routes to the managed route handlers through
-  `LiveRouteServices::dispatch_managed_route` (answering a state error when
-  the handler is not loaded).
+  `LiveRouteServices::forward_managed_route` (answering a state error with
+  the original detail when the handler is unavailable).
 - Provides `TilemapPaintMode`, `TilemapBrush`, `TilemapBrushState` and
   `TilemapBrushTransform` for linked package editors.
 - Compiles and embeds the shared `Palette.html` / `Palette.css` document.

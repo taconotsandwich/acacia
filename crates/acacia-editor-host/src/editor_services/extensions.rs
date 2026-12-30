@@ -571,6 +571,24 @@ impl EditorServices {
         &self,
         request: &acacia_editor_protocol::EditorHostRequest,
     ) -> acacia_editor_protocol::EditorHostResponse {
+        self.dispatch_managed_route_inner(request, true)
+    }
+
+    /// Run a package route in the C# editor code without marking menus or
+    /// windows stale; writes still mark them through session events or the
+    /// managed write hook.
+    pub(crate) fn dispatch_package_managed_route(
+        &self,
+        request: &acacia_editor_protocol::EditorHostRequest,
+    ) -> acacia_editor_protocol::EditorHostResponse {
+        self.dispatch_managed_route_inner(request, false)
+    }
+
+    fn dispatch_managed_route_inner(
+        &self,
+        request: &acacia_editor_protocol::EditorHostRequest,
+        mark_dirty: bool,
+    ) -> acacia_editor_protocol::EditorHostResponse {
         use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse};
         if !self.uses_managed_extensions() {
             return EditorHostResponse::error(
@@ -588,8 +606,10 @@ impl EditorServices {
         self.session
             .borrow_mut()
             .close_operation_scopes(depth, "the editor extension code returned");
-        self.editor_events.invalidate_menu_state();
-        self.window_refresh_due.set(true);
+        if mark_dirty {
+            self.editor_events.invalidate_menu_state();
+            self.window_refresh_due.set(true);
+        }
         response.unwrap_or_else(|error| EditorHostResponse::error(EditorHostErrorKind::HostFailure, error))
     }
 

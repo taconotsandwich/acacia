@@ -131,28 +131,6 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
     }
 }
 
-fn dispatch_brush(
-    services: &dyn LiveRouteServices,
-    request: &EditorHostRequest,
-    request_frame: bool,
-) -> EditorHostResponse {
-    let response = services.dispatch_managed_route(request);
-    if response.is_success() {
-        if request_frame {
-            services.request_viewport_frame();
-        }
-        return response;
-    }
-    if response
-        .error
-        .as_ref()
-        .is_some_and(|error| error.kind == EditorHostErrorKind::MissingRoute)
-    {
-        return EditorHostResponse::error(EditorHostErrorKind::State, "The tilemap brush handler is not loaded.");
-    }
-    response
-}
-
 /// The brush and tile-data routes reach the live host services; the others
 /// go to the session handler, as in a bare session.
 fn dispatch_live(
@@ -167,8 +145,8 @@ fn dispatch_live(
             Err(response) => response,
         }),
         TilemapRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),
-        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => Some(dispatch_brush(
-            services,
+        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => Some(services.forward_managed_route(
+            "The tilemap brush handler",
             request,
             operation == TilemapRoute::BrushSetState,
         )),

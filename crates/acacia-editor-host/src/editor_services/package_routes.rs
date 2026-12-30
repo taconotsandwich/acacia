@@ -12,7 +12,7 @@ impl LiveRouteServices for EditorServices {
     }
 
     fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
-        EditorServices::dispatch_managed_route(self, request)
+        self.dispatch_package_managed_route(request)
     }
 
     fn request_viewport_frame(&self) {
