@@ -96,6 +96,24 @@ acacia_editor_protocol::route_group! {
         refresh: [],
         notes: [],
     }
+    EDITOR_SESSION_ANIMATION_SKELETON_BONES => SkeletonBones {
+        api: "Acacia.Editor.Session.Animation.SkeletonBones",
+        kind: Query,
+        scope: Session,
+        agent: true,
+        description: "List the bones of the imported Skeleton3D referenced by a world node.",
+        arguments: [
+            ("node", "string NodeId", true, "World node id carrying a SkeletonRef."),
+        ],
+        result: "object: { status: \"ok\", skeleton, bones: [{ index, name, parent }] } \
+            | { status: \"none\", reason, bones } \
+            | { status: \"refused\", reason, detail, bones }",
+        requirements: [],
+        refresh: [],
+        notes: [
+            "Returns bones in skeleton index order with parent null for root bones.",
+        ],
+    }
 }
 
 const PACKAGE_ROUTES: acacia_editor_protocol::routes::PackageRouteGroup =

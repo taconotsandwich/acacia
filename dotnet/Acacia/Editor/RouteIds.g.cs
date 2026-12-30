@@ -229,6 +229,9 @@ internal static class RouteIds
     internal const string EDITOR_SESSION_ANIMATION_INTERRUPT_PREVIEW = "Acacia.Editor.Session.Animation.InterruptPreview";
     internal const string EDITOR_SESSION_ANIMATION_CLOSE_PREVIEW = "Acacia.Editor.Session.Animation.ClosePreview";
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION3D
+    internal const string EDITOR_SESSION_ANIMATION_SKELETON_BONES = "Acacia.Editor.Session.Animation.SkeletonBones";
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_ANIMATION2D
     internal const string EDITOR_SESSION_ANIMATION2D_ADD_BONE = "Acacia.Editor.Session.Animation2D.AddBone";
     internal const string EDITOR_SESSION_ANIMATION2D_REPARENT_BONE = "Acacia.Editor.Session.Animation2D.ReparentBone";

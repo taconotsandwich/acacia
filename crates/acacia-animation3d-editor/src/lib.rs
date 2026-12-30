@@ -16,7 +16,7 @@ pub mod authoring_draft;
 pub mod clip_preview;
 #[cfg(feature = "graph")]
 mod graph_live;
-#[cfg(all(feature = "host", feature = "graph"))]
+#[cfg(feature = "host")]
 mod host;
 #[cfg(all(feature = "host", feature = "graph"))]
 pub mod ik_authoring;
@@ -66,7 +66,7 @@ pub fn register(_registry: &mut acacia_editor_protocol::EditorRegistry) {
     imported_assets::register(_registry);
     #[cfg(feature = "routes")]
     routes::register(_registry);
-    #[cfg(all(feature = "host", feature = "graph"))]
+    #[cfg(feature = "host")]
     host::register(_registry);
     #[cfg(feature = "host")]
     presentation::registration::register(_registry);

@@ -1,11 +1,59 @@
+use std::path::Path;
+
 use acacia_animation3d::Skeleton3D;
-use acacia_asset::{ImportTarget, ProjectImportStore};
+use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore};
 use acacia_core::{Asset, AssetId};
 use glam::{Mat4, Vec3};
 
 use acacia_editor::state::{EditorState, SkeletonBoneView, SkeletonInspectionView, SkeletonPoseView};
 
 use super::draft::report_undecodable;
+
+/// Why reading an imported skeleton from the project's import store failed.
+pub(crate) enum SkeletonBonesReadError {
+    MissingImport(String),
+    Decode(String),
+}
+
+#[cfg(feature = "graph")]
+impl SkeletonBonesReadError {
+    pub(crate) fn message(self) -> String {
+        match self {
+            Self::MissingImport(message) | Self::Decode(message) => message,
+        }
+    }
+}
+
+/// Read the imported [`Skeleton3D`] `id` from `project_path` for `target`,
+/// notifying `on_failed_load` if the stored bytes fail to decode.
+pub(crate) fn read_imported_skeleton_from_project(
+    project_path: &Path,
+    target: &ImportTarget,
+    id: AssetId,
+    on_failed_load: &mut dyn FnMut(FailedLoad),
+) -> Result<Skeleton3D, SkeletonBonesReadError> {
+    let store = ProjectImportStore::open(project_path)
+        .map_err(|error| SkeletonBonesReadError::MissingImport(error.to_string()))?;
+    let output = store.manifest(target).and_then(|manifest| manifest.output(id));
+    if !output.is_some_and(|output| output.type_name == Skeleton3D::TYPE_NAME) {
+        return Err(SkeletonBonesReadError::MissingImport(format!(
+            "Skeleton {id} has no imported output. Reimport it for the editor target."
+        )));
+    }
+    let bytes = store
+        .read_output(target, id)
+        .map_err(|error| SkeletonBonesReadError::MissingImport(error.to_string()))?
+        .ok_or_else(|| {
+            SkeletonBonesReadError::MissingImport("Skeleton output is unavailable. Reimport the asset.".to_string())
+        })?;
+    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
+        let message = format!("Cannot decode skeleton {id}: {error}");
+        if let Some(failed) = store.failed_load(target, id, &message) {
+            on_failed_load(failed);
+        }
+        SkeletonBonesReadError::Decode(message)
+    })
+}
 
 /// The imported skeleton `id`, for what solves against it.
 #[cfg(feature = "graph")]
@@ -14,22 +62,10 @@ pub(crate) fn read_imported_skeleton(
     target: &ImportTarget,
     id: AssetId,
 ) -> Result<Skeleton3D, String> {
-    let store = ProjectImportStore::open(state.project_path()).map_err(|error| error.to_string())?;
-    let output = store.manifest(target).and_then(|manifest| manifest.output(id));
-    if !output.is_some_and(|output| output.type_name == Skeleton3D::TYPE_NAME) {
-        return Err(format!(
-            "Skeleton {id} has no imported output. Reimport it for the editor target."
-        ));
-    }
-    let bytes = store
-        .read_output(target, id)
-        .map_err(|error| error.to_string())?
-        .ok_or_else(|| "Skeleton output is unavailable. Reimport the asset.".to_string())?;
-    acacia_animation3d::asset_codec::decode(&bytes).map_err(|error| {
-        let message = format!("Cannot decode skeleton {id}: {error}");
-        report_undecodable(state, &store, target, id, &message);
-        message
+    read_imported_skeleton_from_project(Path::new(state.project_path()), target, id, &mut |failed| {
+        state.report_failed_load(failed);
     })
+    .map_err(SkeletonBonesReadError::message)
 }
 
 pub(crate) fn selected_skeleton_view(

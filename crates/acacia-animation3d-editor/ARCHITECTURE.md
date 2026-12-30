@@ -41,8 +41,9 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `AssetDraft<D>`: the buffer every authoring draft edits; the montage,
   motion database and retarget documents are its `DraftDocument`s.
 - `AnimationRoute`: the `Acacia.Editor.Session.Animation.*` routes:
-  inspect, reveal an entry, and open, step, play a state in, interrupt
-  and close a preview.
+  `SkeletonBones` (query reading a node's imported skeleton bones by
+  name and parent), inspect, reveal an entry, and open, step, play a
+  state in, interrupt and close a preview.
 - `AnimationInspection`: one reading of running animators
   (`InspectedAnimator`, `InspectedSprite`) and the source it came from.
 - `ClipPreviewPlayer`, `PoseGraphPreview`: the clip and graph previews.
@@ -109,11 +110,12 @@ Package: `acacia-animation3d`. Zone: tooling.
 ## Features
 
 - `host`: the in-process editor (authoring, previews, project edits,
-  session commands) and `routes`; turned on by `acacia-editor-app` and
-  `acacia-editor-cli`.
-- `graph`: animator and pose previews, IK, pose masks, the route handler
-  and the `GraphLiveAdapter` registration in `GRAPH_LIVE_ADAPTERS`, over
-  `acacia-graph-editor` and `graph-authoring`.
+  session commands), `routes`, and the `host` route handler (serving
+  `SkeletonBones` without `graph`); turned on by `acacia-editor-app`
+  and `acacia-editor-cli`.
+- `graph`: animator and pose previews, IK, pose masks, the graph
+  inspection/preview routes, and the `GraphLiveAdapter` registration in
+  `GRAPH_LIVE_ADAPTERS`, over `acacia-graph-editor` and `graph-authoring`.
 - `animation2d`: the sprite clip preview, 2D skeletal clip dopesheet and
   Play inspection rows (`acacia.animation2d.skeletal`), and the shell's
   Animation panel.
