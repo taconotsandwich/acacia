@@ -12,8 +12,8 @@ use acacia_script_host::ctx::ScriptCtx;
 use glam::{UVec2, Vec3};
 
 use crate::engine::terrain3d::{
-    CheckedTileContent, check_tile_content, check_tile_coord, fill_script_tile, release_script_tile,
-    replace_tile_content,
+    CheckedTileContent, check_tile_cell_unlisted, check_tile_content, check_tile_coord, fill_script_tile,
+    release_script_tile, replace_tile_content,
 };
 use crate::{
     Terrain3D, TerrainGpuReleaseQueue, TerrainStreamingSource, TerrainSurface, TerrainTile, TerrainTileContent,
@@ -72,10 +72,19 @@ impl Terrain3D {
         Some((hit.position, hit.normal))
     }
 
-    /// Create a script-owned tile at the empty cell `(x, y)` from `content`.
+    /// Create a script-owned tile at the empty, unlisted cell `(x, y)` from
+    /// `content`.
+    ///
+    /// Fails with [`TerrainTileError::Occupied`] when the cell already holds a
+    /// tile or when the loaded [`TerrainData`](crate::TerrainData) asset lists
+    /// an authored tile at `(x, y)` (even if that tile has not streamed in yet).
+    ///
     /// The tile is resident at once, whatever the distance to a streaming
-    /// source, and streaming never evicts it: only
-    /// [`release_tile`](Self::release_tile) does.
+    /// source. Streaming never evicts script-created tiles, and reimporting or
+    /// reloading `TerrainData` never removes them: only
+    /// [`release_tile`](Self::release_tile) does. If a reloaded `TerrainData`
+    /// later lists an authored tile at a cell a script already filled, the
+    /// script's tile stays until released and logs one warning.
     pub fn create_tile(
         ctx: &mut ScriptCtx<'_>,
         terrain: Entity,
@@ -84,13 +93,23 @@ impl Terrain3D {
         content: TerrainTileContent<'_>,
     ) -> Result<(), TerrainTileError> {
         let coord = UVec2::new(x, y);
-        let content = checked_content(ctx, terrain, coord, content)?;
+        let content = {
+            let component = ctx.get_on::<Terrain3D>(terrain).ok_or(TerrainTileError::NotTerrain)?;
+            let checked = check_tile_content(&component, coord, &content)?;
+            check_tile_cell_unlisted(&component, coord)?;
+            checked
+        };
         let tile = tile_mut(ctx, terrain, coord).ok_or(TerrainTileError::NotSpawned)?;
         fill_script_tile(tile, content)
     }
 
     /// Replace the whole content of the resident (`Loaded` or `Active`) tile
     /// at `(x, y)` with `content`.
+    ///
+    /// On a cell listed by [`TerrainData`](crate::TerrainData), this changes
+    /// the running copy on this terrain node only; the tile asset on disk and
+    /// any shared asset cache entry are untouched, and streaming still owns
+    /// the tile's residency.
     pub fn update_tile(
         ctx: &mut ScriptCtx<'_>,
         terrain: Entity,

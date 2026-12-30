@@ -66,8 +66,11 @@ Package: `acacia-terrain3d`. Zone: runtime.
    `MIN_BASE_RESOLUTION` through `MAX_BASE_RESOLUTION`. Heightmaps are
    `2^n + 1` texels wide (`is_power_of_two_plus_one_resolution`), so
    neighbouring tiles share edges.
-2. Every tile state change passes `TileState::can_transition_to`. Streaming
-   leaves tiles a script created (`TerrainTile::scripted`) alone.
+2. Every tile state change passes `TileState::can_transition_to`. Absent cells
+   stay `Unloaded`; failed handles stay latched without consuming a load slot
+   so reimport retries them in place. Streaming and `TerrainData` reloads leave
+   script-created tiles (`TerrainTile::scripted`) alone, logging one warning if
+   a reloaded asset lists a cell a script already filled.
 3. Streaming never touches GPU types: eviction queues the slot on
    `TerrainGpuReleaseQueue`, which `TerrainPlugin3D` installs only with
    `render-3d`, so a server's eviction records nothing.

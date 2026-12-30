@@ -89,6 +89,12 @@ fn register_components(world: &mut World) {
 /// tests; the real implementation lands when the asset I/O is
 /// wired.
 fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
+    let resolution = world
+        .get_component::<Terrain3D>(terrain_entity)
+        .and_then(|terrain| terrain.terrain_data().get())
+        .map_or(513, |data| {
+            acacia_terrain::engine::terrain3d::terrain_data_heightmap_resolution(&data)
+        });
     let children: Vec<Entity> = match world.get_component::<Children>(terrain_entity) {
         Some(c) => c.0.iter().copied().collect(),
         None => return,
@@ -100,7 +106,7 @@ fn resolve_loading_handles(world: &mut World, terrain_entity: Entity) {
         if tile.state == TileState::Loading
             && let Some(handle) = &tile.tile_data
         {
-            let mut data = flat_tile(513);
+            let mut data = flat_tile(resolution);
             acacia_terrain::engine::terrain3d::terrain_tile_data_set_coord(&mut data, tile.coord);
             acacia_loader::engine::handle_set_loaded(handle, data);
         }

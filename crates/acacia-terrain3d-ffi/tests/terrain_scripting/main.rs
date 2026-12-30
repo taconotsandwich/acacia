@@ -36,6 +36,7 @@ const READ_CONFIG: i32 = 8;
 mod physics;
 mod settings;
 mod streaming_source;
+mod tile_rules;
 
 fn staged() -> &'static ScriptTestAssemblyPaths {
     static PATHS: OnceLock<ScriptTestAssemblyPaths> = OnceLock::new();

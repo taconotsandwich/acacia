@@ -5971,6 +5971,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-api-desc",
  "acacia-app",
+ "acacia-asset",
  "acacia-benchmark-support",
  "acacia-binary",
  "acacia-core",
@@ -5992,6 +5993,7 @@ dependencies = [
  "acacia-shader",
  "acacia-shader-aot",
  "acacia-terrain",
+ "acacia-tracing-test-support",
  "acacia-wgsl-minify",
  "bytemuck",
  "criterion",

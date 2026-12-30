@@ -53,7 +53,8 @@ pub enum TerrainTileError {
     /// streaming spawns one for every cell on its first tick.
     #[error("the terrain has not spawned a tile entity for the cell yet")]
     NotSpawned,
-    /// The cell already holds a tile.
+    /// The cell already holds a tile or is listed as an authored tile in
+    /// `TerrainData`.
     #[error("terrain cell is already occupied")]
     Occupied,
     /// The tile at the cell is not resident (`Loaded` or `Active`).

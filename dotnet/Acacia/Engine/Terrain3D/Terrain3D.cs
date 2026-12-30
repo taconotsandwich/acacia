@@ -667,14 +667,21 @@ public sealed partial class Terrain3D : Component3D
 
     /// <summary>
     /// Create a script-owned tile at grid cell <c>(x, y)</c>, filling it
-    /// with the caller-supplied content. The cell must currently be
-    /// empty; the new tile becomes immediately resident
+    /// with the caller-supplied content. The cell must currently be empty
+    /// and must not be listed by the loaded <see cref="TerrainDataAsset"/>;
+    /// the new tile becomes immediately resident
     /// (<see cref="TerrainTileState.Active"/>) regardless of camera
     /// distance.
+    ///
+    /// Script-created tiles are never evicted by streaming (distance or
+    /// memory budget) and reimporting or reloading the terrain asset does
+    /// not remove them; only <see cref="ReleaseTile"/> removes them. If a
+    /// reloaded terrain asset later lists a cell that a script already
+    /// filled, the script's tile stays until released and logs one warning.
     /// </summary>
     /// <exception cref="InvalidOperationException">
-    /// The cell is already occupied (no silent overwrite), or the FFI
-    /// rejected the request.
+    /// The cell is already occupied or listed by the terrain asset (no
+    /// silent overwrite), or the FFI rejected the request.
     /// </exception>
     public void CreateTile(int x, int y, in TerrainTileContent data)
     {
@@ -686,6 +693,11 @@ public sealed partial class Terrain3D : Component3D
     /// <c>(x, y)</c>. The tile must be resident
     /// (<see cref="TerrainTileState.Loaded"/> or
     /// <see cref="TerrainTileState.Active"/>).
+    ///
+    /// On a cell listed by the loaded <see cref="TerrainDataAsset"/>, this
+    /// changes the running copy on this terrain node only; the tile asset on
+    /// disk and shared asset cache are untouched, and streaming still owns
+    /// the tile's residency.
     /// </summary>
     /// <exception cref="InvalidOperationException">
     /// The tile is not resident, or the FFI rejected the request.

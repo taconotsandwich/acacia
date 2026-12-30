@@ -20,11 +20,34 @@ fn make_app() -> App {
 }
 
 fn spawn_terrain(app: &mut App, grid: UVec2, tile_world_size: f32) {
+    let mut tiles = std::collections::BTreeMap::new();
+    for y in 0..grid.y {
+        for x in 0..grid.x {
+            tiles.insert([x, y], AssetId::new());
+        }
+    }
+    let data = TerrainData {
+        grid_size: grid,
+        tile_world_size,
+        height_range: (0.0, 100.0),
+        heightmap_resolution: 5,
+        splatmap_resolution: 4,
+        layers: Vec::new(),
+        heightmap_format: acacia_core::HeightmapFormat::R16Unorm,
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
+        tiles,
+    };
     let terrain_entity = app.world.spawn();
     app.world.add_component(
         terrain_entity,
         Terrain3D {
-            terrain_data: Handle::<TerrainData>::new(AssetId::new()),
+            terrain_data: Handle::from_loaded(AssetId::new(), std::sync::Arc::new(data)),
             grid_size: grid,
             tile_world_size,
             world_origin_xz: glam::Vec2::ZERO,

@@ -610,3 +610,160 @@ fn create_tile_blob_is_byte_identical_across_runs() {
         );
     }
 }
+
+#[test]
+fn create_tile_on_asset_listed_cell_is_already_exists() {
+    let res = 4u32;
+    let listed_tile_id = AssetId::new();
+    let data = acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::new(2, 1),
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: res,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: res,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
+            tiles: std::collections::BTreeMap::from([([0, 0], listed_tile_id)]),
+        },
+    );
+    let data_handle = Handle::from_loaded(AssetId::new(), std::sync::Arc::new(data));
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data(data_handle));
+
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        let heights = vec![12.0f32; (res * res) as usize];
+        // SAFETY: `heights` holds the floats the call names; optional channels are null/0.
+        let listed = unsafe {
+            acacia_terrain3d_create_tile(
+                entity,
+                0,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(listed, StatusCode::AlreadyExists);
+
+        // Unlisted cell (1, 0) succeeds.
+        // SAFETY: `heights` holds the floats the call names; optional channels are null/0.
+        let unlisted = unsafe {
+            acacia_terrain3d_create_tile(
+                entity,
+                1,
+                0,
+                heights.as_ptr(),
+                heights.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(unlisted, StatusCode::Ok);
+    });
+}
+
+#[test]
+fn update_tile_on_asset_listed_cell_changes_running_copy_only() {
+    let res = 4u32;
+    let listed_tile_id = AssetId::new();
+    let data = acacia_terrain::engine::terrain3d::new_terrain_data(
+        acacia_terrain::engine::terrain3d::TerrainDataFields {
+            grid_size: UVec2::new(1, 1),
+            tile_world_size: 4.0,
+            height_range: (0.0, 100.0),
+            heightmap_resolution: res,
+            heightmap_format: HeightmapFormat::R32Float,
+            splatmap_resolution: res,
+            layers: Vec::new(),
+            collision_resolution: 0,
+            friction: 1.0,
+            restitution: 0.0,
+            collision_filter: acacia_ecs::CollisionFilter {
+                membership: u32::MAX,
+                mask: u32::MAX,
+            },
+            tiles: std::collections::BTreeMap::from([([0, 0], listed_tile_id)]),
+        },
+    );
+    let data_handle = Handle::from_loaded(AssetId::new(), std::sync::Arc::new(data));
+    let mut world = World::new();
+    register_components(&mut world);
+    let terrain_entity = world.spawn();
+    world.add_component(terrain_entity, Terrain3D::default().with_terrain_data(data_handle));
+
+    let mut original_bytes = Vec::with_capacity((res * res * 4) as usize);
+    for _ in 0..(res * res) {
+        original_bytes.extend_from_slice(&5.0f32.to_le_bytes());
+    }
+    let shared_tile = Handle::from_loaded(
+        listed_tile_id,
+        std::sync::Arc::new(acacia_terrain::engine::terrain3d::new_terrain_tile_data(
+            acacia_terrain::engine::terrain3d::TerrainTileDataFields {
+                coord: UVec2::ZERO,
+                heightmap: original_bytes,
+                heightmap_mips: Vec::new(),
+                splatmaps: Vec::new(),
+                hole_mask: HoleMask::new(res),
+                detail_density: vec![0u8; (res * res) as usize],
+                normal_map: Vec::new(),
+            },
+        )),
+    );
+    let child = world.spawn();
+    world.add_component(
+        child,
+        TerrainTile {
+            coord: UVec2::ZERO,
+            state: TileState::Active,
+            tile_data: Some(shared_tile.clone()),
+            dirty_region: None,
+            pending_collider_rebuild: false,
+            target_mip: 0,
+            scripted: false,
+        },
+    );
+    world.set_parent(child, terrain_entity);
+
+    with_scoped_world(&mut world, || {
+        let entity = FfiEntity::from(terrain_entity);
+        let replacement = vec![44.0f32; (res * res) as usize];
+        // SAFETY: `replacement` holds the floats the call names; optional channels are null/0.
+        let status = unsafe {
+            acacia_terrain3d_update_tile(
+                entity,
+                0,
+                0,
+                replacement.as_ptr(),
+                replacement.len() as u32,
+                std::ptr::null(),
+                0,
+                std::ptr::null(),
+                0,
+            )
+        };
+        assert_eq!(status, StatusCode::Ok);
+        assert_eq!(sample_height_value(entity, 2.0, 2.0), Ok(44.0));
+    });
+
+    let shared_data = shared_tile.get().unwrap();
+    let orig_bytes = acacia_terrain::engine::terrain3d::terrain_tile_data_heightmap(&shared_data);
+    let orig_h = f32::from_le_bytes(orig_bytes[0..4].try_into().unwrap());
+    assert_eq!(orig_h, 5.0, "shared AssetServer tile handle must stay unchanged");
+    assert!(!world.get_component::<TerrainTile>(child).unwrap().scripted);
+}

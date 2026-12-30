@@ -123,6 +123,20 @@ pub mod terrain3d {
         data: TerrainTileData,
     }
 
+    /// Check that `coord` is not listed as an authored tile in `terrain`'s
+    /// loaded [`TerrainData`]. Creating a script tile on an asset-listed cell
+    /// is refused with [`TerrainTileError::Occupied`].
+    pub fn check_tile_cell_unlisted(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
+        if terrain
+            .terrain_data
+            .get()
+            .is_some_and(|data| data.tile_asset_id(coord).is_some())
+        {
+            return Err(TerrainTileError::Occupied);
+        }
+        Ok(())
+    }
+
     /// Check that `coord` names a cell of `terrain`'s grid.
     pub fn check_tile_coord(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
         let grid_size = terrain.grid_size();
@@ -214,13 +228,26 @@ pub mod terrain3d {
     }
 
     /// Replace the whole content of the resident `tile` with `content`.
+    ///
+    /// On a streamed (non-scripted) tile, swaps `tile.tile_data` to a fresh
+    /// in-memory handle keeping the same `AssetId` so the edit affects only
+    /// this running copy without mutating the shared `AssetServer` cache or
+    /// any asset on disk.
     pub fn replace_tile_content(tile: &mut TerrainTile, content: CheckedTileContent) -> Result<(), TerrainTileError> {
         if !matches!(tile.state, TileState::Loaded | TileState::Active) {
             return Err(TerrainTileError::NotResident);
         }
         let handle = tile.tile_data.as_ref().ok_or(TerrainTileError::NotResident)?;
-        if !acacia_loader::engine::handle_reload_with(handle, content.data) {
-            return Err(TerrainTileError::ReloadRaced);
+        if tile.scripted {
+            if !acacia_loader::engine::handle_reload_with(handle, content.data) {
+                return Err(TerrainTileError::ReloadRaced);
+            }
+        } else {
+            let id = handle.id();
+            tile.tile_data = Some(acacia_loader::Handle::from_loaded(
+                id,
+                std::sync::Arc::new(content.data),
+            ));
         }
         tile.mark_dirty(TexelRect::full(content.resolution));
         Ok(())

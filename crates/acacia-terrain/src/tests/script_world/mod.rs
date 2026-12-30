@@ -426,3 +426,82 @@ fn release_tile_refuses_cells_it_cannot_release() {
     );
     assert!(queued.is_empty(), "a refused release frees no GPU slot");
 }
+
+#[test]
+fn create_tile_rejects_cell_listed_by_terrain_data() {
+    let mut data = terrain_data();
+    data.tiles.insert([0, 0], AssetId::new());
+    let handle = Handle::from_loaded(AssetId::new(), Arc::new(data));
+    let (mut harness, terrain) = terrain_with_data(handle, &[UVec2::new(0, 0), UVec2::new(1, 0)]);
+    let heights = vec![12.0; TEXELS];
+
+    let (listed_result, unlisted_result) = harness.ctx(terrain, |ctx| {
+        (
+            Terrain3D::create_tile(ctx, terrain, 0, 0, heights_only(&heights)),
+            Terrain3D::create_tile(ctx, terrain, 1, 0, heights_only(&heights)),
+        )
+    });
+
+    assert_eq!(
+        listed_result,
+        Err(TerrainTileError::Occupied),
+        "CreateTile must refuse a cell listed by TerrainData even while unloaded"
+    );
+    assert_eq!(unlisted_result, Ok(()));
+    assert_eq!(
+        tile_at(&mut harness, terrain, UVec2::new(0, 0)).state,
+        TileState::Unloaded
+    );
+}
+
+#[test]
+fn update_tile_on_listed_cell_changes_running_copy_only() {
+    let tile_id = AssetId::new();
+    let mut data = terrain_data();
+    data.tiles.insert([0, 0], tile_id);
+    let data_handle = Handle::from_loaded(AssetId::new(), Arc::new(data));
+    let (mut harness, terrain) = terrain_with_data(data_handle, &[UVec2::ZERO]);
+
+    // Seed a resident non-scripted tile backed by a shared asset handle (as AssetServer delivers).
+    let mut original_bytes = Vec::with_capacity(TEXELS * 4);
+    for _ in 0..TEXELS {
+        original_bytes.extend_from_slice(&10.0f32.to_le_bytes());
+    }
+    let shared_tile_handle = Handle::from_loaded(
+        tile_id,
+        Arc::new(crate::TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: original_bytes,
+            heightmap_mips: Vec::new(),
+            splatmaps: Vec::new(),
+            hole_mask: crate::HoleMask::new(RESOLUTION),
+            detail_density: vec![0u8; TEXELS],
+            normal_map: Vec::new(),
+        }),
+    );
+    harness.ctx(terrain, |ctx| {
+        let child = ctx.children(terrain)[0];
+        let tile = ctx.get_on_mut::<TerrainTile>(child).expect("tile child");
+        tile.state = TileState::Active;
+        tile.tile_data = Some(shared_tile_handle.clone());
+    });
+
+    let updated_heights = vec![42.0; TEXELS];
+    let (updated, running_height) = harness.ctx(terrain, |ctx| {
+        let res = Terrain3D::update_tile(ctx, terrain, 0, 0, heights_only(&updated_heights));
+        let h = Terrain3D::sample_height(ctx, terrain, cell_middle(0));
+        (res, h)
+    });
+    assert_eq!(updated, Ok(()));
+    assert_eq!(running_height, Some(42.0));
+
+    // The original shared AssetServer handle must remain unmodified (running copy only).
+    let original_height = f32::from_le_bytes(shared_tile_handle.get().unwrap().heightmap[0..4].try_into().unwrap());
+    assert_eq!(
+        original_height, 10.0,
+        "UpdateTile on a listed cell must change the running copy only, not the shared asset handle"
+    );
+    let tile = tile_at(&mut harness, terrain, UVec2::ZERO);
+    assert!(!tile.scripted, "UpdateTile on a streamed tile must keep scripted=false");
+    assert_eq!(tile.tile_data.as_ref().unwrap().id(), tile_id);
+}

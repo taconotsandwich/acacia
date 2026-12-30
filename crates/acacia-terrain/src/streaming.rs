@@ -19,17 +19,21 @@
 //! - Past `load_distance + hysteresis_margin` → `Unloaded`
 //!   (handle dropped). The asymmetric band prevents oscillation when
 //!   the nearest source sits on the boundary.
-//! - `Loading` whose handle reports `AssetState::Loaded` → `Loaded`.
+//! - `Loading` whose handle reports `AssetState::Loaded` → `Loaded`
+//!   (provided the tile's resolution and format match [`TerrainData`]).
 //! - `Loading` whose handle reports `AssetState::Failed` or
-//!   `AssetState::Missing` → `Unloaded` (the handle is dropped). The
-//!   asset server has already logged the underlying error; the
-//!   streaming system simply takes the tile out of the load pipeline
-//!   so the next tick can re-attempt or surface a render-time
-//!   placeholder. The tile does not loop-thrash because a fresh
-//!   `Unloaded → Loading` only fires if `evaluate_tile_transition`
-//!   finds the tile in range again — a permanently-missing path
-//!   will cycle, but each cycle is observable in the asset server's
-//!   `AssetEvent::Failed` stream rather than being silently swallowed.
+//!   `AssetState::Missing` stays latched in `Loading` without consuming
+//!   a `max_concurrent_loads` slot: the failed handle remains tracked by
+//!   [`AssetServer`], so repairing and reimporting the broken
+//!   `.terrain-tile` retries and loads the tile without moving any
+//!   streaming source. Moving past `unload_distance` still unloads it.
+//! - Absent cells (not listed in [`TerrainData::tiles`] when an
+//!   [`AssetServer`] is present) stay `Unloaded`, issue no load, and log
+//!   nothing.
+//! - Script-created tiles (`TerrainTile::scripted`) are never evicted by
+//!   streaming or by a [`TerrainData`] reload; if a reloaded
+//!   `TerrainData` lists a cell a script already filled, the script's
+//!   tile stays until released and logs one warning.
 //! - `Loaded` with a non-empty asset → `Active`. The GPU upload slice
 //!   later interposes its own check, but the bare CPU-side promotion
 //!   is sufficient for the streaming-state invariant.
@@ -66,9 +70,9 @@
 //! because they have no GPU slots to release.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
-use acacia_core::AssetState;
-use acacia_core::Entity;
+use acacia_core::{AssetId, AssetState, Entity, HeightmapFormat};
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
 use acacia_loader::{AssetServer, Handle};
@@ -76,7 +80,19 @@ use glam::{UVec2, Vec3};
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TileState};
 use crate::data::{TerrainData, TerrainTileData};
-use acacia_core::HeightmapFormat;
+
+/// Crate-private streaming diagnostic deduplication state stored on [`World`].
+#[derive(Default)]
+pub(super) struct TerrainStreamingDiagnostics {
+    /// `(terrain_entity, coord) -> listed tile AssetId` already warned for
+    /// conflicting with a script-created tile.
+    script_conflicts: HashMap<(Entity, UVec2), AssetId>,
+    /// `(terrain_entity, coord) -> mismatched Arc<TerrainTileData>` already
+    /// warned for failing [`TerrainData`] resolution/format compatibility.
+    tile_mismatches: HashMap<(Entity, UVec2), Arc<TerrainTileData>>,
+}
+
+impl Resource for TerrainStreamingDiagnostics {}
 
 /// Deferred-release queue for GPU texture-array slots freed by tile
 /// eviction. See the module docs' "GPU slot release is deferred, not
@@ -151,16 +167,11 @@ pub fn evaluate_tile_transition(
                 Some(TileTransition::Unload)
             } else if handle_state == AssetState::Loaded {
                 Some(TileTransition::Promote(TileState::Loaded))
-            } else if matches!(handle_state, AssetState::Failed | AssetState::Missing) {
-                // Asset I/O failed (corrupt blob, missing file, type
-                // mismatch). Drop the handle and demote so the
-                // streaming system isn't stuck waiting on a load that
-                // will never finish. The asset server has already
-                // surfaced the underlying error via its
-                // `AssetEvent::Failed` stream — we just stop holding
-                // the handle on the tile.
-                Some(TileTransition::Unload)
             } else {
+                // Keep In-Flight and Failed/Missing handles latched so
+                // broken tiles neither thrash every frame nor require walking
+                // away: reimporting the fixed tile retries the same handle in
+                // place and promotes automatically when it loads.
                 None
             }
         }
@@ -332,8 +343,8 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 /// previously streamed tiles.
 ///
 /// When the world carries an [`AssetServer`] resource (the production
-/// configuration), the system uses it to issue real `load_key` calls
-/// for each new `BeginLoading` transition so the asynchronous asset
+/// configuration), the system uses it to issue real [`AssetServer::load`]
+/// calls for each new `BeginLoading` transition so the asynchronous asset
 /// pipeline actually delivers tile bytes. Worlds without an
 /// `AssetServer` (some unit-test fixtures) fall through to the
 /// synthetic-handle path — those tests inject `set_loaded` data
@@ -465,6 +476,29 @@ pub fn despawn_orphaned_terrain_tiles_system(world: &mut World) {
         // ...). When the parent was dead, its `Children` row was
         // dropped with it, so no extra hierarchy cleanup is needed.
         world.despawn(tile_entity);
+    }
+    let dead_entities: Vec<Entity> = world
+        .get_resource::<TerrainStreamingDiagnostics>()
+        .map(|diagnostics| {
+            diagnostics
+                .script_conflicts
+                .keys()
+                .chain(diagnostics.tile_mismatches.keys())
+                .map(|(terrain_entity, _)| *terrain_entity)
+                .filter(|terrain_entity| !world.is_alive(*terrain_entity))
+                .collect()
+        })
+        .unwrap_or_default();
+    if !dead_entities.is_empty()
+        && let Some(mut diagnostics) = world.get_resource_mut::<TerrainStreamingDiagnostics>()
+    {
+        let diagnostics = &mut *diagnostics;
+        diagnostics
+            .script_conflicts
+            .retain(|(terrain_entity, _), _| !dead_entities.contains(terrain_entity));
+        diagnostics
+            .tile_mismatches
+            .retain(|(terrain_entity, _), _| !dead_entities.contains(terrain_entity));
     }
 }
 
