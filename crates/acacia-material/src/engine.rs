@@ -10,7 +10,7 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, GpuBindGroupId, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, GpuSamplerId,
     GpuTextureId, SamplerCache, TextureStore,
 };
-use glam::Vec3;
+use glam::{Vec2, Vec3};
 
 use crate::diffusion_profile::{DiffusionProfile, InvalidDiffusionProfile};
 use crate::lit::{LitMaterial, LitMaterialUniforms};
@@ -62,6 +62,60 @@ pub trait MaterialEngine: Send + Sync + 'static {
     ) -> Option<MaterialUniforms> {
         None
     }
+}
+
+/// Engine-side full field bundle for constructing a [`DiffusionProfile`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DiffusionProfileData {
+    pub scatter_color: Vec3,
+    pub scatter_distance: f32,
+    pub transmission_tint: Vec3,
+    pub ior: f32,
+    pub thickness_range: Vec2,
+}
+
+impl Default for DiffusionProfileData {
+    fn default() -> Self {
+        let profile = DiffusionProfile::default();
+        Self {
+            scatter_color: profile.scatter_color,
+            scatter_distance: profile.scatter_distance,
+            transmission_tint: profile.transmission_tint,
+            ior: profile.ior,
+            thickness_range: profile.thickness_range,
+        }
+    }
+}
+
+/// Construct a [`DiffusionProfile`] from engine [`DiffusionProfileData`].
+pub fn diffusion_profile_from_data(data: DiffusionProfileData) -> DiffusionProfile {
+    DiffusionProfile {
+        scatter_color: data.scatter_color,
+        scatter_distance: data.scatter_distance,
+        transmission_tint: data.transmission_tint,
+        ior: data.ior,
+        thickness_range: data.thickness_range,
+    }
+}
+
+pub fn set_diffusion_profile_scatter_color(profile: &mut DiffusionProfile, scatter_color: Vec3) {
+    profile.scatter_color = scatter_color;
+}
+
+pub fn set_diffusion_profile_scatter_distance(profile: &mut DiffusionProfile, scatter_distance: f32) {
+    profile.scatter_distance = scatter_distance;
+}
+
+pub fn set_diffusion_profile_transmission_tint(profile: &mut DiffusionProfile, transmission_tint: Vec3) {
+    profile.transmission_tint = transmission_tint;
+}
+
+pub fn set_diffusion_profile_ior(profile: &mut DiffusionProfile, ior: f32) {
+    profile.ior = ior;
+}
+
+pub fn set_diffusion_profile_thickness_range(profile: &mut DiffusionProfile, thickness_range: Vec2) {
+    profile.thickness_range = thickness_range;
 }
 
 /// Validate a [`DiffusionProfile`].

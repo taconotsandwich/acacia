@@ -490,11 +490,11 @@ fn contact_receiver_projection_and_mapped_basis_face_the_backlight() {
     let old = position(view_proj.inverse(), 7, 16, depth);
     assert!(old.x > 0.0, "old region sampled the opposite side of the view");
     let mesh = acacia_mesh::primitives::cube_mesh();
-    let n = Vec3::from_array(mesh.normals()[4]);
-    let t = Vec3::from_array(mesh.tangents()[4][..3].try_into().unwrap());
+    let n = Vec3::from_array(acacia_mesh::engine::normals(&mesh)[4]);
+    let t = Vec3::from_array(acacia_mesh::engine::tangents(&mesh)[4][..3].try_into().unwrap());
     assert_eq!(n, -Vec3::Z);
     assert!((t + Vec3::X).length() < 1e-6);
-    let b = n.cross(t) * mesh.tangents()[4][3];
+    let b = n.cross(t) * acacia_mesh::engine::tangents(&mesh)[4][3];
     let mapped = |r: u8| {
         let local = Vec3::new(f32::from(r), 128.0, 218.0) / 255.0 * 2.0 - Vec3::ONE;
         (t * local.x + b * local.y + n * local.z).normalize()

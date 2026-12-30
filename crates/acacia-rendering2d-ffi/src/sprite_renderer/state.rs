@@ -84,6 +84,9 @@ fn sprite_renderer_for_alive(world: &World, entity: Entity) -> Result<SpriteRend
         if let Some(material) = pending.material {
             renderer.set_material(material.map(acacia_loader::Handle::new));
         }
+        if let Some(pivot_mode) = pending.pivot_mode {
+            renderer.set_pivot_mode(pivot_mode);
+        }
     }
     Ok(renderer)
 }

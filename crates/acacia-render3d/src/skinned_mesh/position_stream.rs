@@ -43,7 +43,7 @@ impl SkinnedMeshGpuStore {
         uploads: &mut FrameUploadBatch,
     ) -> Option<GpuBufferId> {
         self.accept_position_stream_inputs(entity, &mesh, positions, buffers)?;
-        let vertex_count = mesh.positions().len();
+        let vertex_count = mesh.vertex_count();
         let Some(deformer) = self.deformer.clone() else {
             self.remove_position_stream(entity, buffers);
             return None;
@@ -184,7 +184,7 @@ impl SkinnedMeshGpuStore {
 }
 
 fn valid_position_stream_inputs(mesh: &Mesh, positions: &[[f32; 3]]) -> bool {
-    let vertex_count = mesh.positions().len();
+    let vertex_count = mesh.vertex_count();
     vertex_count > 0 && positions.len() == vertex_count
 }
 
@@ -211,8 +211,10 @@ fn position_stream_changed_bytes(positions: &[[f32; 3]], positions_changed: bool
 /// cloth vertex builder fills them: authored UVs when every vertex has one,
 /// colors, and lightmap UVs.
 fn attribute_vertices(mesh: &Mesh, positions: &[[f32; 3]]) -> Vec<SurfaceVertex> {
-    let uvs = (mesh.uvs().len() == positions.len()).then_some(mesh.uvs());
-    let lightmap_uvs = mesh.lightmap_uvs();
+    let raw_uvs = acacia_mesh::engine::uvs(mesh);
+    let uvs = (raw_uvs.len() == positions.len()).then_some(raw_uvs);
+    let lightmap_uvs = acacia_mesh::engine::lightmap_uvs(mesh);
+    let colors = acacia_mesh::engine::colors(mesh);
     positions
         .iter()
         .enumerate()
@@ -220,8 +222,7 @@ fn attribute_vertices(mesh: &Mesh, positions: &[[f32; 3]]) -> Vec<SurfaceVertex>
             position,
             normal: [0.0, 1.0, 0.0],
             uv: uvs.map_or([0.0, 0.0], |uvs| uvs[index]),
-            color: mesh
-                .colors()
+            color: colors
                 .get(index)
                 .map(|c| [c.r, c.g, c.b, c.a])
                 .unwrap_or([1.0, 1.0, 1.0, 1.0]),

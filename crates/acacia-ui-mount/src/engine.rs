@@ -14,6 +14,12 @@ use crate::dom::ops::{get_bounding_client_rect, show_modal, show_popover};
 use crate::media_preferences::{UIMediaPreferences, UIMediaPreferencesError, positive_finite};
 use crate::presentation::{check, presentation_number, set_presentation_number};
 
+/// Set `canvas`'s target camera by raw entity for engine tests and hydration
+/// paths that already hold a validated or fixture camera entity.
+pub fn set_canvas_target_camera(canvas: &mut crate::UICanvas, target_camera: Option<Entity>) {
+    canvas.target_camera = target_camera;
+}
+
 /// Construct a direct [`Document`] over exclusive `&mut World` access.
 pub fn document_from_world(world: &mut World, canvas: Entity) -> Document<'_> {
     Document::from_world(world, canvas)

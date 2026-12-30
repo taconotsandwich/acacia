@@ -46,6 +46,28 @@ params = [{ name = "brightness", type = "f32" }]
 doc = "Show each frame a player sees at brightness: each colour of the finished frame is raised to the power 1 / brightness."
 
 [[functions]]
+name = "acacia_graphics_get_quality_level"
+returns = "i32"
+params = []
+doc = "Get the index of the quality level the cameras draw at, or -1 when automatic selection applies or renderers are not assembled."
+
+[[functions]]
+name = "acacia_graphics_set_quality_level"
+returns = "StatusCode"
+params = [{ name = "level", type = "i32" }]
+doc = "Draw at the quality level at this index, or return to automatic selection for -1, from the start of the next frame."
+
+[[functions]]
+name = "acacia_screen_size_get"
+package = "acacia-rendering"
+returns = "StatusCode"
+params = [
+    { name = "out_width", type = "*mut u32", web_single_value = true },
+    { name = "out_height", type = "*mut u32", web_single_value = true },
+]
+doc = "Read the active ScreenSize resource in physical pixels."
+
+[[functions]]
 name = "acacia_anti_aliasing_get_mode"
 package = "acacia-post"
 returns = "StatusCode"

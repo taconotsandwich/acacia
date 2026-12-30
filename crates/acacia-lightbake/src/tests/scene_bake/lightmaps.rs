@@ -198,7 +198,10 @@ fn invalid_uvs_and_overlapping_charts_fail_before_tracing() {
     acacia_mesh::engine::uv_sets_mut(&mut bad)[1] = vec![Vec2::ZERO.to_array(); 4];
     assert!(lightmap_raster::resolution(&bad, Affine3A::IDENTITY, 1.0, 16).is_err());
     bad = mesh();
-    let shifted: Vec<_> = bad.positions().iter().map(|p| [p[0], p[1], 1.0]).collect();
+    let shifted: Vec<_> = acacia_mesh::engine::positions(&bad)
+        .iter()
+        .map(|p| [p[0], p[1], 1.0])
+        .collect();
     acacia_mesh::engine::positions_mut(&mut bad).extend(shifted);
     acacia_mesh::engine::normals_mut(&mut bad).extend([[0.0, 0.0, 1.0]; 4]);
     for uv in acacia_mesh::engine::uv_sets_mut(&mut bad) {

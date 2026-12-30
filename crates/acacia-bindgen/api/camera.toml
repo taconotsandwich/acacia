@@ -244,3 +244,21 @@ params = [
     { name = "out", type = "*mut u8" },
 ]
 doc = "Read whether none of the camera's last rendered outputs requests further temporal frames."
+
+[[functions]]
+name = "acacia_camera3d_get_projection_matrix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_matrix", type = "*mut f32" },
+]
+doc = "Read the 4x4 projection matrix of a Camera3D as 16 floats."
+
+[[functions]]
+name = "acacia_camera3d_get_view_matrix"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_matrix", type = "*mut f32" },
+]
+doc = "Read the 4x4 view matrix of a Camera3D as 16 floats."

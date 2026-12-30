@@ -21,7 +21,7 @@ fn make_atlas_and_sprite(rect: Rect, ppu: f32, border: Option<Vec4>) -> (Texture
         ..Default::default()
     };
     let atlas_handle = loaded(atlas.clone());
-    let mut sprite = Sprite::from_atlas(atlas_handle, rect, Vec2::splat(0.5), ppu);
+    let mut sprite = crate::engine::sprite_from_atlas(atlas_handle, rect, Vec2::splat(0.5), ppu);
     sprite.border = border;
     (atlas, sprite)
 }

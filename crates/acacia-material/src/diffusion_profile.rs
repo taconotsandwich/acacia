@@ -75,70 +75,20 @@ impl DiffusionProfile {
         self.scatter_color
     }
 
-    pub fn set_scatter_color(&mut self, scatter_color: Vec3) {
-        self.scatter_color = scatter_color;
-    }
-
-    #[must_use]
-    pub fn with_scatter_color(mut self, scatter_color: Vec3) -> Self {
-        self.scatter_color = scatter_color;
-        self
-    }
-
     pub fn scatter_distance(&self) -> f32 {
         self.scatter_distance
-    }
-
-    pub fn set_scatter_distance(&mut self, scatter_distance: f32) {
-        self.scatter_distance = scatter_distance;
-    }
-
-    #[must_use]
-    pub fn with_scatter_distance(mut self, scatter_distance: f32) -> Self {
-        self.scatter_distance = scatter_distance;
-        self
     }
 
     pub fn transmission_tint(&self) -> Vec3 {
         self.transmission_tint
     }
 
-    pub fn set_transmission_tint(&mut self, transmission_tint: Vec3) {
-        self.transmission_tint = transmission_tint;
-    }
-
-    #[must_use]
-    pub fn with_transmission_tint(mut self, transmission_tint: Vec3) -> Self {
-        self.transmission_tint = transmission_tint;
-        self
-    }
-
     pub fn ior(&self) -> f32 {
         self.ior
     }
 
-    pub fn set_ior(&mut self, ior: f32) {
-        self.ior = ior;
-    }
-
-    #[must_use]
-    pub fn with_ior(mut self, ior: f32) -> Self {
-        self.ior = ior;
-        self
-    }
-
     pub fn thickness_range(&self) -> Vec2 {
         self.thickness_range
-    }
-
-    pub fn set_thickness_range(&mut self, thickness_range: Vec2) {
-        self.thickness_range = thickness_range;
-    }
-
-    #[must_use]
-    pub fn with_thickness_range(mut self, thickness_range: Vec2) -> Self {
-        self.thickness_range = thickness_range;
-        self
     }
 
     /// Check every field against what a profile accepts.

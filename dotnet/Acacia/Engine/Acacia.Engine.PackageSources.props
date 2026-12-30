@@ -1753,6 +1753,7 @@
     <Compile Include="Rendering/CurrentRenderZones.cs" />
     <Compile Include="Rendering/MaterialInstanceAsset.cs" />
     <Compile Include="Rendering/RenderTexture.cs" />
+    <Compile Include="Rendering/FilterMode.cs" />
     <Compile Include="Rendering/RenderTextureAsset.cs" />
     <Compile Include="Rendering/RenderTextureDescriptor.cs" />
     <Compile Include="Rendering/Renderer.cs" />
@@ -1761,6 +1762,7 @@
     <Compile Include="Enablement/Renderer.g.cs" />
     <Compile Include="Rendering/ScreenCapture.cs" />
     <Compile Include="Rendering/ScreenCaptureRequest.cs" />
+    <Compile Include="Rendering/ScreenSize.cs" />
     <Compile Include="Rendering/SortLayerSettingsAsset.cs" />
     <Compile Include="Rendering/RuntimeTexture.cs" />
     <Compile Include="Rendering/TextureFilterMode.cs" />
@@ -1779,6 +1781,8 @@
     <Compile Include="Rendering2D/PixelScalingMode.cs" />
     <Compile Include="Rendering2D/PixelSnapMode.cs" />
     <Compile Include="Rendering2D/PixelUpscaleFilter.cs" />
+    <Compile Include="Rendering2D/PixelsPerUnit.cs" />
+    <Compile Include="Rendering2D/PivotMode.cs" />
     <Compile Include="Rendering2D/SortingGroup.cs" />
     <Compile Include="Enablement/SortingGroup.g.cs" />
     <Compile Include="Rendering2D/SpriteAsset.cs" />
@@ -1891,7 +1895,6 @@
     <Compile Include="Rendering3D/MaterialAsset.cs" />
     <Compile Include="Rendering3D/MeshAsset.cs" />
     <Compile Include="Rendering/LightmapUVImportSettings.cs" />
-    <Compile Include="Rendering3D/FilterMode.cs" />
     <Compile Include="Rendering3D/MaterialOverrides.cs" />
     <Compile Include="Rendering3D/MaterialPropertyKey.cs" />
     <Compile Include="Rendering3D/MeshData.cs" />

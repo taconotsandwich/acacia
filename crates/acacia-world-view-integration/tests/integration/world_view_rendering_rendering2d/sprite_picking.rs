@@ -59,7 +59,7 @@ fn pick_2d_rotated_sprite_hits_inside_obb_and_misses_axis_aligned_corner() {
     let sprite = {
         // 16 wide x 128 tall, ppu 100 -> 0.16 x 1.28 world units.
         let h = Handle::<acacia_render2d::Sprite>::new(AssetId::new());
-        let s = acacia_render2d::Sprite::from_atlas(
+        let s = acacia_render2d::engine::sprite_from_atlas(
             loaded_atlas_2d(),
             acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::new(16.0, 128.0)),
             Vec2::splat(0.5),
@@ -197,7 +197,7 @@ fn pick_2d_pivot_override_shifts_hit_region() {
     {
         *rend = rend
             .clone()
-            .with_pivot(acacia_render2d::PivotMode::Override(Vec2::ZERO));
+            .with_pivot_mode(acacia_render2d::PivotMode::Override(Vec2::ZERO));
     }
     assert_eq!(
         r.pick_node_at(p.x, p.y).as_deref(),

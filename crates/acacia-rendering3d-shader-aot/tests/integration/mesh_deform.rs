@@ -376,7 +376,7 @@ fn surface_frame_generates_unauthored_tangents_like_acacia_mesh() {
     let mut mesh = grid_mesh(8, MeshVertexAttributes::PositionNormalUV);
     // The first vertices author tangents across the generated ones, with the
     // opposite handedness, and keep them; the rest are generated.
-    mesh.set_tangents(vec![[0.0, 0.0, 1.0, 1.0]; 20]);
+    acacia_mesh::engine::set_tangents(&mut mesh, vec![[0.0, 0.0, 1.0, 1.0]; 20]);
     let mesh = Arc::new(mesh);
     let base = acacia_mesh::engine::surface_vertices(&mesh);
     let targets = wave_targets(base.len(), 3, 0.03);

@@ -7,7 +7,7 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Phase, World};
 use acacia_gpu::GpuDevice;
 use acacia_render::{AcaciaRenderer, CameraClearMode, RenderOutputDescriptor, drive_render_pipeline};
-use acacia_render2d::{Sprite, SpriteRenderer};
+use acacia_render2d::SpriteRenderer;
 use acacia_rhi::TextureFormat;
 use acacia_shader_groups::CrateRegistry;
 use glam::Vec2;
@@ -100,7 +100,7 @@ fn a_2d_post_chain_tone_maps_the_linear_light_of_its_sprites() {
     };
     let mut app = post_chain_app(&gpu);
     let atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
-    let sprite = loaded(Sprite::from_atlas(
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
         Vec2::splat(0.5),
@@ -377,7 +377,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         app.world.add_component(cam_entity, WorldTransform2D::default());
 
         let fill_atlas = atlas(&mut app, &gpu, [200, 200, 200, 255]);
-        let fill_sprite = loaded(Sprite::from_atlas(
+        let fill_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             fill_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
             Vec2::splat(0.5),
@@ -388,7 +388,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         app.world.add_component(fill_entity, WorldTransform2D::default());
 
         let bar_atlas = atlas(&mut app, &gpu, [255, 0, 0, 255]);
-        let bar_sprite = loaded(Sprite::from_atlas(
+        let bar_sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
             bar_atlas,
             Rect::from_min_max(Vec2::ZERO, Vec2::new(2.0, 16.0)),
             Vec2::new(0.0, 0.5),

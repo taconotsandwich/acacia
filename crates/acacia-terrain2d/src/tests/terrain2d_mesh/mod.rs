@@ -17,7 +17,12 @@ impl Sprites {
     fn add(&mut self, x: f32, y: f32, width: f32, height: f32, pixels_per_unit: f32) -> AssetId {
         let id = AssetId::new();
         let rect = Rect::from_min_max(Vec2::new(x, y), Vec2::new(x + width, y + height));
-        let sprite = Sprite::from_atlas(Handle::new(AssetId::new()), rect, Vec2::splat(0.5), pixels_per_unit);
+        let sprite = acacia_render2d::engine::sprite_from_atlas(
+            Handle::new(AssetId::new()),
+            rect,
+            Vec2::splat(0.5),
+            pixels_per_unit,
+        );
         self.0.insert(id, sprite);
         id
     }

@@ -96,7 +96,7 @@ fn fixture(gpu: &GpuDevice, lit: bool, normal_rgba: [u8; 4], reflected: bool) ->
             ..Default::default()
         },
     ));
-    let mut edge = Sprite::from_atlas(
+    let mut edge = acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(8.0)),
         Vec2::splat(0.5),

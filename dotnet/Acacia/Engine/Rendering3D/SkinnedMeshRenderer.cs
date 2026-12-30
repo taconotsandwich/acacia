@@ -299,11 +299,17 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
     }
 
     /// <summary>Upload bone matrices and matching per-vertex influences.</summary>
-    public void SetSkinData(ReadOnlySpan<Matrix4x4> skinMatrices, SkinInfluences influences)
+    public void SetSkinning(ReadOnlySpan<Matrix4x4> skinMatrices, SkinInfluences influences)
     {
         ArgumentNullException.ThrowIfNull(influences);
         SetSkinMatrices(skinMatrices);
         SetSkinInfluences(influences);
+    }
+
+    /// <summary>Remove all bone matrices and per-vertex influences from this renderer.</summary>
+    public void ClearSkinning()
+    {
+        ThrowIfFailed(NativeMethods.acacia_skinned_mesh_renderer_clear_skinning(Entity));
     }
 
     /// <summary>Upload bone matrices used to skin this renderer's mesh.</summary>

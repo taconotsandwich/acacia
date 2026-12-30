@@ -173,14 +173,11 @@ pub use acacia_physics2d::script as physics2d;
 #[cfg(feature = "acacia-physics3d")]
 pub use acacia_physics3d::script as physics3d;
 
-/// `Acacia.Engine.Post`: the shared post-processing features, their
-/// overrides and modes.
+/// `Acacia.Engine.Post`: post-processing overrides and modes.
 #[cfg(feature = "acacia-post")]
 pub mod post {
     pub use acacia_post::script::{
-        AcaciaAntiAliasingFeature, AcaciaBloomFeature, AcaciaColorGradingFeature, AcaciaCompositeFeature,
-        AcaciaTonemapFeature, AntiAliasing, AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride,
-        TonemapOverride,
+        AntiAliasing, AntiAliasingMode, BloomOverride, ColorGradingMode, ColorGradingOverride, TonemapOverride,
     };
     #[cfg(feature = "acacia-rendering3d")]
     pub use acacia_post::script::{DepthOfFieldOverride, MotionBlurOverride};
@@ -193,12 +190,12 @@ pub mod post {
 #[cfg(feature = "acacia-rendering")]
 pub mod rendering {
     pub use acacia_app::script::{ColorSpace, RenderLayerMask, RenderLayerSettings, SortLayer, SortOrder};
-    pub use acacia_core::script::{TextureKind, TextureRef, TextureWrapMode};
+    pub use acacia_core::script::{FilterMode, TextureKind, TextureRef, TextureWrapMode};
     pub use acacia_gpu::script::{TextureFilterMode, TextureFormat};
     pub use acacia_image::script::Texture;
     pub use acacia_render::script::{
         AcaciaRenderCamera, AcaciaRenderFeature, AcaciaRenderPipeline, AcaciaRenderPipelineFrame, BlitDesc, BlurDesc,
-        CameraClearMode, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
+        CameraClearMode, CameraRef, CameraRenderOverrides, CameraSourceKind, CameraViewport, ClearDesc, ColorVision,
         ColorVisionDeficiency, ColorVisionError, ColorVisionMode, ComputeDispatchDesc, ComputePassBuilder,
         CullingParams, CullingResults, DrawMeshDesc, GraphBufferDesc, GraphBufferUsage, GraphTextureDesc,
         GraphTextureSize, Graphics, GraphicsError, MaterialInstance, MaterialPassTag, MsaaSampleCount,
@@ -208,26 +205,36 @@ pub mod rendering {
         SortLayerSettings, TargetTextureError, TextRenderer,
     };
     pub use acacia_rendering_script::script::{
-        GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor, RenderTextureError,
-        RuntimeTexture, RuntimeTextureError,
+        CameraRefScriptExt, GraphicsScriptExt, RenderGraphScriptExt, RenderTexture, RenderTextureDescriptor,
+        RenderTextureError, RuntimeTexture, RuntimeTextureError, ScreenCapture, ScreenCaptureError,
+        ScreenCaptureRequest,
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }
+/// `Acacia.Engine.Rendering2D`: 2D cameras, sprites, atlases, sorting groups,
+/// sprite masks and parallax layers.
 #[cfg(feature = "acacia-rendering2d")]
-pub use acacia_render2d::script as rendering2d;
+pub mod rendering2d {
+    pub use acacia_render2d::script::{
+        Camera2D, ParallaxLayer, ParallaxLayerError, PivotMode, PixelFramingMode, PixelScalingMode, PixelSnapMode,
+        PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteFilterMode, SpriteMask,
+        SpriteMaskError, SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
+    };
+    pub use acacia_rendering2d_script::script::{Camera2DError, Camera2DScriptExt};
+}
 
 /// `Acacia.Engine.Rendering3D`: 3D cameras, materials, meshes, lines and
 /// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
 pub mod rendering3d {
-    pub use acacia_core::script::{FilterMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
+    pub use acacia_core::script::{SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;
     pub use acacia_post::script::TemporalAntiAliasingQuality;
     pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath};
     pub use acacia_render3d::script::{
-        BillboardRenderer, Camera3D, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
+        BillboardRenderer, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace, InstancedMeshError,
         InstancedMeshRenderer, MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey, MeshData,
         MeshFilter, MeshKind, MeshRef, MeshRenderer, ProjectionType, RuntimeMesh, RuntimeMeshError,

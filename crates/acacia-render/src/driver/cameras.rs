@@ -86,7 +86,13 @@ pub fn draws_scene(world: &World) -> bool {
 pub(crate) fn prepare_frame(world: &mut World) -> Result<Vec<FrameCamera>, Box<dyn std::error::Error + Send + Sync>> {
     acacia_zone::engine::prepare_zones(world);
     let cameras = plan(world);
-    let outputs: Vec<_> = cameras.iter().map(|camera| camera.output.clone()).collect();
+    let outputs: Vec<_> = cameras
+        .iter()
+        .map(|camera| {
+            let resolved = super::resolved_renderer_id(world, camera.output.renderer, camera.output.kind);
+            camera.output.clone().with_renderer(resolved)
+        })
+        .collect();
     let preparers = world
         .get_resource::<RenderOutputPreparers>()
         .map(|preparers| preparers.frames.clone())

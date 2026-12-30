@@ -29,7 +29,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `plugin` | `RenderPlugin3D`: installs render core, `LightPlugin3D`, components, `RuntimeMeshRegistry`, `InstancedMeshSyncState`, resources, `ExposureOverride` zone schema, PreRender systems and PostRender `RuntimeMeshRelease` |
-| `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` and `ProjectionType`, viewports, `CameraOverlayStack`, `CameraLens`, the camera descriptor |
+| `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` (`aspect`, `orthographic_size`, `renderer`, screen/ray math, `native-scripts` `script_world` calls, `Camera3DError`), `ProjectionType`, `CameraOverlayStack`, `CameraLens`, camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
@@ -134,7 +134,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Features
 
 - `authoring`: dimensioned descriptors. `shader-authoring`: `shader_registry` (`-shader-aot`).
-- `server`: forwards `server` to `acacia-render`. `native-scripts`: `MaterialOverrides`/`RuntimeMesh` script calls (`acacia/script`).
+- `server`: forwards `server` to `acacia-render`. `native-scripts`: `Camera3D`/`MaterialOverrides`/`RuntimeMesh` script calls (`acacia/script`).
 - `navigation-3d`: node-mesh `NavMeshSource3D` extraction (weakly enabled by `acacia-navigation3d`).
 
 ## Testing

@@ -6,7 +6,7 @@ use super::*;
 
 /// A bar 4 by 0.2 world units, pivoted at `pivot`.
 fn bar(pivot: Vec2) -> Handle<Sprite> {
-    let sprite = Sprite::from_atlas(
+    let sprite = crate::engine::sprite_from_atlas(
         loaded_atlas(),
         Rect::from_min_max(Vec2::ZERO, Vec2::new(400.0, 20.0)),
         pivot,

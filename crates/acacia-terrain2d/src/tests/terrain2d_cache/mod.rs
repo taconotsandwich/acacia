@@ -2,7 +2,6 @@ use super::*;
 use acacia_app::App;
 use acacia_core::{Asset, Rect};
 use acacia_loader::Handle;
-use acacia_render2d::Sprite;
 use acacia_spline::{Spline2D, SplineData, SplineError, SplinePoint2D, SplineTangentMode};
 use glam::Vec2;
 
@@ -101,7 +100,7 @@ fn mesh_waits_for_the_profile_sprites() {
     assert!(acacia_loader::engine::handle_set_loading(&sprite));
     assert!(acacia_loader::engine::handle_set_loaded(
         &sprite,
-        Sprite::from_atlas(
+        acacia_render2d::engine::sprite_from_atlas(
             Handle::new(AssetId::new()),
             Rect::from_min_max(Vec2::ZERO, Vec2::splat(100.0)),
             Vec2::splat(0.5),

@@ -37,6 +37,26 @@ public readonly record struct CameraLens(
     /// </summary>
     public static CameraLens Default => new(MathF.PI / 3.0f, 0.1f, 1000.0f, 24.0f, 2.8f, 10.0f, 5, 0.0f);
 
+    /// <summary>
+    /// The focal length in millimetres that gives this lens's sensor the vertical field of view
+    /// <paramref name="fovY"/> in radians.
+    /// </summary>
+    public float FocalLengthForFov(float fovY)
+    {
+        RequireFieldOfView(fovY, nameof(fovY));
+        return SensorHeight / (2.0f * MathF.Tan(fovY * 0.5f));
+    }
+
+    /// <summary>
+    /// The vertical field of view in radians that a <paramref name="focalLength"/> in millimetres
+    /// gives this lens's sensor.
+    /// </summary>
+    public float FovForFocalLength(float focalLength)
+    {
+        RuntimeReferenceGuards.RequirePositive(focalLength, nameof(focalLength));
+        return 2.0f * MathF.Atan(SensorHeight / (2.0f * focalLength));
+    }
+
     internal static CameraLens FromNative(FfiCamera3D data)
     {
         return new CameraLens(

@@ -6,18 +6,20 @@ use acacia_core::MaterialPipelineKind;
 use acacia_gpu::GpuDevice;
 use acacia_image::ImageFormat;
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_material::{AcaciaSubsurfaceFeature, MaterialStore, PbrMaterial};
 use acacia_render::{AcaciaRenderer, RenderingPath};
 use glam::Vec3;
 
 use acacia_shader_test_support::loaded;
 
 fn setup(app: &mut App, enabled: bool, distance: f32) {
-    let profile = loaded(
-        DiffusionProfile::default()
-            .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-            .with_scatter_distance(distance),
-    );
+    let profile = loaded(acacia_material::engine::diffusion_profile_from_data(
+        acacia_material::engine::DiffusionProfileData {
+            scatter_color: Vec3::new(1.0, 0.4, 0.15),
+            scatter_distance: distance,
+            ..Default::default()
+        },
+    ));
     // A change in incident irradiance, rather than in albedo: the gather must
     // spread the former and apply the destination's albedo only afterwards.
     let pixels: Vec<u8> = (0..64)

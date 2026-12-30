@@ -15,8 +15,7 @@ use acacia_light3d::{DirectionalLight3D, RectLight, ShadowConfig, ShadowFilter};
 use acacia_line::LineRenderer;
 use acacia_loader::{AssetServer, Handle};
 use acacia_material::{
-    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, DiffusionProfile, MaterialStore, PbrMaterial,
-    UnlitMaterial,
+    AdvancedRenderingConfig, AdvancedRenderingPlugin, AlphaMode, MaterialStore, PbrMaterial, UnlitMaterial,
 };
 use acacia_mesh::Mesh;
 use acacia_mesh::primitives::cube_mesh;
@@ -435,11 +434,13 @@ pub(crate) fn subsurface_scene(gpu: &GpuDevice) -> App {
             .with_metallic(0.0)
             .with_roughness(1.0)
             .with_subsurface(acacia_material::Subsurface {
-                profile: Some(loaded(
-                    DiffusionProfile::default()
-                        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-                        .with_scatter_distance(SCATTER_DISTANCE),
-                )),
+                profile: Some(loaded(acacia_material::engine::diffusion_profile_from_data(
+                    acacia_material::engine::DiffusionProfileData {
+                        scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                        scatter_distance: SCATTER_DISTANCE,
+                        ..Default::default()
+                    },
+                ))),
                 mask: 1.0,
                 ..Default::default()
             }),
@@ -722,7 +723,7 @@ pub(crate) fn line_scene(gpu: &GpuDevice, count: usize) -> App {
         app.world.add_component(
             line,
             LineRenderer::default()
-                .with_points(points)
+                .with_positions(points)
                 .with_start_width(0.01)
                 .with_end_width(0.01),
         );
@@ -940,7 +941,7 @@ fn sprite_scene_with(gpu: &GpuDevice, count: u32, atlases: u32, extend: impl FnO
     let sprites: Vec<Handle<Sprite>> = atlas_handles
         .into_iter()
         .map(|atlas| {
-            loaded(Sprite::from_atlas(
+            loaded(acacia_render2d::engine::sprite_from_atlas(
                 atlas,
                 Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE_ATLAS as f32)),
                 Vec2::splat(0.5),

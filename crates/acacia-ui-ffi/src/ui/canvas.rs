@@ -25,7 +25,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
                 target_window: canvas.target_window().0,
                 sort_layer: canvas.sort_layer().index(),
                 sort_order: canvas.sort_order().value(),
-                target_camera: optional_entity_to_bits(canvas.target_camera()),
+                target_camera: optional_entity_to_bits(canvas.target_camera().map(|camera| camera.entity())),
                 world_placement: optional_entity_to_bits(canvas.world_placement()),
                 reference_resolution_x: reference_resolution[0],
                 reference_resolution_y: reference_resolution[1],

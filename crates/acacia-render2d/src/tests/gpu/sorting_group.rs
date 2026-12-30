@@ -577,7 +577,7 @@ fn custom_sprite_material_palette_swap_outline_draw_modes_sorting_group_and_mask
             );
             let outlined_sprite = loaded(
                 AssetId::new(),
-                Sprite::from_atlas(
+                crate::engine::sprite_from_atlas(
                     atlas,
                     Rect::from_min_max(Vec2::ZERO, Vec2::splat(4.0)),
                     Vec2::splat(0.5),

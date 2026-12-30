@@ -382,6 +382,31 @@ params = [
 doc = "Copy the underlying image asset id of a loaded TextureAtlas as a 16-byte UUID."
 
 [[functions]]
+name = "acacia_texture_atlas_width"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Width in pixels of a loaded TextureAtlas."
+
+[[functions]]
+name = "acacia_texture_atlas_height"
+returns = "i32"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Height in pixels of a loaded TextureAtlas."
+
+[[functions]]
+name = "acacia_texture_atlas_filter_mode"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_filter", type = "*mut u8" },
+]
+doc = "Read the FilterMode baked into a loaded TextureAtlas."
+
+[[functions]]
 name = "acacia_sprite_atlas_id"
 returns = "StatusCode"
 params = [
@@ -397,6 +422,80 @@ params = [
     { name = "handle", type = "u64" },
 ]
 doc = "Pixels-per-unit baked into a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_rect"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+    { name = "out_width", type = "*mut f32" },
+    { name = "out_height", type = "*mut f32" },
+]
+doc = "Read the atlas pixel rect of a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_trim_rect"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_x", type = "*mut f32" },
+    { name = "out_y", type = "*mut f32" },
+    { name = "out_width", type = "*mut f32" },
+    { name = "out_height", type = "*mut f32" },
+]
+doc = "Read the optional trimmed inner pixel rect of a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_pivot"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_pivot", type = "*mut Vec2" },
+]
+doc = "Read the normalized pivot baked into a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_border"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_has", type = "*mut u8" },
+    { name = "out_left", type = "*mut f32" },
+    { name = "out_bottom", type = "*mut f32" },
+    { name = "out_right", type = "*mut f32" },
+    { name = "out_top", type = "*mut f32" },
+]
+doc = "Read the optional 9-slice pixel border (left, bottom, right, top) of a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_premultiplied"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_premultiplied", type = "*mut u8" },
+]
+doc = "Read whether a loaded Sprite uses premultiplied alpha."
+
+[[functions]]
+name = "acacia_sprite_filter"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_filter", type = "*mut u8" },
+]
+doc = "Read the FilterMode baked into a loaded Sprite."
+
+[[functions]]
+name = "acacia_sprite_wrap"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_wrap", type = "*mut u8" },
+]
+doc = "Read the TextureWrapMode baked into a loaded Sprite."
 
 [[functions]]
 name = "acacia_asset_handle_release"

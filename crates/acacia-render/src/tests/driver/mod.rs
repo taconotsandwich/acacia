@@ -8,6 +8,7 @@ pub(super) mod cpu_spans;
 mod frame_passes;
 mod pipeline_frame;
 mod preparation;
+mod renderer_errors;
 
 #[test]
 fn driver_noops_without_gpu() {

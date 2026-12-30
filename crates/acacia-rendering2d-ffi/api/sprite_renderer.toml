@@ -214,6 +214,26 @@ params = [
 doc = "Read the custom MaterialInstance asset id (16 zero bytes when unset) from an entity's SpriteRenderer component."
 
 [[functions]]
+name = "acacia_sprite_renderer_set_pivot_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "is_override", type = "u8" },
+    { name = "pivot", type = "*const Vec2" },
+]
+doc = "Set the sprite pivot mode (0 = Asset, 1 = Override with finite Vec2)."
+
+[[functions]]
+name = "acacia_sprite_renderer_get_pivot_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_is_override", type = "*mut u8" },
+    { name = "out_pivot", type = "*mut Vec2" },
+]
+doc = "Read the sprite pivot mode (0 = Asset, 1 = Override with Vec2)."
+
+[[functions]]
 name = "acacia_sprite_renderer_last_error"
 returns = "u8"
 params = []

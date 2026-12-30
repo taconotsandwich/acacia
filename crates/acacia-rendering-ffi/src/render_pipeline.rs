@@ -2,7 +2,6 @@ mod apply;
 mod events;
 mod features;
 mod frame;
-mod quality;
 mod render_graph;
 
 pub use apply::acacia_render_pipeline_apply_config;
@@ -21,7 +20,6 @@ pub use frame::{
     acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
     enter_render_pipeline_frame,
 };
-pub use quality::{acacia_render_pipeline_get_quality_level, acacia_render_pipeline_set_quality_level};
 pub use render_graph::{
     acacia_compute_pass_abort, acacia_compute_pass_allow_pass_culling, acacia_compute_pass_begin,
     acacia_compute_pass_dispatch, acacia_compute_pass_end, acacia_compute_pass_read_buffer,

@@ -36,6 +36,9 @@ fn resolve_slot(world: &World, kind: CameraSourceKind, renderer: Option<AssetId>
     if let Some(renderers) = world.get_resource::<CameraRenderers>() {
         if let Some(id) = renderer {
             let id = renderers.substitute(id);
+            if renderers.renderer_kind(id).is_some_and(|actual| actual != kind) {
+                return None;
+            }
             if renderers.renderer(id).is_some() {
                 return Some(RendererSlot::Named(id));
             }

@@ -1,4 +1,13 @@
 [[functions]]
+name = "acacia_trail_renderer_get_time"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_time", type = "*mut f32" },
+]
+doc = "Get the TrailRenderer lifetime in seconds."
+
+[[functions]]
 name = "acacia_trail_renderer_set_time"
 returns = "StatusCode"
 params = [
@@ -6,6 +15,15 @@ params = [
     { name = "time", type = "f32" },
 ]
 doc = "Set the TrailRenderer lifetime in seconds."
+
+[[functions]]
+name = "acacia_trail_renderer_get_min_vertex_distance"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_distance", type = "*mut f32" },
+]
+doc = "Get the minimum distance before a new TrailRenderer point is recorded."
 
 [[functions]]
 name = "acacia_trail_renderer_set_min_vertex_distance"
@@ -17,6 +35,15 @@ params = [
 doc = "Set the minimum distance before a new TrailRenderer point is recorded."
 
 [[functions]]
+name = "acacia_trail_renderer_get_start_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut f32" },
+]
+doc = "Get the TrailRenderer start width."
+
+[[functions]]
 name = "acacia_trail_renderer_set_start_width"
 returns = "StatusCode"
 params = [
@@ -26,6 +53,15 @@ params = [
 doc = "Set the TrailRenderer start width."
 
 [[functions]]
+name = "acacia_trail_renderer_get_end_width"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_width", type = "*mut f32" },
+]
+doc = "Get the TrailRenderer end width."
+
+[[functions]]
 name = "acacia_trail_renderer_set_end_width"
 returns = "StatusCode"
 params = [
@@ -33,6 +69,18 @@ params = [
     { name = "width", type = "f32" },
 ]
 doc = "Set the TrailRenderer end width."
+
+[[functions]]
+name = "acacia_trail_renderer_get_start_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Get the start color of the TrailRenderer (RGBA)."
 
 [[functions]]
 name = "acacia_trail_renderer_set_start_color"
@@ -47,6 +95,18 @@ params = [
 doc = "Set the start color of the TrailRenderer (RGBA)."
 
 [[functions]]
+name = "acacia_trail_renderer_get_end_color"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_r", type = "*mut f32" },
+    { name = "out_g", type = "*mut f32" },
+    { name = "out_b", type = "*mut f32" },
+    { name = "out_a", type = "*mut f32" },
+]
+doc = "Get the end color of the TrailRenderer (RGBA)."
+
+[[functions]]
 name = "acacia_trail_renderer_set_end_color"
 returns = "StatusCode"
 params = [
@@ -59,6 +119,87 @@ params = [
 doc = "Set the end color of the TrailRenderer (RGBA)."
 
 [[functions]]
+name = "acacia_trail_renderer_get_corner_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the number of corner smoothing subdivisions on the TrailRenderer."
+
+[[functions]]
+name = "acacia_trail_renderer_set_corner_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the number of corner smoothing subdivisions on the TrailRenderer."
+
+[[functions]]
+name = "acacia_trail_renderer_get_end_cap_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_count", type = "*mut i32" },
+]
+doc = "Get the number of end cap subdivisions on the TrailRenderer."
+
+[[functions]]
+name = "acacia_trail_renderer_set_end_cap_vertices"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "count", type = "i32" },
+]
+doc = "Set the number of end cap subdivisions on the TrailRenderer."
+
+[[functions]]
+name = "acacia_trail_renderer_get_alignment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+doc = "Get the TrailRenderer alignment mode (0 = View, 1 = TransformZ)."
+
+[[functions]]
+name = "acacia_trail_renderer_set_alignment"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+doc = "Set the TrailRenderer alignment mode (0 = View, 1 = TransformZ)."
+
+[[functions]]
+name = "acacia_trail_renderer_get_texture_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut i32" },
+]
+doc = "Get the TrailRenderer texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment)."
+
+[[functions]]
+name = "acacia_trail_renderer_set_texture_mode"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "value", type = "i32" },
+]
+doc = "Set the TrailRenderer texture mapping mode (0 = Stretch, 1 = Tile, 2 = DistributePerSegment)."
+
+[[functions]]
+name = "acacia_trail_renderer_get_autodestruct"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Get whether the entity is destroyed when the TrailRenderer fully fades."
+
+[[functions]]
 name = "acacia_trail_renderer_set_autodestruct"
 returns = "StatusCode"
 params = [
@@ -68,6 +209,15 @@ params = [
 doc = "Set whether the entity is destroyed when the TrailRenderer fully fades."
 
 [[functions]]
+name = "acacia_trail_renderer_get_emitting"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_value", type = "*mut u8" },
+]
+doc = "Get whether the TrailRenderer records new points."
+
+[[functions]]
 name = "acacia_trail_renderer_set_emitting"
 returns = "StatusCode"
 params = [
@@ -75,3 +225,11 @@ params = [
     { name = "value", type = "u8" },
 ]
 doc = "Set whether the TrailRenderer records new points."
+
+[[functions]]
+name = "acacia_trail_renderer_clear"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+]
+doc = "Remove all recorded points from the TrailRenderer."

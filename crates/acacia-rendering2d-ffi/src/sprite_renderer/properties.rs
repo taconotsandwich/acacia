@@ -1,13 +1,13 @@
 use crate::overlays::{
     overlay_record_sprite_renderer_draw_mode, overlay_record_sprite_renderer_filter_mode,
     overlay_record_sprite_renderer_flip_x, overlay_record_sprite_renderer_flip_y,
-    overlay_record_sprite_renderer_mask_interaction, overlay_record_sprite_renderer_size,
-    overlay_record_sprite_renderer_sort_layer, overlay_record_sprite_renderer_sort_order,
-    overlay_record_sprite_renderer_visible,
+    overlay_record_sprite_renderer_mask_interaction, overlay_record_sprite_renderer_pivot_mode,
+    overlay_record_sprite_renderer_size, overlay_record_sprite_renderer_sort_layer,
+    overlay_record_sprite_renderer_sort_order, overlay_record_sprite_renderer_visible,
 };
 use acacia_app::{SortLayer, SortOrder};
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_render2d::engine;
+use acacia_render2d::{PivotMode, engine};
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::types::FfiVec2;
 use acacia_scripting_core::{FfiBool, FfiEntity, StatusCode};
@@ -283,5 +283,77 @@ pub extern "C" fn acacia_sprite_renderer_get_mask_interaction(
         write_property(entity, out_interaction, "out_interaction", |renderer| {
             engine::sprite_mask_interaction_to_u8(renderer.mask_interaction())
         })
+    })
+}
+
+/// Set the sprite pivot mode (`is_override == 0` uses the asset pivot; `1`
+/// overrides with `pivot`).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_set_pivot_mode(
+    entity: FfiEntity,
+    is_override: u8,
+    pivot: In<'_, FfiVec2>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let mode = match is_override {
+            0 => PivotMode::Asset,
+            1 => {
+                let raw = match required(pivot) {
+                    Ok(value) => *value,
+                    Err(err) => return report("pivot", err),
+                };
+                let vec = Vec2::new(raw.x, raw.y);
+                if !vec.is_finite() {
+                    set_last_error("sprite pivot must be finite");
+                    return StatusCode::InvalidArgument;
+                }
+                PivotMode::Override(vec)
+            }
+            _ => {
+                set_last_error("pivot_mode is_override must be 0 (Asset) or 1 (Override)");
+                return StatusCode::InvalidArgument;
+            }
+        };
+        update_sprite_renderer(
+            entity,
+            |e| overlay_record_sprite_renderer_pivot_mode(e, mode),
+            move |renderer| renderer.set_pivot_mode(mode),
+        )
+    })
+}
+
+/// Read the sprite pivot mode (`0 = Asset`, `1 = Override`), including this
+/// script's pending write.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_sprite_renderer_get_pivot_mode(
+    entity: FfiEntity,
+    out_is_override: Out<'_, u8>,
+    out_pivot: Out<'_, FfiVec2>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_is_override.is_null() {
+            return report("out_is_override", ArgError::Null { len: None });
+        }
+        if out_pivot.is_null() {
+            return report("out_pivot", ArgError::Null { len: None });
+        }
+        match read_sprite_renderer(entity) {
+            Ok(renderer) => {
+                match renderer.pivot_mode() {
+                    PivotMode::Asset => {
+                        out_is_override.write(0);
+                        out_pivot.write(FfiVec2 { x: 0.0, y: 0.0 });
+                    }
+                    PivotMode::Override(pivot) => {
+                        out_is_override.write(1);
+                        out_pivot.write(FfiVec2 { x: pivot.x, y: pivot.y });
+                    }
+                }
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
     })
 }

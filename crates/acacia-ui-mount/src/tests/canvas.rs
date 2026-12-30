@@ -22,7 +22,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     assert_eq!(default.clock(), None);
 
     let doc_id = AssetId::new();
-    let cam = Entity::new(10, 1);
+    let cam = acacia_render::engine::camera_ref_from_entity_unchecked(Entity::new(10, 1));
     let place = Entity::new(20, 1);
     let clock = ClockId::new("ui").expect("valid clock id");
 

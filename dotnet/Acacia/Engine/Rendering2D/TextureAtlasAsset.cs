@@ -22,6 +22,45 @@ public sealed class TextureAtlasAsset : Asset
 
     internal ulong Handle => _state.Handle;
 
+    /// <summary>Atlas texture width in pixels.</summary>
+    public int Width
+    {
+        get
+        {
+            int width = NativeMethods.acacia_texture_atlas_width(Handle);
+            if (width < 0)
+                throw new InvalidOperationException("TextureAtlas is not loaded.");
+            return width;
+        }
+    }
+
+    /// <summary>Atlas texture height in pixels.</summary>
+    public int Height
+    {
+        get
+        {
+            int height = NativeMethods.acacia_texture_atlas_height(Handle);
+            if (height < 0)
+                throw new InvalidOperationException("TextureAtlas is not loaded.");
+            return height;
+        }
+    }
+
+    /// <summary>Sampler filter mode baked into this atlas.</summary>
+    public unsafe FilterMode FilterMode
+    {
+        get
+        {
+            byte raw;
+            StatusCode status = NativeMethods.acacia_texture_atlas_filter_mode(Handle, (nint)(&raw));
+            if (status != StatusCode.Ok)
+                throw new InvalidOperationException(NativeErrors.Describe("TextureAtlas is not loaded", status));
+            var mode = (FilterMode)raw;
+            EnumGuards.ThrowIfUndefined(mode, nameof(FilterMode));
+            return mode;
+        }
+    }
+
     /// <summary>Number of sprite entries in this atlas.</summary>
     public int SpriteCount
     {

@@ -43,7 +43,7 @@ fn make_loaded_sprite(id_u128: u128, atlas_id_u128: u128, rect: Rect) -> (AssetI
         ..Default::default()
     });
     let atlas_handle = loaded_handle(AssetId::from_uuid(Uuid::from_u128(atlas_id_u128)), atlas);
-    let sprite = Sprite::from_atlas(atlas_handle, rect, Vec2::splat(0.5), 100.0);
+    let sprite = acacia_render2d::engine::sprite_from_atlas(atlas_handle, rect, Vec2::splat(0.5), 100.0);
     (AssetId::from_uuid(Uuid::from_u128(id_u128)), sprite)
 }
 
@@ -657,7 +657,7 @@ fn texture_override_preserves_sprite_region_uvs_and_uses_renderer_pma_flag() {
             ..Default::default()
         });
         let atlas_handle = loaded_handle(AssetId::from_uuid(Uuid::from_u128(0xE10)), atlas);
-        let sub_sprite = Sprite::from_atlas(
+        let sub_sprite = acacia_render2d::engine::sprite_from_atlas(
             atlas_handle,
             Rect::new(128.0, 64.0, 128.0, 64.0),
             Vec2::splat(0.5),

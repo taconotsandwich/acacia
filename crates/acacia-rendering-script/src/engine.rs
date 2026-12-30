@@ -10,6 +10,7 @@ use crate::{RenderTexture, RuntimeTexture};
 /// the engine types they extend.
 pub trait Sealed {}
 
+impl Sealed for acacia_render::CameraRef {}
 impl Sealed for acacia_render::Graphics {}
 impl Sealed for acacia_render::render_graph::RenderGraph {}
 

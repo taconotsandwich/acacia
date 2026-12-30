@@ -329,7 +329,7 @@ pub(super) fn resolve_mesh_buffers(
     let handle = server.get_handle::<Mesh>(mesh_id)?;
     let mesh = handle.get()?;
     let vertex_data = acacia_mesh::engine::interleaved_vertex_data(&mesh);
-    let index_data = bytemuck::cast_slice::<u32, u8>(mesh.indices());
+    let index_data = bytemuck::cast_slice::<u32, u8>(acacia_mesh::engine::indices(&mesh));
     let vb = res
         .gpu
         .create_buffer_init(&BufferInitDescriptor {

@@ -4,7 +4,6 @@ use acacia_app::RenderLayerMask;
 use acacia_core::AssetId;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_render::AcaciaRenderer2DId;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};
 use acacia_scripting_core::types::{FfiTextureRef, FfiVec2};
@@ -29,11 +28,11 @@ fn setup() -> (World, FfiEntity) {
     let mut world = World::new();
     world.register_component::<Camera2D>("Camera2D");
     let entity = world.spawn();
-    let mut cam = Camera2D::default()
+    let cam = Camera2D::default()
         .with_zoom(1.0)
         .with_background_color([0.1, 0.2, 0.3, 1.0])
-        .with_priority(2);
-    acacia_render2d::engine::set_camera_2d_renderer(&mut cam, AcaciaRenderer2DId(asset(LIVE_RENDERER)));
+        .with_priority(2)
+        .with_renderer(Some(asset(LIVE_RENDERER)));
     world.add_component(entity, cam);
     (world, FfiEntity::from(entity))
 }
@@ -301,10 +300,7 @@ fn camera_2d_renderer_crosses_the_boundary() {
     .expect("no world is bound");
     exit_deferred();
     flush_domain_commands(&mut world);
-    assert_eq!(
-        acacia_render2d::engine::camera_2d_renderer(&live_camera(&world, entity)),
-        AcaciaRenderer2DId(asset(SCRIPT_RENDERER))
-    );
+    assert_eq!(live_camera(&world, entity).renderer(), Some(asset(SCRIPT_RENDERER)));
 }
 
 #[test]
@@ -368,7 +364,7 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         assert_eq!(get_cam(entity), written);
     })
     .expect("no world is bound");
-    let mut expected = Camera2D::default()
+    let expected = Camera2D::default()
         .with_zoom(1.75)
         .with_background_color([0.125, 0.25, 0.375, 0.5])
         .with_viewport(acacia_render::CameraViewport {
@@ -389,8 +385,8 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
         .with_pixel_snap_mode(acacia_render2d::PixelSnapMode::Vertex)
         .with_upscale_filter(acacia_render2d::PixelUpscaleFilter::SharpBilinear)
-        .with_smooth_camera(true);
-    acacia_render2d::engine::set_camera_2d_renderer(&mut expected, AcaciaRenderer2DId(asset(SCRIPT_RENDERER)));
+        .with_smooth_camera(true)
+        .with_renderer(Some(asset(SCRIPT_RENDERER)));
     assert_eq!(live_camera(&world, entity), expected);
 }
 
@@ -542,4 +538,25 @@ fn deferred_camera_writes_share_fifo_with_other_domain_commands() {
     assert_eq!(world.resource::<ObservedZooms>().0, vec![1.0, 2.0, 3.0]);
     assert_eq!(live_camera(&world, entity).priority(), 5);
     assert!(take_domain_commands().is_empty());
+}
+
+#[test]
+fn pixels_per_unit_get_reads_resource_defaults_when_absent_and_rejects_null() {
+    let mut ppu = -1.0_f32;
+    assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::InternalError);
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_pixels_per_unit_get(Out::null()), StatusCode::InvalidArgument);
+        assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::Ok);
+        assert_eq!(ppu, acacia_render2d::DEFAULT_PIXELS_PER_UNIT);
+    })
+    .expect("no world is bound");
+
+    world.insert_resource(PixelsPerUnit::new(32.0));
+    enter_world(&mut world, |_| {
+        assert_eq!(acacia_pixels_per_unit_get((&mut ppu).into()), StatusCode::Ok);
+        assert_eq!(ppu, 32.0);
+    })
+    .expect("no world is bound");
 }

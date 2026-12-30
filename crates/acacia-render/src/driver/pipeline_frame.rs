@@ -68,7 +68,11 @@ impl<'a> AcaciaRenderPipelineFrame<'a> {
                     .with_culling_mask(camera.output.culling_mask)
                     .with_is_capture(camera.output.capture)
                     .with_clear_mode(camera.output.clear_mode)
-                    .with_renderer(camera.output.renderer)
+                    .with_renderer(super::resolved_renderer_id(
+                        world,
+                        camera.output.renderer,
+                        camera.output.kind,
+                    ))
             })
             .collect();
         Self {

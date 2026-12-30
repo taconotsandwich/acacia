@@ -19,28 +19,8 @@ impl ScreenSize {
         self.width
     }
 
-    pub fn set_width(&mut self, width: u32) {
-        self.width = width;
-    }
-
-    #[must_use]
-    pub const fn with_width(mut self, width: u32) -> Self {
-        self.width = width;
-        self
-    }
-
     pub const fn height(&self) -> u32 {
         self.height
-    }
-
-    pub fn set_height(&mut self, height: u32) {
-        self.height = height;
-    }
-
-    #[must_use]
-    pub const fn with_height(mut self, height: u32) -> Self {
-        self.height = height;
-        self
     }
 }
 

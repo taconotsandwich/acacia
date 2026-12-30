@@ -21,7 +21,7 @@ fn styled_screen_camera_ui_canvas_produces_camera_draw_entries() {
             .with_target_window(acacia_window::PRIMARY_WINDOW_ID)
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(0))
-            .with_target_camera(Some(camera))
+            .with_target_camera(Some(acacia_render::engine::camera_ref_from_entity_unchecked(camera)))
             .with_reference_resolution([960.0, 540.0])
             .with_screen_match_mode(acacia_ui_mount::CanvasScreenMatchMode::MatchWidthOrHeight)
             .with_match_width_or_height(0.5)

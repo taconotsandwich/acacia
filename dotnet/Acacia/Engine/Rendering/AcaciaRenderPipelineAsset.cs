@@ -195,7 +195,7 @@ public class AcaciaRenderPipelineAsset : AcaciaDataAsset
 
     /// <summary>
     /// The levels a game draws at in place of these settings, lowest first. Without any it always draws with
-    /// these; <see cref="AcaciaRenderPipeline.QualityLevel"/> selects one by its index.
+    /// these; <see cref="Graphics.QualityLevel"/> selects one by its index.
     /// </summary>
     public IReadOnlyList<AcaciaRenderQualityLevel> QualityLevels
     {

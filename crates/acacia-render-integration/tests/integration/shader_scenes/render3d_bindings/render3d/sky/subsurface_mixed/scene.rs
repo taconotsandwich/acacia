@@ -6,8 +6,7 @@ use acacia_gpu::GpuDevice;
 use acacia_image::ImageFormat;
 use acacia_light3d::AtmosphereLight;
 use acacia_material::{
-    AcaciaSubsurfaceFeature, Clearcoat, DiffusionProfile, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, Sheen,
-    Subsurface,
+    AcaciaSubsurfaceFeature, Clearcoat, Eye, Hair, MaterialStore, PbrMaterial, ShadingModel, Sheen, Subsurface,
 };
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
@@ -79,7 +78,12 @@ fn setup(app: &mut App, row: Row, state: u32) {
     assert!(app.world.despawn(cubes[0]));
     let ordinary_id = MaterialId(AssetId::new());
     let linked_id = MaterialId(AssetId::new());
-    let profile = loaded(DiffusionProfile::default().with_scatter_distance(0.000001));
+    let profile = loaded(acacia_material::engine::diffusion_profile_from_data(
+        acacia_material::engine::DiffusionProfileData {
+            scatter_distance: 0.000001,
+            ..Default::default()
+        },
+    ));
     let mut linked = PbrMaterial::default()
         .with_base_color(acacia_core::Color::new(0.5, 0.35, 0.2, 1.0))
         .with_metallic(0.0)

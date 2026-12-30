@@ -376,17 +376,23 @@ impl UICanvas {
         self
     }
 
-    pub const fn target_camera(&self) -> Option<Entity> {
-        self.target_camera
+    pub const fn target_camera(&self) -> Option<acacia_render::CameraRef> {
+        match self.target_camera {
+            Some(entity) => Some(acacia_render::engine::camera_ref_from_entity_unchecked(entity)),
+            None => None,
+        }
     }
 
-    pub fn set_target_camera(&mut self, target_camera: Option<Entity>) {
-        self.target_camera = target_camera;
+    pub fn set_target_camera(&mut self, target_camera: Option<acacia_render::CameraRef>) {
+        self.target_camera = target_camera.map(|camera| camera.entity());
     }
 
     #[must_use]
-    pub const fn with_target_camera(mut self, target_camera: Option<Entity>) -> Self {
-        self.target_camera = target_camera;
+    pub const fn with_target_camera(mut self, target_camera: Option<acacia_render::CameraRef>) -> Self {
+        self.target_camera = match target_camera {
+            Some(camera) => Some(camera.entity()),
+            None => None,
+        };
         self
     }
 

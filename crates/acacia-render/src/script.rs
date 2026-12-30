@@ -2,6 +2,7 @@
 
 pub use crate::AcaciaRenderFeature;
 pub use crate::CameraClearMode;
+pub use crate::CameraRef;
 pub use crate::CameraRenderOverrides;
 pub use crate::CameraRenderType;
 pub use crate::CameraSourceKind;

@@ -109,8 +109,8 @@ pub(super) fn reads_base_vertices(
     renderer: &SkinnedMeshRenderer,
     source_vertices: Option<&[u32]>,
 ) -> bool {
-    let vertex_count = mesh.positions().len();
-    let base_count = base.positions().len();
+    let vertex_count = mesh.vertex_count();
+    let base_count = base.vertex_count();
     let mapped = match source_vertices {
         None => vertex_count == base_count,
         Some(sources) => sources.len() == vertex_count && sources.iter().all(|&source| (source as usize) < base_count),

@@ -3,6 +3,9 @@ using Acacia.Engine.Rendering;
 
 namespace Acacia.Engine.Post;
 
+[NoRustTwin(
+    "Authoring render feature asset; runtime adjustments use AntiAliasing, CameraRenderOverrides, and Zone overrides."
+)]
 public sealed class AcaciaAntiAliasingFeatureAsset : AcaciaRenderFeatureAsset
 {
     [SerializeField]

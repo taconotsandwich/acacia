@@ -10,6 +10,84 @@ use super::{LINE_RENDERER_OVERLAY_KEY, MISSING_LINE_RENDERER, require_finite_vec
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
+pub extern "C" fn acacia_line_renderer_get_point_count(entity: FfiEntity, out_count: Out<'_, i32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        let line = match read_component::<LineRenderer>(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+        ) {
+            Ok(line) => line,
+            Err(status) => return status,
+        };
+        let Ok(count) = i32::try_from(line.point_count()) else {
+            set_last_error("point count exceeds i32");
+            return StatusCode::InternalError;
+        };
+        out_count.write(count);
+        StatusCode::Ok
+    })
+}
+
+/// Copy every point position as consecutive `x, y, z` floats into `out_positions`
+/// (capacity in points) and write the total point count to `out_count`.
+/// When `out_positions` is null and `capacity == 0`, writes the required count
+/// to `out_count` and returns `Ok`.
+///
+/// # Safety
+///
+/// When `capacity > 0`, `out_positions` must point to `capacity * 3` writable `f32`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_line_renderer_get_positions(
+    entity: FfiEntity,
+    out_positions: *mut f32,
+    capacity: i32,
+    out_count: Out<'_, i32>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_count.is_null() {
+            return report("out_count", ArgError::Null { len: None });
+        }
+        let line = match read_component::<LineRenderer>(
+            Entity::from(entity),
+            LINE_RENDERER_OVERLAY_KEY,
+            MISSING_LINE_RENDERER,
+        ) {
+            Ok(line) => line,
+            Err(status) => return status,
+        };
+        let positions = line.positions();
+        let Ok(count) = i32::try_from(positions.len()) else {
+            set_last_error("point count exceeds i32");
+            return StatusCode::InternalError;
+        };
+        if out_positions.is_null() && capacity == 0 {
+            out_count.write(count);
+            return StatusCode::Ok;
+        }
+        // SAFETY: C# passes `out_positions` as `capacity` writable `x, y, z` triples.
+        let dest = match unsafe { abi::slice_mut(out_positions.cast::<[f32; 3]>(), capacity) } {
+            Ok(dest) => dest,
+            Err(err) => return report("out_positions", err),
+        };
+        out_count.write(count);
+        if dest.len() < positions.len() {
+            set_last_error("positions buffer is smaller than point count");
+            return StatusCode::InvalidArgument;
+        }
+        for (dst, src) in dest.iter_mut().zip(positions.iter()) {
+            *dst = src.to_array();
+        }
+        StatusCode::Ok
+    })
+}
+
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
 pub extern "C" fn acacia_line_renderer_set_point_count(entity: FfiEntity, count: i32) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_component(

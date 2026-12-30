@@ -18,7 +18,7 @@ const STILL_FROM: usize = 4;
 /// middle row.
 fn upright_line(x: f32) -> LineRenderer {
     LineRenderer::default()
-        .with_points(vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)])
+        .with_positions(vec![Vec3::new(x, -20.0, 10.0), Vec3::new(x, 20.0, 10.0)])
         .with_start_width(2.0)
         .with_end_width(2.0)
         .with_start_color(acacia_core::Color::GREEN)

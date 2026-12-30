@@ -3,10 +3,10 @@ use crate::types::FfiCamera2D;
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::{World, WorldAccess};
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_render2d::Camera2D;
+use acacia_render2d::{Camera2D, PixelsPerUnit};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
-use acacia_scripting_core::ffi::access::with_alive_entity;
+use acacia_scripting_core::ffi::access::{read_world, with_alive_entity};
 use acacia_scripting_core::script_commands::is_deferred;
 use acacia_scripting_core::types::FfiEntity;
 use acacia_scripting_ffi::domain_commands::{push_domain_command, register_domain_command};
@@ -124,6 +124,32 @@ fn set_camera_2d(entity: FfiEntity, camera: FfiCamera2D) -> StatusCode {
         written.flatten().ok_or_else(missing_camera_2d)
     });
     result.err().unwrap_or(StatusCode::Ok)
+}
+
+/// Read the active [`PixelsPerUnit`] resource into `out_value` (writes the
+/// default 100.0 when the resource is absent).
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_pixels_per_unit_get(out_value: Out<'_, f32>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_value.is_null() {
+            return report("out_value", ArgError::Null { len: None });
+        }
+        match read_world(|world| {
+            world
+                .get_resource::<PixelsPerUnit>()
+                .map_or(PixelsPerUnit::default().value(), |ppu| ppu.value())
+        }) {
+            Some(value) => {
+                out_value.write(value);
+                StatusCode::Ok
+            }
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
 }
 
 #[cfg(test)]

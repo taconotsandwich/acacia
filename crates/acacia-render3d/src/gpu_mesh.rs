@@ -26,7 +26,7 @@ pub struct GpuMesh {
 /// Upload `mesh`'s interleaved `SurfaceVertex` and `u32` index streams to GPU buffers.
 fn upload_mesh_buffers(mesh: &Mesh, gpu: &GpuDevice, buffers: &mut BufferStore) -> GpuMesh {
     let vertex_data = acacia_mesh::engine::interleaved_vertex_data(mesh);
-    let index_data = bytemuck::cast_slice::<u32, u8>(mesh.indices());
+    let index_data = bytemuck::cast_slice::<u32, u8>(acacia_mesh::engine::indices(mesh));
 
     // COPY_SRC lets the GPU-driven batch builder copy this mesh's geometry
     // into MeshPool via `copy_buffer_to_buffer` (no CPU round-trip). It is
@@ -51,7 +51,7 @@ fn upload_mesh_buffers(mesh: &Mesh, gpu: &GpuDevice, buffers: &mut BufferStore) 
         vertex_count: mesh.vertex_count() as u32,
         index_count: mesh.index_count() as u32,
         vertex_format: acacia_mesh::engine::vertex_format(mesh),
-        has_lightmap_uvs: mesh.lightmap_uvs().is_some_and(|uvs| {
+        has_lightmap_uvs: acacia_mesh::engine::lightmap_uvs(mesh).is_some_and(|uvs| {
             uvs.iter()
                 .flatten()
                 .all(|value| value.is_finite() && (0.0..=1.0).contains(value))

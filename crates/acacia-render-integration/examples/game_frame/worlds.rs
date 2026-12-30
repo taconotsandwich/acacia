@@ -195,7 +195,7 @@ fn sprite(app: &mut App, gpu: &GpuDevice, look: u32) -> Sprite {
         height: SPRITE,
         ..Default::default()
     }));
-    Sprite::from_atlas(
+    acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(SPRITE as f32)),
         Vec2::splat(0.5),

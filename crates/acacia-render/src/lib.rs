@@ -63,7 +63,7 @@ pub mod world_text;
 pub use allocator::{PhysicalResource, ResourceAllocations};
 pub use builder::PassBuilder;
 pub use camera::{
-    AcaciaRenderer2DId, AcaciaRenderer3DId, CameraClearMode, CameraRenderType, CameraTargetTextureProvider,
+    AcaciaRenderer2DId, AcaciaRenderer3DId, CameraClearMode, CameraRef, CameraRenderType, CameraTargetTextureProvider,
     CameraTargetValidator, CameraViewport, CameraViewportPixels, CameraViewportProvider, CameraViewportProviders,
     CurrentRenderCamera, CurrentRenderView, RenderViewSpace, collect_camera_target_textures, collect_camera_viewports,
     is_camera_target,

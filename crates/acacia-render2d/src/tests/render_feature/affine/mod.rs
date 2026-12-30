@@ -163,7 +163,7 @@ fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
         height: 256,
         ..Default::default()
     };
-    let sprite = Sprite::from_atlas(
+    let sprite = crate::engine::sprite_from_atlas(
         Handle::new(AssetId::NIL),
         Rect::from_min_max(Vec2::new(16.0, 32.0), Vec2::new(48.0, 96.0)),
         Vec2::splat(0.5),

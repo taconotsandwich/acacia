@@ -21,7 +21,7 @@ pub fn loaded_atlas_2d() -> Handle<acacia_render2d::TextureAtlas> {
 /// and `pivot`. Built directly (no importer / import cache), the same way
 /// `acacia-render2d`'s render tests do.
 pub fn loaded_sprite_2d(size_px: f32, ppu: f32, pivot: Vec2) -> Handle<acacia_render2d::Sprite> {
-    let sprite = acacia_render2d::Sprite::from_atlas(
+    let sprite = acacia_render2d::engine::sprite_from_atlas(
         loaded_atlas_2d(),
         acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(size_px)),
         pivot,

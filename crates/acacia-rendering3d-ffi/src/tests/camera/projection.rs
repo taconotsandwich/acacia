@@ -433,6 +433,71 @@ fn projection_follows_a_rig_moved_since_propagation() {
     assert_ne!(moved[2], before[2]);
 }
 
+#[test]
+fn projection_and_view_matrix_exports_match_rust_and_deferred_overlay() {
+    crate::register();
+    let mut world = posed_camera_world();
+    enter_world(&mut world, |scope| {
+        let pos = glam::Vec3::new(4.0, 2.0, -3.0);
+        let rot = glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_4);
+        let ffi_cam = perspective_camera(1.0, 1);
+        let entity = scope.with_mut(|world| posed_camera(world, ffi_cam, pos, rot));
+
+        let mut proj = [0.0f32; 16];
+        let mut view = [0.0f32; 16];
+        assert_eq!(
+            // SAFETY: `proj` provides 16 writable `f32` elements.
+            unsafe { acacia_camera3d_get_projection_matrix(entity, proj.as_mut_ptr()) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            // SAFETY: `view` provides 16 writable `f32` elements.
+            unsafe { acacia_camera3d_get_view_matrix(entity, view.as_mut_ptr()) },
+            StatusCode::Ok
+        );
+
+        let expected_cam = camera_from_ffi(ffi_cam).unwrap();
+        let expected_tx = acacia_ecs::Transform3D::identity()
+            .with_local_position(pos)
+            .with_local_rotation(rot)
+            .to_world();
+        assert_eq!(proj, expected_cam.projection_matrix().to_cols_array());
+        assert_eq!(view, expected_cam.view_matrix(&expected_tx).to_cols_array());
+
+        // Null output pointer rejected.
+        assert_eq!(
+            // SAFETY: null pointer is explicitly rejected before any dereference.
+            unsafe { acacia_camera3d_get_projection_matrix(entity, std::ptr::null_mut()) },
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            // SAFETY: null pointer is explicitly rejected before any dereference.
+            unsafe { acacia_camera3d_get_view_matrix(entity, std::ptr::null_mut()) },
+            StatusCode::InvalidArgument
+        );
+
+        // Deferred write reflected immediately through overlay.
+        begin_script_overlay();
+        enter_deferred();
+        let mut updated = ortho_camera(1);
+        updated.orthographic_size = 12.0;
+        assert_eq!(acacia_camera3d_set(entity, Some(&updated)), StatusCode::Ok);
+        let mut deferred_proj = [0.0f32; 16];
+        assert_eq!(
+            // SAFETY: `deferred_proj` provides 16 writable `f32` elements.
+            unsafe { acacia_camera3d_get_projection_matrix(entity, deferred_proj.as_mut_ptr()) },
+            StatusCode::Ok
+        );
+        assert_eq!(
+            deferred_proj,
+            camera_from_ffi(updated).unwrap().projection_matrix().to_cols_array()
+        );
+        exit_deferred();
+        end_script_overlay();
+    })
+    .expect("no world is bound");
+}
+
 // --- Deferred read-through overlay (read-your-writes) ---
 
 use acacia_scripting_core::script_commands::{begin_script_overlay, end_script_overlay, enter_deferred, exit_deferred};

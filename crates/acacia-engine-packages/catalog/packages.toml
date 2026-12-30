@@ -177,7 +177,7 @@ domain = "feature"
 server_runtime_features = []
 asset_types = ["RenderTextureAsset", "acacia.render2d.sprite", "acacia.render2d.textureatlas"]
 requires = ["acacia-rendering"]
-crates = ["acacia-render2d", "acacia-rendering2d-ffi", "acacia-rendering2d-import", "acacia-rendering2d-shader-aot", "acacia-rendering2d-editor"]
+crates = ["acacia-render2d", "acacia-rendering2d-ffi", "acacia-rendering2d-import", "acacia-rendering2d-script", "acacia-rendering2d-shader-aot", "acacia-rendering2d-editor"]
 runtime_features = ["acacia-rendering2d"]
 editor_features = ["editor-package-acacia-rendering2d"]
 runtime_feature_entries = ["dep:acacia-render2d", "dimension-2d", "dep:acacia-rendering2d-ffi", "acacia-tween?/camera-2d", "acacia-tween-ffi?/camera-2d", "acacia-ui?/rendering2d"]
@@ -186,7 +186,7 @@ editor_manifest_feature_entries = ["dep:acacia-render2d", "acacia-render2d/autho
 editor_cli_feature_entries = ["dep:acacia-rendering2d-editor", "acacia-rendering2d-editor/host", "acacia-rendering2d-editor/world-view", "acacia-ui-editor?/rendering2d"]
 editor_app_feature_entries = ["acacia-rendering2d-editor/host", "acacia-rendering2d-editor/world-view", "acacia-ui-editor?/rendering2d"]
 facade_features = ["acacia-rendering2d"]
-facade_feature_entries = ["dep:acacia-render2d", "dimension-2d", "acacia-tween?/camera-2d", "acacia-ui?/rendering2d"]
+facade_feature_entries = ["dep:acacia-render2d", "dep:acacia-rendering2d-script", "dimension-2d", "acacia-tween?/camera-2d", "acacia-ui?/rendering2d"]
 build_feature_entries = ["dep:acacia-render2d", "acacia-render2d/render"]
 
 editor_crates = ["acacia-rendering2d-editor"]

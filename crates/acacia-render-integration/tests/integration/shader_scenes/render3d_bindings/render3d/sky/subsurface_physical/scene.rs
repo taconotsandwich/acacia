@@ -5,7 +5,7 @@ use acacia_core::{AssetId, MaterialPipelineKind};
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
 use acacia_light3d::AtmosphereLight;
-use acacia_material::{AcaciaSubsurfaceFeature, DiffusionProfile, MaterialStore, PbrMaterial};
+use acacia_material::{AcaciaSubsurfaceFeature, MaterialStore, PbrMaterial};
 use acacia_mesh::primitives::cube_mesh;
 use acacia_render::{AcaciaRenderer, RenderingPath};
 use acacia_render3d::{Camera3D, CameraLens, MaterialId, MeshRenderer, ProjectionType};
@@ -72,9 +72,11 @@ fn setup(app: &mut App, distance: f32, kind: Kind) {
         .collect();
     assert_eq!(cubes.len(), 1);
     assert!(app.world.despawn(cubes[0]));
-    let profile = DiffusionProfile::default()
-        .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-        .with_scatter_distance(distance);
+    let profile = acacia_material::engine::diffusion_profile_from_data(acacia_material::engine::DiffusionProfileData {
+        scatter_color: Vec3::new(1.0, 0.4, 0.15),
+        scatter_distance: distance,
+        ..Default::default()
+    });
     let linked = loaded(profile);
     let step: Vec<_> = (0..64)
         .flat_map(|x| {

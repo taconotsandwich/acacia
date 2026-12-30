@@ -273,7 +273,11 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
-    /// <summary>The 2D renderer this camera draws with, or Empty for the project default.</summary>
+    /// <summary>
+    /// The 2D renderer this camera draws with, or <see cref="AssetRef{T}.Empty"/> for the project's
+    /// default 2D renderer. If the asset is unknown, belongs to another camera kind, or is absent in
+    /// the active quality level, an error is reported in the log and the default 2D renderer is used.
+    /// </summary>
     public AssetRef<AcaciaRenderer2DAsset> Renderer
     {
         get

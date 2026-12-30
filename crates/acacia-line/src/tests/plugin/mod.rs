@@ -109,7 +109,7 @@ fn a_line_in_local_space_follows_its_transform_after_a_still_frame() {
     app.world.register_component::<WorldTransform3D>("WorldTransform3D");
     let entity = app.world.spawn();
     let line = LineRenderer::default()
-        .with_points(vec![Vec3::ZERO, Vec3::X])
+        .with_positions(vec![Vec3::ZERO, Vec3::X])
         .with_use_world_space(false);
     app.world.add_component(entity, line);
     app.world.add_component(entity, WorldTransform3D::default());
@@ -129,8 +129,10 @@ fn a_still_line_is_not_marked_changed() {
     let mut app = App::new();
     app.add_plugin(LinePlugin);
     let entity = app.world.spawn();
-    app.world
-        .add_component(entity, LineRenderer::default().with_points(vec![Vec3::ZERO, Vec3::X]));
+    app.world.add_component(
+        entity,
+        LineRenderer::default().with_positions(vec![Vec3::ZERO, Vec3::X]),
+    );
     app.update();
 
     let settled = app.world.change_cursor();

@@ -21,11 +21,14 @@ pub(crate) fn qualify(gpu: &GpuDevice) {
         acacia_shader_test_support::shared_library(&registry, acacia_shader_test_support::shader_backend(gpu));
     let mut mesh = acacia_mesh::cube_mesh();
     let count = mesh.vertex_count();
-    let base_uvs = mesh.uvs().to_vec();
-    mesh.set_uv_sets(vec![
-        base_uvs,
-        (0..count).map(|index| [index as f32 / count as f32, 0.75]).collect(),
-    ]);
+    let base_uvs = acacia_mesh::engine::uvs(&mesh).to_vec();
+    acacia_mesh::engine::set_uv_sets(
+        &mut mesh,
+        vec![
+            base_uvs,
+            (0..count).map(|index| [index as f32 / count as f32, 0.75]).collect(),
+        ],
+    );
     let source = acacia_mesh::engine::surface_vertices(&mesh);
     let mut buffers = BufferStore::new();
     let base = buffers.create_init(

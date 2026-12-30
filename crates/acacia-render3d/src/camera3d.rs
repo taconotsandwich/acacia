@@ -1,13 +1,48 @@
 use std::collections::HashMap;
 
 use acacia_app::{RenderLayerMask, Time};
-use acacia_core::{Entity, Frustum, TextureRef};
+use acacia_core::{AssetId, Entity, Frustum, Ray, TextureRef};
 use acacia_ecs::{Active, Component, Resource, World, WorldTransform3D};
 use acacia_render::TargetTextureError;
 use acacia_render::render_texture_asset::{check_camera_target_texture, resolve_camera_target};
 use glam::camera::rh::proj::directx::{orthographic, perspective};
 use glam::camera::rh::view::look_at_mat4;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Vec2, Vec3, Vec4};
+
+#[cfg(feature = "native-scripts")]
+mod script_world;
+
+/// Failure returned by [`Camera3D`] projection and script world operations.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum Camera3DError {
+    #[error("camera viewport width and height must be finite and positive")]
+    InvalidViewport,
+    #[error("camera coordinate input must be finite")]
+    NonFiniteInput,
+    #[error("point is at camera position")]
+    PointAtCameraPlane,
+    #[error("view-projection matrix is not invertible")]
+    SingularViewProjection,
+    #[error("degenerate projection")]
+    DegenerateProjection,
+    #[error("degenerate picking ray")]
+    DegenerateRay,
+    #[error("picking ray is parallel to the camera plane")]
+    RayParallelToCameraPlane,
+    #[error("entity is not alive")]
+    EntityDead,
+    #[error("entity has no Camera3D component")]
+    MissingCamera,
+    #[error("camera stack owner must use CameraRenderType::Base")]
+    NotBaseCamera,
+    #[error("overlay camera must use CameraRenderType::Overlay")]
+    NotOverlayCamera,
+    #[error("base camera cannot be added to its own overlay stack")]
+    SelfOverlay,
+    #[error("camera overlay stack resource is unavailable")]
+    MissingOverlayStack,
+}
 
 use crate::camera_lens::CameraLens;
 use crate::camera_selection3d::ExclusiveCamera3D;
@@ -224,6 +259,100 @@ impl Camera3D {
     #[must_use]
     pub const fn with_projection_type(mut self, projection_type: ProjectionType) -> Self {
         self.projection_type = projection_type;
+        self
+    }
+
+    /// Viewport width-to-height aspect ratio.
+    pub fn aspect(&self) -> f32 {
+        match self.projection_type {
+            ProjectionType::Perspective { aspect } => aspect,
+            ProjectionType::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+            } => ((right - left) / (top - bottom).max(1e-6)).max(1e-6),
+        }
+    }
+
+    /// Update the viewport width-to-height aspect ratio, adjusting horizontal
+    /// orthographic bounds around zero when the camera is orthographic.
+    pub fn set_aspect(&mut self, aspect: f32) {
+        match &mut self.projection_type {
+            ProjectionType::Perspective { aspect: current } => *current = aspect,
+            ProjectionType::Orthographic {
+                left,
+                right,
+                bottom,
+                top,
+            } => {
+                let height = (*top - *bottom).abs().max(1e-6);
+                let width = height * aspect;
+                *left = -width * 0.5;
+                *right = width * 0.5;
+            }
+        }
+    }
+
+    #[must_use]
+    pub fn with_aspect(mut self, aspect: f32) -> Self {
+        self.set_aspect(aspect);
+        self
+    }
+
+    /// Full vertical height of the orthographic view volume in world units.
+    /// Returns the default `20.0` for a perspective camera.
+    pub fn orthographic_size(&self) -> f32 {
+        match self.projection_type {
+            ProjectionType::Perspective { .. } => 20.0,
+            ProjectionType::Orthographic { bottom, top, .. } => (top - bottom).abs().max(1e-6),
+        }
+    }
+
+    /// Set the full vertical height of an orthographic view volume, preserving
+    /// its aspect ratio. Unchanged for a perspective camera.
+    pub fn set_orthographic_size(&mut self, size: f32) {
+        if let ProjectionType::Orthographic {
+            left,
+            right,
+            bottom,
+            top,
+        } = &mut self.projection_type
+        {
+            let aspect = ((*right - *left) / (*top - *bottom).max(1e-6)).max(1e-6);
+            let width = size * aspect;
+            *left = -width * 0.5;
+            *right = width * 0.5;
+            *bottom = -size * 0.5;
+            *top = size * 0.5;
+        }
+    }
+
+    #[must_use]
+    pub fn with_orthographic_size(mut self, size: f32) -> Self {
+        self.set_orthographic_size(size);
+        self
+    }
+
+    /// The 3D renderer asset this camera draws with, or `None` for the
+    /// project's default 3D renderer. If the asset is unknown, belongs to
+    /// another camera kind, or is absent in the active quality level, an
+    /// error is reported in the log and the default 3D renderer is used.
+    pub fn renderer(&self) -> Option<AssetId> {
+        self.renderer.asset()
+    }
+
+    /// Set the 3D renderer asset this camera draws with, or `None` for the
+    /// project's default 3D renderer. A bad or wrong-kind renderer is
+    /// reported in the log and the default 3D renderer is used.
+    pub fn set_renderer(&mut self, renderer: Option<AssetId>) {
+        self.renderer = AcaciaRenderer3DId(renderer.unwrap_or(AssetId::NIL));
+    }
+
+    /// Builder setting [`Self::renderer`].
+    #[must_use]
+    pub fn with_renderer(mut self, renderer: Option<AssetId>) -> Self {
+        self.set_renderer(renderer);
         self
     }
 
@@ -452,6 +581,124 @@ impl Camera3D {
 
     pub fn frustum(&self, transform: &WorldTransform3D) -> Frustum {
         Frustum::from_view_proj(self.projection_matrix() * self.view_matrix(transform))
+    }
+
+    /// Build the world-space ray through a screen point (pixels, top-left
+    /// origin): origin on the near plane, normalized direction into the scene.
+    fn pixel_ray(
+        &self,
+        transform: &WorldTransform3D,
+        screen_point: Vec2,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Result<Ray, Camera3DError> {
+        if !screen_point.is_finite() {
+            return Err(Camera3DError::NonFiniteInput);
+        }
+        if !viewport_width.is_finite()
+            || !viewport_height.is_finite()
+            || viewport_width <= 0.0
+            || viewport_height <= 0.0
+        {
+            return Err(Camera3DError::InvalidViewport);
+        }
+        let ndc_x = screen_point.x / viewport_width * 2.0 - 1.0;
+        let ndc_y = 1.0 - screen_point.y / viewport_height * 2.0;
+
+        let vp = self.projection_matrix() * self.view_matrix(transform);
+        if vp.determinant().abs() < 1e-10 {
+            return Err(Camera3DError::SingularViewProjection);
+        }
+        let inv_vp = vp.inverse();
+
+        let near_h = inv_vp * Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
+        let far_h = inv_vp * Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
+        if near_h.w.abs() < 1e-6 || far_h.w.abs() < 1e-6 {
+            return Err(Camera3DError::DegenerateProjection);
+        }
+        let a = near_h.truncate() / near_h.w;
+        let b = far_h.truncate() / far_h.w;
+
+        let (origin, toward) = if a.distance_squared(transform.position()) <= b.distance_squared(transform.position()) {
+            (a, b)
+        } else {
+            (b, a)
+        };
+        let direction = (toward - origin).try_normalize().ok_or(Camera3DError::DegenerateRay)?;
+        Ok(Ray::new(origin, direction))
+    }
+
+    /// Project a world-space point to screen coordinates (pixels, top-left
+    /// origin). The result's `z` is view-space depth in world units (distance
+    /// along the camera's forward axis, positive in front of the camera).
+    /// Round-trips with [`Self::screen_to_world_point`].
+    pub fn world_to_screen_point(
+        &self,
+        transform: &WorldTransform3D,
+        world_point: Vec3,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Result<Vec3, Camera3DError> {
+        if !world_point.is_finite() {
+            return Err(Camera3DError::NonFiniteInput);
+        }
+        if !viewport_width.is_finite()
+            || !viewport_height.is_finite()
+            || viewport_width <= 0.0
+            || viewport_height <= 0.0
+        {
+            return Err(Camera3DError::InvalidViewport);
+        }
+        let vp = self.projection_matrix() * self.view_matrix(transform);
+        let clip = vp * Vec4::new(world_point.x, world_point.y, world_point.z, 1.0);
+        if clip.w.abs() < 1e-6 {
+            return Err(Camera3DError::PointAtCameraPlane);
+        }
+        let ndc_x = clip.x / clip.w;
+        let ndc_y = clip.y / clip.w;
+        let screen_x = (ndc_x + 1.0) * 0.5 * viewport_width;
+        let screen_y = (1.0 - ndc_y) * 0.5 * viewport_height;
+        let forward = transform.rotation() * Vec3::Z;
+        let depth = (world_point - transform.position()).dot(forward);
+        Ok(Vec3::new(screen_x, screen_y, depth))
+    }
+
+    /// Unproject a screen-space point (pixels, top-left origin) to world
+    /// coordinates. `screen_point.z` is view-space depth in world units: the
+    /// returned point lies on the ray through the pixel, at that distance
+    /// along the camera's forward axis (`z = 0` is the camera plane).
+    /// Round-trips with [`Self::world_to_screen_point`].
+    pub fn screen_to_world_point(
+        &self,
+        transform: &WorldTransform3D,
+        screen_point: Vec3,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Result<Vec3, Camera3DError> {
+        if !screen_point.is_finite() {
+            return Err(Camera3DError::NonFiniteInput);
+        }
+        let ray = self.pixel_ray(transform, screen_point.truncate(), viewport_width, viewport_height)?;
+        let forward = transform.rotation() * Vec3::Z;
+        let depth_at_origin = (ray.origin - transform.position()).dot(forward);
+        let depth_rate = ray.direction.dot(forward);
+        if depth_rate.abs() < 1e-6 {
+            return Err(Camera3DError::RayParallelToCameraPlane);
+        }
+        Ok(ray.origin + ray.direction * ((screen_point.z - depth_at_origin) / depth_rate))
+    }
+
+    /// Build a world-space picking ray through a screen point (pixels,
+    /// top-left origin). The ray origin lies on the near plane and its
+    /// direction is normalized, pointing into the scene.
+    pub fn screen_point_to_ray(
+        &self,
+        transform: &WorldTransform3D,
+        screen_point: Vec2,
+        viewport_width: f32,
+        viewport_height: f32,
+    ) -> Result<Ray, Camera3DError> {
+        self.pixel_ray(transform, screen_point, viewport_width, viewport_height)
     }
 
     /// The focal length in millimetres the lens sensor and its vertical field

@@ -6,7 +6,7 @@ use acacia_render2d::{Sprite, SpriteRenderer};
 
 fn sprite(app: &mut App, gpu: &GpuDevice, minimum: Vec2, alpha: u8) -> Entity {
     let atlas = atlas(app, gpu, [alpha; 4]);
-    let sprite = loaded(Sprite::from_atlas(
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(16.0)),
         Vec2::splat(0.5),

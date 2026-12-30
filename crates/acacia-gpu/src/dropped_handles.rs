@@ -25,6 +25,11 @@ impl<T> DroppedHandles<T> {
         self.handles.lock().unwrap_or_else(PoisonError::into_inner).push(handle);
     }
 
+    /// Whether no dropped handles are queued.
+    pub fn is_empty(&self) -> bool {
+        self.handles.lock().unwrap_or_else(PoisonError::into_inner).is_empty()
+    }
+
     /// The handles dropped since the last call, oldest first.
     pub fn take(&self) -> Vec<Handle<T>> {
         std::mem::take(&mut *self.handles.lock().unwrap_or_else(PoisonError::into_inner))

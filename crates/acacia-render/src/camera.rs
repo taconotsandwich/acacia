@@ -10,6 +10,24 @@ use glam::{Mat4, Quat, Vec2};
 
 use crate::camera_source::CameraSourceKind;
 
+/// Typed reference to an entity carrying a 2D or 3D camera component.
+///
+/// Scripts construct a `CameraRef` through `CameraRefScriptExt::from_entity`,
+/// which verifies that the entity is alive and registered as a camera target.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct CameraRef(Entity);
+
+impl CameraRef {
+    /// The underlying camera entity.
+    pub const fn entity(&self) -> Entity {
+        self.0
+    }
+
+    pub(crate) const fn from_entity_unchecked(entity: Entity) -> Self {
+        Self(entity)
+    }
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CameraClearMode {
     #[default]

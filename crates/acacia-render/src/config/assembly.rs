@@ -224,11 +224,13 @@ pub(crate) fn assemble_on(
         crate::target_settings::fit_render_target_to_device(world);
     }
     let default_ids = defaults.iter().map(|(kind, default)| (*kind, default.id)).collect();
+    let renderer_kinds: HashMap<AssetId, CameraSourceKind> =
+        baked.iter().map(|renderer| (renderer.id, renderer.kind)).collect();
     if world.get_resource::<CameraRenderers>().is_none() {
         world.insert_resource(CameraRenderers::default());
     }
     let mut camera_renderers = world.resource_mut::<CameraRenderers>();
-    camera_renderers.assembled(baseline, kinds, renderers, default_ids);
+    camera_renderers.assembled(baseline, kinds, renderers, default_ids, renderer_kinds);
     camera_renderers.assembled_at(manifest.clone(), level, substitutions);
     camera_renderers.set_live_kind(live_kind);
     RenderFeatureConstructorRegistry::ensure_in(world).mark_assembled();

@@ -9,7 +9,7 @@ use acacia_core::{Asset, AssetId, Entity, Rect};
 use acacia_ecs::DEFAULT_FIXED_DELTA_SECS;
 use acacia_loader::{AssetLoaderPlugin, Handle};
 use acacia_node::NodePlugin;
-use acacia_render2d::{Sprite, engine::TextureAtlasData, engine::texture_atlas_from_data};
+use acacia_render2d::engine::{TextureAtlasData, texture_atlas_from_data};
 use acacia_spline::{Spline2D, SplineData, SplinePoint2D, SplineTangentMode};
 use acacia_terrain2d::engine::new_shape_profile;
 use acacia_terrain2d::{ShapeAngleRange, ShapeFill, ShapeMeshCache, ShapePointStyle, Terrain2D, TerrainPlugin2D};
@@ -70,7 +70,7 @@ fn shapes() -> (App, Vec<Entity>) {
         height: 64,
         ..Default::default()
     }));
-    let edge = Sprite::from_atlas(
+    let edge = acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::new(64.0, 16.0)),
         Vec2::splat(0.5),

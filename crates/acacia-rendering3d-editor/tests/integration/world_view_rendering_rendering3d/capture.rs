@@ -173,10 +173,12 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .world
             .resource_mut::<acacia_render::CameraRenderers>()
             .insert(id, pipeline);
-        acacia_render3d::engine::set_camera_3d_renderer(
-            &mut renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
-            acacia_render::AcaciaRenderer3DId(id),
-        );
+        renderer
+            .app
+            .world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .set_renderer(Some(id));
         let assert_expected_error = |error: &acacia_rendering_editor::viewport::ViewportError, context: &str| {
             let acacia_rendering_editor::viewport::ViewportError::RenderFailed(
                 acacia_render::FrameTargetError::Render(source),
@@ -216,10 +218,12 @@ fn capture_and_target_rendering_report_graph_errors_and_recover() {
             .render_to_target(ViewportSurfaceKind::RuntimeGameView, renderer.target.clone())
             .expect_err("target rendering must report a graph failure");
         assert_expected_error(&error, "target rendering must report a graph failure");
-        acacia_render3d::engine::set_camera_3d_renderer(
-            &mut renderer.app.world.get_component_mut::<Camera3D>(camera).unwrap(),
-            Default::default(),
-        );
+        renderer
+            .app
+            .world
+            .get_component_mut::<Camera3D>(camera)
+            .unwrap()
+            .set_renderer(None);
         let pixels = renderer
             .capture_frame(
                 ViewportSurfaceKind::RuntimeGameView,

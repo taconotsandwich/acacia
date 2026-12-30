@@ -38,7 +38,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
     let dir = tempfile::tempdir().unwrap();
     let mesh_id = AssetId::new();
     let sphere = sphere_mesh(32, 16);
-    let expected = sphere.positions().len();
+    let expected = sphere.vertex_count();
     record_import_output(dir.path(), mesh_id, &encode_mesh(&sphere).unwrap(), "acacia.mesh.mesh");
 
     // Author one node with a MeshFilter pointing at that asset.
@@ -79,7 +79,7 @@ fn set_world_loads_real_meshes_from_the_project_import_store() {
         .world
         .for_each_instance::<MeshFilter>(IncludeInactive, |_, filter| {
             if let Some(mesh) = acacia_render3d::engine::mesh_filter_handle(filter).get() {
-                loaded.push(mesh.positions().len());
+                loaded.push(mesh.vertex_count());
             }
         });
     assert!(

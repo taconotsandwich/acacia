@@ -88,32 +88,106 @@ pub fn lods_mut(mesh: &mut Mesh) -> &mut Vec<LodLevel> {
     &mut mesh.lods
 }
 
+pub fn positions(mesh: &Mesh) -> &[[f32; 3]] {
+    &mesh.positions
+}
+
+pub fn set_positions(mesh: &mut Mesh, positions: Vec<[f32; 3]>) {
+    mesh.positions = positions;
+}
+
 pub fn positions_mut(mesh: &mut Mesh) -> &mut Vec<[f32; 3]> {
     &mut mesh.positions
+}
+
+pub fn normals(mesh: &Mesh) -> &[[f32; 3]] {
+    &mesh.normals
+}
+
+pub fn set_normals(mesh: &mut Mesh, normals: Vec<[f32; 3]>) {
+    mesh.normals = normals;
 }
 
 pub fn normals_mut(mesh: &mut Mesh) -> &mut Vec<[f32; 3]> {
     &mut mesh.normals
 }
 
+pub fn uvs(mesh: &Mesh) -> &[[f32; 2]] {
+    &mesh.uvs
+}
+
+pub fn set_uvs(mesh: &mut Mesh, uvs: Vec<[f32; 2]>) {
+    mesh.uvs = uvs;
+}
+
 pub fn uvs_mut(mesh: &mut Mesh) -> &mut Vec<[f32; 2]> {
     &mut mesh.uvs
+}
+
+pub fn uv_sets(mesh: &Mesh) -> &[Vec<[f32; 2]>] {
+    &mesh.uv_sets
+}
+
+pub fn set_uv_sets(mesh: &mut Mesh, uv_sets: Vec<Vec<[f32; 2]>>) {
+    mesh.uv_sets = uv_sets;
 }
 
 pub fn uv_sets_mut(mesh: &mut Mesh) -> &mut Vec<Vec<[f32; 2]>> {
     &mut mesh.uv_sets
 }
 
+/// The vertex colors: linear factors, not sRGB colors.
+pub fn colors(mesh: &Mesh) -> &[Color] {
+    &mesh.colors
+}
+
+/// Set the vertex colors: linear factors, not sRGB colors.
+pub fn set_colors(mesh: &mut Mesh, colors: Vec<Color>) {
+    mesh.colors = colors;
+}
+
 pub fn colors_mut(mesh: &mut Mesh) -> &mut Vec<Color> {
     &mut mesh.colors
+}
+
+pub fn tangents(mesh: &Mesh) -> &[[f32; 4]] {
+    &mesh.tangents
+}
+
+pub fn set_tangents(mesh: &mut Mesh, tangents: Vec<[f32; 4]>) {
+    mesh.tangents = tangents;
 }
 
 pub fn tangents_mut(mesh: &mut Mesh) -> &mut Vec<[f32; 4]> {
     &mut mesh.tangents
 }
 
+pub fn indices(mesh: &Mesh) -> &[u32] {
+    &mesh.indices
+}
+
+pub fn set_indices(mesh: &mut Mesh, indices: Vec<u32>) {
+    mesh.indices = indices;
+}
+
 pub fn indices_mut(mesh: &mut Mesh) -> &mut Vec<u32> {
     &mut mesh.indices
+}
+
+pub fn set_bounds(mesh: &mut Mesh, bounds: Aabb3D) {
+    mesh.bounds = bounds;
+}
+
+/// The lightmap UVs: the second UV set, when it covers every vertex.
+///
+/// A lightmap needs a parameterisation where no two triangles share
+/// texels, which material UVs rarely are, so it reads its own set. A mesh
+/// with no second set, or one that misses vertices, has none.
+pub fn lightmap_uvs(mesh: &Mesh) -> Option<&[[f32; 2]]> {
+    mesh.uv_sets
+        .get(1)
+        .filter(|set| !set.is_empty() && set.len() == mesh.vertex_count())
+        .map(Vec::as_slice)
 }
 
 /// Interleave vertex data into canonical `SurfaceVertex` bytes for GPU upload.

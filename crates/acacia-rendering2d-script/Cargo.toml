@@ -1,0 +1,22 @@
+[package]
+name = "acacia-rendering2d-script"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", features = ["dimension-2d"] }
+acacia-render = { path = "../acacia-render", default-features = false }
+acacia-render2d = { path = "../acacia-render2d" }
+acacia-script-host = { path = "../acacia-script-host", default-features = false, features = ["std"] }
+glam.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+acacia-script-host = { path = "../acacia-script-host", features = ["test-harness", "authoring"] }
+acacia-script-rs = { path = "../acacia-script-rs" }
+
+[lints]
+workspace = true

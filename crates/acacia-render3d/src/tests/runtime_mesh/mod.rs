@@ -66,11 +66,11 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
         MeshVertexAttributes::PositionNormalUV
     );
     assert_eq!(
-        entry.mesh().tangents().len(),
+        acacia_mesh::engine::tangents(entry.mesh()).len(),
         3,
         "tangents auto-generate when normals and UVs are supplied"
     );
-    assert_eq!(entry.mesh().colors()[2], Color::BLUE);
+    assert_eq!(acacia_mesh::engine::colors(entry.mesh())[2], Color::BLUE);
 
     let quad_positions = [
         Vec3::new(-1.0, -1.0, 0.0),
@@ -103,7 +103,10 @@ fn registry_create_update_destroy_and_generational_handle_invalidation() {
         updated.bounds(),
         Aabb3D::new(Vec3::new(-1.0, -1.0, 0.0), Vec3::new(3.0, 5.0, 0.0))
     );
-    assert_eq!(updated.mesh().tangents(), &[[1.0, 0.0, 0.0, -1.0]; 4]);
+    assert_eq!(
+        acacia_mesh::engine::tangents(updated.mesh()),
+        &[[1.0, 0.0, 0.0, -1.0]; 4]
+    );
 
     assert!(registry.destroy(handle));
     assert!(!registry.destroy(handle));

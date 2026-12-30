@@ -86,7 +86,7 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
                 "TargetCamera is required when RenderMode is ScreenSpaceCamera",
             ));
         };
-        validate_target_camera(world, target_camera)?;
+        validate_target_camera(world, target_camera.entity())?;
     }
     if canvas.mode() == RenderMode::WorldSpace {
         let Some(world_placement) = canvas.world_placement() else {
@@ -139,7 +139,10 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
         let mut canvas = UICanvas::decode_component(value)?;
         let doc_id = canvas.document_id().id();
         canvas.set_document_id(ui_document_handle(world, doc_id));
-        canvas.set_target_camera(optional_entity_ref(world, table, "TargetCamera")?);
+        canvas.set_target_camera(
+            optional_entity_ref(world, table, "TargetCamera")?
+                .map(acacia_render::engine::camera_ref_from_entity_unchecked),
+        );
         canvas.set_world_placement(optional_entity_ref(world, table, "WorldPlacement")?);
         validate_canvas_fields(world, &canvas)?;
         world.add_component(entity, canvas);
@@ -154,7 +157,10 @@ fn with_ui_canvas_codecs(mut registration: NodeComponentDescriptor) -> NodeCompo
             };
             let mut value = canvas.encode_component();
             if let acacia_binary::Value::Table(table) = &mut value {
-                table.insert("TargetCamera".into(), entity_ref_value(world, canvas.target_camera()));
+                table.insert(
+                    "TargetCamera".into(),
+                    entity_ref_value(world, canvas.target_camera().map(|camera| camera.entity())),
+                );
                 table.insert(
                     "WorldPlacement".into(),
                     entity_ref_value(world, canvas.world_placement()),

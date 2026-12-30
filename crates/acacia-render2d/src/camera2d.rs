@@ -6,7 +6,7 @@
 pub(crate) mod pixel_perfect;
 
 use acacia_app::RenderLayerMask;
-use acacia_core::{Entity, Rect, TextureRef};
+use acacia_core::{AssetId, Entity, Rect, TextureRef};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Component, World};
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry};
@@ -240,9 +240,31 @@ impl Camera2D {
         self
     }
 
+    /// The 2D renderer asset this camera draws with, or `None` for the
+    /// project's default 2D renderer. If the asset is unknown, belongs to
+    /// another camera kind, or is absent in the active quality level, an
+    /// error is reported in the log and the default 2D renderer is used.
+    pub fn renderer(&self) -> Option<AssetId> {
+        self.renderer.asset()
+    }
+
+    /// Set the 2D renderer asset this camera draws with, or `None` for the
+    /// project's default 2D renderer. A bad or wrong-kind renderer is
+    /// reported in the log and the default 2D renderer is used.
+    pub fn set_renderer(&mut self, renderer: Option<AssetId>) {
+        self.renderer = AcaciaRenderer2DId(renderer.unwrap_or(AssetId::NIL));
+    }
+
+    /// Builder setting [`Self::renderer`].
+    #[must_use]
+    pub fn with_renderer(mut self, renderer: Option<AssetId>) -> Self {
+        self.set_renderer(renderer);
+        self
+    }
+
     /// Zoom that fits the complete requested world extent in this viewport.
     /// Call again after the viewport, window size or pixel density changes.
-    pub fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Option<f32> {
+    pub(crate) fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Option<f32> {
         if !world_size.is_finite()
             || world_size.min_element() <= 0.0
             || !ppu.0.is_finite()

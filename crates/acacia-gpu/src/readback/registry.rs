@@ -6,6 +6,7 @@ use acacia_ecs::Resource;
 use super::TextureCopy;
 use crate::api::{Buffer, Texture};
 use crate::device::GpuDevice;
+use crate::dropped_handles::DroppedHandles;
 use crate::slot_map::SlotMap;
 use acacia_rhi::Handle;
 
@@ -44,6 +45,8 @@ pub type ReadbackHandle = Handle<ReadbackEntry>;
 
 pub struct ReadbackRegistry {
     requests: SlotMap<ReadbackEntry>,
+    dropped: DroppedHandles<ReadbackEntry>,
+    device: Option<GpuDevice>,
 }
 
 impl Resource for ReadbackRegistry {}
@@ -52,7 +55,26 @@ impl ReadbackRegistry {
     pub fn new() -> Self {
         Self {
             requests: SlotMap::new("readback"),
+            dropped: DroppedHandles::new(),
+            device: None,
         }
+    }
+
+    /// Shared queue of readback handles whose script owners dropped without
+    /// calling `release`. The host drains and releases them in `PostRender`
+    /// and before fulfilling screen captures.
+    pub fn dropped_handles(&self) -> DroppedHandles<ReadbackEntry> {
+        self.dropped.clone()
+    }
+
+    /// Release every readback whose script owner dropped since the last drain.
+    pub fn drain_dropped(&mut self) -> usize {
+        let handles = self.dropped.take();
+        let count = handles.len();
+        for handle in handles {
+            self.release(handle);
+        }
+        count
     }
 
     pub fn request_buffer(&mut self, buffer_data: &[u8]) -> ReadbackHandle {
@@ -65,6 +87,7 @@ impl ReadbackRegistry {
     }
 
     pub fn request_gpu_buffer(&mut self, gpu: &GpuDevice, source: &Buffer, size: u64) -> ReadbackHandle {
+        self.device = Some(gpu.clone());
         self.requests.insert(ReadbackEntry::from_buffer_read(gpu, source, size))
     }
 
@@ -82,6 +105,7 @@ impl ReadbackRegistry {
         bytes_per_pixel: u32,
         swap_red_blue: bool,
     ) -> ReadbackHandle {
+        self.device = Some(gpu.clone());
         let entry = match TextureCopy::submit_with_bpp(gpu, texture, width, height, bytes_per_pixel) {
             Ok(copy) => ReadbackEntry::from_texture_copy(gpu, copy, swap_red_blue),
             Err(_) => {
@@ -119,6 +143,7 @@ impl ReadbackRegistry {
         (width, height): (u32, u32),
         bgra: bool,
     ) -> bool {
+        self.device = Some(gpu.clone());
         let Ok(request) = self.requests.get_mut(handle) else {
             return false;
         };
@@ -133,6 +158,23 @@ impl ReadbackRegistry {
             }
         };
         request.attach_copy_worker(gpu, copy, bgra);
+        true
+    }
+
+    /// Complete the pending request `handle` immediately with RGBA8 image
+    /// `data` of `size`. False when there is no such request or it is no
+    /// longer pending.
+    pub fn complete_image(&mut self, handle: ReadbackHandle, size: (u32, u32), data: Vec<u8>) -> bool {
+        let Ok(request) = self.requests.get_mut(handle) else {
+            return false;
+        };
+        if request.status != ReadbackStatus::Pending {
+            return false;
+        }
+        request.pending = None;
+        request.image_size = Some(size);
+        request.data = Some(data);
+        request.status = ReadbackStatus::Done;
         true
     }
 
@@ -162,7 +204,7 @@ impl ReadbackRegistry {
     }
 
     pub fn poll(&mut self, handle: ReadbackHandle, gpu: Option<&GpuDevice>) -> Option<ReadbackStatus> {
-        if let Some(gpu) = gpu {
+        if let Some(gpu) = gpu.or(self.device.as_ref()) {
             let _ = gpu.poll();
         }
         let request = self.requests.get_mut(handle).ok()?;

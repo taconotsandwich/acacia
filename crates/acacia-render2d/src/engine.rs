@@ -69,6 +69,32 @@ pub fn sprite_from_data(data: SpriteData) -> Sprite {
     }
 }
 
+/// Minimal sprite from an atlas handle, rect, pivot, and pixels-per-unit.
+/// Other fields take importer defaults (no trim, border, mesh, physics, or
+/// normal map; sRGB; premultiplied; nearest + clamp).
+pub fn sprite_from_atlas(atlas: Handle<TextureAtlas>, rect: Rect, pivot: Vec2, pixels_per_unit: f32) -> Sprite {
+    Sprite {
+        atlas,
+        rect,
+        trim_rect: None,
+        pivot,
+        pixels_per_unit,
+        border: None,
+        mesh: None,
+        physics_shape: None,
+        #[cfg(feature = "render")]
+        normal_map: None,
+        color_space: TextureColorSpace::Srgb,
+        premultiplied: true,
+        filter: FilterMode::Nearest,
+        wrap: TextureWrapMode::Clamp,
+    }
+}
+
+pub fn sprite_physics_shape(sprite: &Sprite) -> Option<&[Vec<Vec2>]> {
+    sprite.physics_shape.as_deref()
+}
+
 pub fn sprite_mesh(sprite: &Sprite) -> Option<&SpriteMesh> {
     sprite.mesh.as_ref()
 }
@@ -180,13 +206,13 @@ pub fn set_atlas_alpha_mode(atlas: &mut TextureAtlas, mode: SpriteAlphaEncoding)
 }
 
 #[cfg(feature = "render")]
-pub fn camera_2d_renderer(camera: &Camera2D) -> AcaciaRenderer2DId {
-    camera.renderer
-}
-
-#[cfg(feature = "render")]
-pub fn set_camera_2d_renderer(camera: &mut Camera2D, renderer: AcaciaRenderer2DId) {
-    camera.renderer = renderer;
+pub fn camera_2d_fit_zoom(
+    camera: &Camera2D,
+    world_size: Vec2,
+    screen: &crate::ScreenSize,
+    ppu: &crate::PixelsPerUnit,
+) -> Option<f32> {
+    camera.fit_zoom(world_size, screen, ppu)
 }
 
 #[cfg(feature = "render")]

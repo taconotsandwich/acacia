@@ -48,6 +48,25 @@ fn texture_atlas_sprite_lookup_by_name() {
     let entry = crate::engine::atlas_sprite(&atlas, "idle0").expect("entry by name");
     assert_eq!(entry.name, "idle0");
     assert!(crate::engine::atlas_sprite(&atlas, "missing").is_none());
+
+    assert_eq!(atlas.sprite_names(), vec!["idle0"]);
+    assert_eq!(atlas.get_by_index(0).map(|r| r.id()), Some(entry.sprite_id));
+    assert_eq!(atlas.get_by_index(1), None);
+    assert_eq!(atlas.get_by_name("idle0").map(|r| r.id()), Some(entry.sprite_id));
+    assert_eq!(atlas.get_by_name("missing"), None);
+    #[cfg(feature = "render")]
+    assert_eq!(atlas.texture(), None);
+}
+
+#[cfg(feature = "render")]
+#[test]
+fn texture_atlas_texture_returns_typed_asset_ref() {
+    let tex_id = AssetId::new();
+    let atlas = TextureAtlas {
+        texture: Some(Handle::<Texture>::new(tex_id)),
+        ..Default::default()
+    };
+    assert_eq!(atlas.texture().map(|r| r.id()), Some(tex_id));
 }
 
 #[test]

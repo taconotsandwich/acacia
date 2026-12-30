@@ -109,6 +109,11 @@ impl Plugin for RenderCorePlugin {
             app.add_resource(crate::RenderPipelineEvents::default());
         }
         install_screen_capture(&mut app.world);
+        app.schedule.add_exclusive_system_to_set(
+            Phase::PostRender,
+            "ReadbackRelease",
+            crate::screen_capture::drain_dropped_readbacks_system,
+        );
         app.world
             .register_component::<crate::world_text::TextRenderer>("TextRenderer");
         app.world
@@ -184,6 +189,7 @@ fn end_render_frame(world: &mut acacia_ecs::World) {
     end_view_history_frame(world);
     crate::output_stage::end_output_stage_frame(world);
     crate::camera_overrides::end_camera_override_frame(world);
+    crate::pipeline::prune_reported_bad_renderers(world);
     world.end_transform_motion_frame();
 }
 

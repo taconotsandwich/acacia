@@ -117,6 +117,30 @@ public static class Graphics
     }
 
     /// <summary>
+    /// The index of the <see cref="AcaciaRenderPipelineAsset.QualityLevels"/> entry set for the cameras, or null
+    /// while automatic selection picks the highest level the device's capabilities meet, and the asset's own
+    /// settings when it meets none. Setting it draws at that level from the start of the next frame; setting
+    /// null returns to automatic selection.
+    /// </summary>
+    public static int? QualityLevel
+    {
+        get
+        {
+            int level = NativeMethods.acacia_graphics_get_quality_level();
+            return level < 0 ? null : level;
+        }
+        set
+        {
+            if (value is < 0)
+                throw new ArgumentOutOfRangeException(nameof(value), value, "QualityLevel cannot be negative.");
+            ThrowIfFailed(
+                NativeMethods.acacia_graphics_set_quality_level(value ?? -1),
+                $"Failed to set the render quality level to {value?.ToString() ?? "automatic"}"
+            );
+        }
+    }
+
+    /// <summary>
     /// Blit a source texture into a destination <see cref="RenderTexture"/> on the GPU.
     /// Runs immediately so subsequent dispatches and readbacks observe the new pixels.
     /// </summary>

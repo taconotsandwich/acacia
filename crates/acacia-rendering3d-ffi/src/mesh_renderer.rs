@@ -15,8 +15,9 @@ pub use renderer::{acacia_mesh_renderer_get, acacia_mesh_renderer_set};
 
 mod skinned;
 pub use skinned::{
-    acacia_skinned_mesh_renderer_get_skin_influence_count, acacia_skinned_mesh_renderer_get_skin_matrix_count,
-    acacia_skinned_mesh_renderer_set_skin_influences, acacia_skinned_mesh_renderer_set_skin_matrices,
+    acacia_skinned_mesh_renderer_clear_skinning, acacia_skinned_mesh_renderer_get_skin_influence_count,
+    acacia_skinned_mesh_renderer_get_skin_matrix_count, acacia_skinned_mesh_renderer_set_skin_influences,
+    acacia_skinned_mesh_renderer_set_skin_matrices,
 };
 
 mod filter;

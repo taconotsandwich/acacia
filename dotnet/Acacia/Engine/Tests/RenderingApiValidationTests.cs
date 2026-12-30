@@ -429,6 +429,10 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.MinVertexDistance = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.StartWidth = -0.01f);
         Assert.Throws<ArgumentOutOfRangeException>(() => trail.EndWidth = float.PositiveInfinity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.CornerVertices = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.EndCapVertices = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.Alignment = (LineAlignment)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => trail.TextureMode = (TextureMode)255);
     }
 
     [Fact]
@@ -606,7 +610,7 @@ public class RenderingApiValidationTests
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetSkinMatrices(new[] { invalidMatrix }));
 
         Assert.Throws<ArgumentNullException>(() => renderer.SetSkinInfluences(null!));
-        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinData(ReadOnlySpan<Matrix4x4>.Empty, null!));
+        Assert.Throws<ArgumentNullException>(() => renderer.SetSkinning(ReadOnlySpan<Matrix4x4>.Empty, null!));
     }
 
     [Fact]
@@ -673,6 +677,23 @@ public class RenderingApiValidationTests
                 new[] { new SkinInfluence(0, float.MaxValue), new SkinInfluence(1, float.MaxValue) }
             )
         );
+    }
+
+    [Fact]
+    public void CameraLens_FocalLengthAndFovRoundTripAndValidate()
+    {
+        var lens = CameraLens.Default;
+        float focalLength = lens.FocalLengthForFov(lens.FieldOfView);
+        Assert.InRange(focalLength, 20.78f, 20.79f);
+        float fov = lens.FovForFocalLength(focalLength);
+        Assert.InRange(MathF.Abs(fov - lens.FieldOfView), 0f, 1e-5f);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(MathF.PI));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(-50f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(float.PositiveInfinity));
     }
 
     private static Entity TestEntity(ulong bits) => new Entity(bits);

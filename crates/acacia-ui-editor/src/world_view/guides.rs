@@ -48,7 +48,7 @@ pub(super) fn screen_canvas_authoring_rect(
             .or_else(|| context.projection.viewport_frame_rect()),
         acacia_ui_mount::RenderMode::ScreenSpaceCamera => canvas
             .target_camera()
-            .and_then(|camera| context.projection.screen_camera_rect(camera)),
+            .and_then(|camera| context.projection.screen_camera_rect(camera.entity())),
         acacia_ui_mount::RenderMode::WorldSpace => None,
     }
 }

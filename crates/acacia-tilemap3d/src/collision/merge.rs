@@ -71,8 +71,8 @@ impl ChunkMesh {
     /// swaps the winding back so the faces keep pointing out.
     pub(super) fn add_mesh(&mut self, mesh: &Mesh, transform: Affine3A) {
         let mirrored = transform.matrix3.determinant() < 0.0;
-        let positions = mesh.positions();
-        let indices = mesh.indices();
+        let positions = acacia_mesh::engine::positions(mesh);
+        let indices = acacia_mesh::engine::indices(mesh);
         let point = |index: u32| {
             positions
                 .get(index as usize)

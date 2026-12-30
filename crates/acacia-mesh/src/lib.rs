@@ -79,118 +79,8 @@ impl Asset for Mesh {
 }
 
 impl Mesh {
-    pub fn positions(&self) -> &[[f32; 3]] {
-        &self.positions
-    }
-
-    pub fn set_positions(&mut self, positions: Vec<[f32; 3]>) {
-        self.positions = positions;
-    }
-
-    #[must_use]
-    pub fn with_positions(mut self, positions: Vec<[f32; 3]>) -> Self {
-        self.positions = positions;
-        self
-    }
-
-    pub fn normals(&self) -> &[[f32; 3]] {
-        &self.normals
-    }
-
-    pub fn set_normals(&mut self, normals: Vec<[f32; 3]>) {
-        self.normals = normals;
-    }
-
-    #[must_use]
-    pub fn with_normals(mut self, normals: Vec<[f32; 3]>) -> Self {
-        self.normals = normals;
-        self
-    }
-
-    pub fn uvs(&self) -> &[[f32; 2]] {
-        &self.uvs
-    }
-
-    pub fn set_uvs(&mut self, uvs: Vec<[f32; 2]>) {
-        self.uvs = uvs;
-    }
-
-    #[must_use]
-    pub fn with_uvs(mut self, uvs: Vec<[f32; 2]>) -> Self {
-        self.uvs = uvs;
-        self
-    }
-
-    pub fn uv_sets(&self) -> &[Vec<[f32; 2]>] {
-        &self.uv_sets
-    }
-
-    pub fn set_uv_sets(&mut self, uv_sets: Vec<Vec<[f32; 2]>>) {
-        self.uv_sets = uv_sets;
-    }
-
-    #[must_use]
-    pub fn with_uv_sets(mut self, uv_sets: Vec<Vec<[f32; 2]>>) -> Self {
-        self.uv_sets = uv_sets;
-        self
-    }
-
-    /// The vertex colors: linear factors, not sRGB colors.
-    pub fn colors(&self) -> &[acacia_core::Color] {
-        &self.colors
-    }
-
-    /// Set the vertex colors: linear factors, not sRGB colors.
-    pub fn set_colors(&mut self, colors: Vec<acacia_core::Color>) {
-        self.colors = colors;
-    }
-
-    #[must_use]
-    pub fn with_colors(mut self, colors: Vec<acacia_core::Color>) -> Self {
-        self.colors = colors;
-        self
-    }
-
-    pub fn tangents(&self) -> &[[f32; 4]] {
-        &self.tangents
-    }
-
-    pub fn set_tangents(&mut self, tangents: Vec<[f32; 4]>) {
-        self.tangents = tangents;
-    }
-
-    #[must_use]
-    pub fn with_tangents(mut self, tangents: Vec<[f32; 4]>) -> Self {
-        self.tangents = tangents;
-        self
-    }
-
-    pub fn indices(&self) -> &[u32] {
-        &self.indices
-    }
-
-    pub fn set_indices(&mut self, indices: Vec<u32>) {
-        self.indices = indices;
-    }
-
-    #[must_use]
-    pub fn with_indices(mut self, indices: Vec<u32>) -> Self {
-        self.indices = indices;
-        self
-    }
-
     pub fn bounds(&self) -> Aabb3D {
         self.bounds
-    }
-
-    pub fn set_bounds(&mut self, bounds: Aabb3D) {
-        self.bounds = bounds;
-    }
-
-    #[must_use]
-    pub fn with_bounds(mut self, bounds: Aabb3D) -> Self {
-        self.bounds = bounds;
-        self
     }
 
     pub fn vertex_count(&self) -> usize {
@@ -199,18 +89,6 @@ impl Mesh {
 
     pub fn index_count(&self) -> usize {
         self.indices.len()
-    }
-
-    /// The lightmap UVs: the second UV set, when it covers every vertex.
-    ///
-    /// A lightmap needs a parameterisation where no two triangles share
-    /// texels, which material UVs rarely are, so it reads its own set. A mesh
-    /// with no second set, or one that misses vertices, has none.
-    pub fn lightmap_uvs(&self) -> Option<&[[f32; 2]]> {
-        self.uv_sets
-            .get(1)
-            .filter(|set| !set.is_empty() && set.len() == self.vertex_count())
-            .map(Vec::as_slice)
     }
 
     #[cfg(test)]

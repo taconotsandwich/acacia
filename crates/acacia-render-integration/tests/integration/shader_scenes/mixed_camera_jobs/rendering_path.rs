@@ -440,12 +440,11 @@ fn a_deferred_renderer_reflects_an_index_of_refraction_as_a_forward_one_does() {
 /// the clear past it, beyond the box and the sprite.
 fn spawn_fading_sheet(app: &mut App) {
     let mut mesh = cube_mesh();
-    let colors = mesh
-        .positions()
+    let colors = acacia_mesh::engine::positions(&mesh)
         .iter()
         .map(|position| acacia_core::Color::new(1.0, 1.0, 1.0, position[0] + 0.5))
         .collect();
-    mesh.set_colors(colors);
+    acacia_mesh::engine::set_colors(&mut mesh, colors);
     let material = MaterialId(AssetId::new());
     app.world.resource_mut::<MaterialStore>().insert(
         material,

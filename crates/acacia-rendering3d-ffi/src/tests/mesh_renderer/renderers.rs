@@ -311,6 +311,29 @@
                 out_value(|out| acacia_skinned_mesh_renderer_get_skin_influence_count(entity, out));
             assert_eq!(status, StatusCode::Ok);
             assert_eq!(influence_count, 7);
+
+            assert_eq!(acacia_skinned_mesh_renderer_clear_skinning(entity), StatusCode::Ok);
+            let mut cleared_matrices = 99_u32;
+            assert_eq!(
+                acacia_skinned_mesh_renderer_get_skin_matrix_count(entity, Out::from(&mut cleared_matrices)),
+                StatusCode::Ok
+            );
+            assert_eq!(cleared_matrices, 0);
+            let (status, cleared_influences) =
+                out_value(|out| acacia_skinned_mesh_renderer_get_skin_influence_count(entity, out));
+            assert_eq!(status, StatusCode::Ok);
+            assert_eq!(cleared_influences, 0);
+
+            let bare = acacia_entity_create();
+            assert_eq!(
+                acacia_skinned_mesh_renderer_clear_skinning(bare),
+                StatusCode::ComponentNotFound
+            );
+            acacia_scripting_core::ffi::entity::acacia_entity_destroy(bare);
+            assert_eq!(
+                acacia_skinned_mesh_renderer_clear_skinning(bare),
+                StatusCode::EntityDead
+            );
         })
         .expect("no world is bound");
     }

@@ -100,6 +100,16 @@ fn rendering_scripts_reach_the_texture_registries_by_their_bare_type_names() {
             .map(|accessor| accessor.type_id()),
         Some(TypeId::of::<acacia_render::engine::GraphicsBlitQueue>())
     );
+    assert_eq!(
+        resources.resolve("ReadbackRegistry").map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_gpu::ReadbackRegistry>())
+    );
+    assert_eq!(
+        resources
+            .resolve("ScreenCaptureRequests")
+            .map(|accessor| accessor.type_id()),
+        Some(TypeId::of::<acacia_render::ScreenCaptureRequests>())
+    );
 }
 
 /// Without the compute package a script reaches the graphics snapshot, never the

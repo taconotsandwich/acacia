@@ -78,13 +78,13 @@ public partial class ProjectSettingsTests
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_QualityLevelRejectsANegativeLevel()
+    public void Graphics_QualityLevelRejectsANegativeLevel()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => AcaciaRenderPipeline.QualityLevel = -1);
+        Assert.Throws<ArgumentOutOfRangeException>(() => Graphics.QualityLevel = -1);
     }
 
     [Fact]
-    public void AcaciaRenderPipeline_QualityLevelSetToNullReturnsToAutomaticSelection()
+    public void Graphics_QualityLevelSetToNullReturnsToAutomaticSelection()
     {
         if (
             !NativeFfiFixture.IsAvailable(
@@ -92,8 +92,8 @@ public partial class ProjectSettingsTests
                 "acacia_test_world_install",
                 "acacia_test_world_uninstall",
                 "acacia_test_world_assemble_renderers",
-                "acacia_render_pipeline_get_quality_level",
-                "acacia_render_pipeline_set_quality_level"
+                "acacia_graphics_get_quality_level",
+                "acacia_graphics_set_quality_level"
             )
         )
             return;
@@ -103,15 +103,15 @@ public partial class ProjectSettingsTests
         try
         {
             Assert.Equal(StatusCode.Ok, NativeTestFixtures.acacia_test_world_assemble_renderers(2));
-            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+            Assert.Null(Graphics.QualityLevel);
 
-            AcaciaRenderPipeline.QualityLevel = 1;
-            Assert.Equal(1, AcaciaRenderPipeline.QualityLevel);
-            AcaciaRenderPipeline.QualityLevel = null;
-            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+            Graphics.QualityLevel = 1;
+            Assert.Equal(1, Graphics.QualityLevel);
+            Graphics.QualityLevel = null;
+            Assert.Null(Graphics.QualityLevel);
 
-            Assert.Throws<InvalidOperationException>(() => AcaciaRenderPipeline.QualityLevel = 2);
-            Assert.Null(AcaciaRenderPipeline.QualityLevel);
+            Assert.Throws<InvalidOperationException>(() => Graphics.QualityLevel = 2);
+            Assert.Null(Graphics.QualityLevel);
         }
         finally
         {

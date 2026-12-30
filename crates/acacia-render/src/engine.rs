@@ -2,12 +2,12 @@
 //! conversions, GPU sampler descriptors, and validated writes for [`TextRenderer`].
 
 use acacia_app::{SortLayer, SortOrder};
-use acacia_core::{AssetId, Color};
+use acacia_core::{AssetId, Color, Entity};
 use acacia_ecs::World;
 use acacia_gpu::{GpuError, GpuTextureId};
 use acacia_rhi::{BufferUsages, PrimitiveTopology as RhiPrimitiveTopology};
 
-use crate::camera::{CameraViewport, CameraViewportPixels};
+use crate::camera::{CameraRef, CameraViewport, CameraViewportPixels};
 use crate::error::RenderGraphError;
 use crate::feature::RenderingPath;
 use crate::material::{MaterialInstance, MaterialInstanceTexture, MaterialShader, TextureSampler};
@@ -62,6 +62,13 @@ pub use crate::render_graph::{
 pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
 pub use crate::script_feature::{HostRenderFeatureDesc, register_host_render_feature_with_desc};
 pub use crate::timestamp_frame::{GpuPassRecorder, profile_gpu_submission};
+
+/// Construct a [`CameraRef`] without checking whether `entity` carries a
+/// camera component. Only engine code that has already validated the entity
+/// (or is decoding an authored scene) calls this.
+pub const fn camera_ref_from_entity_unchecked(entity: Entity) -> CameraRef {
+    CameraRef::from_entity_unchecked(entity)
+}
 
 /// Convert a [`RenderGraphError`] into its stable numeric code for FFI error mapping.
 pub const fn render_graph_error_code(error: &RenderGraphError) -> u32 {

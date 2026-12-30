@@ -517,7 +517,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
 
     let mesh_handle = Handle::new(AssetId::new());
     let mut geometry = acacia_mesh::cube_mesh();
-    geometry.set_bounds(Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)));
+    acacia_mesh::engine::set_bounds(&mut geometry, Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)));
     acacia_loader::engine::handle_set_loading(&mesh_handle);
     acacia_loader::engine::handle_set_loaded(&mesh_handle, geometry);
 

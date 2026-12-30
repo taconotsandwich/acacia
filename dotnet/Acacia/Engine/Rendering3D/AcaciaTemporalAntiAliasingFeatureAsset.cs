@@ -8,6 +8,7 @@ namespace Acacia.Engine.Rendering3D;
 /// sub-pixel jitter and blends it into the view's history, which follows the motion of the
 /// camera and of each object.
 /// </summary>
+[NoRustTwin("Authoring 3D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
 public sealed class AcaciaTemporalAntiAliasingFeatureAsset : AcaciaRenderFeature3DAsset
 {
     [SerializeField]

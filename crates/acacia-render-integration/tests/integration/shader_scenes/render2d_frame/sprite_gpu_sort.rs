@@ -81,7 +81,7 @@ fn atlas_with_alpha(
 }
 
 fn sprite_of(atlas: Handle<TextureAtlas>, side: f32) -> Handle<Sprite> {
-    loaded(Sprite::from_atlas(
+    loaded(acacia_render2d::engine::sprite_from_atlas(
         atlas,
         Rect::from_min_max(Vec2::ZERO, Vec2::splat(side)),
         Vec2::splat(0.5),

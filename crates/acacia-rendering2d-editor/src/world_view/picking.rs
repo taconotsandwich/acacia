@@ -51,14 +51,12 @@ fn place_sprite(
     let transform = *world.get_component::<WorldTransform2D>(entity)?;
     let sprite = resolve_pick_sprite(world, entity, sprite_renderer)?;
     let atlas = resolve_world_view_asset(world, sprite.atlas())?;
-    // Effective pivot follows the render path: the asset's baked pivot when
-    // `FLAG_USE_ASSET_PIVOT` is set, else the renderer override.
-    let pivot =
-        if acacia_render2d::engine::sprite_renderer_flags(sprite_renderer).get(acacia_render2d::FLAG_USE_ASSET_PIVOT) {
-            sprite.pivot()
-        } else {
-            sprite_renderer.pivot()
-        };
+    // Effective pivot follows the render path: the asset's baked pivot for
+    // `PivotMode::Asset`, else the renderer's override.
+    let pivot = match sprite_renderer.pivot_mode() {
+        acacia_render2d::PivotMode::Asset => sprite.pivot(),
+        acacia_render2d::PivotMode::Override(pivot) => pivot,
+    };
     let size = acacia_render2d::engine::effective_sprite_size_world(sprite_renderer, &sprite);
     Some((SpriteQuad { transform, size, pivot }, atlas))
 }

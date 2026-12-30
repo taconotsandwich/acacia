@@ -47,12 +47,15 @@ impl Default for Case {
         Self {
             label: "baseline",
             light: Light::Directional,
-            profile: DiffusionProfile::default()
-                .with_scatter_color(Vec3::new(1.0, 0.4, 0.15))
-                .with_scatter_distance(0.05)
-                .with_transmission_tint(Vec3::new(0.8, 0.5, 0.25))
-                .with_ior(1.4)
-                .with_thickness_range(Vec2::new(0.01, 0.02)),
+            profile: acacia_material::engine::diffusion_profile_from_data(
+                acacia_material::engine::DiffusionProfileData {
+                    scatter_color: Vec3::new(1.0, 0.4, 0.15),
+                    scatter_distance: 0.05,
+                    transmission_tint: Vec3::new(0.8, 0.5, 0.25),
+                    ior: 1.4,
+                    thickness_range: Vec2::new(0.01, 0.02),
+                },
+            ),
             mask: 1.0,
             thickness: 0.25,
             base: [0.5, 0.5, 0.5, 1.0],

@@ -464,9 +464,11 @@ fn lod_reference_table_maps_each_level_vertex_to_its_base_vertex() {
 
     for (level, reference) in references.iter().enumerate() {
         let lod = load(outputs[&format!("lod/{level}.acaciadata")]);
-        assert_eq!(reference.source_vertices.len(), lod.positions().len());
+        assert_eq!(reference.source_vertices.len(), lod.vertex_count());
+        let lod_positions = acacia_mesh::engine::positions(&lod);
+        let base_positions = acacia_mesh::engine::positions(&base);
         for (vertex, &source) in reference.source_vertices.iter().enumerate() {
-            assert_eq!(lod.positions()[vertex], base.positions()[source as usize]);
+            assert_eq!(lod_positions[vertex], base_positions[source as usize]);
         }
     }
 }

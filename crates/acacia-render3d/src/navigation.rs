@@ -535,11 +535,11 @@ fn resolve_mesh(
 /// supporting both indexed and non-indexed triangle lists and skipping
 /// out-of-bounds, non-finite, and zero-area degenerate triangles.
 fn extract_mesh_source_surface(mesh: &Mesh) -> Option<SourceSurface3D> {
-    let positions = mesh.positions();
+    let positions = acacia_mesh::engine::positions(mesh);
     if positions.len() < 3 {
         return None;
     }
-    let raw_indices = mesh.indices();
+    let raw_indices = acacia_mesh::engine::indices(mesh);
     let count = if raw_indices.is_empty() {
         positions.len()
     } else {

@@ -165,9 +165,9 @@ fn ground_grid_is_built_and_always_visible() {
     let unit = cube_mesh();
     let bar_count = ((EDITOR_GRID_LINE_COUNT * 4 + 2) * EDITOR_GRID_BAR_PIECES) as usize;
     let axis_thickness = EDITOR_GRID_LINE_THICKNESS * EDITOR_GRID_AXIS_THICKNESS_MULTIPLIER;
-    assert_eq!(grid.positions().len(), bar_count * unit.positions().len());
-    assert_eq!(grid.colors().len(), grid.positions().len());
-    assert_eq!(grid.indices().len(), bar_count * unit.indices().len());
+    assert_eq!(grid.vertex_count(), bar_count * unit.vertex_count());
+    assert_eq!(acacia_mesh::engine::colors(&grid).len(), grid.vertex_count());
+    assert_eq!(grid.index_count(), bar_count * unit.index_count());
     assert_eq!(
         grid.bounds().min,
         Vec3::new(-EDITOR_GRID_HALF_EXTENT, -axis_thickness, -EDITOR_GRID_HALF_EXTENT)
@@ -176,9 +176,9 @@ fn ground_grid_is_built_and_always_visible() {
         grid.bounds().max,
         Vec3::new(EDITOR_GRID_HALF_EXTENT, axis_thickness, EDITOR_GRID_HALF_EXTENT)
     );
-    assert!(grid.colors().contains(&EDITOR_GRID_MINOR_COLOR));
-    assert!(grid.colors().contains(&EDITOR_GRID_X_AXIS_COLOR));
-    assert!(grid.colors().contains(&EDITOR_GRID_Z_AXIS_COLOR));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_MINOR_COLOR));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_X_AXIS_COLOR));
+    assert!(acacia_mesh::engine::colors(&grid).contains(&EDITOR_GRID_Z_AXIS_COLOR));
 
     let r = ViewportRenderer::new(64, 64);
     let carries_grid = r
@@ -186,7 +186,7 @@ fn ground_grid_is_built_and_always_visible() {
         .world
         .get_component::<MeshFilter>(overlays(&r).grid)
         .and_then(|filter| acacia_render3d::engine::mesh_filter_handle(&filter).get())
-        .is_some_and(|mesh| mesh.positions().len() == grid.positions().len());
+        .is_some_and(|mesh| mesh.vertex_count() == grid.vertex_count());
     assert!(carries_grid, "grid entity should carry the grid mesh");
     assert!(draws_mesh(&r, overlays(&r).grid), "grid is always visible");
 }

@@ -93,13 +93,13 @@ fn tool_draw_mesh_pushes_its_transformed_triangles_once_per_frame() {
 
     let cube = cube_mesh();
     let linear_tint = Color::new(tint[0], tint[1], tint[2], tint[3]).to_linear().to_array();
+    let cube_positions = acacia_mesh::engine::positions(&cube);
     let corner = |index: u32| {
         world
-            .transform_point3(Vec3::from(cube.positions()[index as usize]))
+            .transform_point3(Vec3::from(cube_positions[index as usize]))
             .to_array()
     };
-    let expected: Vec<_> = cube
-        .indices()
+    let expected: Vec<_> = acacia_mesh::engine::indices(&cube)
         .as_chunks::<3>()
         .0
         .iter()

@@ -31,8 +31,9 @@ use color_vision::{
 };
 use graphics::acacia_graphics_snapshot;
 use graphics_options::{
-    acacia_graphics_get_brightness, acacia_graphics_get_msaa_sample_count, acacia_graphics_get_render_scale,
-    acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count, acacia_graphics_set_render_scale,
+    acacia_graphics_get_brightness, acacia_graphics_get_msaa_sample_count, acacia_graphics_get_quality_level,
+    acacia_graphics_get_render_scale, acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count,
+    acacia_graphics_set_quality_level, acacia_graphics_set_render_scale, acacia_screen_size_get,
 };
 pub use registration::register;
 use render_pipeline::{
@@ -58,7 +59,6 @@ use render_pipeline::{
     acacia_render_pipeline_frame_abort_graph, acacia_render_pipeline_frame_begin_graph,
     acacia_render_pipeline_frame_cull, acacia_render_pipeline_frame_execute_graph,
     acacia_render_pipeline_frame_render_camera, acacia_render_pipeline_frame_render_cameras,
-    acacia_render_pipeline_get_quality_level, acacia_render_pipeline_set_quality_level,
     acacia_renderer_get_feature_count, acacia_renderer_get_feature_enabled, acacia_renderer_get_feature_id,
     acacia_renderer_get_feature_name, acacia_renderer_get_setting_info, acacia_renderer_insert_feature,
     acacia_renderer_move_feature, acacia_renderer_remove_feature, acacia_renderer_set_feature_enabled,
@@ -114,6 +114,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_graphics_set_msaa_sample_count,
         acacia_graphics_get_brightness,
         acacia_graphics_set_brightness,
+        acacia_graphics_get_quality_level,
+        acacia_graphics_set_quality_level,
+        acacia_screen_size_get,
         #[cfg(feature = "post")]
         acacia_anti_aliasing_get_mode,
         #[cfg(feature = "post")]
@@ -129,8 +132,6 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_renderer_move_feature,
         acacia_renderer_get_setting_info,
         acacia_render_pipeline_apply_config,
-        acacia_render_pipeline_get_quality_level,
-        acacia_render_pipeline_set_quality_level,
         acacia_color_vision_get_deficiency,
         acacia_color_vision_set_deficiency,
         acacia_color_vision_get_mode,

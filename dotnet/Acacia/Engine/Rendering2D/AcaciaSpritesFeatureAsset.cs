@@ -7,6 +7,7 @@ namespace Acacia.Engine.Rendering2D;
 /// Draws the 2D scene in sort order: sprites and tilemaps in one
 /// painter-ordered pass, which the 2D lights then light.
 /// </summary>
+[NoRustTwin("Authoring 2D render feature asset; Rust runtime pipeline features stay engine-only outside script.")]
 public sealed class AcaciaSpritesFeatureAsset : AcaciaRenderFeature2DAsset
 {
     internal override AcaciaRenderFeatureId FeatureId => AcaciaRenderFeatureIds.Sprites;

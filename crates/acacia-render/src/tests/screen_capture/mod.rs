@@ -128,6 +128,28 @@ fn released_requests_stop_waiting() {
     assert!(!waiting(&world));
 }
 
+#[test]
+fn dropped_requests_are_released_before_capture_and_in_post_render() {
+    let mut world = capture_world();
+    let pending = request(&mut world);
+    world.resource::<ReadbackRegistry>().dropped_handles().push(pending);
+
+    capture_screen(&mut world, &rendered_swapchain());
+
+    assert!(!waiting(&world));
+    assert_eq!(status(&world, pending), None);
+
+    let finished = request(&mut world);
+    assert!(
+        world
+            .resource_mut::<ReadbackRegistry>()
+            .complete_image(finished, (1, 1), vec![1, 2, 3, 4])
+    );
+    world.resource::<ReadbackRegistry>().dropped_handles().push(finished);
+    drain_dropped_readbacks_system(&mut world);
+    assert_eq!(status(&world, finished), None);
+}
+
 /// A world that renders `descriptor`'s target on `gpu` with an empty
 /// pipeline, which clears it.
 fn render_world(gpu: GpuDevice, descriptor: &FrameTargetDescriptor) -> World {

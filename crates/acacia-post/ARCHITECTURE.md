@@ -45,10 +45,8 @@ Package: `acacia-post`. Zone: runtime.
 ## Key types
 
 - `AcaciaBloomFeature`, `AcaciaColorGradingFeature`, `AcaciaTonemapFeature`,
-  `AcaciaAntiAliasingFeature`, `AcaciaCompositeFeature`: the shared chain from `hdr`
-  through `ldr` to the frame, and the script twins of the C# `Acacia*FeatureAsset`s.
-  `new()` holds the settings a new asset saves, and the accessors read and set
-  the settings the asset authors; each feature's config stays crate-internal.
+  `AcaciaAntiAliasingFeature`, `AcaciaCompositeFeature`: the shared engine chain from `hdr`
+  through `ldr` to the frame. `new()` holds the default settings, and each feature's config stays crate-internal.
 - `AcaciaTemporalAntiAliasingFeature`: jitters the projection and resolves scene colour
   against the view's history into `TEMPORAL_HDR`.
 - `SsrTemporalState`, `SsaoTemporalState`: history textures and the
@@ -145,5 +143,4 @@ Package: `acacia-post`. Zone: runtime.
 - The `post3d` features, `prepare_ssr_output`, `install_exposure_meter`,
   `read_back_view_luminance` and `adapt_camera_exposure`, wired by the
   `acacia-material` plugins.
-- `script`: opt-in script surface re-exporting the five shared features, post-processing modes
-  and zone override types.
+- `script`: opt-in script surface re-exporting post-processing modes and zone override types.

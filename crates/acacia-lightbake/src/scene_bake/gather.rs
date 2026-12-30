@@ -52,11 +52,15 @@ pub(crate) fn gather_scene(world: &World, names: &HashMap<Entity, String>) -> Re
                 id
             }
         };
-        let positions: Vec<Vec3> = mesh.positions().iter().map(|&p| Vec3::from(p)).collect();
-        let indices: Vec<u32> = if mesh.indices().is_empty() {
+        let positions: Vec<Vec3> = acacia_mesh::engine::positions(&mesh)
+            .iter()
+            .map(|&p| Vec3::from(p))
+            .collect();
+        let mesh_indices = acacia_mesh::engine::indices(&mesh);
+        let indices: Vec<u32> = if mesh_indices.is_empty() {
             (0..positions.len() as u32).collect()
         } else {
-            mesh.indices().to_vec()
+            mesh_indices.to_vec()
         };
         let transform = global(world, entity);
         let transform =
