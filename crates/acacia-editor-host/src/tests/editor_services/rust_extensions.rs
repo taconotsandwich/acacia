@@ -463,3 +463,138 @@ fn rust_linked_editors_receive_initial_reload_fallback_and_shutdown_reasons() {
         ]
     );
 }
+
+#[test]
+fn replace_rust_editor_saves_outgoing_project_state_to_its_own_file_on_switch() {
+    use acacia_editor_protocol::EditorHostError;
+    use acacia_editor_rs::native::{HostRequest, SavedWindow};
+    use acacia_editor_rs::{CodeLoadReason, CodeUnloadReason, LinkedEditorError, LinkedEditors, PackageAssetError};
+    use std::cell::Cell;
+
+    struct StatefulLinked {
+        running: Cell<bool>,
+        capture: RefCell<Vec<SavedWindow>>,
+        events: RefCell<Vec<String>>,
+    }
+
+    impl LinkedEditors for StatefulLinked {
+        fn plugins(&self) -> BTreeSet<&'static str> {
+            BTreeSet::from(["sample"])
+        }
+
+        fn declarations(&self, _plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError> {
+            Ok(serde_json::json!({}))
+        }
+
+        fn initialize(
+            &self,
+            _plugins: &BTreeSet<String>,
+            _project: Option<&std::path::Path>,
+            state: &Value,
+            reason: CodeLoadReason,
+            _host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
+        ) -> Result<Value, LinkedEditorError> {
+            self.running.set(true);
+            let count = state["windows"].as_array().map_or(0, Vec::len);
+            self.events.borrow_mut().push(format!("init:{reason:?}:{count}"));
+            Ok(serde_json::json!([]))
+        }
+
+        fn is_running(&self) -> bool {
+            self.running.get()
+        }
+
+        fn call(&self, operation: &str, _arguments: &Value) -> Result<Value, LinkedEditorError> {
+            if operation == "windowCapture" {
+                return Ok(serde_json::json!({
+                    "windows": *self.capture.borrow(),
+                    "failures": [],
+                }));
+            }
+            Ok(serde_json::json!([]))
+        }
+
+        fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError> {
+            Err(PackageAssetError::NotEmbedded { uri: uri.to_owned() })
+        }
+
+        fn shutdown(&self, reason: CodeUnloadReason) -> Value {
+            self.running.set(false);
+            self.events.borrow_mut().push(format!("shutdown:{reason:?}"));
+            serde_json::json!([])
+        }
+    }
+
+    let user = tempfile::tempdir().unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(user.path());
+    let dir_a = tempfile::tempdir().unwrap();
+    let project_a = dir_a.path().canonicalize().unwrap();
+    let dir_b = tempfile::tempdir().unwrap();
+    let project_b = dir_b.path().canonicalize().unwrap();
+
+    let mut state_a = acacia_editor::state::EditorState::default();
+    state_a.set_project("ProjectA", project_a.display().to_string(), "Ready");
+    let saved_a = SavedWindow {
+        id: "sample.project-a".into(),
+        declaration_id: "sample.project-a".into(),
+        fields: acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
+        title: "Project A".into(),
+        min_size: [100.0, 100.0],
+        max_size: [None, None],
+        unsaved: false,
+        update_interval: std::time::Duration::from_millis(100),
+    };
+    let linked = Rc::new(StatefulLinked {
+        running: Cell::new(false),
+        capture: RefCell::new(vec![saved_a]),
+        events: RefCell::new(Vec::new()),
+    });
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = Rc::new(
+        EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::from_state(state_a))),
+            managed_editor: Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::with_paths(paths.clone()),
+            world_views: None,
+            logs,
+        })
+        .unwrap()
+        .with_linked_editors(linked.clone()),
+    );
+    let plugins = BTreeSet::from(["sample".to_owned()]);
+
+    // Start project A's editor with open window state.
+    services.replace_rust_editor(&plugins, None);
+
+    // Switch directly to project B without calling retire_rust_editor_for_reload.
+    let mut state_b = acacia_editor::state::EditorState::default();
+    state_b.set_project("ProjectB", project_b.display().to_string(), "Ready");
+    *services.session().borrow_mut() = acacia_editor::session::EditorSession::from_state(state_b);
+    services.replace_rust_editor(&plugins, None);
+
+    let loc_a = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, &project_a).unwrap();
+    let loc_b = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, &project_b).unwrap();
+    assert!(
+        std::path::Path::new(&loc_a.file).is_file(),
+        "project A's window state must be saved to project A's file"
+    );
+    let (read_a, failures_a) = crate::managed_editor::read_rust_window_state(&loc_a, "Linked").unwrap();
+    assert!(failures_a.is_empty(), "{failures_a:?}");
+    let windows_a = read_a["windows"].as_array().unwrap();
+    assert_eq!(windows_a.len(), 1);
+    assert_eq!(windows_a[0]["id"], "sample.project-a");
+
+    let (read_b, failures_b) = crate::managed_editor::read_rust_window_state(&loc_b, "Linked").unwrap();
+    assert!(failures_b.is_empty(), "{failures_b:?}");
+    assert!(
+        read_b["windows"].as_array().unwrap().is_empty(),
+        "project B's window-state file must contain nothing from project A: {read_b}"
+    );
+    assert_eq!(
+        *linked.events.borrow(),
+        ["init:Initial:0", "shutdown:Shutdown", "init:Initial:0"]
+    );
+
+    linked.capture.borrow_mut().clear();
+    services.shutdown_rust_editor();
+}

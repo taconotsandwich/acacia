@@ -122,13 +122,17 @@ impl EditorServices {
     ) {
         let project = self.project_root();
         let project_key = project.as_deref().map(acacia_paths::project_path_key);
-        let same_project = self.refresh_rust_window_storage();
+        let same_project = self.is_same_rust_project();
         let unload_reason = if same_project {
             acacia_editor_rs::CodeUnloadReason::Reload
         } else {
             acacia_editor_rs::CodeUnloadReason::Shutdown
         };
         self.shutdown_rust_editor_with(unload_reason);
+        if !same_project {
+            *self.rust_loaded_project.borrow_mut() = None;
+        }
+        let _ = self.refresh_rust_window_storage();
         let mut reload = std::mem::take(&mut *self.rust_window_reload.borrow_mut());
         if let Some(editors) = self.linked_editor.as_ref().filter(|_| !linked.is_empty()) {
             let load_reason = match (&*self.rust_loaded_project.borrow(), &project_key) {
