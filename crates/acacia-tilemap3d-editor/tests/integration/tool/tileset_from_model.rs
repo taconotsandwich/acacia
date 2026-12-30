@@ -28,7 +28,7 @@ fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &
     let renderer = world.get::<MeshRenderer>(entity).ok_or("has no material renderer")?;
     let transform = world.get::<WorldTransform3D>(entity).ok_or("has no 3D transform")?;
     Ok(Some(ModelMesh {
-        mesh: acacia_render3d::engine::mesh_filter_handle(filter).id(),
+        mesh: acacia_render3d::engine::mesh_filter_handle(&filter).id(),
         material: renderer.material().0,
         transform: *transform,
         casts_shadows: renderer.casts_shadows(),
@@ -255,19 +255,26 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
     let tools = TileTools::new(true);
     let nodes = node_ids(&tools);
     let files = asset_files(&tools.project.join("assets"));
-    let check = || {
-        let error = tools
-            .services
-            .execute_extension_command(CREATE)
-            .unwrap_err()
-            .to_string();
-        assert!(error.contains("model"), "{error}");
+    let check = |reason: &str| {
+        assert!(matches!(
+            tools.services.execute_extension_command(CREATE),
+            Err(acacia_editor_host::editor_services::ExtensionServiceError::CommandDisabled { .. })
+        ));
+        let refused = EditorHost::new().dispatch(
+            &mut tools.services.session().borrow_mut(),
+            request(
+                acacia_tilemap3d_editor::routes::api::EDITOR_SESSION_TILESET3D_FROM_SELECTED_MODEL,
+                json!({"collision": "box"}),
+            ),
+        );
+        assert!(!refused.is_success(), "{refused:?}");
+        assert!(format!("{refused:?}").contains(reason), "{refused:?}");
         assert_eq!(node_ids(&tools), nodes);
         assert_eq!(asset_files(&tools.project.join("assets")), files);
         assert!(!tools.services.session().borrow().snapshot().can_undo);
         assert_eq!(tools.services.session().borrow().operation_scope_depth(), 0);
     };
-    check();
+    check("Select an imported model asset first");
     let id = tools
         .services
         .session()
@@ -282,5 +289,5 @@ fn model_menu_refuses_missing_selection_and_bare_mesh_without_residue() {
     assert!(tools.services.session().borrow_mut().select_asset(&id).is_success());
     tools.history("Acacia.Editor.Session.Undo.Clear");
     assert!(!tools.services.session().borrow().snapshot().can_undo);
-    check();
+    check("Select an imported model with a node output");
 }
