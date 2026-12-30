@@ -1847,6 +1847,7 @@ files = [
   "Gizmos/GizmoScope3D.cs",
   "Gizmos/Gizmos3D.cs",
   "Rendering/Graphics.cs",
+  "Rendering/GraphicsDeviceLimits.cs",
   "Rendering/GraphicsCapabilitiesInfo.cs",
   "Rendering/GraphicsFeatures.cs",
   "Rendering/GraphicsLimitsInfo.cs",

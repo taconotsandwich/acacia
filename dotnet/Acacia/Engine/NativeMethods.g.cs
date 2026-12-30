@@ -28167,6 +28167,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the active multisample count the cameras draw with after device lowering (1, 2, 4 or 8), or 0 when no render target settings exist.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_active_msaa_sample_count")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_get_active_msaa_sample_count_native(IntPtr @out);
+
+    internal static StatusCode acacia_graphics_get_active_msaa_sample_count(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_active_msaa_sample_count_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_active_msaa_sample_count_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_active_msaa_sample_count", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
+    /// <summary>Read the active GPU device's curated limits into out, or return NotReady when no GPU device exists in the world.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_device_limits")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_graphics_get_device_limits_native(IntPtr @out);
+
+    internal static StatusCode acacia_graphics_get_device_limits(IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_graphics_get_device_limits_native(@out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_graphics_get_device_limits_native(@out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Render", FfiCallMode.Direct, "acacia_graphics_get_device_limits", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
     /// <summary>Read the brightness each frame a player sees is shown at; 1 shows it as drawn.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_graphics_get_brightness")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

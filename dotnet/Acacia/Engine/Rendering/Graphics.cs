@@ -83,6 +83,46 @@ public static class Graphics
     }
 
     /// <summary>
+    /// The multisample count the cameras actually draw with after the engine lowers any requested count the active
+    /// device lacks for the render target formats, or <c>null</c> when no render target settings exist in the world.
+    /// </summary>
+    public static MsaaSampleCount? ActiveMsaaSampleCount
+    {
+        get
+        {
+            unsafe
+            {
+                uint count;
+                ThrowIfFailed(
+                    NativeMethods.acacia_graphics_get_active_msaa_sample_count((nint)(&count)),
+                    "Failed to read the active MSAA sample count"
+                );
+                return count == 0 ? null : (MsaaSampleCount)count;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Curated GPU resource and compute dispatch limits reported by the active graphics device, or <c>null</c> when
+    /// no graphics device exists in the world.
+    /// </summary>
+    public static GraphicsDeviceLimits? DeviceLimits
+    {
+        get
+        {
+            unsafe
+            {
+                FfiGraphicsDeviceLimits raw;
+                StatusCode status = NativeMethods.acacia_graphics_get_device_limits((nint)(&raw));
+                if (status == StatusCode.NotReady)
+                    return null;
+                ThrowIfFailed(status, "Failed to read the graphics device limits");
+                return GraphicsDeviceLimits.FromFfi(raw);
+            }
+        }
+    }
+
+    /// <summary>
     /// How bright each frame a player sees is shown: from the next frame, the output stage raises each colour of
     /// the finished frame of a window or the editor's game view to the power <c>1 / Brightness</c>, so black and
     /// white stay and the mid-tones lift above 1 and fall below it. 1 shows it as drawn. It reaches everything

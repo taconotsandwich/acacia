@@ -211,3 +211,118 @@ fn screen_size_reads_resource_defaults_when_absent_and_rejects_null() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn ffi_graphics_device_limits_layout_and_offsets_are_fixed() {
+    use core::mem::{align_of, offset_of, size_of};
+
+    assert_eq!(size_of::<FfiGraphicsDeviceLimits>(), 120);
+    assert_eq!(align_of::<FfiGraphicsDeviceLimits>(), 8);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffer_binding_size), 0);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_storage_buffer_binding_size), 8);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_buffer_size), 16);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_1d), 24);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_2d), 28);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_dimension_3d), 32);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_texture_array_layers), 36);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_bind_groups), 40);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_bindings_per_bind_group), 44);
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_sampled_textures_per_shader_stage),
+        48
+    );
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_samplers_per_shader_stage), 52);
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_storage_buffers_per_shader_stage),
+        56
+    );
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_storage_textures_per_shader_stage),
+        60
+    );
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_uniform_buffers_per_shader_stage),
+        64
+    );
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, min_uniform_buffer_offset_alignment),
+        68
+    );
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, min_storage_buffer_offset_alignment),
+        72
+    );
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffers), 76);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_attributes), 80);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_vertex_buffer_array_stride), 84);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_color_attachments), 88);
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_storage_size),
+        92
+    );
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_x), 96);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_y), 100);
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroup_size_z), 104);
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_compute_invocations_per_workgroup),
+        108
+    );
+    assert_eq!(
+        offset_of!(FfiGraphicsDeviceLimits, max_compute_workgroups_per_dimension),
+        112
+    );
+    assert_eq!(offset_of!(FfiGraphicsDeviceLimits, _pad), 116);
+}
+
+#[test]
+fn active_msaa_and_device_limits_handle_missing_world_null_and_headless_world() {
+    let mut count = 99u32;
+    let mut limits = ffi_device_limits(GraphicsDeviceLimits::default());
+    assert_eq!(
+        acacia_graphics_get_active_msaa_sample_count((&mut count).into()),
+        StatusCode::InternalError
+    );
+    assert_eq!(
+        acacia_graphics_get_device_limits((&mut limits).into()),
+        StatusCode::InternalError
+    );
+
+    let mut world = World::new();
+    enter_world(&mut world, |_| {
+        assert_eq!(
+            acacia_graphics_get_active_msaa_sample_count(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_graphics_get_device_limits(Out::null()),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(
+            acacia_graphics_get_active_msaa_sample_count((&mut count).into()),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 0);
+        assert_eq!(
+            acacia_graphics_get_device_limits((&mut limits).into()),
+            StatusCode::NotReady
+        );
+    })
+    .expect("no world is bound");
+
+    let mut graphics = Graphics::default();
+    graphics.set_msaa_sample_count(Some(MsaaSampleCount::Eight));
+    world.insert_resource(graphics);
+    world.insert_resource(RenderTargetSettings {
+        sample_count: 4,
+        ..RenderTargetSettings::default()
+    });
+    enter_world(&mut world, |_| {
+        assert_eq!(msaa_sample_count(), 8);
+        assert_eq!(
+            acacia_graphics_get_active_msaa_sample_count((&mut count).into()),
+            StatusCode::Ok
+        );
+        assert_eq!(count, 4);
+    })
+    .expect("no world is bound");
+}

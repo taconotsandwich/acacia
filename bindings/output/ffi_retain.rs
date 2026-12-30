@@ -2206,7 +2206,11 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_blit();
         #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_active_msaa_sample_count();
+        #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_get_brightness();
+        #[cfg(feature = "acacia-rendering")]
+        fn acacia_graphics_get_device_limits();
         #[cfg(feature = "acacia-rendering")]
         fn acacia_graphics_get_msaa_sample_count();
         #[cfg(feature = "acacia-rendering")]
@@ -7142,7 +7146,11 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_blit as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_active_msaa_sample_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_get_brightness as *const () as usize);
+    #[cfg(feature = "acacia-rendering")]
+    black_box(acacia_graphics_get_device_limits as *const () as usize);
     #[cfg(feature = "acacia-rendering")]
     black_box(acacia_graphics_get_msaa_sample_count as *const () as usize);
     #[cfg(feature = "acacia-rendering")]

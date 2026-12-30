@@ -31,9 +31,10 @@ use color_vision::{
 };
 use graphics::acacia_graphics_snapshot;
 use graphics_options::{
-    acacia_graphics_get_brightness, acacia_graphics_get_msaa_sample_count, acacia_graphics_get_quality_level,
-    acacia_graphics_get_render_scale, acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count,
-    acacia_graphics_set_quality_level, acacia_graphics_set_render_scale, acacia_screen_size_get,
+    acacia_graphics_get_active_msaa_sample_count, acacia_graphics_get_brightness, acacia_graphics_get_device_limits,
+    acacia_graphics_get_msaa_sample_count, acacia_graphics_get_quality_level, acacia_graphics_get_render_scale,
+    acacia_graphics_set_brightness, acacia_graphics_set_msaa_sample_count, acacia_graphics_set_quality_level,
+    acacia_graphics_set_render_scale, acacia_screen_size_get,
 };
 pub use registration::register;
 use render_pipeline::{
@@ -112,6 +113,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_graphics_set_render_scale,
         acacia_graphics_get_msaa_sample_count,
         acacia_graphics_set_msaa_sample_count,
+        acacia_graphics_get_active_msaa_sample_count,
+        acacia_graphics_get_device_limits,
         acacia_graphics_get_brightness,
         acacia_graphics_set_brightness,
         acacia_graphics_get_quality_level,

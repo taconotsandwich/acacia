@@ -92,15 +92,40 @@ internal static class GraphicsRuntimeInfoJson
             (GraphicsTextureFormatFeatures)element.GetProperty("feature_bits").GetUInt16()
         );
 
-    private static GraphicsLimitsInfo ReadLimits(JsonElement element) =>
-        new()
+    private static GraphicsLimitsInfo ReadLimits(JsonElement element)
+    {
+        uint[] workgroupSize = ReadUInt32Array(element.GetProperty("max_compute_workgroup_size"));
+        return new GraphicsLimitsInfo
         {
-            MaxTextureDimension1D = UInt32(element, "max_texture_dimension_1d"),
-            MaxTextureDimension2D = UInt32(element, "max_texture_dimension_2d"),
-            MaxTextureDimension3D = UInt32(element, "max_texture_dimension_3d"),
-            MaxTextureArrayLayers = UInt32(element, "max_texture_array_layers"),
-            MaxBindGroups = UInt32(element, "max_bind_groups"),
-            MaxBindingsPerBindGroup = UInt32(element, "max_bindings_per_bind_group"),
+            Device = new GraphicsDeviceLimits
+            {
+                MaxTextureDimension1D = UInt32(element, "max_texture_dimension_1d"),
+                MaxTextureDimension2D = UInt32(element, "max_texture_dimension_2d"),
+                MaxTextureDimension3D = UInt32(element, "max_texture_dimension_3d"),
+                MaxTextureArrayLayers = UInt32(element, "max_texture_array_layers"),
+                MaxBindGroups = UInt32(element, "max_bind_groups"),
+                MaxBindingsPerBindGroup = UInt32(element, "max_bindings_per_bind_group"),
+                MaxSampledTexturesPerShaderStage = UInt32(element, "max_sampled_textures_per_shader_stage"),
+                MaxSamplersPerShaderStage = UInt32(element, "max_samplers_per_shader_stage"),
+                MaxStorageBuffersPerShaderStage = UInt32(element, "max_storage_buffers_per_shader_stage"),
+                MaxStorageTexturesPerShaderStage = UInt32(element, "max_storage_textures_per_shader_stage"),
+                MaxUniformBuffersPerShaderStage = UInt32(element, "max_uniform_buffers_per_shader_stage"),
+                MaxUniformBufferBindingSize = UInt64(element, "max_uniform_buffer_binding_size"),
+                MaxStorageBufferBindingSize = UInt64(element, "max_storage_buffer_binding_size"),
+                MinUniformBufferOffsetAlignment = UInt32(element, "min_uniform_buffer_offset_alignment"),
+                MinStorageBufferOffsetAlignment = UInt32(element, "min_storage_buffer_offset_alignment"),
+                MaxBufferSize = UInt64(element, "max_buffer_size"),
+                MaxVertexBuffers = UInt32(element, "max_vertex_buffers"),
+                MaxVertexAttributes = UInt32(element, "max_vertex_attributes"),
+                MaxVertexBufferArrayStride = UInt32(element, "max_vertex_buffer_array_stride"),
+                MaxColorAttachments = UInt32(element, "max_color_attachments"),
+                MaxComputeWorkgroupStorageSize = UInt32(element, "max_compute_workgroup_storage_size"),
+                MaxComputeWorkgroupSizeX = workgroupSize.Length > 0 ? workgroupSize[0] : 0u,
+                MaxComputeWorkgroupSizeY = workgroupSize.Length > 1 ? workgroupSize[1] : 0u,
+                MaxComputeWorkgroupSizeZ = workgroupSize.Length > 2 ? workgroupSize[2] : 0u,
+                MaxComputeInvocationsPerWorkgroup = UInt32(element, "max_compute_invocations_per_workgroup"),
+                MaxComputeWorkgroupsPerDimension = UInt32(element, "max_compute_workgroups_per_dimension"),
+            },
             MaxBindingArraySampledImageElementsPerShaderStage = UInt32(
                 element,
                 "max_binding_array_sampled_image_elements_per_shader_stage"
@@ -121,11 +146,6 @@ internal static class GraphicsRuntimeInfoJson
                 element,
                 "max_binding_array_sampler_elements_per_shader_stage"
             ),
-            MaxSampledTexturesPerShaderStage = UInt32(element, "max_sampled_textures_per_shader_stage"),
-            MaxSamplersPerShaderStage = UInt32(element, "max_samplers_per_shader_stage"),
-            MaxStorageBuffersPerShaderStage = UInt32(element, "max_storage_buffers_per_shader_stage"),
-            MaxStorageTexturesPerShaderStage = UInt32(element, "max_storage_textures_per_shader_stage"),
-            MaxUniformBuffersPerShaderStage = UInt32(element, "max_uniform_buffers_per_shader_stage"),
             MaxDynamicUniformBuffersPerPipelineLayout = UInt32(
                 element,
                 "max_dynamic_uniform_buffers_per_pipeline_layout"
@@ -134,26 +154,14 @@ internal static class GraphicsRuntimeInfoJson
                 element,
                 "max_dynamic_storage_buffers_per_pipeline_layout"
             ),
-            MaxUniformBufferBindingSize = UInt64(element, "max_uniform_buffer_binding_size"),
-            MaxStorageBufferBindingSize = UInt64(element, "max_storage_buffer_binding_size"),
-            MinUniformBufferOffsetAlignment = UInt32(element, "min_uniform_buffer_offset_alignment"),
-            MinStorageBufferOffsetAlignment = UInt32(element, "min_storage_buffer_offset_alignment"),
-            MaxBufferSize = UInt64(element, "max_buffer_size"),
-            MaxVertexBuffers = UInt32(element, "max_vertex_buffers"),
-            MaxVertexAttributes = UInt32(element, "max_vertex_attributes"),
-            MaxVertexBufferArrayStride = UInt32(element, "max_vertex_buffer_array_stride"),
             MaxInterStageShaderComponents = UInt32(element, "max_inter_stage_shader_components"),
             MaxInterStageShaderVariables = UInt32(element, "max_inter_stage_shader_variables"),
-            MaxColorAttachments = UInt32(element, "max_color_attachments"),
             MaxColorAttachmentBytesPerSample = UInt32(element, "max_color_attachment_bytes_per_sample"),
-            MaxComputeWorkgroupStorageSize = UInt32(element, "max_compute_workgroup_storage_size"),
-            MaxComputeWorkgroupSize = ReadUInt32Array(element.GetProperty("max_compute_workgroup_size")),
-            MaxComputeInvocationsPerWorkgroup = UInt32(element, "max_compute_invocations_per_workgroup"),
-            MaxComputeWorkgroupsPerDimension = UInt32(element, "max_compute_workgroups_per_dimension"),
             MaxImmediateDataSize = UInt32(element, "max_immediate_data_size"),
             MaxNonSamplerBindings = UInt32(element, "max_non_sampler_bindings"),
             MaxMultiviewViewCount = UInt32(element, "max_multiview_view_count"),
         };
+    }
 
     private static GraphicsSelectionAttempt ReadSelectionAttempt(JsonElement element)
     {
