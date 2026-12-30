@@ -38,7 +38,7 @@ impl<H: ControlHost> AudioMixer<H> {
 
     /// Move to a zero-based position within the occupied chain. The handle,
     /// processor history, bypass, parameter bindings and meters are preserved.
-    pub fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError> {
+    pub(crate) fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         let index = self.bus_index(bus)?;
         let mut order = self.buses[index].effect_order;
@@ -189,7 +189,7 @@ impl<H: ControlHost> AudioMixer<H> {
             .ok_or_else(|| invalid("effect", "bus has no free effect slots"))
     }
 
-    pub fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {
+    pub(crate) fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {
         let (bus, slot) = self.validate_effect_handle(handle)?;
         self.set_effect(bus, slot, None)
     }

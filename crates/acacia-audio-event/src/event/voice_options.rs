@@ -9,12 +9,16 @@ use acacia_audio_voice::voice::preset::EffectDefinitionInternal;
 
 pub(super) struct PreparedEventVoiceOptions {
     options: AudioPlayOptions,
+    preset: acacia_audio_voice::voice::preset::AudioPreset,
     parameters: acacia_audio_core::memory::buffer::DspBuffer<acacia_audio_source_graph::PresetParameters>,
     virtualization: acacia_audio_mixer::event::virtual_behavior::VirtualSettings,
     _storage: MemoryReservation,
 }
 
 impl acacia_audio_mixer_control::preset::PlayPresetOptions for PreparedEventVoiceOptions {
+    fn preset(&self) -> Option<&acacia_audio_voice::voice::preset::AudioPreset> {
+        Some(&self.preset)
+    }
     fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         Some(&self.parameters)
     }
@@ -107,18 +111,18 @@ impl EventVoiceOptions {
         let playback_rate =
             (self.playback_rate * layer.map_or(1.0, |layer| layer.playback_rate)).clamp(1.0 / 16.0, 4.0);
         let time_stretch = self.time_stretch;
+        let preset = acacia_audio_voice::voice::preset::AudioPreset {
+            effects,
+            sends,
+            modulators: instance
+                .modulators
+                .map(|value| value.map(|value| value.definition))
+                .to_vec(),
+        };
         let options = AudioPlayOptions {
             listeners: instance.effective_listeners(),
             concurrency: Default::default(),
             time_stretch,
-            preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
-                effects,
-                sends,
-                modulators: instance
-                    .modulators
-                    .map(|value| value.map(|value| value.definition))
-                    .to_vec(),
-            }),
             use_clip_markers: false,
             spatializer: instance.definition.spatializer.clone(),
             bus: self.bus,
@@ -155,6 +159,7 @@ impl EventVoiceOptions {
         };
         Ok(PreparedEventVoiceOptions {
             options,
+            preset,
             parameters,
             virtualization: instance.definition.timeline.virtualization,
             _storage: storage,

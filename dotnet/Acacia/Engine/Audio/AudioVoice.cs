@@ -8,28 +8,6 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
     /// <summary>Runtime voice identifier.</summary>
     public AudioVoiceId Id { get; }
 
-    /// <summary>
-    /// Install or clear one of eight modulators, restarting its phase. Schedule playback in the future to configure
-    /// slots before the first sample.
-    /// </summary>
-    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
-    {
-        AudioModulator.ValidateSlot(slot);
-        FfiAudioModulator value = modulator?.ToNative() ?? default;
-        ThrowIfInvalid();
-        FfiAudioModulatorHandle handle;
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_voice_set_modulator(
-                Id.NativeValue,
-                (uint)slot,
-                (IntPtr)(&value),
-                (IntPtr)(&handle)
-            ),
-            "Modulator change failed"
-        );
-        return AudioModulation.FromNative(handle);
-    }
-
     /// <summary>Read the current installation handle, or null for an empty slot.</summary>
     public unsafe AudioModulation? GetModulator(int slot)
     {
@@ -206,7 +184,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    public unsafe AudioEffect AddEffect(AudioEffectKind type)
+    internal unsafe AudioEffect AddEffect(AudioEffectKind type)
     {
         if (!EnumGuards.IsDefined(type))
             throw new ArgumentOutOfRangeException(nameof(type));
@@ -242,7 +220,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         return new AudioEffect(handle);
     }
 
-    public void ApplyPreset(AudioPreset preset)
+    internal void ApplyPreset(AudioPreset preset)
     {
         ArgumentNullException.ThrowIfNull(preset);
         ThrowIfInvalid();
@@ -253,7 +231,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         );
     }
 
-    public AudioEffectLoadState PresetLoadState
+    internal AudioEffectLoadState PresetLoadState
     {
         get
         {
@@ -265,7 +243,7 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         }
     }
 
-    public string PresetLoadError
+    internal string PresetLoadError
     {
         get
         {
@@ -282,22 +260,6 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         AudioInterop.Check(NativeMethods.acacia_audio_voice_key_off(Id.NativeValue), "Audio voice key-off failed");
     }
 
-    public void SetSend(AudioBus target, float level, bool preFader = false)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        AudioGuards.RequireNonNegative(level, nameof(level));
-        ThrowIfInvalid();
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_voice_set_send(
-                Id.NativeValue,
-                target.Id.Value,
-                level,
-                preFader ? (byte)1 : (byte)0
-            ),
-            "Audio voice send change failed"
-        );
-    }
-
     public float GetSend(AudioBus target, bool preFader = false)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -310,16 +272,6 @@ public readonly partial struct AudioVoice : IEquatable<AudioVoice>
         if (!float.IsFinite(level))
             throw new InvalidOperationException(NativeErrors.Describe("Audio voice send read failed"));
         return level;
-    }
-
-    public void RemoveSend(AudioBus target, bool preFader = false)
-    {
-        ArgumentNullException.ThrowIfNull(target);
-        ThrowIfInvalid();
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_voice_remove_send(Id.NativeValue, target.Id.Value, preFader ? (byte)1 : (byte)0),
-            "Audio voice send removal failed"
-        );
     }
 
     /// <summary>A monitor of this voice; dispose it when done.</summary>

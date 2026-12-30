@@ -25,20 +25,24 @@ fn pause_freezes_envelopes_and_key_off_releases_them_after_resume() {
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
     let clip = AudioClip::buffered(Arc::from([1.0; 1024]), 48_000, 1, 1024, 1024.0 / 48_000.0);
-    let voice = audio.play(&clip, &AudioPlayOptions::default()).unwrap();
-    audio
-        .set_modulator(
-            voice,
-            0,
-            Some(Modulator::volume(
-                acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
-                    attack: 0.001,
-                    hold: 0.0,
-                    decay: 0.0,
-                    sustain: 1.0,
-                    release: 0.001,
-                },
-            )),
+    let voice = audio
+        .play(
+            &clip,
+            &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                options: AudioPlayOptions::default(),
+                preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
+                    modulators: vec![Some(Modulator::volume(
+                        acacia_audio_voice::voice::modulation::ModulatorSource::Ahdsr {
+                            attack: 0.001,
+                            hold: 0.0,
+                            decay: 0.0,
+                            sustain: 1.0,
+                            release: 0.001,
+                        },
+                    ))],
+                    ..Default::default()
+                }),
+            },
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -184,42 +188,37 @@ fn rendered(chunk: usize) -> Vec<f32> {
     let mut audio = AudioState::new(sender, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
     let clip = AudioClip::buffered(Arc::from([1.0; 2048]), 48_000, 1, 2048, 2048.0 / 48_000.0);
-    let voice = audio
+    let _voice = audio
         .play(
             &clip,
-            &AudioPlayOptions {
-                start_at: Some((17).into()),
-                ..Default::default()
+            &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                options: AudioPlayOptions {
+                    start_at: Some((17).into()),
+                    ..Default::default()
+                },
+                preset: Some(acacia_audio_voice::voice::preset::AudioPreset {
+                    modulators: vec![
+                        Some(Modulator::volume(
+                            acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
+                                waveform: LfoWaveform::Triangle,
+                                frequency_hz: 137.0,
+                                phase: 0.0,
+                                min: 0.2,
+                                max: 0.8,
+                            },
+                        )),
+                        Some(Modulator::volume(
+                            acacia_audio_voice::voice::modulation::ModulatorSource::Random {
+                                min: 0.5,
+                                max: 1.0,
+                                rate_hz: 800.0,
+                                seed: 19,
+                            },
+                        )),
+                    ],
+                    ..Default::default()
+                }),
             },
-        )
-        .unwrap();
-    audio
-        .set_modulator(
-            voice,
-            0,
-            Some(Modulator::volume(
-                acacia_audio_voice::voice::modulation::ModulatorSource::Lfo {
-                    waveform: LfoWaveform::Triangle,
-                    frequency_hz: 137.0,
-                    phase: 0.0,
-                    min: 0.2,
-                    max: 0.8,
-                },
-            )),
-        )
-        .unwrap();
-    audio
-        .set_modulator(
-            voice,
-            1,
-            Some(Modulator::volume(
-                acacia_audio_voice::voice::modulation::ModulatorSource::Random {
-                    min: 0.5,
-                    max: 1.0,
-                    rate_hz: 800.0,
-                    seed: 19,
-                },
-            )),
         )
         .unwrap();
     for command in receiver.try_iter() {
@@ -262,7 +261,11 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
         rate_hz: 0.0,
         seed: 0,
     });
-    assert!(audio.set_modulator(voice, 0, Some(definition)).is_err());
+    let preset = acacia_audio_voice::voice::preset::AudioPreset {
+        modulators: vec![Some(definition)],
+        ..Default::default()
+    };
+    assert!(audio.apply_preset(voice, &preset).is_err());
     assert_eq!(
         audio
             .modulator_handle(voice, 0)
@@ -272,7 +275,7 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
     );
     let mut mixer = MixerEngine::new_from_config(&config);
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
-    audio.set_modulator(voice, 0, Some(definition)).unwrap();
+    audio.apply_preset(voice, &preset).unwrap();
     mixer.apply_command(receiver.recv().unwrap()).unwrap();
     assert_eq!(
         audio
@@ -281,7 +284,17 @@ fn failed_modulator_edit_preserves_game_side_state_and_invalid_commands_are_igno
             .map(|handle| audio.modulator(handle).unwrap()),
         Some(definition)
     );
-    assert!(audio.set_modulator(voice, 8, None).is_err());
+    assert!(
+        audio
+            .apply_preset(
+                voice,
+                &acacia_audio_voice::voice::preset::AudioPreset {
+                    modulators: vec![None; 9],
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
     mixer
         .apply_command(AudioCommand::SetVoiceModulator {
             initial_control: None,

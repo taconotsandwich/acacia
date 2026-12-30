@@ -15,10 +15,10 @@ Package: `acacia-audio`. Zone: runtime.
 - Owns `AudioState`: the command sender, `VoicePool`, tracked voices
   (`TrackedVoice`), banks, processors, the `StreamDriver`, reverb sends,
   spatializers and per-domain lane state.
-- Owns playback control: `play` for a clip or source graph, streamed
-  and live voices, oscillators, granular and MIDI voices; stop, pause,
-  seek, loops, volume, rate, pan, placement, presets, effects,
-  modulators, sends, automation, time stretch and tape speed.
+- Owns playback control: `play`, streamed/live/oscillator/granular/MIDI
+  voices, stop/pause/seek/loops, volume/rate/pan/placement, effect param
+  and modulator controls, automation, time stretch and tape speed (chain
+  and preset edits stay on `AudioState`, not `Audio`).
 - Owns the output: device and mode switching, manual rendering, haptic
   motors, audio objects, soundfield output and secondary outputs.
 - Owns source tracking (`AudioSourceTracking`, `AudioSourceKey`), source

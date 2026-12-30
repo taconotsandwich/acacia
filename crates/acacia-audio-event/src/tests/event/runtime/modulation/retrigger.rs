@@ -66,28 +66,6 @@ fn event_modulator_release_does_not_gate_future_voice_starts() {
 }
 
 #[test]
-fn event_modulator_replacement_and_pending_controls_are_one_queue_transaction() {
-    let (mut h, id, old) = playing(1);
-    let next = h
-        .events
-        .set_modulator(id, 0, Some(envelope(0.001, 0.001)))
-        .unwrap()
-        .unwrap();
-    h.events.restart_modulator(next).unwrap();
-    h.events.release_modulator(next).unwrap();
-    assert!(h.events.restart_modulator(old).is_err());
-    assert!(h.events.release_modulator(old).is_err());
-    h.tick();
-    assert_eq!(h.receiver.len(), 1);
-    assert_level(&h.render(49), 0.0);
-    h.tick();
-    assert!(h.receiver.is_empty());
-    h.events.restart_modulator(next).unwrap();
-    h.tick();
-    assert_level(&h.render(49)[96..], 1.0);
-}
-
-#[test]
 fn event_key_off_and_modulator_restart_respect_call_order() {
     for restart_last in [false, true] {
         let (mut h, id, handle) = playing(8);

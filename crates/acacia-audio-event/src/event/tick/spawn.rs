@@ -131,7 +131,6 @@ impl AudioEvents {
             layer_volume: 1.0,
             layer_playback_rate: 1.0,
             layer: None,
-            sends: instance.sends,
             modulators: instance.modulators,
             id: voice,
             monitor: tick.audio.voice_monitor(voice).expect("accepted voice has a monitor"),

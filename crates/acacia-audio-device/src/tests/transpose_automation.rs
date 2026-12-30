@@ -60,14 +60,16 @@ impl Fixture {
         let voice = audio
             .play(
                 &AudioClip::buffered(samples, RATE, 1, length as u64, length as f64 / f64::from(RATE)),
-                &AudioPlayOptions {
-                    preset,
-                    start_at: Some((ORIGIN + start).into()),
-                    time_stretch: AudioTimeStretchOptions {
-                        quality: TimeStretchQuality::LowLatency,
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        start_at: Some((ORIGIN + start).into()),
+                        time_stretch: AudioTimeStretchOptions {
+                            quality: TimeStretchQuality::LowLatency,
+                            ..Default::default()
+                        },
                         ..Default::default()
                     },
-                    ..Default::default()
+                    preset,
                 },
             )
             .unwrap();

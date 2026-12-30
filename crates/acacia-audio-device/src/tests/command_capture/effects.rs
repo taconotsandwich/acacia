@@ -167,12 +167,12 @@ fn command_capture_replay_rebuilds_every_builtin_voice_effect_and_parameter_edit
             .audio
             .play(
                 &clip(),
-                &AudioPlayOptions {
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: looping(),
                     preset: Some(AudioPreset {
                         effects: vec![config.clone().into()],
                         ..Default::default()
                     }),
-                    ..looping()
                 },
             )
             .unwrap();
@@ -278,7 +278,16 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
         min: 0.4,
         max: 1.0,
     });
-    let modulator = run.audio.set_modulator(voice, 0, Some(modulation)).unwrap().unwrap();
+    run.audio
+        .apply_preset(
+            voice,
+            &AudioPreset {
+                modulators: vec![Some(modulation)],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let modulator = run.audio.modulator_handle(voice, 0).unwrap().unwrap();
     run.render(173);
     run.audio.set_tempo(voice, 0.75).unwrap();
     run.audio
@@ -289,7 +298,7 @@ fn command_capture_replay_tracks_automation_modulator_restarts_and_live_time_str
     run.audio.set_tempo(voice, 1.25).unwrap();
     run.audio.cancel_automation(volume).unwrap();
     run.render(2191);
-    run.audio.remove_modulator(modulator).unwrap();
+    run.audio.apply_preset(voice, &AudioPreset::default()).unwrap();
     run.render(129);
     capture.stop();
     let log = capture.snapshot();

@@ -1,10 +1,9 @@
 use super::AudioState;
 use acacia_audio_core::{AudioError, AudioVoiceId};
 use acacia_audio_mixer::command::AudioCommand;
-use acacia_audio_voice::voice::modulation::ModulatorInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorActionInternal;
 use acacia_audio_voice::voice::modulation::control::ModulatorHandleInternal;
-use acacia_audio_voice::voice::modulation::control::{ModulatorSlot, invalid_handle, validate_slot};
+use acacia_audio_voice::voice::modulation::control::{invalid_handle, validate_slot};
 use acacia_audio_voice::{
     voice::modulation::AudioModulation, voice::modulation::Modulator, voice::modulation::ModulatorAction,
     voice::modulation::ModulatorOwner,
@@ -39,14 +38,6 @@ impl AudioState {
         handle.resolve(self.modulator_voice(voice)?.modulators[handle.slot])
     }
 
-    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
-        self.modulator(handle)?;
-        let ModulatorOwner::Voice(voice) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        self.set_modulator(voice, handle.slot, None).map(|_| ())
-    }
-
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after
     /// key-off. Preserves the handle, source position, loop state and pause state.
     pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
@@ -57,18 +48,6 @@ impl AudioState {
     /// release; repeated release is idempotent until the envelope is restarted.
     pub fn release_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Release)
-    }
-
-    /// Install or clear a sample-rate modulator. Installation restarts its
-    /// phase; voice or bus pause freezes it, while seek and looping do not.
-    /// Schedule the voice in the future to install slots before its first sample.
-    pub fn set_modulator(
-        &mut self,
-        voice: AudioVoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-    ) -> Result<Option<AudioModulation>, AudioError> {
-        self.install_modulator(voice, slot, modulator, None)
     }
 }
 
@@ -87,45 +66,5 @@ impl AudioState {
             slot: handle.slot,
             action,
         })
-    }
-
-    pub(crate) fn install_modulator(
-        &mut self,
-        voice: AudioVoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-        initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<AudioModulation>, AudioError> {
-        validate_slot(slot)?;
-        self.modulator_voice(voice)?;
-        if let Some(modulator) = modulator {
-            modulator.validate()?;
-            modulator.validate_custom_target(|slot| {
-                self.tracked_voices[&voice].effects[slot]
-                    .as_ref()
-                    .filter(|effect| effect.kind == acacia_audio_effects::effects::AudioEffectKind::Custom)
-                    .map(|effect| &effect.parameters[..])
-            })?;
-            if let Some(action) = initial_control {
-                action.validate(modulator)?;
-            }
-        }
-        let prepared = if modulator.is_some_and(|m| m.transposes()) {
-            self.prepare_transposition(voice)?
-        } else {
-            None
-        };
-        let prepared_now = prepared.is_some();
-        self.send_control(AudioCommand::SetVoiceModulator {
-            voice_id: voice,
-            slot,
-            modulator,
-            initial_control,
-            prepared,
-        })?;
-        let tracked = self.tracked_voices.get_mut(&voice).expect("validated voice");
-        tracked.modulators[slot] = modulator.map(ModulatorSlot::new);
-        tracked.time_stretch_prepared |= prepared_now;
-        Ok(tracked.modulators[slot].map(|value| value.handle(ModulatorOwner::Voice(voice), slot)))
     }
 }

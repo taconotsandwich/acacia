@@ -194,39 +194,55 @@ fn effect_clock_curves_cross_blocks_and_cancel_to_latest_base() {
 
 #[test]
 fn effect_curves_override_base_before_modulation_and_keep_time_through_bypass() {
-    let mut h = Harness::gain(false);
-    let curve = h.schedule(0, &[point(0, -12.0), point(20, 8.0)]).unwrap();
-    h.audio
-        .set_modulator(
-            h.voice,
-            0,
-            Some(Modulator::effect_parameter(
-                0,
-                AudioEffectKind::Gain,
-                0,
-                2.0,
-                ModulatorSource::Random {
-                    min: 1.0,
-                    max: 1.0,
-                    rate_hz: 0.0,
-                    seed: 0,
-                },
-            )),
-        )
-        .unwrap();
-    assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
-    h.set(0, 5.0);
-    assert!((h.sample() - 0.1 * db(-9.0)).abs() < 1e-6);
-    h.audio.set_modulator(h.voice, 0, None).unwrap();
-    assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
-    h.bypass(true);
-    let mut dry = [0.0; 10];
-    h.render(&mut dry);
-    assert_eq!(dry, [0.1; 10]);
-    h.bypass(false);
-    assert!((h.sample() - 0.1 * db(1.0)).abs() < 1e-6);
-    h.cancel(curve).unwrap();
-    assert!((h.sample() - 0.1 * db(5.0)).abs() < 1e-6);
+    let modulator = Modulator::effect_parameter(
+        0,
+        AudioEffectKind::Gain,
+        0,
+        2.0,
+        ModulatorSource::Random {
+            min: 1.0,
+            max: 1.0,
+            rate_hz: 0.0,
+            seed: 0,
+        },
+    );
+    for bus in [false, true] {
+        let mut h = Harness::gain(bus);
+        if bus {
+            h.mixer.set_modulator(AudioBusId(0), 0, Some(modulator)).unwrap();
+        } else {
+            h.audio
+                .apply_preset(
+                    h.voice,
+                    &acacia_audio_voice::voice::preset::AudioPreset {
+                        effects: vec![AudioEffectConfig::Gain { gain_db: 3.0 }.into()],
+                        modulators: vec![Some(modulator)],
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+            h.effect = h.audio.effect_handle(h.voice, 0).unwrap();
+        }
+        let curve = h.schedule(0, &[point(0, -12.0), point(20, 8.0)]).unwrap();
+        assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
+        h.set(0, 5.0);
+        assert!((h.sample() - 0.1 * db(-9.0)).abs() < 1e-6);
+        if bus {
+            h.mixer.set_modulator(AudioBusId(0), 0, None).unwrap();
+            assert!((h.sample() - 0.1 * db(-10.0)).abs() < 1e-6);
+        } else {
+            assert!((h.sample() - 0.1 * db(-8.0)).abs() < 1e-6);
+        }
+        h.bypass(true);
+        let mut dry = [0.0; 10];
+        h.render(&mut dry);
+        assert_eq!(dry, [0.1; 10]);
+        h.bypass(false);
+        let offset = if bus { 0.0 } else { 2.0 };
+        assert!((h.sample() - 0.1 * db(1.0 + offset)).abs() < 1e-6);
+        h.cancel(curve).unwrap();
+        assert!((h.sample() - 0.1 * db(5.0 + offset)).abs() < 1e-6);
+    }
 }
 
 #[test]

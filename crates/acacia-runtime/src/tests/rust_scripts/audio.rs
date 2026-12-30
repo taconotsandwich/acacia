@@ -86,3 +86,42 @@ fn audio_script_plays_changes_effects_and_reads_host_notices() {
     assert_eq!(script_fixture::script_audio_plugin_beats(), 1);
     drop(engine);
 }
+
+#[test]
+fn audio_script_controls_bus_volume_mute_solo_and_pause_through_script_mixer() {
+    let _guard = super::fixtures::lock_fixtures();
+    let mut app = super::fixture_app();
+    script_fixture::script_audio_plugin_reset();
+    let config = AudioMixerSettings::default();
+    let mut engine = MixerEngine::new_from_config(&config);
+    let (sender, receiver) = crossbeam_channel::bounded(16);
+    let state = AudioState::new(sender, &config);
+    let mixer = AudioMixer::new(state.mixer_parts(), &config).unwrap();
+    app.add_resource(state.into_audio());
+    app.add_resource(mixer);
+    wire_native_rust_scripts(&mut app).unwrap();
+    PendingScriptFields::register(&mut app.world);
+    let entity = app.world.spawn();
+    let mut pending = PendingScriptFields::default();
+    pending.insert_authored_fields_with_enabled(
+        "acacia_runtime::AudioMixerBusProbe".into(),
+        acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap(),
+        true,
+    );
+    app.world.add_component(entity, pending);
+    run_native_boot_attach(&mut app).unwrap();
+    app.run_once();
+    assert_eq!(script_fixture::script_audio_mixer_bus_updates(), 1);
+    let mixer = app.world.resource::<AudioMixer>();
+    assert_eq!(mixer.bus_volume(AudioBusId::MUSIC), Some(0.25));
+    assert_eq!(mixer.bus_muted(AudioBusId::MUSIC), Some(true));
+    assert_eq!(mixer.bus_soloed(AudioBusId::MUSIC), Some(true));
+    assert_eq!(mixer.bus_paused(AudioBusId::MUSIC), Some(true));
+    let mut applied = 0usize;
+    for command in receiver.try_iter() {
+        engine.apply_command(command).unwrap();
+        applied += 1;
+    }
+    assert_eq!(applied, 4);
+    drop(engine);
+}

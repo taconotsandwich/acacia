@@ -81,7 +81,7 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(())
     }
 
-    pub fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState> {
+    pub(crate) fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState> {
         let bus = self.bus(bus)?;
         #[cfg(feature = "convolution")]
         {

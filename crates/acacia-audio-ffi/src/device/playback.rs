@@ -4,13 +4,13 @@ use crate::ffi_types::{
 };
 use acacia_audio_core::{AudioClip, AudioError, AudioVoiceId};
 use acacia_audio_device::AudioState;
-use acacia_audio_mixer::{schema::output::AmbisonicOrder, state::options::AudioPlayOptions};
+use acacia_audio_mixer::schema::output::AmbisonicOrder;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::{report, set_last_error};
 use acacia_scripting_core::ffi::access::write_world as with_world_mut;
 
-use super::options::FfiAudioPlayOptions;
+use super::options::{FfiAudioPlayOptions, ResolvedPlayOptions};
 use super::playback_common::Playback;
 use super::{resolve_audio_clip_handle, status_from_audio_error};
 
@@ -21,7 +21,7 @@ unsafe fn play_with(
     asset_handle: u64,
     playback: Playback<'_>,
     out_voice_id: Out<'_, u32>,
-    start: impl FnOnce(&mut AudioState, &AudioClip, &AudioPlayOptions) -> Result<AudioVoiceId, AudioError>,
+    start: impl FnOnce(&mut AudioState, &AudioClip, &ResolvedPlayOptions) -> Result<AudioVoiceId, AudioError>,
 ) -> StatusCode {
     if out_voice_id.is_null() {
         return report("out_voice_id", ArgError::Null { len: None });

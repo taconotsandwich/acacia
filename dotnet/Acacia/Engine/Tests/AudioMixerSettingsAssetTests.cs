@@ -1,4 +1,5 @@
 using Acacia.Engine.Audio;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Serialization;
 using Xunit;
 
@@ -429,5 +430,65 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
         Assert.Throws<TreeValueException>(() => DataBridge.ReloadCachedDataAsset(Id, payload));
         Assert.Same(master, settings.Master);
         Assert.Equal(-4f, settings.Master.VolumeDb);
+    }
+
+    [Fact]
+    public void SavedMixerSettingsWithEffectsLoadsAndSavesUnchanged()
+    {
+        Load(
+            """
+            type = "AudioMixerSettingsAsset"
+            [master]
+            volume_db = -3.0
+            [[master.effects]]
+            type = "Gain"
+            gain_db = -6.0
+            [[master.effects]]
+            type = "MultibandDynamics"
+            low_crossover_hz = 200.0
+            high_crossover_hz = 2500.0
+            lookahead_ms = 5.0
+            sidechain = 1
+            top_crossover_hz = 7000.0
+            [[master.effects.bands]]
+            upper_threshold_db = -12.0
+            [[master.effects.bands]]
+            lower_ratio = 0.5
+            [[master.effects.bands]]
+            gain_db = -4.0
+            [master.effects.top_band]
+            gain_db = 1.5
+            [[buses]]
+            name = "Music"
+            id = 1
+            volume_db = -2.0
+            [[buses.effects]]
+            type = "Reverb"
+            decay_seconds = 3.5
+            [[buses.effects]]
+            type = "ConvolutionReverb"
+            ir = "project://assets/hall.wav"
+            mix = 0.25
+            """
+        );
+        var loaded = ProjectSettings.Get<AudioMixerSettingsAsset>();
+        byte[] saved = TreeSerializer.Write(loaded);
+        var reloaded = TreeSerializer.Read<AudioMixerSettingsAsset>(saved, TreeLoadMode.Strict);
+
+        Assert.Equal(loaded.Master.VolumeDb, reloaded.Master.VolumeDb);
+        Assert.Equal(2, reloaded.Master.Effects.Length);
+        Assert.Equal(AudioEffectKind.Gain, reloaded.Master.Effects[0].Kind);
+        Assert.Equal(loaded.Master.Effects[0].Parameters, reloaded.Master.Effects[0].Parameters);
+        Assert.Equal(AudioEffectKind.MultibandDynamics, reloaded.Master.Effects[1].Kind);
+        Assert.Equal(AudioBusId.Music, reloaded.Master.Effects[1].Sidechain);
+        Assert.Equal(loaded.Master.Effects[1].Parameters, reloaded.Master.Effects[1].Parameters);
+        var music = Assert.Single(reloaded.Buses);
+        Assert.Equal("Music", music.Name);
+        Assert.Equal(2, music.Effects.Length);
+        Assert.Equal(AudioEffectKind.Reverb, music.Effects[0].Kind);
+        Assert.Equal(loaded.Buses[0].Effects[0].Parameters, music.Effects[0].Parameters);
+        Assert.Equal(AudioEffectKind.ConvolutionReverb, music.Effects[1].Kind);
+        Assert.Equal("project://assets/hall.wav", music.Effects[1].ImpulseResponse);
+        Assert.Equal(loaded.Buses[0].Effects[1].Parameters, music.Effects[1].Parameters);
     }
 }

@@ -65,16 +65,18 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    bus: AudioBusId(41),
-                    looping: true,
-                    volume: 0.25,
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        bus: AudioBusId(41),
+                        looping: true,
+                        volume: 0.25,
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
                         modulators,
                         sends,
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
             .unwrap();
@@ -158,9 +160,19 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     let mut output = [0.0];
     h.render(&mut output);
     assert_eq!(output, [0.0]);
-    h.audio
-        .set_send(h.voice, AudioBusId(9), 1.0, AudioSendTap::PreFader)
-        .unwrap();
+    let set_send = |h: &Harness, bus: u32, level: f32| {
+        h.audio
+            .try_send(AudioCommand::SetVoiceSend {
+                voice_id: h.voice,
+                send: VoiceSend {
+                    bus: AudioBusId(bus),
+                    level,
+                    tap: AudioSendTap::PreFader,
+                },
+            })
+            .unwrap();
+    };
+    set_send(&h, 9, 1.0);
     h.render(&mut output);
     assert_eq!(output, [0.25]);
     h.audio.pause(h.voice).unwrap();
@@ -168,23 +180,23 @@ fn dormant_send_phase_continues_and_target_does_not_follow_reused_route_slot() {
     h.audio.resume(h.voice).unwrap();
     h.render(&mut output);
     assert_eq!(output, [0.5]);
-    h.audio
-        .remove_send(h.voice, AudioBusId(9), AudioSendTap::PreFader)
-        .unwrap();
-    h.audio
-        .set_send(h.voice, AudioBusId(31), 0.75, AudioSendTap::PreFader)
-        .unwrap();
+    set_send(&h, 9, 0.0);
+    set_send(&h, 31, 0.75);
     h.render(&mut output);
     assert_eq!(output, [0.75]);
-    h.audio
-        .remove_send(h.voice, AudioBusId(31), AudioSendTap::PreFader)
-        .unwrap();
-    h.audio
-        .set_send(h.voice, AudioBusId(9), 1.0, AudioSendTap::PreFader)
-        .unwrap();
+    set_send(&h, 31, 0.0);
+    set_send(&h, 9, 1.0);
     h.render(&mut output);
     assert_eq!(output, [0.0]);
-    h.audio.set_modulator(h.voice, 0, None).unwrap();
+    h.audio
+        .try_send(AudioCommand::SetVoiceModulator {
+            voice_id: h.voice,
+            slot: 0,
+            modulator: None,
+            initial_control: None,
+            prepared: None,
+        })
+        .unwrap();
     h.render(&mut output);
     assert_eq!(output, [1.0]);
 }

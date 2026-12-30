@@ -16,7 +16,7 @@ use acacia_audio_voice::voice::modulation::ModulatorSource;
 mod retrigger;
 
 #[test]
-fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release() {
+fn event_modulator_handles_survive_stop_start_and_reject_release() {
     let mut h = Harness::new(8);
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(event(vec![gain(0.5)]))).unwrap();
@@ -38,46 +38,10 @@ fn event_modulator_handles_survive_stop_start_and_reject_replacement_and_release
     h.tick();
     h.render(1);
     assert_eq!(h.events.modulator_handle(id, 0).unwrap(), Some(first));
-    let next = h.events.set_modulator(id, 0, Some(gain(0.5))).unwrap().unwrap();
-    assert_ne!(first, next);
-    assert!(h.events.remove_modulator(first).is_err());
-    assert_eq!(h.events.modulator(next).unwrap(), gain(0.5));
-    h.events.remove_modulator(next).unwrap();
-    assert!(h.events.modulator(next).is_err());
-    let last = h.events.set_modulator(id, 0, Some(gain(0.25))).unwrap().unwrap();
     h.events.release(id).unwrap();
-    assert!(h.events.modulator(last).is_err());
-    assert!(h.events.remove_modulator(last).is_err());
-}
-
-#[test]
-fn identical_event_modulator_replacement_restarts_phase_after_queue_retry() {
-    let mut h = Harness::new(1);
-    h.clip("tone", 48_000);
-    let lfo = Modulator::volume(ModulatorSource::Lfo {
-        waveform: LfoWaveform::Saw,
-        frequency_hz: 1000.0,
-        phase: 0.0,
-        min: 0.0,
-        max: 1.0,
-    });
-    let id = h.events.create(Arc::new(event(vec![lfo]))).unwrap();
-    h.events.start(id, Quantization::Immediate).unwrap();
-    h.tick();
-    h.render(12);
-    let first = h.events.modulator_handle(id, 0).unwrap().unwrap();
-    h.audio.set_paused(false).unwrap();
-    let second = h.events.set_modulator(id, 0, Some(lfo)).unwrap().unwrap();
-    h.tick();
-    assert_ne!(first, second);
     assert!(h.events.modulator(first).is_err());
-    assert_eq!(h.events.modulator(second).unwrap(), lfo);
-    assert_level(&h.render(1), 0.25);
-    h.tick();
-    assert_level(&h.render(1), 0.0);
-    h.tick();
-    assert!(h.receiver.is_empty());
-    assert_level(&h.render(1), 1.0 / 48.0);
+    assert!(h.events.modulator_handle(id, 0).is_err());
+    assert!(h.events.restart_modulator(first).is_err());
 }
 
 fn gain(value: f32) -> Modulator {
@@ -178,7 +142,7 @@ fn authored_modulation_starts_atomically_and_multiplies_parameter_automation() {
 }
 
 #[test]
-fn event_pitch_modulation_reaches_new_and_existing_voices() {
+fn event_pitch_modulation_reaches_voices_without_mutating_base_rate() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let playback_rate = Modulator::playback_rate(gain(2.0).source);
@@ -188,84 +152,7 @@ fn event_pitch_modulation_reaches_new_and_existing_voices() {
     assert_level(&h.render(48), 1.0);
     h.tick();
     assert!((h.events.timeline_position(id) - 96.0 / 48_000.0).abs() < 1e-8);
-    h.events
-        .set_modulator(id, 0, Some(Modulator::playback_rate(gain(0.5).source)))
-        .unwrap();
-    h.tick();
-    h.render(48);
-    h.tick();
-    assert!((h.events.timeline_position(id) - 120.0 / 48_000.0).abs() < 1e-8);
     assert_eq!(h.events.instance(id).unwrap().playback_rate(), 1.0);
-}
-
-#[test]
-fn cleared_slots_keep_later_indices_on_live_voices_and_after_restart() {
-    let mut h = Harness::new(8);
-    h.clip("tone", 48_000);
-    let id = h.events.create(Arc::new(event(vec![gain(0.5), gain(0.25)]))).unwrap();
-    h.events.start(id, Quantization::Immediate).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.125);
-    h.events.set_modulator(id, 0, None).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.25);
-    h.events.stop(id, AudioFade::NONE).unwrap();
-    h.tick();
-    h.render(1);
-    h.tick();
-    assert_eq!(h.events.state(id), EventState::Stopped);
-    assert_eq!(
-        h.events
-            .modulator_handle(id, 0)
-            .unwrap()
-            .map(|handle| h.events.modulator(handle).unwrap()),
-        None
-    );
-    assert_eq!(
-        h.events
-            .modulator_handle(id, 1)
-            .unwrap()
-            .map(|handle| h.events.modulator(handle).unwrap()),
-        Some(gain(0.25))
-    );
-    h.events.start(id, Quantization::Immediate).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.25);
-    h.events.set_modulator(id, 1, Some(gain(0.75))).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.75);
-    h.events.release(id).unwrap();
-    assert!(h.events.modulator_handle(id, 0).is_err());
-    assert!(h.events.set_modulator(id, 0, None).is_err());
-}
-
-#[test]
-fn queue_pressure_retries_each_voice_and_each_slot_without_restarting_accepted_slots() {
-    let mut h = Harness::new(1);
-    h.clip("tone", 48_000);
-    let mut definition = event(vec![gain(0.5), gain(0.5)]);
-    definition.instrument = Instrument::Scatterer {
-        clips: vec!["tone".into()],
-        interval_seconds: (0.0, 0.0),
-        spread: 0.0,
-        count: 2,
-    };
-    let id = h.events.create(Arc::new(definition)).unwrap();
-    h.events.start(id, Quantization::Immediate).unwrap();
-    h.tick();
-    assert_level(&h.render(1), 0.25);
-    h.tick();
-    assert_level(&h.render(1), 0.5);
-    h.events.set_modulator(id, 0, Some(gain(0.25))).unwrap();
-    h.events.set_modulator(id, 1, None).unwrap();
-    for expected in [0.375, 0.5, 0.375, 0.5] {
-        h.tick();
-        assert_eq!(h.receiver.len(), 1);
-        assert_level(&h.render(1), expected);
-    }
-    h.tick();
-    assert!(h.receiver.is_empty());
-    assert!(h.events.instance(id).unwrap().error().is_none());
 }
 
 #[test]
@@ -292,8 +179,7 @@ fn modulation_phase_freezes_on_pause_and_is_not_reset_by_event_ticks() {
     h.events.resume(id).unwrap();
     h.tick();
     assert_level(&h.render(1), 0.25);
-    assert!(h.events.set_modulator(id, 8, None).is_err());
-    assert!(h.events.set_modulator(id, 0, Some(gain(f32::NAN))).is_err());
+    assert!(h.events.modulator_handle(id, 8).is_err());
     assert_eq!(
         h.events
             .modulator_handle(id, 0)
@@ -315,13 +201,10 @@ fn key_off_before_play_starts_in_release_even_with_a_single_command_queue() {
     assert_level(&h.render(480), 0.0);
     h.tick();
     assert!(h.receiver.is_empty());
-    h.events.set_modulator(id, 0, Some(envelope(0.2, 0.1))).unwrap();
-    h.tick();
-    assert_level(&h.render(480), 0.0);
 }
 
 #[test]
-fn key_off_releases_from_the_current_level_and_replacement_keeps_the_gate_closed() {
+fn key_off_releases_from_the_current_level() {
     let mut h = Harness::new(1);
     h.clip("tone", 48_000);
     let id = h.events.create(Arc::new(event(vec![envelope(0.0, 0.01)]))).unwrap();
@@ -333,7 +216,4 @@ fn key_off_releases_from_the_current_level_and_replacement_keeps_the_gate_closed
     let output = h.render(241);
     assert_level(&output[..2], 1.0);
     assert_level(&output[480..], 0.5);
-    h.events.set_modulator(id, 0, Some(envelope(0.1, 0.01))).unwrap();
-    h.tick();
-    assert_level(&h.render(480), 0.0);
 }

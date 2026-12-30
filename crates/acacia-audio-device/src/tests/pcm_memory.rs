@@ -27,7 +27,11 @@ fn live_pcm_admission_and_full_command_queue_leave_existing_subscription_intact(
             let mut audio = AudioState::new(sender.clone(), &config);
             let mut mixer = AudioMixer::new(audio.mixer_parts(), &config).unwrap();
             let clip = acacia_audio_core::AudioClip::buffered(Arc::from([0.25; 8]), 48_000, 1, 8, 8.0 / 48_000.0);
-            let voice = voice_tap.then(|| audio.play(&clip, &Default::default()).unwrap());
+            let voice = voice_tap.then(|| {
+                audio
+                    .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
+                    .unwrap()
+            });
             let _voice_command = receiver.try_recv().ok();
             let memory = audio.memory();
             let before = memory.usage(None).reserved_bytes;

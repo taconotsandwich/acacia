@@ -27,10 +27,13 @@ fn fixture() -> (AudioState, MixerEngine, crossbeam_channel::Receiver<AudioComma
     )
 }
 
-fn options(names: &[&str]) -> AudioPlayOptions {
-    AudioPlayOptions {
-        looping: true,
-        marker_positions: vec![0.001],
+fn options(names: &[&str]) -> acacia_audio_mixer_control::preset::PresetPlayOptions {
+    acacia_audio_mixer_control::preset::PresetPlayOptions {
+        options: AudioPlayOptions {
+            looping: true,
+            marker_positions: vec![0.001],
+            ..Default::default()
+        },
         preset: Some(AudioPreset {
             effects: names
                 .iter()
@@ -45,7 +48,6 @@ fn options(names: &[&str]) -> AudioPlayOptions {
                 .collect(),
             ..Default::default()
         }),
-        ..Default::default()
     }
 }
 
@@ -341,7 +343,7 @@ fn invalid_initial_impulse_references_restore_the_previous_voice_allocation() {
         .unwrap();
     engine.apply_command(commands.recv().unwrap()).unwrap();
     let mut invalid = options(&[""]);
-    invalid.priority = 200;
+    invalid.options.priority = 200;
     assert!(audio.play(&super::clip(), &invalid).is_err());
     assert_eq!(audio.voice_pool.virtual_count(), 1);
     assert!(commands.is_empty());

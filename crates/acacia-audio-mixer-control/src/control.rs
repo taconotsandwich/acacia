@@ -252,6 +252,15 @@ impl<H: ControlHost> AudioMixer<H> {
     pub fn bus_volume(&self, id: AudioBusId) -> Option<f32> {
         self.bus(id).map(|bus| bus.volume)
     }
+    pub fn bus_muted(&self, id: AudioBusId) -> Option<bool> {
+        self.bus(id).map(|bus| bus.muted)
+    }
+    pub fn bus_soloed(&self, id: AudioBusId) -> Option<bool> {
+        self.bus(id).map(|bus| bus.soloed)
+    }
+    pub fn bus_paused(&self, id: AudioBusId) -> Option<bool> {
+        self.bus(id).map(|bus| bus.paused)
+    }
     pub fn find_bus(&self, path: &str) -> Option<AudioBusId> {
         self.buses.iter().find(|b| b.path == path).map(|b| b.id)
     }

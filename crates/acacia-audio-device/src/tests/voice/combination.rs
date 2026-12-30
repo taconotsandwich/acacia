@@ -39,8 +39,22 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
             h.render(block);
         }
         assert!(output.iter().all(|value| (*value - 0.1 * db(8.0)).abs() < 1e-6));
+        h.audio.cancel_automation(curve).unwrap();
+        let multiply = gain(2.0, constant(1.0)).with_combination(Multiply);
         h.audio
-            .set_modulator(h.voice, 0, Some(gain(2.0, saw()).with_combination(Replace)))
+            .apply_preset(
+                h.voice,
+                &AudioPreset {
+                    effects: vec![AudioEffectConfig::Gain { gain_db: 3.0 }.into()],
+                    modulators: vec![Some(gain(2.0, saw()).with_combination(Replace)), Some(multiply)],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+        let effect = h.audio.effect_handle(h.voice, 0).unwrap();
+        let curve = h
+            .audio
+            .schedule_automation(ClockAutomationTarget::EffectParameter { effect, index: 0 }, &point(5.0))
             .unwrap();
         for block in output.chunks_mut(chunk) {
             h.render(block);
@@ -50,52 +64,76 @@ fn ordered_combinations_follow_automation_and_restore_latest_effect_base() {
         }
         h.audio.set_effect_param(effect, 0, 7.0).unwrap();
         h.audio.cancel_automation(curve).unwrap();
-        h.audio.set_modulator(h.voice, 0, None).unwrap();
+        h.audio
+            .apply_preset(
+                h.voice,
+                &AudioPreset {
+                    effects: vec![AudioEffectConfig::Gain { gain_db: 7.0 }.into()],
+                    modulators: vec![None, Some(multiply)],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         assert!((h.sample() - 0.1 * db(14.0)).abs() < 1e-6);
-        h.audio.set_modulator(h.voice, 1, None).unwrap();
+        h.audio
+            .apply_preset(
+                h.voice,
+                &AudioPreset {
+                    effects: vec![AudioEffectConfig::Gain { gain_db: 7.0 }.into()],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         assert!((h.sample() - 0.1 * db(7.0)).abs() < 1e-6);
     }
 }
 
 #[test]
 fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
-    let mut h = Harness::new(
-        &[0.1; 4],
-        true,
-        vec![],
-        vec![
-            Modulator::volume(constant(-0.25)).with_combination(Add),
-            Modulator::volume(constant(2.0)),
-        ],
-    );
+    let mut modulators = vec![
+        Some(Modulator::volume(constant(-0.25)).with_combination(Add)),
+        Some(Modulator::volume(constant(2.0))),
+    ];
+    let mut h = Harness::new(&[0.1; 4], true, vec![], modulators.iter().flatten().copied().collect());
     let curve = h
         .audio
         .schedule_automation(ClockAutomationTarget::VoiceGain(h.voice), &point(0.5))
         .unwrap();
     assert!((h.sample() - 0.05).abs() < 1e-6);
+    modulators.push(Some(Modulator::volume(constant(0.75)).with_combination(Replace)));
     h.audio
-        .set_modulator(
+        .apply_preset(
             h.voice,
-            2,
-            Some(Modulator::volume(constant(0.75)).with_combination(Replace)),
+            &AudioPreset {
+                modulators: modulators.clone(),
+                ..Default::default()
+            },
         )
         .unwrap();
     assert!((h.sample() - 0.075).abs() < 1e-6);
+    modulators.push(Some(Modulator::volume(constant(-1.0)).with_combination(Add)));
     h.audio
-        .set_modulator(
+        .apply_preset(
             h.voice,
-            3,
-            Some(Modulator::volume(constant(-1.0)).with_combination(Add)),
+            &AudioPreset {
+                modulators: modulators.clone(),
+                ..Default::default()
+            },
         )
         .unwrap();
     assert_eq!(h.sample(), 0.0);
+    modulators.push(Some(Modulator::volume(constant(0.5)).with_combination(Add)));
     h.audio
-        .set_modulator(h.voice, 4, Some(Modulator::volume(constant(0.5)).with_combination(Add)))
+        .apply_preset(
+            h.voice,
+            &AudioPreset {
+                modulators,
+                ..Default::default()
+            },
+        )
         .unwrap();
     assert!((h.sample() - 0.025).abs() < 1e-6);
-    for slot in 0..5 {
-        h.audio.set_modulator(h.voice, slot, None).unwrap();
-    }
+    h.audio.apply_preset(h.voice, &AudioPreset::default()).unwrap();
     assert!((h.sample() - 0.05).abs() < 1e-6);
     h.audio.cancel_automation(curve).unwrap();
     assert!((h.sample() - 0.1).abs() < 1e-6);
@@ -104,16 +142,26 @@ fn volume_combination_uses_the_base_then_clamps_after_all_slots() {
 #[test]
 fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base() {
     for tap in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
-        let mut h = Harness::new(
-            &[0.1; 4],
-            true,
-            vec![],
-            vec![
-                Modulator::send(AudioBusId(0), tap, constant(0.25)).with_combination(Add),
-                Modulator::send(AudioBusId(0), tap, constant(2.0)),
-            ],
-        );
-        h.audio.set_send(h.voice, AudioBusId(0), 0.25, tap).unwrap();
+        let send = acacia_audio_voice::voice::routing::VoiceSend {
+            bus: AudioBusId(0),
+            level: 0.25,
+            tap,
+        };
+        let multiply = Modulator::send(AudioBusId(0), tap, constant(2.0));
+        let mut h = Harness::new(&[0.1; 4], true, vec![], vec![]);
+        h.audio
+            .apply_preset(
+                h.voice,
+                &AudioPreset {
+                    sends: vec![send],
+                    modulators: vec![
+                        Some(Modulator::send(AudioBusId(0), tap, constant(0.25)).with_combination(Add)),
+                        Some(multiply),
+                    ],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         let curve = h
             .audio
             .schedule_automation(
@@ -129,16 +177,28 @@ fn zero_automated_sends_can_be_replaced_and_added_without_dividing_by_the_base()
         h.audio.replace_automation(curve, &point(2.0)).unwrap();
         assert!((h.sample() - 0.25).abs() < 1e-6);
         h.audio
-            .set_modulator(
+            .apply_preset(
                 h.voice,
-                0,
-                Some(Modulator::send(AudioBusId(0), tap, constant(0.125)).with_combination(Replace)),
+                &AudioPreset {
+                    sends: vec![send],
+                    modulators: vec![
+                        Some(Modulator::send(AudioBusId(0), tap, constant(0.125)).with_combination(Replace)),
+                        Some(multiply),
+                    ],
+                    ..Default::default()
+                },
             )
             .unwrap();
         assert!((h.sample() - 0.125).abs() < 1e-6);
-        for slot in 0..2 {
-            h.audio.set_modulator(h.voice, slot, None).unwrap();
-        }
+        h.audio
+            .apply_preset(
+                h.voice,
+                &AudioPreset {
+                    sends: vec![send],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         assert!((h.sample() - 0.15).abs() < 1e-6);
     }
 }

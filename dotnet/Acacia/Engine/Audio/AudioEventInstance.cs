@@ -514,23 +514,6 @@ public sealed partial class AudioEventInstance : IDisposable
         AudioInterop.Check(NativeMethods.acacia_audio_event_resume(Id), "Audio event resume failed");
     }
 
-    /// <summary>
-    /// Configure one of eight modulators for current and future voices. Event updates retry when the audio command
-    /// queue is full.
-    /// </summary>
-    public unsafe AudioModulation? SetModulator(int slot, AudioModulator? modulator)
-    {
-        AudioModulator.ValidateSlot(slot);
-        FfiAudioModulator value = modulator?.ToNative() ?? default;
-        ThrowIfReleased();
-        FfiAudioModulatorHandle handle;
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_modulator(Id, (uint)slot, (IntPtr)(&value), (IntPtr)(&handle)),
-            "Event modulator change failed"
-        );
-        return AudioModulation.FromNative(handle);
-    }
-
     /// <summary>Read the desired installation handle, or null for an empty slot.</summary>
     public unsafe AudioModulation? GetModulator(int slot)
     {
@@ -544,34 +527,10 @@ public sealed partial class AudioEventInstance : IDisposable
         return AudioModulation.FromNative(value);
     }
 
-    /// <summary>
-    /// Set a route on current and future voices. Zero removes it; updates retry when the command queue is full.
-    /// </summary>
-    public void SetSend(AudioBusId bus, float level, bool preFader = false)
-    {
-        RuntimeReferenceGuards.RequireFinite(level, nameof(level));
-        if (level < 0)
-            throw new ArgumentOutOfRangeException(nameof(level));
-        ThrowIfReleased();
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_event_set_send(Id, bus.Value, level, preFader ? (byte)1 : (byte)0),
-            "Event send change failed"
-        );
-    }
-
     public float GetSendLevel(AudioBusId bus, bool preFader = false)
     {
         ThrowIfReleased();
         return RequireFinite(NativeMethods.acacia_audio_event_get_send(Id, bus.Value, preFader ? (byte)1 : (byte)0));
-    }
-
-    public void RemoveSend(AudioBusId bus, bool preFader = false)
-    {
-        ThrowIfReleased();
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_event_remove_send(Id, bus.Value, preFader ? (byte)1 : (byte)0),
-            "Event send removal failed"
-        );
     }
 
     public unsafe void SetParameter(AudioParameter parameter, float value)

@@ -1,11 +1,27 @@
 use acacia_audio::engine::AudioState;
 use acacia_audio::*;
-use acacia_audio_ffi::ffi_types::{FfiAudioAutomationPoint, FfiAudioAutomationTarget};
+use acacia_audio_ffi::ffi_types::{
+    FfiAudioAutomationPoint, FfiAudioAutomationTarget, FfiAudioPreset, FfiAudioVoiceSend,
+};
 use acacia_audio_ffi::*;
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
+
+extern "C" fn set_voice_send_via_preset(voice: u32, bus: u32, level: f32, pre_fader: u8) -> StatusCode {
+    let send = FfiAudioVoiceSend { bus, level, pre_fader };
+    let preset = FfiAudioPreset {
+        effects: std::ptr::null(),
+        sends: if level > 0.0 { &send } else { std::ptr::null() },
+        effect_count: 0,
+        send_count: u32::from(level > 0.0),
+        modulators: std::ptr::null(),
+        modulator_count: 0,
+    };
+    // SAFETY: `send` lives for the duration of this call when `send_count == 1`.
+    unsafe { acacia_audio_voice_apply_preset(voice, Some(&preset)) }
+}
 
 /// Schedule one point on `target`, writing the new handle to `out_id`.
 fn schedule(
@@ -73,8 +89,8 @@ fn send_automation_targets_round_trip_and_route_removal_invalidates_handles() {
                     kind,
                     tap,
                 };
-                let set_send = if kind == 3 {
-                    acacia_audio_voice_set_send
+                let set_send: extern "C" fn(u32, u32, f32, u8) -> StatusCode = if kind == 3 {
+                    set_voice_send_via_preset
                 } else {
                     acacia_audio_bus_set_send
                 };

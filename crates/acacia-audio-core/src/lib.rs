@@ -54,6 +54,19 @@ pub struct AudioEventId(pub u32);
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct AudioBusId(pub u32);
 
+impl AudioBusId {
+    /// Root master output bus.
+    pub const MASTER: Self = Self(0);
+    /// Default music bus.
+    pub const MUSIC: Self = Self(1);
+    /// Default sound-effects bus.
+    pub const SFX: Self = Self(2);
+    /// Default voice/dialogue bus.
+    pub const VOICE: Self = Self(3);
+    /// Default user-interface bus.
+    pub const UI: Self = Self(4);
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct VcaId(pub u32);
 

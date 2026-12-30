@@ -1,5 +1,5 @@
 use acacia_audio::{Audio, AudioBusConfig, AudioCommand, AudioMixer, AudioMixerSettings, engine::AudioState};
-use acacia_audio_ffi::ffi_types::FfiAudioSidechain;
+use acacia_audio_ffi::ffi_types::{FfiAudioPreset, FfiAudioSidechain, FfiAudioVoiceSend};
 use acacia_audio_ffi::*;
 use acacia_ecs::World;
 use acacia_scripting_core::StatusCode;
@@ -31,53 +31,43 @@ fn world() -> (World, crossbeam_channel::Receiver<AudioCommand>) {
 }
 
 #[test]
-fn voice_send_ffi_preserves_taps_and_reports_rejected_changes() {
+fn voice_send_ffi_reads_preset_sends_and_rejects_invalid_queries() {
     let (mut world, rx) = world();
     let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = AudioState::of_mut(&mut world.resource_mut::<Audio>())
-        .play(&clip, &Default::default())
+        .play(&clip, &acacia_audio::AudioPlayOptions::default())
         .unwrap();
     rx.recv().unwrap();
     enter_world(&mut world, |_| {
-        assert_eq!(
-            acacia_audio_voice_set_send(voice.0, 701, 0.25, 0),
-            StatusCode::Ok
-        );
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
-        assert_eq!(
-            acacia_audio_voice_remove_send(voice.0, 701, 0),
-            StatusCode::PoolFull
-        );
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
-        assert!(
-            matches!(rx.recv().unwrap(), AudioCommand::SetVoiceSend { voice_id, send } if voice_id == voice && send.bus.0 == 701 && send.level == 0.25)
-        );
-        assert_eq!(
-            acacia_audio_voice_set_send(voice.0, 701, 0.5, 1),
-            StatusCode::Ok
-        );
-        rx.recv().unwrap();
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 1), 0.5);
-        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
-        assert_eq!(
-            acacia_audio_voice_set_send(voice.0, 701, 1.0, 2),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_voice_set_send(voice.0, 12345, 1.0, 0),
-            StatusCode::InvalidArgument
-        );
-        assert_eq!(
-            acacia_audio_voice_set_send(voice.0, 701, f32::NAN, 0),
-            StatusCode::InvalidArgument
-        );
-        assert!(acacia_audio_voice_get_send(u32::MAX, 701, 0).is_nan());
-        assert_eq!(
-            acacia_audio_voice_remove_send(voice.0, 701, 0),
-            StatusCode::Ok
-        );
         assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.0);
+        let sends = [
+            FfiAudioVoiceSend {
+                bus: 701,
+                level: 0.25,
+                pre_fader: 0,
+            },
+            FfiAudioVoiceSend {
+                bus: 701,
+                level: 0.5,
+                pre_fader: 1,
+            },
+        ];
+        let preset = FfiAudioPreset {
+            effects: std::ptr::null(),
+            sends: sends.as_ptr(),
+            effect_count: 0,
+            send_count: sends.len() as u32,
+            modulators: std::ptr::null(),
+            modulator_count: 0,
+        };
+        // SAFETY: `sends` is valid for `send_count` elements.
+        let status = unsafe { acacia_audio_voice_apply_preset(voice.0, Some(&preset)) };
+        assert_eq!(status, StatusCode::Ok);
+        rx.recv().unwrap();
+        assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 0), 0.25);
         assert_eq!(acacia_audio_voice_get_send(voice.0, 701, 1), 0.5);
+        assert!(acacia_audio_voice_get_send(voice.0, 701, 2).is_nan());
+        assert!(acacia_audio_voice_get_send(u32::MAX, 701, 0).is_nan());
     })
     .expect("no world is bound");
 }

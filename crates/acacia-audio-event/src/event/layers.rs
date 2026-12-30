@@ -170,7 +170,6 @@ impl AudioEvents {
                 layer_volume: layer.volume,
                 layer_playback_rate: layer.playback_rate,
                 layer: Some(index as u8),
-                sends: instance.sends,
                 modulators: instance.modulators,
                 id,
                 monitor: tick.audio.voice_monitor(id).expect("accepted layer has a monitor"),

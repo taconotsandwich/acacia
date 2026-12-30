@@ -96,13 +96,12 @@ fn removing_a_modulator_empties_its_slot_and_retires_its_handle() {
         .unwrap();
     assert_eq!(mixer.modulator_handle(music, 2).unwrap(), Some(handle));
     receiver.try_recv().unwrap();
-    mixer.remove_modulator(handle).unwrap();
+    assert!(mixer.set_modulator(music, 2, None).unwrap().is_none());
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusModulator { bus, slot: 2, modulator: None }) if bus == music
     ));
     assert!(mixer.modulator_handle(music, 2).unwrap().is_none());
     assert!(mixer.modulator(handle).is_err());
-    assert!(mixer.remove_modulator(handle).is_err());
     assert!(receiver.is_empty());
 }

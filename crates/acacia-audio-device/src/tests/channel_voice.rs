@@ -414,7 +414,7 @@ fn stream_default_matrix_refusal_does_not_consume_or_evict_a_voice_slot() {
     let (tx, rx) = crossbeam_channel::bounded(8);
     let mut audio = AudioState::new(tx, &config);
     let mut mixer = MixerEngine::new_from_config(&config);
-    let voice = audio.play(&clip(2, 48_000), &Default::default()).unwrap();
+    let voice = audio.play(&clip(2, 48_000), &AudioPlayOptions::default()).unwrap();
     apply(&mut mixer, &rx);
     let memory = audio.memory();
     let retained = memory.usage(None).reserved_bytes;

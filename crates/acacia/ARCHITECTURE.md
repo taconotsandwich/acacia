@@ -121,7 +121,8 @@ Package: none. Zone: runtime.
   feature. The testing probe turns on
   `test-harness` alone, runs a script on
   `ScriptHarness`, registers an `#[acacia_test]` case and derives a `ZoneOverride`. The input probe runs `#[controls]`
-  on the asset in the probe folder named after it, which `execute_probe` copies beside `main.rs`.
+  on the asset in the probe folder named after it, which `execute_probe` copies beside `main.rs`. The `audio_mixer`
+  probe compiles a `#[script]` accessing concrete `acacia::audio::{AudioMixer, AudioBanks}` and `AudioBusId` constants.
 - Steps: `breadth.acacia` runs with `acacia-audio`, `acacia-physics2d`, `acacia-physics3d` and `acacia-tweening`;
   `fast.rust-facade` runs `rust_facade::` with `--no-default-features` and `--ignored`;
   `isolation.engine-no-std-aarch64-check` checks it with `--no-default-features` for `aarch64-unknown-none`.

@@ -63,14 +63,6 @@ impl<H: ControlHost> AudioMixer<H> {
         Ok(self.buses[index].modulators[slot].map(|value| value.handle(ModulatorOwner::Bus(bus), slot)))
     }
 
-    pub fn remove_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
-        self.modulator(handle)?;
-        let ModulatorOwner::Bus(bus) = handle.owner else {
-            return Err(invalid_handle());
-        };
-        self.set_modulator(bus, handle.slot, None).map(|_| ())
-    }
-
     /// Reset phase, seed and sidechain history, preserving the installation.
     pub fn restart_modulator(&mut self, handle: AudioModulation) -> Result<(), AudioError> {
         self.control_modulator(handle, ModulatorAction::Restart { release: false })

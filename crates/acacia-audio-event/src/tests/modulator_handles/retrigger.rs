@@ -33,13 +33,15 @@ impl Fixture {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping: true,
+                &PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        looping: true,
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
                         modulators: vec![Some(Modulator::volume(source))],
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
             .unwrap();
@@ -127,24 +129,9 @@ fn modulator_release_uses_current_level_and_restart_reopens_only_its_envelope() 
     f.audio.key_off(f.voice).unwrap();
     f.audio.restart_modulator(f.handle).unwrap();
     assert_eq!(f.render(5, 1)[0], 0.0);
-    f.audio
-        .set_modulator(
-            f.voice,
-            1,
-            Some(Modulator::volume(ModulatorSource::Random {
-                min: 1.0,
-                max: 1.0,
-                rate_hz: 0.0,
-                seed: 0,
-            })),
-        )
-        .unwrap();
     let continued = f.render(6, 3);
     assert!((continued[0] - 0.5).abs() < 1e-5);
-    assert!(
-        (continued[5] - 1.0).abs() < 1e-5,
-        "unrelated slot installation must not release the restarted envelope"
-    );
+    assert!((continued[5] - 1.0).abs() < 1e-5);
     f.render(8192, 64);
     assert_eq!(
         f.audio.voice_monitor(f.voice).unwrap().read().state,
@@ -196,7 +183,16 @@ fn modulator_controls_preserve_pause_and_fail_without_changing_queue_or_identity
     assert_eq!(f.audio.modulator_handle(f.voice, 0).unwrap(), Some(f.handle));
     assert!((f.render(1, 1)[0] - 0.1).abs() < 1e-5);
     let stale = f.handle;
-    let random = f.audio.set_modulator(f.voice, 0, Some(definition())).unwrap().unwrap();
+    f.audio
+        .apply_preset(
+            f.voice,
+            &AudioPreset {
+                modulators: vec![Some(definition())],
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    let random = f.audio.modulator_handle(f.voice, 0).unwrap().unwrap();
     assert!(f.audio.restart_modulator(stale).is_err());
     assert!(f.audio.release_modulator(stale).is_err());
     assert!(f.audio.release_modulator(random).is_err());

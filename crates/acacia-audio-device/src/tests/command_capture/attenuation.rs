@@ -68,7 +68,7 @@ fn replay_spatial_commands_admit_curves_and_release_their_last_owner() {
 fn command_capture_replays_custom_attenuation_updates_with_unchanged_values() {
     let mut run = Run::new();
     let capture = run.audio.capture_commands(Default::default()).unwrap();
-    let voice = run.audio.play(&clip(), &Default::default()).unwrap();
+    let voice = run.audio.play(&clip(), &AudioPlayOptions::default()).unwrap();
     run.render(31);
     run.audio
         .try_send(AudioCommand::SetVoiceSpatial {

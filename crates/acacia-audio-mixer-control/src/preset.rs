@@ -8,6 +8,9 @@ use acacia_audio_voice::voice::routing::{MAX_VOICE_SENDS, update_send};
 use acacia_audio_voice::{voice::modulation::Modulator, voice::preset::AudioPreset, voice::routing::VoiceSend};
 
 pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::options::AudioPlayOptions> {
+    fn preset(&self) -> Option<&AudioPreset> {
+        None
+    }
     fn preset_parameters(&self) -> Option<&[acacia_audio_source_graph::PresetParameters]> {
         None
     }
@@ -17,6 +20,25 @@ pub trait PlayPresetOptions: std::borrow::Borrow<acacia_audio_mixer::state::opti
 }
 
 impl PlayPresetOptions for acacia_audio_mixer::state::options::AudioPlayOptions {}
+
+/// Play options paired with an engine-owned initial voice preset.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct PresetPlayOptions {
+    pub options: acacia_audio_mixer::state::options::AudioPlayOptions,
+    pub preset: Option<AudioPreset>,
+}
+
+impl std::borrow::Borrow<acacia_audio_mixer::state::options::AudioPlayOptions> for PresetPlayOptions {
+    fn borrow(&self) -> &acacia_audio_mixer::state::options::AudioPlayOptions {
+        &self.options
+    }
+}
+
+impl PlayPresetOptions for PresetPlayOptions {
+    fn preset(&self) -> Option<&AudioPreset> {
+        self.preset.as_ref()
+    }
+}
 
 #[cfg(feature = "convolution")]
 pub mod assets;

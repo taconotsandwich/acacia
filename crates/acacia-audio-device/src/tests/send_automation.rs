@@ -96,7 +96,35 @@ impl Harness {
     }
     fn set_send(&mut self, voice: bool, tap: AudioSendTap, level: f32) {
         if voice {
-            self.state.set_send(self.voice, AudioBusId(29), level, tap).unwrap();
+            let mut sends = Vec::new();
+            for other in [AudioSendTap::PreFader, AudioSendTap::PostFader] {
+                if other != tap {
+                    let existing = self.state.send_level(self.voice, AudioBusId(29), other).unwrap();
+                    if existing > 0.0 {
+                        sends.push(VoiceSend {
+                            bus: AudioBusId(29),
+                            level: existing,
+                            tap: other,
+                        });
+                    }
+                }
+            }
+            if level > 0.0 {
+                sends.push(VoiceSend {
+                    bus: AudioBusId(29),
+                    level,
+                    tap,
+                });
+            }
+            self.state
+                .apply_preset(
+                    self.voice,
+                    &AudioPreset {
+                        sends,
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
         } else {
             self.mixer.set_send(AudioBusId(11), AudioBusId(29), level, tap).unwrap();
         }
@@ -196,29 +224,41 @@ fn send_automation_crosses_blocks_and_cancel_restores_the_latest_level() {
 #[test]
 fn voice_send_automation_multiplies_modulation_and_taps_are_independent() {
     let mut h = Harness::new();
-    h.set_send(true, AudioSendTap::PreFader, 0.5);
-    h.set_send(true, AudioSendTap::PostFader, 1.0);
+    h.state
+        .apply_preset(
+            h.voice,
+            &AudioPreset {
+                sends: vec![
+                    VoiceSend {
+                        bus: AudioBusId(29),
+                        level: 0.5,
+                        tap: AudioSendTap::PreFader,
+                    },
+                    VoiceSend {
+                        bus: AudioBusId(29),
+                        level: 1.0,
+                        tap: AudioSendTap::PostFader,
+                    },
+                ],
+                modulators: vec![Some(Modulator::send(
+                    AudioBusId(29),
+                    AudioSendTap::PreFader,
+                    ModulatorSource::Lfo {
+                        waveform: LfoWaveform::Saw,
+                        frequency_hz: 250.0,
+                        phase: 0.0,
+                        min: 0.0,
+                        max: 1.0,
+                    },
+                ))],
+                ..Default::default()
+            },
+        )
+        .unwrap();
     let pre = h
         .schedule(h.target(true, AudioSendTap::PreFader), &[point(0, 0.0), point(8, 1.0)])
         .unwrap();
     h.schedule(h.target(true, AudioSendTap::PostFader), &[point(0, 0.25)])
-        .unwrap();
-    h.state
-        .set_modulator(
-            h.voice,
-            0,
-            Some(Modulator::send(
-                AudioBusId(29),
-                AudioSendTap::PreFader,
-                ModulatorSource::Lfo {
-                    waveform: LfoWaveform::Saw,
-                    frequency_hz: 250.0,
-                    phase: 0.0,
-                    min: 0.0,
-                    max: 1.0,
-                },
-            )),
-        )
         .unwrap();
     for (frame, sample) in h.render::<12>().iter().enumerate() {
         let expected = 0.125 * (frame as f32 / 8.0).min(1.0) * (frame % 4) as f32 / 4.0 + 0.125 * 0.25;
@@ -242,7 +282,7 @@ fn failed_send_removal_keeps_accepted_automation() {
             h.state.set_pan(h.voice, 0.0).unwrap();
         }
         let result = if voice {
-            h.state.remove_send(h.voice, AudioBusId(29), AudioSendTap::PostFader)
+            h.state.apply_preset(h.voice, &AudioPreset::default())
         } else {
             h.mixer
                 .remove_send(AudioBusId(11), AudioBusId(29), AudioSendTap::PostFader)

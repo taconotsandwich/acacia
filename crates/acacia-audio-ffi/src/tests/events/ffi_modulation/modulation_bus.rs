@@ -85,10 +85,6 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(out.kind, 255);
             assert_eq!(
-                acacia_audio_modulator_remove(Some(&invalid)),
-                StatusCode::InvalidArgument
-            );
-            assert_eq!(
                 acacia_audio_modulator_restart(Some(&invalid)),
                 StatusCode::InvalidArgument
             );
@@ -98,7 +94,7 @@ fn bus_modulation_ffi_handles_dispatch_controls_and_reject_stale_owners() {
             );
             assert!(receiver.is_empty());
         }
-        assert_eq!(acacia_audio_modulator_remove(Some(&current)), StatusCode::Ok);
+        assert_eq!(set_bus(0, 3, None).0, StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
             AudioCommand::SetBusModulator { modulator: None, .. }

@@ -30,12 +30,21 @@ fn controls(
 #[test]
 fn bus_mute_solo_and_pause_are_sent_then_mirrored() {
     let (mut mixer, receiver, music) = controls(8);
+    assert_eq!(mixer.bus_muted(music), Some(false));
+    assert_eq!(mixer.bus_soloed(music), Some(false));
+    assert_eq!(mixer.bus_paused(music), Some(false));
+    assert_eq!(mixer.bus_muted(AudioBusId(99)), None);
+    assert_eq!(mixer.bus_soloed(AudioBusId(99)), None);
+    assert_eq!(mixer.bus_paused(AudioBusId(99)), None);
     mixer.set_bus_muted(music, true).unwrap();
     mixer.set_bus_soloed(music, true).unwrap();
     mixer.set_bus_paused(music, true).unwrap();
     let bus = mixer.bus(music).unwrap();
     assert!(bus.muted && bus.soloed && bus.paused);
-    assert!(!mixer.bus(AudioBusId(0)).unwrap().paused);
+    assert_eq!(mixer.bus_muted(music), Some(true));
+    assert_eq!(mixer.bus_soloed(music), Some(true));
+    assert_eq!(mixer.bus_paused(music), Some(true));
+    assert_eq!(mixer.bus_paused(AudioBusId::MASTER), Some(false));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusMute { bus_id, muted: true }) if bus_id == music
@@ -49,12 +58,37 @@ fn bus_mute_solo_and_pause_are_sent_then_mirrored() {
         Ok(AudioCommand::SetBusPause { bus_id, paused: true }) if bus_id == music
     ));
     mixer.set_bus_paused(music, false).unwrap();
-    assert!(!mixer.bus(music).unwrap().paused);
+    assert_eq!(mixer.bus_paused(music), Some(false));
     assert!(matches!(
         receiver.try_recv(),
         Ok(AudioCommand::SetBusPause { bus_id, paused: false }) if bus_id == music
     ));
     assert!(receiver.is_empty());
+}
+
+#[test]
+fn default_bus_id_constants_match_default_mixer_and_csharp() {
+    let config = AudioMixerSettings::default();
+    let (sender, _receiver) = crossbeam_channel::bounded(8);
+    let fixture = MixerFixture::new(sender, &config);
+    let mixer = AudioMixer::new(fixture.parts(), &config).unwrap();
+    let expected = [
+        ("Master", "Master", AudioBusId::MASTER, 0u32),
+        ("Music", "Music", AudioBusId::MUSIC, 1u32),
+        ("SFX", "Sfx", AudioBusId::SFX, 2u32),
+        ("Voice", "Voice", AudioBusId::VOICE, 3u32),
+        ("UI", "UI", AudioBusId::UI, 4u32),
+    ];
+    let csharp = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotnet/Acacia/Engine/Audio/AudioBusId.cs"),
+    )
+    .expect("read C# AudioBusId.cs");
+    for (bus_path, csharp_name, constant, raw) in expected {
+        assert_eq!(constant, AudioBusId(raw));
+        assert_eq!(mixer.find_bus(bus_path), Some(constant));
+        let needle = format!("public static AudioBusId {csharp_name} => new({raw});");
+        assert!(csharp.contains(&needle), "C# AudioBusId.cs is missing `{needle}`");
+    }
 }
 
 #[test]

@@ -70,3 +70,23 @@ fn a_raw_value_names_the_same_bus_and_priority() {
 fn a_higher_priority_orders_after_a_lower_one() {
     assert!(AudioPriority(200) > AudioPriority(10));
 }
+
+#[test]
+fn default_bus_id_constants_match_csharp_bus_ids() {
+    let expected = [
+        ("Master", AudioBusId::MASTER, 0u32),
+        ("Music", AudioBusId::MUSIC, 1u32),
+        ("Sfx", AudioBusId::SFX, 2u32),
+        ("Voice", AudioBusId::VOICE, 3u32),
+        ("UI", AudioBusId::UI, 4u32),
+    ];
+    let csharp = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotnet/Acacia/Engine/Audio/AudioBusId.cs"),
+    )
+    .expect("read C# AudioBusId.cs");
+    for (csharp_name, constant, raw) in expected {
+        assert_eq!(constant, AudioBusId(raw));
+        let needle = format!("public static AudioBusId {csharp_name} => new({raw});");
+        assert!(csharp.contains(&needle), "C# AudioBusId.cs is missing `{needle}`");
+    }
+}

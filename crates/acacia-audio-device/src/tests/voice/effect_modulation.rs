@@ -66,14 +66,16 @@ impl Harness {
         let voice = audio
             .play(
                 &clip,
-                &AudioPlayOptions {
-                    looping,
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        looping,
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
                         effects: effects.into_iter().map(Into::into).collect(),
                         modulators: mods.into_iter().map(Some).collect(),
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
             .unwrap();
@@ -193,9 +195,26 @@ fn live_base_edits_and_removing_modulators_restore_the_latest_base() {
         Some(4.0)
     );
     assert!((h.sample() - 0.1 * db(9.0)).abs() < 1e-6);
-    h.audio.set_modulator(h.voice, 0, None).unwrap();
+    h.audio
+        .apply_preset(
+            h.voice,
+            &AudioPreset {
+                effects: vec![AudioEffectConfig::Gain { gain_db: 4.0 }.into()],
+                modulators: vec![None, Some(gain(3.0, constant(1.0)))],
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert!((h.sample() - 0.1 * db(7.0)).abs() < 1e-6);
-    h.audio.set_modulator(h.voice, 1, None).unwrap();
+    h.audio
+        .apply_preset(
+            h.voice,
+            &AudioPreset {
+                effects: vec![AudioEffectConfig::Gain { gain_db: 4.0 }.into()],
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert!((h.sample() - 0.1 * db(4.0)).abs() < 1e-6);
 }
 
@@ -273,7 +292,15 @@ fn delay_modulation_preserves_the_echo_and_extends_an_active_tail_on_edit() {
                 h.render(block);
             }
             if extend {
-                h.audio.set_modulator(h.voice, 0, Some(modulation(40.0))).unwrap();
+                h.audio
+                    .try_send(AudioCommand::SetVoiceModulator {
+                        voice_id: h.voice,
+                        slot: 0,
+                        modulator: Some(modulation(40.0)),
+                        initial_control: None,
+                        prepared: None,
+                    })
+                    .unwrap();
             }
             for block in output[8..].chunks_mut(chunk) {
                 h.render(block);

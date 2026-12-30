@@ -89,8 +89,21 @@ pub unsafe fn marker_positions<'a>(positions: *const f32, count: u32) -> Result<
 /// curve reserves until the voice is prepared.
 pub struct ResolvedPlayOptions {
     options: AudioPlayOptions,
+    pub(crate) preset: Option<acacia_audio_voice::voice::preset::AudioPreset>,
     _attenuation_storage: Option<acacia_audio_core::memory::MemoryReservation>,
     _preset_storage: Option<acacia_audio_core::memory::MemoryReservation>,
+}
+
+impl std::borrow::Borrow<AudioPlayOptions> for ResolvedPlayOptions {
+    fn borrow(&self) -> &AudioPlayOptions {
+        &self.options
+    }
+}
+
+impl acacia_audio_mixer_control::preset::PlayPresetOptions for ResolvedPlayOptions {
+    fn preset(&self) -> Option<&acacia_audio_voice::voice::preset::AudioPreset> {
+        self.preset.as_ref()
+    }
 }
 
 impl std::ops::Deref for ResolvedPlayOptions {
@@ -155,6 +168,7 @@ pub fn resolve_play_options(
             attenuation,
             ..Default::default()
         },
+        preset: None,
         _attenuation_storage: storage,
         _preset_storage: None,
     };

@@ -1,10 +1,11 @@
 use super::*;
 use crate::device::effects::acacia_audio_bus_add_effect;
 use crate::device::effects::acacia_audio_effect_remove;
-use crate::device::effects::voice::acacia_audio_voice_add_effect;
+use crate::device::effects::voice::{acacia_audio_voice_add_effect, acacia_audio_voice_get_effect};
+use crate::device::preset::acacia_audio_voice_apply_preset;
 use crate::events::modulator_control::acacia_audio_bus_get_modulator;
 use crate::events::modulator_control::acacia_audio_bus_set_modulator;
-use crate::ffi_types::FfiAudioEffectHandle;
+use crate::ffi_types::{FfiAudioEffectHandle, FfiAudioEffectPreset, FfiAudioPreset};
 use acacia_audio_core::clip::AudioClip;
 use acacia_audio_device::{Audio, AudioState};
 use acacia_audio_effects::effects::AudioEffectKind;
@@ -43,12 +44,10 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                     }
                 })
             };
-            let (status, effect) = add();
-            assert_eq!(status, StatusCode::Ok);
             let definition = FfiAudioModulator {
                 kind: 3,
                 target: 3,
-                target_slot: effect.slot as u8,
+                target_slot: 0,
                 target_effect: AudioEffectKind::Gain as u8,
                 amount: 6.0,
                 combination: 1,
@@ -56,14 +55,44 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
                 max: 1.0,
                 ..modulator(0)
             };
-            let (status, handle) = kept(no_handle(), |out| {
-                if bus {
+            let (effect, handle) = if bus {
+                let (status, effect) = add();
+                assert_eq!(status, StatusCode::Ok);
+                let (status, handle) = kept(no_handle(), |out| {
                     acacia_audio_bus_set_modulator(0, 0, Some(&definition), out)
-                } else {
-                    acacia_audio_voice_set_modulator(voice.0, 0, Some(&definition), out)
-                }
-            });
-            assert_eq!(status, StatusCode::Ok);
+                });
+                assert_eq!(status, StatusCode::Ok);
+                (effect, handle)
+            } else {
+                let effect_preset = FfiAudioEffectPreset {
+                    parameters: std::ptr::null(),
+                    impulse: std::ptr::null(),
+                    processor: std::ptr::null(),
+                    processor_length: 0,
+                    parameter_count: 0,
+                    impulse_length: 0,
+                    kind: AudioEffectKind::Gain as u8,
+                    bypass: 0,
+                    has_sidechain: 0,
+                    sidechain: 0,
+                };
+                let preset = FfiAudioPreset {
+                    effects: &effect_preset,
+                    sends: std::ptr::null(),
+                    effect_count: 1,
+                    send_count: 0,
+                    modulators: &definition,
+                    modulator_count: 1,
+                };
+                // SAFETY: `effect_preset` and `definition` live for the call.
+                let status = unsafe { acacia_audio_voice_apply_preset(voice.0, Some(&preset)) };
+                assert_eq!(status, StatusCode::Ok);
+                let (status, effect) = kept(blank, |out| acacia_audio_voice_get_effect(voice.0, 0, out));
+                assert_eq!(status, StatusCode::Ok);
+                let (status, handle) = get();
+                assert_eq!(status, StatusCode::Ok);
+                (effect, handle)
+            };
             assert_eq!(acacia_audio_effect_remove(effect), StatusCode::Ok);
             assert_eq!(add().0, StatusCode::Ok);
             let (status, current) = get();
@@ -72,10 +101,6 @@ fn effect_modulation_lifetime_ffi_rejects_handles_after_effect_slot_reuse() {
             let (status, out) = kept(modulator(255), |out| acacia_audio_modulator_get(Some(&handle), out));
             assert_eq!(status, StatusCode::InvalidArgument);
             assert_eq!(out.kind, 255);
-            assert_eq!(
-                acacia_audio_modulator_remove(Some(&handle)),
-                StatusCode::InvalidArgument
-            );
             assert_eq!(
                 acacia_audio_modulator_restart(Some(&handle)),
                 StatusCode::InvalidArgument

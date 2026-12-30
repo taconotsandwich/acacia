@@ -454,7 +454,6 @@ impl AudioEvents {
                     layer_volume: layer_at(index).map_or(1.0, |layer| layer.volume),
                     layer_playback_rate: layer_at(index).map_or(1.0, |layer| layer.playback_rate),
                     layer: layer_index(index).map(|layer| layer as u8),
-                    sends: instance.sends,
                     modulators: instance.modulators,
                     id,
                     monitor: audio.voice_monitor(id).expect("accepted transition voice"),

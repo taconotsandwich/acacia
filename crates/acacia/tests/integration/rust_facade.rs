@@ -107,9 +107,25 @@ fn game_controls_expand_through_the_facade() {
         .assert_only_direct_first_party_dependency(&crates_root());
 }
 
+/// A game's Rust script reaches the concrete `AudioMixer` and `AudioBanks`
+/// resources through `acacia::audio` without a generic host parameter.
+fn assert_audio_script_reaches_concrete_mixer_through_the_facade() {
+    let execution = execute_probe(
+        false,
+        &["std", "script", "acacia-audio"],
+        "audio_mixer.rs",
+        CargoAction::Build,
+    );
+    assert_imports_only_acacia(&execution.source);
+    execution
+        .metadata
+        .assert_only_direct_first_party_dependency(&crates_root());
+}
+
 #[test]
 #[ignore = "compiles the full facade surface probe crate offline; run by fast.rust-facade"]
 fn every_facade_module_exposes_an_existing_engine_api() {
+    assert_audio_script_reaches_concrete_mixer_through_the_facade();
     let declared = declared_facade_features();
     let reviewed: BTreeSet<String> = REVIEWED_FACADE_FEATURES
         .iter()

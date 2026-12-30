@@ -124,7 +124,6 @@ impl AudioEvents {
             layer_volume: instrument.volume,
             layer_playback_rate: instrument.playback_rate,
             layer: None,
-            sends: instance.sends,
             modulators: instance.modulators,
             id,
             monitor: tick.audio.voice_monitor(id).expect("accepted voice has a monitor"),
@@ -294,7 +293,6 @@ impl AudioEvents {
                 voice.ducking_gain = ducking.target;
             }
             crate::event::effects::sync_effects(voice.id, &instance.effects, audio)?;
-            crate::event::routing::sync_sends(voice, &instance.sends, audio)?;
             if instance.key_off && !voice.key_off_sent {
                 audio.key_off(voice.id)?;
                 voice.key_off_sent = true;

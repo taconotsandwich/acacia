@@ -24,7 +24,7 @@ use acacia_audio_spatial::spatial::rooms::{RoomGraph2D, Space2D};
 #[cfg(feature = "dimension-3d")]
 use acacia_audio_spatial::spatial::rooms::{RoomGraph3D, Space3D};
 use acacia_audio_voice::stream::diagnostics::AudioDiagnostics;
-use acacia_audio_voice::voice::modulation::{AudioModulation, Modulator, ModulatorAction};
+use acacia_audio_voice::voice::modulation::{AudioModulation, ModulatorAction};
 use acacia_audio_voice::voice::monitor::VoiceContribution;
 use std::sync::Arc;
 
@@ -139,14 +139,6 @@ pub trait AudioStateInternal: Sized {
     fn bind_processors(&self, processors: &AudioProcessors) -> Result<(), AudioError>;
 
     fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError>;
-
-    fn install_modulator(
-        &mut self,
-        voice: AudioVoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-        initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<AudioModulation>, AudioError>;
 
     /// Run the rays due this update. `query` gives the loss along a ray, `None`
     /// inside for a clear ray and `None` outside when the world is unavailable.
@@ -433,16 +425,6 @@ impl AudioStateInternal for AudioState {
 
     fn control_modulator(&mut self, handle: AudioModulation, action: ModulatorAction) -> Result<(), AudioError> {
         AudioState::control_modulator(self, handle, action)
-    }
-
-    fn install_modulator(
-        &mut self,
-        voice: AudioVoiceId,
-        slot: usize,
-        modulator: Option<Modulator>,
-        initial_control: Option<ModulatorAction>,
-    ) -> Result<Option<AudioModulation>, AudioError> {
-        AudioState::install_modulator(self, voice, slot, modulator, initial_control)
     }
 
     #[cfg(any(feature = "physics-2d", feature = "physics-3d"))]

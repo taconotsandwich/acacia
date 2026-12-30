@@ -204,7 +204,9 @@ fn captured_pcm_payloads_obey_the_recording_budget_and_release_with_the_capture(
     let clip =
         acacia_audio_core::AudioClip::buffered(vec![0.125; 16_384].into(), 48_000, 1, 16_384, 16_384.0 / 48_000.0);
     memory.set_limit(Some(Recording), retained + 1024).unwrap();
-    audio.play(&clip, &Default::default()).unwrap();
+    audio
+        .play(&clip, &acacia_audio_mixer::state::options::AudioPlayOptions::default())
+        .unwrap();
     let command = rx.recv().unwrap();
     assert!(matches!(&command, AudioCommand::PlayVoice { .. }));
     assert_eq!(capture.snapshot().status.missed_commands, 1);

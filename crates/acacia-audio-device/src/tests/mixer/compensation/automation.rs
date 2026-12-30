@@ -24,7 +24,19 @@ fn compensation_delays_clock_send_automation_with_its_audio() {
                 },
             ];
             if voice_send {
-                h.audio.set_send(voice, AudioBusId(29), 1.0, tap).unwrap();
+                h.audio
+                    .apply_preset(
+                        voice,
+                        &acacia_audio_voice::voice::preset::AudioPreset {
+                            sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                                bus: AudioBusId(29),
+                                level: 1.0,
+                                tap,
+                            }],
+                            ..Default::default()
+                        },
+                    )
+                    .unwrap();
                 h.audio
                     .schedule_automation(
                         ClockAutomationTarget::VoiceSend {

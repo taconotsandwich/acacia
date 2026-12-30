@@ -1,4 +1,4 @@
-use super::{AudioMixer, Sidechain};
+use super::{AudioMixer, EffectLoadState, Sidechain};
 use crate::inspection::AudioBusInspection;
 use acacia_audio_clock::ports::ControlHost;
 use acacia_audio_clock::{AudioEffect, AudioFade, AudioScheduledTime, AudioSendTap};
@@ -88,8 +88,20 @@ pub trait AudioMixerInternal: Sized {
     /// Install a registered native effect in the first free slot of a bus.
     fn add_native_effect(&mut self, bus: AudioBusId, factory: &NativeEffectFactory) -> Result<AudioEffect, AudioError>;
 
+    /// Move a bus effect to a zero-based position within the occupied chain.
+    fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError>;
+
+    /// Remove an effect installed on a bus.
+    fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError>;
+
+    /// Route an external sidechain detector bus into a multiband dynamics effect.
+    fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError>;
+
     /// Replace the effect chain, sends and modulators of a bus with a preset.
     fn apply_preset(&mut self, bus: AudioBusId, preset: &AudioPreset) -> Result<(), AudioError>;
+
+    /// Current asset load state of a bus's pending preset.
+    fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState>;
 
     fn set_send(
         &mut self,
@@ -205,8 +217,24 @@ impl<H: ControlHost> AudioMixerInternal for AudioMixer<H> {
         AudioMixer::<H>::add_native_effect(self, bus, factory)
     }
 
+    fn move_effect(&mut self, handle: AudioEffect, position: usize) -> Result<(), AudioError> {
+        AudioMixer::<H>::move_effect(self, handle, position)
+    }
+
+    fn remove_effect(&mut self, handle: AudioEffect) -> Result<(), AudioError> {
+        AudioMixer::<H>::remove_effect(self, handle)
+    }
+
+    fn set_effect_sidechain(&mut self, handle: AudioEffect, key: Option<AudioBusId>) -> Result<(), AudioError> {
+        AudioMixer::<H>::set_effect_sidechain(self, handle, key)
+    }
+
     fn apply_preset(&mut self, bus: AudioBusId, preset: &AudioPreset) -> Result<(), AudioError> {
         AudioMixer::<H>::apply_preset(self, bus, preset)
+    }
+
+    fn preset_load_state(&self, bus: AudioBusId) -> Option<&EffectLoadState> {
+        AudioMixer::<H>::preset_load_state(self, bus)
     }
 
     fn set_send(

@@ -13,6 +13,7 @@ pub type SourceGraphNodeKind =
     acacia_audio_source_graph::definition::SourceGraphNodeKind<crate::control_host::DeviceHost>;
 
 pub use playable::AudioPlayable;
+pub(crate) use playable::BorrowedPlayPreset;
 
 #[cfg(test)]
 #[path = "tests/source_graph_playback.rs"]

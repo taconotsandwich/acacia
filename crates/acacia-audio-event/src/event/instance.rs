@@ -30,8 +30,6 @@ pub(super) struct EventVoice {
     pub layer_playback_rate: f32,
     /// Index into the layers of a layered instrument, when this voice plays one.
     pub layer: Option<u8>,
-    pub sends:
-        [Option<acacia_audio_voice::voice::routing::VoiceSend>; acacia_audio_voice::voice::routing::MAX_VOICE_SENDS],
     pub modulators: [Option<acacia_audio_voice::voice::modulation::control::ModulatorSlot>;
         acacia_audio_voice::voice::modulation::MAX_MODULATORS],
     pub id: AudioVoiceId,

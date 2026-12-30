@@ -226,8 +226,20 @@ fn compensation_aligns_voice_bus_and_send_paths_at_the_fixed_budget() {
         h.mixer.set_latency_compensation(8).unwrap();
         h.mixer.add_effect(AudioBusId(0), &limiter(1.0)).unwrap();
         let voice = h.play(&[0.1], 11, false);
-        h.audio.add_effect(voice, &limiter(2.0)).unwrap();
-        h.audio.set_send(voice, AudioBusId(29), 1.0, tap).unwrap();
+        h.audio
+            .apply_preset(
+                voice,
+                &acacia_audio_voice::voice::preset::AudioPreset {
+                    effects: vec![limiter(2.0).into()],
+                    sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                        bus: AudioBusId(29),
+                        level: 1.0,
+                        tap,
+                    }],
+                    ..Default::default()
+                },
+            )
+            .unwrap();
         h.mixer.set_send(AudioBusId(11), AudioBusId(29), 1.0, tap).unwrap();
         h.play(&[0.1], 0, false);
         let output = h.render::<16>();
@@ -407,23 +419,27 @@ fn compensation_delays_the_send_envelope_together_with_its_samples() {
     h.mixer.set_bus_volume(AudioBusId(11), 0.0, AudioFade::NONE).unwrap();
     let voice = h.play(&[0.25; 16], 11, false);
     h.audio
-        .set_send(voice, AudioBusId(29), 1.0, AudioSendTap::PostFader)
-        .unwrap();
-    h.audio
-        .set_modulator(
+        .apply_preset(
             voice,
-            0,
-            Some(Modulator::send(
-                AudioBusId(29),
-                AudioSendTap::PostFader,
-                ModulatorSource::Lfo {
-                    waveform: LfoWaveform::Saw,
-                    frequency_hz: 250.0,
-                    phase: 0.0,
-                    min: 0.0,
-                    max: 1.0,
-                },
-            )),
+            &acacia_audio_voice::voice::preset::AudioPreset {
+                sends: vec![acacia_audio_voice::voice::routing::VoiceSend {
+                    bus: AudioBusId(29),
+                    level: 1.0,
+                    tap: AudioSendTap::PostFader,
+                }],
+                modulators: vec![Some(Modulator::send(
+                    AudioBusId(29),
+                    AudioSendTap::PostFader,
+                    ModulatorSource::Lfo {
+                        waveform: LfoWaveform::Saw,
+                        frequency_hz: 250.0,
+                        phase: 0.0,
+                        min: 0.0,
+                        max: 1.0,
+                    },
+                ))],
+                ..Default::default()
+            },
         )
         .unwrap();
     let output = h.render::<32>();

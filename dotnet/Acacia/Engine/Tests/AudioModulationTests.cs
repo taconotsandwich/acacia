@@ -32,7 +32,6 @@ public class AudioModulationTests
         Assert.Equal(AudioModulatorOwner.Bus, handle.Owner);
         Assert.Equal(0u, handle.OwnerId);
         Assert.Throws<InvalidOperationException>(() => handle.Definition);
-        Assert.Throws<InvalidOperationException>(() => handle.Remove());
         Assert.Throws<InvalidOperationException>(() => handle.Restart());
         Assert.Throws<InvalidOperationException>(() => handle.Release());
     }
@@ -42,7 +41,6 @@ public class AudioModulationTests
     {
         Assert.Null(AudioModulation.FromNative(default));
         Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Definition);
-        Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Remove());
         Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Restart());
         Assert.Throws<InvalidOperationException>(() => default(AudioModulation).Release());
         var first = AudioModulation
@@ -85,7 +83,6 @@ public class AudioModulationTests
         Assert.Equal(first.GetHashCode(), same.GetHashCode());
         Assert.NotEqual(first, replacement);
         Assert.Throws<InvalidOperationException>(() => first.Definition);
-        Assert.Throws<InvalidOperationException>(() => first.Remove());
         Assert.Throws<InvalidOperationException>(() => first.Restart());
         Assert.Throws<InvalidOperationException>(() => first.Release());
         Assert.Equal(16, Marshal.SizeOf<FfiAudioModulatorHandle>());
@@ -124,35 +121,23 @@ public class AudioModulationTests
     }
 
     [Fact]
-    public void EventSendsValidateLevelsAndOwnershipBeforeNativeCalls()
+    public void EventSendsValidateOwnershipBeforeNativeCalls()
     {
         var instance = new AudioEventInstance(42);
         AudioBusId bus = new(9);
-        foreach (float value in new[] { -1f, float.NaN, float.PositiveInfinity })
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetSend(bus, value));
-        Assert.Throws<InvalidOperationException>(() => instance.SetSend(bus, 0.5f));
         Assert.Throws<InvalidOperationException>(() => instance.GetSendLevel(bus));
-        Assert.Throws<InvalidOperationException>(() => instance.RemoveSend(bus));
         instance.Invalidate();
-        Assert.Throws<ObjectDisposedException>(() => instance.SetSend(bus, 0.5f));
         Assert.Throws<ObjectDisposedException>(() => instance.GetSendLevel(bus));
-        Assert.Throws<ObjectDisposedException>(() => instance.RemoveSend(bus));
     }
 
     [Fact]
-    public void EventModulationValidatesSlotsValuesAndOwnershipBeforeNativeCalls()
+    public void EventModulationValidatesSlotsAndOwnershipBeforeNativeCalls()
     {
         var instance = new AudioEventInstance(42);
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetModulator(slot, null));
             Assert.Throws<ArgumentOutOfRangeException>(() => instance.GetModulator(slot));
-        }
-        Assert.Throws<ArgumentOutOfRangeException>(() => instance.SetModulator(0, new AudioRandomModulator(1, 0)));
-        Assert.Throws<InvalidOperationException>(() => instance.SetModulator(0, null));
         Assert.Throws<InvalidOperationException>(() => instance.GetModulator(0));
         instance.Invalidate();
-        Assert.Throws<ObjectDisposedException>(() => instance.SetModulator(0, null));
         Assert.Throws<ObjectDisposedException>(() => instance.GetModulator(0));
     }
 
@@ -251,7 +236,6 @@ public class AudioModulationTests
         Assert.Throws<ArgumentOutOfRangeException>(() =>
             AudioModulationTarget.EffectParameter(0, AudioEffectKind.Custom, 64, 1)
         );
-        Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).SetModulator(0, definition));
         Assert.Throws<InvalidOperationException>(() => new AudioBus(AudioBusId.Master).SetModulator(0, definition));
     }
 
@@ -278,13 +262,9 @@ public class AudioModulationTests
             new AudioRandomModulator(0, 1, float.NaN),
         ];
         foreach (AudioModulator value in invalid)
-            Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetModulator(0, value));
+            Assert.Throws<ArgumentOutOfRangeException>(() => new AudioBus(AudioBusId.Master).SetModulator(0, value));
         foreach (int slot in new[] { -1, 8, int.MaxValue })
-        {
-            Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).SetModulator(slot, null));
             Assert.Throws<ArgumentOutOfRangeException>(() => default(AudioVoice).GetModulator(slot));
-        }
-        Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).SetModulator(0, null));
         Assert.Throws<InvalidOperationException>(() => new AudioVoice(42).GetModulator(0));
     }
 

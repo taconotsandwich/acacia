@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public sealed class AudioPreset
+internal sealed class AudioPreset
 {
     public IReadOnlyList<AudioEffectPreset> Effects { get; init; } = Array.Empty<AudioEffectPreset>();
     public IReadOnlyList<AudioVoiceSend> Sends { get; init; } = Array.Empty<AudioVoiceSend>();

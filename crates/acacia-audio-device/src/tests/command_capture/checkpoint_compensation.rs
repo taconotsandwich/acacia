@@ -17,6 +17,7 @@ use acacia_audio_mixer::state::options::AudioPlayOptions;
 use acacia_audio_mixer_control::control::internal::AudioMixerInternal as _;
 use acacia_audio_voice::voice::oscillator::AudioOscillatorOptions;
 use acacia_audio_voice::voice::preset::AudioPreset;
+use acacia_audio_voice::voice::routing::VoiceSend;
 
 fn config() -> AudioMixerSettings {
     AudioMixerSettings {
@@ -54,30 +55,32 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         mixer
             .set_send(AudioBusId(41), AudioBusId(9), 0.31, AudioSendTap::PostFader)
             .unwrap();
+        let voice_limiter = AudioEffectConfig::Limiter {
+            ceiling_db: -6.0,
+            lookahead_ms: 0.13,
+            release_ms: 0.0,
+        };
         let voice = run
             .audio
             .play(
                 &clip(),
-                &AudioPlayOptions {
-                    bus: AudioBusId(41),
-                    looping: true,
+                &acacia_audio_mixer_control::preset::PresetPlayOptions {
+                    options: AudioPlayOptions {
+                        bus: AudioBusId(41),
+                        looping: true,
+                        ..Default::default()
+                    },
                     preset: Some(AudioPreset {
-                        effects: vec![
-                            AudioEffectConfig::Limiter {
-                                ceiling_db: -6.0,
-                                lookahead_ms: 0.13,
-                                release_ms: 0.0,
-                            }
-                            .into(),
-                        ],
+                        effects: vec![voice_limiter.clone().into()],
+                        sends: vec![VoiceSend {
+                            bus: AudioBusId(9),
+                            level: 0.29,
+                            tap: AudioSendTap::PreFader,
+                        }],
                         ..Default::default()
                     }),
-                    ..Default::default()
                 },
             )
-            .unwrap();
-        run.audio
-            .set_send(voice, AudioBusId(9), 0.29, AudioSendTap::PreFader)
             .unwrap();
         run.audio
             .play(
@@ -96,7 +99,13 @@ fn command_capture_checkpoint_preserves_live_compensation_lines_and_route_change
         run.render(117);
         run.audio.seek(voice, 0.003).unwrap();
         run.audio
-            .remove_send(voice, AudioBusId(9), AudioSendTap::PreFader)
+            .apply_preset(
+                voice,
+                &AudioPreset {
+                    effects: vec![voice_limiter.into()],
+                    ..Default::default()
+                },
+            )
             .unwrap();
         run.render(113);
         mixer

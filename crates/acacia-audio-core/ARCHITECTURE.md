@@ -25,7 +25,7 @@ Package: `acacia-audio`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | The id newtypes, `AudioPriority` and the re-exported surface |
+| `src/lib.rs` | The id newtypes (`AudioBusId` default bus constants `MASTER`, `MUSIC`, `SFX`, `VOICE`, `UI`), `AudioPriority` and the re-exported surface |
 | `error` | `AudioError`, `GraphError`, `AudioInputPermission` (its `code` matches C#) |
 | `memory` | `AudioMemory`, `AudioMemoryCategory`, `AudioMemoryUsage`, `MemoryReservation` and `AudioMemoryInternal`; `buffer`, `vector` and `table` hold `DspBuffer`, `DspVec` and `Table`; `fft` sizes FFT plans; `samples` is the shared sample registry (`AudioSampleMemory`, path and clip admission, the KEMAR HRTF cache under `hrtf`) |
 | `channels` | `Speaker`, `AudioSpeakerLayout`, `MAX_AUDIO_CHANNELS`, `AudioChannelMixMatrix`, the admitted `PreparedMixMatrix`, first-order `AmbisonicFormat` |
