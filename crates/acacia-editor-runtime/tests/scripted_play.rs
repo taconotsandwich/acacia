@@ -159,6 +159,27 @@ public sealed partial class ProgressCounter : AcaciaScript, IAwake, IUpdate
     )
     .unwrap();
     std::fs::write(
+        project.join("assets/scripts/csharp/CombatSettings.cs"),
+        r#"using Acacia.Engine;
+
+[ProjectSettings("combat")]
+public sealed partial class CombatSettings : AcaciaDataAsset
+{
+    public int MaxCombo = 1;
+}
+
+public sealed partial class CombatReader : AcaciaScript, IAwake
+{
+    public void Awake()
+    {
+        var settings = ProjectSettings.Get<CombatSettings>();
+        Node.Name = $"combo={settings.MaxCombo}";
+    }
+}
+"#,
+    )
+    .unwrap();
+    std::fs::write(
         project.join("assets/step.acaciadata"),
         "type = \"StepData\"\nstep = 0.5\n",
     )
@@ -275,5 +296,219 @@ order = 0
     );
 
     backend.exit().unwrap();
+
+    assert_project_owned_settings_load_before_awake_and_reload(&mut session, &project);
     let _ = std::fs::remove_dir_all(&project);
+}
+
+#[acacia_script_rs::script::data(name = "CombatSettings")]
+#[acacia_script_rs::script::project_settings("combat")]
+#[derive(Debug, PartialEq)]
+struct SharedRustCombatSettings {
+    #[field]
+    max_combo: i32,
+}
+
+impl Default for SharedRustCombatSettings {
+    fn default() -> Self {
+        Self { max_combo: 1 }
+    }
+}
+
+fn load_rust_shared_combat_settings(project: &Path) -> Result<i32, String> {
+    let mut app = acacia_app::App::new();
+    app.add_plugins(acacia_app::MinimalPlugins);
+    acacia_app::load_authored_runtime_settings(
+        &mut app.world,
+        project,
+        |_| true,
+        acacia_app::UnownedProjectSettings::Defer,
+    )
+    .map_err(|report| report.summary())?;
+    let claims = acacia_app::ProjectSettingsClaims {
+        managed: Vec::new(),
+        native: acacia_script_host::collect_linked_project_settings_claims(),
+    };
+    let report = acacia_app::finalize_project_settings(&mut app.world, &claims);
+    if !report.is_success() {
+        return Err(report.summary());
+    }
+    let id = acacia_core::AssetId::from_stable_name("settings://combat");
+    let tables = app.world.resource::<acacia_app::ProjectSettingsTables>();
+    let bytes = tables.get(id).expect("combat table staged");
+    let table = acacia_binary::binary_value::decode_table(bytes).map_err(|e| e.to_string())?;
+    let max_combo = table
+        .get("max_combo")
+        .and_then(acacia_binary::Value::as_integer)
+        .ok_or_else(|| "missing max_combo".to_string())?;
+    Ok(max_combo as i32)
+}
+
+fn assert_project_owned_settings_load_before_awake_and_reload(session: &mut EditorSession, project: &Path) {
+    let project = project.to_path_buf();
+    std::fs::create_dir_all(project.join("settings/project")).unwrap();
+
+    let cs_path = project.join("assets/scripts/csharp/CombatSettings.cs");
+    let combat_file = project.join("settings/project/combat.acaciadata");
+    std::fs::write(&combat_file, "type = \"CombatSettings\"\nmax_combo = 6\n").unwrap();
+
+    let mut scripts = acacia_binary::Table::new();
+    scripts.insert(
+        "CombatReader".to_string(),
+        acacia_binary::Value::Table(acacia_binary::Table::new()),
+    );
+    let world = acacia_node::NodeFile {
+        header: acacia_node::NodeHeader {
+            id: "00000000-0000-0000-0000-0000000000ab".parse().unwrap(),
+            name: "ProjectSettingsPlay".to_string(),
+            format_version: NODE_FORMAT,
+            settings: acacia_node::NodeSettings::default(),
+        },
+        nodes: vec![acacia_node::NodeData {
+            id: "00000000-0000-0000-0000-0000000000b1".parse().unwrap(),
+            name: "Reader".into(),
+            order: 0,
+            parent: None,
+            dimension: Some("general".into()),
+            transform_3d: None,
+            transform_2d: None,
+            components: acacia_binary::Table::new(),
+            scripts,
+            refs: acacia_node::SerializedReferenceTable::new(),
+            instance: None,
+            overrides: None,
+        }],
+    };
+    let mut backend = RuntimePlayBackend::new(&[]);
+
+    // 1. Valid custom settings file with explicit `type` read by both C# Awake and Rust.
+    let enter = backend.enter(PlaySessionStart::new(&world, &project));
+    assert!(
+        enter.is_ok(),
+        "C#-claimed settings/project/combat.acaciadata should load before Awake, got: {:?}",
+        enter.err()
+    );
+    assert_eq!(backend.snapshot().unwrap().nodes[0].name.as_ref(), "combo=6");
+    assert_eq!(load_rust_shared_combat_settings(&project).unwrap(), 6);
+    backend.exit().unwrap();
+
+    // 2. Omitted `type` header is allowed in both C# and Rust.
+    std::fs::write(&combat_file, "max_combo = 8\n").unwrap();
+    backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
+    assert_eq!(backend.snapshot().unwrap().nodes[0].name.as_ref(), "combo=8");
+    assert_eq!(load_rust_shared_combat_settings(&project).unwrap(), 8);
+    backend.exit().unwrap();
+
+    // 3. Wrong `type` header fails in both C# and Rust naming the file and wrong type.
+    std::fs::write(&combat_file, "type = \"WrongSettings\"\nmax_combo = 8\n").unwrap();
+    let cs_wrong = backend
+        .enter(PlaySessionStart::new(&world, &project))
+        .expect_err("wrong type header must fail C# Play")
+        .to_string();
+    assert!(
+        cs_wrong.contains("combat.acaciadata") && cs_wrong.contains("WrongSettings"),
+        "{cs_wrong}"
+    );
+    let rs_wrong = load_rust_shared_combat_settings(&project).expect_err("wrong type header must fail Rust");
+    assert!(
+        rs_wrong.contains("combat.acaciadata") && rs_wrong.contains("WrongSettings"),
+        "{rs_wrong}"
+    );
+
+    // 4. Exact same file with an unknown field fails in BOTH C# and Rust naming the file and field.
+    std::fs::write(
+        &combat_file,
+        "type = \"CombatSettings\"\nmax_combo = 6\nbogus_field = 99\n",
+    )
+    .unwrap();
+    let cs_unknown = backend
+        .enter(PlaySessionStart::new(&world, &project))
+        .expect_err("unknown field must fail C# Play")
+        .to_string();
+    assert!(
+        cs_unknown.contains("combat.acaciadata") && cs_unknown.contains("bogus_field"),
+        "{cs_unknown}"
+    );
+    let rs_unknown = load_rust_shared_combat_settings(&project).expect_err("unknown field must fail Rust");
+    assert!(
+        rs_unknown.contains("combat.acaciadata") && rs_unknown.contains("bogus_field"),
+        "{rs_unknown}"
+    );
+
+    // 5. Exact same malformed file fails in BOTH C# and Rust naming the file.
+    std::fs::write(&combat_file, "max_combo = [broken\n").unwrap();
+    let cs_malformed = backend
+        .enter(PlaySessionStart::new(&world, &project))
+        .expect_err("malformed file must fail C# Play")
+        .to_string();
+    assert!(cs_malformed.contains("combat.acaciadata"), "{cs_malformed}");
+    let rs_malformed = load_rust_shared_combat_settings(&project).expect_err("malformed file must fail Rust");
+    assert!(rs_malformed.contains("combat.acaciadata"), "{rs_malformed}");
+
+    // 6. Unclaimed key fails naming file, key, and saying no engine package and no script type reads it.
+    std::fs::write(&combat_file, "type = \"CombatSettings\"\nmax_combo = 6\n").unwrap();
+    let typo_file = project.join("settings/project/unclaimed_typo.acaciadata");
+    std::fs::write(&typo_file, "value = 1\n").unwrap();
+    let unclaimed = backend
+        .enter(PlaySessionStart::new(&world, &project))
+        .expect_err("unclaimed settings/project/unclaimed_typo.acaciadata must fail Play")
+        .to_string();
+    assert!(unclaimed.contains("unclaimed_typo"), "{unclaimed}");
+    assert!(unclaimed.contains("unclaimed_typo.acaciadata"), "{unclaimed}");
+    assert!(
+        unclaimed.contains("no engine package and no script type reads it"),
+        "{unclaimed}"
+    );
+    std::fs::remove_file(&typo_file).unwrap();
+
+    // 7. Reload replaces claims: removing CombatSettings drops the claim on "combat" (failing
+    //    reload while combat.acaciadata is in the session), and adding LootSettings claims "loot".
+    backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
+    assert_eq!(backend.snapshot().unwrap().nodes[0].name.as_ref(), "combo=6");
+    std::fs::write(
+        &cs_path,
+        r#"using Acacia.Engine;
+
+[ProjectSettings("loot")]
+public sealed partial class LootSettings : AcaciaDataAsset
+{
+    public int GoldBonus = 1;
+}
+
+public sealed partial class CombatReader : AcaciaScript, IAwake
+{
+    public void Awake()
+    {
+        var loot = ProjectSettings.Get<LootSettings>();
+        Node.Name = $"gold={loot.GoldBonus}";
+    }
+}
+"#,
+    )
+    .unwrap();
+    assert!(session.build_scripts().is_success(), "rebuild V2 scripts for reload");
+    let reload_err = backend
+        .reload_scripts(&project)
+        .expect_err("removing CombatSettings must leave combat.acaciadata unclaimed on reload")
+        .to_string();
+    assert!(
+        reload_err.contains("combat") && reload_err.contains("combat.acaciadata"),
+        "{reload_err}"
+    );
+    if backend.is_active() {
+        backend.exit().unwrap();
+    }
+
+    // With combat.acaciadata replaced by loot.acaciadata, the newly claimed LootSettings loads
+    // before Awake and survives a live script reload cleanly.
+    std::fs::remove_file(&combat_file).unwrap();
+    let loot_file = project.join("settings/project/loot.acaciadata");
+    std::fs::write(&loot_file, "type = \"LootSettings\"\ngold_bonus = 4\n").unwrap();
+    backend.enter(PlaySessionStart::new(&world, &project)).unwrap();
+    assert_eq!(backend.snapshot().unwrap().nodes[0].name.as_ref(), "gold=4");
+    backend
+        .reload_scripts(&project)
+        .expect("live reload with claimed loot.acaciadata should re-finalize cleanly");
+    assert_eq!(backend.snapshot().unwrap().nodes[0].name.as_ref(), "gold=4");
+    backend.exit().unwrap();
 }

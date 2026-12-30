@@ -35,11 +35,23 @@ impl Host {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         acacia_spline::engine::install_splines(&mut app.world);
 
-        let settings = acacia_app::load_scoped_settings_tables(&mut app.world, content.settings);
+        let settings = acacia_app::load_scoped_settings_tables(
+            &mut app.world,
+            content.settings,
+            acacia_app::UnownedProjectSettings::Defer,
+        );
         if !settings.is_success() {
             return Err(BootError::Settings(settings.summary()));
         }
         wire_scripts(&mut app)?;
+        let claims = acacia_app::ProjectSettingsClaims {
+            managed: alloc::vec::Vec::new(),
+            native: acacia_script_host::collect_linked_project_settings_claims(),
+        };
+        let finalized = acacia_app::finalize_project_settings(&mut app.world, &claims);
+        if !finalized.is_success() {
+            return Err(BootError::Settings(finalized.summary()));
+        }
         if let Some((path, bytes)) = content.startup_node {
             load_startup_node(&mut app, &path, bytes)?;
         }

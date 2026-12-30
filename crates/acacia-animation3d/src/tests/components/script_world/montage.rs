@@ -1,10 +1,10 @@
 use acacia_core::playback::{
     PlaybackContribution, PlaybackHandle, PlaybackOwner, PlaybackResult, PlaybackStatus, PlaybackStop,
 };
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, AssetRef, Entity};
 use acacia_curve::Ease;
 use acacia_loader::{AssetServer, Handle};
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{Assets, ScriptCtx};
 use acacia_script_host::test_harness::ScriptHarness;
 
 use super::animator;
@@ -83,16 +83,12 @@ fn scene() -> Scene {
 }
 
 fn play(ctx: &mut ScriptCtx<'_>, node: Entity, id: AssetId, replacement: SlotReplacement) -> Option<PlaybackHandle> {
-    let montage = ctx
-        .load_asset_by_id::<Montage3D>(id)
-        .expect("the catalog files the montage");
+    let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
     Animator3D::of(ctx, node)?.play_montage(&montage, replacement, 1.0, PlaybackOwner::NONE, PlaybackStop::BlendOut)
 }
 
 fn play_authored(ctx: &mut ScriptCtx<'_>, node: Entity, id: AssetId) -> Option<PlaybackHandle> {
-    let montage = ctx
-        .load_asset_by_id::<Montage3D>(id)
-        .expect("the catalog files the montage");
+    let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
     Animator3D::of(ctx, node)?.play_montage_authored(&montage, 1.0, PlaybackOwner::NONE)
 }
 
@@ -133,9 +129,7 @@ fn a_speed_that_is_not_finite_plays_nothing() {
     let (node, id) = (scene.node, scene.blend_out);
 
     let (refused, held) = scene.harness.ctx(node, |ctx| {
-        let montage = ctx
-            .load_asset_by_id::<Montage3D>(id)
-            .expect("the catalog files the montage");
+        let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
         let animator = Animator3D::of(ctx, node).expect("the node has an animator");
         let refused = [f32::NAN, f32::INFINITY].map(|speed| {
             animator.play_montage(
@@ -202,9 +196,7 @@ fn an_authored_play_refuses_a_speed_that_is_not_finite() {
     let (node, id) = (scene.node, scene.blend_out);
 
     let (refused, held) = scene.harness.ctx(node, |ctx| {
-        let montage = ctx
-            .load_asset_by_id::<Montage3D>(id)
-            .expect("the catalog files the montage");
+        let montage = Assets::load(ctx, AssetRef::<Montage3D>::new(id)).expect("the catalog files the montage");
         let animator = Animator3D::of(ctx, node).expect("the node has an animator");
         let refused = animator.play_montage_authored(&montage, f32::NAN, PlaybackOwner::NONE);
         (refused, slot_held(ctx, node))

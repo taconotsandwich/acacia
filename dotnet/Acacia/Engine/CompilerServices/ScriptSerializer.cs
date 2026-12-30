@@ -219,12 +219,13 @@ public static partial class ScriptSerializer
     }
 
     /// <summary>
-    /// The loaded asset a script field's reload value names, or null when the value is
-    /// empty or no such asset is loaded. Generated script codecs read bare asset fields with it.
+    /// The cached data asset a script field's reload value names, or null when the value is
+    /// empty, names a non-data asset, or no such data asset is cached. Generated script codecs
+    /// read bare asset fields with it without allocating an owning native handle.
     /// </summary>
     public static TAsset? LoadedAsset<TAsset>(object value)
         where TAsset : Asset =>
-        Assets.TryGetLoaded(DataValueReader.ToAssetRef<TAsset>(value), out TAsset? asset) ? asset : null;
+        Assets.TryGetLoadedDataAsset(DataValueReader.ToAssetRef<TAsset>(value), out TAsset? loaded) ? loaded : null;
 
     internal static void ClearGeneratedBindings()
     {

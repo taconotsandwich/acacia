@@ -284,6 +284,33 @@ pub fn apply_core_commands(world: &mut acacia_ecs::World, commands: Vec<CoreComm
                     }
                 }
             }
+            #[cfg(feature = "dimension-2d")]
+            CoreCommand::TeleportTransform2D { entity, transform } => {
+                let status = if !acacia_script_fields::node_guard::transform_insert_allowed(
+                    world,
+                    entity,
+                    acacia_script_fields::node_guard::DIMENSION_2D,
+                ) {
+                    crate::error_buffer::set_last_error("cannot teleport a node of a different dimension");
+                    StatusCode::DimensionMismatch
+                } else {
+                    super::teleport_status(world.teleport_transform_2d(entity, transform))
+                };
+                settle(&mut first_error, status);
+                #[cfg(feature = "managed")]
+                if status == StatusCode::NotReady {
+                    crate::script_fatal::report(crate::script_fatal::EngineAccessFatal {
+                        violation: crate::script_fatal::EngineAccessViolation::Unknown,
+                        entity_bits: crate::types::FfiEntity::from(entity).0,
+                        script_type_id: 0,
+                        message: format!(
+                            "accepted transform teleport was refused during command flush: {}",
+                            crate::error_buffer::peek_last_error(),
+                        ),
+                    });
+                    break;
+                }
+            }
             #[cfg(all(feature = "managed", feature = "dimension-2d"))]
             CoreCommand::SetPosition2D { entity, position } => {
                 if world.is_alive(entity)

@@ -1,10 +1,13 @@
+use acacia_core::Entity;
 use acacia_ecs::transform2d::Transform2D;
+use acacia_script_fields::node_guard::DIMENSION_2D;
 
-use crate::error_buffer::report;
+use crate::error_buffer::{report, set_last_error};
 use crate::ffi::transform_shared::{
     TransformOverlayOps, get_batch, patch_local, read_local, set_batch, write_checked_out, write_transform,
 };
-use crate::script_commands::{self, CoreCommand};
+use crate::ffi::{access, world_ptr::with_world, world_ptr::with_world_mut};
+use crate::script_commands::{self, CoreCommand, teleport_status};
 use crate::status::StatusCode;
 use crate::types::{FfiEntity, FfiTransform2D, FfiVec2};
 use acacia_ffi_abi::{In, Out, required};
@@ -48,6 +51,42 @@ pub extern "C" fn acacia_transform2d_set(entity: FfiEntity, transform: In<'_, Ff
 
 fn set_transform_2d(entity: FfiEntity, ffi_t: FfiTransform2D) -> StatusCode {
     write_transform::<Transform2dOps>(entity, ffi_t)
+}
+
+/// Set the entity's local 2D pose without its jump contributing object motion
+/// or physics interpolation.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_transform2d_teleport(entity: FfiEntity, transform: In<'_, FfiTransform2D>) -> StatusCode {
+    acacia_ffi_abi::guard(|| match required(transform) {
+        Ok(&transform) => teleport_transform_2d(entity, transform),
+        Err(err) => report("transform", err),
+    })
+}
+
+fn teleport_transform_2d(entity: FfiEntity, transform: FfiTransform2D) -> StatusCode {
+    let entity = Entity::from(entity);
+    match with_world(|world| world.validate_transform_motion_write(entity)) {
+        Some(Ok(())) => {}
+        Some(Err(error)) => return teleport_status(Err(error)),
+        None => return access::no_world_status(),
+    }
+    if let Some(status) = access::guard_transform_insert(entity, DIMENSION_2D) {
+        return status;
+    }
+    let local = Transform2dOps::local_from_ffi(transform);
+    if script_commands::is_deferred() {
+        script_commands::overlay_record_transform_2d(entity, transform);
+        access::enqueue(CoreCommand::TeleportTransform2D {
+            entity,
+            transform: local,
+        });
+        return StatusCode::Ok;
+    }
+    with_world_mut(|world| teleport_status(world.teleport_transform_2d(entity, local))).unwrap_or_else(|| {
+        set_last_error("no exclusive world access");
+        StatusCode::InternalError
+    })
 }
 
 /// Overwrite a batch of entities' `Transform2D` components.

@@ -66,9 +66,10 @@
 use core::ops::Deref;
 use core::slice::Iter;
 
-use acacia_ecs::{Borrow, Event};
+use acacia_ecs::{Borrow, Entity, Event};
+use acacia_scripting_core::StatusCode;
 
-use crate::access::{event_name, read_event_stream, send_event};
+use crate::access::{event_name, read_event_stream, read_targeted_event_stream, send_event, send_targeted_event};
 
 use super::violation::EVENT_SEND_GUIDANCE;
 use super::{CtxWorld, ScriptCtx};
@@ -98,14 +99,21 @@ impl<'a, E> IntoIterator for &'a EventStream<'_, E> {
     }
 }
 
-/// Engine event streams as a script reaches them: [`read`](Self::read) this
-/// frame's batch and [`send`](Self::send) into next frame's.
+/// Engine event streams as a script reaches them: [`read`](Self::read) and
+/// [`read_for`](Self::read_for) read this frame's batch, and
+/// [`send`](Self::send) and [`send_to`](Self::send_to) publish into next
+/// frame's.
+///
+/// Events sent from Rust scripts stay in the native ECS event queue and do not
+/// reach C# scripts' `Events.Read` or `Events.ReadFor` (nor do events sent from
+/// C# reach Rust); engine events cross languages through the engine event
+/// dispatcher.
 pub struct Events;
 
 impl Events {
-    /// The event stream for `E` this frame, oldest first. Empty when nothing was
-    /// published, when the world has no queue for `E`, or when the host has not
-    /// exposed `E` to scripts at all.
+    /// The broadcast event stream for `E` this frame, oldest first. Empty when
+    /// nothing was published, when the world has no queue for `E`, or when the
+    /// host has not exposed `E` to scripts at all.
     ///
     /// Reading does not consume: every reader of a stream sees the same batch,
     /// and the batch is the one frame's worth the engine's buffer swap made
@@ -126,10 +134,37 @@ impl Events {
         EventStream(read_event_stream::<E>(ctx.world_access()))
     }
 
-    /// Publish `event` on `E`'s stream, readable by every script and system
-    /// after the next frame's buffer swap. Answers whether the event was
+    /// The event stream of `E` targeted at `target` this frame, oldest first,
+    /// following the same double-buffer timing and non-consuming read semantics
+    /// as [`read`](Self::read). Empty when `target` is not alive, received no
+    /// targeted events, the world has no queue for `E`, or the host has not
+    /// exposed `E`.
+    ///
+    /// A despawned entity's targeted queue is dropped with it, so a reused
+    /// entity index never sees events sent to the entity that held that slot
+    /// before. Events sent from C# scripts via `Events.SendTo` do not cross
+    /// into this stream.
+    ///
+    /// In a declared-access script, `E` must be declared `event_read`, as for
+    /// [`read`](Self::read).
+    pub fn read_for<'a, E: Event>(ctx: &'a ScriptCtx<'_>, target: Entity) -> EventStream<'a, E> {
+        let Some(accessor) = ctx.seams().events().resolve::<E>() else {
+            return EventStream(None);
+        };
+        if let CtxWorld::Declared(view) = ctx.world {
+            view.require_event_read(accessor.type_id(), event_name::<E>());
+        }
+        if !ctx.world_access().world().is_alive(target) {
+            return EventStream(None);
+        }
+        EventStream(read_targeted_event_stream::<E>(ctx.world_access(), target))
+    }
+
+    /// Publish `event` on `E`'s broadcast stream, readable by every script and
+    /// system after the next frame's buffer swap. Answers whether the event was
     /// queued: `false` when the host has not exposed `E` to scripts or the world
-    /// has no queue for it.
+    /// has no queue for it. Events published here stay in the native ECS queue
+    /// and do not cross into C# scripts.
     ///
     /// Sending needs world-exclusive script access: a declared-access script
     /// sends from its exclusive lifecycle callbacks, and a send from its
@@ -142,5 +177,31 @@ impl Events {
             view.structural_violation("Events::send", EVENT_SEND_GUIDANCE);
         }
         send_event(ctx.world_access(), event)
+    }
+
+    /// Publish `event` targeted at `target`, readable via
+    /// [`read_for`](Self::read_for) after the next frame's buffer swap (and not
+    /// via broadcast [`read`](Self::read)). Returns [`StatusCode::EntityDead`]
+    /// when `target` is not alive, and [`StatusCode::NotReady`] when the host
+    /// has not exposed `E` or the world has no queue for it. Events published
+    /// here stay in the native ECS queue and do not cross into C# scripts.
+    ///
+    /// Runs wherever [`send`](Self::send) runs: declared-access parallel
+    /// callbacks raise the designed structural violation.
+    pub fn send_to<E: Event>(ctx: &mut ScriptCtx<'_>, target: Entity, event: E) -> Result<(), StatusCode> {
+        if ctx.seams().events().resolve::<E>().is_none() {
+            return Err(StatusCode::NotReady);
+        }
+        if let Some(view) = ctx.declared_view() {
+            view.structural_violation("Events::send_to", EVENT_SEND_GUIDANCE);
+        }
+        if !ctx.world_access().world().is_alive(target) {
+            return Err(StatusCode::EntityDead);
+        }
+        if send_targeted_event(ctx.world_access(), target, event) {
+            Ok(())
+        } else {
+            Err(StatusCode::NotReady)
+        }
     }
 }

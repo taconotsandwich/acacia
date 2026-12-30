@@ -44,6 +44,16 @@ pub(super) fn is_known_requested_type(requested_type: &str) -> bool {
         || acacia_scripting_core::requested_assets::is_known(requested_type)
 }
 
+/// Whether a catalog type name satisfies an expected type name, matching
+/// [`MATERIAL_REQUEST_TYPE_NAME`] through the registered material matchers and
+/// every other name by equality.
+pub fn catalog_type_matches_type_name(catalog_type: &str, expected_type: &str) -> bool {
+    if expected_type == MATERIAL_REQUEST_TYPE_NAME {
+        return material_request_matches(catalog_type);
+    }
+    catalog_type == expected_type
+}
+
 /// Whether a catalog type name satisfies a requested type name.
 ///
 /// Managed sends the engine's own catalog ids, so a request is answered by

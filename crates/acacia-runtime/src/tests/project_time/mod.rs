@@ -18,7 +18,7 @@ fn authored_2d_physics_rate_configures_the_canonical_clock() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.register_settings::<acacia_physics2d::PhysicsSettings2D>();
-    acacia_app::load_all_settings(&mut app.world, dir.path());
+    acacia_app::load_all_settings(&mut app.world, dir.path(), acacia_app::UnownedProjectSettings::Reject);
     let config = RuntimeConfig {
         engine_packages: vec!["acacia-physics2d".to_string()],
         ..RuntimeConfig::default()
@@ -49,7 +49,7 @@ fn authored_3d_physics_rate_configures_the_canonical_clock() {
     let mut app = App::new();
     app.add_plugins(DefaultPlugins);
     app.register_settings::<acacia_physics3d::PhysicsSettings3D>();
-    acacia_app::load_all_settings(&mut app.world, dir.path());
+    acacia_app::load_all_settings(&mut app.world, dir.path(), acacia_app::UnownedProjectSettings::Reject);
     let config = RuntimeConfig {
         engine_packages: vec!["acacia-physics3d".to_string()],
         ..RuntimeConfig::default()

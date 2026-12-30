@@ -9,6 +9,17 @@ params = [
 doc = "Register a data asset type from C#."
 
 [[functions]]
+name = "acacia_data_register_project_settings"
+returns = "StatusCode"
+params = [
+    { name = "key_ptr", type = "*const u8" },
+    { name = "key_len", type = "i32" },
+    { name = "type_name_ptr", type = "*const u8" },
+    { name = "type_name_len", type = "i32" },
+]
+doc = "Claim a project settings key for a managed [ProjectSettings] data asset type."
+
+[[functions]]
 name = "acacia_data_load"
 returns = "StatusCode"
 params = [

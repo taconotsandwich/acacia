@@ -60,6 +60,7 @@ mod declared_view;
 mod events;
 mod hierarchy;
 mod persistence;
+mod project_settings;
 mod resolve;
 mod resources;
 mod violation;
@@ -83,7 +84,7 @@ use crate::mask::Callback;
 use declared_view::DeclaredView;
 use violation::INSTANTIATE_GUIDANCE;
 
-pub use application::Application;
+pub use application::{Application, ApplicationSeam, OpenUrlError};
 pub use assets::{
     AssetError, AssetGroupHandle, AssetHandle, AssetLoadError, AssetSeam, Assets, DataError, NodeAsset, SpawnOptions,
     SpawnPlacement,
@@ -98,6 +99,7 @@ pub use persistence::{
     SaveStorageAvailability, SaveStorageStatus, SaveSystem, SaveTask, SaveThumbnail, clear_persistence_seam,
     register_persistence_seam,
 };
+pub use project_settings::{ProjectSettings, ProjectSettingsType, SettingsSeam};
 pub use resolve::{ComponentIds, EventIds, ResourceIds, ScriptSeams};
 pub use resources::ResourceSet;
 pub use world::World;

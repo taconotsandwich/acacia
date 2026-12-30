@@ -279,3 +279,110 @@ fn read_native_path(reader: unsafe extern "C" fn(*mut u8, i32) -> i32) -> std::p
     assert_eq!(written as usize, bytes.len());
     std::path::PathBuf::from(std::str::from_utf8(&bytes).unwrap())
 }
+
+fn open_url_hook_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
+struct OpenUrlHookGuard;
+
+impl OpenUrlHookGuard {
+    fn install(hook: OpenUrlTestHook) -> Self {
+        *OPEN_URL_TEST_HOOK.write().unwrap_or_else(PoisonError::into_inner) = Some(hook);
+        Self
+    }
+}
+
+impl Drop for OpenUrlHookGuard {
+    fn drop(&mut self) {
+        *OPEN_URL_TEST_HOOK.write().unwrap_or_else(PoisonError::into_inner) = None;
+    }
+}
+
+#[test]
+fn open_url_accepts_absolute_urls_of_any_scheme_via_hook_without_launching_browser() {
+    let _serialized = open_url_hook_lock();
+    static SEEN: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    SEEN.lock().unwrap().clear();
+    let _guard = OpenUrlHookGuard::install(|url| {
+        SEEN.lock().unwrap().push(url.to_owned());
+        Ok(())
+    });
+
+    for url in [
+        "https://example.com/docs",
+        "http://localhost:8080/health",
+        "mailto:support@example.com",
+        "steam://run/42",
+        "custom+v1://open/item",
+    ] {
+        // SAFETY: `url` points to valid UTF-8 bytes of `url.len()` length.
+        let status = unsafe { acacia_application_open_url(url.as_ptr(), url.len() as i32) };
+        assert_eq!(status, StatusCode::Ok, "failed for {url}");
+    }
+
+    assert_eq!(
+        *SEEN.lock().unwrap(),
+        vec![
+            "https://example.com/docs",
+            "http://localhost:8080/health",
+            "mailto:support@example.com",
+            "steam://run/42",
+            "custom+v1://open/item",
+        ]
+    );
+}
+
+#[test]
+fn open_url_rejects_relative_and_malformed_urls_before_platform_launch() {
+    let _serialized = open_url_hook_lock();
+    let _guard = OpenUrlHookGuard::install(|_| panic!("invalid URL must not reach platform launcher"));
+
+    for invalid in [
+        "",
+        "relative/path",
+        "/abs/path",
+        "https:",
+        "https://",
+        "http:///no-host",
+        "1bad://example.com",
+        "https://example.com\nnewline",
+    ] {
+        assert_eq!(
+            open_url(invalid),
+            Err(NativeOpenUrlError::InvalidUrl),
+            "for {invalid:?}"
+        );
+        // SAFETY: `invalid` points to valid UTF-8 bytes of `invalid.len()` length.
+        let status = unsafe { acacia_application_open_url(invalid.as_ptr(), invalid.len() as i32) };
+        assert_eq!(status, StatusCode::InvalidArgument);
+        assert_eq!(peek_last_error(), INVALID_OPEN_URL_MESSAGE);
+    }
+
+    // SAFETY: null pointer with non-zero length is rejected by `utf8`.
+    let null_status = unsafe { acacia_application_open_url(std::ptr::null(), 4) };
+    assert_eq!(null_status, StatusCode::InvalidArgument);
+}
+
+#[test]
+fn open_url_maps_unsupported_and_launch_errors() {
+    let _serialized = open_url_hook_lock();
+    let url = "https://example.com";
+
+    {
+        let _guard = OpenUrlHookGuard::install(|_| Err(NativeOpenUrlError::UnsupportedPlatform));
+        // SAFETY: `url` is valid UTF-8.
+        let status = unsafe { acacia_application_open_url(url.as_ptr(), url.len() as i32) };
+        assert_eq!(status, StatusCode::Unsupported);
+        assert_eq!(peek_last_error(), UNSUPPORTED_OPEN_URL_MESSAGE);
+    }
+
+    {
+        let _guard = OpenUrlHookGuard::install(|_| Err(NativeOpenUrlError::SpawnProcess("no handler".to_owned())));
+        // SAFETY: `url` is valid UTF-8.
+        let status = unsafe { acacia_application_open_url(url.as_ptr(), url.len() as i32) };
+        assert_eq!(status, StatusCode::InternalError);
+        assert_eq!(peek_last_error(), "no handler");
+    }
+}

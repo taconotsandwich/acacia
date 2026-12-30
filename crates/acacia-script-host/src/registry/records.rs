@@ -6,7 +6,7 @@ use core::mem::{align_of, size_of};
 
 use acacia_script_manifest::{FieldContainer, FieldKind};
 
-use crate::ctx::{AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, ScriptCtx};
+use crate::ctx::{ApplicationSeam, AssetSeam, CommandSeam, DebugSeam, PersistenceSeam, ScriptCtx, SettingsSeam};
 
 pub type CallbackThunk = fn(&mut dyn Any, &mut ScriptCtx<'_>) -> CallbackStatus;
 
@@ -412,18 +412,18 @@ const _: () = {
     assert!(size_of::<CallbackStatus>() == size_of::<u32>());
     assert!(size_of::<DeserializeStatus>() == size_of::<u32>());
 
-    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is twelve
+    // The command seam a `ScriptCtx` reaches through its `ScriptSeams` is thirteen
     // function pointers and nothing else: a plugin calling a verb must land in
     // the host's queue, so a silently-reordered or resized seam would be a
     // wrong-slot call. `#[repr(C)]` pins the order; this pins the size.
-    assert!(size_of::<CommandSeam>() == 12 * PTR);
+    assert!(size_of::<CommandSeam>() == 13 * PTR);
     assert!(align_of::<CommandSeam>() == PTR);
 
-    // The asset seam, on the same terms: twenty-seven function pointers,
+    // The asset seam, on the same terms: thirty-two function pointers,
     // ordered by `#[repr(C)]`, sized here. A plugin loading an asset must land
     // in the host's handle table, and a wrong-slot call there would hand a
     // script a handle that stands for nothing.
-    assert!(size_of::<AssetSeam>() == 27 * PTR);
+    assert!(size_of::<AssetSeam>() == 32 * PTR);
     assert!(align_of::<AssetSeam>() == PTR);
 
     // The persistence seam, on the same terms: one function pointer, the one
@@ -436,6 +436,16 @@ const _: () = {
     // plugin's `Debug` lines must land in.
     assert!(size_of::<DebugSeam>() == PTR);
     assert!(align_of::<DebugSeam>() == PTR);
+
+    // The application seam, on the same terms: three function pointers for
+    // host native payload directories and external URL opening.
+    assert!(size_of::<ApplicationSeam>() == 3 * PTR);
+    assert!(align_of::<ApplicationSeam>() == PTR);
+
+    // The settings seam, on the same terms: one function pointer for reading
+    // encoded project settings tables from the host world.
+    assert!(size_of::<SettingsSeam>() == PTR);
+    assert!(align_of::<SettingsSeam>() == PTR);
 };
 
 /// One data-asset type's complete manifest record: everything the host needs to

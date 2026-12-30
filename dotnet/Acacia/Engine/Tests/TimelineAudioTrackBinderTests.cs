@@ -329,5 +329,19 @@ public sealed class TimelineAudioTrackBinderTests : IDisposable
                 error: () => _notLoaded.TryGetValue(asset.Id, out var entry) ? entry.Error : ""
             );
         }
+
+        public bool TryGetLoaded(
+            AssetRef<AudioClipAsset> asset,
+            [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out AssetHandle<AudioClipAsset>? handle
+        )
+        {
+            if (_notLoaded.ContainsKey(asset.Id))
+            {
+                handle = null;
+                return false;
+            }
+            handle = Load(asset);
+            return true;
+        }
     }
 }

@@ -13,15 +13,15 @@ use crate::behavior::BehaviorStep;
 /// One live reference to a loaded - or loading, or failed - asset, typed by the
 /// asset `T` the script expects it to be.
 ///
-/// A handle is what [`ScriptCtx::load_asset`](crate::ctx::ScriptCtx::load_asset) and
-/// [`load_asset_by_id`](crate::ctx::ScriptCtx::load_asset_by_id) answer with. It
+/// A handle is what [`Assets::load`](super::Assets::load) and
+/// [`Assets::get_loaded`](super::Assets::get_loaded) answer with. It
 /// holds one reference in the host's asset handle table for as long as it is
 /// alive: [`Clone`] takes another and [`Drop`] gives one back, so an asset stays
 /// resident exactly as long as some script still names it.
 ///
 /// # Why the handle carries the seam by value
 ///
-/// [`AssetSeam`] is [`Copy`] and twenty-seven `fn` pointers wide, and the handle
+/// [`AssetSeam`] is [`Copy`] and holds plain host function pointers, and the handle
 /// stores a copy rather than borrowing one from a
 /// [`ScriptCtx`](crate::ctx::ScriptCtx). That is deliberate: `Drop` runs wherever the
 /// handle happens to die - after the callback returned, inside a script struct's
@@ -36,10 +36,8 @@ use crate::behavior::BehaviorStep;
 /// the concrete type, so [`bytes`](Self::bytes) and [`text`](Self::text) answer
 /// only for assets that really are `acacia_loader::Bytes` and
 /// `acacia_loader::Text`; for anything else - including a `T` the asset simply
-/// is not - the host answers [`AssetError::NotLoaded`]. That is where a wrong
-/// `T` from [`load_asset`](crate::ctx::ScriptCtx::load_asset) surfaces.
-/// [`load_asset_by_id`](crate::ctx::ScriptCtx::load_asset_by_id) is the one entry
-/// that *can* check the claim up front, and does.
+/// is not - the host answers [`AssetError::NotLoaded`]. [`Assets::load`](super::Assets::load)
+/// and [`Assets::resolve`](super::Assets::resolve) check `T` against the catalog up front.
 ///
 /// The payload accessors carry no bound naming those two types on purpose: the
 /// bound would put `acacia-loader` in the signature, and the methods would then

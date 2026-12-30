@@ -660,6 +660,52 @@ pub fn profiler_frame_count(world: &acacia_ecs::World) -> usize {
         .map_or(0, |state| state.0.len())
 }
 
+/// Rust `#[project_settings("key")]` claims wired into `world` by
+/// [`NativeScriptHost::wire`], or empty when no native Rust scripts were wired.
+pub(crate) fn runtime_native_project_settings_claims(
+    _world: &acacia_ecs::World,
+) -> Vec<acacia_app::RustProjectSettingsClaim<'static>> {
+    #[cfg(all(not(target_arch = "wasm32"), feature = "scripting-rs"))]
+    {
+        _world
+            .get_resource::<rust_scripts::NativeProjectSettingsClaims>()
+            .map(|claims| claims.0.clone())
+            .unwrap_or_default()
+    }
+    #[cfg(not(all(not(target_arch = "wasm32"), feature = "scripting-rs")))]
+    {
+        Vec::new()
+    }
+}
+
+/// Validate all wired C# `[ProjectSettings]` and Rust `#[project_settings]`
+/// claims and finalize every deferred `settings/project/*.acaciadata` file in
+/// `PendingProjectSettings` into `ProjectSettingsTables`.
+pub fn finalize_runtime_project_settings(world: &mut acacia_ecs::World) -> acacia_app::SettingsLoadReport {
+    #[cfg(feature = "scripting")]
+    let managed_owned: Vec<(String, String)> = world
+        .get_resource::<acacia_scripting_core::data_store::DataAssetStore>()
+        .map(|store| {
+            store
+                .project_settings_claims()
+                .map(|(key, type_name)| (key.to_owned(), type_name.to_owned()))
+                .collect()
+        })
+        .unwrap_or_default();
+    #[cfg(not(feature = "scripting"))]
+    let managed_owned: Vec<(String, String)> = Vec::new();
+
+    let native = runtime_native_project_settings_claims(world);
+    let claims = acacia_app::ProjectSettingsClaims {
+        managed: managed_owned
+            .iter()
+            .map(|(key, type_name)| (key.as_str(), type_name.as_str()))
+            .collect(),
+        native,
+    };
+    acacia_app::finalize_project_settings(world, &claims)
+}
+
 /// Keep the runtime's C and WebAssembly entry points and managed P/Invoke
 /// exports reachable from `acacia-runtime-cdylib`.
 pub fn retain_cdylib_exports() {

@@ -1,7 +1,10 @@
 use std::fmt;
 use std::path::PathBuf;
 
-use acacia_app::settings::{SETTINGS_TYPE_KEY, take_settings_type};
+use acacia_app::settings::{
+    RustProjectSettingsClaim, SETTINGS_TABLE_ORDER_KEY, SETTINGS_TYPE_KEY, SettingsEntry, SettingsScope,
+    take_script_settings_type, take_settings_type,
+};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::ffi::world_ptr;
 
@@ -22,6 +25,7 @@ pub enum DataPreCacheError {
     },
     MissingSettingsProvider {
         key: String,
+        path: PathBuf,
     },
     ScopeMismatch {
         key: String,
@@ -59,8 +63,12 @@ impl fmt::Display for DataPreCacheError {
                     "duplicate runtime settings key '{key}' exists in more than one scope"
                 )
             }
-            Self::MissingSettingsProvider { key } => {
-                write!(f, "project settings '{key}' has no registered native provider")
+            Self::MissingSettingsProvider { key, path } => {
+                write!(
+                    f,
+                    "Cannot load settings '{key}' from '{}': no engine package and no script type reads it",
+                    path.display()
+                )
             }
             Self::ScopeMismatch { key, actual, expected } => write!(
                 f,
@@ -211,22 +219,26 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
 pub fn pre_cache_project_settings(
     world: &mut acacia_ecs::World,
     data_dir: &std::path::Path,
+    native_claims: &[RustProjectSettingsClaim<'_>],
 ) -> Result<usize, DataPreCacheError> {
     let files = acacia_app::scan_settings_dir(data_dir).map_err(DataPreCacheError::ScanSettings)?;
-    pre_cache_settings_tables(world, &files)
+    let entries: Vec<SettingsEntry> = files.iter().map(SettingsEntry::from).collect();
+    pre_cache_settings_tables(world, &entries, native_claims)
 }
 
-/// Mirror the same decoded settings tables that the host applied natively.
-/// The provider of each file names its C# class, so a file may leave its
-/// `type` out here as it may for the native reader. Run after managed
-/// registration and before attaching any managed script.
+/// Mirror decoded settings entries (with display source paths, including web
+/// boot data without filesystem paths) into the managed `DataBridge`.
+/// The provider or claiming C# type of each entry names its C# class, so a
+/// file may leave its `type` out here as it may for the native reader. Run
+/// after managed registration and before attaching any managed script.
 pub fn pre_cache_settings_tables(
     world: &mut acacia_ecs::World,
-    files: &[acacia_app::settings::SettingsFile],
+    entries: &[SettingsEntry],
+    native_claims: &[RustProjectSettingsClaim<'_>],
 ) -> Result<usize, DataPreCacheError> {
     let mut key_counts = std::collections::HashMap::new();
-    for file in files {
-        *key_counts.entry(file.key.clone()).or_insert(0usize) += 1;
+    for entry in entries {
+        *key_counts.entry(entry.key.clone()).or_insert(0usize) += 1;
     }
     for (key, count) in &key_counts {
         if *count > 1 {
@@ -234,7 +246,7 @@ pub fn pre_cache_settings_tables(
         }
     }
 
-    if files.is_empty() {
+    if entries.is_empty() {
         return Ok(0);
     }
 
@@ -244,39 +256,77 @@ pub fn pre_cache_settings_tables(
             .ok_or(DataPreCacheError::MissingSettingsRegistry)?;
         let managed_types = world.get_resource::<acacia_scripting_core::data_store::DataAssetStore>();
         let mut managed_files = Vec::new();
-        for file in files {
-            let descriptor = settings_registry
-                .get(&file.key)
-                .ok_or_else(|| DataPreCacheError::MissingSettingsProvider { key: file.key.clone() })?;
-            if descriptor.scope != file.scope {
-                return Err(DataPreCacheError::ScopeMismatch {
-                    key: file.key.clone(),
-                    actual: file.scope.directory_name(),
-                    expected: descriptor.scope.directory_name(),
-                });
-            }
-            let mut table = file.data.clone();
-            take_settings_type(&mut table, descriptor.type_name).map_err(|source| {
-                DataPreCacheError::InvalidSettingsType {
-                    path: file.path.clone(),
-                    source,
+        for entry in entries {
+            let path = PathBuf::from(&entry.source);
+            let mut table = entry.table.clone();
+            let cs_type_name = if let Some(descriptor) = settings_registry.get(&entry.key) {
+                if descriptor.scope != entry.scope {
+                    return Err(DataPreCacheError::ScopeMismatch {
+                        key: entry.key.clone(),
+                        actual: entry.scope.directory_name(),
+                        expected: descriptor.scope.directory_name(),
+                    });
                 }
-            })?;
-            let Some(type_name) = descriptor.type_name.filter(|name| {
+                take_settings_type(&mut table, descriptor.type_name).map_err(|source| {
+                    DataPreCacheError::InvalidSettingsType {
+                        path: path.clone(),
+                        source,
+                    }
+                })?;
+                descriptor.type_name.map(str::to_owned)
+            } else {
+                let cs_claim = managed_types
+                    .as_deref()
+                    .and_then(|types| types.project_settings_type(&entry.key));
+                let rust_claim = native_claims.iter().find(|claim| claim.key == entry.key);
+                if cs_claim.is_none() && rust_claim.is_none() {
+                    return Err(DataPreCacheError::MissingSettingsProvider {
+                        key: entry.key.clone(),
+                        path,
+                    });
+                }
+                if entry.scope != SettingsScope::Project {
+                    return Err(DataPreCacheError::ScopeMismatch {
+                        key: entry.key.clone(),
+                        actual: entry.scope.directory_name(),
+                        expected: SettingsScope::Project.directory_name(),
+                    });
+                }
+                let mut allowed = Vec::with_capacity(3);
+                if let Some(cs_type) = cs_claim {
+                    allowed.push(cs_type);
+                }
+                if let Some(rust) = rust_claim {
+                    allowed.push(rust.header);
+                    if rust.type_name != rust.header {
+                        allowed.push(rust.type_name);
+                    }
+                }
+                take_script_settings_type(&mut table, &allowed).map_err(|source| {
+                    DataPreCacheError::InvalidSettingsType {
+                        path: path.clone(),
+                        source,
+                    }
+                })?;
+                cs_claim.map(str::to_owned)
+            };
+
+            let Some(type_name) = cs_type_name.filter(|name| {
                 managed_types
                     .as_deref()
                     .is_some_and(|types| types.registered_type_id(name).is_some())
             }) else {
                 continue;
             };
-            table.insert(SETTINGS_TYPE_KEY.into(), acacia_binary::Value::String(type_name.into()));
+            table.remove(SETTINGS_TABLE_ORDER_KEY);
+            table.insert(SETTINGS_TYPE_KEY.into(), acacia_binary::Value::String(type_name));
             let payload = acacia_binary::binary_value::encode_table(&table).map_err(|source| {
                 DataPreCacheError::EncodeSettings {
-                    path: file.path.clone(),
+                    path: path.clone(),
                     source,
                 }
             })?;
-            managed_files.push((file.key.clone(), payload));
+            managed_files.push((entry.key.clone(), entry.source.clone(), payload));
         }
         managed_files
     };
@@ -287,11 +337,11 @@ pub fn pre_cache_settings_tables(
 
     let count = world_ptr::enter_world(world, |_| {
         let mut count = 0;
-        for (key, payload) in managed_files {
+        for (key, source, payload) in managed_files {
             let asset_id = acacia_core::AssetId::from_stable_name(&format!("settings://{key}")).to_string();
             let status = load_payload(&asset_id, &payload);
             if status != StatusCode::Ok {
-                return Err(data_load_failure("pre_cache_project_settings", &key, status));
+                return Err(data_settings_load_failure(&key, &source, status));
             }
             count += 1;
         }
@@ -303,6 +353,23 @@ pub fn pre_cache_settings_tables(
 
     tracing::info!("pre_cache_project_settings: cached {count} project settings asset(s) into DataBridge");
     Ok(count)
+}
+
+fn data_settings_load_failure(key: &str, source: &str, status: StatusCode) -> DataPreCacheError {
+    let raw_detail = acacia_scripting_core::error_buffer::peek_last_error();
+    let detail = if raw_detail.is_empty() {
+        source.to_owned()
+    } else if source.is_empty() {
+        raw_detail
+    } else {
+        format!("{source}: {raw_detail}")
+    };
+    DataPreCacheError::LoadFailed {
+        operation: "pre_cache_project_settings",
+        identity: key.to_owned(),
+        status,
+        detail,
+    }
 }
 
 fn data_load_failure(operation: &'static str, identity: &str, status: StatusCode) -> DataPreCacheError {

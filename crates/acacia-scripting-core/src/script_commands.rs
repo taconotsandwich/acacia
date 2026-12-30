@@ -164,6 +164,14 @@ pub enum CoreCommand {
         entity: Entity,
         transform: FfiTransform2D,
     },
+    /// Set `entity`'s local 2D pose without its jump contributing object motion
+    /// or interpolation, for `acacia_transform2d_teleport` and
+    /// `ScriptCtx::teleport_2d`.
+    #[cfg(feature = "dimension-2d")]
+    TeleportTransform2D {
+        entity: Entity,
+        transform: acacia_ecs::transform2d::Transform2D,
+    },
     #[cfg(all(feature = "managed", feature = "dimension-2d"))]
     SetPosition2D {
         entity: Entity,
@@ -585,7 +593,7 @@ pub fn reparent_keeping_world_pose(world: &mut acacia_ecs::World, child: Entity,
 }
 
 /// The status a refused teleport answers, with its message in the last error.
-#[cfg(feature = "dimension-3d")]
+#[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
 pub(crate) fn teleport_status(result: Result<(), acacia_ecs::TransformTeleportError>) -> StatusCode {
     match result {
         Ok(()) => StatusCode::Ok,

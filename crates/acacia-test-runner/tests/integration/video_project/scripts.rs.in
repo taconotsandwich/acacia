@@ -1,4 +1,4 @@
-use acacia::script::{script, ScriptCtx, Update};
+use acacia::script::{script, Assets, ScriptCtx, Update};
 
 #[script]
 #[derive(Clone, Default)]
@@ -164,10 +164,9 @@ mod tests {
                 5 if snapshot.state == VideoPlaybackState::Stopped => {
                     test.observe("ended", snapshot.position)?;
                     self.generation = snapshot.generation;
-                    let mono = cx
-                        .load_asset::<VideoClip>("project://assets/videos/mono.webm")
-                        .map_err(failure)?
-                        .asset_ref();
+                    let mono = Assets::resolve::<VideoClip>(cx, "project://assets/videos/mono.webm")
+                        .map_err(failure)?;
+                    let _loaded = Assets::load(cx, mono).map_err(failure)?;
                     let mut video = cx.resource_mut::<VideoState>().unwrap();
                     let mut surface = video_surface(&mut video, token).unwrap();
                     surface.set_source(mono);

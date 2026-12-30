@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
 use acacia_app::{AppExit, FrameDemand, PlayerSettings};
-use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice};
+use acacia_ffi_abi::{ArgError, Out, copy_exact, query_out_slice, utf8};
 #[cfg(any(target_os = "macos", test))]
 use acacia_paths::bundle::outer_macos_contents_dir_from_helper_executable;
 use acacia_paths::{AcaciaPathError, AcaciaPaths};
@@ -15,6 +15,19 @@ use acacia_scripting_core::{StatusCode, report};
 const EDITOR_PLAY_NATIVE_PAYLOAD_DIRECTORY: &str = "play-native-payload";
 const PLAYER_SETTINGS_OVERLAY: &str = "player_settings";
 const MISSING_PLAYER_SETTINGS: &str = "player settings resource is unavailable";
+const INVALID_OPEN_URL_MESSAGE: &str = "URL must be absolute.";
+const UNSUPPORTED_OPEN_URL_MESSAGE: &str = "Opening external URLs is not supported by this runtime.";
+
+/// Failure returned by [`open_url`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NativeOpenUrlError {
+    /// The URL is empty, malformed, relative, or lacks a valid scheme.
+    InvalidUrl,
+    /// This target platform (browser, Android, iOS) has no external URL opener.
+    UnsupportedPlatform,
+    /// The platform shell failed to launch the URL opener.
+    SpawnProcess(String),
+}
 
 /// Where the running process staged its native payload, for as long as a play
 /// session is live.
@@ -276,6 +289,121 @@ pub unsafe extern "C" fn acacia_application_native_resource_directory(out_buf: *
         let paths = active_native_payload_paths();
         write_path(paths.as_ref().map(|paths| paths.resource_directory.as_path()), out)
     })
+}
+
+/// Return the active native-library payload directory for Rust scripts.
+pub fn native_library_directory_path() -> Option<PathBuf> {
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
+    active_native_payload_paths().map(|paths| paths.library_directory)
+}
+
+/// Return the active native-resource payload directory for Rust scripts.
+pub fn native_resource_directory_path() -> Option<PathBuf> {
+    if cfg!(target_arch = "wasm32") {
+        return None;
+    }
+    active_native_payload_paths().map(|paths| paths.resource_directory)
+}
+
+/// Open an absolute external URL of any scheme using the platform shell.
+///
+/// Browser (`wasm32`), Android, and iOS return
+/// [`NativeOpenUrlError::UnsupportedPlatform`]. Desktop platforms delegate to
+/// `opener::open` (without `reveal`).
+pub fn open_url(url: &str) -> Result<(), NativeOpenUrlError> {
+    if !is_absolute_url(url) {
+        return Err(NativeOpenUrlError::InvalidUrl);
+    }
+    launch_url_with_platform(url)
+}
+
+/// Open an external URL using the platform shell.
+///
+/// # Safety
+///
+/// `url_ptr` must point to `url_len` readable UTF-8 bytes, or `url_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_application_open_url(url_ptr: *const u8, url_len: i32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: C# passes `url_ptr` as `url_len` readable UTF-8 bytes.
+        let url = match unsafe { utf8(url_ptr, url_len) } {
+            Ok(url) => url,
+            Err(err) => return report("url_ptr", err),
+        };
+        match open_url(url) {
+            Ok(()) => StatusCode::Ok,
+            Err(NativeOpenUrlError::InvalidUrl) => {
+                set_last_error(INVALID_OPEN_URL_MESSAGE);
+                StatusCode::InvalidArgument
+            }
+            Err(NativeOpenUrlError::UnsupportedPlatform) => {
+                set_last_error(UNSUPPORTED_OPEN_URL_MESSAGE);
+                StatusCode::Unsupported
+            }
+            Err(NativeOpenUrlError::SpawnProcess(message)) => {
+                set_last_error(&message);
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
+/// Whether `url` is a valid absolute URI of any RFC 3986 scheme.
+fn is_absolute_url(url: &str) -> bool {
+    if url.is_empty() || url.bytes().any(|b| b < 0x20 || b == 0x7F) {
+        return false;
+    }
+    let Some((scheme, rest)) = url.split_once(':') else {
+        return false;
+    };
+    let mut scheme_bytes = scheme.bytes();
+    let Some(first) = scheme_bytes.next() else {
+        return false;
+    };
+    if !first.is_ascii_alphabetic()
+        || !scheme_bytes.all(|b| b.is_ascii_alphanumeric() || matches!(b, b'+' | b'-' | b'.'))
+    {
+        return false;
+    }
+    if rest.is_empty() {
+        return false;
+    }
+    if scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https") {
+        let Some(after_slashes) = rest.strip_prefix("//") else {
+            return false;
+        };
+        let authority = after_slashes.split(['/', '?', '#']).next().unwrap_or("");
+        return !authority.is_empty() && !authority.bytes().any(|b| b.is_ascii_whitespace());
+    }
+    true
+}
+
+#[cfg(test)]
+type OpenUrlTestHook = fn(&str) -> Result<(), NativeOpenUrlError>;
+
+#[cfg(test)]
+static OPEN_URL_TEST_HOOK: RwLock<Option<OpenUrlTestHook>> = RwLock::new(None);
+
+#[cfg(any(target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+fn launch_url_with_platform(url: &str) -> Result<(), NativeOpenUrlError> {
+    #[cfg(test)]
+    if let Some(hook) = *OPEN_URL_TEST_HOOK.read().unwrap_or_else(PoisonError::into_inner) {
+        return hook(url);
+    }
+    let _ = url;
+    Err(NativeOpenUrlError::UnsupportedPlatform)
+}
+
+#[cfg(not(any(target_arch = "wasm32", target_os = "android", target_os = "ios")))]
+fn launch_url_with_platform(url: &str) -> Result<(), NativeOpenUrlError> {
+    #[cfg(test)]
+    if let Some(hook) = *OPEN_URL_TEST_HOOK.read().unwrap_or_else(PoisonError::into_inner) {
+        return hook(url);
+    }
+    opener::open(url).map_err(|error| NativeOpenUrlError::SpawnProcess(error.to_string()))
 }
 
 fn store_native_payload_paths(paths: Option<ApplicationNativePayloadPaths>) {

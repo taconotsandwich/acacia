@@ -190,6 +190,9 @@ impl World {
             self.id_to_entity.remove(&uuid);
         }
 
+        // Drop any targeted events queued for this entity so its queue goes with it.
+        self.events.remove_entity(entity);
+
         let cursor = self.next_change_cursor();
         self.despawn_log.push(entity, cursor);
 

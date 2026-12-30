@@ -15,9 +15,9 @@ use core::panic::AssertUnwindSafe;
 use std::panic::catch_unwind;
 use std::thread_local;
 
-use acacia_core::NodePose3D;
+use acacia_core::{NodePose2D, NodePose3D};
 use acacia_ecs::{Children, Entity, Parent, World, WorldAccess};
-use glam::{Quat, Vec3};
+use glam::{Quat, Vec2, Vec3};
 
 use super::*;
 use crate::{ctx::ScriptCtx, ctx::ScriptSeams};
@@ -35,6 +35,7 @@ enum Recorded {
     SetParent(Entity, Entity),
     RemoveParent(Entity),
     ReparentKeepingWorldPose(Entity, Option<Entity>),
+    Teleport2D(Entity, NodePose2D),
     Teleport3D(Entity, NodePose3D),
     CreateNode(Option<String>, u8, Option<Entity>, bool),
     SetActive(Entity, bool),
@@ -73,6 +74,10 @@ fn sink_seam() -> CommandSeam {
         set_parent: |child, parent| record(Recorded::SetParent(child, parent)),
         remove_parent: |child| record(Recorded::RemoveParent(child)),
         reparent_keeping_world_pose: |child, parent| record(Recorded::ReparentKeepingWorldPose(child, parent)),
+        teleport_2d: |entity, pose| {
+            record(Recorded::Teleport2D(entity, pose));
+            StatusCode::Ok
+        },
         teleport_3d: |entity, pose| {
             record(Recorded::Teleport3D(entity, pose));
             StatusCode::Ok
@@ -105,6 +110,10 @@ fn other_sink_seam() -> CommandSeam {
         set_parent: |child, parent| record_other(Recorded::SetParent(child, parent)),
         remove_parent: |child| record_other(Recorded::RemoveParent(child)),
         reparent_keeping_world_pose: |child, parent| record_other(Recorded::ReparentKeepingWorldPose(child, parent)),
+        teleport_2d: |entity, pose| {
+            record_other(Recorded::Teleport2D(entity, pose));
+            StatusCode::Ok
+        },
         teleport_3d: |entity, pose| {
             record_other(Recorded::Teleport3D(entity, pose));
             StatusCode::Ok
@@ -325,6 +334,70 @@ fn teleport_3d_reaches_the_installed_seam() {
     assert_eq!(result, Ok(()));
     assert_eq!(drain_sink(), vec![Recorded::Teleport3D(target, pose)]);
     assert!(script_commands::take_commands().is_empty());
+}
+
+#[test]
+fn teleport_2d_reaches_the_installed_seam() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    let _ = script_commands::take_commands();
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    let pose = NodePose2D::new(Vec2::new(1.0, 2.0), 0.75, Vec2::new(2.0, 3.0));
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let result = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.teleport_2d(target, pose.position, pose.rotation, pose.scale)
+    };
+
+    assert_eq!(result, Ok(()));
+    assert_eq!(drain_sink(), vec![Recorded::Teleport2D(target, pose)]);
+    assert!(script_commands::take_commands().is_empty());
+}
+
+#[test]
+fn teleport_2d_requires_a_deferred_scope() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = drain_sink();
+    SINK_DEFERRED.with(|deferred| deferred.set(false));
+
+    let seams = ScriptSeams::default().with_commands(sink_seam());
+    let result = catch_unwind(AssertUnwindSafe(|| {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        let _ = ctx.teleport_2d(target, Vec2::ZERO, 0.0, Vec2::ONE);
+    }));
+
+    SINK_DEFERRED.with(|deferred| deferred.set(true));
+    assert!(result.is_err(), "a 2D teleport outside a deferred scope must panic");
+    assert!(drain_sink().is_empty());
+}
+
+#[cfg(feature = "dimension-2d")]
+#[test]
+fn the_local_teleport_2d_queues_the_teleport_packet() {
+    let (world, _prototype, target, caller) = world_with_nodes();
+    let _ = script_commands::take_commands();
+    script_commands::enter_deferred();
+    let position = Vec2::new(4.0, 5.0);
+
+    let seams = ScriptSeams::default();
+    let result = {
+        let mut ctx = ScriptCtx::new(caller, 0.0, 0.0, 0.0, WorldAccess::from_shared(&world), &seams);
+        ctx.teleport_2d(target, position, 1.25, Vec2::splat(3.0))
+    };
+
+    let commands = script_commands::take_commands();
+    script_commands::exit_deferred();
+    assert_eq!(result, Ok(()));
+    assert_eq!(commands.len(), 1);
+    assert!(matches!(
+        commands[0],
+        CoreCommand::TeleportTransform2D { entity, transform }
+            if entity == target
+                && transform.local_position() == position
+                && transform.local_rotation() == 1.25
+                && transform.local_scale() == Vec2::splat(3.0)
+    ));
 }
 
 /// Without a deferred scope the teleport is refused before it reaches the seam.

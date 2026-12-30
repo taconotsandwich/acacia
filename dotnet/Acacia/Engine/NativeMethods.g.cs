@@ -5712,6 +5712,28 @@ internal static partial class NativeMethods
     }
 
 #endif
+    /// <summary>Open an absolute external URL using the platform shell.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_application_open_url")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_application_open_url_native(IntPtr url_ptr, int url_len);
+
+    internal static StatusCode acacia_application_open_url(IntPtr url_ptr, int url_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_application_open_url_native(url_ptr, url_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_application_open_url_native(url_ptr, url_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_application_open_url", __ffiStart);
+        }
+    }
+
     /// <summary>Load an asset by key string. Returns a handle via out_handle.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -5753,6 +5775,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_load_ref", __ffiStart);
+        }
+    }
+
+    /// <summary>Return a handle for an already loaded asset of a compatible type without starting a load, or 0 via out_handle if not loaded.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_asset_get_loaded_ref")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_asset_get_loaded_ref_native(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len, IntPtr out_handle);
+
+    internal static StatusCode acacia_asset_get_loaded_ref(IntPtr asset_id_ptr, IntPtr type_name_ptr, int type_name_len, IntPtr out_handle)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_asset_get_loaded_ref_native(asset_id_ptr, type_name_ptr, type_name_len, out_handle);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_asset_get_loaded_ref_native(asset_id_ptr, type_name_ptr, type_name_len, out_handle);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_asset_get_loaded_ref", __ffiStart);
         }
     }
 
@@ -27079,6 +27123,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_register_type", __ffiStart);
+        }
+    }
+
+    /// <summary>Claim a project settings key for a managed [ProjectSettings] data asset type.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_project_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_data_register_project_settings_native(IntPtr key_ptr, int key_len, IntPtr type_name_ptr, int type_name_len);
+
+    internal static StatusCode acacia_data_register_project_settings(IntPtr key_ptr, int key_len, IntPtr type_name_ptr, int type_name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_register_project_settings_native(key_ptr, key_len, type_name_ptr, type_name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_register_project_settings_native(key_ptr, key_len, type_name_ptr, type_name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_register_project_settings", __ffiStart);
         }
     }
 
@@ -53452,6 +53518,28 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_set", __ffiStart);
+        }
+    }
+
+    /// <summary>Set the entity's local 2D pose without its jump contributing object motion or interpolation.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_transform2d_teleport")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_transform2d_teleport_native(Entity entity, IntPtr transform);
+
+    internal static StatusCode acacia_transform2d_teleport(Entity entity, IntPtr transform)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_transform2d_teleport_native(entity, transform);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_transform2d_teleport_native(entity, transform);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Transform", FfiCallMode.CommandWrite, "acacia_transform2d_teleport", __ffiStart);
         }
     }
 

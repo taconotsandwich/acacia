@@ -18,9 +18,12 @@ use std::cell::RefCell;
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 
 use acacia_app::App;
-use acacia_app::settings::load_settings_tables;
-use acacia_binary::binary_value::decode_table;
+use acacia_app::settings::{
+    ProjectSettingsTables, SETTINGS_TABLE_ORDER_KEY, SettingsRegistry, load_settings_tables, take_script_settings_type,
+};
+use acacia_binary::binary_value::{decode_table, encode_table};
 use acacia_ffi_abi::{slice, utf8};
+use acacia_scripting_core::data_store::DataAssetStore;
 use acacia_scripting_core::dispatch::ManagedScriptDispatchPacketFn;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::world_ptr::InstalledWorld;
@@ -213,13 +216,47 @@ pub unsafe extern "C" fn acacia_script_harness_insert_resource(
             }
         };
         with_harness(handle, |harness| {
-            let loaded = load_settings_tables(harness.world(), [(name, table)]);
-            if loaded.is_success() {
-                StatusCode::Ok
-            } else {
-                set_last_error(&loaded.summary());
-                StatusCode::InvalidArgument
+            let world = harness.world();
+            let has_provider = world
+                .get_resource::<SettingsRegistry>()
+                .is_some_and(|registry| registry.get(&name).is_some());
+            if has_provider {
+                let loaded = load_settings_tables(world, [(name, table)]);
+                return if loaded.is_success() {
+                    StatusCode::Ok
+                } else {
+                    set_last_error(&loaded.summary());
+                    StatusCode::InvalidArgument
+                };
             }
+            let claimed_type = world
+                .get_resource::<DataAssetStore>()
+                .and_then(|store| store.project_settings_type(&name).map(str::to_owned));
+            let Some(cs_type) = claimed_type else {
+                set_last_error(&format!(
+                    "Cannot load settings '{name}': no engine package and no script type reads it"
+                ));
+                return StatusCode::InvalidArgument;
+            };
+            let mut fields = table;
+            if let Err(error) = take_script_settings_type(&mut fields, &[cs_type.as_str()]) {
+                set_last_error(&format!("Failed to load settings '{name}': {error}"));
+                return StatusCode::InvalidArgument;
+            }
+            fields.remove(SETTINGS_TABLE_ORDER_KEY);
+            let encoded = match encode_table(&fields) {
+                Ok(bytes) => bytes,
+                Err(error) => {
+                    set_last_error(&format!("Failed to encode settings '{name}': {error}"));
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            if world.get_resource::<ProjectSettingsTables>().is_none() {
+                world.insert_resource(ProjectSettingsTables::new());
+            }
+            let id = acacia_core::AssetId::from_stable_name(&acacia_app::settings_asset_id(&name));
+            world.resource_mut::<ProjectSettingsTables>().insert_bytes(id, encoded);
+            StatusCode::Ok
         })
     })
 }

@@ -156,10 +156,22 @@ public class ApplicationApiTests
     }
 
     [Fact]
-    public void TryOpenUrl_RejectsRelativeUrl()
+    public void Application_DoesNotExposeMainWindow()
+    {
+        Assert.Null(typeof(Application).GetProperty("MainWindow", BindingFlags.Public | BindingFlags.Static));
+    }
+
+    [Fact]
+    public void TryOpenUrl_RejectsRelativeAndNullUrl()
     {
         Assert.False(Application.TryOpenUrl("relative/path", out string error));
         Assert.Equal("URL must be absolute.", error);
+
+        Assert.False(Application.TryOpenUrl((string)null!, out string nullError));
+        Assert.Equal("URL must be absolute.", nullError);
+
+        Assert.False(Application.TryOpenUrl(new Uri("relative/path", UriKind.Relative), out string uriError));
+        Assert.Equal("URL must be absolute.", uriError);
     }
 
     [Fact]
@@ -169,6 +181,43 @@ public class ApplicationApiTests
             Application.OpenUrl("relative/path")
         );
         Assert.Equal("URL must be absolute.", ex.Message);
+    }
+
+    [Fact]
+    public void TryOpenUrlCore_RoutesAbsoluteUrlsToNativeOpenerAndMapsErrors()
+    {
+        string? seen = null;
+        Assert.True(
+            Application.TryOpenUrlCore(
+                "custom+scheme://open/42",
+                url =>
+                {
+                    seen = url;
+                    return (StatusCode.Ok, string.Empty);
+                },
+                out string okError
+            )
+        );
+        Assert.Equal("custom+scheme://open/42", seen);
+        Assert.Equal(string.Empty, okError);
+
+        Assert.False(
+            Application.TryOpenUrlCore(
+                "https://example.com",
+                static _ => (StatusCode.Unsupported, string.Empty),
+                out string unsupportedError
+            )
+        );
+        Assert.Equal("Opening external URLs is not supported by this runtime.", unsupportedError);
+
+        Assert.False(
+            Application.TryOpenUrlCore(
+                "https://example.com",
+                static _ => (StatusCode.InternalError, "no handler"),
+                out string detailError
+            )
+        );
+        Assert.Equal("no handler", detailError);
     }
 
     private static Func<IntPtr, int, int> NativeString(string value) =>

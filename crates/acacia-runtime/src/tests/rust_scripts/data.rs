@@ -27,8 +27,12 @@ fn data_only_graph_installs_data_registry_without_script_scheduling() {
         .expect("a data-only registration should install");
 
     let data = NativeScriptHost::data_registry(&app).expect("data-only wiring must install the data registry");
-    assert_eq!(data.len(), 1);
+    assert_eq!(data.len(), 2);
     assert!(data.contains(ScriptTypeId::from_name(SETTINGS)));
+    assert!(data.contains(ScriptTypeId::from_name(concat!(
+        env!("CARGO_CRATE_NAME"),
+        "::RuntimeCombatSettings"
+    ))));
     assert!(NativeScriptHost::registry(&app).is_none());
     assert!(!app.schedule.remove_node(
         acacia_script_host::schedule::NATIVE_SCRIPT_UPDATE_PHASE,

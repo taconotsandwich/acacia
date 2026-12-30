@@ -40,9 +40,9 @@ Package: `acacia-core`. Zone: runtime.
 `build_app`, or `boot_web_app` in a browser, puts the `LaunchValues` in the world before `DefaultPlugins` (or
 `ServerPlugins`); `load_project` loads `RuntimeConfig`, puts its `[launch]` values under the process's own, as the web
 boot does, and reads `world.startup` and a client's `player_output`; `add_platform_plugins_for_config` adds the plugins
-before the GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, settings, window
+before the GPU, the device, then render, package and tail plugins. `boot_project` runs: plugin product check, persistence, asset mount, engine settings (deferring unowned project files), window
 (`apply_window_settings`), fixed timestep, color space, audio output, application services, native plugins, C#
-scripts, Rust scripts, data pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
+scripts, Rust scripts, `finalize_runtime_project_settings`, data/settings pre-cache, renderer assembly, startup node, `prepare`, script routing and the attach
 pass. Once per process the native `install_video_backends` puts Vulkan Video (Linux, Windows; needs the device)
 or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web build installs none.
 

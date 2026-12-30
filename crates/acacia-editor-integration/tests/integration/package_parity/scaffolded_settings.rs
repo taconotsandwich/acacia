@@ -81,8 +81,13 @@ fn a_new_project_s_settings_load_through_both_readers() {
     acacia_gpu_test_support::play_project_on_linked_gpu(&project);
     let mut app = RuntimePlayBackend::build_scripting_app();
     RuntimePlayBackend::apply_project_engine_packages(&mut app, &project, PACKAGES).unwrap();
-    let settings = acacia_app::load_authored_runtime_settings(&mut app.world, &project, |_| true)
-        .unwrap_or_else(|report| panic!("{}", report.summary()));
+    let settings = acacia_app::load_authored_runtime_settings(
+        &mut app.world,
+        &project,
+        |_| true,
+        acacia_app::UnownedProjectSettings::Reject,
+    )
+    .unwrap_or_else(|report| panic!("{}", report.summary()));
     let mut keys: Vec<&str> = settings.iter().map(|file| file.key.as_str()).collect();
     keys.sort_unstable();
     assert_eq!(keys, CLASSES.map(|(key, _)| key));
@@ -97,7 +102,11 @@ fn a_new_project_s_settings_load_through_both_readers() {
         evict: None,
         reload: None,
     });
-    let cached = acacia_scripting_ffi::ffi::data_asset::pre_cache_settings_tables(&mut app.world, &settings).unwrap();
+    let setting_entries: Vec<acacia_app::SettingsEntry> =
+        settings.iter().map(acacia_app::SettingsEntry::from).collect();
+    let cached =
+        acacia_scripting_ffi::ffi::data_asset::pre_cache_settings_tables(&mut app.world, &setting_entries, &[])
+            .unwrap();
     assert_eq!(cached, CLASSES.len());
     let managed = MANAGED.take();
     for (key, class) in CLASSES {

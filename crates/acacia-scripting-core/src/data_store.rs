@@ -14,6 +14,7 @@ pub struct DataAssetEntry {
 pub struct DataAssetStore {
     pub by_id: HashMap<String, DataAssetEntry>,
     registered_types: HashMap<String, u64>,
+    project_settings_claims: HashMap<String, String>,
 }
 
 impl DataAssetStore {
@@ -21,6 +22,7 @@ impl DataAssetStore {
         Self {
             by_id: HashMap::new(),
             registered_types: HashMap::new(),
+            project_settings_claims: HashMap::new(),
         }
     }
 
@@ -30,6 +32,37 @@ impl DataAssetStore {
 
     pub fn registered_type_id(&self, name: &str) -> Option<u64> {
         self.registered_types.get(name).copied()
+    }
+
+    /// Claim `key` for the managed `[ProjectSettings]` class `type_name`.
+    /// Re-registering the same class for the same key is idempotent; a
+    /// different class claiming the same key returns the existing class name.
+    pub fn register_project_settings(&mut self, key: String, type_name: String) -> Result<(), String> {
+        if let Some(existing) = self.project_settings_claims.get(&key) {
+            if existing != &type_name {
+                return Err(existing.clone());
+            }
+            return Ok(());
+        }
+        self.project_settings_claims.insert(key, type_name);
+        Ok(())
+    }
+
+    pub fn project_settings_type(&self, key: &str) -> Option<&str> {
+        self.project_settings_claims.get(key).map(String::as_str)
+    }
+
+    pub fn project_settings_claims(&self) -> impl Iterator<Item = (&str, &str)> {
+        self.project_settings_claims
+            .iter()
+            .map(|(key, type_name)| (key.as_str(), type_name.as_str()))
+    }
+
+    /// Drop managed data-type and project-settings registrations before a
+    /// gameplay assembly reload registers the replacement set.
+    pub fn reset_registrations(&mut self) {
+        self.registered_types.clear();
+        self.project_settings_claims.clear();
     }
 
     pub fn insert(&mut self, entry: DataAssetEntry) {

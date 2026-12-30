@@ -1,11 +1,11 @@
-use acacia_core::TextureRef;
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
+use acacia_core::{AssetRef, TextureRef};
 use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_render::engine::{GraphicsBlitQueue, ImageTexture};
 use acacia_render::render_texture_asset::RenderTextureAsset;
 use acacia_render::{CameraRenderers, Graphics, GraphicsError, RenderConfigError};
 use acacia_rhi::Handle;
-use acacia_script_host::ctx::ScriptCtx;
+use acacia_script_host::ctx::{Assets, ScriptCtx};
 
 use crate::RenderTexture;
 use crate::engine::render_texture_handle;
@@ -76,18 +76,15 @@ impl GraphicsScriptExt for Graphics {
                 }
             }
             TextureRefParts::Asset(id) => {
-                let Ok(handle) = ctx.load_asset_by_id::<ImageTexture>(id) else {
-                    return Err(GraphicsError::BlitAssetNotLoaded);
-                };
-                if !handle.is_loaded() {
+                if !matches!(Assets::get_loaded::<ImageTexture>(ctx, AssetRef::new(id)), Ok(Some(_))) {
                     return Err(GraphicsError::BlitAssetNotLoaded);
                 }
             }
             TextureRefParts::RenderAsset(id) => {
-                let Ok(handle) = ctx.load_asset_by_id::<RenderTextureAsset>(id) else {
-                    return Err(GraphicsError::BlitAssetNotLoaded);
-                };
-                if !handle.is_loaded() {
+                if !matches!(
+                    Assets::get_loaded::<RenderTextureAsset>(ctx, AssetRef::new(id)),
+                    Ok(Some(_))
+                ) {
                     return Err(GraphicsError::BlitAssetNotLoaded);
                 }
             }

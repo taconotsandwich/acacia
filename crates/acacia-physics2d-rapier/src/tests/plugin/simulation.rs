@@ -453,3 +453,168 @@ fn game_clock_scale_zero_and_pause_freeze_fixed_step_physics_2d() {
         "physics 2d must freeze while game clock is paused"
     );
 }
+
+#[test]
+fn teleport_transform_2d_resets_interpolation_and_physics_body() {
+    use acacia_ecs::engine::visual_world_transform_2d;
+    use acacia_ecs::{Children, Parent};
+    use smallvec::SmallVec;
+
+    let mut app = make_app();
+    let body = app.world.spawn();
+    app.world
+        .insert(body, Rigidbody2D::default().with_interpolation(Interpolation::Interpolate));
+    app.world.insert(body, circle(0.5));
+    app.world.insert(body, local(Vec2::new(0.0, 10.0)));
+    app.world.insert(body, global(Vec2::new(0.0, 10.0)));
+
+    let child = app.world.spawn();
+    app.world.insert(child, local(Vec2::new(2.0, 0.0)));
+    app.world.insert(child, global(Vec2::new(2.0, 10.0)));
+    app.world.insert(child, Parent(body));
+    app.world.insert(body, Children(SmallVec::from_slice(&[child])));
+
+    // Step several ticks so the body falls and PrevWorldTransform2D diverges from WorldTransform2D.
+    for _ in 0..15 {
+        app.update();
+    }
+    let pre_teleport_pos = body_pos(&app, body);
+    let pre_teleport_prev = app.world.get_component::<PrevWorldTransform2D>(body).unwrap().position;
+    assert!(
+        pre_teleport_pos.y < 9.9,
+        "body should have fallen before teleport, y={}",
+        pre_teleport_pos.y
+    );
+    assert!((pre_teleport_pos.y - pre_teleport_prev.y).abs() > 1e-4);
+
+    // Teleport far away with a new rotation.
+    let dest_pos = Vec2::new(80.0, 40.0);
+    let dest_rot = std::f32::consts::FRAC_PI_2;
+    let dest = Transform2D::identity()
+        .with_local_position(dest_pos)
+        .with_local_rotation(dest_rot);
+    app.world.teleport_transform_2d(body, dest).unwrap();
+
+    // 1. Interpolation shadow (`PrevWorldTransform2D`) and `visual_world_transform_2d`
+    //    reset immediately to the destination at mid-step alpha (no blend back to old pose).
+    let prev = *app.world.get_component::<PrevWorldTransform2D>(body).unwrap();
+    assert!((prev.position - dest_pos).length() < 1e-4);
+    assert!((prev.rotation - dest_rot).abs() < 1e-4);
+    let current = *app.world.get_component::<WorldTransform2D>(body).unwrap();
+    let visual = visual_world_transform_2d(&app.world, body, &current, 0.5);
+    assert!(
+        (visual.position() - dest_pos).length() < 1e-4,
+        "visual pose at alpha=0.5 must sit at destination, not interpolate from {pre_teleport_prev:?}: got {:?}",
+        visual.position()
+    );
+    assert!((visual.rotation() - dest_rot).abs() < 1e-4);
+
+    // Descendant visual pose also resolves immediately at the teleported destination.
+    let child_current = *app.world.get_component::<WorldTransform2D>(child).unwrap();
+    let child_visual = visual_world_transform_2d(&app.world, child, &child_current, 0.5);
+    assert!(
+        (child_visual.position() - Vec2::new(80.0, 42.0)).length() < 1e-4,
+        "child visual pose must land on (80, 42), got {:?}",
+        child_visual.position()
+    );
+
+    // 2. Physics body pose in Rapier resets immediately (before any FixedUpdate tick).
+    let (backend_pos, backend_rot) = app
+        .world
+        .resource::<PhysicsWorlds2D>()
+        .get(WorldId2D(0))
+        .unwrap()
+        .body_pose(body)
+        .expect("body must remain in physics world");
+    assert!((backend_pos - dest_pos).length() < 1e-4);
+    assert!((backend_rot - dest_rot).abs() < 1e-4);
+
+    // 3. The next physics tick steps from the destination, and PrevWorldTransform2D
+    //    records the destination rather than the pre-teleport pose.
+    app.update();
+    let post_tick_pos = body_pos(&app, body);
+    let post_tick_prev = app.world.get_component::<PrevWorldTransform2D>(body).unwrap().position;
+    assert!((post_tick_prev - dest_pos).length() < 1e-3);
+    assert!((post_tick_pos.x - dest_pos.x).abs() < 1e-3);
+    assert!(post_tick_pos.y < dest_pos.y && post_tick_pos.y > dest_pos.y - 2.0);
+    // Broad-phase queries see the collider at the destination and not at the old pose.
+    {
+        let worlds = app.world.resource::<PhysicsWorlds2D>();
+        let world0 = worlds.get(WorldId2D(0)).unwrap();
+        assert!(
+            world0
+                .raycast(pre_teleport_pos - Vec2::X * 2.0, Vec2::X, 4.0, PhysicsQueryFilter2D::default())
+                .is_none(),
+            "old position must not hold the teleported body"
+        );
+        let hit = world0
+            .raycast(post_tick_pos - Vec2::X * 2.0, Vec2::X, 4.0, PhysicsQueryFilter2D::default())
+            .expect("destination must hold the teleported body");
+        assert_eq!(hit.entity, body);
+    }
+}
+
+#[test]
+fn teleport_transform_2d_resets_kinematic_body_and_descendant_rigidbody() {
+    use acacia_ecs::{Children, Parent};
+    use smallvec::SmallVec;
+
+    let mut app = make_app();
+    let kinematic = app.world.spawn();
+    app.world.insert(
+        kinematic,
+        Rigidbody2D::default()
+            .with_body_type(BodyType::Kinematic)
+            .with_interpolation(Interpolation::Interpolate),
+    );
+    app.world.insert(kinematic, circle(0.5));
+    app.world.insert(kinematic, local(Vec2::new(1.0, 2.0)));
+    app.world.insert(kinematic, global(Vec2::new(1.0, 2.0)));
+
+    let parent = app.world.spawn();
+    app.world.insert(parent, local(Vec2::ZERO));
+    app.world.insert(parent, global(Vec2::ZERO));
+    let child_body = app.world.spawn();
+    app.world.insert(
+        child_body,
+        Rigidbody2D::default()
+            .with_body_type(BodyType::Kinematic)
+            .with_interpolation(Interpolation::Interpolate),
+    );
+    app.world.insert(child_body, circle(0.5));
+    app.world.insert(child_body, local(Vec2::new(3.0, 0.0)));
+    app.world.insert(child_body, global(Vec2::new(3.0, 0.0)));
+    app.world.insert(child_body, Parent(parent));
+    app.world.insert(parent, Children(SmallVec::from_slice(&[child_body])));
+
+    app.update();
+
+    // Queue a kinematic move, then teleport somewhere else entirely.
+    app.world
+        .resource_mut::<PhysicsWorlds2D>()
+        .get_mut(WorldId2D(0))
+        .unwrap()
+        .move_position(kinematic, Vec2::new(10.0, 2.0));
+    app.world
+        .teleport_transform_2d(kinematic, local(Vec2::new(-30.0, 15.0)))
+        .unwrap();
+    app.world
+        .teleport_transform_2d(parent, local(Vec2::new(50.0, -20.0)))
+        .unwrap();
+
+    // Both bodies sit at their teleported positions immediately and stay there after stepping.
+    {
+        let worlds = app.world.resource::<PhysicsWorlds2D>();
+        let world0 = worlds.get(WorldId2D(0)).unwrap();
+        let (kin_pos, _) = world0.body_pose(kinematic).unwrap();
+        assert!((kin_pos - Vec2::new(-30.0, 15.0)).length() < 1e-4);
+        let (child_pos, _) = world0.body_pose(child_body).unwrap();
+        assert!((child_pos - Vec2::new(53.0, -20.0)).length() < 1e-4);
+    }
+
+    app.update();
+    assert!((body_pos(&app, kinematic) - Vec2::new(-30.0, 15.0)).length() < 1e-4);
+    assert!((body_pos(&app, child_body) - Vec2::new(53.0, -20.0)).length() < 1e-4);
+    let child_prev = app.world.get_component::<PrevWorldTransform2D>(child_body).unwrap().position;
+    assert!((child_prev - Vec2::new(53.0, -20.0)).length() < 1e-4);
+}

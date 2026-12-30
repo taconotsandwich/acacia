@@ -32,7 +32,7 @@ use core::any::TypeId;
 
 use acacia_core::__private::collections::HashMap;
 
-use acacia_ecs::{Borrow, Event, WorldAccess};
+use acacia_ecs::{Borrow, Entity, Event, WorldAccess};
 
 use super::base_type_name;
 
@@ -94,6 +94,11 @@ pub fn read_event_stream<'w, E: Event>(world: WorldAccess<'w>) -> Option<Borrow<
     world.events().read_queue::<E>()
 }
 
+/// Shared scoped read of `E`'s targeted front buffer for `target`.
+pub fn read_targeted_event_stream<'w, E: Event>(world: WorldAccess<'w>, target: Entity) -> Option<Borrow<'w, [E]>> {
+    world.events().read_queue_for::<E>(target)
+}
+
 /// Push `event` into `E`'s back buffer through the world view the caller
 /// already holds, the write an `EventWriter` makes. Answers whether the world
 /// has a queue for `E`; with none the event is dropped.
@@ -107,6 +112,17 @@ pub(crate) fn send_event<E: Event>(world: WorldAccess<'_>, event: E) -> bool {
         return false;
     }
     events.send_queue::<E>().send(event);
+    true
+}
+
+/// Push `event` into `E`'s targeted back buffer for `target`. Answers whether
+/// the world has a queue for `E`; callers check entity liveness beforehand.
+pub(crate) fn send_targeted_event<E: Event>(world: WorldAccess<'_>, target: Entity, event: E) -> bool {
+    let events = world.events();
+    if events.read_queue::<E>().is_none() {
+        return false;
+    }
+    events.send_queue::<E>().send_to(target, event);
     true
 }
 

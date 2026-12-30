@@ -357,6 +357,47 @@ pub fn visual_world_transform_2d(
     *current
 }
 
+/// Callback signature invoked by [`World::teleport_transform_2d`].
+#[cfg(feature = "dimension-2d")]
+pub type TransformTeleportHook2D = fn(&mut World, &[(Entity, WorldTransform2D)]);
+
+/// Callbacks invoked by [`World::teleport_transform_2d`] after updating the
+/// teleported entity and its 2D descendants, so 2D physics and interpolation
+/// reset their previous-pose shadow and backend body pose immediately.
+#[cfg(feature = "dimension-2d")]
+#[derive(Default)]
+pub struct TransformTeleportHooks2D(Vec<(core::any::TypeId, TransformTeleportHook2D)>);
+
+#[cfg(feature = "dimension-2d")]
+impl Resource for TransformTeleportHooks2D {}
+
+#[cfg(feature = "dimension-2d")]
+impl TransformTeleportHooks2D {
+    /// Register a callback keyed by `Owner` to run on every 2D transform teleport.
+    pub fn register<Owner: 'static>(world: &mut World, hook: TransformTeleportHook2D) {
+        if world.get_resource::<Self>().is_none() {
+            world.insert_resource(Self::default());
+        }
+        let hooks = &mut world.resource_mut::<Self>().0;
+        let owner = core::any::TypeId::of::<Owner>();
+        if !hooks.iter().any(|(existing, _)| *existing == owner) {
+            hooks.push((owner, hook));
+        }
+    }
+}
+
+#[cfg(feature = "dimension-2d")]
+pub(crate) fn run_transform_teleport_hooks_2d(world: &mut World, poses: &[(Entity, WorldTransform2D)]) {
+    let hooks: smallvec::SmallVec<[TransformTeleportHook2D; 4]> = match world.get_resource::<TransformTeleportHooks2D>()
+    {
+        Some(registry) => registry.0.iter().map(|(_, hook)| *hook).collect(),
+        None => return,
+    };
+    for hook in hooks {
+        hook(world, poses);
+    }
+}
+
 /// The component types whose own system writes the world transform of each node
 /// that has one, as a bone socket does. The local transform of such a node
 /// does not say where it is.

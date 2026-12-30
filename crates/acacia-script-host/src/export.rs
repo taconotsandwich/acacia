@@ -132,6 +132,12 @@ pub static DATA_RECORD_BUILDERS: [fn() -> DataRecord] = [..];
 #[distributed_slice]
 pub static OPTIONS_SCHEMA_BUILDERS: [fn() -> crate::ctx::PersistenceTypeSchema] = [..];
 
+/// The distributed slice of `#[project_settings("key")]` claims.
+#[distributed_slice]
+pub static PROJECT_SETTINGS_CLAIMS: [fn() -> acacia_app::RustProjectSettingsClaim<'static>] = [..];
+
+pub use acacia_app::RustProjectSettingsClaim;
+
 /// Build the [`crate::ctx::PersistenceTypeSchema`] for a `#[serializable]` `#[options]` type.
 pub fn build_options_schema<T: acacia_tree::TreeObject>() -> crate::ctx::PersistenceTypeSchema {
     let fields = T::FIELDS
@@ -139,6 +145,24 @@ pub fn build_options_schema<T: acacia_tree::TreeObject>() -> crate::ctx::Persist
         .map(|(name, type_name)| crate::ctx::PersistenceFieldSchema::new(*name, *type_name))
         .collect();
     crate::ctx::PersistenceTypeSchema::new(T::NAME, T::SIMPLE_NAME, Some(T::TYPE_ID), fields)
+}
+
+/// Build the [`acacia_app::RustProjectSettingsClaim`] for a `#[data]`
+/// `#[project_settings("key")]` type, validating tables strictly with
+/// `acacia_tree::read_data_asset`.
+pub fn build_project_settings_claim<T: crate::ctx::ProjectSettingsType>()
+-> acacia_app::RustProjectSettingsClaim<'static> {
+    fn validate<T: acacia_tree::TreeObject>(table: &acacia_binary::Table) -> Result<(), alloc::string::String> {
+        acacia_tree::read_data_asset::<T>(table)
+            .map(|_| ())
+            .map_err(|error| alloc::string::ToString::to_string(&error))
+    }
+    acacia_app::RustProjectSettingsClaim {
+        key: T::KEY,
+        type_name: T::NAME,
+        header: T::SIMPLE_NAME,
+        validate: validate::<T>,
+    }
 }
 
 /// Assemble one script's [`ScriptRecord`] from its name, resolved callback

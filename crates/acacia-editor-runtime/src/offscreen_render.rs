@@ -77,7 +77,7 @@ fn load_world(
     }
     project_config::mount_project_imports(app, project_root, presenter)?;
     failed_loads::collect_each_frame(app);
-    project_config::load_settings(app, project_root, RuntimeRole::Client)?;
+    project_config::load_preview_settings(app, project_root, RuntimeRole::Client)?;
     composition
         .apply_renderers(app)
         .map_err(|error| PlayError::backend(format!("failed to merge the project's camera renderers: {error}")))?;

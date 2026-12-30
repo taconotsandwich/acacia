@@ -13,9 +13,9 @@ fn wire_scripts_installs_registries_and_claims() {
     let mut app = App::new();
     wire_scripts(&mut app).expect("linked scripts should wire");
 
-    assert_eq!(native_script_registry(&app).expect("script registry").len(), 1);
-    assert_eq!(native_data_registry(&app).expect("data registry").len(), 0);
-    assert_eq!(app.world.resource::<NativeScriptClaims>().len(), 1);
+    assert_eq!(native_script_registry(&app).expect("script registry").len(), 2);
+    assert_eq!(native_data_registry(&app).expect("data registry").len(), 1);
+    assert_eq!(app.world.resource::<NativeScriptClaims>().len(), 2);
     assert!(app.world.get_resource::<Time>().is_some());
 }
 

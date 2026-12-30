@@ -4,7 +4,7 @@
 //! `RagdollMapping2D`).
 //!
 //! Every asset reference is resolved through the host's asset table
-//! (`ScriptCtx::load_asset_by_id` + `acacia_script_host::engine::store_loader_handle`)
+//! (`Assets::load` + `acacia_script_host::engine::store_loader_handle`)
 //! so plugin dylibs never read or drop host-allocated loader payloads directly.
 
 use acacia_animation_core::{
@@ -18,7 +18,7 @@ use acacia_core::{AssetId, AssetRef, Entity, NodePose2D};
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_loader::Handle;
 use acacia_script_host::access::{CallAccess, layout_claim};
-use acacia_script_host::ctx::{AssetHandle, ScriptCtx};
+use acacia_script_host::ctx::{AssetHandle, Assets, ScriptCtx};
 use acacia_script_host::registry::records::{
     CLAIM_AXIS_COMPONENT_READ, CLAIM_AXIS_COMPONENT_WRITE, CLAIM_AXIS_RESOURCE_READ, LayoutClaim,
 };
@@ -68,9 +68,7 @@ impl Animator2D {
         if skeleton.is_nil() {
             return Err(Animator2DError::EmptyAsset);
         }
-        let handle = ctx
-            .load_asset_by_id::<Skeleton2D>(skeleton.id())
-            .map_err(|_| Animator2DError::UnresolvedAsset)?;
+        let handle = Assets::load(ctx, skeleton).map_err(|_| Animator2DError::UnresolvedAsset)?;
         let animator = ctx.get_on_mut::<Self>(entity).ok_or(Animator2DError::MissingAnimator)?;
         if animator.skeleton.id() != skeleton.id() {
             animator.reset_for_skeleton_change();
@@ -89,8 +87,7 @@ impl Animator2D {
         let resolved = match skin {
             Some(skin) if !skin.is_nil() => Some((
                 skin.id(),
-                ctx.load_asset_by_id::<Skin2D>(skin.id())
-                    .map_err(|_| Animator2DError::UnresolvedAsset)?,
+                Assets::load(ctx, skin).map_err(|_| Animator2DError::UnresolvedAsset)?,
             )),
             _ => None,
         };
@@ -121,8 +118,7 @@ impl Animator2D {
         let resolved = match clip {
             Some(clip) if !clip.is_nil() => Some((
                 clip.id(),
-                ctx.load_asset_by_id::<AnimationClip2D>(clip.id())
-                    .map_err(|_| Animator2DError::UnresolvedAsset)?,
+                Assets::load(ctx, clip).map_err(|_| Animator2DError::UnresolvedAsset)?,
             )),
             _ => None,
         };
@@ -182,9 +178,7 @@ impl Animator2D {
         }
         engine::check_animator_2d_track(track)?;
         let internal = engine::check_track_play_options(options)?;
-        let clip_asset = ctx
-            .load_asset_by_id::<AnimationClip2D>(clip.id())
-            .map_err(|_| Animator2DError::UnresolvedAsset)?;
+        let clip_asset = Assets::load(ctx, clip).map_err(|_| Animator2DError::UnresolvedAsset)?;
         let mut loader_handle = Handle::new(AssetId::NIL);
         acacia_script_host::engine::store_loader_handle(&clip_asset, &mut loader_handle)
             .map_err(|_| Animator2DError::UnresolvedAsset)?;
@@ -209,9 +203,7 @@ impl Animator2D {
             return Err(Animator2DError::InvalidParameter);
         }
         let internal = engine::check_track_play_options(options)?;
-        let clip_asset = ctx
-            .load_asset_by_id::<AnimationClip2D>(clip.id())
-            .map_err(|_| Animator2DError::UnresolvedAsset)?;
+        let clip_asset = Assets::load(ctx, clip).map_err(|_| Animator2DError::UnresolvedAsset)?;
         let mut loader_handle = Handle::new(AssetId::NIL);
         acacia_script_host::engine::store_loader_handle(&clip_asset, &mut loader_handle)
             .map_err(|_| Animator2DError::UnresolvedAsset)?;
@@ -246,9 +238,7 @@ impl Animator2D {
         if graph.is_nil() {
             return Err(GraphInstanceError::EmptyGraph);
         }
-        let graph = ctx
-            .load_asset_by_id::<AnimationGraph2D>(graph.id())
-            .map_err(|_| GraphInstanceError::UnresolvedGraph)?;
+        let graph = Assets::load(ctx, graph).map_err(|_| GraphInstanceError::UnresolvedGraph)?;
         let animator = ctx
             .get_on_mut::<Self>(entity)
             .ok_or(GraphInstanceError::MissingAnimator)?;
@@ -300,9 +290,8 @@ impl Animator2D {
             .get_on::<Self>(entity)
             .and_then(|animator| engine::animator_2d_active_montage_id(&animator, handle))
             .ok_or(MontageSectionError::NotActive)?;
-        let montage = ctx
-            .load_asset_by_id::<Montage2D>(montage_id)
-            .map_err(|_| MontageSectionError::NotActive)?;
+        let montage =
+            Assets::load(ctx, AssetRef::<Montage2D>::new(montage_id)).map_err(|_| MontageSectionError::NotActive)?;
         let animator = ctx.get_on_mut::<Self>(entity).ok_or(MontageSectionError::NotActive)?;
         montage
             .asset(|loaded| engine::animator_2d_jump_to_montage_section(animator, handle, loaded, section))
@@ -480,7 +469,7 @@ fn bound_skeleton(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Ske
     if id == AssetId::NIL {
         return None;
     }
-    ctx.load_asset_by_id(id).ok()
+    Assets::load(ctx, AssetRef::new(id)).ok()
 }
 
 fn bound_skin(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skin2D>> {
@@ -488,7 +477,7 @@ fn bound_skin(ctx: &ScriptCtx<'_>, entity: Entity) -> Option<AssetHandle<Skin2D>
     if id == AssetId::NIL {
         return None;
     }
-    ctx.load_asset_by_id(id).ok()
+    Assets::load(ctx, AssetRef::new(id)).ok()
 }
 
 #[cfg(feature = "physics-2d")]

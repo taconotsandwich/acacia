@@ -86,3 +86,12 @@ params = [
     { name = "out_capacity", type = "i32" },
 ]
 doc = "Copy the host native resource directory path into out_buf as UTF-8, or return required length."
+
+[[functions]]
+name = "acacia_application_open_url"
+returns = "StatusCode"
+params = [
+    { name = "url_ptr", type = "*const u8" },
+    { name = "url_len", type = "i32" },
+]
+doc = "Open an absolute external URL using the platform shell."

@@ -7,7 +7,10 @@ use acacia_binary::{Table, Value};
 
 use crate::{BootError, Host, TickError, TickStatus, run_headless_once};
 
-use super::fixtures::{content_image, counter, empty_image, runtime_manifest, scripted_image};
+use super::fixtures::{
+    COMBAT_READER_SCRIPT_NAME, boot_combat_observed, content_image, counter, empty_image, node_bytes,
+    reset_boot_combat_observed, runtime_manifest, scripted_image,
+};
 
 const SEED: [u8; 16] = [7; 16];
 
@@ -79,6 +82,100 @@ fn boot_applies_project_settings() {
         "Gameplay,UI,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,"
     );
     host.shutdown().expect("host should shut down");
+}
+
+#[test]
+fn boot_loads_project_owned_rust_settings_before_awake() {
+    reset_boot_combat_observed();
+    let path = "settings/project/boot_combat.acaciadata";
+    let mut table = Table::new();
+    table.insert(
+        "type".to_string(),
+        Value::String(concat!(env!("CARGO_CRATE_NAME"), "::BootCombatSettings").to_string()),
+    );
+    table.insert("max_combo".to_string(), Value::Integer(7));
+    let startup_path = "nodes/startup.node.bin";
+    let startup_node = node_bytes(Some(COMBAT_READER_SCRIPT_NAME));
+    let image = content_image(
+        runtime_manifest(vec![path.to_string()], Some(startup_path)),
+        &[(path, table)],
+        Some((startup_path, startup_node)),
+    );
+
+    let host = Host::boot(&image, SEED).expect("host should boot with Rust-claimed project settings");
+    assert_eq!(
+        boot_combat_observed(),
+        7,
+        "Rust Awake should read staged settings/project/boot_combat.acaciadata"
+    );
+    host.shutdown().expect("host should shut down");
+}
+
+#[test]
+fn boot_accepts_omitted_type_and_rejects_wrong_type_or_unknown_field_for_rust_settings() {
+    reset_boot_combat_observed();
+    let path = "settings/project/boot_combat.acaciadata";
+    let mut omitted_type = Table::new();
+    omitted_type.insert("max_combo".to_string(), Value::Integer(11));
+    let startup_path = "nodes/startup.node.bin";
+    let image = content_image(
+        runtime_manifest(vec![path.to_string()], Some(startup_path)),
+        &[(path, omitted_type)],
+        Some((startup_path, node_bytes(Some(COMBAT_READER_SCRIPT_NAME)))),
+    );
+    let host = Host::boot(&image, SEED).expect("missing type header must be allowed");
+    assert_eq!(boot_combat_observed(), 11);
+    host.shutdown().expect("host should shut down");
+
+    let mut wrong_type = Table::new();
+    wrong_type.insert("type".to_string(), Value::String("WrongSettings".to_string()));
+    wrong_type.insert("max_combo".to_string(), Value::Integer(5));
+    let image = content_image(
+        runtime_manifest(vec![path.to_string()], None),
+        &[(path, wrong_type)],
+        None,
+    );
+    let error = match Host::boot(&image, SEED) {
+        Ok(_) => panic!("wrong type header must fail boot for Rust-only claim"),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.contains(path), "got: {error}");
+    assert!(error.contains("WrongSettings"), "got: {error}");
+
+    let mut unknown_field = Table::new();
+    unknown_field.insert("max_combo".to_string(), Value::Integer(5));
+    unknown_field.insert("bogus_field".to_string(), Value::Integer(99));
+    let image = content_image(
+        runtime_manifest(vec![path.to_string()], None),
+        &[(path, unknown_field)],
+        None,
+    );
+    let error = match Host::boot(&image, SEED) {
+        Ok(_) => panic!("unknown field must fail boot for Rust-only claim"),
+        Err(error) => error.to_string(),
+    };
+    assert!(error.contains(path), "got: {error}");
+    assert!(error.contains("bogus_field"), "got: {error}");
+}
+
+#[test]
+fn boot_refuses_unclaimed_project_settings_file() {
+    let path = "settings/project/unclaimed_typo.acaciadata";
+    let mut table = Table::new();
+    table.insert("value".to_string(), Value::Integer(1));
+    let image = content_image(runtime_manifest(vec![path.to_string()], None), &[(path, table)], None);
+
+    let error = match Host::boot(&image, SEED) {
+        Ok(_) => panic!("unclaimed project settings file must fail boot"),
+        Err(error) => error,
+    };
+    let message = error.to_string();
+    assert!(message.contains("unclaimed_typo"), "got: {message}");
+    assert!(message.contains(path), "got: {message}");
+    assert!(
+        message.contains("no engine package and no script type reads it"),
+        "got: {message}"
+    );
 }
 
 #[test]

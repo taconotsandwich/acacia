@@ -21,6 +21,16 @@ params = [
 doc = "Write a new local 2D transform to the entity."
 
 [[functions]]
+name = "acacia_transform2d_teleport"
+returns = "StatusCode"
+ffi_mode = "command_write"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "transform", type = "*const Transform2D" },
+]
+doc = "Set the entity's local 2D pose without its jump contributing object motion or interpolation."
+
+[[functions]]
 name = "acacia_transform2d_set_batch"
 returns = "StatusCode"
 ffi_mode = "command_write"

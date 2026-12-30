@@ -527,6 +527,7 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
     let script_rs_exports = BTreeSet::from([
         "script".to_owned(),
         "options".to_owned(),
+        "project_settings".to_owned(),
         "menu_item".to_owned(),
         "on_code_loaded".to_owned(),
     ]);
@@ -548,6 +549,9 @@ fn reexported_proc_macros_resolve_through_host_crates_script_modules() {
             .iter()
             .any(|e| e.kind == "attribute" && e.member_name == "options" && e.target_assembly == "Acacia.Engine")
     );
+    assert!(script_rs_entries.iter().any(|e| {
+        e.kind == "attribute" && e.member_name == "project_settings" && e.target_assembly == "Acacia.Engine"
+    }));
     assert!(
         script_rs_entries
             .iter()

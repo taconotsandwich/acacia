@@ -329,7 +329,7 @@ fn authored_runtime_settings_load_without_the_files_only_authoring_tools_read() 
     let dir = project_with_authoring_only_settings();
     let mut world = world_with_test_settings();
 
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| true)
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
 
     let loaded: Vec<_> = files.iter().map(|file| (file.scope, file.key.as_str())).collect();
@@ -355,10 +355,15 @@ fn authored_runtime_settings_load_without_the_files_the_game_does_not_read() {
     let asked = core::cell::RefCell::new(Vec::new());
     let mut world = world_with_test_settings();
 
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |key| {
-        asked.borrow_mut().push(key.to_owned());
-        key == "test"
-    })
+    let files = load_authored_runtime_settings(
+        &mut world,
+        dir.path(),
+        |key| {
+            asked.borrow_mut().push(key.to_owned());
+            key == "test"
+        },
+        UnownedProjectSettings::Reject,
+    )
     .unwrap_or_else(|report| panic!("{}", report.summary()));
     assert_eq!(files.iter().map(|file| file.key.as_str()).collect::<Vec<_>>(), ["test"]);
     assert_eq!(world.resource::<TestConfig>().value, 200);
@@ -367,7 +372,7 @@ fn authored_runtime_settings_load_without_the_files_the_game_does_not_read() {
     assert_eq!(asked, ["test", "unowned"]);
 
     let mut world = world_with_test_settings();
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| false)
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| false, UnownedProjectSettings::Reject)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
     assert!(files.is_empty());
     assert_eq!(world.resource::<TestConfig>().value, 42);
@@ -386,7 +391,8 @@ fn authored_runtime_settings_refuse_persistence_settings_outside_the_player_scop
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
+    let report =
+        load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject).unwrap_err();
 
     assert_eq!(
         report.errors(),
@@ -406,7 +412,8 @@ fn authored_runtime_settings_report_a_file_that_does_not_parse() {
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
+    let report =
+        load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject).unwrap_err();
 
     assert_eq!(report.errors().len(), 1);
     assert!(report.summary().contains("broken.acaciadata"), "{}", report.summary());
@@ -495,7 +502,7 @@ fn load_all_settings_reports_invalid_binary() {
     std::fs::write(settings_dir.join("broken.acaciadata"), "not = [valid").unwrap();
     let mut world = acacia_ecs::World::new();
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(report.summary().contains("broken.acaciadata"));
@@ -529,7 +536,7 @@ fn load_all_settings_reports_provider_errors() {
     registry.register::<RejectingConfig>();
     world.insert_resource(registry);
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(report.summary().contains("Failed to load settings 'rejecting'"));
@@ -662,7 +669,7 @@ fn load_all_settings_applies_matching_files() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    load_all_settings(&mut world, dir.path());
+    load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     let config = world.resource::<TestConfig>();
     assert_eq!(config.value, 200);
@@ -679,7 +686,16 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(200));
-    let report = load_scoped_settings_tables(&mut world, [(SettingsScope::Player, "test".to_string(), table)]);
+    let report = load_scoped_settings_tables(
+        &mut world,
+        [SettingsEntry {
+            scope: SettingsScope::Player,
+            key: "test".to_string(),
+            source: "settings/player/test.acaciadata".to_string(),
+            table,
+        }],
+        UnownedProjectSettings::Reject,
+    );
 
     assert!(!report.is_success());
     assert!(report.summary().contains("requires scope 'project'"));
@@ -699,7 +715,7 @@ fn load_all_settings_keeps_defaults_when_no_file() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    load_all_settings(&mut world, dir.path());
+    load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     let config = world.resource::<TestConfig>();
     assert_eq!(config.value, 42);
@@ -723,7 +739,7 @@ fn load_all_settings_rejects_unknown_files() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(
@@ -743,6 +759,236 @@ fn decode_settings_table_accepts_binary_and_rejects_text() {
     assert_eq!(decode_settings_table(&bytes).unwrap(), table);
 
     assert!(decode_settings_table(b"value = 7\n").is_err());
+}
+
+#[test]
+fn load_settings_tables_populates_project_settings_tables_and_strips_metadata() {
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    world.insert_resource(registry);
+
+    let mut table = Table::new();
+    table.insert(
+        SETTINGS_TYPE_KEY.to_string(),
+        Value::String("TestSettingsAsset".to_string()),
+    );
+    table.insert(SETTINGS_TABLE_ORDER_KEY.to_string(), Value::Array(Vec::new()));
+    table.insert("value".to_string(), Value::Integer(99));
+    table.insert("name".to_string(), Value::String("staged".to_string()));
+
+    let report = load_settings_tables(&mut world, vec![("test".to_string(), table)]);
+    assert!(report.is_success());
+
+    let id = acacia_core::AssetId::from_stable_name("settings://test");
+    let tables = world.resource::<ProjectSettingsTables>();
+    let bytes = tables.get(id).expect("staged settings table bytes");
+    let decoded = decode_settings_table(bytes).expect("valid encoded settings table");
+    assert!(!decoded.contains_key(SETTINGS_TYPE_KEY));
+    assert!(!decoded.contains_key(SETTINGS_TABLE_ORDER_KEY));
+    assert_eq!(decoded.get("value"), Some(&Value::Integer(99)));
+    assert_eq!(decoded.get("name"), Some(&Value::String("staged".to_string())));
+}
+
+#[test]
+fn load_settings_tables_failure_leaves_project_settings_tables_untouched() {
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    registry.register::<RejectingConfig>();
+    world.insert_resource(registry);
+
+    let mut ok_table = Table::new();
+    ok_table.insert("value".to_string(), Value::Integer(11));
+
+    let report = load_settings_tables(
+        &mut world,
+        vec![("test".to_string(), ok_table), ("rejecting".to_string(), Table::new())],
+    );
+    assert!(!report.is_success());
+    assert!(world.get_resource::<ProjectSettingsTables>().is_none());
+}
+
+fn validate_strict_combat(table: &Table) -> Result<(), String> {
+    for (key, value) in table {
+        match key.as_str() {
+            "max_combo" => {
+                if value.as_integer().is_none() {
+                    return Err("max_combo: expected an integer".to_string());
+                }
+            }
+            other => return Err(format!("{other}: unknown key.")),
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and_conflicts() {
+    let mut world = acacia_ecs::World::new();
+    let mut registry = SettingsRegistry::new();
+    registry.register::<TestConfig>();
+    registry.register::<OtherConfig>();
+    world.insert_resource(registry);
+
+    let mut combat = Table::new();
+    combat.insert("type".to_string(), Value::String("CombatSettings".to_string()));
+    combat.insert("max_combo".to_string(), Value::Integer(9));
+    combat.insert(SETTINGS_TABLE_ORDER_KEY.to_string(), Value::Array(Vec::new()));
+
+    let report = load_scoped_settings_tables(
+        &mut world,
+        [SettingsEntry {
+            scope: SettingsScope::Project,
+            key: "combat".to_string(),
+            source: "settings/project/combat.acaciadata".to_string(),
+            table: combat.clone(),
+        }],
+        UnownedProjectSettings::Defer,
+    );
+    assert!(report.is_success(), "{}", report.summary());
+    assert_eq!(world.resource::<PendingProjectSettings>().entries().len(), 1);
+
+    // Unclaimed fails naming file, key, and saying no engine package and no script type reads it.
+    let unclaimed = finalize_project_settings(&mut world, &ProjectSettingsClaims::default());
+    assert!(!unclaimed.is_success());
+    let unclaimed_msg = unclaimed.summary();
+    assert!(unclaimed_msg.contains("combat"), "{unclaimed_msg}");
+    assert!(
+        unclaimed_msg.contains("settings/project/combat.acaciadata"),
+        "{unclaimed_msg}"
+    );
+    assert!(
+        unclaimed_msg.contains("no engine package and no script type reads it"),
+        "{unclaimed_msg}"
+    );
+
+    // Shared C# + Rust claim succeeds and stages into ProjectSettingsTables without metadata.
+    let rust_claim = RustProjectSettingsClaim {
+        key: "combat",
+        type_name: "game::CombatSettings",
+        header: "CombatSettings",
+        validate: validate_strict_combat,
+    };
+    let shared = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![("combat", "CombatSettings")],
+            native: vec![rust_claim],
+        },
+    );
+    assert!(shared.is_success(), "{}", shared.summary());
+    let tables = world.resource::<ProjectSettingsTables>();
+    let staged = tables
+        .get(acacia_core::AssetId::from_stable_name("settings://combat"))
+        .expect("combat staged");
+    let decoded = decode_settings_table(staged).unwrap();
+    drop(tables);
+    assert_eq!(decoded.get("max_combo"), Some(&Value::Integer(9)));
+    assert!(!decoded.contains_key(SETTINGS_TYPE_KEY));
+    assert!(!decoded.contains_key(SETTINGS_TABLE_ORDER_KEY));
+
+    // Duplicate Rust claims fail naming both types.
+    let dup_rust = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![],
+            native: vec![
+                rust_claim,
+                RustProjectSettingsClaim {
+                    key: "combat",
+                    type_name: "other::OtherCombat",
+                    header: "OtherCombat",
+                    validate: validate_strict_combat,
+                },
+            ],
+        },
+    );
+    assert!(!dup_rust.is_success());
+    assert!(dup_rust.summary().contains("game::CombatSettings"));
+    assert!(dup_rust.summary().contains("other::OtherCombat"));
+
+    // Duplicate C# claims fail naming both types.
+    let dup_cs = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![("combat", "CombatA"), ("combat", "CombatB")],
+            native: vec![],
+        },
+    );
+    assert!(!dup_cs.is_success());
+    assert!(dup_cs.summary().contains("CombatA"));
+    assert!(dup_cs.summary().contains("CombatB"));
+
+    // C# claiming an engine key under another class fails naming both.
+    let engine_wrong_cs = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![("test", "WrongTestClass")],
+            native: vec![],
+        },
+    );
+    assert!(!engine_wrong_cs.is_success());
+    assert!(engine_wrong_cs.summary().contains("TestSettingsAsset"));
+    assert!(engine_wrong_cs.summary().contains("WrongTestClass"));
+
+    // C# claiming a C#-less engine key fails naming key and class.
+    let engine_no_cs = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![("other", "RogueOtherClass")],
+            native: vec![],
+        },
+    );
+    assert!(!engine_no_cs.is_success());
+    assert!(engine_no_cs.summary().contains("other"));
+    assert!(engine_no_cs.summary().contains("RogueOtherClass"));
+
+    // Wrong type header on a Rust-only claim is refused naming file and found type.
+    let mut wrong_type = combat;
+    wrong_type.insert("type".to_string(), Value::String("WrongName".to_string()));
+    assert!(
+        load_scoped_settings_tables(
+            &mut world,
+            [SettingsEntry {
+                scope: SettingsScope::Project,
+                key: "combat".to_string(),
+                source: "settings/project/combat.acaciadata".to_string(),
+                table: wrong_type,
+            }],
+            UnownedProjectSettings::Defer,
+        )
+        .is_success()
+    );
+    let wrong_type_report = finalize_project_settings(
+        &mut world,
+        &ProjectSettingsClaims {
+            managed: vec![],
+            native: vec![rust_claim],
+        },
+    );
+    assert!(!wrong_type_report.is_success());
+    assert!(
+        wrong_type_report
+            .summary()
+            .contains("settings/project/combat.acaciadata")
+    );
+    assert!(wrong_type_report.summary().contains("WrongName"));
+
+    // Unowned player-scope file fails immediately even under Defer and Skip.
+    for policy in [UnownedProjectSettings::Defer, UnownedProjectSettings::Skip] {
+        let player_report = load_scoped_settings_tables(
+            &mut world,
+            [SettingsEntry {
+                scope: SettingsScope::Player,
+                key: "unowned_player".to_string(),
+                source: "settings/player/unowned_player.acaciadata".to_string(),
+                table: Table::new(),
+            }],
+            policy,
+        );
+        assert!(!player_report.is_success());
+    }
 }
 
 #[cfg(feature = "std")]

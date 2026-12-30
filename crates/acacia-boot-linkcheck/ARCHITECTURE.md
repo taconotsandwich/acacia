@@ -16,7 +16,7 @@ Package: none. Zone: dev.
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `Ticker`: counts updates, then its behavior waits frames, seconds and end of frame and requests exit with `BEHAVIOR_EXIT_CODE` |
+| `src/lib.rs` | `Ticker` and `LinkcheckSettings` (`#[project_settings("linkcheck_settings")]`): counts updates, waits frames/seconds/end-of-frame and requests exit with `LinkcheckSettings::exit_code` (default `BEHAVIOR_EXIT_CODE`) |
 | `src/bin/acacia-runtime-linkcheck.rs` (`bare`) | A `_start` that calls each `acacia_host_*` export, empty firmware hooks, a 256 KiB `ArenaAllocator` |
 | `src/bin/acacia-runtime-qemu.rs` (`bare`) | Firmware for the QEMU aarch64 `virt` machine: boots the image the harness loads at a fixed address, ticks at most 600 frames, writes the hooks to the PL011 UART, exits through semihosting |
 | `src/bin/acacia-runtime-desktop-probe.rs` (`desktop`) | A C `main` that calls `acacia_boot::shell_libc::run` |

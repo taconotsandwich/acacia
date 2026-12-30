@@ -9,10 +9,118 @@
 //! a declared script declares it `resource_write`, or `resource_read` when it
 //! only reads the cap.
 
+use alloc::string::String;
+
 use acacia_app::{AppExit, FrameDemand, FrameRenderMode, FrameUpdateMode, PlayerSettings};
 use acacia_scripting_core::StatusCode;
 
 use super::ScriptCtx;
+
+const OPEN_URL_OK: u8 = 0;
+const OPEN_URL_INVALID_URL: u8 = 1;
+const OPEN_URL_UNSUPPORTED_PLATFORM: u8 = 2;
+const OPEN_URL_UNAVAILABLE: u8 = 3;
+const OPEN_URL_SPAWN_PROCESS: u8 = 4;
+
+/// Why [`Application::open_url`] could not open a URL.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
+pub enum OpenUrlError {
+    /// The URL is not a valid absolute URI.
+    #[error("URL must be absolute")]
+    InvalidUrl,
+    /// This runtime platform has no external URL opener (browser, Android, iOS).
+    #[error("opening external URLs is not supported on this platform")]
+    UnsupportedPlatform,
+    /// No host application seam is installed in this build.
+    #[error("application services are not available in this build")]
+    Unavailable,
+    /// The platform shell failed to start the URL opener.
+    #[error("failed to start URL opener: {0}")]
+    SpawnProcess(String),
+}
+
+/// Host seam for process-wide application queries and actions that cannot live
+/// in a plugin image's own statics: native payload directories and external URL
+/// launching.
+#[repr(C)]
+#[derive(Clone, Copy, Debug)]
+pub struct ApplicationSeam {
+    native_library_directory: fn(&mut String),
+    native_resource_directory: fn(&mut String),
+    open_url: fn(&str, &mut String) -> u8,
+}
+
+impl ApplicationSeam {
+    /// A seam reaching no host application services: directories are empty and
+    /// `open_url` answers [`OpenUrlError::Unavailable`].
+    pub fn unavailable() -> Self {
+        Self {
+            native_library_directory: String::clear,
+            native_resource_directory: String::clear,
+            open_url: |_, _| OPEN_URL_UNAVAILABLE,
+        }
+    }
+
+    /// Construct a custom seam from explicit callbacks.
+    pub fn from_fns(
+        native_library_directory: fn(&mut String),
+        native_resource_directory: fn(&mut String),
+        open_url: fn(&str, &mut String) -> u8,
+    ) -> Self {
+        Self {
+            native_library_directory,
+            native_resource_directory,
+            open_url,
+        }
+    }
+
+    /// The seam for the host image that owns process payload state and the
+    /// native URL opener.
+    #[cfg(feature = "assets")]
+    pub fn local() -> Self {
+        Self {
+            native_library_directory: |out| {
+                out.clear();
+                if let Some(path) = acacia_scripting_ffi::ffi::application::native_library_directory_path() {
+                    out.push_str(&path.to_string_lossy());
+                }
+            },
+            native_resource_directory: |out| {
+                out.clear();
+                if let Some(path) = acacia_scripting_ffi::ffi::application::native_resource_directory_path() {
+                    out.push_str(&path.to_string_lossy());
+                }
+            },
+            open_url: |url, detail| {
+                detail.clear();
+                match acacia_scripting_ffi::ffi::application::open_url(url) {
+                    Ok(()) => OPEN_URL_OK,
+                    Err(acacia_scripting_ffi::ffi::application::NativeOpenUrlError::InvalidUrl) => OPEN_URL_INVALID_URL,
+                    Err(acacia_scripting_ffi::ffi::application::NativeOpenUrlError::UnsupportedPlatform) => {
+                        OPEN_URL_UNSUPPORTED_PLATFORM
+                    }
+                    Err(acacia_scripting_ffi::ffi::application::NativeOpenUrlError::SpawnProcess(message)) => {
+                        detail.push_str(&message);
+                        OPEN_URL_SPAWN_PROCESS
+                    }
+                }
+            },
+        }
+    }
+}
+
+impl Default for ApplicationSeam {
+    fn default() -> Self {
+        #[cfg(feature = "assets")]
+        {
+            Self::local()
+        }
+        #[cfg(not(feature = "assets"))]
+        {
+            Self::unavailable()
+        }
+    }
+}
 
 /// The application's play state, quit request and frame-demand policies.
 ///
@@ -91,6 +199,37 @@ impl Application {
         let mut settings = ctx.resource_mut::<PlayerSettings>().ok_or(StatusCode::NotReady)?;
         settings.target_frame_rate = rate;
         Ok(())
+    }
+
+    /// The native library payload directory for the current player or
+    /// editor-play session, or an empty string on browser builds or when no
+    /// host application seam is installed.
+    pub fn native_library_directory(ctx: &ScriptCtx<'_>) -> String {
+        let mut path = String::new();
+        (ctx.seams().application().native_library_directory)(&mut path);
+        path
+    }
+
+    /// The native resource payload directory for the current player or
+    /// editor-play session, or an empty string on browser builds or when no
+    /// host application seam is installed.
+    pub fn native_resource_directory(ctx: &ScriptCtx<'_>) -> String {
+        let mut path = String::new();
+        (ctx.seams().application().native_resource_directory)(&mut path);
+        path
+    }
+
+    /// Open an absolute external URL of any scheme using the platform shell.
+    pub fn open_url(ctx: &ScriptCtx<'_>, url: &str) -> Result<(), OpenUrlError> {
+        let mut detail = String::new();
+        match (ctx.seams().application().open_url)(url, &mut detail) {
+            OPEN_URL_OK => Ok(()),
+            OPEN_URL_INVALID_URL => Err(OpenUrlError::InvalidUrl),
+            OPEN_URL_UNSUPPORTED_PLATFORM => Err(OpenUrlError::UnsupportedPlatform),
+            OPEN_URL_UNAVAILABLE => Err(OpenUrlError::Unavailable),
+            OPEN_URL_SPAWN_PROCESS => Err(OpenUrlError::SpawnProcess(detail)),
+            _ => Err(OpenUrlError::Unavailable),
+        }
     }
 }
 

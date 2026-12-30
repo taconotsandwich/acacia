@@ -3,7 +3,8 @@ use acacia_scripting_core::error_buffer::peek_last_error;
 
 use super::bake;
 use crate::ffi::data_asset::{
-    acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_register_type, acacia_data_reload,
+    acacia_data_evict, acacia_data_load, acacia_data_load_ref, acacia_data_register_project_settings,
+    acacia_data_register_type, acacia_data_reload,
 };
 
 /// A null name with length 0 is the empty name, so registration reaches the
@@ -83,4 +84,24 @@ fn evict_no_world_returns_internal_error() {
     // SAFETY: `id` is live for `id.len()` bytes.
     let status = unsafe { acacia_data_evict(id.as_ptr(), id.len() as i32) };
     assert_eq!(status, StatusCode::InternalError);
+}
+
+#[test]
+fn register_project_settings_rejects_bad_buffers_and_blank_strings() {
+    let key = "combat";
+    let ty = "CombatSettings";
+    // SAFETY: negative length is rejected before reading.
+    let status = unsafe { acacia_data_register_project_settings(key.as_ptr(), -1, ty.as_ptr(), ty.len() as i32) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+    assert_eq!(peek_last_error(), "key_ptr: negative length -1");
+
+    // SAFETY: blank key is rejected before consulting any world.
+    let status = unsafe { acacia_data_register_project_settings(std::ptr::null(), 0, ty.as_ptr(), ty.len() as i32) };
+    assert_eq!(status, StatusCode::InvalidArgument);
+
+    // SAFETY: live UTF-8 buffers without a bound world return InternalError.
+    let status =
+        unsafe { acacia_data_register_project_settings(key.as_ptr(), key.len() as i32, ty.as_ptr(), ty.len() as i32) };
+    assert_eq!(status, StatusCode::InternalError);
+    assert_eq!(peek_last_error(), "no world pointer set");
 }

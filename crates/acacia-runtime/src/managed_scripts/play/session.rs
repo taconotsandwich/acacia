@@ -302,6 +302,11 @@ pub(super) fn remove_managed_play_resources(world: &mut acacia_ecs::World) {
     if let Some(mut lifecycle) = world.get_resource_mut::<acacia_scripting_core::ManagedLifecycleRegistry>() {
         lifecycle.abort_registration_set();
     }
+    if let Some(mut store) = world.get_resource_mut::<acacia_scripting_core::data_store::DataAssetStore>() {
+        store.reset_registrations();
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    world.remove_resource::<super::SessionSettingsFiles>();
     world.insert_resource(acacia_script_cs::ScriptDispatcher::new());
     world.remove_resource::<acacia_script_cs::data_dispatch::DataDispatcher>();
     world.remove_resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>();

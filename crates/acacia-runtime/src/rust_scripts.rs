@@ -62,6 +62,10 @@ mod wiring {
     struct NativeScriptRegistryHandle(Arc<NativeScriptRegistry>);
     impl Resource for NativeScriptRegistryHandle {}
 
+    /// Linked Rust `#[project_settings("key")]` claims wired into this world.
+    pub(crate) struct NativeProjectSettingsClaims(pub(crate) Vec<acacia_app::RustProjectSettingsClaim<'static>>);
+    impl Resource for NativeProjectSettingsClaims {}
+
     /// Install-once guard and shared owner of the native data-type registry.
     ///
     /// Any registered Rust type installs this resource, including a graph that
@@ -106,6 +110,9 @@ mod wiring {
         report_wired_native_types(&registry, &data_registry);
 
         register_linked_zone_schemas(app)?;
+        app.world.insert_resource(NativeProjectSettingsClaims(
+            acacia_script_host::collect_linked_project_settings_claims(),
+        ));
 
         if registry.is_empty() && data_registry.is_empty() {
             return Ok(()); // this graph declares no Rust scripts or data types
@@ -729,8 +736,8 @@ mod wiring {
 }
 
 pub(crate) use wiring::{
-    native_data_registry, native_data_registry_for_world, native_script_registry, native_script_registry_for_world,
-    route_pending_native_scripts, run_native_boot_attach, wire_native_rust_scripts,
+    NativeProjectSettingsClaims, native_data_registry, native_data_registry_for_world, native_script_registry,
+    native_script_registry_for_world, route_pending_native_scripts, run_native_boot_attach, wire_native_rust_scripts,
 };
 
 /// Error exposing resources, wiring, or attaching native Rust scripts.

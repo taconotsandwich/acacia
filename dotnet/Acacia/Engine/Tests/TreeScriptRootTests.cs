@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Acacia.Engine.CompilerServices;
 using Xunit;
 
@@ -44,13 +45,74 @@ public class TreeScriptRootTests
     [Fact]
     public void LoadedAsset_ReturnsTheLoadedDataAssetItsIdNames()
     {
-        Assets.RegisterDataAssetType<TreeScriptData>(nameof(TreeScriptData));
+        DataAssetRegistration.RegisterDataAssetType<TreeScriptData>(nameof(TreeScriptData));
         var data = new TreeScriptData();
         DataBridge.CacheManaged(AssetId.New(), data);
 
         object value = TreeWriter.Of(AssetRef<TreeScriptData>.From(data.Id));
 
         Assert.Same(data, ScriptSerializer.LoadedAsset<TreeScriptData>(value));
+    }
+
+    [Fact]
+    public void LoadedAsset_ReturnsNullForNonDataAssetsWithoutInvokingLoader()
+    {
+        AssetId catalogOnlyId = AssetId.New();
+        AssetRef<CatalogOnlyStubAsset> catalogOnlyRef = AssetRef<CatalogOnlyStubAsset>.From(catalogOnlyId);
+        var catalogOnlyLoader = new TrackingAssetLoader<CatalogOnlyStubAsset>(catalogOnlyId, instance: null);
+
+        AssetId managedId = AssetId.New();
+        AssetRef<ManagedStubAsset> managedRef = AssetRef<ManagedStubAsset>.From(managedId);
+        var managedInstance = new ManagedStubAsset { Id = managedId };
+        var managedLoader = new TrackingAssetLoader<ManagedStubAsset>(managedId, managedInstance);
+
+        Assets.RegisterLoader(catalogOnlyLoader);
+        Assets.RegisterLoader(managedLoader);
+        try
+        {
+            Assert.True(Assets.TryGetLoaded(catalogOnlyRef, out AssetHandle<CatalogOnlyStubAsset>? catalogHandle));
+            using (catalogHandle)
+            {
+                Assert.Throws<InvalidOperationException>(() => catalogHandle.Asset);
+            }
+            Assert.Equal(1, catalogOnlyLoader.TryGetLoadedCalls);
+
+            Assert.Null(ScriptSerializer.LoadedAsset<CatalogOnlyStubAsset>(TreeWriter.Of(catalogOnlyRef)));
+            Assert.Equal(1, catalogOnlyLoader.TryGetLoadedCalls);
+
+            Assert.Null(ScriptSerializer.LoadedAsset<ManagedStubAsset>(TreeWriter.Of(managedRef)));
+            Assert.Equal(0, managedLoader.TryGetLoadedCalls);
+        }
+        finally
+        {
+            Assets.UnregisterLoader<CatalogOnlyStubAsset>();
+            Assets.UnregisterLoader<ManagedStubAsset>();
+        }
+    }
+
+    private sealed class CatalogOnlyStubAsset : Asset { }
+
+    private sealed class ManagedStubAsset : Asset { }
+
+    private sealed class TrackingAssetLoader<T>(AssetId loadedId, T? instance) : IAssetLoader<T>
+        where T : Asset
+    {
+        public int TryGetLoadedCalls { get; private set; }
+
+        public AssetHandle<T> Load(AssetRef<T> asset) =>
+            new(asset, handle: 0, instance, ownsHandle: false, state: () => AssetState.Loaded, progress: () => 1f);
+
+        public bool TryGetLoaded(AssetRef<T> asset, [NotNullWhen(true)] out AssetHandle<T>? handle)
+        {
+            TryGetLoadedCalls++;
+            if (asset.Id == loadedId)
+            {
+                handle = Load(asset);
+                return true;
+            }
+            handle = null;
+            return false;
+        }
     }
 
     [Fact]

@@ -17,7 +17,7 @@ Package: `acacia-core`. Zone: runtime.
   (`ChangeReader`, `ChangeCursor`).
 - Owns systems (`System`, `SystemParam`, `FunctionSystem`, `IntoSystem`) and their
   run conditions (`Condition`, `IntoCondition`), commands (`Commands`, `CommandQueue`,
-  `Bundle`) and double-buffered events (`Events`, `EventQueue`).
+  `Bundle`) and double-buffered broadcast and per-entity targeted events (`Events`, `EventQueue`, pruned on despawn).
 - Owns `Schedule`, `Phase`, `SystemSet`, `FixedTimestep`, `ReadyExecutor` (`ReadyRoute`,
   `maximum_frontier_width`) and phase executors, plus per-frame system timings with `profiler`.
 - Owns `Parent` and `Children`, `Disabled`, `Tags` and `TagRegistry`, `Name`, `CollisionFilter` and
@@ -38,8 +38,8 @@ Package: `acacia-core`. Zone: runtime.
 | `command`, `event`, `resource`, `change_detection`, `dynamic` | Deferred commands, events, resources, change stamps, runtime-typed components |
 | `hierarchy`, `disable`, `multi_instance`, `node_guard` | Parent links, activity, extra component instances, the node hooks |
 | `tags`, `layers` | `Tags`, `TagRegistry`, `TagQuery`, `TagError`, `Name`; `CollisionFilter`, `RenderLayers` |
-| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform3D` answers world axes and point and direction conversions; `Transform3D` moves, rotates and looks at, and both local transforms take a world pose against their parent's world transform |
-| `engine`, `src/script.rs` | Cross-crate engine helpers (`QueryPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `transform_{2d,3d}_changed` since propagation, `interpolation_alpha`, `PreviousPoseReader2D` and `visual_world_transform_2d`, `WorldPlacedComponents`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
+| `transform2d` (`dimension-2d`), `transform3d` (`dimension-3d`), `transform_propagation`, `transform_depth`, `transform_motion` | Transform components (private fields behind accessors), propagation, teleport resets; `WorldTransform2D` and `WorldTransform3D` answer world axes and point/direction conversions; `Transform2D` and `Transform3D` move, rotate, look at (2D local `+X`, 3D local `+Z`) and set world poses against their parent |
+| `engine`, `src/script.rs` | Cross-crate engine helpers (`QueryPolicySeal`, `collision_filter_matches_query`, `register_tags`, `world_transform_{2d,3d}`, `transform_{2d,3d}_changed` since propagation, `interpolation_alpha`, `PreviousPoseReader2D`, `TransformTeleportHooks2D` and `visual_world_transform_2d`, `WorldPlacedComponents`, `TRANSFORM_*_OFFSET`); opt-in script API re-exports |
 | `src/proofs/` | Kani proofs of the activity, layer, policy and tag bit rules, compiled only under `cfg(kani)` |
 
 ## Key types

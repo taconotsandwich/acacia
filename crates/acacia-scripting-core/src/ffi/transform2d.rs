@@ -1,7 +1,6 @@
 //! FFI for 2D transform components. Parallels `ffi/transform3d.rs`.
 //!
-//! All rotation values cross the FFI in **radians**. C# wrappers convert to
-//! degrees on the managed side per the pinned 2D conventions.
+//! All rotation values are in **radians** in both Rust and C#.
 
 pub mod local;
 pub mod world;

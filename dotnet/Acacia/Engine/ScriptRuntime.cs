@@ -432,6 +432,8 @@ public static partial class ScriptRuntime
                 }
             }
         }
+        if (ProjectSettings.TryGetClaimKey(name, out string? settingsKey))
+            ProjectSettings.RegisterNativeClaim(settingsKey, name);
     }
 
     private static readonly Dictionary<string, ScriptMethodTable> MethodTablesByFullName = new(StringComparer.Ordinal);

@@ -303,6 +303,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_application_native_library_directory();
         #[cfg(not(target_arch = "wasm32"))]
         fn acacia_application_native_resource_directory();
+        fn acacia_application_open_url();
         fn acacia_application_quit();
         fn acacia_application_request_frame();
         fn acacia_application_request_render();
@@ -315,6 +316,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_asset_dependency_ref();
         fn acacia_asset_dependent_count_ref();
         fn acacia_asset_dependent_ref();
+        fn acacia_asset_get_loaded_ref();
         fn acacia_asset_group_dispose();
         fn acacia_asset_group_error_count();
         fn acacia_asset_group_error_id();
@@ -2069,6 +2071,7 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_data_evict();
         fn acacia_data_load();
         fn acacia_data_load_ref();
+        fn acacia_data_register_project_settings();
         fn acacia_data_register_type();
         fn acacia_data_reload();
         fn acacia_data_report_load_error();
@@ -4353,6 +4356,8 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_transform2d_set_rotation();
         #[cfg(feature = "dimension-2d")]
         fn acacia_transform2d_set_rotation_batch();
+        #[cfg(feature = "dimension-2d")]
+        fn acacia_transform2d_teleport();
         #[cfg(feature = "dimension-3d")]
         fn acacia_transform3d_get();
         #[cfg(feature = "dimension-3d")]
@@ -5230,6 +5235,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_application_native_library_directory as *const () as usize);
     #[cfg(not(target_arch = "wasm32"))]
     black_box(acacia_application_native_resource_directory as *const () as usize);
+    black_box(acacia_application_open_url as *const () as usize);
     black_box(acacia_application_quit as *const () as usize);
     black_box(acacia_application_request_frame as *const () as usize);
     black_box(acacia_application_request_render as *const () as usize);
@@ -5242,6 +5248,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_asset_dependency_ref as *const () as usize);
     black_box(acacia_asset_dependent_count_ref as *const () as usize);
     black_box(acacia_asset_dependent_ref as *const () as usize);
+    black_box(acacia_asset_get_loaded_ref as *const () as usize);
     black_box(acacia_asset_group_dispose as *const () as usize);
     black_box(acacia_asset_group_error_count as *const () as usize);
     black_box(acacia_asset_group_error_id as *const () as usize);
@@ -6996,6 +7003,7 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_data_evict as *const () as usize);
     black_box(acacia_data_load as *const () as usize);
     black_box(acacia_data_load_ref as *const () as usize);
+    black_box(acacia_data_register_project_settings as *const () as usize);
     black_box(acacia_data_register_type as *const () as usize);
     black_box(acacia_data_reload as *const () as usize);
     black_box(acacia_data_report_load_error as *const () as usize);
@@ -9280,6 +9288,8 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_transform2d_set_rotation as *const () as usize);
     #[cfg(feature = "dimension-2d")]
     black_box(acacia_transform2d_set_rotation_batch as *const () as usize);
+    #[cfg(feature = "dimension-2d")]
+    black_box(acacia_transform2d_teleport as *const () as usize);
     #[cfg(feature = "dimension-3d")]
     black_box(acacia_transform3d_get as *const () as usize);
     #[cfg(feature = "dimension-3d")]

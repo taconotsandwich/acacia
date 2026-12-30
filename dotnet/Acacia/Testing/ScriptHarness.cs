@@ -46,6 +46,7 @@ public sealed class ScriptHarness : IDisposable
 
     private readonly object _gate = new();
     private readonly Dictionary<ulong, AttachedScript> _scripts = new();
+    private readonly HashSet<AssetId> _cachedSettings = new();
     private readonly List<Exception> _faults = new();
     private ulong _handle;
 
@@ -112,6 +113,35 @@ public sealed class ScriptHarness : IDisposable
                 ),
                 nameof(InsertResource)
             );
+        }
+
+        if (ProjectSettings.TryGetClaimTypeName(name, out string? csTypeName))
+        {
+            var managedTable = new Dictionary<string, object>(fields.Count + 1, StringComparer.Ordinal);
+            foreach (KeyValuePair<string, object> entry in fields)
+                managedTable[entry.Key] = entry.Value;
+            managedTable["type"] = csTypeName;
+            byte[] payload = BinaryValueWriter.EncodeTable(managedTable);
+            AssetId assetId = AssetId.FromStableName($"settings://{name}");
+            try
+            {
+                int rc = DataBridge.CacheDataAsset(assetId, payload);
+                if (rc != 0)
+                {
+                    throw new InvalidOperationException(
+                        NativeErrors.Describe($"ScriptHarness.InsertResource failed for '{name}'")
+                    );
+                }
+            }
+            catch (Exception error) when (error is not InvalidOperationException)
+            {
+                throw new InvalidOperationException(
+                    $"ScriptHarness.InsertResource failed for '{name}': {error.Message}",
+                    error
+                );
+            }
+            lock (_gate)
+                _cachedSettings.Add(assetId);
         }
     }
 
@@ -228,13 +258,18 @@ public sealed class ScriptHarness : IDisposable
         ScriptBridge.CallbackFaultContained -= OnCallbackFault;
         AttachedScript[] remaining;
         ulong[] handles;
+        AssetId[] cachedSettings;
         lock (_gate)
         {
             handles = _scripts.Keys.ToArray();
             remaining = _scripts.Values.ToArray();
+            cachedSettings = _cachedSettings.ToArray();
             _scripts.Clear();
+            _cachedSettings.Clear();
             _faults.Clear();
         }
+        foreach (AssetId assetId in cachedSettings)
+            DataBridge.EvictManaged(assetId);
         // A destroyed script's handle is freed by the engine and may since hold another
         // object, so only a handle that still holds its own script is released here. It is
         // released as the play session's owner releases it, so no later play exit frees it again.

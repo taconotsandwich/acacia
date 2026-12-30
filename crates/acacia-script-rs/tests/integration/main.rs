@@ -8,5 +8,6 @@
 
 mod former_names;
 mod golden;
+mod project_settings;
 mod support;
 mod tree_interop;

@@ -290,6 +290,13 @@ impl RuntimePlayBackend {
                     }
                 }
             } else {
+                let report = acacia_runtime::finalize_runtime_project_settings(&mut app.world);
+                if !report.is_success() {
+                    return Err(PlayError::backend(format!(
+                        "failed to load settings: {}",
+                        report.summary()
+                    )));
+                }
                 None
             };
 

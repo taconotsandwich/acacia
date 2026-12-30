@@ -8,7 +8,7 @@ use acacia_loader::catalog::TomlCatalog;
 use acacia_loader::{AssetServer, Text, TextLoader};
 use acacia_script_fields::PendingScriptFields;
 use acacia_script_host::ctx::ScriptSeams;
-use acacia_script_rs::script::{AssetHandle, ScriptCtx, Start, Update, script};
+use acacia_script_rs::script::{AssetHandle, Assets, ScriptCtx, Start, Update, script};
 
 use super::{author, fixture_app, run_native_boot_attach, wire_native_rust_scripts};
 
@@ -23,7 +23,8 @@ struct AssetReader {
 
 impl Start for AssetReader {
     fn start(&mut self, cx: &mut ScriptCtx<'_>) {
-        self.handle = Some(cx.load_asset(KEY).expect("host asset loader"));
+        let asset_ref = Assets::resolve::<Text>(cx, KEY).expect("host asset key");
+        self.handle = Some(Assets::load(cx, asset_ref).expect("host asset loader"));
     }
 }
 

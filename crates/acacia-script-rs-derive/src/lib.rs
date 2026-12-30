@@ -126,6 +126,7 @@ mod inspector_attribute;
 mod options;
 mod parse;
 mod paths;
+mod project_settings;
 mod script_methods;
 mod serializable;
 
@@ -188,6 +189,13 @@ pub fn inspector_attribute(attr: TokenStream, item: TokenStream) -> TokenStream 
 #[proc_macro_attribute]
 pub fn options(attr: TokenStream, item: TokenStream) -> TokenStream {
     options::expand(attr.into(), item.into()).into()
+}
+
+/// Mark a `#[data]` struct as a project settings type bound to a settings key,
+/// mirroring C#'s `[ProjectSettings("key")]`.
+#[proc_macro_attribute]
+pub fn project_settings(attr: TokenStream, item: TokenStream) -> TokenStream {
+    project_settings::expand(attr.into(), item.into()).into()
 }
 
 /// Declare an editor hook macro: the attribute name, the document kind, and

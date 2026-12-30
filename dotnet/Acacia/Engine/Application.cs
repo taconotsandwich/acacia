@@ -1,18 +1,8 @@
-using System.Diagnostics;
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-using Acacia.Engine.Window;
-#endif
-
 namespace Acacia.Engine;
 
 /// <summary>Provides global application state and lifecycle control.</summary>
 public static class Application
 {
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_WINDOW
-    /// <summary>The main runtime window.</summary>
-    public static Window.Window MainWindow => Window.Window.Main;
-#endif
-
     private static int _quitRequested;
 
     /// <summary>Whether the engine is currently in play mode.</summary>
@@ -175,56 +165,68 @@ public static class Application
     /// <summary>Try to open an external URL using the platform shell.</summary>
     public static bool TryOpenUrl(string url, out string error)
     {
-        error = "";
-        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri))
+        if (url is null)
         {
             error = "URL must be absolute.";
             return false;
         }
-
-        return TryOpenUrl(uri, out error);
+        return TryOpenUrlCore(url, InvokeNativeOpenUrl, out error);
     }
 
     /// <summary>Try to open an external URL using the platform shell.</summary>
     public static bool TryOpenUrl(Uri url, out string error)
     {
         ArgumentNullException.ThrowIfNull(url);
-        error = "";
-
-        if (OperatingSystem.IsBrowser())
+        if (!url.IsAbsoluteUri)
         {
-            error = "Opening external URLs is not supported by this runtime.";
+            error = "URL must be absolute.";
             return false;
         }
-
-        try
-        {
-            using Process? process = Process.Start(ProcessInfoFor(url));
-            if (process == null)
-            {
-                error = "The platform shell did not start a URL opener.";
-                return false;
-            }
-            return true;
-        }
-        catch (Exception ex)
-        {
-            error = ex.Message;
-            return false;
-        }
+        return TryOpenUrl(url.ToString(), out error);
     }
 
-    private static ProcessStartInfo ProcessInfoFor(Uri url)
+    internal static bool TryOpenUrlCore(
+        string url,
+        Func<string, (StatusCode Status, string Detail)> openNative,
+        out string error
+    )
     {
-        if (OperatingSystem.IsWindows())
+        ArgumentNullException.ThrowIfNull(openNative);
+        error = string.Empty;
+        if (!Uri.TryCreate(url, UriKind.Absolute, out _))
         {
-            return new ProcessStartInfo(url.ToString()) { UseShellExecute = true };
+            error = "URL must be absolute.";
+            return false;
         }
 
-        string opener = OperatingSystem.IsMacOS() ? "open" : "xdg-open";
-        ProcessStartInfo info = new(opener) { UseShellExecute = false };
-        info.ArgumentList.Add(url.ToString());
-        return info;
+        (StatusCode status, string detail) = openNative(url);
+        if (status == StatusCode.Ok)
+            return true;
+
+        if (!string.IsNullOrEmpty(detail))
+        {
+            error = detail;
+            return false;
+        }
+
+        error = status switch
+        {
+            StatusCode.InvalidArgument => "URL must be absolute.",
+            StatusCode.Unsupported => "Opening external URLs is not supported by this runtime.",
+            _ => NativeErrors.Describe("Failed to open URL", status),
+        };
+        return false;
+    }
+
+    private static unsafe (StatusCode Status, string Detail) InvokeNativeOpenUrl(string url)
+    {
+        byte[] bytes = RuntimeReferenceGuards.StrictUtf8.GetBytes(url);
+        fixed (byte* ptr = bytes)
+        {
+            StatusCode status = NativeMethods.acacia_application_open_url((IntPtr)ptr, bytes.Length);
+            string detail = status == StatusCode.Ok ? string.Empty : NativeErrors.TakeLastError() ?? string.Empty;
+            return (status, detail);
+        }
     }
 
     private static void ThrowIfFrameRequestFailed(StatusCode status, string message)

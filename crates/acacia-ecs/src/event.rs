@@ -1,6 +1,9 @@
 use alloc::{boxed::Box, vec::Vec};
 use core::any::{Any, TypeId};
 
+use acacia_core::Entity;
+use hashbrown::HashMap;
+
 use crate::{
     borrow::{Borrow, BorrowCell, BorrowMut},
     id_map::IdMap,
@@ -15,6 +18,10 @@ pub struct EventQueue<E: Event> {
     front: Vec<E>,
     /// Back buffer: writers push here.
     back: Vec<E>,
+    /// Per-entity front buffer for targeted events (`send_to` / `read_for`).
+    targeted_front: HashMap<Entity, Vec<E>>,
+    /// Per-entity back buffer for targeted events, promoted on the next swap.
+    targeted_back: HashMap<Entity, Vec<E>>,
 }
 
 impl<E: Event> EventQueue<E> {
@@ -22,6 +29,8 @@ impl<E: Event> EventQueue<E> {
         Self {
             front: Vec::new(),
             back: Vec::new(),
+            targeted_front: HashMap::new(),
+            targeted_back: HashMap::new(),
         }
     }
 
@@ -32,24 +41,46 @@ impl<E: Event> EventQueue<E> {
         self.back.reserve(additional);
     }
 
-    /// Push an event to the back buffer.
+    /// Push a broadcast event to the back buffer.
     pub fn send(&mut self, event: E) {
         self.back.push(event);
+    }
+
+    /// Push a targeted event for `target` to the back buffer.
+    pub fn send_to(&mut self, target: Entity, event: E) {
+        self.targeted_back.entry(target).or_default().push(event);
     }
 
     pub(crate) fn send_current(&mut self, event: E) {
         self.front.push(event);
     }
 
-    /// Read events from the front buffer.
+    /// Read broadcast events from the front buffer.
     pub fn read(&self) -> &[E] {
         &self.front
+    }
+
+    /// Read targeted events for `target` from the front buffer.
+    pub fn read_for(&self, target: Entity) -> &[E] {
+        self.targeted_front.get(&target).map(Vec::as_slice).unwrap_or(&[])
+    }
+
+    /// Drop every targeted event buffered for `entity` on either side of the swap.
+    pub fn remove_entity(&mut self, entity: Entity) {
+        if !self.targeted_front.is_empty() {
+            self.targeted_front.remove(&entity);
+        }
+        if !self.targeted_back.is_empty() {
+            self.targeted_back.remove(&entity);
+        }
     }
 
     /// Swap buffers: front = back, clear old front (now back).
     pub fn swap(&mut self) {
         core::mem::swap(&mut self.front, &mut self.back);
         self.back.clear();
+        core::mem::swap(&mut self.targeted_front, &mut self.targeted_back);
+        self.targeted_back.clear();
     }
 }
 
@@ -62,6 +93,7 @@ impl<E: Event> Default for EventQueue<E> {
 /// Type-erased trait for swapping event queues.
 trait ErasedEventQueue: Any + Send + Sync {
     fn swap(&mut self);
+    fn remove_entity(&mut self, entity: Entity);
     fn as_any(&self) -> &dyn Any;
     fn as_any_mut(&mut self) -> &mut dyn Any;
 }
@@ -69,6 +101,10 @@ trait ErasedEventQueue: Any + Send + Sync {
 impl<E: Event> ErasedEventQueue for EventQueue<E> {
     fn swap(&mut self) {
         EventQueue::swap(self);
+    }
+
+    fn remove_entity(&mut self, entity: Entity) {
+        EventQueue::remove_entity(self, entity);
     }
 
     fn as_any(&self) -> &dyn Any {
@@ -103,7 +139,7 @@ impl Events {
             .or_insert_with(|| BorrowCell::new_named(Box::new(EventQueue::<E>::new()), core::any::type_name::<E>()));
     }
 
-    /// Send an event. Panics if the event type was not registered.
+    /// Send a broadcast event. Panics if the event type was not registered.
     pub fn send<E: Event>(&mut self, event: E) {
         let type_id = TypeId::of::<E>();
         let queue = self
@@ -116,6 +152,21 @@ impl Events {
             .downcast_mut::<EventQueue<E>>()
             .expect("type mismatch")
             .send(event);
+    }
+
+    /// Send a targeted event to `target`. Panics if the event type was not registered.
+    pub fn send_to<E: Event>(&mut self, target: Entity, event: E) {
+        let type_id = TypeId::of::<E>();
+        let queue = self
+            .queues
+            .get_mut(&type_id)
+            .unwrap_or_else(|| panic!("event type {} not registered", core::any::type_name::<E>()))
+            .get_mut();
+        queue
+            .as_any_mut()
+            .downcast_mut::<EventQueue<E>>()
+            .expect("type mismatch")
+            .send_to(target, event);
     }
 
     /// Acquire a checked event writer without requiring `&mut self`.
@@ -144,6 +195,27 @@ impl Events {
                     .read()
             })
         })
+    }
+
+    /// Acquire a checked targeted-event reader for `target` without requiring exclusive access.
+    pub fn read_queue_for<E: Event>(&self, target: Entity) -> Option<Borrow<'_, [E]>> {
+        let type_id = TypeId::of::<E>();
+        self.queues.get(&type_id).map(BorrowCell::borrow).map(|queue| {
+            Borrow::map(queue, |queue| {
+                queue
+                    .as_any()
+                    .downcast_ref::<EventQueue<E>>()
+                    .expect("type mismatch")
+                    .read_for(target)
+            })
+        })
+    }
+
+    /// Drop every targeted event buffered for `entity` across all registered queues.
+    pub fn remove_entity(&mut self, entity: Entity) {
+        for cell in self.queues.values_mut() {
+            cell.get_mut().remove_entity(entity);
+        }
     }
 
     /// Swap all event queues (front = back, clear old front).

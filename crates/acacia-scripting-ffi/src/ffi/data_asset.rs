@@ -2,7 +2,7 @@ pub mod envelope;
 pub(super) use envelope::extract_type_name;
 
 mod registry;
-pub use registry::acacia_data_register_type;
+pub use registry::{acacia_data_register_project_settings, acacia_data_register_type};
 
 mod bridge;
 pub use bridge::{

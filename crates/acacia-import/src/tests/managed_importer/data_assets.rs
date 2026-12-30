@@ -80,11 +80,13 @@ public static class Program
             Console.Error.WriteLine($"InvokeLoadDataAsset(main) returned {rc1}");
             return 10;
         }
-        if (!Assets.TryGetLoaded<WeaponData>(new AssetRef<WeaponData>(mainId), out var weapon) || weapon is null)
+        if (!Assets.TryGetLoaded<WeaponData>(new AssetRef<WeaponData>(mainId), out var weaponHandle))
         {
             Console.Error.WriteLine("WeaponData was not loaded into DataBridge cache");
             return 20;
         }
+        using var _weaponHandle = weaponHandle;
+        var weapon = weaponHandle.Asset;
         if (weapon.DisplayName != "Sunblade"
             || weapon.Damage != 42
             || Math.Abs(weapon.Speed - 1.5f) > 1e-6f
@@ -119,11 +121,13 @@ public static class Program
             Console.Error.WriteLine($"InvokeLoadDataAsset(mod) returned {rc2}");
             return 30;
         }
-        if (!Assets.TryGetLoaded<WeaponModData>(new AssetRef<WeaponModData>(modId), out var mod) || mod is null)
+        if (!Assets.TryGetLoaded<WeaponModData>(new AssetRef<WeaponModData>(modId), out var modHandle))
         {
             Console.Error.WriteLine("WeaponModData was not loaded into DataBridge cache");
             return 40;
         }
+        using var _modHandle = modHandle;
+        var mod = modHandle.Asset;
         if (mod.Label != "Ruby" || mod.ExtraDamage != 7)
         {
             Console.Error.WriteLine($"WeaponModData mismatch: label={mod.Label} extra={mod.ExtraDamage}");

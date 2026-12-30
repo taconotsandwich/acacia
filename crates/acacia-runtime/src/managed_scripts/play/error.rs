@@ -191,6 +191,8 @@ pub enum ManagedPlayReloadError {
     BeginGenerationFailed { code: i32 },
     #[error("{0}")]
     CachePlayData(#[source] acacia_script_cs::ffi::data_asset::DataPreCacheError),
+    #[error("failed to load project settings after script reload: {0}")]
+    ProjectSettings(String),
     #[error("script reload reattached {attached}/{attempted} scripts; {failed} failed")]
     ReattachFailed {
         attached: usize,

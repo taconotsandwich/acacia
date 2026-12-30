@@ -46,6 +46,23 @@ public sealed class NodeAsset : Asset, IDisposable
         return new NodeAsset(asset, handle, ownsHandle);
     }
 
+    internal static bool TryGetLoaded(
+        AssetRef<NodeAsset> asset,
+        bool ownsHandle,
+        [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out NodeAsset? nodeAsset
+    )
+    {
+        nodeAsset = null;
+        if (asset.IsEmpty)
+            return false;
+
+        if (!Assets.TryGetLoadedNativeHandle(asset.Id, "acacia.node.nodeasset", out ulong handle))
+            return false;
+
+        nodeAsset = new NodeAsset(asset, handle, ownsHandle);
+        return true;
+    }
+
     public AssetState State =>
         _handle == 0
             ? AssetState.Missing

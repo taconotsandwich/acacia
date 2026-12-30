@@ -322,7 +322,8 @@ namespace Acacia.SourceGenerator
             foreach (DataAssetInfo d in dataAssets)
             {
                 sb.AppendLine(
-                    $"            Assets.RegisterDataAssetType<{d.CodeQualifiedName}>(\""
+                    "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
+                        + $".RegisterDataAssetType<{d.CodeQualifiedName}>(\""
                         + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                 );
                 if (d.IsAbstract)
@@ -344,8 +345,10 @@ namespace Acacia.SourceGenerator
                 if (d.ProjectSettingsName != null)
                 {
                     sb.AppendLine(
-                        $"            ProjectSettings.RegisterGenerated<{d.CodeQualifiedName}>(\""
-                            + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
+                        "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
+                            + $".RegisterProjectSettings<{d.CodeQualifiedName}>(\""
+                            + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\", \""
+                            + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                     );
                 }
             }

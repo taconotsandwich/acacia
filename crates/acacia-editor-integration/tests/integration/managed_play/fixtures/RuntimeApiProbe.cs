@@ -23,7 +23,7 @@ public sealed partial class RuntimeApiProbe : AcaciaScript3D, IUpdate
     {
         try
         {
-            Window main = Application.MainWindow;
+            Window main = Window.Main;
             WindowWidth = main.Width;
             WindowHeight = main.Height;
             WindowCount = Window.All.Count;

@@ -72,8 +72,20 @@ impl World {
         self.events.send(event);
     }
 
+    pub fn send_event_to<E: Event>(&mut self, target: Entity, event: E) -> bool {
+        if !self.is_alive(target) {
+            return false;
+        }
+        self.events.send_to(target, event);
+        true
+    }
+
     pub fn read_events<E: Event>(&self) -> Option<Borrow<'_, [E]>> {
         self.events.read_queue::<E>()
+    }
+
+    pub fn read_events_for<E: Event>(&self, target: Entity) -> Option<Borrow<'_, [E]>> {
+        self.events.read_queue_for::<E>(target)
     }
 
     pub fn swap_events(&mut self) {

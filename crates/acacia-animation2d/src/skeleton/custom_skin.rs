@@ -115,7 +115,7 @@ impl CustomSkin2D {
 mod native_script {
     use acacia_core::AssetRef;
     use acacia_script_host::access::{CallAccess, layout_claim};
-    use acacia_script_host::ctx::ScriptCtx;
+    use acacia_script_host::ctx::{Assets, ScriptCtx};
     use acacia_script_host::registry::records::{CLAIM_AXIS_RESOURCE_READ, LayoutClaim};
 
     use super::{CustomSkin2D, CustomSkin2DError};
@@ -153,9 +153,7 @@ mod native_script {
                 return Err(CustomSkin2DError::EmptyAsset);
             }
             let store = self.store.upgrade().ok_or(CustomSkin2DError::WorldDropped)?;
-            let asset = ctx
-                .load_asset_by_id::<Skin2D>(skin.id())
-                .map_err(|_| CustomSkin2DError::UnresolvedAsset)?;
+            let asset = Assets::load(ctx, skin).map_err(|_| CustomSkin2DError::UnresolvedAsset)?;
             asset
                 .asset(|loaded| store.add_skin(self.handle, loaded).map_err(CustomSkin2DError::from))
                 .map_err(|_| CustomSkin2DError::UnresolvedAsset)?
@@ -173,9 +171,7 @@ mod native_script {
                 return Err(CustomSkin2DError::EmptyAsset);
             }
             let store = self.store.upgrade().ok_or(CustomSkin2DError::WorldDropped)?;
-            let asset = ctx
-                .load_asset_by_id::<Skin2D>(source_skin.id())
-                .map_err(|_| CustomSkin2DError::UnresolvedAsset)?;
+            let asset = Assets::load(ctx, source_skin).map_err(|_| CustomSkin2DError::UnresolvedAsset)?;
             asset
                 .asset(|loaded| {
                     store

@@ -1,9 +1,25 @@
 #![no_std]
 use acacia_boot::AppExit;
-use acacia_script_rs::script::{Behavior, BehaviorInput, BehaviorStep, ScriptCtx, Start, Update, script};
+use acacia_script_rs::script::{
+    Behavior, BehaviorInput, BehaviorStep, ProjectSettings, ScriptCtx, Start, Update, data, project_settings, script,
+};
 use core::sync::atomic::{AtomicU32, Ordering};
 static UPDATE_COUNT: AtomicU32 = AtomicU32::new(0);
 pub const BEHAVIOR_EXIT_CODE: i32 = 23;
+#[data]
+#[project_settings("linkcheck_settings")]
+#[derive(Debug, PartialEq)]
+pub struct LinkcheckSettings {
+    #[field]
+    pub exit_code: i32,
+}
+impl Default for LinkcheckSettings {
+    fn default() -> Self {
+        Self {
+            exit_code: BEHAVIOR_EXIT_CODE,
+        }
+    }
+}
 #[script(access(resource_read(AppExit)))]
 #[derive(Clone, Default)]
 pub struct Ticker {
@@ -35,9 +51,12 @@ impl Behavior for Ticker {
                 BehaviorStep::end_of_frame()
             }
             2 => {
+                let code = ProjectSettings::get::<LinkcheckSettings>(ctx)
+                    .expect("linkcheck settings should decode")
+                    .exit_code;
                 ctx.resource::<AppExit>()
                     .expect("AppExit should be exposed by the boot host")
-                    .request_with_code(BEHAVIOR_EXIT_CODE);
+                    .request_with_code(code);
                 BehaviorStep::Complete
             }
             _ => unreachable!(),

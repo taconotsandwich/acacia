@@ -142,6 +142,10 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
             acacia_script_cs::ffi::script::reset_script_packet_storage(world)
                 .map_err(ManagedPlayShutdownError::ResetPacketStorage)?;
             reset_native_play_administrative_state(world)?;
+            if let Some(mut store) = world.get_resource_mut::<acacia_scripting_core::data_store::DataAssetStore>() {
+                store.reset_registrations();
+            }
+            evict_pending_project_settings_tables(world);
             invoke_managed_play_exit(world)?;
 
             let complete = acacia_script_cs::ffi::world_ptr::enter_world(world, |_| (callbacks.complete_reload)())
@@ -184,7 +188,19 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                     }
                 })?;
 
+            let settings_report = crate::finalize_runtime_project_settings(world);
+            if !settings_report.is_success() {
+                return Err(ManagedPlayReloadError::ProjectSettings(settings_report.summary()));
+            }
             super::cache_play_data(world).map_err(ManagedPlayReloadError::CachePlayData)?;
+            if let Some(settings) = world
+                .get_resource::<super::SessionSettingsFiles>()
+                .map(|files| files.0.clone())
+            {
+                let native_claims = crate::runtime_native_project_settings_claims(world);
+                acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(world, &settings, &native_claims)
+                    .map_err(ManagedPlayReloadError::CachePlayData)?;
+            }
             let attach = attach_pending_managed_scripts_report(world);
             if attach.failed > 0 {
                 return Err(ManagedPlayReloadError::ReattachFailed {
@@ -257,6 +273,23 @@ pub(super) fn capture_reload_retry_snapshot(
             message: error.message,
         }
     })
+}
+
+fn evict_pending_project_settings_tables(world: &mut acacia_ecs::World) {
+    let keys: Vec<String> = world
+        .get_resource::<acacia_app::PendingProjectSettings>()
+        .map(|pending| pending.entries().iter().map(|entry| entry.key.clone()).collect())
+        .unwrap_or_default();
+    if keys.is_empty() {
+        return;
+    }
+    if let Some(mut tables) = world.get_resource_mut::<acacia_app::ProjectSettingsTables>() {
+        for key in keys {
+            tables.remove(acacia_core::AssetId::from_stable_name(&acacia_app::settings_asset_id(
+                &key,
+            )));
+        }
+    }
 }
 
 fn fail_managed_reload(

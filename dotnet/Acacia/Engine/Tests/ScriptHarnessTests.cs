@@ -425,6 +425,30 @@ public sealed partial class ScriptHarnessTests
     }
 
     [Fact]
+    public void InsertResource_LoadsCustomProjectSettings_RejectsUnknownField_AndEvictsOnDispose()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using (var harness = new ScriptHarness())
+        {
+            ScriptRuntime.RegisterDataType(0x5C21_7A0E_4A11_0042UL, nameof(ScriptHarnessCustomSettings));
+            Assert.Equal(1, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+            harness.InsertResource("harness_custom", new Dictionary<string, object> { ["max_combo"] = 9L });
+            Assert.Equal(9, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+
+            var unknown = Assert.Throws<InvalidOperationException>(() =>
+                harness.InsertResource(
+                    "harness_custom",
+                    new Dictionary<string, object> { ["max_combo"] = 9L, ["bogus_field"] = 3L }
+                )
+            );
+            Assert.Contains("bogus_field", unknown.Message);
+        }
+
+        Assert.Equal(1, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+    }
+
+    [Fact]
     public void AddComponent_Adds_An_Engine_Component_At_Its_Defaults_As_The_Editor_Does()
     {
         if (!AuthoringIsAvailable())
@@ -454,6 +478,156 @@ public sealed partial class ScriptHarnessTests
         Assert.Contains(nameof(StatusCode.EntityDead), dead.Message);
         harness.Dispose();
         Assert.Throws<ObjectDisposedException>(() => harness.AddComponent<Zone2D>(node));
+    }
+
+    [Fact]
+    public void Transform2D_HelpersAndTeleportWorkEndToEnd()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using var harness = new ScriptHarness();
+        Node parent = World.CreateNode(NodeDimension.D2);
+        Node child = World.CreateNode(NodeDimension.D2);
+        child.Reparent(parent, ReparentMode.KeepLocalPose);
+
+        Transform2D pt = Assert.IsType<Transform2D>(parent.Get<Transform2D>());
+        Transform2D ct = Assert.IsType<Transform2D>(child.Get<Transform2D>());
+        pt.SetLocalTransform(new System.Numerics.Vector2(1f, 2f), MathF.PI * 0.5f, new System.Numerics.Vector2(2f, 2f));
+        ct.SetLocalTransform(new System.Numerics.Vector2(0.5f, -1f), 0f, System.Numerics.Vector2.One);
+
+        Assert.True((pt.Right - System.Numerics.Vector2.UnitY).Length() < 1e-4f);
+        Assert.True((pt.Up - (-System.Numerics.Vector2.UnitX)).Length() < 1e-4f);
+
+        System.Numerics.Vector2 worldPt = pt.TransformPoint(new System.Numerics.Vector2(0.5f, -1f));
+        Assert.True((worldPt - new System.Numerics.Vector2(3f, 3f)).Length() < 1e-4f);
+        Assert.True((pt.InverseTransformPoint(worldPt) - new System.Numerics.Vector2(0.5f, -1f)).Length() < 1e-4f);
+        Assert.True(
+            (pt.TransformDirection(System.Numerics.Vector2.UnitX) - System.Numerics.Vector2.UnitY).Length() < 1e-4f
+        );
+        Assert.True(
+            (pt.InverseTransformDirection(System.Numerics.Vector2.UnitY) - System.Numerics.Vector2.UnitX).Length()
+                < 1e-4f
+        );
+
+        ct.MoveLocal(new System.Numerics.Vector2(0.5f, 1f));
+        Assert.True((ct.LocalPosition - new System.Numerics.Vector2(1f, 0f)).Length() < 1e-4f);
+
+        System.Numerics.Vector2 beforeWorld = ct.WorldPosition;
+        ct.MoveWorld(new System.Numerics.Vector2(2f, -4f));
+        Assert.True((ct.WorldPosition - (beforeWorld + new System.Numerics.Vector2(2f, -4f))).Length() < 1e-4f);
+
+        ct.RotateLocal(0.25f);
+        Assert.True(MathF.Abs(ct.LocalRotation - 0.25f) < 1e-4f);
+        float beforeWorldRot = ct.WorldRotation;
+        ct.RotateWorld(0.5f);
+        Assert.True(MathF.Abs(ct.WorldRotation - (beforeWorldRot + 0.5f)) < 1e-4f);
+
+        System.Numerics.Vector2 target = ct.WorldPosition + new System.Numerics.Vector2(3f, 4f);
+        ct.LookAt(target);
+        System.Numerics.Vector2 expectedDir = System.Numerics.Vector2.Normalize(target - ct.WorldPosition);
+        Assert.True((ct.Right - expectedDir).Length() < 1e-4f);
+
+        float beforeCoincident = ct.WorldRotation;
+        ct.LookAt(ct.WorldPosition + new System.Numerics.Vector2(0f, 5e-5f));
+        Assert.Equal(beforeCoincident, ct.WorldRotation);
+
+        ct.Teleport(new System.Numerics.Vector2(12f, -7f), 1.1f, new System.Numerics.Vector2(3f, 4f));
+        var (pos, rot, scale) = ct.GetLocalTransform();
+        Assert.True((pos - new System.Numerics.Vector2(12f, -7f)).Length() < 1e-4f);
+        Assert.True(MathF.Abs(rot - 1.1f) < 1e-4f);
+        Assert.True((scale - new System.Numerics.Vector2(3f, 4f)).Length() < 1e-4f);
+    }
+
+    [Fact]
+    public void TargetedEventHandler_DestroyingSelfAndOtherNodeWithWaitingEvents_DoesNotThrowOrDeliver()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        Events.ClearForTests();
+        try
+        {
+            using var harness = new ScriptHarness();
+            Register<ScriptHarnessTargetedDestroyerScript>(callbackMask: 0, declaredBits: 0);
+            Register<ScriptHarnessTargetedReceiverScript>(callbackMask: 0, declaredBits: 0);
+
+            Node selfNode = harness.Spawn();
+            Node otherNode = harness.Spawn();
+            Node survivorNode = harness.Spawn();
+
+            var destroyer = new ScriptHarnessTargetedDestroyerScript { OtherNode = otherNode };
+            var selfCoScript = new ScriptHarnessTargetedReceiverScript();
+            var victim = new ScriptHarnessTargetedReceiverScript();
+            var survivor = new ScriptHarnessTargetedReceiverScript();
+
+            harness.Attach(selfNode, destroyer);
+            harness.Attach(selfNode, selfCoScript);
+            harness.Attach(otherNode, victim);
+            harness.Attach(survivorNode, survivor);
+
+            Events.SendTo(selfNode, new TargetedDestroyEvent(1));
+            Events.SendTo(selfNode, new TargetedDestroyEvent(2));
+            Events.SendTo(otherNode, new TargetedDestroyEvent(3));
+            Events.SendTo(survivorNode, new TargetedDestroyEvent(4));
+
+            Events.Swap();
+
+            Assert.False(selfNode.IsAlive);
+            Assert.False(otherNode.IsAlive);
+            Assert.True(survivorNode.IsAlive);
+            Assert.Equal([1], destroyer.Received);
+            Assert.Empty(selfCoScript.Received);
+            Assert.Empty(victim.Received);
+            Assert.Equal([4], survivor.Received);
+            Assert.Equal(0, Events.ReadFor<TargetedDestroyEvent>(selfNode).Count);
+            Assert.Equal(0, Events.ReadFor<TargetedDestroyEvent>(otherNode).Count);
+            Assert.Equal(1, Events.ReadFor<TargetedDestroyEvent>(survivorNode).Count);
+
+            Events.Swap();
+
+            Assert.Equal([1], destroyer.Received);
+            Assert.Empty(selfCoScript.Received);
+            Assert.Empty(victim.Received);
+            Assert.Equal([4], survivor.Received);
+        }
+        finally
+        {
+            Events.ClearForTests();
+        }
+    }
+
+    [Fact]
+    public void ReadFor_DestroyingNodeMidIteration_KeepsClassEventSpanIntact()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        Events.ClearForTests();
+        try
+        {
+            using var harness = new ScriptHarness();
+            Register<ScriptHarnessTargetedReaderScript>(UpdateBit, declaredBits: 0);
+            Node node = harness.Spawn();
+            var reader = new ScriptHarnessTargetedReaderScript();
+            harness.Attach(node, reader);
+
+            var first = new TargetedClassEvent("first");
+            var second = new TargetedClassEvent("second");
+            var third = new TargetedClassEvent("third");
+
+            Events.SendTo(node, first);
+            Events.SendTo(node, second);
+            Events.SendTo(node, third);
+            Events.Swap();
+
+            harness.Update();
+
+            Assert.False(node.IsAlive);
+            Assert.Equal(["first", "second", "third"], reader.SeenLabels);
+            Assert.Equal(0, Events.ReadFor<TargetedClassEvent>(node).Count);
+        }
+        finally
+        {
+            Events.ClearForTests();
+        }
     }
 
     private static bool AuthoringIsAvailable() =>
@@ -510,4 +684,53 @@ public sealed partial class ScriptHarnessTests
             new T()
         );
     }
+}
+
+internal readonly record struct TargetedDestroyEvent(int Id);
+
+internal sealed class TargetedClassEvent(string label)
+{
+    internal string Label { get; } = label;
+}
+
+internal sealed partial class ScriptHarnessTargetedReaderScript : AcaciaScript, IUpdate
+{
+    internal List<string> SeenLabels { get; } = new();
+
+    public void Update()
+    {
+        foreach (TargetedClassEvent item in Events.ReadFor<TargetedClassEvent>(Node))
+        {
+            Assert.NotNull(item);
+            SeenLabels.Add(item.Label);
+            if (SeenLabels.Count == 1)
+                Node.Destroy();
+        }
+    }
+}
+
+internal sealed partial class ScriptHarnessTargetedDestroyerScript : AcaciaScript, IHandle<TargetedDestroyEvent>
+{
+    internal Node? OtherNode { get; set; }
+    internal List<int> Received { get; } = new();
+
+    public void Handle(TargetedDestroyEvent value)
+    {
+        Received.Add(value.Id);
+        Node.Destroy();
+        OtherNode?.Destroy();
+    }
+}
+
+internal sealed partial class ScriptHarnessTargetedReceiverScript : AcaciaScript, IHandle<TargetedDestroyEvent>
+{
+    internal List<int> Received { get; } = new();
+
+    public void Handle(TargetedDestroyEvent value) => Received.Add(value.Id);
+}
+
+[ProjectSettings("harness_custom")]
+internal sealed partial class ScriptHarnessCustomSettings : AcaciaDataAsset
+{
+    public int MaxCombo = 1;
 }

@@ -38,6 +38,12 @@ internal static class EventBus<T>
     private static List<T> _frontRead = new();
     private static List<TargetedEvent> _frontTargeted = new();
     private static List<TargetedEvent> _backTargeted = new();
+    private static readonly List<TargetedEvent> DispatchTargeted = new();
+    private static readonly Dictionary<ulong, List<T>> FrontTargetedByEntity = new();
+    private static readonly List<List<T>> RetiredEntityLists = new();
+    private static readonly Stack<List<T>> EntityListPool = new();
+
+    internal static int PooledListCountForTests => EntityListPool.Count;
 
     internal static void Send(T value) => _backBroadcast.Add(value);
 
@@ -50,6 +56,11 @@ internal static class EventBus<T>
     internal static void SendTo(Node target, T value) => _backTargeted.Add(new TargetedEvent(target, value));
 
     internal static EventStream<T> Read() => new(CollectionsMarshal.AsSpan(_frontRead));
+
+    internal static EventStream<T> ReadFor(ulong entityBits) =>
+        FrontTargetedByEntity.TryGetValue(entityBits, out var list)
+            ? new EventStream<T>(CollectionsMarshal.AsSpan(list))
+            : default;
 
     internal static int CopyTo(Span<T> buffer)
     {
@@ -69,6 +80,67 @@ internal static class EventBus<T>
 
         _frontRead.Clear();
         _frontRead.AddRange(_frontBroadcast);
+
+        if (RetiredEntityLists.Count > 0)
+        {
+            for (int i = 0; i < RetiredEntityLists.Count; i++)
+            {
+                List<T> retired = RetiredEntityLists[i];
+                retired.Clear();
+                EntityListPool.Push(retired);
+            }
+            RetiredEntityLists.Clear();
+        }
+
+        if (FrontTargetedByEntity.Count > 0)
+        {
+            foreach (var list in FrontTargetedByEntity.Values)
+            {
+                list.Clear();
+                EntityListPool.Push(list);
+            }
+            FrontTargetedByEntity.Clear();
+        }
+        foreach (var targeted in _frontTargeted)
+        {
+            if (!targeted.HasEntityTarget)
+                continue;
+            if (!FrontTargetedByEntity.TryGetValue(targeted.TargetEntityBits, out var list))
+            {
+                list = EntityListPool.Count > 0 ? EntityListPool.Pop() : new List<T>();
+                FrontTargetedByEntity.Add(targeted.TargetEntityBits, list);
+            }
+            list.Add(targeted.Value);
+        }
+    }
+
+    internal static void RemoveEntity(ulong entityBits)
+    {
+        if (FrontTargetedByEntity.Count > 0 && FrontTargetedByEntity.Remove(entityBits, out var removed))
+            RetiredEntityLists.Add(removed);
+        RemoveEntityFrom(_frontTargeted, entityBits);
+        RemoveEntityFrom(_backTargeted, entityBits);
+    }
+
+    private static void RemoveEntityFrom(List<TargetedEvent> events, ulong entityBits)
+    {
+        int count = events.Count;
+        if (count == 0)
+            return;
+
+        int write = 0;
+        for (int read = 0; read < count; read++)
+        {
+            TargetedEvent entry = events[read];
+            if (entry.TargetEntityBits != entityBits)
+            {
+                if (write != read)
+                    events[write] = entry;
+                write++;
+            }
+        }
+        if (write < count)
+            events.RemoveRange(write, count - write);
     }
 
     internal static void SwapAndDispatch()
@@ -76,17 +148,37 @@ internal static class EventBus<T>
         Swap();
         Events.Dispatch(_frontBroadcast);
 
-        foreach (var targeted in _frontTargeted)
-        {
-            if (targeted.HasEntityTarget)
-            {
-                foreach (var nodeScript in ScriptLookup.GetScripts(new Entity(targeted.TargetEntityBits)))
-                    DispatchTo(nodeScript, targeted.Value);
-                continue;
-            }
+        if (_frontTargeted.Count == 0)
+            return;
 
-            if (targeted.Target != null && targeted.Target.TryGetTarget(out var script))
-                DispatchTo(script, targeted.Value);
+        DispatchTargeted.Clear();
+        DispatchTargeted.AddRange(_frontTargeted);
+        try
+        {
+            for (int i = 0; i < DispatchTargeted.Count; i++)
+            {
+                var targeted = DispatchTargeted[i];
+                if (targeted.HasEntityTarget)
+                {
+                    if (!FrontTargetedByEntity.ContainsKey(targeted.TargetEntityBits))
+                        continue;
+
+                    foreach (var nodeScript in ScriptLookup.GetScripts(new Entity(targeted.TargetEntityBits)))
+                    {
+                        if (!FrontTargetedByEntity.ContainsKey(targeted.TargetEntityBits))
+                            break;
+                        DispatchTo(nodeScript, targeted.Value);
+                    }
+                    continue;
+                }
+
+                if (targeted.Target != null && targeted.Target.TryGetTarget(out var script))
+                    DispatchTo(script, targeted.Value);
+            }
+        }
+        finally
+        {
+            DispatchTargeted.Clear();
         }
     }
 
@@ -100,5 +192,13 @@ internal static class EventBus<T>
         _frontRead.Clear();
         _frontTargeted.Clear();
         _backTargeted.Clear();
+        DispatchTargeted.Clear();
+        foreach (var list in FrontTargetedByEntity.Values)
+            list.Clear();
+        FrontTargetedByEntity.Clear();
+        for (int i = 0; i < RetiredEntityLists.Count; i++)
+            RetiredEntityLists[i].Clear();
+        RetiredEntityLists.Clear();
+        EntityListPool.Clear();
     }
 }

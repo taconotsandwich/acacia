@@ -5807,6 +5807,7 @@ dependencies = [
  "criterion",
  "crossbeam-channel",
  "glam 0.34.2",
+ "opener",
  "rayon",
  "serde",
  "serde_json",

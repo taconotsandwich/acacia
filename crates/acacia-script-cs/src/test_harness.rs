@@ -173,6 +173,10 @@ pub fn retain_core_ffi_exports() {
             crate::ffi::transform2d::local::acacia_transform2d_set
                 as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
         );
+        std::hint::black_box(
+            crate::ffi::transform2d::local::acacia_transform2d_teleport
+                as extern "C" fn(FfiEntity, In<'_, FfiTransform2D>) -> StatusCode,
+        );
     }
     std::hint::black_box(
         crate::ffi::hierarchy::acacia_entity_set_parent as extern "C" fn(FfiEntity, FfiEntity) -> StatusCode,
@@ -287,6 +291,10 @@ pub fn retain_core_ffi_exports() {
     );
     std::hint::black_box(
         crate::ffi::data_asset::acacia_data_register_type as unsafe extern "C" fn(u64, *const u8, i32) -> StatusCode,
+    );
+    std::hint::black_box(
+        crate::ffi::data_asset::acacia_data_register_project_settings
+            as unsafe extern "C" fn(*const u8, i32, *const u8, i32) -> StatusCode,
     );
     std::hint::black_box(crate::ffi::script::acacia_script_overlay_begin as extern "C" fn());
     std::hint::black_box(crate::ffi::script::acacia_script_overlay_end as extern "C" fn());

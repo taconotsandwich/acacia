@@ -1,7 +1,8 @@
 use alloc::vec::Vec;
+use core::sync::atomic::{AtomicI32, Ordering};
 
 use acacia_binary::Table;
-use acacia_script_rs::script::{ScriptCtx, Update, script};
+use acacia_script_rs::script::{Awake, ProjectSettings, ScriptCtx, Update, data, project_settings, script};
 
 pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
 use crate::test_fixtures::{empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image};
@@ -10,6 +11,42 @@ use crate::{Host, native_script_registry};
 // The derive names a script `<crate>::<TypeIdent>`, so the authored name in the
 // fixture node is spelled the same way rather than copied by hand.
 pub(super) const SCRIPT_NAME: &str = concat!(env!("CARGO_CRATE_NAME"), "::Counter");
+pub(super) const COMBAT_READER_SCRIPT_NAME: &str = concat!(env!("CARGO_CRATE_NAME"), "::BootCombatReader");
+
+static LAST_BOOT_COMBAT_MAX_COMBO: AtomicI32 = AtomicI32::new(-1);
+
+#[data]
+#[project_settings("boot_combat")]
+#[derive(Debug, PartialEq)]
+pub(super) struct BootCombatSettings {
+    #[field]
+    pub max_combo: i32,
+}
+
+impl Default for BootCombatSettings {
+    fn default() -> Self {
+        Self { max_combo: 1 }
+    }
+}
+
+#[script]
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct BootCombatReader;
+
+impl Awake for BootCombatReader {
+    fn awake(&mut self, ctx: &mut ScriptCtx) {
+        let settings = ProjectSettings::get::<BootCombatSettings>(ctx).expect("boot_combat settings should decode");
+        LAST_BOOT_COMBAT_MAX_COMBO.store(settings.max_combo, Ordering::SeqCst);
+    }
+}
+
+pub(super) fn reset_boot_combat_observed() {
+    LAST_BOOT_COMBAT_MAX_COMBO.store(-1, Ordering::SeqCst);
+}
+
+pub(super) fn boot_combat_observed() -> i32 {
+    LAST_BOOT_COMBAT_MAX_COMBO.load(Ordering::SeqCst)
+}
 
 // A real linked script: the `#[script]` attribute registers it into this test
 // binary's record slice, which is the same slice a booted host walks.

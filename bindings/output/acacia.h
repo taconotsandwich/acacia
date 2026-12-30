@@ -3589,8 +3589,10 @@ acacia_status_code acacia_application_get_target_frame_rate(int32_t* out);
 acacia_status_code acacia_application_set_target_frame_rate(int32_t rate);
 int32_t acacia_application_native_library_directory(uint8_t* out_buf, int32_t out_capacity);
 int32_t acacia_application_native_resource_directory(uint8_t* out_buf, int32_t out_capacity);
+acacia_status_code acacia_application_open_url(const uint8_t* url_ptr, int32_t url_len);
 acacia_status_code acacia_asset_load(const uint8_t* key_ptr, int32_t key_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_load_ref(const uint8_t* asset_id_ptr, uint64_t* out_handle);
+acacia_status_code acacia_asset_get_loaded_ref(const uint8_t* asset_id_ptr, const uint8_t* type_name_ptr, int32_t type_name_len, uint64_t* out_handle);
 acacia_status_code acacia_asset_resolve_key(const uint8_t* key_ptr, int32_t key_len, uint8_t* out_asset_id_ptr);
 int32_t acacia_asset_type_name_ref(const uint8_t* asset_id_ptr, uint8_t* out_ptr, int32_t out_len);
 int32_t acacia_asset_type_compatible_ref(const uint8_t* asset_id_ptr, const uint8_t* type_name_ptr, int32_t type_name_len);
@@ -4503,6 +4505,7 @@ acacia_status_code acacia_curve_step_index(const float* times, uint32_t count, f
 acacia_status_code acacia_curve_find_segment(const float* times, uint32_t count, float time, uint32_t* out_lower, float* out_alpha);
 acacia_status_code acacia_float_curve_asset_curve(uint64_t handle, acacia_ffi_curve_key* out_keys, uint32_t capacity, uint32_t* out_count, uint8_t* out_interpolation, uint8_t* out_pre_extrapolation, uint8_t* out_post_extrapolation);
 acacia_status_code acacia_data_register_type(uint64_t type_id, const uint8_t* name_ptr, int32_t name_len);
+acacia_status_code acacia_data_register_project_settings(const uint8_t* key_ptr, int32_t key_len, const uint8_t* type_name_ptr, int32_t type_name_len);
 acacia_status_code acacia_data_load(const uint8_t* asset_id_ptr, int32_t asset_id_len, const uint8_t* payload_ptr, int32_t payload_len);
 acacia_status_code acacia_data_load_ref(const uint8_t* asset_id_ptr);
 acacia_status_code acacia_data_evict(const uint8_t* asset_id_ptr, int32_t asset_id_len);
@@ -5630,6 +5633,7 @@ acacia_status_code acacia_transform3d_get_world_rotation(acacia_entity entity, a
 acacia_status_code acacia_transform3d_get_world_rotation_batch(const acacia_entity* entities, acacia_quat* out, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_transform2d_get(acacia_entity entity, acacia_transform2_d* out);
 acacia_status_code acacia_transform2d_set(acacia_entity entity, const acacia_transform2_d* transform);
+acacia_status_code acacia_transform2d_teleport(acacia_entity entity, const acacia_transform2_d* transform);
 acacia_status_code acacia_transform2d_set_batch(const acacia_entity* entities, const acacia_transform2_d* transforms, acacia_status_code* statuses, size_t count);
 acacia_status_code acacia_transform2d_get_position(acacia_entity entity, acacia_vec2* out);
 acacia_status_code acacia_transform2d_get_position_batch(const acacia_entity* entities, acacia_vec2* out, acacia_status_code* statuses, size_t count);

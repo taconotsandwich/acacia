@@ -20,7 +20,7 @@
 //! every context, and a script's asset operation is an ordinary in-process
 //! indirect call into the image that owns the table.
 //!
-//! The seam names the twenty-seven *operations* rather than forwarding an
+//! The seam names the thirty-two *operations* rather than forwarding an
 //! `AssetOpError` or a `AssetState`, for the reason
 //! [`CommandSeam`](super::CommandSeam) names the five verbs rather than
 //! forwarding a `CoreCommand`: both of those types come from `acacia-loader`,
@@ -67,10 +67,11 @@ impl acacia_core::Asset for NodeAsset {
 #[cfg(feature = "assets")]
 use acacia_scripting_core::assets::{
     AssetOpError, add_asset_ref, asset_path, binary_asset, dependency_at, dependency_count, dependent_at,
-    dependent_count, dispose_group, group_error_at, group_error_count, group_failed_count, group_has_failed,
-    group_loaded_count, group_total_count, handle_asset_id, handle_error_message, handle_progress, handle_state,
-    load_by_id, load_by_key, load_group, load_label, preload_label, raw_bytes, release_asset_handle,
-    store_loader_handle, text_asset, type_name_for_id, unload_label, with_loaded_asset,
+    dependent_count, dispose_group, get_loaded_by_id, group_error_at, group_error_count, group_failed_count,
+    group_has_failed, group_loaded_count, group_total_count, handle_asset_id, handle_error_message, handle_progress,
+    handle_state, id_for_key, load_by_id, load_group, load_label, preload_label, raw_bytes, release_asset_handle,
+    reload_from_bytes, resident_count, store_loader_handle, text_asset, type_name_for_id, unload_label,
+    with_loaded_asset,
 };
 
 mod ctx_api;
@@ -79,6 +80,7 @@ mod group;
 mod handle;
 
 pub use data::DataError;
+pub(super) use data::read_payload;
 pub use group::{AssetGroupHandle, AssetLoadError};
 pub use handle::AssetHandle;
 
@@ -124,12 +126,15 @@ pub enum AssetError {
     /// The catalog knows the id, but files it under another asset type than the
     /// one asked for.
     ///
-    /// Checked before loading by [`ScriptCtx::load_asset_by_id`](super::ScriptCtx::load_asset_by_id)
+    /// Checked before loading by [`Assets::load`] and [`Assets::resolve`]
     /// against the catalog's type name. [`AssetHandle::asset`] also raises
     /// this when the payload's Rust type identity differs from the requested type.
-    /// It sits last to preserve the existing discriminants.
     #[error("the asset is of a different type than the one asked for")]
     WrongType,
+    /// The supplied binary catalog buffer is empty or failed to decode.
+    /// It sits last to preserve the existing discriminants.
+    #[error("the asset catalog data is invalid")]
+    InvalidCatalog,
 }
 
 /// The one place an `AssetOpError` becomes the code that crosses the seam.
@@ -184,10 +189,21 @@ type CountGroup = fn(u64) -> Result<(usize, usize, usize), AssetError>;
 #[derive(Clone, Copy, Debug)]
 pub struct AssetSeam {
     spawn_node: fn(&World, u64, SpawnOptions) -> Result<Entity, StatusCode>,
-    /// Load the asset filed under a catalog key, answering with its handle.
-    load_key: fn(&World, &str) -> Result<u64, AssetError>,
     /// Load the asset with a stable id, answering with its handle.
     load_id: fn(&World, AssetId) -> Result<u64, AssetError>,
+    /// Return a handle for an already loaded asset matching an expected type
+    /// name without starting a load, or `None` when not loaded or mismatched.
+    get_loaded: fn(&World, AssetId, &str) -> Result<Option<u64>, AssetError>,
+    /// Resolve a catalog key to its stable asset id without loading.
+    resolve_key: fn(&World, &str) -> Result<AssetId, AssetError>,
+    /// Whether an asset id's catalog type satisfies an expected type name.
+    type_compatible: fn(&World, AssetId, &str) -> Result<bool, AssetError>,
+    /// Reload an already tracked asset from raw bytes.
+    reload: fn(&World, AssetId, &[u8]) -> Result<(), AssetError>,
+    /// Count resident assets of a catalog type name.
+    resident_count: fn(&World, &str) -> Result<usize, AssetError>,
+    /// Decode and add a binary DLC catalog to the world's asset server.
+    add_catalog: fn(&World, &[u8]) -> Result<(), AssetError>,
     /// The stable asset id a handle stands for.
     asset_id: fn(u64) -> Result<AssetId, AssetError>,
     /// How far along the asset a handle stands for is.
@@ -258,8 +274,13 @@ impl AssetSeam {
     pub fn unavailable() -> Self {
         Self {
             spawn_node: |_, _, _| Err(StatusCode::NotReady),
-            load_key: |_, _| Err(AssetError::Unavailable),
             load_id: |_, _| Err(AssetError::Unavailable),
+            get_loaded: |_, _, _| Err(AssetError::Unavailable),
+            resolve_key: |_, _| Err(AssetError::Unavailable),
+            type_compatible: |_, _, _| Err(AssetError::Unavailable),
+            reload: |_, _, _| Err(AssetError::Unavailable),
+            resident_count: |_, _| Err(AssetError::Unavailable),
+            add_catalog: |_, _| Err(AssetError::Unavailable),
             asset_id: |_| Err(AssetError::Unavailable),
             state: |_| Err(AssetError::Unavailable),
             progress: |_| Err(AssetError::Unavailable),
@@ -302,8 +323,35 @@ impl AssetSeam {
                 true => Ok(()),
                 false => Err(AssetError::WrongType),
             },
-            load_key: |world, key| load_by_key(world, key).map_err(flatten),
             load_id: |world, id| load_by_id(world, id).map_err(flatten),
+            get_loaded: |world, id, expected| {
+                get_loaded_by_id(world, id, |actual| {
+                    acacia_scripting_ffi::ffi::asset::catalog_type_matches_type_name(actual, expected)
+                })
+                .map_err(flatten)
+            },
+            resolve_key: |world, key| id_for_key(world, key).map_err(flatten),
+            type_compatible: |world, id, expected| {
+                let actual = type_name_for_id(world, id).map_err(flatten)?;
+                Ok(acacia_scripting_ffi::ffi::asset::catalog_type_matches_type_name(
+                    &actual, expected,
+                ))
+            },
+            reload: |world, id, bytes| reload_from_bytes(world, id, bytes).map_err(flatten),
+            resident_count: |world, type_name| resident_count(world, type_name).map_err(flatten),
+            add_catalog: |world, data| {
+                if data.is_empty() {
+                    return Err(AssetError::InvalidCatalog);
+                }
+                let catalog = acacia_loader::binary_catalog::BinaryCatalog::from_bytes(data)
+                    .map_err(|_| AssetError::InvalidCatalog)?;
+                let mut server = world
+                    .resources()
+                    .borrow_mut::<acacia_loader::AssetServer>()
+                    .ok_or(AssetError::NoAssetServer)?;
+                server.add_catalog(catalog);
+                Ok(())
+            },
             asset_id: |handle| handle_asset_id(handle).map_err(flatten),
             state: |handle| handle_state(handle).map_err(flatten),
             progress: |handle| handle_progress(handle).map_err(flatten),
@@ -384,16 +432,41 @@ impl AssetSeam {
         }
     }
 
-    /// Load the asset the catalog files under `key`, answering with the handle
-    /// that stands for it.
-    pub fn load_key(&self, world: &World, key: &str) -> Result<u64, AssetError> {
-        (self.load_key)(world, key)
-    }
-
     /// Load the asset with the stable id `id`, answering with the handle that
     /// stands for it.
     pub fn load_id(&self, world: &World, id: AssetId) -> Result<u64, AssetError> {
         (self.load_id)(world, id)
+    }
+
+    /// Return a handle for an already loaded asset whose type matches
+    /// `expected_type`, without starting a load.
+    pub fn get_loaded(&self, world: &World, id: AssetId, expected_type: &str) -> Result<Option<u64>, AssetError> {
+        (self.get_loaded)(world, id, expected_type)
+    }
+
+    /// Resolve a catalog key to its stable asset id without loading.
+    pub fn resolve_key(&self, world: &World, key: &str) -> Result<AssetId, AssetError> {
+        (self.resolve_key)(world, key)
+    }
+
+    /// Whether `id`'s catalog type satisfies `expected_type`.
+    pub fn type_compatible(&self, world: &World, id: AssetId, expected_type: &str) -> Result<bool, AssetError> {
+        (self.type_compatible)(world, id, expected_type)
+    }
+
+    /// Reload an already tracked asset from raw bytes.
+    pub fn reload(&self, world: &World, id: AssetId, bytes: &[u8]) -> Result<(), AssetError> {
+        (self.reload)(world, id, bytes)
+    }
+
+    /// Count resident assets recorded under `type_name`.
+    pub fn resident_count(&self, world: &World, type_name: &str) -> Result<usize, AssetError> {
+        (self.resident_count)(world, type_name)
+    }
+
+    /// Decode and add a binary catalog to the world's asset server.
+    pub fn add_catalog(&self, world: &World, data: &[u8]) -> Result<(), AssetError> {
+        (self.add_catalog)(world, data)
     }
 
     /// The stable asset id `handle` stands for.

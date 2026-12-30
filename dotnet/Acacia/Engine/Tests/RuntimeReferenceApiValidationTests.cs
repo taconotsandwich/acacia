@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Physics;
 using Acacia.Engine.Rendering;
@@ -22,6 +23,32 @@ public class RuntimeReferenceApiValidationTests
         Assert.Throws<FormatException>(() => AssetId.Parse(""));
         Assert.Throws<FormatException>(() => AssetId.Parse("AssetId.Empty"));
         Assert.Throws<ArgumentException>(() => AssetId.FromStableName(" "));
+    }
+
+    [Fact]
+    public void NodeIdParsing_MatchesNilToStringAndRejectsEmptyOrMalformed()
+    {
+        var guid = Guid.Parse("12345678-9abc-def0-1234-56789abcdef0");
+        var id = new NodeId(guid);
+        string formatted = id.ToString();
+        Assert.Equal("12345678-9abc-def0-1234-56789abcdef0", formatted);
+        Assert.Equal(id, NodeId.Parse(formatted));
+        Assert.True(NodeId.TryParse(formatted, out var parsed));
+        Assert.Equal(id, parsed);
+
+        string nilText = NodeId.Empty.ToString();
+        Assert.Equal(string.Empty, nilText);
+        Assert.False(NodeId.TryParse(nilText, out var nilParsed));
+        Assert.Equal(NodeId.Empty, nilParsed);
+        Assert.Throws<FormatException>(() => NodeId.Parse(nilText));
+
+        Assert.False(NodeId.TryParse(null, out _));
+        Assert.False(NodeId.TryParse("   ", out _));
+        Assert.False(NodeId.TryParse(Guid.Empty.ToString(), out _));
+        Assert.False(NodeId.TryParse("not-a-uuid", out _));
+        Assert.Throws<ArgumentNullException>(() => NodeId.Parse(null!));
+        Assert.Throws<FormatException>(() => NodeId.Parse(Guid.Empty.ToString()));
+        Assert.Throws<FormatException>(() => NodeId.Parse("not-a-uuid"));
     }
 
     [Fact]
@@ -148,8 +175,14 @@ public class RuntimeReferenceApiValidationTests
     [Fact]
     public void Assets_GroupAndCatalogApis_RejectInvalidInputsBeforeNativeCall()
     {
-        Assert.Throws<ArgumentNullException>(() => Assets.RegisterDataAssetType<TestAsset>(null!));
-        Assert.Throws<ArgumentException>(() => Assets.RegisterDataAssetType<TestAsset>(" "));
+        Assert.Null(
+            typeof(Assets).GetMethod(
+                "RegisterDataAssetType",
+                System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static
+            )
+        );
+        Assert.Throws<ArgumentNullException>(() => DataAssetRegistration.RegisterDataAssetType<TestAsset>(null!));
+        Assert.Throws<ArgumentException>(() => DataAssetRegistration.RegisterDataAssetType<TestAsset>(" "));
         Assert.Throws<ArgumentException>(() => Assets.GetCatalogType(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetPath(AssetId.Empty));
         Assert.Throws<ArgumentException>(() => Assets.GetDependencies(AssetId.Empty));

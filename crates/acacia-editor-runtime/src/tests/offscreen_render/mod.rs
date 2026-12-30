@@ -65,21 +65,50 @@ fn offscreen_world_leaves_out_the_settings_of_a_disabled_package() {
     assert_eq!(app.world.resource::<acacia_app::PlayerSettings>().target_frame_rate, 30);
 }
 
-/// Settings that do not load fail the frame, as they fail Play, instead of
-/// drawing the world with none of them.
+/// Offscreen preview runs without scripts, so project-scope files no engine
+/// provider owns (custom `[ProjectSettings]` / `#[project_settings]`) are left
+/// out without failing the frame.
 #[test]
-fn offscreen_world_refuses_settings_that_do_not_load() {
+fn offscreen_world_leaves_out_unowned_project_settings() {
     let project = project_with_authoring_only_settings();
-    write_test_setting(project.path(), "settings/project/unowned.acaciadata", "value = 1\n");
+    write_test_setting(project.path(), "settings/project/combat.acaciadata", "max_combo = 5\n");
+
+    let app = offscreen_world(project.path()).unwrap();
+
+    assert_eq!(app.world.resource::<acacia_app::PlayerSettings>().target_frame_rate, 30);
+}
+
+/// An unowned file under `settings/player/` still fails offscreen preview.
+#[test]
+fn offscreen_world_refuses_unowned_player_settings() {
+    let project = project_with_authoring_only_settings();
+    write_test_setting(project.path(), "settings/player/unowned.acaciadata", "value = 1\n");
 
     let error = offscreen_world(project.path())
         .err()
-        .expect("settings without a provider fail the frame");
+        .expect("unowned player settings must fail the frame");
 
     assert_eq!(
         error.to_string(),
         "failed to load settings: Cannot load settings 'unowned': no registered settings provider owns that key"
     );
+}
+
+/// A malformed engine settings file still fails offscreen preview naming the file.
+#[test]
+fn offscreen_world_refuses_malformed_engine_settings() {
+    let project = project_with_authoring_only_settings();
+    write_test_setting(
+        project.path(),
+        "settings/player/player.acaciadata",
+        "target_frame_rate = [broken\n",
+    );
+
+    let error = offscreen_world(project.path())
+        .err()
+        .expect("malformed engine settings must fail the frame");
+    let message = error.to_string();
+    assert!(message.contains("player.acaciadata"), "got: {message}");
 }
 
 fn app_with_shutdown_counter(counter: Arc<AtomicUsize>) -> App {
