@@ -185,6 +185,74 @@ params = [
 doc = "Replace the tint palette with len sRGB colors. More than 256 colors, a first color other than white, or a channel outside 0..1 fail with InvalidArgument. Defers during script dispatch."
 
 [[functions]]
+name = "acacia_tilemap2d_get_auto_tile_seed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_seed", type = "*mut u64" },
+]
+doc = "Read the deterministic seed used by 2D auto-tile operations. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap2d_set_auto_tile_seed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "seed", type = "u64" },
+]
+doc = "Set the deterministic seed used by 2D auto-tile operations. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_set_auto_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "terrain", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Paint one cell with terrain from auto-tile set, updating the cell and adjacent neighbors in set. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_set_auto_tiles"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cells", type = "*const i32", web_elements_per_count = 2 },
+    { name = "count", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "terrain", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Paint count packed (x, y) cells with terrain from auto-tile set from one snapshot. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_erase_auto_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Erase one cell belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap2d_erase_auto_tiles"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cells", type = "*const i32", web_elements_per_count = 2 },
+    { name = "count", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Erase count packed (x, y) cells belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
 name = "acacia_tilemap2d_cell_has_collision"
 returns = "StatusCode"
 params = [

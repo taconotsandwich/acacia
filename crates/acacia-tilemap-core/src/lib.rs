@@ -18,11 +18,13 @@ pub use grid::{TilemapStaggerAxis, TilemapStaggerIndex, iso_grid_to_local, iso_l
 /// Engine-internal grid layout, auto-tile validation/solver and cell-data
 /// hydration helpers shared by the 2D and 3D tilemap runtime crates.
 pub mod engine {
-    pub use crate::auto_tile::{is_slot_active, validate_runtime_auto_tiles, validate_stored_auto_tiles};
+    pub use crate::auto_tile::{
+        AutoTileFfiError, is_slot_active, validate_runtime_auto_tiles, validate_stored_auto_tiles,
+    };
     pub use crate::auto_tile_solver::{
-        AutoTileCandidate, AutoTileSetKind, CellRequirement, CellSnapshot, NeighborContext, auto_tile_cell_seed,
-        check_set_and_terrain, check_set_index, classify_set, compute_requirement, enclosing_sides_4,
-        enclosing_sides_hex, horizontal_ring_count, pick_candidate,
+        AutoTileCandidate, AutoTileSetKind, CellRequirement, CellSnapshot, NeighborContext, PickParams,
+        auto_tile_cell_seed, check_set_and_terrain, check_set_index, classify_set, compute_requirement,
+        enclosing_sides_4, enclosing_sides_hex, horizontal_ring_count, pick_candidate,
     };
     pub use crate::grid::{CellEdges, GridKind, GridLayout, MAX_NEIGHBORS, Stagger};
     pub use crate::hydration::{HydratableTilemap, hydrate_tilemaps};

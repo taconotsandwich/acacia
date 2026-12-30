@@ -1978,6 +1978,8 @@
     <Compile Include="Enablement/TerrainStreamingSource.g.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
+    <Compile Include="Tilemap/AutoTileFfiError.cs" />
+    <Compile Include="Tilemap/AutoTileNativeErrors.cs" />
     <Compile Include="Tilemap/TilemapStaggerAxis.cs" />
     <Compile Include="Tilemap/TilemapStaggerIndex.cs" />
   </ItemGroup>

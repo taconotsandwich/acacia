@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 
 use acacia_core::RectInt;
 use acacia_tilemap_core::engine::{
-    AutoTileCandidate, CellSnapshot, GridKind, NeighborContext, check_set_and_terrain, check_set_index, classify_set,
-    compute_requirement, horizontal_ring_count, pick_candidate,
+    AutoTileCandidate, CellSnapshot, GridKind, NeighborContext, PickParams, check_set_and_terrain, check_set_index,
+    classify_set, compute_requirement, horizontal_ring_count, pick_candidate,
 };
 use acacia_tilemap_core::{
     AutoTileError, AutoTileMode, AutoTileTransforms, PEERING_SLOTS_4_SIDED, PEERING_SLOTS_HEX, TilemapStaggerAxis,
@@ -481,13 +481,15 @@ pub fn solve_auto_tiles_2d(
         if let Some(picked) = pick_candidate(
             &candidates,
             &req,
-            set_def,
-            set_kind,
-            is_hex,
-            false,
-            seed,
-            set,
-            [x, y, 0],
+            &PickParams {
+                set_def,
+                set_kind,
+                is_hex,
+                is_3d: false,
+                map_seed: seed,
+                set,
+                cell: [x, y, 0],
+            },
         ) {
             let mut next_cell = TileCell2D::transformed(
                 picked.tile_id,

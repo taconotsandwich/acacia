@@ -55,8 +55,8 @@ fn enclosing_sides_match_grid_layout_outline_geometry_on_every_grid_kind() {
 
                 let (s1, s2) = enclosing_sides_4(kind, corner_slot);
                 let mut enclosing_by_geometry = Vec::new();
-                for side_slot in 0..4 {
-                    let side_outline = layout.outline(neighbors[side_slot]);
+                for (side_slot, &neighbor) in neighbors.iter().enumerate().take(4) {
+                    let side_outline = layout.outline(neighbor);
                     if side_outline.iter().any(|v| v.distance(vertex) < 1e-3) {
                         enclosing_by_geometry.push(side_slot);
                     }
@@ -161,13 +161,15 @@ fn isolated_boundary_corner_picks_full_terrain_tile_even_when_none_tiles_exist()
     let picked = pick_candidate(
         &cands,
         &req,
-        &set,
-        AutoTileSetKind::Boundary,
-        false,
-        false,
-        0,
-        0,
-        [0, 0, 0],
+        &PickParams {
+            set_def: &set,
+            set_kind: AutoTileSetKind::Boundary,
+            is_hex: false,
+            is_3d: false,
+            map_seed: 0,
+            set: 0,
+            cell: [0, 0, 0],
+        },
     )
     .expect("pick candidate");
     assert_eq!(
@@ -220,13 +222,15 @@ fn isolated_boundary_side_road_picks_dead_end_over_four_way_junction() {
     let picked = pick_candidate(
         &cands,
         &req,
-        &set,
-        AutoTileSetKind::Boundary,
-        false,
-        false,
-        0,
-        0,
-        [0, 0, 0],
+        &PickParams {
+            set_def: &set,
+            set_kind: AutoTileSetKind::Boundary,
+            is_hex: false,
+            is_3d: false,
+            map_seed: 0,
+            set: 0,
+            cell: [0, 0, 0],
+        },
     )
     .expect("pick candidate");
     assert_eq!(picked.tile_id, 0, "isolated painted road cell must pick dead end");
@@ -274,13 +278,15 @@ fn two_by_one_dirt_strip_neighbor_agrees_on_shared_corners_when_one_cell_painted
     let picked = pick_candidate(
         &cands,
         &req,
-        &set,
-        AutoTileSetKind::Boundary,
-        false,
-        false,
-        0,
-        0,
-        [1, 0, 0],
+        &PickParams {
+            set_def: &set,
+            set_kind: AutoTileSetKind::Boundary,
+            is_hex: false,
+            is_3d: false,
+            map_seed: 0,
+            set: 0,
+            cell: [1, 0, 0],
+        },
     )
     .expect("pick candidate");
     // NE=Dirt(0), NW=Grass(1), SW=Grass(1), SE=Dirt(0)

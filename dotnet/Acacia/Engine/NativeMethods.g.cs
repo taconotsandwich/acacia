@@ -50327,6 +50327,150 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Read the deterministic seed used by 2D auto-tile operations. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_get_auto_tile_seed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_get_auto_tile_seed_native(Entity entity, IntPtr out_seed);
+
+    internal static StatusCode acacia_tilemap2d_get_auto_tile_seed(Entity entity, IntPtr out_seed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_get_auto_tile_seed_native(entity, out_seed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_get_auto_tile_seed_native(entity, out_seed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_get_auto_tile_seed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Set the deterministic seed used by 2D auto-tile operations. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_auto_tile_seed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_auto_tile_seed_native(Entity entity, ulong seed);
+
+    internal static StatusCode acacia_tilemap2d_set_auto_tile_seed(Entity entity, ulong seed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_auto_tile_seed_native(entity, seed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_auto_tile_seed_native(entity, seed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_auto_tile_seed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Paint one cell with terrain from auto-tile set, updating the cell and adjacent neighbors in set. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_auto_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_auto_tile_native(Entity entity, int x, int y, uint set, uint terrain, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap2d_set_auto_tile(Entity entity, int x, int y, uint set, uint terrain, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_auto_tile_native(entity, x, y, set, terrain, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_auto_tile_native(entity, x, y, set, terrain, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_auto_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Paint count packed (x, y) cells with terrain from auto-tile set from one snapshot. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_set_auto_tiles")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_set_auto_tiles_native(Entity entity, IntPtr cells, int count, uint set, uint terrain, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap2d_set_auto_tiles(Entity entity, IntPtr cells, int count, uint set, uint terrain, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_set_auto_tiles_native(entity, cells, count, set, terrain, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_set_auto_tiles_native(entity, cells, count, set, terrain, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_set_auto_tiles", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Erase one cell belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_erase_auto_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_erase_auto_tile_native(Entity entity, int x, int y, uint set, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap2d_erase_auto_tile(Entity entity, int x, int y, uint set, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_erase_auto_tile_native(entity, x, y, set, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_erase_auto_tile_native(entity, x, y, set, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_erase_auto_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
+    /// <summary>Erase count packed (x, y) cells belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_erase_auto_tiles")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap2d_erase_auto_tiles_native(Entity entity, IntPtr cells, int count, uint set, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap2d_erase_auto_tiles(Entity entity, IntPtr cells, int count, uint set, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap2d_erase_auto_tiles_native(entity, cells, count, set, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap2d_erase_auto_tiles_native(entity, cells, count, set, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap2d_erase_auto_tiles", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP
     /// <summary>Whether the cell holds a tile whose tileset definition carries a collision shape. Requires the tileset asset to be loaded.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap2d_cell_has_collision")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -51475,6 +51619,150 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_hex_side_length", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read the deterministic seed used by 3D auto-tile operations. During deferred dispatch the calling script's own pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_auto_tile_seed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_auto_tile_seed_native(Entity entity, IntPtr out_seed);
+
+    internal static StatusCode acacia_tilemap3d_get_auto_tile_seed(Entity entity, IntPtr out_seed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_auto_tile_seed_native(entity, out_seed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_auto_tile_seed_native(entity, out_seed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_auto_tile_seed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set the deterministic seed used by 3D auto-tile operations. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_auto_tile_seed")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_auto_tile_seed_native(Entity entity, ulong seed);
+
+    internal static StatusCode acacia_tilemap3d_set_auto_tile_seed(Entity entity, ulong seed)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_auto_tile_seed_native(entity, seed);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_auto_tile_seed_native(entity, seed);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_auto_tile_seed", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Paint one 3D cell with terrain from auto-tile set, updating the cell and horizontal plus vertical neighbors in set. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_auto_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_auto_tile_native(Entity entity, int x, int y, int z, uint set, uint terrain, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap3d_set_auto_tile(Entity entity, int x, int y, int z, uint set, uint terrain, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_auto_tile_native(entity, x, y, z, set, terrain, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_auto_tile_native(entity, x, y, z, set, terrain, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_auto_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Paint count packed (x, y, z) cells with terrain from auto-tile set from one snapshot. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_auto_tiles")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_auto_tiles_native(Entity entity, IntPtr cells, int count, uint set, uint terrain, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap3d_set_auto_tiles(Entity entity, IntPtr cells, int count, uint set, uint terrain, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_auto_tiles_native(entity, cells, count, set, terrain, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_auto_tiles_native(entity, cells, count, set, terrain, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_auto_tiles", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Erase one 3D cell belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_erase_auto_tile")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_erase_auto_tile_native(Entity entity, int x, int y, int z, uint set, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap3d_erase_auto_tile(Entity entity, int x, int y, int z, uint set, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_erase_auto_tile_native(entity, x, y, z, set, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_erase_auto_tile_native(entity, x, y, z, set, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_erase_auto_tile", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Erase count packed (x, y, z) cells belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_erase_auto_tiles")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_erase_auto_tiles_native(Entity entity, IntPtr cells, int count, uint set, IntPtr out_error);
+
+    internal static StatusCode acacia_tilemap3d_erase_auto_tiles(Entity entity, IntPtr cells, int count, uint set, IntPtr out_error)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_erase_auto_tiles_native(entity, cells, count, set, out_error);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_erase_auto_tiles_native(entity, cells, count, set, out_error);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_erase_auto_tiles", __ffiStart);
         }
     }
 

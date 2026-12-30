@@ -170,7 +170,7 @@ fn validation_rejects_unused_peering_slots_and_vertical_peering_in_2d() {
     let mut with_above = tile_8(0, Some(0), [0, -1, -1, -1, -1, -1, -1, -1]);
     with_above.above = Some(0);
     assert_eq!(
-        validate_stored_auto_tiles(&[set_2d.clone()], [(5, Some(&with_above))], false).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set_2d), [(5, Some(&with_above))], false).unwrap_err(),
         AutoTileValidationError::VerticalPeeringIn2D { tile_id: 5 }
     );
 
@@ -188,7 +188,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
 
     let bad_set = tile_8(1, Some(0), [-1; 8]);
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(0, Some(&bad_set))], true).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set), [(0, Some(&bad_set))], true).unwrap_err(),
         AutoTileValidationError::SetOutOfRange {
             tile_id: 0,
             set: 1,
@@ -198,7 +198,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
 
     let bad_center = tile_8(0, Some(2), [-1; 8]);
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(1, Some(&bad_center))], true).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set), [(1, Some(&bad_center))], true).unwrap_err(),
         AutoTileValidationError::TerrainOutOfRange {
             tile_id: 1,
             set: 0,
@@ -210,7 +210,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
     for bad_raw in [-2_i16, 2_i16, 300_i16] {
         let bad_peering = tile_8(0, Some(0), [bad_raw, -1, -1, -1, -1, -1, -1, -1]);
         assert_eq!(
-            validate_stored_auto_tiles(&[set.clone()], [(2, Some(&bad_peering))], true).unwrap_err(),
+            validate_stored_auto_tiles(std::slice::from_ref(&set), [(2, Some(&bad_peering))], true).unwrap_err(),
             AutoTileValidationError::PeeringTerrainOutOfRange {
                 tile_id: 2,
                 set: 0,
@@ -224,7 +224,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
     let mut bad_above = tile_8(0, Some(0), [-1; 8]);
     bad_above.above = Some(2);
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(3, Some(&bad_above))], true).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set), [(3, Some(&bad_above))], true).unwrap_err(),
         AutoTileValidationError::VerticalTerrainOutOfRange {
             tile_id: 3,
             set: 0,
@@ -237,7 +237,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
     let mut bad_below = tile_8(0, Some(0), [-1; 8]);
     bad_below.below = Some(2);
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(4, Some(&bad_below))], true).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set), [(4, Some(&bad_below))], true).unwrap_err(),
         AutoTileValidationError::VerticalTerrainOutOfRange {
             tile_id: 4,
             set: 0,
@@ -250,7 +250,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
     for bad_weight in [0.0, -1.0, f32::NAN, f32::INFINITY] {
         let mut tile = tile_8(0, Some(0), [-1; 8]);
         tile.weight = bad_weight;
-        let err = validate_stored_auto_tiles(&[set.clone()], [(5, Some(&tile))], true).unwrap_err();
+        let err = validate_stored_auto_tiles(std::slice::from_ref(&set), [(5, Some(&tile))], true).unwrap_err();
         assert!(matches!(err, AutoTileValidationError::InvalidWeight { tile_id: 5, .. }));
     }
 
@@ -263,7 +263,7 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
         weight: 1.0,
     };
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(6, Some(&bad_len))], true).unwrap_err(),
+        validate_stored_auto_tiles(std::slice::from_ref(&set), [(6, Some(&bad_len))], true).unwrap_err(),
         AutoTileValidationError::InvalidPeeringLength { tile_id: 6, len: 4 }
     );
 
@@ -277,7 +277,12 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
         weight: 1.0,
     };
     assert_eq!(
-        validate_stored_auto_tiles(&[set.clone()], [(7, Some(&tile_4_sided)), (8, Some(&tile_hex))], true).unwrap_err(),
+        validate_stored_auto_tiles(
+            std::slice::from_ref(&set),
+            [(7, Some(&tile_4_sided)), (8, Some(&tile_hex))],
+            true
+        )
+        .unwrap_err(),
         AutoTileValidationError::MixedPeeringLength {
             tile_id: 8,
             set: 0,
@@ -288,8 +293,12 @@ fn validation_rejects_bad_indices_lengths_weights_and_mixed_sets() {
 
     let centered = tile_8(0, Some(0), [-1; 8]);
     let boundary = tile_8(0, None, [-1; 8]);
-    let err =
-        validate_stored_auto_tiles(&[set.clone()], [(9, Some(&centered)), (10, Some(&boundary))], true).unwrap_err();
+    let err = validate_stored_auto_tiles(
+        std::slice::from_ref(&set),
+        [(9, Some(&centered)), (10, Some(&boundary))],
+        true,
+    )
+    .unwrap_err();
     assert_eq!(
         err,
         AutoTileValidationError::MixedCenterTerrain {
@@ -348,4 +357,67 @@ fn runtime_validation_enforces_2d_vertical_peering_and_terrain_bounds() {
             slot: 6,
         }
     );
+}
+
+#[test]
+fn auto_tile_ffi_error_table_matches_csharp_enum() {
+    for &(variant, _name, code) in &AutoTileFfiError::ALL {
+        assert_eq!(variant as u8, code);
+    }
+
+    assert_eq!(
+        AutoTileFfiError::from_auto_tile_error(&AutoTileError::SetOutOfRange { set: 1, count: 0 }),
+        AutoTileFfiError::SetOutOfRange
+    );
+    assert_eq!(
+        AutoTileFfiError::from_auto_tile_error(&AutoTileError::TerrainOutOfRange {
+            set: 0,
+            terrain: 2,
+            count: 1,
+        }),
+        AutoTileFfiError::TerrainOutOfRange
+    );
+    assert_eq!(
+        AutoTileFfiError::from_auto_tile_error(&AutoTileError::NoTile { set: 0, terrain: 0 }),
+        AutoTileFfiError::NoTile
+    );
+    assert_eq!(
+        AutoTileFfiError::from_auto_tile_error(&AutoTileError::BoundsOverflow),
+        AutoTileFfiError::BoundsOverflow
+    );
+    assert_eq!(
+        AutoTileFfiError::from_auto_tile_error(&AutoTileError::BoundsAllocation),
+        AutoTileFfiError::BoundsAllocation
+    );
+
+    let csharp_path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../dotnet/Acacia/Engine/Tilemap/AutoTileFfiError.cs");
+    let source = std::fs::read_to_string(&csharp_path)
+        .unwrap_or_else(|e| panic!("failed to read {}: {e}", csharp_path.display()));
+    let body = source
+        .split_once('{')
+        .and_then(|(_, rest)| rest.rsplit_once('}'))
+        .expect("AutoTileFfiError.cs must contain an enum body")
+        .0;
+    let parsed: Vec<(String, u8)> = body
+        .lines()
+        .map(str::trim)
+        .filter(|line| !line.is_empty() && !line.starts_with("//"))
+        .map(|line| {
+            let trimmed = line.trim_end_matches(',').trim();
+            let (name, value) = trimmed
+                .split_once('=')
+                .unwrap_or_else(|| panic!("expected `Name = Value` in `{trimmed}`"));
+            let code = value
+                .trim()
+                .parse::<u8>()
+                .unwrap_or_else(|e| panic!("invalid byte value in `{trimmed}`: {e}"));
+            (name.trim().to_string(), code)
+        })
+        .collect();
+    let expected: Vec<(String, u8)> = AutoTileFfiError::ALL
+        .iter()
+        .map(|&(_, name, code)| (name.to_string(), code))
+        .collect();
+    assert_eq!(parsed, expected);
 }

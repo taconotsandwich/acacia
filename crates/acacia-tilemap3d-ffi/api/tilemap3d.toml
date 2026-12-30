@@ -262,6 +262,76 @@ params = [
 doc = "Set the length of a hexagon's flat side; it must be finite and not below zero. Defers during script dispatch."
 
 [[functions]]
+name = "acacia_tilemap3d_get_auto_tile_seed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_seed", type = "*mut u64" },
+]
+doc = "Read the deterministic seed used by 3D auto-tile operations. During deferred dispatch the calling script's own pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap3d_set_auto_tile_seed"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "seed", type = "u64" },
+]
+doc = "Set the deterministic seed used by 3D auto-tile operations. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_set_auto_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "z", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "terrain", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Paint one 3D cell with terrain from auto-tile set, updating the cell and horizontal plus vertical neighbors in set. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_set_auto_tiles"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cells", type = "*const i32", web_elements_per_count = 3 },
+    { name = "count", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "terrain", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Paint count packed (x, y, z) cells with terrain from auto-tile set from one snapshot. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_erase_auto_tile"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "x", type = "i32" },
+    { name = "y", type = "i32" },
+    { name = "z", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Erase one 3D cell belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_erase_auto_tiles"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "cells", type = "*const i32", web_elements_per_count = 3 },
+    { name = "count", type = "i32" },
+    { name = "set", type = "u32" },
+    { name = "out_error", type = "*mut u8", web_single_value = true },
+]
+doc = "Erase count packed (x, y, z) cells belonging to auto-tile set and re-solve adjacent neighbors in set; empty or other-set cells are left untouched. Writes a typed AutoTileFfiError code into out_error (0 before anything else can fail). Defers during script dispatch."
+
+[[functions]]
 name = "acacia_tilemap3d_cell_has_collision"
 returns = "StatusCode"
 params = [

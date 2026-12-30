@@ -248,8 +248,8 @@ fn flip_permutations_match_grid_layout_directions_on_every_2d_grid() {
             },
         );
         let mut base = [None; 8];
-        for i in 0..count {
-            base[i] = Some(i as u8);
+        for (i, slot) in base.iter_mut().enumerate().take(count) {
+            *slot = Some(i as u8);
         }
         for flips in all {
             let permuted = transform_peering_2d(base, kind, mode, flips);

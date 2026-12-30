@@ -2118,6 +2118,8 @@ files = [
 [[projects.groups]]
 requirements = [["acacia-tilemap", "acacia-tilemap3d"]]
 files = [
+  "Tilemap/AutoTileFfiError.cs",
+  "Tilemap/AutoTileNativeErrors.cs",
   "Tilemap/TilemapStaggerAxis.cs",
   "Tilemap/TilemapStaggerIndex.cs",
 ]

@@ -14,8 +14,9 @@ Package: none. Zone: runtime.
   `DescriptorField` encodings.
 - Owns the shared auto-tile data model (`AutoTileMode`, `AutoTileTerrain`,
   `AutoTileTransforms`, `AutoTileSet`, `AutoTile`), its `Stored*` TOML/AVAL
-  counterparts, `AutoTileValidationError`, `AutoTileError`, and strict
-  validation (`validate_stored_auto_tiles`, `validate_runtime_auto_tiles`).
+  counterparts, `AutoTileValidationError`, `AutoTileError`,
+  `AutoTileFfiError`, and strict validation (`validate_stored_auto_tiles`,
+  `validate_runtime_auto_tiles`).
 - Owns `HydratableTilemap` and `hydrate_tilemaps`, the shared component
   hydration pass that applies a loaded tile-data asset once per handle and
   preserves subsequent runtime cell edits.
@@ -84,7 +85,7 @@ Package: none. Zone: runtime.
 
 - `iso_grid_to_local`, `iso_local_to_grid`.
 - `engine`: `GridKind`, `GridLayout`, `CellEdges`, `Stagger`, `MAX_NEIGHBORS`,
-  `HydratableTilemap`, `hydrate_tilemaps`, `validate_stored_auto_tiles`,
-  `validate_runtime_auto_tiles`.
+  `HydratableTilemap`, `hydrate_tilemaps`, `AutoTileFfiError`,
+  `validate_stored_auto_tiles`, `validate_runtime_auto_tiles`.
 - `script`: `TilemapStaggerAxis`, `TilemapStaggerIndex`, `AutoTileError`
   (`acacia::tilemap`).

@@ -8,15 +8,17 @@ use acacia_core::Entity;
 use acacia_ffi_abi::{ArgError, Out};
 use acacia_scripting_core::checked_write::{read_component, write_component};
 use acacia_scripting_core::error_buffer::set_last_error;
+use acacia_scripting_core::script_commands::{is_deferred, overlay_read_value};
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
+use acacia_tilemap_core::engine::Stagger;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use acacia_tilemap3d::engine::{
-    apply_tilemap_3d_cell_layout, apply_tilemap_3d_cell_size, apply_tilemap_3d_hex_side_length,
-    apply_tilemap_3d_receive_shadows, apply_tilemap_3d_shadow_casting_mode, apply_tilemap_3d_stagger_axis,
-    apply_tilemap_3d_stagger_index, apply_tilemap_3d_tile_anchor, check_tilemap_3d_cell_layout,
-    check_tilemap_3d_cell_size, check_tilemap_3d_hex_side_length, check_tilemap_3d_receive_shadows,
-    check_tilemap_3d_shadow_casting_mode, check_tilemap_3d_stagger_axis, check_tilemap_3d_stagger_index,
-    check_tilemap_3d_tile_anchor,
+    apply_tilemap_3d_auto_tile_seed, apply_tilemap_3d_cell_layout, apply_tilemap_3d_cell_size,
+    apply_tilemap_3d_hex_side_length, apply_tilemap_3d_receive_shadows, apply_tilemap_3d_shadow_casting_mode,
+    apply_tilemap_3d_stagger_axis, apply_tilemap_3d_stagger_index, apply_tilemap_3d_tile_anchor,
+    check_tilemap_3d_auto_tile_seed, check_tilemap_3d_cell_layout, check_tilemap_3d_cell_size,
+    check_tilemap_3d_hex_side_length, check_tilemap_3d_receive_shadows, check_tilemap_3d_shadow_casting_mode,
+    check_tilemap_3d_stagger_axis, check_tilemap_3d_stagger_index, check_tilemap_3d_tile_anchor,
 };
 use acacia_tilemap3d::{Tilemap3D, TilemapCellLayout};
 use glam::Vec3;
@@ -25,6 +27,25 @@ use crate::common::ffi_vec3;
 
 const OVERLAY_KEY: &str = "acacia.tilemap3d.settings";
 const MISSING: &str = "entity has no Tilemap3D";
+
+/// Read the layout, stagger and auto-tile seed the calling script sees on `e`
+/// (its own pending settings overlay during deferred dispatch, else `committed`).
+pub(crate) fn observed_auto_tile_settings(e: Entity, committed: &Tilemap3D) -> (TilemapCellLayout, Stagger, u64) {
+    let extract = |tilemap: &Tilemap3D| {
+        (
+            tilemap.cell_layout(),
+            Stagger {
+                axis: tilemap.stagger_axis(),
+                index: tilemap.stagger_index(),
+            },
+            tilemap.auto_tile_seed(),
+        )
+    };
+    is_deferred()
+        .then(|| overlay_read_value::<Tilemap3D, _>(e, OVERLAY_KEY, extract))
+        .flatten()
+        .unwrap_or_else(|| extract(committed))
+}
 
 /// Read the size of one cell in tilemap-local units.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -328,6 +349,39 @@ pub extern "C" fn acacia_tilemap3d_set_hex_side_length(entity: FfiEntity, hex_si
             MISSING,
             |tilemap| check_tilemap_3d_hex_side_length(tilemap, hex_side_length),
             apply_tilemap_3d_hex_side_length,
+        )
+    })
+}
+
+/// Read the deterministic seed used by 3D auto-tile operations.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_get_auto_tile_seed(entity: FfiEntity, out_seed: Out<'_, u64>) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        if out_seed.is_null() {
+            return report("out_seed", ArgError::Null { len: None });
+        }
+        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
+            Ok(tilemap) => {
+                out_seed.write(tilemap.auto_tile_seed());
+                StatusCode::Ok
+            }
+            Err(status) => status,
+        }
+    })
+}
+
+/// Set the deterministic seed used by 3D auto-tile operations.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_set_auto_tile_seed(entity: FfiEntity, seed: u64) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        write_component::<Tilemap3D, _, _>(
+            Entity::from(entity),
+            OVERLAY_KEY,
+            MISSING,
+            |tilemap| check_tilemap_3d_auto_tile_seed(tilemap, seed),
+            apply_tilemap_3d_auto_tile_seed,
         )
     })
 }

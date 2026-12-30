@@ -6,8 +6,8 @@ use std::collections::BTreeSet;
 
 use acacia_core::BoundsInt;
 use acacia_tilemap_core::engine::{
-    AutoTileCandidate, CellSnapshot, GridKind, NeighborContext, Stagger, check_set_and_terrain, check_set_index,
-    classify_set, compute_requirement, horizontal_ring_count, pick_candidate,
+    AutoTileCandidate, CellSnapshot, GridKind, NeighborContext, PickParams, Stagger, check_set_and_terrain,
+    check_set_index, classify_set, compute_requirement, horizontal_ring_count, pick_candidate,
 };
 use acacia_tilemap_core::{
     AutoTileError, AutoTileTransforms, PEERING_SLOTS_4_SIDED, PEERING_SLOTS_HEX, TilemapStaggerAxis,
@@ -357,7 +357,19 @@ pub fn solve_auto_tiles_3d(
             below_in_batch,
         };
         let req = compute_requirement(&ctx);
-        if let Some(picked) = pick_candidate(&candidates, &req, set_def, set_kind, is_hex, true, seed, set, [x, y, z]) {
+        if let Some(picked) = pick_candidate(
+            &candidates,
+            &req,
+            &PickParams {
+                set_def,
+                set_kind,
+                is_hex,
+                is_3d: true,
+                map_seed: seed,
+                set,
+                cell: [x, y, z],
+            },
+        ) {
             writes.push((cell, TileCell3D::new(picked.tile_id, picked.transform)));
         }
     }

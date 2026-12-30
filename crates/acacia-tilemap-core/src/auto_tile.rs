@@ -37,6 +37,44 @@ pub enum AutoTileError {
     BoundsAllocation,
 }
 
+/// Typed error code written to the `out_error` parameter of 2D and 3D
+/// auto-tile C ABI exports, mirrored by `Acacia.Engine.Tilemap.AutoTileFfiError`.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum AutoTileFfiError {
+    None = 0,
+    SetOutOfRange = 1,
+    TerrainOutOfRange = 2,
+    NoTile = 3,
+    BoundsOverflow = 4,
+    BoundsAllocation = 5,
+    TilesetNotLoaded = 6,
+}
+
+impl AutoTileFfiError {
+    /// Every variant with its canonical name and wire code, in numeric order.
+    pub const ALL: [(Self, &'static str, u8); 7] = [
+        (Self::None, "None", 0),
+        (Self::SetOutOfRange, "SetOutOfRange", 1),
+        (Self::TerrainOutOfRange, "TerrainOutOfRange", 2),
+        (Self::NoTile, "NoTile", 3),
+        (Self::BoundsOverflow, "BoundsOverflow", 4),
+        (Self::BoundsAllocation, "BoundsAllocation", 5),
+        (Self::TilesetNotLoaded, "TilesetNotLoaded", 6),
+    ];
+
+    /// Exhaustively map a runtime [`AutoTileError`] to its C ABI error code.
+    pub const fn from_auto_tile_error(error: &AutoTileError) -> Self {
+        match error {
+            AutoTileError::SetOutOfRange { .. } => Self::SetOutOfRange,
+            AutoTileError::TerrainOutOfRange { .. } => Self::TerrainOutOfRange,
+            AutoTileError::NoTile { .. } => Self::NoTile,
+            AutoTileError::BoundsOverflow => Self::BoundsOverflow,
+            AutoTileError::BoundsAllocation => Self::BoundsAllocation,
+        }
+    }
+}
+
 /// Which neighbor positions an [`AutoTileSet`] matches when solving cells.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]

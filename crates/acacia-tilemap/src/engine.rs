@@ -215,6 +215,19 @@ pub mod tilemap2d {
     }
 
     #[cfg(feature = "tilemap2d")]
+    pub fn grid_kind_for_projection(
+        projection: crate::tilemap::TilemapProjection,
+        stagger: acacia_tilemap_core::engine::Stagger,
+    ) -> GridKind {
+        match projection {
+            crate::tilemap::TilemapProjection::Orthogonal => GridKind::Square,
+            crate::tilemap::TilemapProjection::Isometric => GridKind::Isometric,
+            crate::tilemap::TilemapProjection::Staggered => GridKind::Staggered(stagger),
+            crate::tilemap::TilemapProjection::Hexagonal => GridKind::Hexagonal(stagger),
+        }
+    }
+
+    #[cfg(feature = "tilemap2d")]
     pub fn solve_auto_tiles_2d(
         grid_kind: GridKind,
         tileset: &Tileset2D,

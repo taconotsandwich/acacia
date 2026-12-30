@@ -78,3 +78,13 @@ pub fn overlay_record_tilemap_layout(entity: Entity, layout: TilemapLayout) {
 pub fn overlay_get_tilemap_layout(entity: Entity) -> Option<TilemapLayout> {
     overlay_get_value(entity, "acacia.tilemap.layout")
 }
+
+/// Record a script's pending write of the deterministic auto-tile seed.
+pub fn overlay_record_tilemap_auto_tile_seed(entity: Entity, seed: u64) {
+    overlay_record_value(entity, "acacia.tilemap.auto_tile_seed", seed);
+}
+
+/// The script's pending auto-tile seed, or `None` when it wrote none.
+pub fn overlay_get_tilemap_auto_tile_seed(entity: Entity) -> Option<u64> {
+    overlay_get_value(entity, "acacia.tilemap.auto_tile_seed")
+}

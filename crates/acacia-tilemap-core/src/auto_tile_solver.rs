@@ -171,19 +171,34 @@ pub fn compute_requirement(ctx: &NeighborContext) -> CellRequirement {
     }
 }
 
+/// Context parameters for [`pick_candidate`].
+#[derive(Debug, Clone, Copy)]
+pub struct PickParams<'a> {
+    pub set_def: &'a AutoTileSet,
+    pub set_kind: AutoTileSetKind,
+    pub is_hex: bool,
+    pub is_3d: bool,
+    pub map_seed: u64,
+    pub set: u32,
+    pub cell: [i32; 3],
+}
+
 /// Select the winning candidate for `cell` according to the scoring rules and
 /// deterministic weighted tie-breaking seeded from `(map_seed, set, cell)`.
 pub fn pick_candidate<'a, T: Copy>(
     candidates: &'a [AutoTileCandidate<T>],
     req: &CellRequirement,
-    set_def: &AutoTileSet,
-    set_kind: AutoTileSetKind,
-    is_hex: bool,
-    is_3d: bool,
-    map_seed: u64,
-    set: u32,
-    cell: [i32; 3],
+    params: &PickParams<'_>,
 ) -> Option<&'a AutoTileCandidate<T>> {
+    let PickParams {
+        set_def,
+        set_kind,
+        is_hex,
+        is_3d,
+        map_seed,
+        set,
+        cell,
+    } = *params;
     let eligible: Vec<&AutoTileCandidate<T>> = candidates
         .iter()
         .filter(|cand| match set_kind {
@@ -282,8 +297,7 @@ fn is_corner_slot(mode: AutoTileMode, is_hex: bool, slot: usize) -> bool {
     if is_hex {
         slot < PEERING_SLOTS_HEX && mode == AutoTileMode::Corners
     } else {
-        slot >= 4
-            && slot < PEERING_SLOTS_4_SIDED
+        (4..PEERING_SLOTS_4_SIDED).contains(&slot)
             && matches!(mode, AutoTileMode::Corners | AutoTileMode::CornersAndSides)
     }
 }
@@ -448,9 +462,7 @@ fn compute_boundary_requirement(ctx: &NeighborContext, is_hex: bool) -> CellRequ
 }
 
 fn fallback_slot(ctx: &NeighborContext, touches_batch: bool, existing: Option<u8>) -> Option<u8> {
-    if ctx.is_painted {
-        ctx.painted_terrain
-    } else if !ctx.is_erase && touches_batch {
+    if ctx.is_painted || (!ctx.is_erase && touches_batch) {
         ctx.painted_terrain
     } else {
         existing

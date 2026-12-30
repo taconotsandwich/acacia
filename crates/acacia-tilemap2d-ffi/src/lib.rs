@@ -22,6 +22,12 @@ mod common;
 mod component_probe;
 pub mod overlays;
 
+mod auto_tile;
+pub use auto_tile::{
+    acacia_tilemap2d_erase_auto_tile, acacia_tilemap2d_erase_auto_tiles, acacia_tilemap2d_get_auto_tile_seed,
+    acacia_tilemap2d_set_auto_tile, acacia_tilemap2d_set_auto_tile_seed, acacia_tilemap2d_set_auto_tiles,
+};
+
 mod codec;
 pub use codec::{
     acacia_tilemap2d_tile_data_compress_bounds, acacia_tilemap2d_tile_data_decode, acacia_tilemap2d_tile_data_dispose,
@@ -78,6 +84,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_cell_has_collision,
         acacia_tilemap2d_cell_has_navigation,
         acacia_tilemap2d_compress_bounds,
+        acacia_tilemap2d_erase_auto_tile,
+        acacia_tilemap2d_erase_auto_tiles,
+        acacia_tilemap2d_get_auto_tile_seed,
         acacia_tilemap2d_get_cell_bounds,
         acacia_tilemap2d_get_color,
         acacia_tilemap2d_get_hex_side_length,
@@ -89,6 +98,9 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_tilemap2d_local_to_tile,
         acacia_tilemap2d_neighbors,
         acacia_tilemap2d_resize_bounds,
+        acacia_tilemap2d_set_auto_tile,
+        acacia_tilemap2d_set_auto_tile_seed,
+        acacia_tilemap2d_set_auto_tiles,
         acacia_tilemap2d_set_color,
         acacia_tilemap2d_set_hex_side_length,
         acacia_tilemap2d_set_projection,

@@ -38,6 +38,7 @@ use glam::{IVec3, Vec3};
 
 use acacia_scripting_ffi::test_support::Slot;
 
+mod auto_tile;
 mod codec;
 mod layout;
 mod queries;
