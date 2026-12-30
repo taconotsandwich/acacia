@@ -6,7 +6,7 @@ use acacia_ecs::Resource;
 use super::TextureCopy;
 use crate::api::{Buffer, Texture};
 use crate::device::GpuDevice;
-use crate::dropped_handles::DroppedHandles;
+use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use crate::slot_map::SlotMap;
 use acacia_rhi::Handle;
 
@@ -43,9 +43,11 @@ struct PendingGpuReadback {
 
 pub type ReadbackHandle = Handle<ReadbackEntry>;
 
+static FINALIZERS: FinalizerRouter<ReadbackEntry> = FinalizerRouter::new();
+
 pub struct ReadbackRegistry {
     requests: SlotMap<ReadbackEntry>,
-    dropped: DroppedHandles<ReadbackEntry>,
+    dropped: RegisteredDroppedHandles<ReadbackEntry>,
     device: Option<GpuDevice>,
 }
 
@@ -53,18 +55,25 @@ impl Resource for ReadbackRegistry {}
 
 impl ReadbackRegistry {
     pub fn new() -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            requests: SlotMap::new("readback"),
-            dropped: DroppedHandles::new(),
+            requests: SlotMap::with_generation_range("readback", first_gen, last_gen),
+            dropped,
             device: None,
         }
     }
 
     /// Shared queue of readback handles whose script owners dropped without
-    /// calling `release`. The host drains and releases them in `PostRender`
-    /// and before fulfilling screen captures.
+    /// calling `release`. The host drains and releases them in `PostRender`,
+    /// in `ComputeRelease` and before fulfilling screen captures.
     pub fn dropped_handles(&self) -> DroppedHandles<ReadbackEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for release on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: ReadbackHandle) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Release every readback whose script owner dropped since the last drain.

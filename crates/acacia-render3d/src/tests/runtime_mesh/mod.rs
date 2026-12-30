@@ -570,6 +570,41 @@ fn post_render_release_and_gpu_store_cleanup_evict_dropped_runtime_meshes() {
     let _ = dummy_gpu;
 }
 
+#[test]
+fn queue_finalized_routes_to_owning_registry_and_handles_dropped_world() {
+    let mut app_a = acacia_app::App::new();
+    app_a.add_plugin(RenderPlugin3D);
+    let mut app_b = acacia_app::App::new();
+    app_b.add_plugin(RenderPlugin3D);
+
+    let data = MeshData {
+        positions: &triangle_positions(),
+        indices: &triangle_indices(),
+        ..Default::default()
+    };
+    let handle_a = app_a.world.resource_mut::<RuntimeMeshRegistry>().create(&data).unwrap();
+    let handle_b = app_b.world.resource_mut::<RuntimeMeshRegistry>().create(&data).unwrap();
+
+    // Distinct generation salts keep handles isolated across simultaneous worlds.
+    assert_ne!(handle_a, handle_b);
+    assert!(app_b.world.resource::<RuntimeMeshRegistry>().get(handle_a).is_none());
+
+    assert_eq!(RuntimeMeshRegistry::queue_finalized(handle_a), FinalizeOutcome::Queued);
+    app_b.update();
+    assert!(app_b.world.resource::<RuntimeMeshRegistry>().get(handle_b).is_some());
+    assert!(app_a.world.resource::<RuntimeMeshRegistry>().get(handle_a).is_some());
+
+    app_a.update();
+    assert!(app_a.world.resource::<RuntimeMeshRegistry>().get(handle_a).is_none());
+    assert!(app_b.world.resource::<RuntimeMeshRegistry>().get(handle_b).is_some());
+
+    drop(app_b);
+    assert_eq!(
+        RuntimeMeshRegistry::queue_finalized(handle_b),
+        FinalizeOutcome::WorldDropped
+    );
+}
+
 #[cfg(feature = "native-scripts")]
 #[test]
 fn rust_script_runtime_mesh_create_update_assign_and_drop() {

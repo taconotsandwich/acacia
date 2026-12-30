@@ -2,7 +2,7 @@ use acacia_ecs::Resource;
 
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
-use crate::dropped_handles::DroppedHandles;
+use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use acacia_rhi::{BufferUsages, Handle};
 
 use crate::handle::GpuBufferId;
@@ -42,19 +42,22 @@ pub struct ComputeBufferEntry {
 
 pub type ComputeBufferHandle = Handle<ComputeBufferEntry>;
 
+static FINALIZERS: FinalizerRouter<ComputeBufferEntry> = FinalizerRouter::new();
+
 /// Registry for compute buffers, backed by a generational slot map.
 pub struct ComputeBufferRegistry {
     buffers: SlotMap<ComputeBufferEntry>,
-    dropped: DroppedHandles<ComputeBufferEntry>,
+    dropped: RegisteredDroppedHandles<ComputeBufferEntry>,
 }
 
 impl Resource for ComputeBufferRegistry {}
 
 impl ComputeBufferRegistry {
     pub fn new() -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            buffers: SlotMap::new("compute_buffer"),
-            dropped: DroppedHandles::new(),
+            buffers: SlotMap::with_generation_range("compute_buffer", first_gen, last_gen),
+            dropped,
         }
     }
 
@@ -83,7 +86,13 @@ impl ComputeBufferRegistry {
     /// handle onto as it drops; `GpuComputePlugin` destroys those buffers
     /// after the frame's dispatches.
     pub fn dropped_handles(&self) -> DroppedHandles<ComputeBufferEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for destruction on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: ComputeBufferHandle) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Destroy a compute buffer, returning true if it existed.

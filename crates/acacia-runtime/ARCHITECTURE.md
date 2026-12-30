@@ -68,7 +68,7 @@ or VideoToolbox (macOS; imports onto the device if any) ahead of rav1d; the web 
 7. `validate_native_plugin_product`: a dylib product refuses embedded
    plugin metadata and the reverse, and an embedded product needs one.
 8. A server loads nodes packed without its absent packages' components. A headless client keeps every plugin of its packages
-   but gets no graphics device, audio output or input device, and draws nothing. `headless_loop` runs both in fixed ticks with a catch-up
+   (installing CPU-side texture/compute registries and their `TextureRelease`/`ComputeRelease` drains without opening a GPU device, audio output or input device) and draws nothing. `headless_loop` runs both in fixed ticks with a catch-up
    limit, counting dropped ticks, until `AppExit`, Ctrl-C or SIGTERM; a tick first begins the window input frame, so the offscreen screen's answers reach the game.
 9. Renderers are baked at build time: `PlayerComposition::apply_renderers`, the one seam native and web boot call,
    assembles them before the startup node; malformed payloads fail boot and a server assembles none. A host that

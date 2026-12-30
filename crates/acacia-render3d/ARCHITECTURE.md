@@ -78,7 +78,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 1. `RenderPlugin3D` builds once: a second add returns early. Every mesh uploads
    as one interleaved `SurfaceVertex` stream (lightmap UVs included); asset events
    invalidate asset uploads, runtime meshes re-upload on revision change, `PostRender`
-   drains dropped `RuntimeMesh` handles, and every 30 frames unreferenced meshes free.
+   drains dropped `RuntimeMesh` handles (including off-thread finalizers routed by `FinalizerRouter`), and every 30 frames unreferenced meshes free.
 2. CPU culling, LOD and draws share `render_bounding_sphere`; deformed
    meshes with non-finite bounds are never culled. Level 0 draws the primary
    mesh and level `L + 1` its `lods[L]` (`engine::mesh_filter_lod_mesh`; primary

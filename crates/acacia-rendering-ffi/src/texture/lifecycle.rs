@@ -1,6 +1,7 @@
 use crate::gpu_resources::{GpuResourcesMask, RemovedGpuResources};
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out};
+use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::runtime_texture::{RuntimeTextureEntry, RuntimeTextureRegistry};
 use acacia_rhi::Handle;
 use acacia_scripting_core::StatusCode;
@@ -49,7 +50,9 @@ pub extern "C" fn acacia_runtime_texture_create(
     })
 }
 
-/// Destroy a runtime Texture2D.
+/// Destroy a runtime Texture2D. When called on a thread with no bound world
+/// (such as the CLR finalizer thread), queues the handle on its owning
+/// registry's `DroppedHandles` for destruction on the next `TextureRelease`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_texture_destroy(handle: u64) -> StatusCode {
@@ -63,10 +66,16 @@ pub extern "C" fn acacia_runtime_texture_destroy(handle: u64) -> StatusCode {
             }
         }) {
             Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            None => match Handle::from_bits(handle)
+                .map(RuntimeTextureRegistry::queue_finalized)
+                .unwrap_or(FinalizeOutcome::Unknown)
+            {
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
+                FinalizeOutcome::Unknown => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            },
         }
     })
 }

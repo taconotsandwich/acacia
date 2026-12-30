@@ -5,7 +5,7 @@ use acacia_rhi::{
 };
 
 use crate::device::GpuDevice;
-use crate::dropped_handles::DroppedHandles;
+use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use crate::engine::{RuntimeTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
@@ -53,10 +53,12 @@ pub enum RuntimeTextureError {
 /// Handle to an entry in [`RuntimeTextureRegistry`].
 pub type RuntimeTextureHandle = Handle<RuntimeTextureEntry>;
 
+static FINALIZERS: FinalizerRouter<RuntimeTextureEntry> = FinalizerRouter::new();
+
 /// Registry for runtime textures (Texture2D), backed by a generational slot map.
 pub struct RuntimeTextureRegistry {
     textures: SlotMap<RuntimeTextureEntry>,
-    dropped: DroppedHandles<RuntimeTextureEntry>,
+    dropped: RegisteredDroppedHandles<RuntimeTextureEntry>,
     limits: GraphicsLimits,
 }
 
@@ -69,9 +71,10 @@ impl RuntimeTextureRegistry {
 
     /// Create a registry whose default creation checks use `limits`.
     pub fn with_limits(limits: GraphicsLimits) -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            textures: SlotMap::new("runtime_texture"),
-            dropped: DroppedHandles::new(),
+            textures: SlotMap::with_generation_range("runtime_texture", first_gen, last_gen),
+            dropped,
             limits,
         }
     }
@@ -84,7 +87,13 @@ impl RuntimeTextureRegistry {
     /// The list an owner that cannot reach the registry pushes its handle onto
     /// as it drops; `GpuPlugin` destroys those entries in `PostRender`.
     pub fn dropped_handles(&self) -> DroppedHandles<RuntimeTextureEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for destruction on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: RuntimeTextureHandle) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Create a runtime texture of `width` by `height` texels in `format`,

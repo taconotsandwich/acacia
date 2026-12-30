@@ -11,23 +11,48 @@ struct Slot<T> {
 /// Dense vector-backed slot table with non-zero generations and saturating slot
 /// retirement.
 ///
-/// Generations start at `1`; generation `0` is never emitted so callers can
-/// treat `0` as an invalid/null generation. Removing an entry increments its
-/// slot generation unless it has already reached `u32::MAX`, in which case the
-/// slot is retired permanently instead of wrapping and recycling stale handles.
+/// Generations start at `initial_generation` (`1` by default); generation `0`
+/// is never emitted so callers can treat `0` as an invalid/null generation.
+/// Removing an entry increments its slot generation unless it has already
+/// reached `max_generation` (`u32::MAX` by default), in which case the slot is
+/// retired permanently instead of wrapping or crossing into another generation
+/// range.
 #[derive(Debug)]
 pub struct SlotTable<T> {
     slots: Vec<Slot<T>>,
     free: Vec<u32>,
+    initial_generation: u32,
+    max_generation: u32,
 }
 
 impl<T> SlotTable<T> {
-    /// Construct an empty slot table.
+    /// Construct an empty slot table with generations in `1..=u32::MAX`.
     #[must_use]
     pub const fn new() -> Self {
+        Self::with_generation_range(1, u32::MAX)
+    }
+
+    /// Construct an empty slot table whose generations start at
+    /// `initial_generation` and retire after `max_generation`.
+    ///
+    /// # Panics
+    ///
+    /// Panics if `initial_generation == 0` or `max_generation < initial_generation`.
+    #[must_use]
+    pub const fn with_generation_range(initial_generation: u32, max_generation: u32) -> Self {
+        assert!(
+            initial_generation >= 1,
+            "slot table initial generation must be non-zero"
+        );
+        assert!(
+            max_generation >= initial_generation,
+            "slot table max generation must be at least initial generation"
+        );
         Self {
             slots: Vec::new(),
             free: Vec::new(),
+            initial_generation,
+            max_generation,
         }
     }
 
@@ -41,11 +66,12 @@ impl<T> SlotTable<T> {
         }
 
         let index = u32::try_from(self.slots.len()).ok()?;
+        let generation = self.initial_generation;
         self.slots.push(Slot {
-            generation: 1,
+            generation,
             value: Some(value),
         });
-        Some((index, 1))
+        Some((index, generation))
     }
 
     /// Borrow a live value by `(index, generation)`.
@@ -82,8 +108,8 @@ impl<T> SlotTable<T> {
             return Err(slot.generation);
         }
         let value = slot.value.take().ok_or(slot.generation)?;
-        if let Some(next) = slot.generation.checked_add(1) {
-            slot.generation = next;
+        if slot.generation < self.max_generation {
+            slot.generation += 1;
             self.free.push(index);
         }
         Ok(value)

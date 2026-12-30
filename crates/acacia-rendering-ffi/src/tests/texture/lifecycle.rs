@@ -78,3 +78,126 @@ fn texture_creation_reports_why_a_size_is_refused() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn off_thread_texture_destroy_routes_to_owning_world_and_survives_world_drop() {
+    use acacia_app::App;
+    use acacia_ecs::Phase;
+    use acacia_gpu::plugin::drain_dropped_textures_system;
+
+    use crate::texture::acacia_render_texture_destroy;
+
+    let mut app_a = App::new();
+    app_a.add_resource(RuntimeTextureRegistry::new());
+    app_a.add_resource(RenderTextureRegistry::new());
+    app_a
+        .schedule
+        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+
+    let mut app_b = App::new();
+    app_b.add_resource(RuntimeTextureRegistry::new());
+    app_b.add_resource(RenderTextureRegistry::new());
+    app_b
+        .schedule
+        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+
+    let (rt_a, target_a) = enter_world(&mut app_a.world, |_| {
+        let mut rt = 0_u64;
+        let mut target = 0_u64;
+        assert_eq!(
+            acacia_runtime_texture_create(4, 4, TextureFormat::Rgba8Unorm as u8, Out::from(&mut rt)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
+            StatusCode::Ok
+        );
+        (rt, target)
+    })
+    .expect("no world is bound");
+
+    let (rt_b, target_b) = enter_world(&mut app_b.world, |_| {
+        let mut rt = 0_u64;
+        let mut target = 0_u64;
+        assert_eq!(
+            acacia_runtime_texture_create(4, 4, TextureFormat::Rgba8Unorm as u8, Out::from(&mut rt)),
+            StatusCode::Ok
+        );
+        assert_eq!(
+            acacia_render_texture_create(4, 4, TextureFormat::Rgba8UnormSrgb as u8, Out::from(&mut target)),
+            StatusCode::Ok
+        );
+        (rt, target)
+    })
+    .expect("no world is bound");
+
+    // Off-thread destroy (simulating the CLR finalizer thread with no bound world).
+    let (rt_status, target_status, bogus_rt_status, bogus_target_status) = std::thread::spawn(move || {
+        (
+            acacia_runtime_texture_destroy(rt_a),
+            acacia_render_texture_destroy(target_a),
+            acacia_runtime_texture_destroy(1 << 32),
+            acacia_render_texture_destroy(0),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!(rt_status, StatusCode::Ok);
+    assert_eq!(target_status, StatusCode::Ok);
+    assert_eq!(bogus_rt_status, StatusCode::InternalError);
+    assert_eq!(bogus_target_status, StatusCode::InternalError);
+
+    // Updating world B does not touch world B's textures or drain world A's handles.
+    app_b.update();
+    assert!(
+        app_b
+            .world
+            .resource::<RuntimeTextureRegistry>()
+            .get(Handle::from_bits(rt_b).unwrap())
+            .is_some()
+    );
+    assert!(
+        app_b
+            .world
+            .resource::<RenderTextureRegistry>()
+            .get(Handle::from_bits(target_b).unwrap())
+            .is_some()
+    );
+    assert!(
+        app_a
+            .world
+            .resource::<RuntimeTextureRegistry>()
+            .get(Handle::from_bits(rt_a).unwrap())
+            .is_some()
+    );
+
+    // Updating world A drains both finalized textures.
+    app_a.update();
+    assert!(
+        app_a
+            .world
+            .resource::<RuntimeTextureRegistry>()
+            .get(Handle::from_bits(rt_a).unwrap())
+            .is_none()
+    );
+    assert!(
+        app_a
+            .world
+            .resource::<RenderTextureRegistry>()
+            .get(Handle::from_bits(target_a).unwrap())
+            .is_none()
+    );
+
+    // Finalizing after the owning world has already been dropped succeeds cleanly.
+    drop(app_b);
+    let (late_rt, late_target) = std::thread::spawn(move || {
+        (
+            acacia_runtime_texture_destroy(rt_b),
+            acacia_render_texture_destroy(target_b),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!(late_rt, StatusCode::Ok);
+    assert_eq!(late_target, StatusCode::Ok);
+}

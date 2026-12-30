@@ -30,8 +30,8 @@ Package: `acacia-rendering`. Zone: runtime.
 | `texture_exchange`, `shared_texture` | `TextureProducer`, `TextureConsumer`, `ExchangeView` (`Whole` / `TwoPlane` for `Nv12`) on one device; on macOS `GpuDevice::import_nv12_surface` pairs a decoder surface's own R8/RG8 plane textures in one immutable slot, sampled in place; exported texture memory |
 | `readback`, `timestamp_query` | `ReadbackRegistry` (`ReadbackEntry`, `request_gpu_texture`), `TextureReadbackQueue` (`PendingTextureReadback`, `execute_texture_readbacks`), script `GpuReadbackRequest`, `read_texture_rgba8`, `read_exchange_nv12`; `TimestampQueryPool` |
 | `texture_format`, `runtime_texture`, `render_texture`, `runtime_info` | Script-facing `TextureFormat` (color and depth variants), `RuntimeTextureRegistry` (`RuntimeTextureEntry`, `RuntimeTextureError`), and `RenderTextureRegistry` (`RenderTextureEntry`, `RenderTextureError`); internal `GraphicsRuntimeInfo` |
-| `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles` for owners that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeTextureBinding`, `ComputeBindingError`, `check_set_texture`, `check_set_storage_texture`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
-| `plugin` | `GpuPlugin` and `GpuComputePlugin` |
+| `compute_shader`, `compute_buffer`, `dropped_handles` | `DroppedHandles`, `FinalizerRouter`, `RegisteredDroppedHandles`, `FinalizeOutcome` for owners and off-thread finalizers that cannot reach their registry; with `compute`: `ComputeShaderRegistry`, `ComputeTextureBinding`, `ComputeBindingError`, `check_set_texture`, `check_set_storage_texture`, `ComputeBufferRegistry` (at most `MAX_COMPUTE_BUFFER_BYTES`), `ComputeDispatchQueue` (`PendingDispatch`, `ComputeDispatchSize`, `check_indirect_arguments`, `execute_compute_dispatches`, `record_compute_dispatch_into_pass`) |
+| `plugin` | `GpuPlugin`, `GpuComputePlugin`, and headless-safe `drain_dropped_textures_system` / `drain_dropped_compute_objects_system` |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only state (`RenderTextureState`, `RuntimeTextureState`), `request_render_texture_readback`, and RHI/u8/depth/storage format conversions |
 | `test_helpers` | Hidden: the process-wide test device (`try_init_gpu`), `ACACIA_REQUIRE_GPU`, probe classification, `GpuFacts` (the adapter identity tests and benchmarks record), exit teardown, `CompilerBlock` (holds the background compiler so a test sees pipelines pending) |
 
@@ -96,9 +96,7 @@ Package: `acacia-rendering`. Zone: runtime.
     and the Rust twins in `acacia-compute` validate parameters and dispatches through these same functions.
 12. The script `GpuReadbackRequest` maps on a worker thread and frees its data when dropped; its bytes
     come as an iterator or, with `get_data_into`, in a vector the caller reuses.
-13. Dropped script owners push handles onto their registry's `DroppedHandles`: `GpuComputePlugin` destroys compute
-    objects in `ComputeRelease`, `GpuPlugin` destroys textures in `TextureRelease`, and `RenderCorePlugin` drains
-    dropped readbacks before captures and in `PostRender`.
+13. Dropped script owners and off-thread finalizers push handles onto their registry's `DroppedHandles` (routed by 16-bit generation salt through `FinalizerRouter`, unregistering on drop): `drain_dropped_compute_objects_system` destroys compute objects and readbacks in `ComputeRelease`, `drain_dropped_textures_system` destroys textures in `TextureRelease`, and `RenderCorePlugin` drains readbacks before captures and in `PostRender`.
 14. Scripts choose texture sizes and `TextureStore::create` panics on a size the RHI refuses, so
     `RuntimeTextureRegistry::create` returns a `RuntimeTextureError` for a zero side, a non-runtime format,
     a byte size past `usize`, a side past the given `GraphicsLimits` or pixels the allocator refuses.

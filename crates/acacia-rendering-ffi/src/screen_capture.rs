@@ -1,6 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice};
-use acacia_gpu::{GpuDevice, ReadbackHandle, ReadbackRegistry};
+use acacia_gpu::{FinalizeOutcome, GpuDevice, ReadbackHandle, ReadbackRegistry};
 use acacia_render::ScreenCaptureRequests;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_world as with_world, write_world as with_world_mut};
@@ -126,12 +126,14 @@ pub unsafe extern "C" fn acacia_screen_capture_get_data(handle: u64, out_ptr: *m
 }
 
 /// Release a screen capture, freeing its pixels. A capture released before a
-/// frame takes it is never taken.
+/// frame takes it is never taken. When called on a thread with no bound world
+/// (such as the CLR finalizer thread), queues the handle on its owning
+/// registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        world_status(with_world_mut(|world| {
+        match with_world_mut(|world| {
             let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() else {
                 return missing_render_core();
             };
@@ -140,7 +142,19 @@ pub extern "C" fn acacia_screen_capture_release(handle: u64) -> StatusCode {
             } else {
                 invalid_handle()
             }
-        }))
+        }) {
+            Some(status) => status,
+            None => match ReadbackHandle::from_bits(handle)
+                .map(ReadbackRegistry::queue_finalized)
+                .unwrap_or(FinalizeOutcome::Unknown)
+            {
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
+                FinalizeOutcome::Unknown => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            },
+        }
     })
 }
 

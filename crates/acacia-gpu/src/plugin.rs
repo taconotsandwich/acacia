@@ -19,6 +19,8 @@ use crate::error::GpuError;
 use crate::frame_upload_batch::FrameUploadBatch;
 #[cfg(any(feature = "compute", test))]
 use crate::pipeline_cache::PipelineCache;
+#[cfg(feature = "compute")]
+use crate::readback::ReadbackRegistry;
 use crate::readback::{TextureReadbackQueue, execute_texture_readbacks};
 use crate::render_texture::RenderTextureRegistry;
 use crate::runtime_info::GraphicsRuntimeInfo;
@@ -77,7 +79,7 @@ impl GpuPlugin {
         app.schedule
             .add_system_to_set(Phase::PostRender, "TextureReadback", execute_texture_readbacks_system);
         app.schedule
-            .add_system_to_set(Phase::PostRender, "TextureRelease", destroy_dropped_textures_system);
+            .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
         app.schedule
             .configure_set_order(Phase::PostRender, "TextureReadback", "TextureRelease");
     }
@@ -123,11 +125,8 @@ impl Plugin for GpuComputePlugin {
             .add_system_to_set(Phase::PreRender, "ComputeDispatch", compute_dispatch_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "FrustumCull");
-        app.schedule.add_system_to_set(
-            Phase::PreRender,
-            "ComputeRelease",
-            destroy_dropped_compute_objects_system,
-        );
+        app.schedule
+            .add_system_to_set(Phase::PreRender, "ComputeRelease", drain_dropped_compute_objects_system);
         app.schedule
             .configure_set_order(Phase::PreRender, "ComputeDispatch", "ComputeRelease");
     }
@@ -168,17 +167,36 @@ fn execute_texture_readbacks_system(
 }
 
 /// Destroy the runtime and render textures whose owners dropped them since
-/// the last frame, after rendering finishes.
-fn destroy_dropped_textures_system(
-    mut runtime_textures: ResMut<RuntimeTextureRegistry>,
-    mut render_textures: ResMut<RenderTextureRegistry>,
-    mut textures: ResMut<TextureStore>,
+/// the last frame, after rendering finishes. Safe in headless worlds without
+/// a [`TextureStore`], and avoids marking resources changed on idle frames.
+pub fn drain_dropped_textures_system(
+    runtime_textures: Option<ResMut<RuntimeTextureRegistry>>,
+    render_textures: Option<ResMut<RenderTextureRegistry>>,
+    mut textures: Option<ResMut<TextureStore>>,
 ) {
-    for handle in runtime_textures.dropped_handles().take() {
-        runtime_textures.destroy_with_gpu_texture(handle, &mut textures);
+    if let Some(mut runtime_textures) = runtime_textures {
+        let dropped = runtime_textures.dropped_handles().take();
+        if !dropped.is_empty() {
+            for handle in dropped {
+                if let Some(store) = textures.as_deref_mut() {
+                    runtime_textures.destroy_with_gpu_texture(handle, store);
+                } else {
+                    runtime_textures.destroy(handle);
+                }
+            }
+        }
     }
-    for handle in render_textures.dropped_handles().take() {
-        render_textures.destroy_with_gpu_textures(handle, &mut textures);
+    if let Some(mut render_textures) = render_textures {
+        let dropped = render_textures.dropped_handles().take();
+        if !dropped.is_empty() {
+            for handle in dropped {
+                if let Some(store) = textures.as_deref_mut() {
+                    render_textures.destroy_with_gpu_textures(handle, store);
+                } else {
+                    render_textures.destroy(handle);
+                }
+            }
+        }
     }
 }
 
@@ -256,50 +274,78 @@ fn compute_dispatch_system(params: ComputeDispatchSystemParams<'_>) {
 
 #[cfg(feature = "compute")]
 type ComputeReleaseSystemParams<'w> = (
-    ResMut<'w, ComputeShaderRegistry>,
-    ResMut<'w, ComputeBufferRegistry>,
-    ResMut<'w, ShaderModuleStore>,
-    ResMut<'w, BindGroupStore>,
-    ResMut<'w, BufferStore>,
-    ResMut<'w, TextureStore>,
-    ResMut<'w, PipelineCache>,
+    Option<ResMut<'w, ComputeShaderRegistry>>,
+    Option<ResMut<'w, ComputeBufferRegistry>>,
+    Option<ResMut<'w, ReadbackRegistry>>,
+    Option<ResMut<'w, ShaderModuleStore>>,
+    Option<ResMut<'w, BindGroupStore>>,
+    Option<ResMut<'w, BufferStore>>,
+    Option<ResMut<'w, TextureStore>>,
+    Option<ResMut<'w, PipelineCache>>,
 );
 
-/// Destroy the compute shaders, buffers and replaced asset textures whose
-/// owners dropped or replaced them since the last frame, after that frame's
-/// dispatches ran.
+/// Destroy the compute shaders, buffers, readbacks and replaced asset textures
+/// whose owners dropped or replaced them since the last frame, after that
+/// frame's dispatches ran. Safe in headless worlds without GPU stores, and
+/// avoids marking resources changed on idle frames.
 #[cfg(feature = "compute")]
-fn destroy_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
+pub fn drain_dropped_compute_objects_system(params: ComputeReleaseSystemParams<'_>) {
     let (
         mut shaders,
         mut compute_buffers,
+        mut readbacks,
         mut shader_modules,
         mut bind_groups,
         mut buffer_store,
         mut texture_store,
         mut pipelines,
     ) = params;
-    let dropped_shaders = shaders.dropped_handles().take();
-    let dropped_buffers = compute_buffers.dropped_handles().take();
-    let has_retired = shaders.has_retired_textures();
-    if dropped_shaders.is_empty() && dropped_buffers.is_empty() && !has_retired {
-        return;
+    let dropped_shaders = shaders
+        .as_deref()
+        .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
+    let has_retired = shaders
+        .as_deref()
+        .is_some_and(ComputeShaderRegistry::has_retired_textures);
+    if (!dropped_shaders.is_empty() || has_retired)
+        && let Some(shaders) = shaders.as_deref_mut()
+    {
+        for handle in dropped_shaders {
+            if let Some(shader_modules) = shader_modules.as_deref_mut() {
+                shaders.destroy_with_gpu_resources(
+                    handle,
+                    shader_modules,
+                    bind_groups.as_deref_mut(),
+                    buffer_store.as_deref_mut(),
+                    texture_store.as_deref_mut(),
+                    pipelines.as_deref_mut(),
+                );
+            } else {
+                shaders.destroy(handle);
+            }
+        }
+        if has_retired && let Some(texture_store) = texture_store.as_deref_mut() {
+            shaders.drain_retired_textures(texture_store);
+        }
     }
-    for handle in dropped_shaders {
-        shaders.destroy_with_gpu_resources(
-            handle,
-            &mut shader_modules,
-            Some(&mut *bind_groups),
-            Some(&mut *buffer_store),
-            Some(&mut *texture_store),
-            Some(&mut *pipelines),
-        );
+    let dropped_buffers = compute_buffers
+        .as_deref()
+        .map_or_else(Vec::new, |reg| reg.dropped_handles().take());
+    if !dropped_buffers.is_empty()
+        && let Some(compute_buffers) = compute_buffers.as_deref_mut()
+    {
+        for handle in dropped_buffers {
+            if let Some(buffer_store) = buffer_store.as_deref_mut() {
+                compute_buffers.destroy_with_gpu_buffer(handle, buffer_store);
+            } else {
+                compute_buffers.destroy(handle);
+            }
+        }
     }
-    if has_retired {
-        shaders.drain_retired_textures(&mut texture_store);
-    }
-    for handle in dropped_buffers {
-        compute_buffers.destroy_with_gpu_buffer(handle, &mut buffer_store);
+    let has_dropped_readbacks = readbacks
+        .as_deref()
+        .is_some_and(|reg| !reg.dropped_handles().is_empty());
+    if has_dropped_readbacks && let Some(readbacks) = readbacks.as_deref_mut() {
+        readbacks.drain_dropped();
     }
 }
 

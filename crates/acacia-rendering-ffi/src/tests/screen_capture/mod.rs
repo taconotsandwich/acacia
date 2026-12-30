@@ -125,3 +125,46 @@ fn screen_capture_needs_the_render_core_resources() {
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn off_thread_screen_capture_release_queues_for_drain_and_survives_world_drop() {
+    let mut world_a = capture_world();
+    let mut world_b = capture_world();
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+
+    let handle_a = enter_world(&mut world_a, |_| request()).expect("no world is bound");
+    let handle_b = enter_world(&mut world_b, |_| request()).expect("no world is bound");
+
+    let (status_a, status_bogus) = std::thread::spawn(move || {
+        (
+            acacia_screen_capture_release(handle_a),
+            acacia_screen_capture_release(1 << 32),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!(status_a, StatusCode::Ok);
+    assert_eq!(status_bogus, StatusCode::InternalError);
+
+    assert_eq!(world_b.resource_mut::<ReadbackRegistry>().drain_dropped(), 0);
+    assert!(
+        world_b
+            .resource::<ReadbackRegistry>()
+            .status(ReadbackHandle::from_bits(handle_b).unwrap())
+            .is_some()
+    );
+
+    assert_eq!(world_a.resource_mut::<ReadbackRegistry>().drain_dropped(), 1);
+    assert!(
+        world_a
+            .resource::<ReadbackRegistry>()
+            .status(ReadbackHandle::from_bits(handle_a).unwrap())
+            .is_none()
+    );
+
+    drop(world_b);
+    let late = std::thread::spawn(move || acacia_screen_capture_release(handle_b))
+        .join()
+        .unwrap();
+    assert_eq!(late, StatusCode::Ok);
+}

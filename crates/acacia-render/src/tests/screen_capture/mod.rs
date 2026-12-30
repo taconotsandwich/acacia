@@ -148,6 +148,23 @@ fn dropped_requests_are_released_before_capture_and_in_post_render() {
     world.resource::<ReadbackRegistry>().dropped_handles().push(finished);
     drain_dropped_readbacks_system(&mut world);
     assert_eq!(status(&world, finished), None);
+    assert!(!waiting(&world));
+
+    let headless_pending = request(&mut world);
+    assert!(waiting(&world));
+    world
+        .resource::<ReadbackRegistry>()
+        .dropped_handles()
+        .push(headless_pending);
+    drain_dropped_readbacks_system(&mut world);
+    assert_eq!(status(&world, headless_pending), None);
+    assert!(!waiting(&world));
+
+    let pre_drained = request(&mut world);
+    assert!(waiting(&world));
+    assert!(world.resource_mut::<ReadbackRegistry>().release(pre_drained));
+    drain_dropped_readbacks_system(&mut world);
+    assert!(!waiting(&world));
 }
 
 /// A world that renders `descriptor`'s target on `gpu` with an empty

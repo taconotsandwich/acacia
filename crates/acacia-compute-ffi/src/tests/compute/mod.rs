@@ -592,3 +592,129 @@ fn set_texture_and_set_storage_texture_enforce_rules_and_preserve_prior_bindings
     })
     .expect("no world is bound");
 }
+
+#[test]
+fn off_thread_compute_destroy_and_readback_release_route_to_owning_world() {
+    use std::sync::Arc;
+
+    use acacia_ecs::system::{IntoSystem, System};
+    use acacia_gpu::api::{ShaderArtifactPackage, ShaderEntryPoint};
+    use acacia_gpu::compute_shader::{ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
+    use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
+
+    let make_package = || {
+        let shader = ShaderArtifactPackage::new(
+            vec![ShaderDescriptor {
+                label: None,
+                package_digest: [11; 32],
+                artifact_digest: [11; 32],
+                interface_digest: [11; 32],
+                artifact: ShaderArtifact {
+                    backend: BackendId::WGPU,
+                    format: ArtifactFormatId::new(1).unwrap(),
+                    payload: Arc::from([]),
+                    backend_abi: Arc::from([]),
+                },
+            }],
+            vec![ShaderEntryPoint {
+                stage: ShaderStage::Compute,
+                name: "main".to_string(),
+                id: ShaderEntryPointId::new(1, 1).unwrap(),
+            }],
+            Vec::new(),
+        )
+        .unwrap();
+        let metadata = ComputeShaderMetadata::new(
+            vec![ComputeKernelDescriptor {
+                name: "main".to_string(),
+                workgroup_size: [1, 1, 1],
+                bindings: Vec::new(),
+            }],
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            0,
+        )
+        .unwrap();
+        ComputeShaderPackage::new(shader, metadata).unwrap()
+    };
+
+    let mut world_a = setup_world();
+    let mut world_b = setup_world();
+    let mut drain_a = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
+    drain_a.initialize(&mut world_a);
+    let mut drain_b = acacia_gpu::plugin::drain_dropped_compute_objects_system.into_system();
+    drain_b.initialize(&mut world_b);
+
+    let shader_a = world_a
+        .resource_mut::<ComputeShaderRegistry>()
+        .register_package(make_package());
+    let shader_b = world_b
+        .resource_mut::<ComputeShaderRegistry>()
+        .register_package(make_package());
+    let rb_a = world_a.resource_mut::<ReadbackRegistry>().request_pending();
+    let rb_b = world_b.resource_mut::<ReadbackRegistry>().request_pending();
+
+    let _lock = WORLD_PTR_LOCK.lock().unwrap();
+    let buf_a = enter_world(&mut world_a, |_| create_buffer(8)).expect("no world is bound");
+    let buf_b = enter_world(&mut world_b, |_| create_buffer(8)).expect("no world is bound");
+
+    let (s_sh, s_buf, s_rb, s_bogus_sh, s_bogus_buf, s_bogus_rb) = std::thread::spawn(move || {
+        (
+            acacia_compute_shader_destroy(shader_a.value()),
+            acacia_compute_buffer_destroy(buf_a),
+            acacia_readback_release(rb_a.value()),
+            acacia_compute_shader_destroy(1 << 32),
+            acacia_compute_buffer_destroy(1 << 32),
+            acacia_readback_release(1 << 32),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!((s_sh, s_buf, s_rb), (StatusCode::Ok, StatusCode::Ok, StatusCode::Ok));
+    assert_eq!(
+        (s_bogus_sh, s_bogus_buf, s_bogus_rb),
+        (
+            StatusCode::InternalError,
+            StatusCode::InternalError,
+            StatusCode::InternalError
+        )
+    );
+
+    drain_b.run(&mut world_b);
+    assert!(world_b.resource::<ComputeShaderRegistry>().get(shader_b).is_some());
+    assert!(
+        world_b
+            .resource::<ComputeBufferRegistry>()
+            .get(acacia_rhi::Handle::from_bits(buf_b).unwrap())
+            .is_some()
+    );
+    assert!(world_b.resource::<ReadbackRegistry>().status(rb_b).is_some());
+
+    drain_a.run(&mut world_a);
+    assert!(world_a.resource::<ComputeShaderRegistry>().get(shader_a).is_none());
+    assert!(
+        world_a
+            .resource::<ComputeBufferRegistry>()
+            .get(acacia_rhi::Handle::from_bits(buf_a).unwrap())
+            .is_none()
+    );
+    assert!(world_a.resource::<ReadbackRegistry>().status(rb_a).is_none());
+
+    drop(world_b);
+    let (late_sh, late_buf, late_rb) = std::thread::spawn(move || {
+        (
+            acacia_compute_shader_destroy(shader_b.value()),
+            acacia_compute_buffer_destroy(buf_b),
+            acacia_readback_release(rb_b.value()),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!(
+        (late_sh, late_buf, late_rb),
+        (StatusCode::Ok, StatusCode::Ok, StatusCode::Ok)
+    );
+}

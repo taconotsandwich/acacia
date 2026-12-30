@@ -83,6 +83,17 @@ pub fn destroy_runtime_mesh(world: &mut acacia_ecs::World, handle: RuntimeMeshHa
     Some(destroyed)
 }
 
+/// Route an off-thread destruction of `handle` (when no world is bound on the
+/// calling thread, such as the CLR finalizer thread) onto its owning
+/// [`RuntimeMeshRegistry`]'s dropped queue. Returns `true` when queued or when
+/// that registry has already been dropped, and `false` for an unknown handle.
+pub fn queue_finalized_runtime_mesh(handle: RuntimeMeshHandle) -> bool {
+    matches!(
+        RuntimeMeshRegistry::queue_finalized(handle),
+        acacia_gpu::FinalizeOutcome::Queued | acacia_gpu::FinalizeOutcome::WorldDropped
+    )
+}
+
 /// Resolve the loaded CPU mesh of `filter`, consulting `runtime_meshes` when a
 /// runtime handle is assigned or the asset handle otherwise.
 pub fn mesh_filter_resolve_mesh(

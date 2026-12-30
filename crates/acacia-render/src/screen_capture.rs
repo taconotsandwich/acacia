@@ -132,16 +132,34 @@ fn copy_source<'a>(target: &FrameTarget, textures: &'a TextureStore) -> Option<(
     copyable.then_some((textures.texture(handle).ok()?, (size.width, size.height), bgra))
 }
 
-/// Release readbacks whose Rust script owners dropped without calling `release`.
+/// Release readbacks whose script owners or finalizers dropped without calling
+/// `release`, and prune any cancelled or already-released waiting screen
+/// capture entries without touching resource change ticks when idle.
 pub(crate) fn drain_dropped_readbacks_system(world: &mut World) {
     let has_dropped = world
         .get_resource::<ReadbackRegistry>()
         .is_some_and(|readbacks| !readbacks.dropped_handles().is_empty());
-    if !has_dropped {
-        return;
-    }
-    if let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() {
+    if has_dropped && let Some(mut readbacks) = world.get_resource_mut::<ReadbackRegistry>() {
         readbacks.drain_dropped();
+    }
+    let has_stale_capture = match (
+        world.get_resource::<ScreenCaptureRequests>(),
+        world.get_resource::<ReadbackRegistry>(),
+    ) {
+        (Some(requests), Some(readbacks)) => requests
+            .waiting
+            .iter()
+            .any(|capture| readbacks.status(capture.handle) != Some(ReadbackStatus::Pending)),
+        _ => false,
+    };
+    if has_stale_capture {
+        world.resource_scope::<ScreenCaptureRequests, _>(|world, mut requests| {
+            if let Some(readbacks) = world.get_resource::<ReadbackRegistry>() {
+                requests
+                    .waiting
+                    .retain(|capture| readbacks.status(capture.handle) == Some(ReadbackStatus::Pending));
+            }
+        });
     }
 }
 

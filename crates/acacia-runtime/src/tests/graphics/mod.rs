@@ -174,3 +174,88 @@ fn startup_logs_the_kind_of_backend_the_device_runs_on() {
         assert_eq!(info_lines(|| log_backend(&backend, wgpu_api)), [line]);
     }
 }
+
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn install_without_device_drains_dropped_textures_and_compute_objects() {
+    let mut app = App::new();
+    app.add_plugin(acacia_loader::AssetLoaderPlugin);
+    let config = RuntimeConfig {
+        engine_packages: vec!["acacia-rendering".to_owned(), "acacia-compute".to_owned()],
+        ..RuntimeConfig::default()
+    };
+
+    install_without_device(&mut app, &config);
+
+    let rt = {
+        let mut reg = app.world.resource_mut::<acacia_gpu::RuntimeTextureRegistry>();
+        let limits = reg.limits().clone();
+        reg.create(4, 4, acacia_gpu::TextureFormat::Rgba8Unorm, &limits)
+            .unwrap()
+    };
+    let target = app
+        .world
+        .resource_mut::<acacia_gpu::RenderTextureRegistry>()
+        .create(4, 4, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    assert_eq!(
+        acacia_gpu::RuntimeTextureRegistry::queue_finalized(rt),
+        acacia_gpu::FinalizeOutcome::Queued
+    );
+    assert_eq!(
+        acacia_gpu::RenderTextureRegistry::queue_finalized(target),
+        acacia_gpu::FinalizeOutcome::Queued
+    );
+
+    #[cfg(feature = "acacia-compute")]
+    let (buf, rb) = {
+        let buf = app
+            .world
+            .resource_mut::<acacia_gpu::ComputeBufferRegistry>()
+            .create(2, 4, acacia_gpu::ComputeBufferType::Default)
+            .unwrap();
+        let rb = app
+            .world
+            .resource_mut::<acacia_gpu::ReadbackRegistry>()
+            .request_pending();
+        assert_eq!(
+            acacia_gpu::ComputeBufferRegistry::queue_finalized(buf),
+            acacia_gpu::FinalizeOutcome::Queued
+        );
+        assert_eq!(
+            acacia_gpu::ReadbackRegistry::queue_finalized(rb),
+            acacia_gpu::FinalizeOutcome::Queued
+        );
+        (buf, rb)
+    };
+
+    app.update();
+
+    assert!(
+        app.world
+            .resource::<acacia_gpu::RuntimeTextureRegistry>()
+            .get(rt)
+            .is_none()
+    );
+    assert!(
+        app.world
+            .resource::<acacia_gpu::RenderTextureRegistry>()
+            .get(target)
+            .is_none()
+    );
+    #[cfg(feature = "acacia-compute")]
+    {
+        assert!(
+            app.world
+                .resource::<acacia_gpu::ComputeBufferRegistry>()
+                .get(buf)
+                .is_none()
+        );
+        assert!(
+            app.world
+                .resource::<acacia_gpu::ReadbackRegistry>()
+                .status(rb)
+                .is_none()
+        );
+    }
+}

@@ -70,7 +70,7 @@ Package: `acacia-core`. Zone: runtime.
 - `DependencyGraph`: collapses duplicate edges and takes the lowest ready index first.
   `has_unique_topological_order` tells a scheduler whether a graph has parallel work. Used by
   `acacia-ecs`, `acacia-import`, `acacia-net` and `acacia-audio-source-graph`.
-- `SlotTable<T>`: generations start at 1; a slot whose generation reaches `u32::MAX` retires, never wrapping.
+- `SlotTable<T>`: non-zero generations (`1..=u32::MAX` or a bounded range via `with_generation_range`); slots retire at the upper bound without wrapping.
 - `RingBuffer<T>`: index 0 is the oldest value; a push to a full buffer
   drops the oldest under `OverwriteOldest` and hands the value back under
   `Error`. Scripts reach it and `ObjectPool` through `acacia::collections`.

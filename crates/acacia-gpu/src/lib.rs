@@ -62,7 +62,7 @@ pub use compute_shader::{
     ComputeUniformField, ComputeUniformLayout, check_set_storage_texture, check_set_texture,
 };
 pub use device::{BINDLESS_TEXTURE_ARRAY_SIZE, GpuDevice, GpuDeviceId};
-pub use dropped_handles::DroppedHandles;
+pub use dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 pub use error::GpuError;
 pub use frame_slots::FrameSlots;
 pub use frame_upload_batch::FrameUploadBatch;
