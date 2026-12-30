@@ -43,6 +43,24 @@ fn navigation_roundtrips_full_polygons_and_area_ids() {
 }
 
 #[test]
+fn occluder_roundtrips_same_as_collision_and_polygons() {
+    for occluder in [
+        StoredTileOccluder2D::SameAsCollision {},
+        StoredTileOccluder2D::Polygons {
+            polygons: vec![vec![[0.0, 0.0], [16.0, 0.0], [0.0, 16.0]]],
+        },
+    ] {
+        let text = toml::to_string(&occluder).unwrap();
+        assert_eq!(toml::from_str::<StoredTileOccluder2D>(&text).unwrap(), occluder);
+    }
+    let absent: StoredTileDef2D =
+        toml::from_str("sprite_rect = { x = 0.0, y = 0.0, width = 16.0, height = 16.0 }\nproperties = {}\n").unwrap();
+    assert!(absent.occluder.is_none());
+    assert!(!toml::to_string(&absent).unwrap().contains("occluder"));
+    assert!(toml::from_str::<StoredTileOccluder2D>("kind = 'same_as_collision'\nunexpected = true").is_err());
+}
+
+#[test]
 fn tile_def_requires_properties_and_rejects_unknown_fields() {
     let missing_properties = toml::from_str::<StoredTileDef2D>(
         r#"
@@ -73,6 +91,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 anchor: None,
                 collision: Some(StoredTileCollision2D::Full),
                 navigation: None,
+                occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },
@@ -83,6 +102,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                     points: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
                 }),
                 navigation: None,
+                occluder: None,
                 properties: {
                     let mut m = HashMap::new();
                     m.insert("walkable".into(), acacia_binary::Value::Boolean(false));
@@ -96,6 +116,7 @@ fn stored_tileset_toml_round_trip_with_mixed_collision_kinds() {
                 anchor: None,
                 collision: None,
                 navigation: None,
+                occluder: None,
                 properties: HashMap::new(),
                 animation: Vec::new(),
             },

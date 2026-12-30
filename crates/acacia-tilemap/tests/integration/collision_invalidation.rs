@@ -35,6 +35,7 @@ fn tile_def(collision: TileCollision2D) -> TileDef2D {
         anchor: None,
         collision: Some(collision),
         navigation: None,
+        occluder: None,
         properties: Default::default(),
         animation: Vec::new(),
     }

@@ -224,6 +224,7 @@ pub fn to_stored_tileset_with_normal(
                 anchor: t.anchor,
                 collision: t.collision.clone(),
                 navigation: t.navigation.clone(),
+                occluder: None,
                 // BTreeMap -> HashMap is lossless. SlicedTile uses BTreeMap for
                 // deterministic test output; StoredTileDef2D uses HashMap to match the
                 // existing acacia-tilemap type.

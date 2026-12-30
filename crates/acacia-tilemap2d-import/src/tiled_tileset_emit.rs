@@ -273,6 +273,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
                 ),
                 anchor: None,
                 navigation: tile.and_then(|tile| stored_navigation(tile)),
+                occluder: None,
                 collision: tile.and_then(|tile| {
                     tile.collision
                         .iter()
