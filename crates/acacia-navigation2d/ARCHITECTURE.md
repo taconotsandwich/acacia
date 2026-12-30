@@ -77,7 +77,9 @@ Package: `acacia-navigation2d`. Zone: runtime.
 3. Carving subtracts each carving obstacle's footprint, grown by the agent
    radius, from the base mesh. An obstacle counts as changed when its
    shape, rotation or scale changes or it moves past its
-   `carve_move_threshold`.
+   `carve_move_threshold`. A refused carve caches its footprints so
+   unchanged inputs are not retried until footprints change or the navmesh
+   is cleared, reloaded or unloaded.
 4. Auto bake unloads only navmeshes it baked itself, so a navmesh loaded
    through `load_nav_mesh` survives a scene with no walkable area.
 5. The plugin builds once per app through a schedule marker, and inserts

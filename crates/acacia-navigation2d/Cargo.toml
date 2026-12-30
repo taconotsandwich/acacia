@@ -40,6 +40,7 @@ tracing.workspace = true
 acacia-app = { path = "../acacia-app", features = ["authoring", "dimension-2d"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 criterion.workspace = true
 
 [[bench]]

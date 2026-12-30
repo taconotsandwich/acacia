@@ -178,3 +178,194 @@ fn nav_mesh_stats_report_loaded_and_carved_meshes() {
     world.unload_nav_mesh(NavAgentTypeId(0));
     assert_eq!(world.nav_mesh_stats(NavAgentTypeId(0)), None);
 }
+
+fn capture_warnings(run: impl FnOnce()) -> Vec<String> {
+    use std::cell::RefCell;
+
+    thread_local! {
+        static WARNINGS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+    }
+
+    struct WarnCollector;
+
+    impl tracing::Subscriber for WarnCollector {
+        fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+            true
+        }
+
+        fn new_span(&self, _: &tracing::span::Attributes<'_>) -> tracing::span::Id {
+            tracing::span::Id::from_u64(1)
+        }
+
+        fn record(&self, _: &tracing::span::Id, _: &tracing::span::Record<'_>) {}
+
+        fn record_follows_from(&self, _: &tracing::span::Id, _: &tracing::span::Id) {}
+
+        fn event(&self, event: &tracing::Event<'_>) {
+            if *event.metadata().level() != tracing::Level::WARN {
+                return;
+            }
+            struct Message(String);
+            impl tracing::field::Visit for Message {
+                fn record_debug(&mut self, field: &tracing::field::Field, value: &dyn std::fmt::Debug) {
+                    if field.name() == "message" {
+                        self.0 = format!("{value:?}");
+                    }
+                }
+            }
+            let mut message = Message(String::new());
+            event.record(&mut message);
+            WARNINGS.with_borrow_mut(|logged| logged.push(message.0));
+        }
+
+        fn enter(&self, _: &tracing::span::Id) {}
+
+        fn exit(&self, _: &tracing::span::Id) {}
+    }
+
+    WARNINGS.with_borrow_mut(Vec::clear);
+    acacia_tracing_test_support::with_subscriber(WarnCollector, run);
+    WARNINGS.with_borrow_mut(std::mem::take)
+}
+
+fn box_hole(min_x: f32, max_x: f32) -> Vec<Vec2> {
+    vec![
+        Vec2::new(min_x, 0.2),
+        Vec2::new(max_x, 0.2),
+        Vec2::new(max_x, 0.8),
+        Vec2::new(min_x, 0.8),
+    ]
+}
+
+#[test]
+fn refused_carve_warns_once_and_skips_unchanged_footprints_until_changed_or_cleared() {
+    let agent = NavAgentTypeId(0);
+    let mut world = NavigationWorld2D::new();
+    world.load_nav_mesh(agent, two_squares(0));
+    let hole_a = vec![box_hole(0.3, 0.5)];
+    let hole_b = vec![box_hole(0.5, 0.7)];
+    let mut attempts = 0_usize;
+
+    let warnings = capture_warnings(|| {
+        for _ in 0..4 {
+            world.recarve_with(agent, &hole_a, |_, _, _| {
+                attempts += 1;
+                Err(BakeError2D::InvalidPolygon { index: 0 })
+            });
+        }
+    });
+    assert_eq!(attempts, 1, "unchanged refused footprints must not be retried");
+    assert_eq!(warnings.len(), 1, "refused carve should warn once: {warnings:?}");
+    assert_eq!(
+        world.nav_mesh_generation(agent),
+        1,
+        "refused carve must not bump generation"
+    );
+    assert_eq!(world.nav_mesh_stats(agent).unwrap().polygon_count, 2);
+
+    // Clearing when no carve succeeded drops the failed cache without bumping generation.
+    world.clear_carved(agent);
+    assert_eq!(world.nav_mesh_generation(agent), 1);
+
+    // Retrying the same footprints after clear attempts carving again.
+    let warnings = capture_warnings(|| {
+        world.recarve_with(agent, &hole_a, |_, _, _| {
+            attempts += 1;
+            Err(BakeError2D::InvalidPolygon { index: 1 })
+        });
+    });
+    assert_eq!(attempts, 2);
+    assert_eq!(warnings.len(), 1);
+
+    // Changing footprints retries and clears the failed cache when carving succeeds.
+    world.recarve_with(agent, &hole_b, |id, polys, max_verts| {
+        attempts += 1;
+        crate::bake_mesh::build_mesh(id, polys, max_verts)
+    });
+    assert_eq!(attempts, 3);
+    assert_eq!(world.nav_mesh_generation(agent), 2);
+    assert!(world.nav_mesh_stats(agent).unwrap().polygon_count > 2);
+
+    // After hole_b succeeded, failing on hole_a leaves hole_b active without bumping generation.
+    let warnings = capture_warnings(|| {
+        for _ in 0..3 {
+            world.recarve_with(agent, &hole_a, |_, _, _| {
+                attempts += 1;
+                Err(BakeError2D::InvalidPolygon { index: 2 })
+            });
+        }
+    });
+    assert_eq!(attempts, 4);
+    assert_eq!(warnings.len(), 1);
+    assert_eq!(world.nav_mesh_generation(agent), 2);
+
+    // Returning to already-active hole_b keeps it without rebuilding and clears failed hole_a.
+    world.recarve_with(agent, &hole_b, |_, _, _| {
+        attempts += 1;
+        Err(BakeError2D::InvalidPolygon { index: 99 })
+    });
+    assert_eq!(attempts, 4);
+    assert_eq!(world.nav_mesh_generation(agent), 2);
+
+    // Now retrying hole_a attempts carving again because returning to hole_b cleared the failure.
+    let warnings = capture_warnings(|| {
+        world.recarve_with(agent, &hole_a, |_, _, _| {
+            attempts += 1;
+            Err(BakeError2D::InvalidPolygon { index: 3 })
+        });
+    });
+    assert_eq!(attempts, 5);
+    assert_eq!(warnings.len(), 1);
+
+    // Reloading the base mesh drops the failed cache so hole_a is retried against the new base.
+    world.load_nav_mesh(agent, two_squares(0));
+    assert_eq!(world.nav_mesh_generation(agent), 3);
+    let warnings = capture_warnings(|| {
+        world.recarve_with(agent, &hole_a, |_, _, _| {
+            attempts += 1;
+            Err(BakeError2D::InvalidPolygon { index: 4 })
+        });
+    });
+    assert_eq!(attempts, 6);
+    assert_eq!(warnings.len(), 1);
+
+    // Unloading removes the failed cache entry cleanly.
+    world.unload_nav_mesh(agent);
+    assert!(world.failed_carve_footprints.is_empty());
+}
+
+#[test]
+fn footprints_equality_handles_nan_and_shape_differences() {
+    let agent = NavAgentTypeId(0);
+    let mut world = NavigationWorld2D::new();
+    world.load_nav_mesh(agent, two_squares(0));
+    let nan_footprint = vec![vec![Vec2::NAN, Vec2::X, Vec2::Y]];
+    let mut attempts = 0_usize;
+    let warnings = capture_warnings(|| {
+        for _ in 0..3 {
+            world.recarve_with(agent, &nan_footprint, |_, _, _| {
+                attempts += 1;
+                Err(BakeError2D::InvalidPolygon { index: 0 })
+            });
+        }
+    });
+    assert_eq!(attempts, 1);
+    assert_eq!(warnings.len(), 1);
+
+    assert!(coord_eq(1.0, 1.0));
+    assert!(!coord_eq(1.0, 2.0));
+    assert!(coord_eq(f32::NAN, f32::NAN));
+    assert!(!coord_eq(f32::NAN, 1.0));
+    assert!(!coord_eq(1.0, f32::NAN));
+
+    let a = vec![vec![Vec2::new(1.0, 2.0), Vec2::new(3.0, 4.0)]];
+    let diff_x = vec![vec![Vec2::new(1.0, 2.0), Vec2::new(4.0, 4.0)]];
+    let diff_y = vec![vec![Vec2::new(1.0, 2.0), Vec2::new(3.0, 5.0)]];
+    let shorter_inner = vec![vec![Vec2::new(1.0, 2.0)]];
+    let two_polys = vec![vec![Vec2::new(1.0, 2.0)], vec![Vec2::new(3.0, 4.0)]];
+    assert!(footprints_equal(&a, &a));
+    assert!(!footprints_equal(&a, &diff_x));
+    assert!(!footprints_equal(&a, &diff_y));
+    assert!(!footprints_equal(&a, &shorter_inner));
+    assert!(!footprints_equal(&a, &two_polys));
+}
