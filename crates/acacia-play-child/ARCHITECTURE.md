@@ -99,7 +99,8 @@ The Play input extension forwards a text-bearing key as one IPC request.
   a dedicated server's image without it and without `editor-package-<id>`.
 - `dimension-2d`, `dimension-3d`: forwarded to `acacia-editor-runtime`.
 - `project-tests`: serves discovery and `TestHost::App` project tests
-  through `acacia-test-host`, keeping `acacia-editor` and
+  through `acacia-test-host`, exporting `TestCountingAllocator` for
+  generated test worker images while keeping `acacia-editor` and
   `acacia-rendering3d-editor/project-tests` out so project switch features
   stay under `[build.features]`.
 - `editor-project-tests`: implies `project-tests` and turns on

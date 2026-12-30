@@ -193,6 +193,32 @@ fn canceled_status_cannot_hide_a_cleanup_failure_in_human_output() {
 }
 
 #[test]
+fn human_output_renders_measurements_with_optional_managed_bytes() {
+    let mut result = report(TestStatus::Passed).results.remove(0);
+    result.measurements.push(acacia_test::Measurement {
+        name: "walk.frame".into(),
+        sample_frames: 30,
+        median_frame_ms: 4.5,
+        p95_frame_ms: 6.25,
+        min_frame_ms: 3.0,
+        max_frame_ms: 7.0,
+        allocations_per_frame: 2,
+        allocated_bytes_per_frame: 256,
+        peak_rss_bytes: 16_777_216,
+        managed_allocated_bytes_per_frame: Some(512),
+    });
+    let mut bytes = Vec::new();
+    output::event(&mut bytes, OutputFormat::Human, &TestEvent::Finished { result }).unwrap();
+    let text = String::from_utf8(bytes).unwrap();
+    assert!(
+        text.contains("measure walk.frame: median 4.50 ms, p95 6.25 ms"),
+        "{text}"
+    );
+    assert!(text.contains("2 allocs/frame (256 B/frame)"), "{text}");
+    assert!(text.contains("managed 512 B/frame"), "{text}");
+}
+
+#[test]
 fn pre_run_failures_produce_a_structured_error_and_failing_outcome() {
     let failure = TestFailure::new(FailureKind::Setup, "fixture is unavailable");
     for format in [OutputFormat::Json, OutputFormat::Jsonl] {

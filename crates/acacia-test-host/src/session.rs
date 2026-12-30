@@ -4,9 +4,45 @@ use web_time::Instant;
 use acacia_script_host::reference::NodeId;
 #[cfg(feature = "native")]
 use acacia_test::native;
-use acacia_test::{FailureKind, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus};
+use acacia_test::{
+    FailureKind, Measurement, TestDescriptor, TestFailure, TestLanguage, TestProgress, TestResult, TestStatus,
+    engine::{AllocationSnapshot, MeasurementWindow},
+};
 
 use crate::{Host, evidence::Evidence, managed};
+
+/// Injectable timing, heap-counter, and RSS probes for [`TestSession`].
+/// Production sessions use the wall clock, `CountingAllocator` counters, and
+/// OS peak RSS; tests override them with a fake clock and counter probes.
+pub struct MeasurementProbes {
+    frame_ms: Box<dyn FnMut(Duration) -> f64 + Send>,
+    snapshot_allocations: Box<dyn FnMut() -> AllocationSnapshot + Send>,
+    read_peak_rss: Box<dyn FnMut() -> u64 + Send>,
+}
+
+impl Default for MeasurementProbes {
+    fn default() -> Self {
+        Self {
+            frame_ms: Box::new(|elapsed| elapsed.as_secs_f64() * 1_000.0),
+            snapshot_allocations: Box::new(acacia_test::engine::snapshot_allocations),
+            read_peak_rss: Box::new(acacia_test::engine::read_peak_rss_bytes),
+        }
+    }
+}
+
+impl MeasurementProbes {
+    pub fn new(
+        frame_ms: impl FnMut(Duration) -> f64 + Send + 'static,
+        snapshot_allocations: impl FnMut() -> AllocationSnapshot + Send + 'static,
+        read_peak_rss: impl FnMut() -> u64 + Send + 'static,
+    ) -> Self {
+        Self {
+            frame_ms: Box::new(frame_ms),
+            snapshot_allocations: Box::new(snapshot_allocations),
+            read_peak_rss: Box::new(read_peak_rss),
+        }
+    }
+}
 
 pub struct TestSession {
     descriptor: TestDescriptor,
@@ -16,6 +52,9 @@ pub struct TestSession {
     fixed_ticks: u64,
     status: TestStatus,
     failures: Vec<TestFailure>,
+    measurements: Vec<Measurement>,
+    active_measurement: Option<MeasurementWindow>,
+    measurement_probes: MeasurementProbes,
     evidence: Evidence,
     aliases: BTreeMap<String, NodeId>,
 }
@@ -29,9 +68,17 @@ impl TestSession {
             fixed_ticks: 0,
             status: TestStatus::Running,
             failures: Vec::new(),
+            measurements: Vec::new(),
+            active_measurement: None,
+            measurement_probes: MeasurementProbes::default(),
             evidence,
             aliases,
         }
+    }
+
+    pub fn with_measurement_probes(mut self, probes: MeasurementProbes) -> Self {
+        self.measurement_probes = probes;
+        self
     }
 
     pub async fn start_managed(
@@ -83,7 +130,7 @@ impl TestSession {
                     format!("test exceeded its time budget of {timeout_ms} ms"),
                 ));
             } else {
-                let outcome = host.step();
+                let outcome = self.step_host(host);
                 self.collect(host);
                 match outcome {
                     Ok(()) => {
@@ -173,6 +220,20 @@ impl TestSession {
         for failure in self.evidence.validate() {
             self.fail(failure);
         }
+        if let Some(window) = self.active_measurement.take() {
+            if window.is_complete() {
+                self.finalize_measurement(window);
+            } else if !cancel && self.failures.is_empty() {
+                self.fail(TestFailure::new(
+                    FailureKind::Script,
+                    format!(
+                        "measurement '{}' did not complete all {} sample frames before the test ended",
+                        window.name(),
+                        window.sample_frames()
+                    ),
+                ));
+            }
+        }
         let status = if self.failures.is_empty() && self.status == TestStatus::Passed {
             TestStatus::Passed
         } else if !self.failures.is_empty()
@@ -202,7 +263,7 @@ impl TestSession {
                 .map_or(0, |started| started.elapsed().as_millis().min(u64::MAX as u128) as u64),
             failures: self.failures,
             observations: self.evidence.observations,
-            measurements: Vec::new(),
+            measurements: self.measurements,
             artifacts: self.evidence.artifacts,
         }
     }
@@ -302,6 +363,68 @@ impl TestSession {
                     failure.source = source.clone();
                     self.fail(failure);
                 }
+            } else if let acacia_test::TestCommand::BeginMeasure {
+                name,
+                options,
+                budget,
+                source,
+            } = command
+            {
+                if self
+                    .active_measurement
+                    .as_ref()
+                    .is_some_and(MeasurementWindow::is_complete)
+                    && let Some(window) = self.active_measurement.take()
+                {
+                    self.finalize_measurement(window);
+                }
+                if let Some(active) = &self.active_measurement {
+                    let mut failure = TestFailure::new(
+                        FailureKind::Script,
+                        format!(
+                            "measurement '{name}' cannot start while '{}' is still active",
+                            active.name()
+                        ),
+                    );
+                    failure.source = source;
+                    self.fail(failure);
+                } else {
+                    match MeasurementWindow::new(name, options, budget, source.clone()) {
+                        Ok(window) => self.active_measurement = Some(window),
+                        Err(mut failure) => {
+                            failure.source = source;
+                            self.fail(failure);
+                        }
+                    }
+                }
+            } else if let acacia_test::TestCommand::EndMeasure {
+                name,
+                managed_allocated_bytes,
+            } = command
+            {
+                let mismatch = match &mut self.active_measurement {
+                    Some(active) if active.name() != name => Some(format!(
+                        "end_measure for '{name}' does not match active measurement '{}'",
+                        active.name()
+                    )),
+                    Some(active) => {
+                        if let Some(bytes) = managed_allocated_bytes {
+                            active.set_managed_allocated_bytes(bytes);
+                        }
+                        None
+                    }
+                    None => Some(format!("end_measure for '{name}' received with no active measurement")),
+                };
+                if let Some(message) = mismatch {
+                    self.fail(TestFailure::new(FailureKind::Script, message));
+                } else if self
+                    .active_measurement
+                    .as_ref()
+                    .is_some_and(MeasurementWindow::is_complete)
+                    && let Some(window) = self.active_measurement.take()
+                {
+                    self.finalize_measurement(window);
+                }
             } else if crate::evidence::is_input(&command) {
                 host.queue_input(&command)?;
             } else {
@@ -310,7 +433,49 @@ impl TestSession {
                     .map_err(|error| TestFailure::assertion(error.to_string()))?;
             }
         }
+        if self
+            .active_measurement
+            .as_ref()
+            .is_some_and(MeasurementWindow::is_complete)
+            && let Some(window) = self.active_measurement.take()
+        {
+            self.finalize_measurement(window);
+        }
         Ok(())
+    }
+
+    fn step_host(&mut self, host: &mut dyn Host) -> Result<(), crate::HostError> {
+        let Some(window) = self.active_measurement.as_mut() else {
+            return host.step();
+        };
+        if window.is_complete() {
+            return host.step();
+        }
+        if window.is_warming_up() {
+            let outcome = host.step();
+            window.record_warmup_frame();
+            return outcome;
+        }
+        let before = (self.measurement_probes.snapshot_allocations)();
+        let started = Instant::now();
+        let outcome = host.step();
+        let elapsed_ms = (self.measurement_probes.frame_ms)(started.elapsed());
+        let after = (self.measurement_probes.snapshot_allocations)();
+        let read_rss = &mut self.measurement_probes.read_peak_rss;
+        window.record_sample_frame(elapsed_ms, before, after, read_rss);
+        outcome
+    }
+
+    fn finalize_measurement(&mut self, window: MeasurementWindow) {
+        match window.finish() {
+            Ok((measurement, budget_failure)) => {
+                self.measurements.push(measurement);
+                if let Some(failure) = budget_failure {
+                    self.fail(failure);
+                }
+            }
+            Err(failure) => self.fail(failure),
+        }
     }
 }
 

@@ -1,3 +1,4 @@
+pub mod allocator;
 #[cfg(all(feature = "player", not(target_arch = "wasm32")))]
 mod player;
 #[cfg(all(feature = "web", target_arch = "wasm32"))]
@@ -22,7 +23,7 @@ pub use managed::ManagedTestError;
 pub use managed::discover as discover_managed;
 pub use managed::parse_discovery as parse_managed_discovery;
 mod session;
-pub use session::{TestSession, shutdown};
+pub use session::{MeasurementProbes, TestSession, shutdown};
 
 pub type CaptureFuture<'a> =
     std::pin::Pin<Box<dyn std::future::Future<Output = Result<image::RgbaImage, acacia_test::TestFailure>> + 'a>>;

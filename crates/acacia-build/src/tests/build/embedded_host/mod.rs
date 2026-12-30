@@ -643,3 +643,29 @@ fn the_host_lockfile_from_a_read_only_engine_source_is_writable() {
         "Cargo must be able to update the host lockfile"
     );
 }
+
+#[test]
+fn counting_allocator_is_installed_only_in_test_player_hosts() {
+    for target in [
+        TargetPlatform::Linux,
+        TargetPlatform::MacOS,
+        TargetPlatform::Windows,
+        TargetPlatform::Android,
+        TargetPlatform::IosSimulator,
+        TargetPlatform::Web,
+    ] {
+        for role in [RuntimeRole::Client, RuntimeRole::Server] {
+            let shipped = render_host_main_rs(&[], &["scripting-rs".into()], role, target);
+            assert!(
+                !shipped.contains("CountingAllocator") && !shipped.contains("global_allocator"),
+                "shipped {role:?} host for {target:?} must not install CountingAllocator"
+            );
+        }
+        let test_entry = render_host_main_rs(&[], &["project-tests".into()], RuntimeRole::Client, target);
+        assert!(
+            test_entry.contains("#[global_allocator]")
+                && test_entry.contains("acacia_test_host::allocator::CountingAllocator"),
+            "test worker host for {target:?} must install CountingAllocator"
+        );
+    }
+}

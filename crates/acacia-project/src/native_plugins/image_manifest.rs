@@ -146,6 +146,13 @@ pub(super) fn render_selected(
     for index in 0..plugins.len() {
         main.push_str(&format!("extern crate project_script_{index};\n"));
     }
+    if tests.is_enabled() {
+        main.push_str(
+            "#[global_allocator]\n\
+             static TEST_ALLOCATOR: acacia_play_child::TestCountingAllocator = \
+             acacia_play_child::TestCountingAllocator;\n\n",
+        );
+    }
     manifest.insert("dependencies".into(), toml::Value::Table(dependencies));
     let image = match role {
         RuntimeRole::Client => "Client",

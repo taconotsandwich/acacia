@@ -380,3 +380,42 @@ fn assert_all_off_runtime_graph(root: &std::path::Path, project: &str, tests: Pr
         "{node_tree}"
     );
 }
+
+#[test]
+fn counting_allocator_is_installed_only_in_project_test_play_images() {
+    let root = EngineSource::editor_root().unwrap();
+    let workspace = tempfile::tempdir().unwrap();
+    let manifest =
+        crate::manifest::ProjectManifest::from_toml("[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []")
+            .unwrap();
+    let (_, play_main) = render(
+        workspace.path(),
+        &root,
+        &[],
+        RuntimeRole::Client,
+        ScriptImageMode::Play,
+        ProjectTestImage::None,
+        &manifest,
+    )
+    .unwrap();
+    assert!(
+        !play_main.contains("TestCountingAllocator") && !play_main.contains("global_allocator"),
+        "normal editor Play image must not install the counting allocator"
+    );
+    for tests in [ProjectTestImage::App, ProjectTestImage::Editor] {
+        let (_, test_main) = render(
+            workspace.path(),
+            &root,
+            &[],
+            RuntimeRole::Client,
+            ScriptImageMode::Play,
+            tests,
+            &manifest,
+        )
+        .unwrap();
+        assert!(
+            test_main.contains("#[global_allocator]") && test_main.contains("acacia_play_child::TestCountingAllocator"),
+            "{tests:?} test worker image must install TestCountingAllocator"
+        );
+    }
+}
