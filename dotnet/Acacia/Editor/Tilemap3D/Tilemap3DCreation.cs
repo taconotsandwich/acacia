@@ -10,13 +10,19 @@ namespace Acacia.Editor.Tilemap3D;
 
 internal static class Tilemap3DCreation
 {
-    [MenuItem("Assets/Create Tileset 3D From Model")]
+    [MenuItem("Assets/Create Tileset 3D From Model", Extensions = new[] { ".fbx", ".glb", ".gltf", ".obj" })]
     internal static void CreateTilesetBox() => CreateTileset("box");
 
-    [MenuItem("Assets/Create Tileset 3D From Model (Mesh Collision)")]
+    [MenuItem(
+        "Assets/Create Tileset 3D From Model (Mesh Collision)",
+        Extensions = new[] { ".fbx", ".glb", ".gltf", ".obj" }
+    )]
     internal static void CreateTilesetMesh() => CreateTileset("mesh");
 
-    [MenuItem("Assets/Create Tileset 3D From Model (No Collision)")]
+    [MenuItem(
+        "Assets/Create Tileset 3D From Model (No Collision)",
+        Extensions = new[] { ".fbx", ".glb", ".gltf", ".obj" }
+    )]
     internal static void CreateTilesetNone() => CreateTileset("none");
 
     private static void CreateTileset(string collision)

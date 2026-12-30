@@ -41,7 +41,7 @@ Package: `acacia-editor`. Zone: tooling.
 | `src/opening.rs` | `Opening`: the startup project and its editor lock |
 | `src/services.rs`, `src/startup.rs`, `src/arguments.rs` | Service construction, startup reporting, command line |
 | `src/control.rs` | The control endpoint (Unix only) |
-| `src/native_windows.rs` | Floating panel windows and their opening and minimum size; drag, actions and session sync in `src/native_windows/` |
+| `src/native_windows.rs` | Floating panel windows and their opening, minimum and maximum size; drag, actions and session sync in `src/native_windows/` |
 | `src/native_dialogs.rs` | Project, rebuild, window close and save dialogs; the return to the launcher; the UI's file inputs' file dialog (`serve_file_dialogs`) |
 | `src/surfaces.rs`, `src/asset_images.rs` | World View frames and thumbnails handed to the UI; a session told to close asks the UI to quit, as Exit does |
 | `src/chrome.rs`, `src/presentation.rs`, `src/editor_ui_documents.rs` | Window chrome theme and title, the main window's minimum size and its opening size, the project's default size, editor DOM presentation endpoint (binding `acacia_ui_ffi::bind_dom_fallback` on the session thread), editor UI documents (one whose import or linked stylesheet does not decode asks `request_failed_load_retry` to import it from source) |

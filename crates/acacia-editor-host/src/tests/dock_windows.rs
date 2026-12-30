@@ -42,6 +42,8 @@ fn failed_extension_window_is_closed_and_can_be_opened_again() {
         role: acacia_editor::panels::PanelRole::Tool,
         default_region: acacia_editor::dock::registry::Region::Bottom,
         default_floating: true,
+        min_size: None,
+        max_size: None,
     }]);
     let mut session = EditorSession::new();
     dock.toggle_panel("extension");
@@ -61,6 +63,8 @@ fn extension_dock(floating: bool) -> DockState {
         role: acacia_editor::panels::PanelRole::Tool,
         default_region: acacia_editor::dock::registry::Region::Bottom,
         default_floating: floating,
+        min_size: None,
+        max_size: None,
     }]);
     dock
 }

@@ -5,15 +5,62 @@ namespace Acacia.Editor.Windows;
 /// <summary>Base class for C# editor windows rendered by the editor declaration UI.</summary>
 public abstract class EditorWindow
 {
+    private string _title = string.Empty;
+    private Vector2 _minSize = new(240.0f, 120.0f);
+    private Vector2 _maxSize = new(float.PositiveInfinity, float.PositiveInfinity);
+    private bool _hasUnsavedChanges;
     private TimeSpan _updateInterval = TimeSpan.FromMilliseconds(100);
+    private Baseline? _constructedBaseline;
+    private Action? _onWrite;
 
-    public string Title { get; protected set; } = string.Empty;
+    public string Title
+    {
+        get => _title;
+        protected set
+        {
+            string next = value ?? string.Empty;
+            if (string.Equals(_title, next, StringComparison.Ordinal))
+                return;
+            _title = next;
+            _onWrite?.Invoke();
+        }
+    }
 
-    public Vector2 MinSize { get; protected set; } = new(240.0f, 120.0f);
+    public Vector2 MinSize
+    {
+        get => _minSize;
+        protected set
+        {
+            if (SameVector(_minSize, value))
+                return;
+            _minSize = value;
+            _onWrite?.Invoke();
+        }
+    }
 
-    public Vector2 MaxSize { get; protected set; } = new(float.PositiveInfinity, float.PositiveInfinity);
+    public Vector2 MaxSize
+    {
+        get => _maxSize;
+        protected set
+        {
+            if (SameVector(_maxSize, value))
+                return;
+            _maxSize = value;
+            _onWrite?.Invoke();
+        }
+    }
 
-    public bool HasUnsavedChanges { get; protected set; }
+    public bool HasUnsavedChanges
+    {
+        get => _hasUnsavedChanges;
+        protected set
+        {
+            if (_hasUnsavedChanges == value)
+                return;
+            _hasUnsavedChanges = value;
+            _onWrite?.Invoke();
+        }
+    }
 
     public TimeSpan UpdateInterval
     {
@@ -24,6 +71,35 @@ public abstract class EditorWindow
                     ? value
                     : throw new ArgumentOutOfRangeException(nameof(value), "Window update intervals must be positive.");
     }
+
+    internal void BindWriteNotification(Action? onWrite) => _onWrite = onWrite;
+
+    internal void RecordConstructedBaseline() =>
+        _constructedBaseline ??= new Baseline(_title, _minSize, _maxSize, _hasUnsavedChanges, _updateInterval);
+
+    internal Baseline ConstructedBaseline => _constructedBaseline ?? Baseline.Default;
+
+    internal void RestoreBaseProperties(
+        string? title,
+        Vector2? minSize,
+        Vector2? maxSize,
+        bool? hasUnsavedChanges,
+        TimeSpan? updateInterval
+    )
+    {
+        if (title is not null)
+            _title = title;
+        if (minSize is { } min)
+            _minSize = min;
+        if (maxSize is { } max)
+            _maxSize = max;
+        if (hasUnsavedChanges is { } unsaved)
+            _hasUnsavedChanges = unsaved;
+        if (updateInterval is { } interval)
+            UpdateInterval = interval;
+    }
+
+    internal static bool SameVector(Vector2 left, Vector2 right) => left.X.Equals(right.X) && left.Y.Equals(right.Y);
 
     public virtual void OnEnable() { }
 
@@ -44,7 +120,7 @@ public abstract class EditorWindow
 
     public virtual void OnLostFocus() { }
 
-    public virtual void OnSelectionChanged() { }
+    protected virtual void OnSelectionChanged() { }
 
     protected virtual void OnHierarchyChanged() { }
 
@@ -61,6 +137,8 @@ public abstract class EditorWindow
     /// <see cref="CreateGui"/>, but its document is not mounted yet.
     /// </summary>
     protected virtual void OnAssetOpened(string assetId, string path) { }
+
+    internal void SelectionChanged() => OnSelectionChanged();
 
     internal void HierarchyChanged() => OnHierarchyChanged();
 
@@ -93,4 +171,21 @@ public abstract class EditorWindow
     internal void Closed() => OnClosed();
 
     internal void MarkUnsaved() => HasUnsavedChanges = true;
+
+    internal readonly record struct Baseline(
+        string Title,
+        Vector2 MinSize,
+        Vector2 MaxSize,
+        bool HasUnsavedChanges,
+        TimeSpan UpdateInterval
+    )
+    {
+        public static readonly Baseline Default = new(
+            string.Empty,
+            new Vector2(240.0f, 120.0f),
+            new Vector2(float.PositiveInfinity, float.PositiveInfinity),
+            false,
+            TimeSpan.FromMilliseconds(100)
+        );
+    }
 }

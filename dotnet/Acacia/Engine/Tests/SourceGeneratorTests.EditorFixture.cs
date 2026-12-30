@@ -42,6 +42,7 @@ public partial class SourceGeneratorTests
                 public int Order { get; set; }
                 public bool Validate { get; set; }
                 public string? Shortcut { get; set; }
+                public string[]? Extensions { get; set; }
             }
 
             [AttributeUsage(AttributeTargets.Method)]
@@ -76,6 +77,8 @@ public partial class SourceGeneratorTests
                 public readonly List<string> Entries = new List<string>();
                 public readonly List<Action> Runs = new List<Action>();
                 public readonly List<Func<bool>> Validators = new List<Func<bool>>();
+                public readonly List<Action<Acacia.Editor.Authoring.AssetActionContext>> AssetActions =
+                    new List<Action<Acacia.Editor.Authoring.AssetActionContext>>();
 
                 public void WindowUpdates(string typeName) => Entries.Add($"updates {typeName}");
 
@@ -103,8 +106,32 @@ public partial class SourceGeneratorTests
                 public void Shortcut(string commandId, string shortcut, Type? context) =>
                     Entries.Add($"shortcut {commandId}|{shortcut}|{context?.FullName}");
 
-                public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
-                    Entries.Add($"asset {commandId}|{menuPath}|{displayName}|{order}");
+                public void AssetAction(
+                    string commandId,
+                    string menuPath,
+                    string displayName,
+                    int order,
+                    string[]? extensions = null,
+                    Action<Acacia.Editor.Authoring.AssetActionContext>? handler = null)
+                {
+                    string ext = extensions is { Length: > 0 } ? "|" + string.Join(",", extensions) : string.Empty;
+                    Entries.Add($"asset {commandId}|{menuPath}|{displayName}|{order}{ext}");
+                    if (handler is not null)
+                        AssetActions.Add(handler);
+                }
+
+                public static Action<Acacia.Editor.Authoring.AssetActionContext> StaticAssetAction(
+                    Type type,
+                    string methodName) =>
+                    (Action<Acacia.Editor.Authoring.AssetActionContext>)Delegate.CreateDelegate(
+                        typeof(Action<Acacia.Editor.Authoring.AssetActionContext>),
+                        type.GetMethod(
+                            methodName,
+                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+                            new[] { typeof(Acacia.Editor.Authoring.AssetActionContext) })!);
+
+                public static Action MissingAssetActionContext(string commandId) =>
+                    () => throw new InvalidOperationException($"Asset action '{commandId}' requires a selected asset.");
 
                 public void NodeCreation(string commandId, string menuPath, string displayName, int order) =>
                     Entries.Add($"create {commandId}|{menuPath}|{displayName}|{order}");
@@ -309,6 +336,12 @@ public partial class SourceGeneratorTests
 
         namespace Acacia.Editor.Authoring
         {
+            public sealed record AssetActionContext(
+                string ActionId,
+                string Asset,
+                string Path,
+                IReadOnlyDictionary<string, string> Arguments);
+
             [Flags]
             public enum EditorTargetDimensions { None = 0, General = 1, D2 = 2, D3 = 4, All = 7 }
 

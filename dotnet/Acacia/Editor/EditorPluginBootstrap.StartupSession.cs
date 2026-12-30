@@ -671,7 +671,54 @@ internal static partial class EditorPluginBootstrap
                 EditorReports.Warn($"Acacia editor window '{id}' state could not be captured: {error.Message}");
             }
 
-            return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload);
+            EditorWindowProperties? properties = CaptureBaseProperties(id, window);
+            return new EditorWindowState(id, declarationId, WindowTypeKey(type), payload, properties);
+        }
+
+        private static EditorWindowProperties? CaptureBaseProperties(string id, EditorWindow window)
+        {
+            EditorWindow.Baseline baseline = window.ConstructedBaseline;
+            string? title = !string.Equals(window.Title, baseline.Title, StringComparison.Ordinal)
+                ? window.Title
+                : null;
+            EditorWindowSize? minSize = null;
+            if (!EditorWindow.SameVector(window.MinSize, baseline.MinSize))
+            {
+                if (float.IsFinite(window.MinSize.X) && float.IsFinite(window.MinSize.Y))
+                    minSize = new EditorWindowSize(window.MinSize.X, window.MinSize.Y);
+                else
+                    EditorReports.Warn($"Acacia editor window '{id}' minimum size is invalid and was not saved.");
+            }
+
+            EditorWindowMaxSize? maxSize = null;
+            if (!EditorWindow.SameVector(window.MaxSize, baseline.MaxSize))
+            {
+                if (
+                    !float.IsNaN(window.MaxSize.X)
+                    && !float.IsNaN(window.MaxSize.Y)
+                    && !float.IsNegativeInfinity(window.MaxSize.X)
+                    && !float.IsNegativeInfinity(window.MaxSize.Y)
+                )
+                    maxSize = new EditorWindowMaxSize(
+                        float.IsFinite(window.MaxSize.X) ? window.MaxSize.X : null,
+                        float.IsFinite(window.MaxSize.Y) ? window.MaxSize.Y : null
+                    );
+                else
+                    EditorReports.Warn($"Acacia editor window '{id}' maximum size is invalid and was not saved.");
+            }
+
+            bool? hasUnsavedChanges =
+                window.HasUnsavedChanges != baseline.HasUnsavedChanges ? window.HasUnsavedChanges : null;
+            long? updateIntervalTicks =
+                window.UpdateInterval != baseline.UpdateInterval ? window.UpdateInterval.Ticks : null;
+            var properties = new EditorWindowProperties(
+                title,
+                minSize,
+                maxSize,
+                hasUnsavedChanges,
+                updateIntervalTicks
+            );
+            return properties.HasAny ? properties : null;
         }
 
         private void WriteWindowState(EditorWindowState[] states)
@@ -715,6 +762,8 @@ internal static partial class EditorPluginBootstrap
                 return null;
             }
 
+            window.RecordConstructedBaseline();
+
             try
             {
                 if (state.Payload.Length != 0)
@@ -729,6 +778,22 @@ internal static partial class EditorPluginBootstrap
                         + $"({detail.TrimEnd('.')}); the window opens with its defaults."
                 );
                 return null;
+            }
+
+            if (state.Properties is { HasAny: true } properties)
+            {
+                window.RestoreBaseProperties(
+                    properties.Title,
+                    properties.MinSize is { } min ? new System.Numerics.Vector2(min.Width, min.Height) : null,
+                    properties.MaxSize is { } max
+                        ? new System.Numerics.Vector2(
+                            max.Width ?? float.PositiveInfinity,
+                            max.Height ?? float.PositiveInfinity
+                        )
+                        : null,
+                    properties.HasUnsavedChanges,
+                    properties.UpdateIntervalTicks is { } ticks ? TimeSpan.FromTicks(ticks) : null
+                );
             }
 
             return window;
@@ -770,6 +835,33 @@ internal static partial class EditorPluginBootstrap
         }
     }
 
+    internal sealed record EditorWindowSize(float Width, float Height);
+
+    internal sealed record EditorWindowMaxSize(float? Width, float? Height);
+
+    /// <summary>Base <see cref="EditorWindow"/> properties changed after construction.</summary>
+    internal sealed record EditorWindowProperties(
+        string? Title = null,
+        EditorWindowSize? MinSize = null,
+        EditorWindowMaxSize? MaxSize = null,
+        bool? HasUnsavedChanges = null,
+        long? UpdateIntervalTicks = null
+    )
+    {
+        internal bool HasAny =>
+            Title is not null
+            || MinSize is not null
+            || MaxSize is not null
+            || HasUnsavedChanges is not null
+            || UpdateIntervalTicks is not null;
+    }
+
     /// <summary>A window open when its session stopped, with its fields as an AVAL value tree.</summary>
-    internal sealed record EditorWindowState(string Id, string DeclarationId, string TypeName, byte[] Payload);
+    internal sealed record EditorWindowState(
+        string Id,
+        string DeclarationId,
+        string TypeName,
+        byte[] Payload,
+        EditorWindowProperties? Properties = null
+    );
 }

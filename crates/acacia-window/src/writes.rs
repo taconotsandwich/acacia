@@ -134,6 +134,10 @@ pub fn check_window_command_values(command: &WindowCommand) -> Result<(), Window
         | WindowCommand::SetMinSize {
             size: Some([width, height]),
             ..
+        }
+        | WindowCommand::SetMaxSize {
+            size: Some([width, height]),
+            ..
         } => check_size(*width, *height),
         WindowCommand::SetVideoMode { mode, .. } => check_size(mode.width, mode.height),
         _ => Ok(()),
@@ -181,6 +185,7 @@ pub fn apply_window_command_state(state: &mut WindowState, command: &CheckedWind
             state.resized = true;
         }
         WindowCommand::SetMinSize { size, .. } => state.min_size = *size,
+        WindowCommand::SetMaxSize { size, .. } => state.max_size = *size,
         WindowCommand::SetPosition { position, .. } => state.desktop_origin = Some(*position),
         WindowCommand::SetMaximized { maximized, .. } => state.maximized = *maximized,
         WindowCommand::SetFullscreen { .. } | WindowCommand::SetMonitor { .. } | WindowCommand::SetVideoMode { .. } => {

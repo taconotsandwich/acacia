@@ -108,10 +108,43 @@ fn weights_drive_proportional_sizes() {
         Orientation::Horizontal,
         vec![DockNode::leaf("a"), DockNode::leaf("b")],
     ));
-    tree.set_split_boundary(&[], 0, 0.75, 0.1, 0.1); // a: 0.75, b: 0.25
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.75,
+        crate::dock::model::SplitBounds {
+            min_before: 0.1,
+            min_after: 0.1,
+            max_before: None,
+            max_after: None,
+        },
+    );
     let layout = solve(&tree, area(404.0, 100.0)); // 400 usable
     let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
     let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
     assert!((a.rect.width - 300.0).abs() < 1e-3);
     assert!((b.rect.width - 100.0).abs() < 1e-3);
+}
+
+#[test]
+fn solve_with_min_enforces_panel_minimum_and_scales_when_overconstrained() {
+    let tree = DockTree::new(DockNode::split(
+        Orientation::Horizontal,
+        vec![DockNode::leaf("a"), DockNode::leaf("b")],
+    ));
+    let layout = solve_with_min(&tree, area(604.0, 200.0), |panel| {
+        (panel == "b").then_some([420.0, 120.0])
+    });
+    let a = layout.leaves.iter().find(|l| l.tabs == ["a"]).unwrap();
+    let b = layout.leaves.iter().find(|l| l.tabs == ["b"]).unwrap();
+    assert!((b.rect.width - 420.0).abs() < 1e-3);
+    assert!((a.rect.width - 180.0).abs() < 1e-3);
+
+    let tight = solve_with_min(&tree, area(404.0, 200.0), |panel| match panel {
+        "a" => Some([300.0, 100.0]),
+        "b" => Some([300.0, 100.0]),
+        _ => None,
+    });
+    assert!((tight.leaves[0].rect.width - 200.0).abs() < 1e-3);
+    assert!((tight.leaves[1].rect.width - 200.0).abs() < 1e-3);
 }

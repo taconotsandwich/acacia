@@ -181,7 +181,7 @@ fn a_close_requested_from_a_selection_hook_publishes_its_prompt_without_a_docume
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let source = DIRTY_WINDOW.replace("SAVE_FAILURE", "false").replace(
         "public bool FailSave",
-        "public override void OnSelectionChanged() => Close();\n    public bool FailSave",
+        "protected override void OnSelectionChanged() => Close();\n    public bool FailSave",
     );
     let (_fixture, services, _) = window_fixture(&source);
     let _scope = services.extension_scope();
@@ -236,4 +236,288 @@ public sealed class ReloadWindow : EditorWindow
     );
     services.shutdown_with_host();
     assert!(!marker.exists(), "editor shutdown is not a user window close either");
+}
+
+#[test]
+fn runtime_title_and_unsaved_state_reach_dock_and_survive_reload() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (_fixture, services, assembly) = window_fixture(
+        r#"
+using System.Numerics;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty", Title = "Static Title", Dock = DockArea.Right)]
+public sealed class RuntimePropsWindow : EditorWindow
+{
+    [MenuItem("Tests/Update Props")]
+    public static void UpdateProps()
+    {
+        var window = EditorWindows.Open<RuntimePropsWindow>();
+        window.Apply();
+    }
+
+    private void Apply()
+    {
+        Title = "Updated Title";
+        MinSize = new Vector2(420.0f, 260.0f);
+        MaxSize = new Vector2(640.0f, 480.0f);
+        HasUnsavedChanges = true;
+    }
+}
+"#,
+    );
+    assert_eq!(services.dock().borrow().title_for("dirty"), "Static Title");
+    services.execute_extension_command("menu:Tests/Update Props").unwrap();
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Updated Title",
+        "runtime Title must override the static declaration title in the dock"
+    );
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([420.0, 260.0]));
+    assert_eq!(
+        services.dock().borrow().panel_max_size("dirty"),
+        Some([Some(640.0), Some(480.0)])
+    );
+    let declarations = CoreClrDeclarationProducer
+        .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+        .unwrap();
+    services
+        .install_extensions(LoadedEditorDeclarations::from_provider(
+            declarations,
+            ExtensionProvider::CoreClr,
+        ))
+        .unwrap();
+    services.sync_extension_windows();
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Updated Title",
+        "runtime Title must survive reload"
+    );
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([420.0, 260.0]));
+    assert_eq!(
+        services.dock().borrow().panel_max_size("dirty"),
+        Some([Some(640.0), Some(480.0)])
+    );
+    assert!(services.request_extension_window_close("dirty").unwrap());
+    let prompts = services.take_window_close_prompts();
+    assert_eq!(prompts.len(), 1, "HasUnsavedChanges must survive reload");
+    assert_eq!(prompts[0].title, "Updated Title");
+    services
+        .complete_window_close(&prompts[0], SaveDecision::Discard)
+        .unwrap();
+    services.shutdown_with_host();
+}
+
+#[test]
+fn constructor_base_properties_follow_recompiled_assembly_while_runtime_edits_survive() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let source = |title: &str, min_w: f32, min_h: f32| {
+        format!(
+            r#"
+using System.Numerics;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty", Title = "Declared Title", Dock = DockArea.Right)]
+public sealed class CtorPropsWindow : EditorWindow
+{{
+    public CtorPropsWindow()
+    {{
+        Title = "{title}";
+        MinSize = new Vector2({min_w}f, {min_h}f);
+    }}
+
+    [MenuItem("Tests/Set Runtime Title")]
+    public static void SetRuntimeTitle()
+    {{
+        var window = EditorWindows.Open<CtorPropsWindow>();
+        window.Title = "Runtime Title";
+    }}
+}}
+"#
+        )
+    };
+    let (fixture, services, _) = window_fixture(&source("V1 Title", 300.0, 200.0));
+    assert_eq!(services.dock().borrow().title_for("dirty"), "V1 Title");
+    assert_eq!(services.dock().borrow().panel_min_size("dirty"), Some([300.0, 200.0]));
+
+    let reload_with = |title: &str, min_w: f32, min_h: f32| {
+        let v = source(title, min_w, min_h);
+        let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("DirtyWindow.cs", &v)]);
+        let declarations = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                declarations,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+        services.sync_extension_windows();
+    };
+
+    reload_with("V2 Title", 400.0, 300.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "V2 Title",
+        "unchanged constructor Title must follow the reloaded assembly"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([400.0, 300.0]),
+        "unchanged constructor MinSize must follow the reloaded assembly"
+    );
+
+    services
+        .execute_extension_command("menu:Tests/Set Runtime Title")
+        .unwrap();
+    assert_eq!(services.dock().borrow().title_for("dirty"), "Runtime Title");
+
+    reload_with("V3 Title", 450.0, 320.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Runtime Title",
+        "runtime-edited Title must survive first reload"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([450.0, 320.0]),
+        "unchanged constructor MinSize must still follow the reloaded assembly"
+    );
+
+    reload_with("V4 Title", 480.0, 360.0);
+    assert_eq!(
+        services.dock().borrow().title_for("dirty"),
+        "Runtime Title",
+        "runtime-edited Title must survive second reload too"
+    );
+    assert_eq!(
+        services.dock().borrow().panel_min_size("dirty"),
+        Some([480.0, 360.0]),
+        "unchanged constructor MinSize must keep following the reloaded assembly"
+    );
+    services.shutdown_with_host();
+}
+
+#[test]
+fn asset_menu_item_receives_selected_asset_action_context() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (fixture, services, _) = window_fixture(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty")]
+public sealed class AssetActionWindow : EditorWindow { }
+public static class AssetMenuProbe
+{
+    [MenuItem("Assets/Inspect Note")]
+    public static void Inspect(AssetActionContext context) =>
+        System.IO.File.WriteAllText(MARKER, $"{context.ActionId}|{context.Asset}|{context.Path}");
+}
+"#,
+    );
+    let error = services
+        .execute_extension_command("menu:Assets/Inspect Note")
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("requires a selected asset"), "{error}");
+
+    let asset_id = acacia_core::AssetId::new().to_string();
+    let asset_path = "assets/notes/readme.txt".to_string();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_assets(vec![acacia_editor::state::AssetEntry::new(
+        asset_id.clone(),
+        "readme",
+        "text",
+        asset_path.clone(),
+    )]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    assert!(session.select_asset(&asset_id).is_success());
+    *services.session().borrow_mut() = session;
+    services.execute_extension_command("menu:Assets/Inspect Note").unwrap();
+    let recorded = std::fs::read_to_string(fixture.path().join("close.txt")).unwrap();
+    assert_eq!(recorded, format!("menu:Assets/Inspect Note|{asset_id}|{asset_path}"));
+    services.shutdown_with_host();
+}
+
+#[test]
+fn asset_menu_item_enforces_extensions_on_execution() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let (fixture, services, _) = window_fixture(
+        r#"
+using Acacia.Editor;
+using Acacia.Editor.Authoring;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty")]
+public sealed class AssetFilterWindow : EditorWindow { }
+public static class AssetFilterProbe
+{
+    [MenuItem("Assets/Inspect Filtered", Extensions = new[] { ".txt" })]
+    public static void InspectFiltered(AssetActionContext context) =>
+        System.IO.File.AppendAllText(MARKER, $"inspect:{context.Path}\n");
+
+    [MenuItem("Assets/Touch Filtered", Extensions = new[] { ".txt" })]
+    public static void TouchFiltered() =>
+        System.IO.File.AppendAllText(MARKER, "touch\n");
+
+    [MenuItem("Assets/Inspect Unfiltered")]
+    public static void InspectUnfiltered(AssetActionContext context) =>
+        System.IO.File.AppendAllText(MARKER, $"any:{context.Path}\n");
+}
+"#,
+    );
+    let marker = fixture.path().join("close.txt");
+
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Inspect Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Touch Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    let unfiltered_error = services
+        .execute_extension_command("menu:Assets/Inspect Unfiltered")
+        .unwrap_err()
+        .to_string();
+    assert!(
+        unfiltered_error.contains("requires a selected asset"),
+        "{unfiltered_error}"
+    );
+    assert!(!marker.exists(), "refused asset actions must not invoke C# handlers");
+
+    let png_id = acacia_core::AssetId::new().to_string();
+    let txt_id = acacia_core::AssetId::new().to_string();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_assets(vec![
+        acacia_editor::state::AssetEntry::new(png_id.clone(), "logo", "image", "assets/icons/logo.png"),
+        acacia_editor::state::AssetEntry::new(txt_id.clone(), "readme", "text", "assets/notes/readme.txt"),
+    ]);
+    let mut session = acacia_editor::session::EditorSession::from_state(state);
+    assert!(session.select_asset(&png_id).is_success());
+    *services.session().borrow_mut() = session;
+
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Inspect Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(matches!(
+        services.execute_extension_command("menu:Assets/Touch Filtered"),
+        Err(crate::editor_services::ExtensionServiceError::CommandDisabled { .. })
+    ));
+    assert!(
+        !marker.exists(),
+        "extension-filtered asset actions must refuse a selected .png without running C#"
+    );
+
+    assert!(services.session().borrow_mut().select_asset(&txt_id).is_success());
+    services
+        .execute_extension_command("menu:Assets/Inspect Filtered")
+        .unwrap();
+    services
+        .execute_extension_command("menu:Assets/Touch Filtered")
+        .unwrap();
+    let recorded = std::fs::read_to_string(&marker).unwrap();
+    assert_eq!(recorded, "inspect:assets/notes/readme.txt\ntouch\n");
+    services.shutdown_with_host();
 }

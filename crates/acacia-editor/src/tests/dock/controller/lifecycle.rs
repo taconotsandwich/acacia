@@ -26,6 +26,8 @@ fn managed_panels_are_window_menu_entries_and_dock_like_registered_panels() {
         role: PanelRole::Inspector,
         default_region: Region::Right,
         default_floating: false,
+        min_size: None,
+        max_size: None,
     }]);
 
     let menu = state.window_menu_entries();
@@ -89,6 +91,8 @@ fn managed_panels_can_default_to_floating_without_being_remapped() {
         role: PanelRole::Render,
         default_region: Region::Center,
         default_floating: true,
+        min_size: None,
+        max_size: None,
     }]);
 
     state.toggle_panel("acacia.tests.floating.window");

@@ -521,11 +521,12 @@ internal static partial class EditorPluginBootstrap
         EditorPluginStartupSession current,
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
-        Action<string>? warn = null
+        Action<string>? warn = null,
+        EditorWindowStateLocation? state = null
     )
     {
         var next = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0)
+            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0, state)
         );
         var windows = current.Stop(warn ?? EditorReports.Warn);
         next.Start(next.SharesProjectWith(current) ? windows : null);

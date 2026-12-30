@@ -21,6 +21,40 @@ pub struct ManagedMenuEntry {
     pub enabled: bool,
     /// The chord that runs the command anywhere in the editor.
     pub shortcut: Option<ShortcutChord>,
+    /// Optional asset file extensions (lowercased with leading `.`) that limit
+    /// an `Assets/...` entry to matching assets.
+    pub extensions: Vec<String>,
+}
+
+/// Whether `path` matches one of `extensions`. An empty `extensions` slice
+/// matches every path (including no selection); non-empty filters require a
+/// selected path whose filename ends with one of the declared extensions.
+pub fn asset_path_matches_extensions(extensions: &[String], path: Option<&str>) -> bool {
+    if extensions.is_empty() {
+        return true;
+    }
+    let Some(path) = path else {
+        return false;
+    };
+    let file_name = path.rsplit(['/', '\\']).next().unwrap_or(path).to_ascii_lowercase();
+    extensions.iter().any(|extension| {
+        let lower = extension.to_ascii_lowercase();
+        let suffix = if lower.starts_with('.') {
+            lower
+        } else {
+            format!(".{lower}")
+        };
+        file_name.len() > suffix.len() && file_name.ends_with(&suffix)
+    })
+}
+
+impl ManagedMenuEntry {
+    /// Whether this entry applies to `path`. Entries without extension filters
+    /// match every path (including no selection); filtered entries require a
+    /// selected path whose filename ends with one of the declared extensions.
+    pub fn matches_asset_path(&self, path: Option<&str>) -> bool {
+        asset_path_matches_extensions(&self.extensions, path)
+    }
 }
 
 /// A declared shortcut: its command, its chord, and the window it is limited
@@ -88,7 +122,7 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
     let items = declarations
         .menu_items
         .iter()
-        .map(|item| (item.order, &item.path, &item.command_id));
+        .map(|item| (item.order, &item.path, &item.command_id, &[][..]));
     menu_entries(declarations, items)
 }
 
@@ -96,18 +130,23 @@ pub fn managed_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<Man
 pub fn managed_asset_menu_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
     let items = declarations.asset_actions.iter().filter_map(|action| {
         let command_id = action.command_id.as_ref()?;
-        Some((action.order, &action.menu_path, command_id))
+        Some((
+            action.order,
+            &action.menu_path,
+            command_id,
+            action.extensions.as_slice(),
+        ))
     });
     menu_entries(declarations, items)
 }
 
 fn menu_entries<'a>(
     declarations: &ManagedEditorDeclarations,
-    items: impl Iterator<Item = (i32, &'a String, &'a String)>,
+    items: impl Iterator<Item = (i32, &'a String, &'a String, &'a [String])>,
 ) -> Vec<ManagedMenuEntry> {
     let mut entries = items
-        .filter(|(_, _, command_id)| declarations.commands.iter().any(|command| &command.id == *command_id))
-        .map(|(order, path, command_id)| {
+        .filter(|(_, _, command_id, _)| declarations.commands.iter().any(|command| &command.id == *command_id))
+        .map(|(order, path, command_id, extensions)| {
             (
                 order,
                 path.clone(),
@@ -117,12 +156,38 @@ fn menu_entries<'a>(
                     unavailable: None,
                     enabled: true,
                     shortcut: global_shortcut(declarations, command_id),
+                    extensions: extensions.to_vec(),
                 },
             )
         })
         .collect::<Vec<_>>();
     entries.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
     entries.into_iter().map(|(_, _, entry)| entry).collect::<Vec<_>>()
+}
+
+/// Every declared command, with its global shortcut when one is declared.
+pub fn managed_command_entries(declarations: &ManagedEditorDeclarations) -> Vec<ManagedMenuEntry> {
+    let mut entries = declarations
+        .commands
+        .iter()
+        .map(|command| {
+            let title = if command.display_name.trim().is_empty() {
+                command.id.clone()
+            } else {
+                command.display_name.clone()
+            };
+            ManagedMenuEntry {
+                title,
+                command_id: command.id.clone(),
+                unavailable: None,
+                enabled: true,
+                shortcut: global_shortcut(declarations, &command.id),
+                extensions: Vec::new(),
+            }
+        })
+        .collect::<Vec<_>>();
+    entries.sort_by(|a, b| a.title.cmp(&b.title).then_with(|| a.command_id.cmp(&b.command_id)));
+    entries
 }
 
 fn global_shortcut(declarations: &ManagedEditorDeclarations, command_id: &str) -> Option<ShortcutChord> {
@@ -163,6 +228,8 @@ pub fn managed_window_panels(declarations: &ManagedEditorDeclarations) -> Vec<Ma
                 role: acacia_editor::dock::registry::role_for_region(default_region),
                 default_region,
                 default_floating,
+                min_size: None,
+                max_size: None,
             }
         })
         .collect::<Vec<_>>();
@@ -188,6 +255,8 @@ pub struct EditorDeclarationSnapshot {
     pub menus: Vec<ManagedMenuEntry>,
     /// The `Assets/...` menu entries, for the top Assets menu.
     pub asset_menus: Vec<ManagedMenuEntry>,
+    /// Every declared command, for command palette search beyond menus.
+    pub commands: Vec<ManagedMenuEntry>,
     pub shortcuts: Vec<ShortcutEntry>,
     pub windows: Vec<RegisteredWindowView>,
     /// The overlays each open viewport holds.
@@ -200,12 +269,33 @@ pub struct EditorDeclarationSnapshot {
 pub struct RegisteredWindowView {
     pub id: String,
     pub declaration_id: String,
+    /// The human-readable title shown in tabs and the command palette.
+    pub title: String,
     pub instance: u64,
     pub error: Option<String>,
     /// The project-relative document the open window presents in its panel.
     pub document: Option<String>,
     /// How many repaints the open window requested; a change republishes it.
     pub repaints: u64,
+}
+
+fn resolved_window_title(
+    declarations: &ManagedEditorDeclarations,
+    id: &str,
+    declaration_id: &str,
+    runtime_title: &str,
+) -> String {
+    if !runtime_title.trim().is_empty() {
+        return runtime_title.to_owned();
+    }
+    declarations
+        .windows
+        .iter()
+        .find(|window| window.id == declaration_id)
+        .map(|window| window.title.as_str())
+        .filter(|title| !title.trim().is_empty())
+        .unwrap_or(id)
+        .to_owned()
 }
 
 impl EditorDeclarationSnapshot {
@@ -226,12 +316,15 @@ impl EditorDeclarationSnapshot {
                 .into_iter()
                 .map(|id| {
                     let content = services.extension_window_content(&id).unwrap_or_default();
+                    let declaration_id = if content.declaration_id.is_empty() {
+                        id.clone()
+                    } else {
+                        content.declaration_id
+                    };
+                    let title = resolved_window_title(&declarations, &id, &declaration_id, &content.title);
                     RegisteredWindowView {
-                        declaration_id: if content.declaration_id.is_empty() {
-                            id.clone()
-                        } else {
-                            content.declaration_id
-                        },
+                        title,
+                        declaration_id,
                         error: services.extension_window_error(&id),
                         id,
                         instance: content.instance,
@@ -258,6 +351,7 @@ impl EditorDeclarationSnapshot {
                 .into_iter()
                 .map(menu)
                 .collect(),
+            commands: managed_command_entries(&declarations).into_iter().map(menu).collect(),
             overlays: services.viewport_overlays(),
             settings_page: services.settings_page(),
             shortcuts: shortcut_entries(&declarations)
@@ -268,5 +362,94 @@ impl EditorDeclarationSnapshot {
                 })
                 .collect(),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::managed_editor::{CommandDeclaration, EditorWindowDeclaration, ShortcutDeclaration};
+
+    #[test]
+    fn managed_command_entries_carry_titles_and_global_shortcuts() {
+        let declarations = ManagedEditorDeclarations {
+            commands: vec![
+                CommandDeclaration {
+                    id: "studio.beta".into(),
+                    display_name: "Beta Action".into(),
+                    category: "Tools".into(),
+                    description: String::new(),
+                },
+                CommandDeclaration {
+                    id: "studio.blank".into(),
+                    display_name: "   ".into(),
+                    category: "Tools".into(),
+                    description: String::new(),
+                },
+            ],
+            shortcuts: vec![
+                ShortcutDeclaration {
+                    command_id: "studio.beta".into(),
+                    shortcut: "F9".into(),
+                    context: None,
+                },
+                ShortcutDeclaration {
+                    command_id: "studio.blank".into(),
+                    shortcut: "F8".into(),
+                    context: Some("studio.window".into()),
+                },
+            ],
+            ..Default::default()
+        };
+
+        let entries = managed_command_entries(&declarations);
+        assert_eq!(entries.len(), 2);
+        assert_eq!(entries[0].title, "Beta Action");
+        assert_eq!(entries[0].command_id, "studio.beta");
+        assert_eq!(entries[0].shortcut, Some(ShortcutChord::parse("F9").unwrap()));
+        assert_eq!(entries[1].title, "studio.blank");
+        assert_eq!(entries[1].shortcut, None);
+    }
+
+    #[test]
+    fn resolved_window_title_prefers_runtime_then_declared_then_id() {
+        let declarations = ManagedEditorDeclarations {
+            windows: vec![EditorWindowDeclaration {
+                id: "studio.tool".into(),
+                title: "Declared Tool".into(),
+                category: "Tools".into(),
+                default_dock_area: "Right".into(),
+                instances: Default::default(),
+                opens: Vec::new(),
+            }],
+            ..Default::default()
+        };
+
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.tool#2", "studio.tool", "Runtime Title"),
+            "Runtime Title"
+        );
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.tool#2", "studio.tool", "   "),
+            "Declared Tool"
+        );
+        assert_eq!(
+            resolved_window_title(&declarations, "studio.unknown", "studio.unknown", ""),
+            "studio.unknown"
+        );
+    }
+
+    #[test]
+    fn asset_path_matches_extensions_handles_slashes_case_and_empty_filters() {
+        let empty: Vec<String> = Vec::new();
+        assert!(asset_path_matches_extensions(&empty, None));
+        assert!(asset_path_matches_extensions(&empty, Some("assets/icon.png")));
+
+        let filters = vec![".txt".to_string(), "md".to_string()];
+        assert!(!asset_path_matches_extensions(&filters, None));
+        assert!(!asset_path_matches_extensions(&filters, Some("assets/.txt")));
+        assert!(!asset_path_matches_extensions(&filters, Some("assets/icon.png")));
+        assert!(asset_path_matches_extensions(&filters, Some("assets/notes/README.TXT")));
+        assert!(asset_path_matches_extensions(&filters, Some("assets\\notes\\guide.md")));
     }
 }

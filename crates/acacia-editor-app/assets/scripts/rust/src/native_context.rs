@@ -105,7 +105,7 @@ impl crate::EditorShell {
         let menu = match popup {
             "hierarchy-menu" => Some(self.hierarchy.menu(&snapshot, &self.authoring)),
             "structure-menu" => Some(self.structure_authoring.menu(&snapshot)),
-            "asset-context" => Some(self.asset_actions.menu(&snapshot)),
+            "asset-context" => Some(self.asset_actions.menu(&snapshot, &self.authoring)),
             "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                 self.inspector.menus.menu(&snapshot, popup)
             }
@@ -253,13 +253,16 @@ impl crate::EditorShell {
             "inspector-component-menu" | "inspector-overrides-menu" | "inspector-more-menu" => {
                 self.inspector.menus.choose(command, session)
             }
-            "asset-context" => self.asset_actions.choose(command, session).map(|request| {
-                if let Some(request) = request
-                    && let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()
-                {
-                    platform.requests.push(request);
-                }
-            }),
+            "asset-context" => self
+                .asset_actions
+                .choose(command, session, &self.authoring)
+                .map(|request| {
+                    if let Some(request) = request
+                        && let Some(mut platform) = cx.resource_mut::<crate::platform::EditorPlatform>()
+                    {
+                        platform.requests.push(request);
+                    }
+                }),
             _ => self
                 .panels
                 .iter_mut()

@@ -157,6 +157,7 @@ mod tests {
             unavailable: None,
             enabled: true,
             shortcut: None,
+            extensions: Vec::new(),
         }
     }
 

@@ -4,7 +4,7 @@
 
 use acacia_core::Entity;
 use acacia_editor::dock::controller::DockLeaf;
-use acacia_editor_host::managed_editor::presentation::ShortcutEntry;
+use acacia_editor_host::{managed_editor::presentation::ShortcutEntry, session_thread::SessionHandle};
 use acacia_script_rs::script::ScriptCtx;
 use acacia_ui_mount::engine::element_focus_within;
 use acacia_window::{WindowId, WindowInputFrames, WindowKeyPress, WindowMenu, WindowMenuEntry, WindowMenus, Windows};
@@ -86,6 +86,18 @@ fn preferred_binding<'a>(
         .or_else(|| shortcuts().find(|entry| entry.context.is_none()))
 }
 
+fn shortcut_enabled(authoring: &EditorAuthoring, entry: &ShortcutEntry, selected_asset_path: Option<&str>) -> bool {
+    if !entry.enabled {
+        return false;
+    }
+    authoring
+        .declarations
+        .asset_menus
+        .iter()
+        .find(|asset| asset.command_id == entry.command_id)
+        .is_none_or(|asset| asset.matches_asset_path(selected_asset_path))
+}
+
 impl EditorShell {
     /// Follows this frame's keyboard focus and pointer presses in `window`.
     /// An inactive window has no focused panel, but keeps the one it had for
@@ -154,6 +166,7 @@ impl EditorShell {
     pub(super) fn take_menu_actions(
         &self,
         cx: &mut ScriptCtx,
+        session: &SessionHandle,
         window: Option<WindowId>,
         text_focused: bool,
     ) -> (Vec<String>, crate::key_claims::KeyClaims) {
@@ -197,6 +210,7 @@ impl EditorShell {
             return (queued, claimed);
         }
         let mut declared = Vec::new();
+        let mut selected_asset_path: Option<Option<String>> = None;
         for press in &presses {
             let Some(entry) = binding(&self.authoring, focused.as_deref(), press) else {
                 continue;
@@ -212,7 +226,11 @@ impl EditorShell {
             }) {
                 queued.remove(index);
             }
-            if entry.enabled {
+            let selected = selected_asset_path.get_or_insert_with(|| {
+                let snapshot = session.read().snapshot;
+                acacia_editor::presentation::assets::selected_asset(&snapshot).map(|asset| asset.path.clone())
+            });
+            if shortcut_enabled(&self.authoring, entry, selected.as_deref()) {
                 declared.push(format!("managed:{}", entry.command_id));
             }
         }
@@ -323,5 +341,41 @@ mod tests {
             Some("palette.next")
         );
         assert!(binding(&authoring, Some("viewport"), &press).is_none());
+    }
+
+    #[test]
+    fn extension_filtered_asset_shortcut_is_enabled_only_for_matching_asset_paths() {
+        use acacia_editor_host::managed_editor::presentation::ManagedMenuEntry;
+
+        let mut authoring = EditorAuthoring::default();
+        let entry = ShortcutEntry {
+            command_id: "menu:Assets/Inspect Note".into(),
+            chord: ShortcutChord::parse("F9").unwrap(),
+            context: None,
+            enabled: true,
+        };
+        authoring.declarations.asset_menus.push(ManagedMenuEntry {
+            title: "Assets/Inspect Note".into(),
+            command_id: "menu:Assets/Inspect Note".into(),
+            unavailable: None,
+            enabled: true,
+            shortcut: Some(entry.chord.clone()),
+            extensions: vec![".txt".into()],
+        });
+
+        assert!(!shortcut_enabled(&authoring, &entry, None));
+        assert!(!shortcut_enabled(&authoring, &entry, Some("assets/icons/logo.png")));
+        assert!(shortcut_enabled(&authoring, &entry, Some("assets/notes/readme.txt")));
+        assert!(shortcut_enabled(&authoring, &entry, Some("assets\\notes\\README.TXT")));
+
+        let disabled = ShortcutEntry {
+            enabled: false,
+            ..entry
+        };
+        assert!(!shortcut_enabled(
+            &authoring,
+            &disabled,
+            Some("assets/notes/readme.txt")
+        ));
     }
 }

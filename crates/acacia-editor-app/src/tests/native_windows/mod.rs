@@ -89,7 +89,7 @@ fn world_with_main_window(desktop_origin: Option<[i32; 2]>) -> World {
 fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
     let mut world = world_with_main_window(Some([100, 40]));
 
-    let id = open_floating_window(&mut world, "Inspector");
+    let id = open_floating_window(&mut world, "Inspector", None, None);
 
     let state = world.resource::<Windows>().get(id).cloned().unwrap();
     assert_eq!(state.title, "Inspector");
@@ -115,7 +115,7 @@ fn a_floating_panel_opens_at_its_own_size_below_and_right_of_the_main_window() {
 #[test]
 fn a_floating_panels_minimum_size_follows_the_scale_of_its_own_window() {
     let mut world = world_with_main_window(Some([100, 40]));
-    let id = open_floating_window(&mut world, "Inspector");
+    let id = open_floating_window(&mut world, "Inspector", None, None);
     world.resource_mut::<WindowCommands>().queue.clear();
     let min_size = |size| WindowCommand::SetMinSize { id, size: Some(size) };
 
@@ -136,10 +136,53 @@ fn a_floating_panels_minimum_size_follows_the_scale_of_its_own_window() {
 fn without_the_main_window_origin_the_platform_places_a_floating_panel() {
     let mut world = world_with_main_window(None);
 
-    let id = open_floating_window(&mut world, "Graph");
+    let id = open_floating_window(&mut world, "Graph", None, None);
 
     let windows = world.resource::<Windows>();
     assert_eq!(windows.get(id).unwrap().desktop_origin, None);
+}
+
+#[test]
+fn a_floating_panel_applies_declared_min_and_max_sizes() {
+    let mut world = world_with_main_window(Some([100, 40]));
+
+    let id = open_floating_window(
+        &mut world,
+        "Bounded",
+        Some([420.0, 260.0]),
+        Some([Some(640.0), Some(480.0)]),
+    );
+
+    let state = world.resource::<Windows>().get(id).cloned().unwrap();
+    // Opening height 620 is clamped to max 480 -> at scale 2.0: 1040 x 960.
+    assert_eq!((state.width, state.height), (1040, 960));
+    world.resource_mut::<WindowCommands>().queue.clear();
+
+    keep_logical_sizes(&mut world);
+    world.resource_mut::<Windows>().get_mut(id).unwrap().scale_factor = 1.0;
+    keep_logical_sizes(&mut world);
+
+    assert_eq!(
+        world.resource::<WindowCommands>().queue,
+        [
+            WindowCommand::SetMinSize {
+                id,
+                size: Some([840, 520]),
+            },
+            WindowCommand::SetMaxSize {
+                id,
+                size: Some([1280, 960]),
+            },
+            WindowCommand::SetMinSize {
+                id,
+                size: Some([420, 260]),
+            },
+            WindowCommand::SetMaxSize {
+                id,
+                size: Some([640, 480]),
+            },
+        ]
+    );
 }
 
 /// A frame with no dock request, no closed window and the dock area it had

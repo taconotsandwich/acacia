@@ -39,7 +39,7 @@ public sealed class Hooks : EditorWindow
     private static void Log(string name) => System.IO.File.AppendAllText(MARKER, name + "\n");
     public override void OnFocus() => Log("focus");
     public override void OnLostFocus() => Log("lost");
-    public override void OnSelectionChanged() => Log("selection");
+    protected override void OnSelectionChanged() => Log("selection");
     protected override void OnHierarchyChanged() => Log("hierarchy");
     protected override void OnProjectChanged() => Log("project");
     protected override void OnBecameVisible() => Log("visible");
@@ -377,6 +377,7 @@ fn open_window_documents_and_repaints_reach_their_panel_views() {
     let closed = RegisteredWindowView {
         id: "main".into(),
         declaration_id: "main".into(),
+        title: "first main".into(),
         ..Default::default()
     };
     assert_eq!(view("main"), closed);

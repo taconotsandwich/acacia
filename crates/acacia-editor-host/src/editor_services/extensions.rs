@@ -431,11 +431,38 @@ impl EditorServices {
         if !self.extension_command_enabled(id) {
             return Err(super::ExtensionServiceError::CommandDisabled { id: id.to_owned() });
         }
+        let asset_action = self
+            .managed_editor
+            .borrow()
+            .asset_actions
+            .iter()
+            .find(|action| action.command_id.as_deref() == Some(id))
+            .map(|action| (action.id.clone(), action.extensions.clone()));
+        let selected_asset = asset_action.as_ref().and_then(|_| {
+            let snapshot = self.session.borrow().snapshot();
+            acacia_editor::presentation::assets::selected_asset(&snapshot)
+                .map(|asset| (asset.id.clone(), asset.path.clone()))
+        });
+        if let Some((_, extensions)) = &asset_action {
+            let selected_path = selected_asset.as_ref().map(|(_, path)| path.as_str());
+            if !extensions.is_empty()
+                && !crate::managed_editor::presentation::asset_path_matches_extensions(extensions, selected_path)
+            {
+                return Err(super::ExtensionServiceError::CommandDisabled { id: id.to_owned() });
+            }
+        }
         let result = {
             let _host = self.extension_scope();
             let provider = self.extension_invocations.borrow().command(id)?;
             match provider {
-                ExtensionProvider::CoreClr => crate::managed_editor::execute_command(id).map_err(Into::into),
+                ExtensionProvider::CoreClr => {
+                    if let (Some((action_id, _)), Some((asset_id, asset_path))) = (asset_action, selected_asset) {
+                        crate::managed_editor::execute_asset_action(&action_id, &asset_id, &asset_path)
+                            .map_err(Into::into)
+                    } else {
+                        crate::managed_editor::execute_command(id).map_err(Into::into)
+                    }
+                }
                 ExtensionProvider::Native => self.run_native_command(id),
                 provider => self
                     .call_rust_editor_typed(provider, "command", id.into())

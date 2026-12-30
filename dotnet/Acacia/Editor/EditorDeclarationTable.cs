@@ -27,7 +27,7 @@ public sealed class EditorDeclarationTable
     private readonly List<MenuItemDescriptor> _menuItems = new();
     private readonly List<EditorMenuValidatorEntry> _validators = new();
     private readonly List<EditorShortcutEntry> _shortcuts = new();
-    private readonly List<AssetActionDescriptor> _assetActions = new();
+    private readonly List<EditorAssetActionEntry> _assetActions = new();
     private readonly List<NodeCreationDescriptor> _nodeCreations = new();
     private readonly List<EditorWindowEntry> _windows = new();
     private readonly HashSet<string> _windowUpdates = new(StringComparer.Ordinal);
@@ -129,18 +129,29 @@ public sealed class EditorDeclarationTable
         _shortcuts.Add(new EditorShortcutEntry(commandId, shortcut, context));
 
     /// <summary>
-    /// An <c>[MenuItem("Assets/...")]</c>: an action on any asset that runs <paramref name="commandId"/>.
+    /// An <c>[MenuItem("Assets/...")]</c>: an action on matching assets that runs <paramref name="handler"/>
+    /// or <paramref name="commandId"/>.
     /// </summary>
-    public void AssetAction(string commandId, string menuPath, string displayName, int order) =>
+    public void AssetAction(
+        string commandId,
+        string menuPath,
+        string displayName,
+        int order,
+        string[]? extensions = null,
+        Action<AssetActionContext>? handler = null
+    ) =>
         _assetActions.Add(
-            new AssetActionDescriptor(
-                commandId,
-                menuPath,
-                displayName,
-                Array.Empty<string>(),
-                "document",
-                order,
-                commandId
+            new EditorAssetActionEntry(
+                new AssetActionDescriptor(
+                    commandId,
+                    menuPath,
+                    displayName,
+                    extensions ?? Array.Empty<string>(),
+                    "document",
+                    order,
+                    commandId
+                ),
+                handler
             )
         );
 
@@ -340,6 +351,23 @@ public sealed class EditorDeclarationTable
     public static Func<bool> StaticPredicate(Type type, string methodName) =>
         StaticMethod(type, methodName).CreateDelegate<Func<bool>>();
 
+    /// <summary>A static asset-action method the generated code cannot name directly, bound by name.</summary>
+    public static Action<AssetActionContext> StaticAssetAction(Type type, string methodName)
+    {
+        var method = type.GetMethod(
+            methodName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            new[] { typeof(AssetActionContext) }
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
+        return method.CreateDelegate<Action<AssetActionContext>>();
+    }
+
+    /// <summary>
+    /// Fallback command delegate for an <c>Assets/</c> item that requires an <see cref="AssetActionContext"/>.
+    /// </summary>
+    public static Action MissingAssetActionContext(string commandId) =>
+        () => throw new InvalidOperationException($"Asset action '{commandId}' requires a selected asset.");
+
     private static MethodInfo StaticMethod(Type type, string methodName) =>
         type.GetMethod(
             methodName,
@@ -414,8 +442,9 @@ public sealed class EditorDeclarationTable
 
         foreach (var action in _assetActions)
         {
-            var commandId = action.Id;
-            AssetActionRegistry.Register(action, _ => EditorCommands.Execute(commandId));
+            var commandId = action.Descriptor.Id;
+            Action<AssetActionContext> handler = action.Handler ?? (_ => EditorCommands.Execute(commandId));
+            AssetActionRegistry.Register(action.Descriptor, handler);
         }
 
         foreach (var entry in _nodeCreations)
@@ -428,4 +457,6 @@ public sealed class EditorDeclarationTable
             EditorCommands.RegisterShortcut(new ShortcutBinding(shortcut.CommandId, shortcut.Shortcut));
         }
     }
+
+    private sealed record EditorAssetActionEntry(AssetActionDescriptor Descriptor, Action<AssetActionContext>? Handler);
 }

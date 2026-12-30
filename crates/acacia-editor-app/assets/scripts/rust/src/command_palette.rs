@@ -376,11 +376,54 @@ fn build_catalog(
 ) -> Vec<PaletteItem> {
     let mut items = Vec::new();
     let mut seen_commands = BTreeSet::new();
+    let mut menu_commands = BTreeSet::new();
     for menu in menus {
         if menu.id == "project-switcher-menu" {
             continue;
         }
-        collect_menu_commands(menu, &mut seen_commands, &mut items);
+        collect_menu_commands(menu, &mut seen_commands, &mut menu_commands, &mut items);
+    }
+    for entry in &authoring.declarations.commands {
+        if !entry.enabled || entry.unavailable.is_some() {
+            continue;
+        }
+        if authoring
+            .declarations
+            .menus
+            .iter()
+            .chain(&authoring.declarations.asset_menus)
+            .any(|menu_entry| menu_entry.command_id == entry.command_id)
+            || authoring
+                .declarations
+                .nodes
+                .iter()
+                .any(|node| node.command_id.as_deref() == Some(entry.command_id.as_str()))
+        {
+            continue;
+        }
+        let id = format!("managed:{}", entry.command_id);
+        if menu_commands.contains(&id) || !seen_commands.insert(id.clone()) {
+            continue;
+        }
+        let label = if entry.title.trim().is_empty() {
+            entry.command_id.clone()
+        } else {
+            entry.title.clone()
+        };
+        let shortcut = entry
+            .shortcut
+            .as_ref()
+            .map(|chord| crate::menus::shortcut_text(&crate::menus::model::shortcut(chord)))
+            .unwrap_or_default();
+        items.push(PaletteItem {
+            key: format!("cmd:{id}"),
+            label_lower: label.to_ascii_lowercase(),
+            label,
+            category: "Command",
+            icon: "palette-icon-command",
+            shortcut,
+            target: PaletteTarget::Command(id),
+        });
     }
     let mut seen_panels = BTreeSet::new();
     if let Some(frame) = dock_frame {
@@ -415,10 +458,15 @@ fn build_catalog(
     }
     for window in &authoring.declarations.windows {
         if seen_panels.insert(window.id.clone()) {
+            let label = if window.title.trim().is_empty() {
+                window.id.clone()
+            } else {
+                window.title.clone()
+            };
             items.push(PaletteItem {
                 key: format!("panel:{}", window.id),
-                label: window.id.clone(),
-                label_lower: window.id.to_ascii_lowercase(),
+                label_lower: label.to_ascii_lowercase(),
+                label,
                 category: "Panel",
                 icon: "palette-icon-panel",
                 shortcut: String::new(),
@@ -458,10 +506,16 @@ fn build_catalog(
     items
 }
 
-fn collect_menu_commands(menu: &WindowMenu, seen: &mut BTreeSet<String>, out: &mut Vec<PaletteItem>) {
+fn collect_menu_commands(
+    menu: &WindowMenu,
+    seen: &mut BTreeSet<String>,
+    menu_commands: &mut BTreeSet<String>,
+    out: &mut Vec<PaletteItem>,
+) {
     for entry in &menu.entries {
         match entry {
             WindowMenuEntry::Item(item) => {
+                menu_commands.insert(item.id.clone());
                 if !item.enabled_for(false)
                     || item.id == "command-palette"
                     || item.id.starts_with("panel:")
@@ -485,8 +539,137 @@ fn collect_menu_commands(menu: &WindowMenu, seen: &mut BTreeSet<String>, out: &m
                     target: PaletteTarget::Command(item.id.clone()),
                 });
             }
-            WindowMenuEntry::Menu(submenu) => collect_menu_commands(submenu, seen, out),
+            WindowMenuEntry::Menu(submenu) => collect_menu_commands(submenu, seen, menu_commands, out),
             WindowMenuEntry::Separator | WindowMenuEntry::System(_) => {}
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use acacia_editor_host::managed_editor::{
+        ShortcutChord,
+        presentation::{ManagedMenuEntry, NodeCreateMenuEntry, RegisteredWindowView},
+    };
+    use acacia_window::WindowMenuItem;
+
+    #[test]
+    fn build_catalog_includes_non_menu_commands_and_skips_menu_or_disabled_ones() {
+        let mut authoring = EditorAuthoring::default();
+        authoring.declarations.commands.push(ManagedMenuEntry {
+            title: "Ping World".into(),
+            command_id: "studio.ping".into(),
+            unavailable: None,
+            enabled: true,
+            shortcut: Some(ShortcutChord::parse("F9").unwrap()),
+            extensions: Vec::new(),
+        });
+        authoring.declarations.commands.push(ManagedMenuEntry {
+            title: "Unavailable Command".into(),
+            command_id: "studio.missing".into(),
+            unavailable: Some("missing handler".into()),
+            enabled: true,
+            shortcut: None,
+            extensions: Vec::new(),
+        });
+        authoring.declarations.commands.push(ManagedMenuEntry {
+            title: "Disabled Command".into(),
+            command_id: "studio.disabled".into(),
+            unavailable: None,
+            enabled: false,
+            shortcut: None,
+            extensions: Vec::new(),
+        });
+        authoring.declarations.commands.push(ManagedMenuEntry {
+            title: "Inspect Model".into(),
+            command_id: "menu:Assets/Inspect Model".into(),
+            unavailable: None,
+            enabled: true,
+            shortcut: None,
+            extensions: Vec::new(),
+        });
+        authoring.declarations.asset_menus.push(ManagedMenuEntry {
+            title: "Assets/Inspect Model".into(),
+            command_id: "menu:Assets/Inspect Model".into(),
+            unavailable: None,
+            enabled: true,
+            shortcut: None,
+            extensions: vec![".glb".into()],
+        });
+        authoring.declarations.commands.push(ManagedMenuEntry {
+            title: "Spawn Node".into(),
+            command_id: "menu:Create/Spawner".into(),
+            unavailable: None,
+            enabled: true,
+            shortcut: None,
+            extensions: Vec::new(),
+        });
+        authoring.declarations.nodes.push(NodeCreateMenuEntry {
+            id: "menu:Create/Spawner".into(),
+            title: "Spawner".into(),
+            dimension: "General".into(),
+            command_id: Some("menu:Create/Spawner".into()),
+            enabled: true,
+        });
+
+        let menus = vec![WindowMenu::new(
+            "menu-assets",
+            "Assets",
+            vec![WindowMenuEntry::Item(WindowMenuItem::new(
+                "managed:menu:Assets/Inspect Model",
+                "Inspect Model",
+                false,
+            ))],
+        )];
+
+        crate::initialize_editor_registry();
+        let snapshot = acacia_editor::session::EditorSession::new().snapshot();
+        let catalog = build_catalog(&snapshot, &menus, None, &authoring);
+        let ping = catalog
+            .iter()
+            .find(|item| item.target == PaletteTarget::Command("managed:studio.ping".into()))
+            .expect("non-menu command appears");
+        assert_eq!(ping.label, "Ping World");
+        assert_eq!(ping.shortcut, "F9");
+        assert!(!catalog.iter().any(|item| matches!(
+            &item.target,
+            PaletteTarget::Command(id)
+                if id == "managed:studio.missing"
+                    || id == "managed:studio.disabled"
+                    || id == "managed:menu:Assets/Inspect Model"
+                    || id == "managed:menu:Create/Spawner"
+        )));
+    }
+
+    #[test]
+    fn build_catalog_uses_declared_window_title_and_falls_back_to_id() {
+        let mut authoring = EditorAuthoring::default();
+        authoring.declarations.windows.push(RegisteredWindowView {
+            id: "studio.tool".into(),
+            declaration_id: "studio.tool".into(),
+            title: "Studio Tool".into(),
+            ..Default::default()
+        });
+        authoring.declarations.windows.push(RegisteredWindowView {
+            id: "studio.untitled".into(),
+            declaration_id: "studio.untitled".into(),
+            title: "   ".into(),
+            ..Default::default()
+        });
+
+        crate::initialize_editor_registry();
+        let snapshot = acacia_editor::session::EditorSession::new().snapshot();
+        let catalog = build_catalog(&snapshot, &[], None, &authoring);
+        let titled = catalog
+            .iter()
+            .find(|item| item.target == PaletteTarget::Panel("studio.tool".into()))
+            .expect("titled window present");
+        assert_eq!(titled.label, "Studio Tool");
+        let untitled = catalog
+            .iter()
+            .find(|item| item.target == PaletteTarget::Panel("studio.untitled".into()))
+            .expect("untitled window present");
+        assert_eq!(untitled.label, "studio.untitled");
     }
 }

@@ -80,7 +80,7 @@ impl TearoffWorkload {
         for trial in 0..2 {
             observed(TearoffEvent::Trial(trial));
             observed(TearoffEvent::Begin(TearoffPhase::CreateCanvas));
-            let (window, canvas) = crate::native_windows::create_canvas_window(&mut self.app.world, "Log")
+            let (window, canvas) = crate::native_windows::create_canvas_window(&mut self.app.world, "Log", None, None)
                 .expect("create the secondary canvas");
             observed(TearoffEvent::End(TearoffPhase::CreateCanvas));
             self.configure_secondary(window);

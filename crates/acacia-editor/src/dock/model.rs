@@ -145,6 +145,15 @@ impl DockNode {
     }
 }
 
+/// Fraction bounds applied to the two children on either side of a splitter.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SplitBounds {
+    pub min_before: f32,
+    pub min_after: f32,
+    pub max_before: Option<f32>,
+    pub max_after: Option<f32>,
+}
+
 /// The dock layout: a tree rooted at a single node plus convenience operations.
 #[derive(Clone, Debug, PartialEq)]
 pub struct DockTree {
@@ -235,17 +244,10 @@ impl DockTree {
 
     /// Move the boundary between children `gutter` and `gutter + 1` of the split
     /// at `split_path` to `fraction` (0..1 of the split's extent), keeping the
-    /// pair's combined weight constant and never shrinking either side below its
-    /// side-specific minimum fraction. Absolute (not incremental) so it tracks
-    /// the cursor without drift as the handle re-solves under it.
-    pub fn set_split_boundary(
-        &mut self,
-        split_path: &[usize],
-        gutter: usize,
-        fraction: f32,
-        min_before_fraction: f32,
-        min_after_fraction: f32,
-    ) {
+    /// pair's combined weight constant and clamping both sides to their minimum
+    /// and maximum fractions. Absolute (not incremental) so it tracks the
+    /// cursor without drift as the handle re-solves under it.
+    pub fn set_split_boundary(&mut self, split_path: &[usize], gutter: usize, fraction: f32, bounds: SplitBounds) {
         if let Some(DockNode::Split { children, .. }) = self.node_at_mut(split_path) {
             if gutter + 1 >= children.len() {
                 return;
@@ -253,10 +255,31 @@ impl DockTree {
             let total: f32 = children.iter().map(|c| c.weight).sum::<f32>().max(f32::EPSILON);
             let cum_before: f32 = children[..gutter].iter().map(|c| c.weight).sum();
             let pair = children[gutter].weight + children[gutter + 1].weight;
-            let min_before = min_before_fraction * total;
-            let min_after = min_after_fraction * total;
+            let raw_min_before = bounds.min_before.max(0.0) * total;
+            let raw_min_after = bounds.min_after.max(0.0) * total;
+            let (min_before, min_after) =
+                if raw_min_before + raw_min_after > pair && raw_min_before + raw_min_after > f32::EPSILON {
+                    let scale = pair / (raw_min_before + raw_min_after);
+                    (raw_min_before * scale, raw_min_after * scale)
+                } else {
+                    (raw_min_before, raw_min_after)
+                };
+            let mut low = min_before;
+            let mut high = (pair - min_after).max(min_before);
+            if let Some(max_after) = bounds.max_after.filter(|value| value.is_finite() && *value > 0.0) {
+                let min_from_after_max = (pair - max_after * total).max(0.0);
+                if min_from_after_max <= high {
+                    low = low.max(min_from_after_max);
+                }
+            }
+            if let Some(max_before) = bounds.max_before.filter(|value| value.is_finite() && *value > 0.0) {
+                let max_from_before_max = (max_before * total).min(pair);
+                if max_from_before_max >= low {
+                    high = high.min(max_from_before_max);
+                }
+            }
             let desired_a = fraction * total - cum_before;
-            let new_a = desired_a.clamp(min_before, (pair - min_after).max(min_before));
+            let new_a = desired_a.clamp(low, high.max(low));
             children[gutter].weight = new_a;
             children[gutter + 1].weight = pair - new_a;
         }

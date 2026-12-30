@@ -285,11 +285,21 @@ pub fn build(
         WindowMenu::new("menu-window", "Window", panels),
     ];
     let mut managed = WindowMenu::new("menu-managed", "Managed", Vec::new());
-    let declared = authoring
+    let selected_asset_path =
+        acacia_editor::presentation::assets::selected_asset(snapshot).map(|asset| asset.path.as_str());
+    let asset_menus: Vec<ManagedMenuEntry> = authoring
         .declarations
-        .menus
+        .asset_menus
         .iter()
-        .chain(&authoring.declarations.asset_menus);
+        .cloned()
+        .map(|mut entry| {
+            if !entry.matches_asset_path(selected_asset_path) {
+                entry.enabled = false;
+            }
+            entry
+        })
+        .collect();
+    let declared = authoring.declarations.menus.iter().chain(&asset_menus);
     super::declared::place(&mut menus, &mut managed, declared);
     if !native {
         super::declared::slot(&mut menus, &mut managed);

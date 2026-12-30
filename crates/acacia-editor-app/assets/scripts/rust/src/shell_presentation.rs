@@ -223,7 +223,7 @@ impl EditorShell {
         let context = [
             Some(self.hierarchy.menu(&snapshot.snapshot, &self.authoring)),
             Some(self.structure_authoring.menu(&snapshot.snapshot)),
-            Some(self.asset_actions.menu(&snapshot.snapshot)),
+            Some(self.asset_actions.menu(&snapshot.snapshot, &self.authoring)),
             self.inspector
                 .menus
                 .menu(&snapshot.snapshot, "inspector-component-menu"),

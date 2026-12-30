@@ -330,3 +330,119 @@ fn command_palette_panel_row_icon_keeps_width_gap_and_full_label() {
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
+
+#[test]
+fn command_palette_lists_non_menu_commands_and_shows_window_titles() {
+    use acacia_editor_host::managed_editor::{
+        AssetActionDeclaration, CommandDeclaration, EditorWindowDeclaration, ExtensionProvider,
+        LoadedEditorDeclarations, ManagedEditorDeclarations, ShortcutDeclaration,
+        presentation::EditorDeclarationSnapshot,
+    };
+    use acacia_editor_ui::authoring::EditorAuthoring;
+
+    let (mut app, thread, entity) = service_fixture();
+    let declarations = thread
+        .handle()
+        .with_services(|services| {
+            services
+                .install_extensions(LoadedEditorDeclarations::from_provider(
+                    ManagedEditorDeclarations {
+                        commands: vec![
+                            CommandDeclaration {
+                                id: "studio.ping".into(),
+                                display_name: "Ping World".into(),
+                                category: "Shortcuts".into(),
+                                description: String::new(),
+                            },
+                            CommandDeclaration {
+                                id: "menu:Assets/Inspect Model".into(),
+                                display_name: "Inspect Model".into(),
+                                category: "Assets".into(),
+                                description: String::new(),
+                            },
+                        ],
+                        shortcuts: vec![ShortcutDeclaration {
+                            command_id: "studio.ping".into(),
+                            shortcut: "F9".into(),
+                            context: None,
+                        }],
+                        asset_actions: vec![AssetActionDeclaration {
+                            id: "menu:Assets/Inspect Model".into(),
+                            menu_path: "Assets/Inspect Model".into(),
+                            display_name: "Inspect Model".into(),
+                            extensions: vec![".glb".into()],
+                            icon_id: "document".into(),
+                            order: 0,
+                            command_id: Some("menu:Assets/Inspect Model".into()),
+                        }],
+                        windows: vec![EditorWindowDeclaration {
+                            id: "studio.palette_tool".into(),
+                            title: "Palette Tool".into(),
+                            category: "Tools".into(),
+                            default_dock_area: "Right".into(),
+                            instances: Default::default(),
+                            opens: Vec::new(),
+                        }],
+                        ..Default::default()
+                    },
+                    ExtensionProvider::CoreClr,
+                ))
+                .unwrap();
+            EditorDeclarationSnapshot::from_services(services)
+        })
+        .unwrap();
+    app.world.resource_mut::<EditorAuthoring>().declarations = declarations;
+    run_until_idle(&mut app);
+    if let Some(frame) = app.world.resource_mut::<EditorDock>().frames.get_mut(&0) {
+        frame.menu.retain(|entry| entry.id != "studio.palette_tool");
+    }
+
+    let trigger = menus::point(&app, entity, "command-palette-trigger", None);
+    click_at(&mut app, trigger);
+    let source = input_source(&app, entity);
+
+    type_field(&mut app, entity, &source, "Ping World");
+    let ping_key = acacia_ui_mount::UISelectionKey::Text("cmd:managed:studio.ping".into());
+    let rows = activity::rows(&app, entity, "command-palette-results");
+    let ping_row = rows
+        .iter()
+        .find(|row| row.key == ping_key)
+        .expect("non-menu declared command must appear in command palette");
+    assert_eq!(
+        ping_row
+            .field(acacia_ui_api::UICollectionFieldId::from_name("palette-label"))
+            .and_then(acacia_ui_mount::UIBindingValue::as_text),
+        Some("Ping World")
+    );
+    assert_eq!(
+        ping_row
+            .field(acacia_ui_api::UICollectionFieldId::from_name("palette-shortcut"))
+            .and_then(acacia_ui_mount::UIBindingValue::as_text),
+        Some("F9")
+    );
+
+    type_field(&mut app, entity, &source, "Inspect Model");
+    let inspect_key = acacia_ui_mount::UISelectionKey::Text("cmd:managed:menu:Assets/Inspect Model".into());
+    let rows = activity::rows(&app, entity, "command-palette-results");
+    assert!(
+        !rows.iter().any(|row| row.key == inspect_key),
+        "extension-filtered Assets command disabled for current selection must stay hidden in palette"
+    );
+
+    type_field(&mut app, entity, &source, "Palette Tool");
+    let panel_key = acacia_ui_mount::UISelectionKey::Text("panel:studio.palette_tool".into());
+    let rows = activity::rows(&app, entity, "command-palette-results");
+    let panel_row = rows
+        .iter()
+        .find(|row| row.key == panel_key)
+        .expect("declared window must be findable by its title in command palette");
+    assert_eq!(
+        panel_row
+            .field(acacia_ui_api::UICollectionFieldId::from_name("palette-label"))
+            .and_then(acacia_ui_mount::UIBindingValue::as_text),
+        Some("Palette Tool")
+    );
+
+    app.shutdown().unwrap();
+    thread.stop().unwrap();
+}

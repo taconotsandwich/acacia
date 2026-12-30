@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -174,13 +175,22 @@ impl ProfilerView {
     }
 }
 
-/// What the frontend draws of the dock: the solved layout, the Window menu and
-/// the floating panels, comparable between messages.
+#[derive(PartialEq)]
+struct FloatingDockView {
+    id: String,
+    title: String,
+    min_size: Option<[f32; 2]>,
+    max_size: Option<[Option<f32>; 2]>,
+}
+
+/// What the frontend draws of the dock: the solved layout, the Window menu,
+/// managed minimum sizes and the floating panels, comparable between messages.
 #[derive(PartialEq)]
 pub(super) struct DockView {
     layout: Layout,
     menu: Vec<WindowMenuEntry>,
-    floating: Vec<String>,
+    min_sizes: BTreeMap<String, [f32; 2]>,
+    floating: Vec<FloatingDockView>,
 }
 
 impl SessionState {
@@ -190,10 +200,21 @@ impl SessionState {
     pub(super) fn dock_view(&self) -> Option<DockView> {
         let mut dock = self.services()?.dock().borrow_mut();
         dock.resolve();
+        let floating = dock
+            .floating_panels()
+            .into_iter()
+            .map(|id| FloatingDockView {
+                title: dock.title_for(&id),
+                min_size: dock.panel_min_size(&id),
+                max_size: dock.panel_max_size(&id),
+                id,
+            })
+            .collect();
         Some(DockView {
             layout: dock.layout().clone(),
             menu: dock.window_menu_entries(),
-            floating: dock.floating_panels(),
+            min_sizes: dock.managed_min_sizes(),
+            floating,
         })
     }
 

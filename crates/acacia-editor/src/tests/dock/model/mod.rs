@@ -233,7 +233,17 @@ fn empty_tree_normalizes_to_single_empty_leaf() {
 #[test]
 fn set_split_boundary_positions_the_boundary_and_conserves_total() {
     let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b")]));
-    tree.set_split_boundary(&[], 0, 0.7, 0.1, 0.1);
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.7,
+        SplitBounds {
+            min_before: 0.1,
+            min_after: 0.1,
+            max_before: None,
+            max_after: None,
+        },
+    );
     match &tree.root {
         DockNode::Split { children, .. } => {
             assert!((children[0].weight - 0.7).abs() < 1e-5);
@@ -247,7 +257,17 @@ fn set_split_boundary_positions_the_boundary_and_conserves_total() {
 fn set_split_boundary_respects_min_fraction() {
     let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b")]));
     // Try to drive the boundary all the way left, past the left child's min.
-    tree.set_split_boundary(&[], 0, 0.0, 0.15, 0.15);
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.0,
+        SplitBounds {
+            min_before: 0.15,
+            min_after: 0.15,
+            max_before: None,
+            max_after: None,
+        },
+    );
     match &tree.root {
         DockNode::Split { children, .. } => {
             assert!(children[0].weight >= 0.15 - 1e-5, "left child clamped to min");
@@ -261,7 +281,17 @@ fn set_split_boundary_respects_min_fraction() {
 fn set_split_boundary_works_on_a_middle_gutter() {
     let mut tree = DockTree::new(h(vec![DockNode::leaf("a"), DockNode::leaf("b"), DockNode::leaf("c")]));
     // Equal thirds; move the b|c boundary to 0.8 of the extent.
-    tree.set_split_boundary(&[], 1, 0.8, 0.05, 0.05);
+    tree.set_split_boundary(
+        &[],
+        1,
+        0.8,
+        SplitBounds {
+            min_before: 0.05,
+            min_after: 0.05,
+            max_before: None,
+            max_after: None,
+        },
+    );
     match &tree.root {
         DockNode::Split { children, .. } => {
             // a unchanged (~1/3); b grows to fill up to 0.8, c gets the rest.
@@ -278,7 +308,17 @@ fn set_split_boundary_works_on_a_middle_gutter() {
 #[test]
 fn set_split_boundary_uses_side_specific_minimums() {
     let mut tree = DockTree::new(h(vec![DockNode::leaf("center"), DockNode::leaf("inspector")]));
-    tree.set_split_boundary(&[], 0, 0.9, 0.4, 0.2);
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.9,
+        SplitBounds {
+            min_before: 0.4,
+            min_after: 0.2,
+            max_before: None,
+            max_after: None,
+        },
+    );
     match &tree.root {
         DockNode::Split { children, .. } => {
             assert!(
@@ -289,6 +329,48 @@ fn set_split_boundary_uses_side_specific_minimums() {
                 (children[1].weight - 0.2).abs() < 1e-5,
                 "after side uses its smaller minimum, not the before side's"
             );
+        }
+        _ => panic!(),
+    }
+}
+
+#[test]
+fn set_split_boundary_clamps_to_maximum_fractions() {
+    let mut tree = DockTree::new(h(vec![DockNode::leaf("left"), DockNode::leaf("right")]));
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.9,
+        SplitBounds {
+            min_before: 0.1,
+            min_after: 0.1,
+            max_before: Some(0.45),
+            max_after: None,
+        },
+    );
+    match &tree.root {
+        DockNode::Split { children, .. } => {
+            assert!((children[0].weight - 0.45).abs() < 1e-5);
+            assert!((children[1].weight - 0.55).abs() < 1e-5);
+        }
+        _ => panic!(),
+    }
+
+    tree.set_split_boundary(
+        &[],
+        0,
+        0.1,
+        SplitBounds {
+            min_before: 0.1,
+            min_after: 0.1,
+            max_before: None,
+            max_after: Some(0.35),
+        },
+    );
+    match &tree.root {
+        DockNode::Split { children, .. } => {
+            assert!((children[0].weight - 0.65).abs() < 1e-5);
+            assert!((children[1].weight - 0.35).abs() < 1e-5);
         }
         _ => panic!(),
     }

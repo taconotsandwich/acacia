@@ -270,6 +270,7 @@ fn take_window_commands(world: &mut World) {
             WindowCommand::SetTitle { .. } => "SetTitle",
             WindowCommand::SetSize { .. } => "SetSize",
             WindowCommand::SetMinSize { .. } => "SetMinSize",
+            WindowCommand::SetMaxSize { .. } => "SetMaxSize",
             WindowCommand::SetPosition { .. } => "SetPosition",
             WindowCommand::SetMaximized { .. } => "SetMaximized",
             WindowCommand::SetDocumentEdited { .. } => "SetDocumentEdited",

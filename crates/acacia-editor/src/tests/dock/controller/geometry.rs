@@ -355,3 +355,63 @@ fn leaf_rect_returns_solved_rect_for_valid_index_and_none_out_of_bounds() {
     assert!(first.width > 0.0 && first.height > 0.0);
     assert_eq!(state.leaf_rect(state.layout.leaves.len()), None);
 }
+
+#[test]
+fn managed_panel_min_and_max_size_apply_when_docked_and_on_splitter_drags() {
+    let mut state = solved(Size { w: 1280.0, h: 720.0 });
+    state.set_managed_panels(vec![ManagedPanelDescriptor {
+        id: "sized".into(),
+        title: "Sized".into(),
+        closable: true,
+        role: PanelRole::Inspector,
+        default_region: Region::Right,
+        default_floating: false,
+        min_size: Some([420.0, 260.0]),
+        max_size: Some([Some(520.0), Some(400.0)]),
+    }]);
+    assert!(state.open_or_select_panel("sized"));
+    state.resolve();
+
+    let right_width = |state: &DockState| {
+        state
+            .layout
+            .leaves
+            .iter()
+            .find(|leaf| leaf.tabs.iter().any(|tab| tab == "sized"))
+            .unwrap()
+            .rect
+            .width
+    };
+    assert!(
+        right_width(&state) + 0.5 >= 420.0,
+        "docked managed panel width {} fell below MinSize 420",
+        right_width(&state)
+    );
+
+    let sp_index = state
+        .layout
+        .splitters
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.vertical)
+        .map(|(index, _)| index)
+        .next_back()
+        .expect("center-right vertical splitter");
+    let sp = state.layout.splitters[sp_index].clone();
+
+    state.drag_splitter(sp_index, sp.axis_origin + 0.99 * sp.axis_available);
+    state.resolve();
+    assert!(
+        right_width(&state) + 0.5 >= 420.0,
+        "splitter drag shrank panel to {}, below MinSize 420",
+        right_width(&state)
+    );
+
+    state.drag_splitter(sp_index, sp.axis_origin + 0.05 * sp.axis_available);
+    state.resolve();
+    assert!(
+        right_width(&state) <= 520.5,
+        "splitter drag grew panel to {}, above MaxSize 520",
+        right_width(&state)
+    );
+}

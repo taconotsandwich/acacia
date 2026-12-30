@@ -120,6 +120,11 @@ impl EditorServices {
                     });
                 }
             }
+            for panel in &mut panels {
+                if let Some(content) = open.get(&panel.id) {
+                    apply_runtime_window_properties(panel, content);
+                }
+            }
             if declarations_refreshed {
                 let live_ids: BTreeSet<_> = panels.iter().map(|panel| panel.id.clone()).collect();
                 for id in dock.mounted_extension_panels() {
@@ -177,4 +182,22 @@ impl EditorServices {
         self.add_native_commands(&mut composed);
         Ok((composed.document, composed.invocations))
     }
+}
+
+fn apply_runtime_window_properties(
+    panel: &mut acacia_editor::dock::controller::ManagedPanelDescriptor,
+    content: &managed_editor::ManagedWindowContent,
+) {
+    if !content.title.trim().is_empty() {
+        panel.title = content.title.clone();
+    }
+    panel.min_size = content.min_size.and_then(|[width, height]| {
+        (width.is_finite() && height.is_finite() && (width > 0.0 || height > 0.0))
+            .then_some([width.max(0.0), height.max(0.0)])
+    });
+    panel.max_size = content.max_size.and_then(|[width, height]| {
+        let width = width.filter(|value| value.is_finite() && *value > 0.0);
+        let height = height.filter(|value| value.is_finite() && *value > 0.0);
+        (width.is_some() || height.is_some()).then_some([width, height])
+    });
 }
