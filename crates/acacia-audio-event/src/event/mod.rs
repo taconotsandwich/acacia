@@ -5,6 +5,7 @@
 mod automation_runtime;
 mod command_runtime;
 mod concurrency_runtime;
+pub(crate) mod dropped;
 pub(crate) mod ducking;
 
 mod effects;
@@ -23,6 +24,8 @@ mod reference;
 mod residency;
 mod routing;
 pub mod runtime;
+#[cfg(feature = "native-scripts")]
+mod script_instance;
 mod snapshot_runtime;
 pub(crate) mod systems;
 mod tick;
@@ -38,6 +41,8 @@ mod voice_options;
 pub use instance::{EventInstance, EventState};
 
 pub use runtime::{AudioEventPlayOptions, AudioEvents};
+#[cfg(feature = "native-scripts")]
+pub use script_instance::{AudioEventInstance, AudioEventScriptExt};
 
 pub use music::AudioMusicTriggerStatus;
 

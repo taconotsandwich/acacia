@@ -35,6 +35,7 @@ impl AudioEvents {
             self.concurrency.is_same(audio.concurrency_internal()),
             "AudioEvents must update with its owning AudioState"
         );
+        self.drain_dropped();
         if !self.retired_definitions.is_empty() {
             let mut count = 0;
             for id in self.notices.pending_marker_events() {

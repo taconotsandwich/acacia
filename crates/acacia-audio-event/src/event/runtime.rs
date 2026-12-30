@@ -58,6 +58,7 @@ pub struct AudioEvents {
     pub(super) last_sample: Option<u64>,
     pub(super) next_id: u32,
     pub(super) updating: usize,
+    pub(super) dropped: super::dropped::DroppedAudioEvents,
     capacity: usize,
 }
 
@@ -90,8 +91,22 @@ impl AudioEvents {
             last_sample: None,
             next_id: 1,
             updating: 0,
+            dropped: Default::default(),
             capacity,
         })
+    }
+
+    #[cfg(feature = "native-scripts")]
+    pub(super) fn dropped_queue(&self) -> super::dropped::DroppedAudioEvents {
+        self.dropped.clone()
+    }
+
+    /// Release any script-owned `AudioEventInstance` handles dropped since the
+    /// last update.
+    pub(crate) fn drain_dropped(&mut self) {
+        while let Some(id) = self.dropped.pop() {
+            let _ = self.release(id);
+        }
     }
 
     pub fn create(&mut self, definition: Arc<AudioEvent>) -> Result<AudioEventId, AudioError> {

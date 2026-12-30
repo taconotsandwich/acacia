@@ -74,6 +74,7 @@ pub(crate) fn audio_event_update(
         Active,
     >,
 ) {
+    events.drain_dropped();
     events.update_spatial(
         time.map_or(0.0, |time| time.delta_secs()),
         |placement| match placement {

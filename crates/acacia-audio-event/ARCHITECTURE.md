@@ -37,7 +37,7 @@ Package: `acacia-audio`. Zone: runtime.
 | `plugin::zone_overrides` | `ZoneOverrides::register`, run by `AudioPlugin`: the `AudioReverbSend` schema under the `acacia-audio-spatial` owner, kept in `AudioZoneBindings` |
 | `plugin::mix`, `plugin::mixer_settings`, `plugin::sync`, `plugin::source_start`, `plugin::spawn` | Mix and settings systems; bus bindings; component sync; source starts; `AudioSpawnOptions`, `spawn_2d` and `spawn_3d` |
 | `plugin::spatial`, `plugin::spatial_systems`, `plugin::listener_sync`, `plugin::reflect`, `plugin::geometry` | Rooms, reverb zones and surfaces; source spatial updates; listeners; reflection settings; physics rays (`physics-2d`, `physics-3d`) |
-| `event::runtime`, `event::instance`, `event::tick`, `event::update` | `AudioEvents`, `AudioEventPlayOptions`; `EventInstance`, `EventState`; per-instrument ticks; the update |
+| `event::runtime`, `event::instance`, `event::tick`, `event::update`, `event::dropped`, `event::script_instance` | `AudioEvents`, `AudioEventPlayOptions`; `EventInstance`, `EventState`; per-instrument ticks; update; `DroppedAudioEvents`; `AudioEventInstance` and `AudioEventScriptExt` (`native-scripts`) |
 | `event::parameters`, `event::globals`, `event::layers` | `GameSyncs`, owners, state groups, bus bindings and meters; global parameters; layer control |
 | `event::music`, `event::transition_runtime`, `event::nested`, `event::reference`, `event::residency` | Music cursors, jumps and switches; transitions; child events; cycle refusal; bank retention |
 | `event::snapshot_runtime`, `event::concurrency_runtime`, `event::ducking`, `event::routing`, `event::listeners` | Snapshot events; owners and concurrency; ducking; routes; listener selection |
@@ -51,9 +51,13 @@ Package: `acacia-audio`. Zone: runtime.
   rebuilds; `AudioPlugin::without_output` gives an application-owned
   runtime in manual output mode.
 - `AudioEvents`: built over one `AudioState` and sharing its
-  concurrency state; `update` asserts it runs with that state, and
-  resolves clips, events and snapshots through the banks before the
-  asset server.
+  concurrency state; `update` asserts it runs with that state, drains
+  dropped `AudioEventInstance` handles, and resolves clips, events and
+  snapshots through the banks before the asset server.
+- `AudioEventInstance` / `AudioEventScriptExt` (`native-scripts`):
+  owning RAII handle and sealed `Audio` extension for Rust scripts,
+  resolving `AssetHandle<AudioEvent>`/`AssetHandle<AudioClip>` zero-copy
+  via `acacia-script-host`, with `CallAccess` and `Drop`-queued release.
 - `AudioInspection`: an owned control-thread view; controls are the last
   accepted values, and meters and playheads are separate render-thread
   observations.
@@ -104,9 +108,10 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 - Engine: `acacia-app`, `acacia-core`, `acacia-ecs`, `acacia-events`,
   `acacia-inspection`, `acacia-loader`, `acacia-binary`, `acacia-zone`,
   `acacia-node` (dimension features), `acacia-physics2d` and
-  `acacia-physics3d` (physics features); `cpal`, with `js-sys`, `web-sys`,
-  `wasm-bindgen` and `wasm-bindgen-futures` on wasm32; `glam`, `serde`,
-  `serde_json`, `uuid`, `crossbeam-channel`, `thiserror`, `hound` (`wav`).
+  `acacia-physics3d` (physics features), `acacia-script-host`
+  (`native-scripts`); `cpal`, with `js-sys`, `web-sys`, `wasm-bindgen`
+  and `wasm-bindgen-futures` on wasm32; `glam`, `serde`, `serde_json`,
+  `uuid`, `crossbeam-channel`, `thiserror`, `hound` (`wav`).
 - Dependents: `acacia-audio`, `acacia-audio-ffi`; `acacia-audio-import`
   in tests.
 
@@ -120,13 +125,12 @@ build `RoomGraph2D` or `RoomGraph3D`, compile reverb zones with
 - `jack`, `pipewire`, `pulseaudio`: forwarded to the device, mixer and
   the matching `cpal` hosts; `asio`, `web-worklet`, `server`: forwarded
   to the device and mixer.
-- `script-bridge`: the state the `acacia-audio-ffi` exports read.
-- `test-support`: internals for cross-crate tests; `benchmarks`: the
-  `codec_seek` workload and example.
-- `acacia-audio` turns on every feature but `benchmarks`;
-  `acacia-audio-ffi` always turns on `script-bridge`, and through its own
-  features `vorbis`, `wav`, `convolution`, `analysis` and the physics and
-  dimension features.
+- `script-bridge`: state for `acacia-audio-ffi`; `native-scripts`:
+  `AudioEventInstance` and `AudioEventScriptExt` (`acacia/script`).
+- `test-support`: cross-crate test internals; `benchmarks`: `codec_seek`.
+- `acacia-audio` forwards all features except `benchmarks`;
+  `acacia-audio-ffi` enables `script-bridge`, codecs, `convolution`,
+  `analysis`, and the physics and dimension features.
 
 ## Testing
 
