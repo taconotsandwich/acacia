@@ -171,14 +171,16 @@ fn typed_component_manifest() -> DescriptorManifest {
         "Enabled",
         FieldType::Bool
     ));
-    descriptor.fields.push(acacia_api_desc::field_descriptor!(
+    let mut mode = acacia_api_desc::field_descriptor!(
         "mode",
         "Display Mode",
         FieldType::Enum {
             variants: vec!["Linear".to_string(), "Smooth".to_string()],
             values: Vec::new(),
         },
-    ));
+    );
+    mode.default_value = Some(acacia_api_desc::DescriptorValue::new("Linear"));
+    descriptor.fields.push(mode);
     descriptor
         .fields
         .push(acacia_api_desc::field_descriptor!("gain", "Gain", FieldType::F32));

@@ -178,7 +178,7 @@ fn script_state_value(
                     object([
                         (
                             "schema",
-                            property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)),
+                            property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice), false),
                         ),
                         ("value", first),
                         ("hasMultipleValues", has_multiple_values.into()),

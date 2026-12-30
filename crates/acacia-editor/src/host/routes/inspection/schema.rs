@@ -4,15 +4,16 @@ use acacia_api_desc::{ComponentDescriptor, FieldDescriptor, FieldType};
 
 use crate::{
     host::values::object,
-    state::{EditorPanelSnapshot, FieldHints, Node, field_label, map_foldouts, ordered},
+    state::{EditorPanelSnapshot, FieldHints, Node, field_label, is_unsettable_enum, map_foldouts, ordered},
 };
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostResponse, EditorHostValue};
 
 #[path = "schema/value.rs"]
 mod value;
 pub(super) use value::{
-    is_structured_property_value, property_reference_value, property_value_for_field, property_value_to_edit_string,
-    property_value_to_field_value, property_value_to_reference_type,
+    is_structured_property_value, property_reference_value, property_value_for_component_field,
+    property_value_for_field, property_value_to_edit_string, property_value_to_field_value,
+    property_value_to_reference_type,
 };
 
 /// Resolve a component by any of the names the wire accepts, against the
@@ -112,7 +113,7 @@ fn inspector_component_state_value(
                 .iter()
                 .map(|node| {
                     let table = component_table(&node.components, &snapshot.component_descriptors, descriptor);
-                    property_value_for_field(
+                    property_value_for_component_field(
                         &field.ty,
                         table.and_then(|table| table.get(&field.name)),
                         field.default_value.as_ref(),
@@ -120,10 +121,9 @@ fn inspector_component_state_value(
                     )
                 })
                 .collect::<Vec<_>>();
-            let first = values
-                .first()
-                .cloned()
-                .unwrap_or_else(|| property_value_for_field(&field.ty, None, field.default_value.as_ref(), None));
+            let first = values.first().cloned().unwrap_or_else(|| {
+                property_value_for_component_field(&field.ty, None, field.default_value.as_ref(), None)
+            });
             let has_multiple_values = values.iter().any(|value| value != &first);
             // A property is overridden if any target's effective value differs
             // from its node_asset baseline (only set for node_asset-instance members).
@@ -134,13 +134,13 @@ fn inspector_component_state_value(
                 let Some(table) = component_table(&node.components, &snapshot.component_descriptors, descriptor) else {
                     return false;
                 };
-                let value = property_value_for_field(
+                let value = property_value_for_component_field(
                     &field.ty,
                     table.get(&field.name),
                     field.default_value.as_ref(),
                     Some(&node.refs),
                 );
-                let baseline = property_value_for_field(
+                let baseline = property_value_for_component_field(
                     &field.ty,
                     component_table(baseline_components, &snapshot.component_descriptors, descriptor)
                         .and_then(|baseline| baseline.get(&field.name)),
@@ -152,7 +152,7 @@ fn inspector_component_state_value(
             object([
                 (
                     "schema",
-                    property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)),
+                    property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice), true),
                 ),
                 ("value", first),
                 ("hasMultipleValues", has_multiple_values.into()),
@@ -189,7 +189,7 @@ pub(super) fn component_schema_value(descriptor: &ComponentDescriptor) -> Editor
             EditorHostValue::List(
                 fields
                     .into_iter()
-                    .map(|field| property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice)))
+                    .map(|field| property_schema_value(field, foldouts.get(&field.name).map(Vec::as_slice), true))
                     .collect(),
             ),
         ),
@@ -211,8 +211,13 @@ fn component_display_name(descriptor: &ComponentDescriptor) -> &str {
     }
 }
 
-pub(super) fn property_schema_value(field: &FieldDescriptor, foldout: Option<&[String]>) -> EditorHostValue {
+pub(super) fn property_schema_value(
+    field: &FieldDescriptor,
+    foldout: Option<&[String]>,
+    allow_unset_enum: bool,
+) -> EditorHostValue {
     let hints = FieldHints::of(field);
+    let unsettable_enum = allow_unset_enum && is_unsettable_enum(field);
     let group = foldout
         .filter(|path| !path.is_empty())
         .map(|path| path.join("/").into())
@@ -237,12 +242,15 @@ pub(super) fn property_schema_value(field: &FieldDescriptor, foldout: Option<&[S
         ("typeName", inspector_type_name(&field.ty).into()),
         ("source", "Generated".into()),
         ("isReadOnly", (!field_is_writable_via_inspector(&field.ty)).into()),
-        ("isNullable", matches!(&field.ty, FieldType::Reference { .. }).into()),
+        (
+            "isNullable",
+            (matches!(&field.ty, FieldType::Reference { .. }) || unsettable_enum).into(),
+        ),
         ("group", group),
         ("tooltip", tooltip),
         ("min", min),
         ("max", max),
-        ("options", property_options_value(&field.ty)),
+        ("options", property_options_value(&field.ty, unsettable_enum)),
     ])
 }
 
@@ -309,19 +317,21 @@ fn inspector_type_name(ty: &FieldType) -> String {
     }
 }
 
-fn property_options_value(ty: &FieldType) -> EditorHostValue {
+fn property_options_value(ty: &FieldType, unsettable_enum: bool) -> EditorHostValue {
     match ty {
-        FieldType::Enum { variants, .. } => EditorHostValue::List(
-            variants
-                .iter()
-                .map(|variant| {
-                    object([
-                        ("value", variant.clone().into()),
-                        ("displayName", variant.clone().into()),
-                    ])
-                })
-                .collect(),
-        ),
+        FieldType::Enum { variants, .. } => {
+            let mut options = Vec::with_capacity(variants.len() + usize::from(unsettable_enum));
+            if unsettable_enum {
+                options.push(object([("value", "".into()), ("displayName", "Not set".into())]));
+            }
+            options.extend(variants.iter().map(|variant| {
+                object([
+                    ("value", variant.clone().into()),
+                    ("displayName", variant.clone().into()),
+                ])
+            }));
+            EditorHostValue::List(options)
+        }
         FieldType::Reference { contract } => EditorHostValue::List(
             std::iter::once(object([
                 ("value", "".into()),
