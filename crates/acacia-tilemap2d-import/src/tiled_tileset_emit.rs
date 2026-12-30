@@ -298,6 +298,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
                             .collect()
                     })
                     .unwrap_or_default(),
+                auto_tile: None,
             }
         })
         .collect();
@@ -307,6 +308,7 @@ fn build_stored_tileset(tileset: &TiledTileset, atlas_id: AssetId, normal_atlas:
         normal_atlas,
         tile_size: [tileset.tile_width, tileset.tile_height],
         tiles,
+        auto_tile_sets: Vec::new(),
     }
 }
 

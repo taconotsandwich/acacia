@@ -10,6 +10,8 @@ use std::collections::HashSet;
 use acacia_core::{Asset, AssetId};
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
+use acacia_tilemap_core::engine::validate_stored_auto_tiles;
+use acacia_tilemap_core::{AutoTile, AutoTileValidationError};
 use glam::{Affine3A, Quat, Vec3};
 
 use super::tileset::{
@@ -48,9 +50,27 @@ pub enum Tileset3DError {
     MissingCollisionMesh { tile_id: u32 },
     #[error("tile {tile_id} box center {center} size {size} must be finite with a positive size")]
     InvalidCollisionBox { tile_id: u32, center: Vec3, size: Vec3 },
+    #[error("auto-tile set {set}: {reason}")]
+    InvalidAutoTileSet { set: usize, reason: String },
+    #[error("tile {tile_id} auto-tile: {reason}")]
+    InvalidAutoTile { tile_id: u32, reason: String },
     #[cfg(feature = "authoring")]
     #[error("{0}")]
     EncodeToml(#[source] toml::ser::Error),
+}
+
+pub(crate) fn auto_tile_validation_to_tileset_error(error: AutoTileValidationError) -> Tileset3DError {
+    if let Some(set) = error.set_index() {
+        Tileset3DError::InvalidAutoTileSet {
+            set,
+            reason: error.to_string(),
+        }
+    } else {
+        Tileset3DError::InvalidAutoTile {
+            tile_id: error.tile_id().unwrap_or(0),
+            reason: error.to_string(),
+        }
+    }
 }
 
 /// Loads baked `.acaciadata` tileset records into [`Tileset3D`].
@@ -109,15 +129,23 @@ pub(super) fn tileset_from_stored(stored: StoredTileset3D) -> Result<Tileset3D, 
             expected: Tileset3D::TYPE_NAME,
         });
     }
+    let (auto_tile_sets, auto_tiles) = validate_stored_auto_tiles(
+        &stored.auto_tile_sets,
+        stored.tiles.iter().map(|tile| (tile.id, tile.auto_tile.as_ref())),
+        true,
+    )
+    .map_err(auto_tile_validation_to_tileset_error)?;
+
     let tiles = stored
         .tiles
         .into_iter()
-        .map(tile_from_stored)
+        .zip(auto_tiles)
+        .map(|(tile, auto_tile)| tile_from_stored(tile, auto_tile))
         .collect::<Result<Vec<_>, _>>()?;
-    Tileset3D::new(tiles).map_err(Tileset3DError::DuplicateTileId)
+    Tileset3D::from_parts(tiles, auto_tile_sets).map_err(Tileset3DError::DuplicateTileId)
 }
 
-fn tile_from_stored(stored: StoredTileDef3D) -> Result<TileDef3D, Tileset3DError> {
+fn tile_from_stored(stored: StoredTileDef3D, auto_tile: Option<AutoTile>) -> Result<TileDef3D, Tileset3DError> {
     let id = stored.id;
     if stored.parts.is_empty() {
         return Err(Tileset3DError::EmptyParts { tile_id: id });
@@ -139,6 +167,7 @@ fn tile_from_stored(stored: StoredTileDef3D) -> Result<TileDef3D, Tileset3DError
         navigation_area: stored.navigation_area,
         shadow_casting_mode: stored.shadow_casting_mode,
         properties: stored.properties,
+        auto_tile,
     })
 }
 

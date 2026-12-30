@@ -20,6 +20,10 @@ pub mod tilemap2d {
     use acacia_core::{AssetId, Color};
     #[cfg(feature = "render")]
     use acacia_image::Texture;
+    #[cfg(feature = "tilemap2d")]
+    use acacia_tilemap_core::engine::validate_runtime_auto_tiles;
+    #[cfg(feature = "tilemap2d")]
+    use acacia_tilemap_core::{AutoTileSet, AutoTileValidationError};
 
     pub fn tile_data_2d_to_bytes(data: &TileData2D) -> Result<Vec<u8>, acacia_binary::BinaryError> {
         data.encode_bytes()
@@ -60,7 +64,39 @@ pub mod tilemap2d {
             normal_atlas: None,
             tile_size,
             tiles,
+            auto_tile_sets: Vec::new(),
         }
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn new_tileset_2d_with_auto_tiles(
+        atlas: Handle<TextureAtlas>,
+        tile_size: UVec2,
+        tiles: Vec<TileDef2D>,
+        auto_tile_sets: Vec<AutoTileSet>,
+    ) -> Result<Tileset2D, AutoTileValidationError> {
+        validate_runtime_auto_tiles(
+            &auto_tile_sets,
+            tiles
+                .iter()
+                .enumerate()
+                .map(|(tile_id, tile)| (tile_id as u32, tile.auto_tile.as_ref())),
+            false,
+        )?;
+        Ok(Tileset2D {
+            atlas,
+            normal_atlas_id: None,
+            #[cfg(feature = "render")]
+            normal_atlas: None,
+            tile_size,
+            tiles,
+            auto_tile_sets,
+        })
+    }
+
+    #[cfg(feature = "tilemap2d")]
+    pub fn tileset_2d_auto_tile_sets(tileset: &Tileset2D) -> &[AutoTileSet] {
+        &tileset.auto_tile_sets
     }
 
     #[cfg(feature = "tilemap2d")]

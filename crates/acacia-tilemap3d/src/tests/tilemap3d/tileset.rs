@@ -193,3 +193,56 @@ fn tileset3d_source_roundtrips_and_reuses_runtime_validation() {
     ));
     assert!(error.to_string().contains("has no material"));
 }
+
+#[cfg(feature = "authoring")]
+#[test]
+fn tileset3d_auto_tiles_roundtrip_toml_and_validate() {
+    use crate::{StoredTileset3D, Tileset3DError};
+
+    let source = format!(
+        "[[auto_tile_sets]]\n\
+         name = \"Dungeon\"\n\
+         mode = \"sides\"\n\
+         [auto_tile_sets.transforms]\n\
+         rotate = true\n\
+         prefer_untransformed = true\n\
+         [[auto_tile_sets.terrains]]\n\
+         name = \"Floor\"\n\
+         color = [0.3, 0.3, 0.3, 1.0]\n\
+         [[auto_tile_sets.terrains]]\n\
+         name = \"Wall\"\n\
+         color = [0.7, 0.7, 0.8, 1.0]\n\
+         [[tiles]]\nid = 0\n{}\
+         [tiles.auto_tile]\nset = 0\nterrain = 0\npeering = [-1, -1, -1, -1, -1, -1, -1, -1]\nabove = 1\n\
+         [[tiles]]\nid = 1\n{}\
+         [tiles.auto_tile]\nset = 0\nterrain = 1\npeering = [1, -1, -1, -1, -1, -1, -1, -1]\nbelow = 0\nweight = 2.0\n",
+        part(MESH),
+        part(MESH_B),
+    );
+    let stored: StoredTileset3D = toml::from_str(&source).unwrap();
+    let encoded = stored.to_source().unwrap();
+    let (loaded, _) = load(&encoded);
+    let tileset = loaded.unwrap();
+    assert_eq!(tileset.auto_tile_sets().len(), 1);
+    assert_eq!(tileset.auto_tile_sets()[0].name, "Dungeon");
+    assert!(tileset.auto_tile_sets()[0].transforms.rotate);
+    assert_eq!(tileset.tile_by_id(0).unwrap().auto_tile.unwrap().above, Some(1));
+    assert_eq!(tileset.tile_by_id(1).unwrap().auto_tile.unwrap().below, Some(0));
+    assert_eq!(tileset.tile_by_id(1).unwrap().auto_tile.unwrap().weight, 2.0);
+
+    let mut bad_slot = stored.clone();
+    bad_slot.tiles[1].auto_tile.as_mut().unwrap().peering[4] = 1;
+    let err = bad_slot.to_source().unwrap_err();
+    assert!(
+        matches!(err, Tileset3DError::InvalidAutoTile { tile_id: 1, .. }),
+        "expected InvalidAutoTile, got {err:?}"
+    );
+
+    let mut bad_color = stored;
+    bad_color.auto_tile_sets[0].terrains[0].color = [2.0, 0.0, 0.0, 1.0];
+    let err = bad_color.to_source().unwrap_err();
+    assert!(
+        matches!(err, Tileset3DError::InvalidAutoTileSet { set: 0, .. }),
+        "expected InvalidAutoTileSet, got {err:?}"
+    );
+}

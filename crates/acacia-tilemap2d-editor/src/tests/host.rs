@@ -159,6 +159,7 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
                 navigation: None,
                 properties: Default::default(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
             StoredTileDef2D {
                 sprite_rect: stone_rect,
@@ -167,8 +168,10 @@ fn dimension_2d_handler_dispatches_tile_data_path_validation_and_tileset_sprite_
                 navigation: None,
                 properties: Default::default(),
                 animation: Vec::new(),
+                auto_tile: None,
             },
         ],
+        auto_tile_sets: Vec::new(),
     };
     let tileset_id = publish_primary(
         &project,
@@ -225,7 +228,9 @@ fn undecodable_atlas_reports_failed_load_and_returns_asset_error() {
             navigation: None,
             properties: Default::default(),
             animation: Vec::new(),
+            auto_tile: None,
         }],
+        auto_tile_sets: Vec::new(),
     };
     let tileset_id = publish_primary(
         &project,

@@ -36,7 +36,9 @@ Package: `acacia-tilemap3d`. Zone: runtime.
   or hexagonal prism cells (`TilemapCellLayout`); edits stamp touched chunk
   revisions.
 - `CellOrientation`: the 24 axis-aligned cell rotations.
-- `Tileset3D`: mesh tile parts, collision shapes and navigation area sources.
+- `Tileset3D`: mesh tile parts, collision shapes, navigation area sources and
+  validated `AutoTileSet` / per-tile `AutoTile` peering (including `above` and
+  `below`).
 
 ## Flow
 

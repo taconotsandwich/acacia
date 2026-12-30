@@ -60,6 +60,7 @@ pub(super) fn def_full() -> TileDef2D {
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
+        auto_tile: None,
     }
 }
 
@@ -71,6 +72,7 @@ pub(super) fn def_shape(points: Vec<Vec2>) -> TileDef2D {
         navigation: None,
         properties: Default::default(),
         animation: Vec::new(),
+        auto_tile: None,
     }
 }
 

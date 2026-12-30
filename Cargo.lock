@@ -6326,6 +6326,9 @@ dependencies = [
  "acacia-node",
  "glam 0.34.2",
  "proptest",
+ "serde",
+ "thiserror 2.0.21",
+ "toml",
 ]
 
 [[package]]

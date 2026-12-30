@@ -21,7 +21,7 @@ Package: `acacia-tilemap`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `tilemap`, `tile_data` | `Tilemap2D` and `TilemapProjection`; `TileCell2D`, `TileData2D` and `TileData2DLoader`; cell tints, tint palette, layer color and `TilemapTintError` (`src/tilemap/tint.rs`); revision-stamped dirty marks (`src/tilemap/dirty_marks.rs`) and collision chunks (`src/tilemap/collision_dirty.rs`) |
-| `tileset`, `loader` | `Tileset2D`, `TileDef2D`, `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` |
+| `tileset`, `loader` | `Tileset2D` (with `auto_tile_sets`), `TileDef2D` (with `auto_tile`), `TileCollision2D`, `TileNavigation2D`, `TileNavigationShape2D` and their `Stored*` forms; `Tileset2DLoader` validating animation frames and 2D auto-tile peering |
 | `tilemap_animation`, `tilemap_animation_loader`, `tilemap_animation_serde` | `TilemapAnimationClip` (frames of `TileData2D` assets), `TilemapAnimator` and its tick, `TilemapAnimationClipLoader`, the animator's node descriptor |
 | `tilemap_serde`, `hydration`, `plugin` | The `Tilemap2D` node descriptor; `hydrate_tilemap_2d_tiles_system` over `acacia-tilemap-core`; `TilemapPlugin2D` |
 | `visible_range`, `camera_viewport`, `frame_prep`, `sort` | `visible_tile_range`; `prepare_tilemap`, `prepare_tilemap_frame_system` into `TilemapPreparedFrame`, tile animation tables (`src/frame_prep/animation.rs`), depth-sorted draw slices (`src/frame_prep/slices.rs`); `encode_tilemap_sort_key` and `encode_tilemap_sort_key_with_depth` |

@@ -13,6 +13,7 @@ use acacia_loader::Handle;
 use acacia_loader::error::AssetError;
 use acacia_loader::loader::{AssetLoader, LoadContext};
 use acacia_render2d::TextureAtlas;
+use acacia_tilemap_core::engine::validate_stored_auto_tiles;
 use glam::{UVec2, Vec2};
 
 use crate::tileset::{
@@ -39,12 +40,24 @@ impl AssetLoader for Tileset2DLoader {
         #[cfg(feature = "render")]
         let normal_atlas = normal_atlas_id.map(Handle::<Texture>::new);
 
+        let (auto_tile_sets, auto_tiles) = validate_stored_auto_tiles(
+            &stored.auto_tile_sets,
+            stored
+                .tiles
+                .iter()
+                .enumerate()
+                .map(|(tile_id, tile)| (tile_id as u32, tile.auto_tile.as_ref())),
+            false,
+        )
+        .map_err(|error| AssetError::Deserialize(error.to_string()))?;
+
         let tile_count = stored.tiles.len();
         let tiles = stored
             .tiles
             .into_iter()
+            .zip(auto_tiles)
             .enumerate()
-            .map(|(tile_id, t)| -> Result<TileDef2D, AssetError> {
+            .map(|(tile_id, (t, auto_tile))| -> Result<TileDef2D, AssetError> {
                 validate_animation(tile_id, &t.animation, tile_count)?;
                 Ok(TileDef2D {
                     sprite_rect: t.sprite_rect,
@@ -53,6 +66,7 @@ impl AssetLoader for Tileset2DLoader {
                     navigation: t.navigation.map(stored_to_runtime_navigation),
                     properties: t.properties,
                     animation: t.animation,
+                    auto_tile,
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
@@ -64,6 +78,7 @@ impl AssetLoader for Tileset2DLoader {
             normal_atlas,
             tile_size: UVec2::new(stored.tile_size[0], stored.tile_size[1]),
             tiles,
+            auto_tile_sets,
         })
     }
 

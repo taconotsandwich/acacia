@@ -1,12 +1,14 @@
 //! Engine-internal helpers and validated check/apply hooks for `acacia-tilemap3d`.
 
 use acacia_ecs::transform3d::WorldTransform3D;
-use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use acacia_tilemap_core::engine::validate_runtime_auto_tiles;
+use acacia_tilemap_core::{AutoTileSet, TilemapStaggerAxis, TilemapStaggerIndex};
 use glam::{IVec3, Vec3};
 
+use crate::tileset_loader::auto_tile_validation_to_tileset_error;
 use crate::{
     CellHit, Chunk3D, TileData3D, TileData3DDecodeError, TileDef3D, Tilemap3D, Tilemap3DSettingError,
-    TilemapCellLayout, Tileset3D,
+    TilemapCellLayout, Tileset3D, Tileset3DError,
 };
 
 pub fn tilemap_3d_revision(tilemap: &Tilemap3D) -> u64 {
@@ -65,12 +67,30 @@ pub fn new_tileset_3d(tiles: Vec<TileDef3D>) -> Result<Tileset3D, u32> {
     Tileset3D::new(tiles)
 }
 
+/// A tileset of `tiles` and validated `auto_tile_sets`.
+pub fn new_tileset_3d_with_auto_tiles(
+    tiles: Vec<TileDef3D>,
+    auto_tile_sets: Vec<AutoTileSet>,
+) -> Result<Tileset3D, Tileset3DError> {
+    validate_runtime_auto_tiles(
+        &auto_tile_sets,
+        tiles.iter().map(|tile| (tile.id, tile.auto_tile.as_ref())),
+        true,
+    )
+    .map_err(auto_tile_validation_to_tileset_error)?;
+    Tileset3D::from_parts(tiles, auto_tile_sets).map_err(Tileset3DError::DuplicateTileId)
+}
+
 pub fn tileset_3d_tiles(tileset: &Tileset3D) -> &[TileDef3D] {
     tileset.all_tiles()
 }
 
 pub fn tileset_3d_tile(tileset: &Tileset3D, id: u32) -> Option<&TileDef3D> {
     tileset.tile_by_id(id)
+}
+
+pub fn tileset_3d_auto_tile_sets(tileset: &Tileset3D) -> &[AutoTileSet] {
+    tileset.auto_tile_sets()
 }
 
 pub fn check_tilemap_3d_cell_size(_tilemap: &Tilemap3D, cell_size: Vec3) -> Result<Vec3, Tilemap3DSettingError> {

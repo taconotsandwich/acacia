@@ -62,6 +62,7 @@ fn floor_tileset() -> Handle<Tileset3D> {
             navigation_area: None,
             casts_shadows: true,
             properties: HashMap::new(),
+            auto_tile: None,
         }])
         .unwrap(),
     );

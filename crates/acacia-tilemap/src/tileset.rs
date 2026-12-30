@@ -20,6 +20,7 @@ use acacia_core::{Asset, AssetId, Resource};
 use acacia_image::Texture;
 use acacia_loader::Handle;
 use acacia_render2d::TextureAtlas;
+use acacia_tilemap_core::{AutoTile, AutoTileSet, StoredAutoTile, StoredAutoTileSet};
 use glam::{UVec2, Vec2};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -77,12 +78,14 @@ pub struct TileDef2D {
     /// turn; empty for a static tile. Only the drawn image changes: the tile
     /// keeps its own collision and properties.
     pub animation: Vec<TileAnimationFrame>,
+    /// Optional auto-tile set membership, peering bits, and random weight.
+    pub auto_tile: Option<AutoTile>,
 }
 
 impl TileDef2D {
     /// Minimal tile definition: just a UV rect, no collision, no properties,
-    /// no animation. Intended for tests and code that builds tilesets
-    /// directly.
+    /// no animation, no auto-tile metadata. Intended for tests and code that
+    /// builds tilesets directly.
     pub fn from_rect(sprite_rect: Rect) -> Self {
         Self {
             sprite_rect,
@@ -91,6 +94,7 @@ impl TileDef2D {
             navigation: None,
             properties: HashMap::new(),
             animation: Vec::new(),
+            auto_tile: None,
         }
     }
 }
@@ -105,6 +109,7 @@ pub struct Tileset2D {
     pub(crate) normal_atlas: Option<Handle<Texture>>,
     pub(crate) tile_size: UVec2,
     pub(crate) tiles: Vec<TileDef2D>,
+    pub(crate) auto_tile_sets: Vec<AutoTileSet>,
 }
 
 impl Tileset2D {
@@ -198,6 +203,9 @@ pub struct StoredTileDef2D {
     /// their existing encoding.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub animation: Vec<TileAnimationFrame>,
+    /// Optional auto-tile peering metadata. Omitted when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_tile: Option<StoredAutoTile>,
 }
 
 /// On-disk representation of a [`Tileset2D`].
@@ -210,6 +218,8 @@ pub struct StoredTileset2D {
     pub normal_atlas: Option<AssetId>,
     pub tile_size: [u32; 2],
     pub tiles: Vec<StoredTileDef2D>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub auto_tile_sets: Vec<StoredAutoTileSet>,
 }
 
 #[cfg(test)]

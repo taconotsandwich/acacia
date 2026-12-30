@@ -68,6 +68,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId) -> TileDef3D {
         navigation_area: None,
         shadow_casting_mode: ShadowCastingMode::On,
         properties: HashMap::new(),
+        auto_tile: None,
     }
 }
 

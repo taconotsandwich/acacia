@@ -3,19 +3,27 @@
 
 #![forbid(unsafe_code)]
 
+mod auto_tile;
 mod grid;
 mod hydration;
 
+pub use auto_tile::{
+    AutoTile, AutoTileError, AutoTileMode, AutoTileSet, AutoTileTerrain, AutoTileTransforms, AutoTileValidationError,
+    DEFAULT_AUTO_TILE_WEIGHT, MAX_AUTO_TILE_TERRAINS, PEERING_SLOTS_4_SIDED, PEERING_SLOTS_HEX, StoredAutoTile,
+    StoredAutoTileSet, StoredAutoTileTerrain,
+};
 pub use grid::{TilemapStaggerAxis, TilemapStaggerIndex, iso_grid_to_local, iso_local_to_grid};
 
-/// Engine-internal grid layout and cell-data hydration helpers shared by the
-/// 2D and 3D tilemap runtime crates.
+/// Engine-internal grid layout, auto-tile validation and cell-data hydration
+/// helpers shared by the 2D and 3D tilemap runtime crates.
 pub mod engine {
+    pub use crate::auto_tile::{is_slot_active, validate_runtime_auto_tiles, validate_stored_auto_tiles};
     pub use crate::grid::{CellEdges, GridKind, GridLayout, MAX_NEIGHBORS, Stagger};
     pub use crate::hydration::{HydratableTilemap, hydrate_tilemaps};
 }
 
 /// Opt-in script surface for `Acacia.Engine.Tilemap`.
 pub mod script {
+    pub use crate::auto_tile::AutoTileError;
     pub use crate::grid::{TilemapStaggerAxis, TilemapStaggerIndex};
 }
