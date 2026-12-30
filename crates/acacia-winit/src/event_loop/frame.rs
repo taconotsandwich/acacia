@@ -102,6 +102,8 @@ impl AcaciaApp {
         }
 
         if execution.updates() {
+            #[cfg(target_os = "ios")]
+            self.ios_lifecycle.on_update_ran();
             let waits: Vec<_> = self
                 .surface_work
                 .iter()

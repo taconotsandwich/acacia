@@ -130,19 +130,31 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         // winit reports aggregate UIApplication notifications on iOS. Only the
         // scene delegate owns that platform's window/surface lifecycle.
         #[cfg(target_os = "ios")]
-        let _ = event_loop;
+        {
+            self.ios_lifecycle.on_resumed();
+            let _ = event_loop;
+        }
         #[cfg(not(target_os = "ios"))]
         self.resume_primary_window(event_loop);
     }
 
-    fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
+    fn suspended(&mut self, event_loop: &ActiveEventLoop) {
         #[cfg(not(target_os = "ios"))]
-        self.suspend_primary_window();
+        {
+            let _ = event_loop;
+            self.suspend_primary_window();
+        }
         report_application_lifecycle(&mut self.app.world, |lifecycle| lifecycle.set_suspended(true));
+        #[cfg(target_os = "ios")]
+        self.on_ios_suspended(event_loop);
     }
 
-    fn memory_warning(&mut self, _event_loop: &ActiveEventLoop) {
+    fn memory_warning(&mut self, event_loop: &ActiveEventLoop) {
+        #[cfg(not(target_os = "ios"))]
+        let _ = event_loop;
         report_application_lifecycle(&mut self.app.world, ApplicationLifecycle::warn_low_memory);
+        #[cfg(target_os = "ios")]
+        self.on_ios_memory_warning(event_loop);
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, window_id: WinitWindowId, event: WindowEvent) {
@@ -599,6 +611,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
         }
         #[cfg(target_os = "ios")]
         if !self.ios_scene_ready() {
+            self.flush_pending_ios_lifecycle(_event_loop);
             _event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
             return;
         }

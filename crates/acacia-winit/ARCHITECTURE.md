@@ -103,8 +103,9 @@ event loop or window.
     not, from `pointerdown` through `pointerup` or `pointercancel`, at
     the window position winit gives the mouse at the same spot.
 13. winit's `suspended`, `resumed` and `memory_warning` set
-    `ApplicationLifecycle` and request a frame, so the scripting hosts
-    deliver them; where winit sends none, nothing fires.
+    `ApplicationLifecycle` and request an update; on iOS, `suspended` and
+    `memory_warning` run an unrendered update when the scene is not ready,
+    preserving render demand so signals are not lost before resume.
 
 ## Dependencies
 

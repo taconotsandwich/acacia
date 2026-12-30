@@ -1,18 +1,67 @@
 #[cfg(target_os = "ios")]
+use acacia_window::WindowCommands;
+#[cfg(target_os = "ios")]
 use winit::event_loop::ActiveEventLoop;
 
 #[cfg(target_os = "ios")]
 use super::AcaciaApp;
 #[cfg(target_os = "ios")]
+use super::app_state::run_unrendered_lifecycle_step;
+#[cfg(target_os = "ios")]
 use super::input::{TouchKind, emit_touch_control_events};
 #[cfg(target_os = "ios")]
-use super::ios_scene;
+use super::ios_scene::{self, IosLifecycleDelivery};
 
 #[cfg(target_os = "ios")]
 impl AcaciaApp {
     pub(super) fn ios_scene_ready(&self) -> bool {
-        let scene = ios_scene::snapshot();
-        scene.active && scene == self.scene_state
+        self.scene_state.is_ready(ios_scene::snapshot())
+    }
+
+    pub(super) fn on_ios_suspended(&mut self, event_loop: &ActiveEventLoop) {
+        let live = ios_scene::snapshot();
+        let ready = self.scene_state.is_ready(live);
+        let delivery = self.ios_lifecycle.on_suspended(ready, live.active);
+        self.apply_ios_lifecycle_delivery(event_loop, delivery);
+    }
+
+    pub(super) fn on_ios_memory_warning(&mut self, event_loop: &ActiveEventLoop) {
+        let live = ios_scene::snapshot();
+        let ready = self.scene_state.is_ready(live);
+        let delivery = self.ios_lifecycle.on_memory_warning(ready, live.active);
+        self.apply_ios_lifecycle_delivery(event_loop, delivery);
+    }
+
+    pub(super) fn flush_pending_ios_lifecycle(&mut self, event_loop: &ActiveEventLoop) {
+        let live = ios_scene::snapshot();
+        let ready = self.scene_state.is_ready(live);
+        let delivery = self.ios_lifecycle.on_about_to_wait(ready, live.active);
+        self.apply_ios_lifecycle_delivery(event_loop, delivery);
+    }
+
+    fn apply_ios_lifecycle_delivery(&mut self, event_loop: &ActiveEventLoop, delivery: IosLifecycleDelivery) {
+        let IosLifecycleDelivery::DeliverNow { sync_inactive_scene } = delivery else {
+            return;
+        };
+        if sync_inactive_scene {
+            self.sync_ios_scene(event_loop);
+        }
+        self.deliver_ios_lifecycle_update(event_loop);
+    }
+
+    /// Run one update-only tick while the iOS scene is not ready so suspend
+    /// and low-memory signals reach observers without touching Metal surfaces
+    /// or dropping pending render demand.
+    fn deliver_ios_lifecycle_update(&mut self, event_loop: &ActiveEventLoop) {
+        let queued_between_frames = self
+            .app
+            .world
+            .get_resource::<WindowCommands>()
+            .map_or(0, |commands| commands.queue.len());
+        self.advance_window_input_frames();
+        let event_reported = self.event_reported.take();
+        run_unrendered_lifecycle_step(&mut self.app, event_reported, &mut self.surface_work);
+        self.process_window_commands(event_loop, queued_between_frames);
     }
 
     pub(super) fn sync_ios_scene(&mut self, event_loop: &ActiveEventLoop) {
