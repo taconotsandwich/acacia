@@ -29,6 +29,6 @@ pub fn count<S, R>(
 
 /// Fill heap gaps left by `setup` so allocations inside the measured block do
 /// not depend on previous runs' free lists.
-fn heap_filler() -> Vec<Vec<u8>> {
+pub fn heap_filler() -> Vec<Vec<u8>> {
     (0..512).map(|_| black_box(Vec::with_capacity(128 * 1024))).collect()
 }

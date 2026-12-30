@@ -126,8 +126,8 @@ Package: `acacia-editor`. Zone: tooling.
 ## Features
 
 - The manifest provides input settings and packed node reference decoding.
-- `test-support`: live package editor fixtures; `route-samples`: route fixtures; `benchmarks`: session latency,
-  shutdown and `benches/editor_scripting_host.rs` workloads; `acacia-agent`: agent callers; `import-worker-fixtures`.
+- `test-support`: live package editor fixtures; `route-samples`: route fixtures; `benchmarks`: `scripting_bench`,
+  session latency, shutdown and `benches/editor_scripting_{host,managed}.rs`; `acacia-agent`; `import-worker-fixtures`.
 
 ## Testing
 

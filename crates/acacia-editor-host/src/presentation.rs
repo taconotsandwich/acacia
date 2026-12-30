@@ -80,7 +80,7 @@ impl SessionPresentation {
         self.0.borrow().clone()
     }
 
-    #[cfg(test)]
+    #[cfg(any(test, feature = "benchmarks"))]
     pub(crate) fn set_endpoint(&self, endpoint: Option<Rc<dyn PresentationEndpoint>>) {
         *self.0.borrow_mut() = endpoint;
     }

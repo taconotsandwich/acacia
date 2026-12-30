@@ -127,3 +127,8 @@ required-features = ["benchmarks"]
 name = "editor_scripting_host"
 harness = false
 required-features = ["benchmarks"]
+
+[[bench]]
+name = "editor_scripting_managed"
+harness = false
+required-features = ["benchmarks"]

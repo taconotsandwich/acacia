@@ -294,6 +294,16 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         ),
     },
     ExclusionRow {
+        package: "acacia-editor-host",
+        target: "editor_scripting_managed",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-editor-host benchmark `editor_scripting_managed` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-light2d",
         target: "light2d_frame_prep",
         target_kind: "bench",
