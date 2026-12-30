@@ -46,8 +46,8 @@ impl Schedule {
     /// calls this in place of the render half when it does not render.
     pub fn end_unrendered_frame(&self, world: &mut World) {
         run_with_panic_cleanup(world, |world| {
-            for system in &self.frame_end {
-                system(world);
+            for entry in &self.frame_end {
+                (entry.system)(world);
             }
         });
     }

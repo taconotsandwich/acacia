@@ -122,3 +122,92 @@ fn removing_an_absent_node_preserves_pending_system_initialization() {
         assert_eq!(world.resource::<Counter>().value, 1);
     }
 }
+
+#[test]
+fn frame_end_system_to_set_honors_post_render_order_and_runs_on_unrendered_frames() {
+    fn log_signals(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("signals".to_owned());
+    }
+    fn log_after(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("after".to_owned());
+    }
+
+    let mut schedule = Schedule::new();
+    schedule.add_exclusive_system_to_set(Phase::PostRender, "after", log_after);
+    schedule.add_frame_end_system_to_set("signals", log_signals);
+    schedule.configure_set_order(Phase::PostRender, "signals", "after");
+
+    let mut world = World::new();
+    world.insert_resource(Log { entries: Vec::new() });
+
+    schedule.run_frame(&mut world, FrameExecution::UpdateOnly);
+    assert!(world.resource::<Log>().entries.is_empty());
+
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["signals"]);
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_once(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["signals", "after"]);
+}
+
+#[test]
+fn upsert_frame_end_system_replaces_in_place_and_removes_with_post_render_node() {
+    fn log_before(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("before".to_owned());
+    }
+    fn log_first(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("first".to_owned());
+    }
+    fn log_second(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("second".to_owned());
+    }
+    fn log_third(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("third".to_owned());
+    }
+    fn log_tail(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("tail".to_owned());
+    }
+    fn log_after_set(world: &mut World) {
+        world.resource_mut::<Log>().entries.push("after_set".to_owned());
+    }
+
+    let key = ScheduleNodeKey::new(41, 43);
+    let mut schedule = Schedule::new();
+    schedule.add_exclusive_system_to_set(Phase::PostRender, "after_set", log_after_set);
+    schedule.add_frame_end_system(log_before);
+    schedule.upsert_frame_end_system(key, "keyed_signals", log_first);
+    schedule.add_frame_end_system(log_tail);
+    schedule.configure_set_order(Phase::PostRender, "keyed_signals", "after_set");
+    schedule.upsert_frame_end_system(key, "keyed_signals", log_second);
+    schedule.upsert_frame_end_system(key, "keyed_signals", log_third);
+
+    let mut world = World::new();
+    world.insert_resource(Log { entries: Vec::new() });
+
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["before", "third", "tail"]);
+
+    world.resource_mut::<Log>().entries.clear();
+    schedule.run_once(&mut world);
+    {
+        let entries = &world.resource::<Log>().entries;
+        assert_eq!(entries.iter().filter(|entry| entry.as_str() == "third").count(), 1);
+        let third_pos = entries.iter().position(|entry| entry == "third").unwrap();
+        let after_pos = entries.iter().position(|entry| entry == "after_set").unwrap();
+        assert!(third_pos < after_pos);
+    }
+
+    // Removing the same key in another phase leaves the PostRender frame-end entry intact.
+    schedule.upsert_exclusive_system(Phase::Update, key, "other", |_| {});
+    assert!(schedule.remove_node(Phase::Update, key));
+    world.resource_mut::<Log>().entries.clear();
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["before", "third", "tail"]);
+
+    // Removing the PostRender node removes the frame-end entry too.
+    assert!(schedule.remove_node(Phase::PostRender, key));
+    world.resource_mut::<Log>().entries.clear();
+    schedule.end_unrendered_frame(&mut world);
+    assert_eq!(world.resource::<Log>().entries, ["before", "tail"]);
+}

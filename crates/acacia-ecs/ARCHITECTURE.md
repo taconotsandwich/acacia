@@ -57,10 +57,10 @@ Package: `acacia-core`. Zone: runtime.
   when `into_inner` hands out the plain reference.
 - `Res`, `ResMut`: a system's resources. `ResMut`, `resource_scope` and `World::resource_mut` mark a
   resource changed as `MutRef` does a row, on its first write. `is_changed`: since the last run.
-- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems. Systems run on any worker or, through
-  `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the whole world. A declared
-  system is skipped while one of its `run_if` conditions, which `or` joins, does not hold, and then sees every
-  change since its last run.
+- `Schedule`: one `PhaseExecutor` per `Phase` plus frame-end systems (plain, set-labeled via
+  `add_frame_end_system_to_set`, or keyed in-place via `upsert_frame_end_system`). Systems run on any worker or,
+  through `add_schedule_thread_system`, on the schedule thread; `add_exclusive_system` takes the whole world. A
+  declared system skips while a `run_if` condition (`or`-joined) is false, then sees changes since its last run.
 - `ReadyExecutor`: retained DAG scheduler with `ReadyRoute::Caller` and `ReadyRoute::Worker` lanes
   and reused per-run scratch storage.
 - `FixedTimestep`: fixed step (`DEFAULT_FIXED_DELTA_SECS`), iteration cap,
