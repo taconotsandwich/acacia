@@ -74,6 +74,13 @@ Package: `acacia-physics`. Zone: runtime.
    that met, so it would read how they left, not how fast they hit. A
    collider without a body, and a sleeping or fixed body, counts as
    still.
+7. `depenetrate_bvh` resolves overlaps deeper than `1e-5` (ignoring float
+   noise on flush contacts) by `penetration + skin_width` so shallow
+   overlaps at or below `skin_width` do not stall the character shape
+   cast. When single-shot GJK contact stops early with `dist >= -1e-5`
+   on a shallow curved-shape overlap, it queries Parry's contact manifold
+   to recover exact depth and normal before falling back to
+   `project_point` for an engulfed origin.
 
 ## Dependencies
 
