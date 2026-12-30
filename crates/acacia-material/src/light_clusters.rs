@@ -1,6 +1,7 @@
 //! The light clusters: one compute pass per view lists the lights reaching
-//! each screen tile and depth slice, every directional light first, and
-//! every lit pass shades the lights its pixel's cluster lists.
+//! each screen tile and depth slice, every directional light first and, past
+//! `max_lights_per_cluster`, the strongest local lights, and every lit pass
+//! shades the lights its pixel's cluster lists.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -27,6 +28,8 @@ const WORKGROUP_SIZE: u32 = 64;
 pub struct LightClustersConfig {
     pub tile_size: u32,
     pub cluster_count_z: u32,
+    /// Maximum lights stored per cluster (default 64). Past the limit,
+    /// directional lights are kept first, then the strongest local lights.
     pub max_lights_per_cluster: u32,
 }
 
@@ -47,6 +50,8 @@ pub struct LightClusterParamsGpu {
     pub tile_count_x: u32,
     pub tile_count_y: u32,
     pub cluster_count_z: u32,
+    /// Maximum lights stored per cluster. Past the limit, directional lights
+    /// are kept first, then the strongest local lights.
     pub max_lights_per_cluster: u32,
     pub light_count: u32,
     pub viewport_width: u32,

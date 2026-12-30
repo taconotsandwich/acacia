@@ -117,4 +117,8 @@ fn cluster_shader_preprocesses() {
     );
     assert!(source.contains("fn cs_main"));
     assert!(source.contains("LightCluster"));
+    assert!(source.contains("fn light_attenuation"));
+    assert!(source.contains("fn light_range_window"));
+    assert!(source.contains("fn spot_cone_overlaps_cluster"));
+    assert!(source.contains("fn light_cluster_score"));
 }

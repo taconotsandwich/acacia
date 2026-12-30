@@ -267,6 +267,8 @@ pub const LIGHT_CLUSTERS: ShaderVariantSet = ShaderVariantSet {
     root_path: "shaders/light/build_clusters.wgsl",
     root_source: embedded!("shaders/light/build_clusters.wgsl"),
     includes: &[
+        include_pair!("shaders/common/constants.wgsl"),
+        include_pair!("shaders/common/math.wgsl"),
         include_pair!("shaders/common/uniforms.wgsl"),
         include_pair!("shaders/public/render/camera.wgsl"),
         include_pair!("shaders/light/types.wgsl"),

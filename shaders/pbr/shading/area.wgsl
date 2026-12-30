@@ -263,19 +263,6 @@ fn area_form_factors(
     return factors;
 }
 
-// How much of an area light reaches `distance` from its centre: all of it
-// near, fading to nothing at its `range` as punctual lights do, so the
-// clusters, which list it only within its range, cut nothing visible.
-fn area_range_window(distance: f32, range: f32) -> f32 {
-    if (range <= 0.0) {
-        return 1.0;
-    }
-    let ratio = distance / range;
-    let ratio2 = ratio * ratio;
-    let falloff = saturate(1.0 - ratio2 * ratio2);
-    return falloff * falloff;
-}
-
 // Diffuse-weighted entry transmission over the contributing back hemisphere.
 // LTC still owns geometry/form factor. This bounded GL4 ratio is an angular
 // approximation, not a replacement form-factor or specular integrator.
@@ -395,7 +382,7 @@ fn shade_area_light(
     if (dot(world_pos - light.position_range.xyz, light.direction_type.xyz) <= 0.0) {
         return no_pbr_lighting();
     }
-    let window = area_range_window(
+    let window = light_range_window(
         distance(world_pos, light.position_range.xyz),
         light.position_range.w,
     );
