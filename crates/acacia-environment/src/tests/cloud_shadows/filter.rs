@@ -26,8 +26,8 @@ const PROBE: ShaderVariantSet = ShaderVariantSet {
 fn cs_main(@builtin(global_invocation_id) id: vec3<u32>) {
     if id.x >= arrayLength(&points) { return; }
     results[id.x] = vec2<f32>(
+        cloud_shadow_visibility(LIGHT_FLAG_CLOUD_SHADOW, points[id.x].xyz),
         cloud_shadow_visibility(0u, points[id.x].xyz),
-        cloud_shadow_visibility(1u, points[id.x].xyz),
     );
 }
 "#,

@@ -175,47 +175,36 @@ impl PbrPipelineRes {
         let forward_lighting = layouts.lighting.variant(gpu, 10, false);
         let opaque_lighting = layouts.lighting.variant(gpu, 10, true);
         let transmissive_lighting = layouts.lighting.variant(gpu, 11, false);
-        let shadowed =
-            if LightingVariant::Shadowed == forward_lighting || LightingVariant::Shadowed == transmissive_lighting {
-                Some([
-                    module("pbr_forward_shader_shadows", &["HAS_SHADOWS"])?,
-                    module(
-                        "pbr_forward_shader_shadows_crossfade",
-                        &["HAS_SHADOWS", "LOD_CROSSFADE"],
-                    )?,
-                ])
-            } else {
-                None
-            };
-        let modules = |variant| match (&shadowed, variant) {
-            (Some(shadowed), LightingVariant::Shadowed) => [&shadowed[0], &shadowed[1]],
-            _ => [&plain[0], &plain[1]],
+        let build_lit_pair = |prefix: &'static str, variant: LightingVariant| -> Result<[_; 2], ShaderError> {
+            let mut base = Vec::new();
+            if variant.shadowed() {
+                base.push("HAS_SHADOWS");
+            }
+            if variant.cookies() {
+                base.push("HAS_COOKIES");
+            }
+            if variant.reflections() {
+                base.push("HAS_SSR");
+            }
+            let m0 = module(prefix, &base)?;
+            base.push("LOD_CROSSFADE");
+            let m1 = module(prefix, &base)?;
+            Ok([m0, m1])
         };
-
-        let opaque_module = |label, crossfade| {
-            let mut defines = Vec::new();
-            if opaque_lighting.shadowed() {
-                defines.push("HAS_SHADOWS");
-            }
-            if opaque_lighting.reflections() {
-                defines.push("HAS_SSR");
-            }
-            if crossfade {
-                defines.push("LOD_CROSSFADE");
-            }
-            module(label, &defines)
-        };
-        let reflected_modules = if opaque_lighting.reflections() {
-            Some([
-                opaque_module("pbr_opaque_ssr", false)?,
-                opaque_module("pbr_opaque_ssr_crossfade", true)?,
-            ])
-        } else {
+        let forward_modules = build_lit_pair("pbr_forward_shader", forward_lighting)?;
+        let opaque_modules = if opaque_lighting == forward_lighting {
             None
+        } else {
+            Some(build_lit_pair("pbr_opaque_shader", opaque_lighting)?)
         };
-        let opaque_modules = reflected_modules
-            .as_ref()
-            .map_or_else(|| modules(opaque_lighting), |modules| [&modules[0], &modules[1]]);
+        let transmissive_modules = if transmissive_lighting == forward_lighting {
+            None
+        } else {
+            Some(build_lit_pair("pbr_transmissive_shader", transmissive_lighting)?)
+        };
+        let forward_pair = [&forward_modules[0], &forward_modules[1]];
+        let opaque_pair = opaque_modules.as_ref().map_or(forward_pair, |m| [&m[0], &m[1]]);
+        let transmissive_pair = transmissive_modules.as_ref().map_or(forward_pair, |m| [&m[0], &m[1]]);
 
         let empty_layout =
             gpu.create_bind_group_layout(&acacia_rhi::BindGroupLayoutDescriptor::new(Vec::new()).with_label("empty"))?;
@@ -396,7 +385,7 @@ impl PbrPipelineRes {
         let [blend, blend_fade, blend_two_sided, blend_fade_two_sided] = family(
             "pbr_forward_transparent",
             &transparent_pipeline_layout,
-            modules(forward_lighting),
+            forward_pair,
             "fs_forward_main",
             &blended,
             (false, less),
@@ -405,7 +394,7 @@ impl PbrPipelineRes {
         let [forward, forward_fade, forward_two_sided, forward_fade_two_sided] = family(
             "pbr_forward_opaque",
             &forward_pipeline_layout,
-            opaque_modules,
+            opaque_pair,
             "fs_forward_main",
             &composite,
             (true, acacia_core::CompareFunction::LessEqual),
@@ -413,7 +402,7 @@ impl PbrPipelineRes {
         let [glass, glass_fade, glass_two_sided, glass_fade_two_sided] = family(
             "pbr_forward_transmissive",
             &transmissive_pipeline_layout,
-            modules(transmissive_lighting),
+            transmissive_pair,
             "fs_transmissive",
             &composite,
             (true, less),

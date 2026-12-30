@@ -158,6 +158,8 @@ impl Fixture {
             screen_reflections: None,
             probe_volumes: None,
             cloud_shadow: None,
+            cookie_atlas: None,
+            cookie_table: None,
         }
     }
 

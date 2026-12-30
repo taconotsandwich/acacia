@@ -119,6 +119,9 @@ impl DeferredLightingPipelineRes {
         if variant.shadowed() {
             defines.insert("HAS_SHADOWS".to_string());
         }
+        if variant.cookies() {
+            defines.insert("HAS_COOKIES".to_string());
+        }
         if variant.reflections() {
             defines.insert("HAS_SSR".to_string());
         }

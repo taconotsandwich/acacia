@@ -151,6 +151,7 @@ impl RenderTextureRegistry {
                 color_texture: None,
                 depth_texture: None,
                 gpu_backing: None,
+                revision: 1,
             },
         };
         Ok(self.targets.insert(rt))
@@ -280,6 +281,21 @@ impl RenderTextureRegistry {
     #[allow(dead_code)]
     pub fn get_mut(&mut self, handle: Handle<RenderTextureEntry>) -> Option<&mut RenderTextureEntry> {
         self.targets.get_mut(handle).ok()
+    }
+
+    /// Monotonic revision stamp bumped whenever a pass or blit writes to this
+    /// render texture.
+    pub fn revision(&self, handle: Handle<RenderTextureEntry>) -> Option<u64> {
+        self.targets.get(handle).ok().map(|entry| entry.state.revision)
+    }
+
+    /// Record that the render texture's contents changed.
+    pub fn mark_written(&mut self, handle: Handle<RenderTextureEntry>) -> bool {
+        let Ok(entry) = self.targets.get_mut(handle) else {
+            return false;
+        };
+        entry.state.revision = entry.state.revision.wrapping_add(1);
+        true
     }
 }
 

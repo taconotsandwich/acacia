@@ -135,6 +135,8 @@ type ForwardTarget = (TextureFormat, GpuBindGroupLayoutId, GpuBindGroupLayoutId)
 pub(crate) struct TerrainForwardPipeline {
     shader: ShaderModule,
     shadowed_package: ShaderArtifactPackage,
+    cookies_package: ShaderArtifactPackage,
+    shadowed_cookies_package: ShaderArtifactPackage,
     pipelines: Mutex<TargetPipelines<ForwardTarget, RenderPipeline>>,
 }
 
@@ -154,6 +156,22 @@ impl TerrainForwardPipeline {
                 .package(&VariantKey::new(
                     "terrain_forward",
                     BTreeSet::from(["TERRAIN_FORWARD".to_owned(), "HAS_SHADOWS".to_owned()]),
+                ))?
+                .clone(),
+            cookies_package: library
+                .package(&VariantKey::new(
+                    "terrain_forward",
+                    BTreeSet::from(["TERRAIN_FORWARD".to_owned(), "HAS_COOKIES".to_owned()]),
+                ))?
+                .clone(),
+            shadowed_cookies_package: library
+                .package(&VariantKey::new(
+                    "terrain_forward",
+                    BTreeSet::from([
+                        "TERRAIN_FORWARD".to_owned(),
+                        "HAS_SHADOWS".to_owned(),
+                        "HAS_COOKIES".to_owned(),
+                    ]),
                 ))?
                 .clone(),
             pipelines: Mutex::default(),
@@ -182,15 +200,22 @@ impl TerrainForwardPipeline {
         layouts: ForwardLayouts<'_>,
         format: TextureFormat,
     ) -> Result<RenderPipeline, ShaderError> {
-        let shadowed = (layouts.variant == LightingVariant::Shadowed)
-            .then(|| {
-                gpu.create_shader_module(&ShaderModuleDescriptor {
-                    label: Some("acacia.terrain.forward.shadowed.shader"),
-                    package: &self.shadowed_package,
-                })
-            })
-            .transpose()?;
-        let shader = shadowed.as_ref().unwrap_or(&self.shader);
+        let selected = match (layouts.variant.shadowed(), layouts.variant.cookies()) {
+            (true, true) => Some(gpu.create_shader_module(&ShaderModuleDescriptor {
+                label: Some("acacia.terrain.forward.shadowed_cookies.shader"),
+                package: &self.shadowed_cookies_package,
+            })?),
+            (true, false) => Some(gpu.create_shader_module(&ShaderModuleDescriptor {
+                label: Some("acacia.terrain.forward.shadowed.shader"),
+                package: &self.shadowed_package,
+            })?),
+            (false, true) => Some(gpu.create_shader_module(&ShaderModuleDescriptor {
+                label: Some("acacia.terrain.forward.cookies.shader"),
+                package: &self.cookies_package,
+            })?),
+            (false, false) => None,
+        };
+        let shader = selected.as_ref().unwrap_or(&self.shader);
         let layout = gpu.create_pipeline_layout(&PipelineLayoutDescriptor {
             label: Some("acacia.terrain.forward.pipeline_layout"),
             bind_group_layouts: &[

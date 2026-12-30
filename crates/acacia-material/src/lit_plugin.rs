@@ -4,14 +4,16 @@ use acacia_ecs::system::param::{Query, Res, ResMut};
 use acacia_ecs::{Active, Entity, Phase, WorldTransform3D};
 use acacia_gpu::{BufferStore, FrameUploadBatch};
 use acacia_light3d::{
-    AtmosphereLight, CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, DirectionalLight3D, DiscLight, LightBakeMode,
-    PointLight3D, RectLight, ShadowState, SpotLight3D, luminous_intensity,
+    AtmosphereLight, CloudShadowSun, DirectionalLight3D, DiscLight, LightBakeMode, PointLight3D, RectLight,
+    ShadowState, SpotLight3D, luminous_intensity,
 };
 use glam::{Vec2, Vec3};
 
 use crate::light_buffer::{
-    GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE, LightBuffer3D, MAX_LIGHTS_3D,
+    GpuLight3D, LIGHT_FLAG_CASTS_SHADOWS, LIGHT_FLAG_CLOUD_SHADOW, LIGHT_FLAG_CONTACT_SHADOWS, LIGHT_PARAM_NONE,
+    LightBuffer3D, MAX_LIGHTS_3D,
 };
+use crate::light_cookies::{LightCookies3D, prepare_light_cookies};
 
 /// Lit rendering plugin. Registers the `prepare_lights` system that uploads
 /// active scene lights to the GPU light buffer each frame.
@@ -23,16 +25,21 @@ impl Plugin for LitPlugin {
         // system that uploads the 3D lights, and it writes the shadow slots
         // the shadow pass reserved this frame into them, so it runs after
         // PrepareShadows.
+        app.add_resource(LightCookies3D::new());
+        app.schedule
+            .add_exclusive_system_to_set(Phase::PreRender, "PrepareLightCookies", prepare_light_cookies);
         app.schedule
             .add_system_to_set(Phase::PreRender, "PrepareLights", prepare_lights);
         app.schedule
-            .configure_set_order(Phase::PreRender, "PrepareShadows", "PrepareLights");
+            .configure_set_order(Phase::PreRender, "PrepareShadows", "PrepareLightCookies");
+        app.schedule
+            .configure_set_order(Phase::PreRender, "PrepareLightCookies", "PrepareLights");
     }
 }
 
-/// `GpuLight3D::params` for a light's authored shadow settings and
-/// atmosphere role.
-fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32) -> [u32; 4] {
+/// `GpuLight3D::params` for a light's authored shadow settings, cloud-shadow
+/// ownership, and atmosphere role.
+fn light_params(casts_shadows: bool, contact_shadows: bool, cloud_shadow: bool, atmosphere_role: u32) -> [u32; 4] {
     let mut flags = 0;
     if casts_shadows {
         flags |= LIGHT_FLAG_CASTS_SHADOWS;
@@ -40,18 +47,21 @@ fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32
     if contact_shadows {
         flags |= LIGHT_FLAG_CONTACT_SHADOWS;
     }
+    if cloud_shadow {
+        flags |= LIGHT_FLAG_CLOUD_SHADOW;
+    }
     [flags, LIGHT_PARAM_NONE, atmosphere_role, 0]
 }
 
 /// `GpuLight3D::extra` for a light's render-layer mask, optional cookie slot,
-/// IES slot placeholder, and volumetric fog intensity multiplier.
-fn light_extra(layer_mask: u32, cookie: u32, volumetric_intensity: f32) -> [u32; 4] {
+/// optional IES slot, and volumetric fog intensity multiplier.
+fn light_extra(layer_mask: u32, cookie: u32, ies: u32, volumetric_intensity: f32) -> [u32; 4] {
     let volumetric = if volumetric_intensity.is_finite() {
         volumetric_intensity.max(0.0)
     } else {
         0.0
     };
-    [layer_mask, cookie, LIGHT_PARAM_NONE, volumetric.to_bits()]
+    [layer_mask, cookie, ies, volumetric.to_bits()]
 }
 
 fn atmosphere_role(role: AtmosphereLight) -> u32 {
@@ -114,9 +124,20 @@ pub fn prepare_lights(
     light_buf: Option<ResMut<LightBuffer3D>>,
     shadows: Option<Res<ShadowState>>,
     cloud_sun: Option<Res<CloudShadowSun>>,
+    light_cookies: Option<Res<LightCookies3D>>,
 ) {
     let (Some(buffers), Some(mut uploads), Some(mut light_buf)) = (buffers, uploads, light_buf) else {
         return;
+    };
+    let cookie_slot = |entity: Entity| {
+        light_cookies
+            .as_deref()
+            .map_or(LIGHT_PARAM_NONE, |cookies| cookies.cookie_slot(entity))
+    };
+    let ies_slot = |entity: Entity| {
+        light_cookies
+            .as_deref()
+            .map_or(LIGHT_PARAM_NONE, |cookies| cookies.ies_slot(entity))
     };
 
     let with_shadow = |light: Entity, light_index: u32, record: GpuLight3D| {
@@ -157,15 +178,13 @@ pub fn prepare_lights(
                 params: light_params(
                     light.casts_shadows(),
                     light.contact_shadows(),
+                    cloud_sun.as_deref().is_some_and(|sun| sun.entity == entity),
                     atmosphere_role(light.atmosphere_light()),
                 ),
                 extra: light_extra(
                     light.layer_mask().value(),
-                    if cloud_sun.as_deref().is_some_and(|sun| sun.entity == entity) {
-                        CLOUD_SHADOW_COOKIE_SLOT
-                    } else {
-                        LIGHT_PARAM_NONE
-                    },
+                    cookie_slot(entity),
+                    LIGHT_PARAM_NONE,
                     light.volumetric_intensity(),
                 ),
             },
@@ -195,10 +214,11 @@ pub fn prepare_lights(
                 ),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
-                params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                params: light_params(light.casts_shadows(), light.contact_shadows(), false, 0),
                 extra: light_extra(
                     light.layer_mask().value(),
-                    LIGHT_PARAM_NONE,
+                    cookie_slot(entity),
+                    ies_slot(entity),
                     light.volumetric_intensity(),
                 ),
             },
@@ -229,10 +249,11 @@ pub fn prepare_lights(
                 ),
                 spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
-                params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                params: light_params(light.casts_shadows(), light.contact_shadows(), false, 0),
                 extra: light_extra(
                     light.layer_mask().value(),
-                    LIGHT_PARAM_NONE,
+                    cookie_slot(entity),
+                    ies_slot(entity),
                     light.volumetric_intensity(),
                 ),
             },
@@ -261,8 +282,8 @@ pub fn prepare_lights(
                 ),
                 light.size() * 0.5,
                 light.range(),
-                light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
+                light_params(light.casts_shadows(), light.contact_shadows(), false, 0),
+                light_extra(light.layer_mask().value(), cookie_slot(entity), LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }
@@ -287,8 +308,8 @@ pub fn prepare_lights(
                 ),
                 Vec2::splat(light.radius()),
                 light.range(),
-                light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
+                light_params(light.casts_shadows(), light.contact_shadows(), false, 0),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }

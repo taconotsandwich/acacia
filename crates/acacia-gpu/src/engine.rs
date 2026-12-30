@@ -17,6 +17,7 @@ pub struct RenderTextureState {
     pub color_texture: Option<GpuTextureId>,
     pub(crate) depth_texture: Option<GpuTextureId>,
     pub(crate) gpu_backing: Option<(crate::device::GpuDevice, crate::api::Texture)>,
+    pub revision: u64,
 }
 
 impl RenderTextureState {
@@ -42,6 +43,7 @@ pub struct RuntimeTextureState {
     pub cpu_buffer: Vec<u8>,
     pub gpu_dirty: bool,
     pub gpu_texture: Option<GpuTextureId>,
+    pub revision: u64,
 }
 
 impl RuntimeTextureState {

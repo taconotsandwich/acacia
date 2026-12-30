@@ -151,6 +151,8 @@ fn unchanged_lighting_bindings_and_cluster_parameters_write_nothing() {
             screen_reflections: None,
             probe_volumes: None,
             cloud_shadow: None,
+            cookie_atlas: None,
+            cookie_table: None,
         };
         [LightingVariant::Lights, LightingVariant::Unshadowed].map(|variant| {
             let bind = || {

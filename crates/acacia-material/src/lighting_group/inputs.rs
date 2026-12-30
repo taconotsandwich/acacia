@@ -172,6 +172,7 @@ impl LightingInputs {
             .and_then(|profiles| res.buffers.get(profiles.buffer).ok());
         let probe_volumes = world.get_resource::<crate::baked_indirect::BakedIndirectLighting>();
         let cloud_shadow = world.get_resource::<acacia_light3d::CloudShadowView>();
+        let light_cookies = world.get_resource::<crate::light_cookies::LightCookies3D>();
         let sources = LightingSources {
             lights,
             clusters,
@@ -193,6 +194,8 @@ impl LightingInputs {
             screen_reflections: screen_reflections.as_ref(),
             probe_volumes: probe_volumes.as_deref().map(|lighting| lighting.buffer()),
             cloud_shadow: cloud_shadow.as_deref(),
+            cookie_atlas: light_cookies.as_deref().and_then(|c| c.atlas_view()),
+            cookie_table: light_cookies.as_deref().and_then(|c| c.table_buffer()),
         };
         group
             .create_bind_group(res.gpu, res.bind_groups, variant, &sources)

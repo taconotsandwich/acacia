@@ -39,7 +39,7 @@ pub mod units;
 
 pub use area::{AREA_LIGHT_CUTOFF_LUX, DiscLight, RectLight};
 pub use bake_profile::LightingBakeProfile;
-pub use cloud_shadow::{CLOUD_SHADOW_COOKIE_SLOT, CloudShadowSun, CloudShadowView, GpuCloudShadow};
+pub use cloud_shadow::{CloudShadowSun, CloudShadowView, GpuCloudShadow};
 pub use components::{AtmosphereLight, DirectionalLight3D, LightBakeMode, PointLight3D, SpotLight3D};
 #[cfg(any(feature = "authoring", test))]
 pub use data_source::LightingDataSourceError;

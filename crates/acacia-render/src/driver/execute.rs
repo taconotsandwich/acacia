@@ -132,6 +132,7 @@ fn resolve_pending_imports(
         };
         let mut resolved = Vec::with_capacity(pending_textures.len());
         let mut error = None;
+        let mut written_handles = Vec::new();
         for (index, handle_bits) in pending_textures {
             let Some(handle) = acacia_rhi::Handle::<RenderTextureEntry>::from_bits(handle_bits) else {
                 error = Some(crate::RenderGraphError::InvalidHandle);
@@ -141,7 +142,15 @@ fn resolve_pending_imports(
                 error = Some(crate::RenderGraphError::InvalidHandle);
                 break;
             };
+            if !graph.resources[index].writers.is_empty() {
+                written_handles.push(handle);
+            }
             resolved.push((index, target.color_texture));
+        }
+        if error.is_none() {
+            for handle in written_handles {
+                registry.mark_written(handle);
+            }
         }
         world.insert_resource(registry);
         if let Some(err) = error {

@@ -1,4 +1,5 @@
 #import "../../light/cloud_shadow_types.wgsl"
+#import "../../light/data.wgsl"
 
 @group(1) @binding(13) var cloud_shadow_volume: texture_3d<f32>;
 @group(1) @binding(14) var<uniform> cloud_shadow: CloudShadowParameters;
@@ -15,8 +16,8 @@ fn cloud_shadow_tap(cell: vec3<i32>) -> vec2<f32> {
 
 // Interpolate canonical optical depth within the supported field. Unsupported
 // taps keep their original transmission-one weight, never an adjacent tile.
-fn cloud_shadow_visibility(cookie: u32, world_pos: vec3<f32>) -> f32 {
-    if cloud_shadow.state.x == 0u || cookie != cloud_shadow.state.y {
+fn cloud_shadow_visibility(light_flags: u32, world_pos: vec3<f32>) -> f32 {
+    if cloud_shadow.state.x == 0u || (light_flags & LIGHT_FLAG_CLOUD_SHADOW) == 0u {
         return 1.0;
     }
     let side = cloud_shadow.tile.w;

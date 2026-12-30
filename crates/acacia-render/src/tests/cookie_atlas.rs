@@ -1,0 +1,175 @@
+use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+use acacia_core::{AssetId, TextureRef};
+use acacia_ecs::World;
+use acacia_gpu::{RenderTextureRegistry, RuntimeTextureRegistry, TextureFormat};
+use acacia_loader::AssetServer;
+use acacia_rhi::GraphicsLimits;
+
+use super::*;
+
+fn key(id: u128) -> CookieKey {
+    let hex = format!("{id:032x}");
+    let formatted = format!(
+        "{}-{}-{}-{}-{}",
+        &hex[0..8],
+        &hex[8..12],
+        &hex[12..16],
+        &hex[16..20],
+        &hex[20..32]
+    );
+    let asset: AssetId = formatted.parse().unwrap();
+    CookieKey::Cookie(texture_ref_from_parts(TextureRefParts::Asset(asset)))
+}
+
+#[test]
+fn cookie_larger_than_max_slot_is_scaled_down_preserving_aspect() {
+    assert_eq!(clamped_cookie_extent(128, 64, LIGHT_COOKIE_MAX_SLOT_SIZE), (128, 64));
+    assert_eq!(
+        clamped_cookie_extent(2048, 1024, LIGHT_COOKIE_MAX_SLOT_SIZE),
+        (LIGHT_COOKIE_MAX_SLOT_SIZE, LIGHT_COOKIE_MAX_SLOT_SIZE / 2)
+    );
+    assert_eq!(
+        clamped_cookie_extent(1024, 4096, LIGHT_COOKIE_MAX_SLOT_SIZE),
+        (LIGHT_COOKIE_MAX_SLOT_SIZE / 4, LIGHT_COOKIE_MAX_SLOT_SIZE)
+    );
+    assert_eq!(LIGHT_COOKIE_ATLAS_SIZE, 2048);
+}
+
+#[test]
+fn packer_reuses_unchanged_slots_and_recopies_only_when_stamp_changes() {
+    let mut packer = CookieAtlasPacker::new(256, 128);
+    let k = key(1);
+
+    packer.begin_frame();
+    let first = packer.place(k, 64, 64, CookieStamp::Manual(1)).unwrap();
+    assert!(first.needs_copy);
+    assert!(!first.repacked);
+
+    // Idle frame: same stamp -> no copy needed.
+    packer.begin_frame();
+    assert_eq!(
+        packer.touch_if_unchanged(k, &CookieStamp::Manual(1)),
+        Some(first.uv_rect)
+    );
+    let idle = packer.place(k, 64, 64, CookieStamp::Manual(1)).unwrap();
+    assert!(!idle.needs_copy);
+    assert_eq!(idle.rect, first.rect);
+
+    // Changed frame: new stamp -> re-copies into the same slot.
+    packer.begin_frame();
+    assert_eq!(packer.touch_if_unchanged(k, &CookieStamp::Manual(2)), None);
+    let changed = packer.place(k, 64, 64, CookieStamp::Manual(2)).unwrap();
+    assert!(changed.needs_copy);
+    assert_eq!(changed.rect, first.rect);
+}
+
+#[test]
+fn full_atlas_evicts_stale_entries_and_returns_atlas_full_without_panicking() {
+    // 64x64 atlas with 32x32 cookies: with 1px padding, one 32x32 fits per
+    // row (32+1+32 = 65 > 64) and one row fits vertically (32+1+32 = 65 > 64),
+    // wait: 31x31 fits 2x2 = 4 entries (31+1+31 = 63 <= 64).
+    let mut packer = CookieAtlasPacker::new(64, 64);
+
+    packer.begin_frame();
+    for i in 1..=4 {
+        assert!(packer.place(key(i), 31, 31, CookieStamp::Manual(1)).is_ok());
+    }
+    // 5th active entry in the same frame cannot fit -> AtlasFull (never panics).
+    assert_eq!(
+        packer.place(key(5), 31, 31, CookieStamp::Manual(1)),
+        Err(CookieAtlasError::AtlasFull)
+    );
+
+    // Next frame: only key(1) stays active, so stale keys 2..=4 evict on demand.
+    packer.begin_frame();
+    assert!(packer.touch_if_unchanged(key(1), &CookieStamp::Manual(1)).is_some());
+    let placed = packer.place(key(5), 31, 31, CookieStamp::Manual(1)).unwrap();
+    assert!(placed.repacked);
+    assert!(placed.needs_copy);
+    assert_eq!(packer.stats().repack_count, 1);
+    assert_eq!(packer.stats().resident_count, 2);
+}
+
+#[test]
+fn runtime_and_render_texture_change_stamps_bump_only_on_write() {
+    let mut world = World::new();
+    let mut runtime_reg = RuntimeTextureRegistry::new();
+    let rt_handle = runtime_reg
+        .create(4, 4, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+        .unwrap();
+    let mut render_reg = RenderTextureRegistry::new();
+    let render_handle = render_reg.create(4, 4, TextureFormat::Rgba8UnormSrgb).unwrap();
+    world.insert_resource(runtime_reg);
+    world.insert_resource(render_reg);
+
+    let runtime_ref = texture_ref_from_parts(TextureRefParts::Runtime(rt_handle.value()));
+    let render_ref = texture_ref_from_parts(TextureRefParts::Render(render_handle.value()));
+
+    let mut packer = CookieAtlasPacker::new(256, 128);
+    packer.begin_frame();
+    let (s1, w1, h1) = inspect_cookie_source(&world, runtime_ref).unwrap();
+    let p1 = packer.place(CookieKey::Cookie(runtime_ref), w1, h1, s1).unwrap();
+    assert!(p1.needs_copy);
+    let (rs1, rw1, rh1) = inspect_cookie_source(&world, render_ref).unwrap();
+    let rp1 = packer.place(CookieKey::Cookie(render_ref), rw1, rh1, rs1).unwrap();
+    assert!(rp1.needs_copy);
+
+    // Idle frame: neither runtime nor render texture changed.
+    packer.begin_frame();
+    let (s2, _, _) = inspect_cookie_source(&world, runtime_ref).unwrap();
+    assert!(packer.touch_if_unchanged(CookieKey::Cookie(runtime_ref), &s2).is_some());
+    let (rs2, _, _) = inspect_cookie_source(&world, render_ref).unwrap();
+    assert!(packer.touch_if_unchanged(CookieKey::Cookie(render_ref), &rs2).is_some());
+
+    // Mutate runtime pixel and mark render texture written -> stamps advance.
+    assert!(
+        world
+            .resource_mut::<RuntimeTextureRegistry>()
+            .set_pixel(rt_handle, 0, 0, 1.0, 0.0, 0.0, 1.0)
+    );
+    assert!(
+        world
+            .resource_mut::<RenderTextureRegistry>()
+            .mark_written(render_handle)
+    );
+
+    packer.begin_frame();
+    let (s3, w3, h3) = inspect_cookie_source(&world, runtime_ref).unwrap();
+    assert!(packer.touch_if_unchanged(CookieKey::Cookie(runtime_ref), &s3).is_none());
+    assert!(
+        packer
+            .place(CookieKey::Cookie(runtime_ref), w3, h3, s3)
+            .unwrap()
+            .needs_copy
+    );
+    let (rs3, rw3, rh3) = inspect_cookie_source(&world, render_ref).unwrap();
+    assert!(packer.touch_if_unchanged(CookieKey::Cookie(render_ref), &rs3).is_none());
+    assert!(
+        packer
+            .place(CookieKey::Cookie(render_ref), rw3, rh3, rs3)
+            .unwrap()
+            .needs_copy
+    );
+}
+
+#[test]
+fn loading_asset_returns_not_ready_without_allocating_atlas_space() {
+    let mut world = World::new();
+    world.insert_resource(AssetServer::new());
+    let id = AssetId::new();
+    let tex_ref = texture_ref_from_parts(TextureRefParts::Asset(id));
+
+    let mut atlas = CookieAtlas::with_limits(128, 64);
+    atlas.begin_frame();
+    assert_eq!(
+        atlas.resolve_cookie(&mut world, tex_ref),
+        Err(CookieAtlasError::NotReady)
+    );
+    assert_eq!(atlas.stats().resident_count, 0);
+    assert_eq!(atlas.stats().copy_count, 0);
+    assert!(atlas.view().is_none());
+    assert_eq!(
+        atlas.resolve_cookie(&mut world, TextureRef::nil()),
+        Err(CookieAtlasError::NotReady)
+    );
+}

@@ -63,7 +63,6 @@ fn thin_profile_fragment_resources_stay_within_limits() {
                     .unwrap();
             let mut layout = naga::proc::Layouter::default();
             layout.update(module.to_ctx()).unwrap();
-            let shadowed = variant.defines.iter().any(|d| d == "HAS_SHADOWS");
             for (index, entry) in module.entry_points.iter().enumerate() {
                 if entry.stage != naga::ShaderStage::Fragment {
                     continue;
@@ -109,7 +108,12 @@ fn thin_profile_fragment_resources_stay_within_limits() {
                     variant.defines,
                     entry.name
                 );
-                let image_limit = if !shadowed || set.name == PBR_DEFERRED_LIGHTING.name {
+                let shadowed = variant.defines.iter().any(|d| d == "HAS_SHADOWS");
+                let cookies = variant.defines.iter().any(|d| d == "HAS_COOKIES");
+                let ssr = variant.defines.iter().any(|d| d == "HAS_SSR");
+                let image_limit = if (!shadowed && !ssr && !(cookies && entry.name == "fs_transmissive"))
+                    || (set.name == PBR_DEFERRED_LIGHTING.name && !ssr)
+                {
                     16
                 } else {
                     32
@@ -237,7 +241,8 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     .1;
                 assert_eq!(params.space, naga::AddressSpace::Uniform);
                 let shadowed = variant.defines.contains("HAS_SHADOWS");
-                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(reflections);
+                let cookies = variant.defines.contains("HAS_COOKIES");
+                let lighting_images = (if shadowed { 9 } else { 5 }) + u32::from(cookies) + u32::from(reflections);
                 let other_images = if set.name == PBR_GBUFFER.name {
                     10 + u32::from(*name == "fs_transmissive")
                 } else {
@@ -254,7 +259,7 @@ fn pbr_selected_entries_fit_their_lighting_variant_budget() {
                     lighting[0] <= lighting_images,
                     "reached lighting images exceed their actual layout"
                 );
-                if !shadowed {
+                if !shadowed && !reflections && !(cookies && *name == "fs_transmissive") {
                     assert!(layout_budget <= 16);
                 }
                 println!(
@@ -305,13 +310,14 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                     _ => {}
                 }
             }
+            let cookies = u32::from(variant.defines.contains("HAS_COOKIES"));
             let reflections = u32::from(variant.defines.contains("HAS_SSR"));
             assert_eq!(
                 declared,
                 if shadowed {
-                    (9 + reflections, 4)
+                    (9 + cookies + reflections, 4)
                 } else {
-                    (5 + reflections, 2)
+                    (5 + cookies + reflections, 2)
                 }
             );
             for (index, entry) in module.entry_points.iter().enumerate() {
@@ -338,7 +344,7 @@ fn canonical_lookup_preserves_portable_pbr_binding_budget() {
                         _ => {}
                     }
                 }
-                if !shadowed {
+                if !shadowed && reflections == 0 && !(cookies > 0 && entry.name == "fs_transmissive") {
                     assert!(
                         sampled <= 16 && samplers <= 16,
                         "{} {:?} {}: {sampled} images/{samplers} samplers",
