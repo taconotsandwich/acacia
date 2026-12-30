@@ -71,7 +71,8 @@ pub enum CanvasFrameMode {
     Window = 0,
     /// Frame inside the viewport of `target_camera`, or the window's main camera
     /// when `target_camera` is unset. Uses the full window when no valid window
-    /// camera applies.
+    /// camera applies; a canvas on another window covers that full window, since
+    /// only the primary window draws cameras.
     CameraFrame = 1,
 }
 

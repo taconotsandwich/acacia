@@ -237,7 +237,9 @@ pub(crate) fn canvas_uses_camera_viewport(state: &MountedUIInstance) -> bool {
 ///
 /// - `ScreenSpaceCamera`: always reads `state.target_camera`; returns `None`
 ///   when the camera is missing, inactive, or draws into a render texture.
-/// - `ScreenSpaceOverlay` with [`CanvasFrameMode::CameraFrame`]: reads
+/// - `ScreenSpaceOverlay` with [`CanvasFrameMode::CameraFrame`]: only the
+///   primary window draws cameras, so any other `state.target_window` returns
+///   `None` and covers that full window. On the primary window, reads
 ///   `state.target_camera` when set (never falling back to another camera if it
 ///   is gone, inactive, or targets a render texture), or
 ///   `frame_context.main_window_camera` when unset. Returns `None` when no
@@ -254,6 +256,9 @@ pub fn screen_camera_viewport_for_state(state: &MountedUIInstance, frame_context
         crate::canvas::RenderMode::ScreenSpaceOverlay
             if state.frame_mode == crate::canvas::CanvasFrameMode::CameraFrame =>
         {
+            if state.target_window != PRIMARY_WINDOW_ID {
+                return None;
+            }
             let camera = match state.target_camera {
                 Some(explicit) => explicit,
                 None => frame_context.main_window_camera?,

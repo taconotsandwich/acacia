@@ -11,7 +11,8 @@ public enum CanvasFrameMode : byte
 
     /// <summary>
     /// Frame inside the viewport of <see cref="UICanvas.TargetCamera"/>, or the window's main
-    /// camera when unset. Uses the full window when no valid window camera applies.
+    /// camera when unset. Uses the full window when no valid window camera applies; a canvas on
+    /// another window covers that full window, since only the primary window draws cameras.
     /// </summary>
     CameraFrame = 1,
 }
