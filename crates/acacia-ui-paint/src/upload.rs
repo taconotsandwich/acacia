@@ -34,7 +34,7 @@ mod pixels;
 pub mod resolvers;
 mod text;
 
-use assets::{resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
+use assets::{WrongTypeUIImageWarnings, resolve_dynamic_ui_images_into, resolve_referenced_ui_images_into};
 pub(crate) use background::resolved_background_tiles;
 use gradients::gradient_gpu_instances_into;
 use instances::resolved_ui_image_instances_into;
@@ -61,6 +61,7 @@ struct UIGpuUploadScratch {
     resolved_shadow_instances: Vec<UIShadowGpuInstance>,
     gradient_instances: Vec<UIGradientGpuInstance>,
     gradient_stops: Vec<UIGradientStopGpu>,
+    wrong_type_warnings: WrongTypeUIImageWarnings,
 }
 
 impl Resource for UIGpuUploadScratch {}
@@ -215,6 +216,11 @@ pub fn ui_gpu_upload_system(world: &mut World) {
     }
     if draw_list.batches.is_empty() && layer_plans.is_empty() {
         resources.borrow_mut::<crate::UIImageMetrics>().unwrap().clear();
+        resources
+            .borrow_mut::<UIGpuUploadScratch>()
+            .expect("inserted above")
+            .wrong_type_warnings
+            .clear();
         return;
     }
     let image_resolvers = resources.borrow::<UIImageResolvers>();
@@ -299,6 +305,7 @@ pub fn ui_gpu_upload_system(world: &mut World) {
                 coverage: coverage.as_deref_mut(),
             },
             &mut upload_scratch.resolved_images,
+            &mut upload_scratch.wrong_type_warnings,
         );
         // After the pumps, so a source that produced a frame this frame is
         // measured at the size it just produced rather than the previous one.

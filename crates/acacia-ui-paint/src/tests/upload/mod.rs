@@ -6,6 +6,7 @@ use crate::batch::UIBatch;
 use crate::clip::ClipId;
 use crate::instance::{UIImageDrawInstance, UIImagePlacement, UITextInstance};
 
+mod assets;
 mod background;
 mod fit;
 mod gradients;

@@ -58,6 +58,7 @@ pub struct UIImageResolveContext<'a> {
     gpu: &'a acacia_gpu::GpuDevice,
     pipeline_res: &'a UIPipelineRes,
     gpu_buffers: &'a mut UIGpuBuffers,
+    claimed: bool,
 }
 
 impl<'a> UIImageResolveContext<'a> {
@@ -78,7 +79,22 @@ impl<'a> UIImageResolveContext<'a> {
             gpu,
             pipeline_res,
             gpu_buffers,
+            claimed: false,
         }
+    }
+
+    /// Claim this asset as belonging to a type this resolver serves.
+    ///
+    /// A resolver calls this when the asset is of a type it serves, also while
+    /// the asset is still loading. A claimed id that later fails to load keeps
+    /// its own load error and emits no wrong-type warning.
+    pub fn claim(&mut self) {
+        self.claimed = true;
+    }
+
+    /// Whether a resolver claimed this source during resolution.
+    pub(super) fn is_claimed(&self) -> bool {
+        self.claimed
     }
 
     /// The world being uploaded, for resolvers that read shared GPU texture
@@ -179,6 +195,14 @@ impl UIImageResolvers {
     }
 
     pub fn resolve(&self, context: &mut UIImageResolveContext<'_>) -> Option<ResolvedUIImage> {
-        self.resolvers.iter().find_map(|resolver| resolver(context))
+        for resolver in &self.resolvers {
+            if let Some(resolved) = resolver(context) {
+                return Some(resolved);
+            }
+            if context.is_claimed() {
+                return None;
+            }
+        }
+        None
     }
 }
