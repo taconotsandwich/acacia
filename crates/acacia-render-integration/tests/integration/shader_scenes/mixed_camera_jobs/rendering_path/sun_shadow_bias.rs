@@ -319,6 +319,111 @@ fn sun_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_per_cascade()
 }
 
 #[test]
+fn sun_shadow_bias_has_no_acne_on_grazing_angle_floor() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let elevation = 12.0_f32.to_radians();
+    let suns = [
+        ("axis", Vec3::new(elevation.cos(), -elevation.sin(), 0.0)),
+        (
+            "diag",
+            Vec3::new(
+                elevation.cos() * std::f32::consts::FRAC_1_SQRT_2,
+                -elevation.sin(),
+                elevation.cos() * std::f32::consts::FRAC_1_SQRT_2,
+            ),
+        ),
+    ];
+
+    for (az_label, sun_dir) in suns {
+        for (label, cascade_count, max_distance) in [("default-2c", 2, 1000.0), ("asset-4c", 4, 100.0)] {
+            for (path_label, extra) in [("deferred", NO_EXTRA), ("forward", FORWARD)] {
+                for filter in [ShadowFilter::Hard, ShadowFilter::Pcf, ShadowFilter::Pcss] {
+                    for two_sided in [false, true] {
+                        let (mut app, target, camera, sprite) = world_space_app(&gpu, 1, white(), extra);
+                        despawn_default_objects(&mut app, sprite);
+                        configure_shadows(&mut app, &gpu, shadow_config_for(cascade_count, max_distance, filter));
+
+                        let mat = MaterialId(AssetId::new());
+                        app.world.resource_mut::<MaterialStore>().insert(mat, white());
+
+                        let floor = app.world.spawn();
+                        if two_sided {
+                            app.world.add_component(
+                                floor,
+                                acacia_render3d::engine::mesh_filter_from_handle(loaded(plane_mesh())),
+                            );
+                            app.world.add_component(
+                                floor,
+                                acacia_ecs::Transform3D::identity()
+                                    .with_local_position(Vec3::ZERO)
+                                    .with_local_scale(Vec3::splat(128.0))
+                                    .to_world(),
+                            );
+                        } else {
+                            app.world.add_component(
+                                floor,
+                                acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+                            );
+                            app.world.add_component(
+                                floor,
+                                acacia_ecs::Transform3D::identity()
+                                    .with_local_position(Vec3::new(0.0, -0.01, 0.0))
+                                    .with_local_scale(Vec3::new(128.0, 0.02, 128.0))
+                                    .to_world(),
+                            );
+                        }
+                        app.world.add_component(
+                            floor,
+                            MeshRenderer::default()
+                                .with_material(mat)
+                                .with_shadow_casting_mode(ShadowCastingMode::Off),
+                        );
+
+                        spawn_sun(&mut app, sun_dir, 6.0, None);
+                        top_down_ortho_camera(&mut app, camera, 0.0, 4.0);
+
+                        let unshadowed = render(&mut app, &target, &gpu);
+                        let center = pixel(&unshadowed, SIZE / 2);
+                        assert!(
+                            center[1] >= 64,
+                            "{az_label} {label} {path_label} {filter:?} two_sided={two_sided}: floor must be lit: \
+                             {center:?}"
+                        );
+
+                        let mode = if two_sided {
+                            ShadowCastingMode::TwoSided
+                        } else {
+                            ShadowCastingMode::On
+                        };
+                        app.world
+                            .get_component_mut::<MeshRenderer>(floor)
+                            .unwrap()
+                            .set_shadow_casting_mode(mode);
+                        let shadowed = render(&mut app, &target, &gpu);
+
+                        for dy in -4i32..=4 {
+                            for dx in -4i32..=4 {
+                                let x = (SIZE as i32 / 2 + dx * 3) as u32;
+                                let y = (SIZE as i32 / 2 + dy * 3) as u32;
+                                let expected = rgba_at(&unshadowed, x, y);
+                                let actual = rgba_at(&shadowed, x, y);
+                                assert!(
+                                    expected[1].abs_diff(actual[1]) <= 4,
+                                    "{az_label} {label} {path_label} {filter:?} two_sided={two_sided}: \
+                                     grazing floor showed acne at ({x},{y}): shadowed={actual:?} expected={expected:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
 fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_range() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
@@ -404,3 +509,250 @@ fn sun_shadow_depth_bias_override_acts_in_metres_independent_of_cascade_depth_ra
     }
 }
 
+#[test]
+fn sun_shadow_bias_normal_mapped_floor_matches_shadows_off() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Uniform tangent-space normal tilted 45 degrees toward +X: (sin 45, 0, cos 45).
+    let tilted_normal_tex = acacia_image::engine::texture_new(
+        1,
+        1,
+        acacia_image::ImageFormat::Rgba8,
+        vec![218, 128, 218, 255],
+        Vec::new(),
+    );
+    let tilted_material = white().with_normal_texture(Some(loaded(tilted_normal_tex)));
+
+    // Sun at 90 degrees (overhead) and 45 degrees (both aligned with the mapped normal
+    // and orthogonal to its tilt axis).
+    let suns = [
+        ("sun-90", Vec3::NEG_Y),
+        ("sun-45-aligned", Vec3::new(-1.0, -1.0, 0.0).normalize()),
+        ("sun-45-cross", Vec3::new(0.0, -1.0, -1.0).normalize()),
+    ];
+
+    for (sun_label, sun_dir) in suns {
+        for (cascade_label, cascade_count, max_distance) in [("default-2c", 2, 1000.0), ("asset-4c", 4, 100.0)] {
+            for (path_label, extra) in [("deferred", NO_EXTRA), ("forward", FORWARD)] {
+                for filter in [ShadowFilter::Pcf, ShadowFilter::Pcss] {
+                    for two_sided in [false, true] {
+                        let (mut app, target, camera, sprite) = world_space_app(&gpu, 1, white(), extra);
+                        despawn_default_objects(&mut app, sprite);
+                        configure_shadows(&mut app, &gpu, shadow_config_for(cascade_count, max_distance, filter));
+
+                        let mat = MaterialId(AssetId::new());
+                        app.world
+                            .resource_mut::<MaterialStore>()
+                            .insert(mat, tilted_material.clone());
+
+                        // Flat floor: either a 2 cm slab (On) or a single-sheet plane (TwoSided).
+                        let floor = app.world.spawn();
+                        if two_sided {
+                            app.world.add_component(
+                                floor,
+                                acacia_render3d::engine::mesh_filter_from_handle(loaded(plane_mesh())),
+                            );
+                            app.world.add_component(
+                                floor,
+                                acacia_ecs::Transform3D::identity()
+                                    .with_local_position(Vec3::ZERO)
+                                    .with_local_scale(Vec3::splat(128.0))
+                                    .to_world(),
+                            );
+                        } else {
+                            app.world.add_component(
+                                floor,
+                                acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+                            );
+                            app.world.add_component(
+                                floor,
+                                acacia_ecs::Transform3D::identity()
+                                    .with_local_position(Vec3::new(0.0, -0.01, 0.0))
+                                    .with_local_scale(Vec3::new(128.0, 0.02, 128.0))
+                                    .to_world(),
+                            );
+                        }
+                        app.world.add_component(
+                            floor,
+                            MeshRenderer::default()
+                                .with_material(mat)
+                                .with_shadow_casting_mode(ShadowCastingMode::Off),
+                        );
+
+                        spawn_sun(&mut app, sun_dir, 4.0, None);
+                        top_down_ortho_camera(&mut app, camera, 0.0, 4.0);
+
+                        let shadows_off = render(&mut app, &target, &gpu);
+                        let center = pixel(&shadows_off, SIZE / 2);
+                        assert!(
+                            center[1] >= 80,
+                            "{sun_label} {cascade_label} {path_label} {filter:?} two_sided={two_sided}: \
+                             normal-mapped floor must be lit: {center:?}"
+                        );
+
+                        let mode = if two_sided {
+                            ShadowCastingMode::TwoSided
+                        } else {
+                            ShadowCastingMode::On
+                        };
+                        app.world
+                            .get_component_mut::<MeshRenderer>(floor)
+                            .unwrap()
+                            .set_shadow_casting_mode(mode);
+                        let shadows_on = render(&mut app, &target, &gpu);
+
+                        for dy in -4i32..=4 {
+                            for dx in -4i32..=4 {
+                                let x = (SIZE as i32 / 2 + dx * 3) as u32;
+                                let y = (SIZE as i32 / 2 + dy * 3) as u32;
+                                let expected = rgba_at(&shadows_off, x, y);
+                                let actual = rgba_at(&shadows_on, x, y);
+                                assert!(
+                                    expected[1].abs_diff(actual[1]) <= 4,
+                                    "{sun_label} {cascade_label} {path_label} {filter:?} two_sided={two_sided}: \
+                                     normal-mapped floor self-shadowed at ({x},{y}): on={actual:?}, off={expected:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn sun_shadow_bias_edge_on_wall_and_box_stay_shadowed_behind_blocker() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // Lit face has outward normal -X; sun sits 80 degrees off -X toward +Y
+    // (L = (-cos 80, +sin 80, 0), so sun_dir = (+cos 80, -sin 80, 0)).
+    let angle = 80.0_f32.to_radians();
+    let sun_dir = Vec3::new(angle.cos(), -angle.sin(), 0.0);
+
+    for (shape_label, receiver_pos, receiver_scale) in [
+        // Wall: lit face at x = 0.0, top at y = 0.4, wide in Z and tall downward.
+        ("wall", Vec3::new(0.1, -4.8, 0.0), Vec3::new(0.2, 10.4, 24.0)),
+        // Closed box: lit face at x = 0.0, y in [-0.4, 0.4], z in [-0.5, 0.5].
+        ("box", Vec3::new(0.5, 0.0, 0.0), Vec3::new(1.0, 0.8, 1.0)),
+    ] {
+        // Test a blocker 0.5 m ahead along the light ray on both 2c and 4c cascades,
+        // plus a vertical blocker 0.5 m in front of the face along -X on the 4c cascade
+        // (on default-2c, 0.5 m is only 2 texels so hardware slope_bias=1.5 on a parallel
+        // 80-deg blocker back-face alone consumes 1.5 of those 2 texels).
+        for (blocker_label, blocker_pos, blocker_scale, include_2c) in [
+            (
+                "along-ray-0.5m",
+                Vec3::new(0.0, 1.0, 0.0),
+                Vec3::new(16.0, 1.0, 16.0),
+                true,
+            ),
+            (
+                "in-front-0.5m",
+                Vec3::new(-1.0, 3.3, 0.0),
+                Vec3::new(1.0, 5.4, 16.0),
+                false,
+            ),
+        ] {
+            for (cascade_label, cascade_count, max_distance) in [("default-2c", 2, 1000.0), ("asset-4c", 4, 100.0)] {
+                if !include_2c && cascade_count == 2 {
+                    continue;
+                }
+                for (path_label, extra) in [("deferred", NO_EXTRA), ("forward", FORWARD)] {
+                    for filter in [ShadowFilter::Pcf, ShadowFilter::Pcss] {
+                        let (mut app, target, camera, sprite) = world_space_app(&gpu, 1, white(), extra);
+                        despawn_default_objects(&mut app, sprite);
+                        configure_shadows(&mut app, &gpu, shadow_config_for(cascade_count, max_distance, filter));
+
+                        let mat = MaterialId(AssetId::new());
+                        app.world.resource_mut::<MaterialStore>().insert(mat, white());
+
+                        let receiver = app.world.spawn();
+                        app.world.add_component(
+                            receiver,
+                            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+                        );
+                        app.world.add_component(
+                            receiver,
+                            MeshRenderer::default()
+                                .with_material(mat)
+                                .with_shadow_casting_mode(ShadowCastingMode::On),
+                        );
+                        app.world.add_component(
+                            receiver,
+                            acacia_ecs::Transform3D::identity()
+                                .with_local_position(receiver_pos)
+                                .with_local_scale(receiver_scale)
+                                .to_world(),
+                        );
+
+                        let blocker = app.world.spawn();
+                        app.world.add_component(
+                            blocker,
+                            acacia_render3d::engine::mesh_filter_from_handle(loaded(cube_mesh())),
+                        );
+                        app.world.add_component(
+                            blocker,
+                            MeshRenderer::default()
+                                .with_material(mat)
+                                .with_shadow_casting_mode(ShadowCastingMode::Off),
+                        );
+                        app.world.add_component(
+                            blocker,
+                            acacia_ecs::Transform3D::identity()
+                                .with_local_position(blocker_pos)
+                                .with_local_scale(blocker_scale)
+                                .to_world(),
+                        );
+
+                        spawn_sun(&mut app, sun_dir, 14.0, None);
+
+                        // View the lit -X face head-on at (0, 0, 0).
+                        {
+                            let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+                            let mut exposure = cam.exposure();
+                            exposure.ev100 = 0.0;
+                            cam.set_exposure(exposure);
+                            cam.set_projection_type(ProjectionType::Orthographic {
+                                left: -0.35,
+                                right: 0.35,
+                                bottom: -0.35,
+                                top: 0.35,
+                            });
+                            let mut lens = cam.lens();
+                            lens.near_clip = 0.1;
+                            lens.far_clip = 1000.0;
+                            cam.set_lens(lens);
+                        }
+                        let cam_pos = Vec3::new(-4.0, 0.0, 0.0);
+                        *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() =
+                            acacia_ecs::Transform3D::identity()
+                                .with_local_position(cam_pos)
+                                .with_local_rotation(look_at_rotation(cam_pos, Vec3::ZERO, Vec3::Y))
+                                .to_world();
+
+                        let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+                        assert!(
+                            lit[1] >= 80,
+                            "{shape_label} {blocker_label} {cascade_label} {path_label} {filter:?}: \
+                             80-deg lit face must be bright: {lit:?}"
+                        );
+
+                        app.world
+                            .get_component_mut::<MeshRenderer>(blocker)
+                            .unwrap()
+                            .set_shadow_casting_mode(ShadowCastingMode::On);
+                        let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+                        assert!(
+                            lit[1].saturating_sub(shadowed[1]) >= 64 && shadowed[1] <= 24,
+                            "{shape_label} {blocker_label} {cascade_label} {path_label} {filter:?}: \
+                             80-deg face leaked light behind 0.5 m blocker: lit={lit:?}, shadowed={shadowed:?}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+}

@@ -35,6 +35,25 @@ fn reconstruct_world_position(uv: vec2<f32>, depth: f32, inv_vp: mat4x4<f32>) ->
     return unproject_pos(inv_vp, uv, depth);
 }
 
+#ifdef HAS_SHADOWS
+// Orient and validate the quad-derivative geometric normal computed before
+// `discard`, falling back to `fallback` at silhouette or grazing depth jumps.
+fn resolve_geometric_normal(raw: vec3<f32>, view_dir: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
+    let len2 = dot(raw, raw);
+    if len2 <= 1e-12 {
+        return fallback;
+    }
+    var n = raw * inverseSqrt(len2);
+    if abs(dot(n, view_dir)) < 0.05 {
+        return fallback;
+    }
+    if dot(n, view_dir) < 0.0 {
+        n = -n;
+    }
+    return n;
+}
+#endif
+
 struct DeferredLightingOutput {
     @location(0) color: vec4<f32>,
 #ifdef HAS_SSS_SPLIT
@@ -53,6 +72,13 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let mr = gbuffer_mr(textureLoad(gbuffer_metallic_roughness, pixel, 0));
     let emissive_sample = textureSample(gbuffer_emissive, gbuffer_sampler, in.uv);
     let model = textureLoad(gbuffer_model, vec2<i32>(in.position.xy), 0);
+    let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
+#ifdef HAS_SHADOWS
+    var geo_raw = vec3<f32>(0.0);
+    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 0u {
+        geo_raw = cross(dpdy(world_pos), dpdx(world_pos));
+    }
+#endif
     // The far plane holds no surface, and `hdr` keeps the clear there. A
     // multisampled pass also depth tests the triangle against each sample,
     // so its edges keep the clear where their samples saw none. Nothing
@@ -91,8 +117,12 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     surface.lightmap_uv = gbuffer_lightmap_uv(packed_normal);
     surface.receive_shadows = receiver_receive_shadows;
 
-    let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
+#ifdef HAS_SHADOWS
+    if shadow_uniforms.cascade_count > 0u && shadow_uniforms.filter_mode != 0u && surface.receive_shadows != 0u {
+        surface.geo_normal = resolve_geometric_normal(geo_raw, view_dir, surface.normal);
+    }
+#endif
 
     // The screen-space ambient occlusion darkens the ambient light alone.
     let ambient = scale_pbr_lighting(shade_indirect(surface, view_dir, world_pos, in.position.xy), screen_occlusion(in.uv));

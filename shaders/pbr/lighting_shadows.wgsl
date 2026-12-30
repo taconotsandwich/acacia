@@ -64,6 +64,38 @@ fn shadow_sample_position(world_pos: vec3<f32>, normal: vec3<f32>, normal_bias: 
     return world_pos + normalize(normal) * normal_bias;
 }
 
+// Texel-scaled normal offset for directional filtering whose footprint extends
+// past hardware `slope_bias`. Hardware `slope_bias` covers at least
+// `sqrt(0.5) * slope_bias` texels of surface slope across a rotated map;
+// offsetting along the geometric normal by the remaining `filter_texels` times
+// `sin(theta)` keeps every tap behind an unobstructed sloped surface without
+// `tan(theta)` blowup or light leaking at grazing angles.
+fn cascade_filter_normal_offset(
+    vp: mat4x4<f32>,
+    texel_uv: vec2<f32>,
+    geo_normal: vec3<f32>,
+    filter_texels: f32,
+    slope_bias: f32,
+) -> f32 {
+    let uncovered_texels = max(filter_texels - 0.70710678 * max(slope_bias, 0.0), 0.0);
+    if uncovered_texels <= 0.0 {
+        return 0.0;
+    }
+    let x_row = vec3<f32>(vp[0].x, vp[1].x, vp[2].x);
+    let y_row = vec3<f32>(vp[0].y, vp[1].y, vp[2].y);
+    let z_row = vec3<f32>(vp[0].z, vp[1].z, vp[2].z);
+    let x_len2 = dot(x_row, x_row);
+    let y_len2 = dot(y_row, y_row);
+    let z_len2 = dot(z_row, z_row);
+    if x_len2 <= 1e-12 || y_len2 <= 1e-12 || z_len2 <= 1e-12 {
+        return 0.0;
+    }
+    let texel_world = max(2.0 * texel_uv.x * inverseSqrt(x_len2), 2.0 * texel_uv.y * inverseSqrt(y_len2));
+    let cos_theta = clamp(abs(dot(geo_normal, z_row)) * inverseSqrt(z_len2), 0.0, 1.0);
+    let sin_theta = sqrt(max(1.0 - cos_theta * cos_theta, 0.0));
+    return uncovered_texels * texel_world * sin_theta;
+}
+
 fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angular_radius: f32) -> f32 {
     if shadow_uniforms.cascade_count == 0u {
         return 1.0;
@@ -71,21 +103,27 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
     let layer = shadow_cascade_index(shadow_uniforms.split_depths, shadow_uniforms.cascade_count, view_depth);
     let slot_bias = shadow_uniforms.cascade_bias[layer];
     let depth_bias = slot_bias.x;
+    let slope_bias = slot_bias.y;
     let normal_bias = slot_bias.z;
     let vp = shadow_uniforms.light_vp[layer];
-    let clip = vp * vec4<f32>(shadow_sample_position(world_pos, normal, normal_bias), 1.0);
+    let unit_normal = normalize(normal);
+    let is_pcf = shadow_uniforms.filter_mode == 1u;
+    let is_pcss = shadow_uniforms.filter_mode == 2u && angular_radius > 0.0;
+    let texel_uv = cascade_texel(layer);
+    let extra_normal = select(0.0, cascade_filter_normal_offset(vp, texel_uv, unit_normal, 2.25, slope_bias), is_pcf);
+    let clip = vp * vec4<f32>(world_pos + unit_normal * (normal_bias + extra_normal), 1.0);
     let projected = shadow_project_clip(clip);
     if !projected.valid {
         return 1.0;
     }
-    let uv = projected.uv;
-    let depth = cascade_biased_depth(projected.depth, vp, depth_bias);
-    if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && angular_radius <= 0.0) {
+    var uv = projected.uv;
+    var depth = cascade_biased_depth(projected.depth, vp, depth_bias);
+    if !is_pcf && !is_pcss {
         return select(0.0, 1.0, depth <= cascade_depth(uv, layer));
     }
 
-    var radius = 2.0 * cascade_texel(layer);
-    if shadow_uniforms.filter_mode == 2u {
+    var radius = 2.0 * texel_uv;
+    if is_pcss {
         // Orthographic VP rows convert normalized depth and UV back to metres.
         let world_depth = 1.0 / max(cascade_depth_scale(vp), 0.000001);
         let world_to_uv = 0.5 * vec2<f32>(
@@ -112,6 +150,17 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
         }
         let separation = max(separation_sum / blockers, 0.0) * world_depth;
         radius = min(vec2<f32>(0.5), source_slope * separation * world_to_uv);
+        let radius_texels = max(radius.x / max(texel_uv.x, 1e-6), radius.y / max(texel_uv.y, 1e-6));
+        let pcss_extra = cascade_filter_normal_offset(vp, texel_uv, unit_normal, radius_texels + 0.25, slope_bias);
+        if pcss_extra > 0.0 {
+            let pcss_world = world_pos + unit_normal * (normal_bias + pcss_extra);
+            let pcss_proj = shadow_project_clip(vp * vec4<f32>(pcss_world, 1.0));
+            if !pcss_proj.valid {
+                return 1.0;
+            }
+            uv = pcss_proj.uv;
+            depth = cascade_biased_depth(pcss_proj.depth, vp, depth_bias);
+        }
     }
     var visibility = 0.0;
     for (var i = 0u; i < 16u; i = i + 1u) {
