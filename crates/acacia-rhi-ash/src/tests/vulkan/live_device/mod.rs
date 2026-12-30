@@ -18,15 +18,15 @@ pub(super) struct LiveAdapter {
     physical_device: vk::PhysicalDevice,
 }
 
-pub(super) fn live_instance() -> Option<VulkanInstance> {
-    match VulkanInstance::new() {
+pub(super) fn live_instance() -> Option<Arc<VulkanInstance>> {
+    match VulkanInstance::shared() {
         Ok(instance) => Some(instance),
         Err(error) => skip_or_fail(&error.to_rhi_error().to_string()),
     }
 }
 
 pub(super) fn live_adapter() -> Option<LiveAdapter> {
-    let instance = Arc::new(live_instance()?);
+    let instance = live_instance()?;
     match instance.advertised_adapter(0) {
         Ok(Some((physical_device, adapter))) => Some(LiveAdapter {
             adapter,
@@ -41,11 +41,8 @@ pub(super) fn live_adapter() -> Option<LiveAdapter> {
 /// Every advertised adapter, for facts that differ between the hardware GPU and
 /// the software adapter on one machine.
 pub(super) fn live_adapters() -> Vec<LiveAdapter> {
-    let instance = match VulkanInstance::new() {
-        Ok(instance) => Arc::new(instance),
-        Err(error) => {
-            return skip_or_fail(&error.to_rhi_error().to_string()).unwrap_or_default();
-        }
+    let Some(instance) = live_instance() else {
+        return Vec::new();
     };
     let mut adapters = Vec::new();
     for index in 0.. {

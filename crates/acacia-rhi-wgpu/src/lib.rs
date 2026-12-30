@@ -38,3 +38,5 @@ pub use abi::{WgpuAbiError, WgpuBackendAbi, WgpuOverrideMap, decode_wgpu_backend
 pub use device::graphics_api;
 pub use error::WgpuShaderError;
 pub use factory::WgpuBackendFactory;
+#[cfg(not(target_arch = "wasm32"))]
+pub use factory::shared_instance;

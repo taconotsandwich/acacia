@@ -176,10 +176,7 @@ fn defines(names: &[&str]) -> BTreeSet<String> {
 
 fn downlevel_device() -> Result<wgpu::Device, String> {
     let policy = acacia_gpu_test_support::gpu_test_adapter_policy();
-    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
-        backends: wgpu::Backends::PRIMARY,
-        ..wgpu::InstanceDescriptor::new_without_display_handle()
-    });
+    let instance = acacia_rhi_wgpu::shared_instance();
     let adapters = pollster::block_on(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
     let observed = adapters
         .iter()

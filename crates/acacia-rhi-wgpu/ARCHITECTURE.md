@@ -22,7 +22,7 @@ Package: none. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `factory` | `WgpuBackendFactory`: one `wgpu::Instance` over the primary backends; caches the last enumeration per surface so `open_device` opens the adapter its index named |
+| `factory` | `shared_instance` (one pre-enumerated native `wgpu::Instance`) and `WgpuBackendFactory`: omits `InstanceFlags::DEBUG` unless `WGPU_DEBUG` opts in, and caches each factory's last enumeration per surface so `open_device` opens the adapter its index named |
 | `device`, `lifecycle` | `WgpuDevice`: a `Table` per object kind, the API gate, deferred destruction, `poll`, `map_buffer` and `MapPoller`; `graphics_api` |
 | `capabilities`, `formats`, `binding_map`, `descriptor_map` | wgpu features, limits, formats and descriptors to and from the RHI; `requested_limits` |
 | `resources`, `pipelines`, `pipeline_shader`, `pipeline_bindings` | Object creation after the RHI validators; pipelines check reflected shader bindings against their layouts |
@@ -86,6 +86,25 @@ Package: none. Zone: runtime.
 8. No multi-planar texture: `all_texture_formats` leaves out
    `TextureFormat::Nv12`, so validation refuses one. No video decoder
    writes this backend's images, so video reaches it as CPU planes.
+9. On native targets `shared_instance` keeps one process-wide
+   `wgpu::Instance`, never dropped, and runs one adapter enumeration inside
+   initialization so the Vulkan loader unloads drivers without physical
+   devices before any device opens. Returned adapters are discarded so
+   later enumerations see GPU changes; `last_enumeration` stays per
+   factory. On `wasm32` each factory owns its own instance in `SendWrapper`.
+10. `InstanceFlags::DEBUG` is omitted by default (retaining `VALIDATION` in
+    debug builds off Android) and enabled only when `WGPU_DEBUG` requests
+    it. Vulkan loader 1.4.341.0's `loader_get_icd_and_device` walks global
+    instance and device lists under `loader_global_instance_list_lock` alone
+    while `vkCreateInstance`, `vkEnumeratePhysicalDevices`,
+    `vkCreateDevice` and `vkDestroyDevice` mutate them under `loader_lock`
+    alone. Without `DEBUG`, `wgpu-hal` skips `VK_EXT_debug_utils`, losing
+    driver-side object names and debug-utils messenger output while keeping
+    `wgpu` validation and labels in `wgpu` error messages. Even without
+    `DEBUG`, `vkGetDeviceProcAddr` and `vkCreateSwapchainKHR` enter
+    `loader_get_icd_and_device` and can still race `vkCreateDevice` or
+    `vkDestroyDevice`, and the first call of one Vulkan backend can overlap
+    a live device of another backend.
 
 ## Dependencies
 
@@ -110,10 +129,10 @@ Package: none. Zone: runtime.
 - `src/tests/`, a module per source module. `src/tests/surface` runs on
   wgpu's `noop` backend; `src/tests/commands` compiles only without
   `submit-validation`.
-- `src/tests/headless_tests/` opens a real adapter through one shared
-  `test_factory`, since a second Vulkan instance can fault while the
-  loader unloads drivers. `ACACIA_GPU_TEST_ADAPTER` picks hardware or
-  software; `ACACIA_REQUIRE_GPU` turns a missing adapter into a failure.
+- `src/tests/headless_tests/` opens a real adapter through one
+  `test_factory` over the shared native `wgpu::Instance`.
+  `ACACIA_GPU_TEST_ADAPTER` picks hardware or software; `ACACIA_REQUIRE_GPU`
+  turns a missing adapter into a failure.
 - Steps: `breadth.acacia-rhi-wgpu`; `gpu.ordered-compute-readback` and
   `gpu-software.ordered-compute-readback` run
   `ordered_compute_copy_readback_matches_independent_oracle_and_negative_control`
@@ -123,4 +142,6 @@ Package: none. Zone: runtime.
 ## Entry points
 
 - `WgpuBackendFactory::new`, registered as a backend by `acacia-gpu`.
+- `shared_instance` (native targets), returning the process-wide
+  pre-enumerated `wgpu::Instance` with Acacia's default flags.
 - `graphics_api` names the API a wgpu device runs on.
