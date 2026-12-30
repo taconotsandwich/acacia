@@ -112,9 +112,10 @@ impl LinkedEditors for AimedEditors {
         plugins: &std::collections::BTreeSet<String>,
         project: Option<&std::path::Path>,
         state: &Value,
+        reason: acacia_editor_rs::CodeLoadReason,
         host: Box<dyn Fn(HostRequest) -> Result<Value, acacia_editor_protocol::EditorHostError>>,
     ) -> Result<Value, acacia_editor_rs::LinkedEditorError> {
-        self.linked.initialize(plugins, project, state, host)
+        self.linked.initialize(plugins, project, state, reason, host)
     }
 
     fn is_running(&self) -> bool {
@@ -161,8 +162,8 @@ impl LinkedEditors for AimedEditors {
         self.linked.package_asset(plugins, uri)
     }
 
-    fn shutdown(&self) -> Value {
-        self.linked.shutdown()
+    fn shutdown(&self, reason: acacia_editor_rs::CodeUnloadReason) -> Value {
+        self.linked.shutdown(reason)
     }
 }
 

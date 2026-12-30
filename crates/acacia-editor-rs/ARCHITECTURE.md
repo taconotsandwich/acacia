@@ -34,7 +34,7 @@ Package: none. Zone: tooling.
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos` | Viewport tools (`EditorTool`, `ToolDrawContext`, declarative `ToolHandle` / `ToolHandleEvent`), `SnapSettings`, and gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`) |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
-| `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
+| `linked`, `linked_editors`, `plugins` | In-process sessions (`CodeLoadReason`, `CodeUnloadReason`, `LinkedEditors`, `LinkedEditorSession`) and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `PresentationOperation`: what a linked session asks of the editor; `EditorDomOp`, `SavedWindow` |
 | `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorJobStart` and `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |
 | `package_assets`, `graph_schemas`, `graphs` | Embedded package assets; graph schemas, live adapters, preview providers, and `GraphEditor`/`GraphSessionHandle` session API behind `graph` |

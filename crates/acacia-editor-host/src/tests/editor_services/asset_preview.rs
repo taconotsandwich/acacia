@@ -71,6 +71,7 @@ impl LinkedEditors for RecordingPreviews {
         _plugins: &BTreeSet<String>,
         _project: Option<&Path>,
         _state: &Value,
+        _reason: acacia_editor_rs::CodeLoadReason,
         _host: Box<
             dyn Fn(acacia_editor_rs::native::HostRequest) -> Result<Value, acacia_editor_protocol::EditorHostError>,
         >,
@@ -117,7 +118,7 @@ impl LinkedEditors for RecordingPreviews {
         Err(acacia_editor_rs::PackageAssetError::NotEmbedded { uri: uri.to_owned() })
     }
 
-    fn shutdown(&self) -> Value {
+    fn shutdown(&self, _reason: acacia_editor_rs::CodeUnloadReason) -> Value {
         self.running.set(false);
         self.calls.borrow_mut().push(("shutdown".to_owned(), Value::Null));
         json!([])

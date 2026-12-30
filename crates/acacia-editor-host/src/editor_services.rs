@@ -107,6 +107,9 @@ pub struct EditorServices {
     rust_window_reload:
         RefCell<std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>>,
     rust_window_storage: RefCell<rust_extensions::persistence::RustWindowStorage>,
+    /// Canonical key of the project whose linked Rust editors have loaded at
+    /// least once since the project opened, so Initial vs Reload matches C#.
+    rust_loaded_project: RefCell<Option<String>>,
     extension_windows: RefCell<windows::ExtensionWindows>,
     viewport_overlays: RefCell<overlays::ViewportOverlays>,
     settings_pages: RefCell<settings_pages::SettingsPages>,
@@ -249,6 +252,7 @@ impl EditorServices {
             managed_declarations_rejected: Cell::new(false),
             rust_window_reload: RefCell::default(),
             rust_window_storage: RefCell::default(),
+            rust_loaded_project: RefCell::default(),
             extension_windows: RefCell::default(),
             viewport_overlays: RefCell::default(),
             settings_pages: RefCell::default(),

@@ -132,3 +132,93 @@ fn string_value_returns_exact_literal_or_error() {
     assert!(string_value("shortcut", &syn::parse_quote!(123)).is_err());
     assert!(string_value("shortcut", &syn::parse_quote!("   ")).is_err());
 }
+
+#[test]
+fn hook_allows_reason_parameter_on_code_lifecycle_hooks_and_rejects_on_play_hooks() {
+    let loaded = hook(
+        "#[on_code_loaded]",
+        "codeLoaded",
+        quote!(),
+        quote!(
+            fn init(_reason: CodeLoadReason) {}
+        ),
+    )
+    .to_string();
+    assert!(!loaded.contains("compile_error"), "{loaded}");
+    assert!(loaded.contains("CodeLoadReason"), "{loaded}");
+    assert!(loaded.contains("parse_code_load_reason"), "{loaded}");
+
+    let initializing = hook(
+        "#[on_code_initializing]",
+        "codeInitializing",
+        quote!(),
+        quote!(
+            fn init(_reason: CodeLoadReason) {}
+        ),
+    )
+    .to_string();
+    assert!(!initializing.contains("compile_error"), "{initializing}");
+    assert!(initializing.contains("CodeLoadReason"), "{initializing}");
+
+    let unloading = hook(
+        "#[on_code_unloading]",
+        "codeUnloading",
+        quote!(),
+        quote!(
+            fn unload(_reason: CodeUnloadReason) {}
+        ),
+    )
+    .to_string();
+    assert!(!unloading.contains("compile_error"), "{unloading}");
+    assert!(unloading.contains("CodeUnloadReason"), "{unloading}");
+    assert!(unloading.contains("parse_code_unload_reason"), "{unloading}");
+
+    let deinit = hook(
+        "#[on_code_deinitializing]",
+        "codeDeinitializing",
+        quote!(),
+        quote!(
+            fn deinit(_reason: CodeUnloadReason) {}
+        ),
+    )
+    .to_string();
+    assert!(!deinit.contains("compile_error"), "{deinit}");
+    assert!(deinit.contains("CodeUnloadReason"), "{deinit}");
+
+    let zero_arg = hook(
+        "#[on_code_loaded]",
+        "codeLoaded",
+        quote!(),
+        quote!(
+            fn init() {}
+        ),
+    )
+    .to_string();
+    assert!(!zero_arg.contains("compile_error"), "{zero_arg}");
+    assert!(
+        !zero_arg.contains("acacia_editor_rs"),
+        "zero-arg hook expansion must stay free of acacia_editor_rs references: {zero_arg}"
+    );
+
+    let two_args = hook(
+        "#[on_code_loaded]",
+        "codeLoaded",
+        quote!(),
+        quote!(
+            fn init(_a: CodeLoadReason, _b: u32) {}
+        ),
+    )
+    .to_string();
+    assert!(two_args.contains("compile_error"), "{two_args}");
+
+    let play_with_arg = hook(
+        "#[on_exiting_play_mode]",
+        "exitingPlayMode",
+        quote!(),
+        quote!(
+            fn exiting(_reason: CodeUnloadReason) {}
+        ),
+    )
+    .to_string();
+    assert!(play_with_arg.contains("compile_error"), "{play_with_arg}");
+}

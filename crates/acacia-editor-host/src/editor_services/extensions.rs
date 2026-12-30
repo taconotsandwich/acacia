@@ -242,7 +242,7 @@ impl EditorServices {
         self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
-        self.shutdown_rust_editor();
+        self.shutdown_rust_editor_with(acacia_editor_rs::CodeUnloadReason::Reload);
         self.rust_window_reload.borrow_mut().clear();
         self.settings_pages.borrow_mut().reset_session();
         self.session.borrow_mut().replace_custom_operation_commands(None);

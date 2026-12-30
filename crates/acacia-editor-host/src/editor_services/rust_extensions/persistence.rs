@@ -8,6 +8,12 @@ pub(in crate::editor_services) struct RustWindowStorage {
 }
 
 impl EditorServices {
+    /// Whether the currently open project matches the project the Rust window
+    /// storage last pointed at.
+    pub(super) fn is_same_rust_project(&self) -> bool {
+        self.rust_window_storage.borrow().project == self.project_root()
+    }
+
     /// Point the Rust window storage at the open project. Returns whether it
     /// is the project the storage already pointed at, whose windows a reload
     /// carries over in memory.

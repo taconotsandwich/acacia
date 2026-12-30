@@ -1,17 +1,42 @@
+use std::cell::RefCell;
 use std::sync::{
     Mutex,
     atomic::{AtomicBool, Ordering},
 };
 
 use crate::{
-    EditorContext, EditorEventKind, EditorPluginSession, on_code_initializing, on_code_loaded, on_exiting_edit_mode,
+    CodeLoadReason, CodeUnloadReason, EditorContext, EditorEventKind, EditorPluginSession, on_code_deinitializing,
+    on_code_initializing, on_code_loaded, on_code_unloading, on_exiting_edit_mode,
 };
 
 static CALLS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+thread_local! {
+    static REASON_CALLS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
 static TEST_GATE: Mutex<()> = Mutex::new(());
 static FAIL_HOOK: AtomicBool = AtomicBool::new(false);
 /// The project root the `loaded` hook last saw.
 static PROJECT: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
+
+#[on_code_loaded(order = 10)]
+fn loaded_with_reason(reason: CodeLoadReason) {
+    REASON_CALLS.with(|calls| calls.borrow_mut().push(format!("loaded:{reason:?}")));
+}
+
+#[on_code_initializing(order = 10)]
+fn initializing_with_reason(reason: CodeLoadReason) {
+    REASON_CALLS.with(|calls| calls.borrow_mut().push(format!("initializing:{reason:?}")));
+}
+
+#[on_code_deinitializing(order = 10)]
+fn deinitializing_with_reason(reason: CodeUnloadReason) {
+    REASON_CALLS.with(|calls| calls.borrow_mut().push(format!("deinitializing:{reason:?}")));
+}
+
+#[on_code_unloading(order = 10)]
+fn unloading_with_reason(reason: CodeUnloadReason) {
+    REASON_CALLS.with(|calls| calls.borrow_mut().push(format!("unloading:{reason:?}")));
+}
 
 #[on_code_loaded(order = -2)]
 fn first() {

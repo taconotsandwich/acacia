@@ -5,7 +5,7 @@
 //! pointers stay in the binary that links the crate; the editor reads only
 //! the declarations, as JSON.
 
-use crate::paths::SCRIPT_API;
+use crate::paths::{EDITOR_API, SCRIPT_API};
 use proc_macro2::TokenStream;
 use quote::quote;
 use syn::parse::Parser;
@@ -17,6 +17,8 @@ pub(crate) type Args = Punctuated<Expr, Token![,]>;
 #[derive(Clone, Copy)]
 enum Signature {
     Plain,
+    LoadHook,
+    UnloadHook,
     Gizmo,
     Menu,
 }
@@ -24,7 +26,12 @@ enum Signature {
 /// Expand a hook attribute: `label` is how errors spell it, `kind` the
 /// document's camelCase hook kind.
 pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> TokenStream {
-    expand(label, attr, item, Signature::Plain, |args, function| {
+    let shape = match kind {
+        "codeLoaded" | "codeInitializing" => Signature::LoadHook,
+        "codeDeinitializing" | "codeUnloading" => Signature::UnloadHook,
+        _ => Signature::Plain,
+    };
+    expand(label, attr, item, shape, |args, function| {
         let mut order = None;
         for arg in args {
             match named_argument(&arg) {
@@ -42,16 +49,36 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
         let order = order.unwrap_or(0);
         let method = function.sig.ident.to_string();
         let ident = &function.sig.ident;
-        let callback = callback(
-            kind,
-            quote!(::core::module_path!()),
-            &method,
-            quote!(|_| {
-                #ident();
-                ::core::result::Result::Ok(::core::default::Default::default())
-            }),
-            order,
-        );
+        let (signature, invoke) = if function.sig.inputs.is_empty() {
+            (
+                quote!(fn()),
+                quote!(|_| {
+                    #ident();
+                    ::core::result::Result::Ok(::core::default::Default::default())
+                }),
+            )
+        } else {
+            match shape {
+                Signature::LoadHook => (
+                    quote!(fn(#EDITOR_API::CodeLoadReason)),
+                    quote!(|arg| {
+                        let reason = #EDITOR_API::parse_code_load_reason(arg)?;
+                        #ident(reason);
+                        ::core::result::Result::Ok(::core::default::Default::default())
+                    }),
+                ),
+                Signature::UnloadHook => (
+                    quote!(fn(#EDITOR_API::CodeUnloadReason)),
+                    quote!(|arg| {
+                        let reason = #EDITOR_API::parse_code_unload_reason(arg)?;
+                        #ident(reason);
+                        ::core::result::Result::Ok(::core::default::Default::default())
+                    }),
+                ),
+                Signature::Plain | Signature::Gizmo | Signature::Menu => unreachable!(),
+            }
+        };
+        let callback = callback(kind, quote!(::core::module_path!()), &method, invoke, order);
         let declaration = declaration(quote! {
             Hook(#SCRIPT_API::EditorHook {
                 kind: #kind,
@@ -60,7 +87,7 @@ pub fn hook(label: &str, kind: &str, attr: TokenStream, item: TokenStream) -> To
                 order: #order,
             })
         });
-        Ok((quote!(fn()), quote!(#declaration #callback)))
+        Ok((signature, quote!(#declaration #callback)))
     })
 }
 
@@ -475,18 +502,38 @@ fn check_signature(label: &str, sig: &syn::Signature, shape: Signature) -> syn::
     let menu_bool = matches!(shape, Signature::Menu)
         && matches!(&sig.output, syn::ReturnType::Type(_, ty)
             if matches!(ty.as_ref(), syn::Type::Path(path) if path.path.is_ident("bool")));
-    let plain = !matches!(shape, Signature::Gizmo);
-    if plain && (!sig.inputs.is_empty() || !(unit_return || menu_bool) || sig.asyncness.is_some()) {
-        return Err(syn::Error::new_spanned(
-            sig,
-            format!("{label} function `{name}` must take no parameters and return nothing"),
-        ));
-    }
-    if !plain && (!unit_return || sig.asyncness.is_some()) {
-        return Err(syn::Error::new_spanned(
-            sig,
-            format!("{label} function `{name}` must not be async and must return nothing"),
-        ));
+    match shape {
+        Signature::Plain | Signature::Menu => {
+            if !sig.inputs.is_empty() || !(unit_return || menu_bool) || sig.asyncness.is_some() {
+                return Err(syn::Error::new_spanned(
+                    sig,
+                    format!("{label} function `{name}` must take no parameters and return nothing"),
+                ));
+            }
+        }
+        Signature::LoadHook | Signature::UnloadHook => {
+            let reason = if matches!(shape, Signature::LoadHook) {
+                "CodeLoadReason"
+            } else {
+                "CodeUnloadReason"
+            };
+            if sig.inputs.len() > 1 || !unit_return || sig.asyncness.is_some() {
+                return Err(syn::Error::new_spanned(
+                    sig,
+                    format!(
+                        "{label} function `{name}` must take no parameters or one {reason} parameter and return nothing"
+                    ),
+                ));
+            }
+        }
+        Signature::Gizmo => {
+            if !unit_return || sig.asyncness.is_some() {
+                return Err(syn::Error::new_spanned(
+                    sig,
+                    format!("{label} function `{name}` must not be async and must return nothing"),
+                ));
+            }
+        }
     }
     Ok(())
 }

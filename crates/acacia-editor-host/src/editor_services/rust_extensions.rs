@@ -120,11 +120,21 @@ impl EditorServices {
         linked: &BTreeSet<String>,
         saved: Option<crate::managed_editor::WindowStateRead>,
     ) {
-        self.shutdown_rust_editor();
         let project = self.project_root();
+        let project_key = project.as_deref().map(acacia_paths::project_path_key);
         let same_project = self.refresh_rust_window_storage();
+        let unload_reason = if same_project {
+            acacia_editor_rs::CodeUnloadReason::Reload
+        } else {
+            acacia_editor_rs::CodeUnloadReason::Shutdown
+        };
+        self.shutdown_rust_editor_with(unload_reason);
         let mut reload = std::mem::take(&mut *self.rust_window_reload.borrow_mut());
         if let Some(editors) = self.linked_editor.as_ref().filter(|_| !linked.is_empty()) {
+            let load_reason = match (&*self.rust_loaded_project.borrow(), &project_key) {
+                (Some(loaded), Some(current)) if loaded == current => acacia_editor_rs::CodeLoadReason::Reload,
+                _ => acacia_editor_rs::CodeLoadReason::Initial,
+            };
             let state = self.restore_rust_window_state(
                 ExtensionProvider::Linked,
                 same_project,
@@ -139,19 +149,33 @@ impl EditorServices {
                     linked,
                     project.as_deref(),
                     &state,
+                    load_reason,
                     Box::new(crate::managed_editor::live_host::linked_dispatch),
                 )
                 .map_err(|error| error.to_string());
-            if !editors.is_running() {
+            if editors.is_running() {
+                if let Some(key) = project_key {
+                    *self.rust_loaded_project.borrow_mut() = Some(key);
+                }
+            } else {
                 self.linked_plugins.borrow_mut().clear();
             }
             self.report_rust_result(result);
+        } else if project_key.is_some() && *self.rust_loaded_project.borrow() != project_key {
+            *self.rust_loaded_project.borrow_mut() = None;
         }
     }
 
-    /// Stop the package editors, saving the windows a reload has not
-    /// captured already.
+    /// Stop the package editors for shutdown or project close, clearing the
+    /// loaded-project tracker so the next project starts with `Initial`.
     pub(super) fn shutdown_rust_editor(&self) {
+        self.shutdown_rust_editor_with(acacia_editor_rs::CodeUnloadReason::Shutdown);
+        *self.rust_loaded_project.borrow_mut() = None;
+    }
+
+    /// Stop the package editors with `reason`, saving the windows a reload has
+    /// not captured already.
+    pub(super) fn shutdown_rust_editor_with(&self, reason: acacia_editor_rs::CodeUnloadReason) {
         for provider in self.rust_providers() {
             let Some(editor) = self.rust_editor(provider) else {
                 continue;
@@ -165,7 +189,7 @@ impl EditorServices {
                     Err(error) => self.report_rust_result(Err(error.to_string())),
                 }
             }
-            self.report_rust_result(Ok(editor.shutdown()));
+            self.report_rust_result(Ok(editor.shutdown(reason)));
         }
         self.linked_plugins.borrow_mut().clear();
         if let Ok(mut session) = self.session.try_borrow_mut() {
@@ -182,6 +206,7 @@ impl EditorServices {
         if providers.is_empty() {
             return Ok(());
         }
+        let same_project = self.is_same_rust_project();
         for provider in providers {
             let state = self.call_rust_editor_typed(provider, "windowCapture", Value::Null)?;
             self.report_rust_result(Ok(state["failures"].clone()));
@@ -190,7 +215,16 @@ impl EditorServices {
         }
         self.editor_events.disconnect();
         self.render.set_extension_gizmos(None);
-        self.shutdown_rust_editor();
+        let unload_reason = if same_project {
+            acacia_editor_rs::CodeUnloadReason::Reload
+        } else {
+            acacia_editor_rs::CodeUnloadReason::Shutdown
+        };
+        self.shutdown_rust_editor_with(unload_reason);
+        if !same_project {
+            self.rust_window_reload.borrow_mut().clear();
+            *self.rust_loaded_project.borrow_mut() = None;
+        }
         Ok(())
     }
 

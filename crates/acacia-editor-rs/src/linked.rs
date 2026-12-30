@@ -4,7 +4,8 @@ use acacia_editor_protocol::EditorHostError;
 use serde_json::{Value, json};
 
 use crate::{
-    EditorPluginSession, LinkedEditorError, LinkedEditors, PackageAssetError, native::HostRequest, plugins::PluginScope,
+    CodeLoadReason, CodeUnloadReason, EditorPluginSession, LinkedEditorError, LinkedEditors, PackageAssetError,
+    native::HostRequest, plugins::PluginScope,
 };
 
 /// Runs the editor extensions linked into the editor itself, such as package
@@ -35,6 +36,7 @@ impl LinkedEditors for LinkedEditorSession {
         plugins: &BTreeSet<String>,
         project: Option<&std::path::Path>,
         state: &Value,
+        reason: CodeLoadReason,
         host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
     ) -> Result<Value, LinkedEditorError> {
         if self.session.borrow().is_some() {
@@ -42,7 +44,7 @@ impl LinkedEditors for LinkedEditorSession {
         }
         let session = EditorPluginSession::stage(PluginScope::only(plugins), project, host, state)?;
         *self.session.borrow_mut() = Some(Rc::clone(&session));
-        Ok(json!(session.start()))
+        Ok(json!(session.start(reason)))
     }
 
     fn is_running(&self) -> bool {
@@ -69,9 +71,9 @@ impl LinkedEditors for LinkedEditorSession {
         crate::package_assets::find(&PluginScope::only(plugins), uri)
     }
 
-    fn shutdown(&self) -> Value {
+    fn shutdown(&self, reason: CodeUnloadReason) -> Value {
         let session = self.session.borrow().clone();
-        let failures = session.map_or_else(Vec::new, |session| session.shutdown());
+        let failures = session.map_or_else(Vec::new, |session| session.shutdown_with_reason(reason));
         self.session.borrow_mut().take();
         json!(failures)
     }
@@ -79,6 +81,6 @@ impl LinkedEditors for LinkedEditorSession {
 
 impl Drop for LinkedEditorSession {
     fn drop(&mut self) {
-        let _ = self.shutdown();
+        let _ = self.shutdown(CodeUnloadReason::Shutdown);
     }
 }

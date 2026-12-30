@@ -221,6 +221,7 @@ fn new_managed_console_subscriber_preserves_pending_entries_for_existing_rust_su
             _plugins: &BTreeSet<String>,
             _project: Option<&std::path::Path>,
             _state: &Value,
+            _reason: acacia_editor_rs::CodeLoadReason,
             _host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
         ) -> Result<Value, LinkedEditorError> {
             Ok(serde_json::json!([]))
@@ -251,7 +252,7 @@ fn new_managed_console_subscriber_preserves_pending_entries_for_existing_rust_su
             Err(PackageAssetError::NotEmbedded { uri: uri.to_owned() })
         }
 
-        fn shutdown(&self) -> Value {
+        fn shutdown(&self, _reason: acacia_editor_rs::CodeUnloadReason) -> Value {
             serde_json::json!([])
         }
     }
@@ -341,4 +342,124 @@ fn new_managed_console_subscriber_preserves_pending_entries_for_existing_rust_su
         "first ConsoleEntryReceived subscriber must seed sequence and skip pre-subscription backlog"
     );
     unsubscribed_services.shutdown();
+}
+
+#[test]
+fn rust_linked_editors_receive_initial_reload_fallback_and_shutdown_reasons() {
+    use acacia_editor_protocol::EditorHostError;
+    use acacia_editor_rs::native::HostRequest;
+    use acacia_editor_rs::{CodeLoadReason, CodeUnloadReason, LinkedEditorError, LinkedEditors, PackageAssetError};
+    use std::cell::Cell;
+
+    struct RecordingLinked {
+        running: Cell<bool>,
+        events: RefCell<Vec<String>>,
+    }
+
+    impl LinkedEditors for RecordingLinked {
+        fn plugins(&self) -> BTreeSet<&'static str> {
+            BTreeSet::from(["sample"])
+        }
+
+        fn declarations(&self, _plugins: &BTreeSet<String>) -> Result<Value, LinkedEditorError> {
+            Ok(serde_json::json!({}))
+        }
+
+        fn initialize(
+            &self,
+            _plugins: &BTreeSet<String>,
+            _project: Option<&std::path::Path>,
+            _state: &Value,
+            reason: CodeLoadReason,
+            _host: Box<dyn Fn(HostRequest) -> Result<Value, EditorHostError>>,
+        ) -> Result<Value, LinkedEditorError> {
+            self.running.set(true);
+            self.events.borrow_mut().push(format!("init:{reason:?}"));
+            Ok(serde_json::json!([]))
+        }
+
+        fn is_running(&self) -> bool {
+            self.running.get()
+        }
+
+        fn call(&self, operation: &str, _arguments: &Value) -> Result<Value, LinkedEditorError> {
+            if operation == "windowCapture" {
+                return Ok(serde_json::json!({ "failures": [] }));
+            }
+            Ok(serde_json::json!([]))
+        }
+
+        fn package_asset(&self, _plugins: &BTreeSet<String>, uri: &str) -> Result<&'static [u8], PackageAssetError> {
+            Err(PackageAssetError::NotEmbedded { uri: uri.to_owned() })
+        }
+
+        fn shutdown(&self, reason: CodeUnloadReason) -> Value {
+            self.running.set(false);
+            self.events.borrow_mut().push(format!("shutdown:{reason:?}"));
+            serde_json::json!([])
+        }
+    }
+
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().canonicalize().unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("RustReasons", project.display().to_string(), "Ready");
+    let linked = Rc::new(RecordingLinked {
+        running: Cell::new(false),
+        events: RefCell::new(Vec::new()),
+    });
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = Rc::new(
+        EditorServices::new(crate::editor_services::EditorServiceInputs {
+            session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::from_state(state))),
+            managed_editor: Rc::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: None,
+            logs,
+        })
+        .unwrap()
+        .with_linked_editors(linked.clone()),
+    );
+    let plugins = BTreeSet::from(["sample".to_owned()]);
+    let empty = BTreeSet::new();
+
+    // 1. Opening with empty plugins (broken/no code), then first load -> Initial.
+    services.replace_rust_editor(&empty, None);
+    services.replace_rust_editor(&plugins, None);
+    // 2. Reload -> retire sends Reload, re-init sends Reload.
+    services.retire_rust_editor_for_reload().unwrap();
+    services.replace_rust_editor(&plugins, None);
+    // 3. Reload fallback (retire + empty built-in) -> recovery sends Reload.
+    services.retire_rust_editor_for_reload().unwrap();
+    services.replace_rust_editor(&empty, None);
+    services.replace_rust_editor(&plugins, None);
+    // 4. Shutdown -> sends Shutdown and resets so a later load starts Initial.
+    services.shutdown_rust_editor();
+    services.replace_rust_editor(&plugins, None);
+    // 5. Switching to another project then retiring for reload must send
+    //    Shutdown to the outgoing project and Initial to the new project.
+    let dir_b = tempfile::tempdir().unwrap();
+    let project_b = dir_b.path().canonicalize().unwrap();
+    let mut state_b = acacia_editor::state::EditorState::default();
+    state_b.set_project("RustReasonsB", project_b.display().to_string(), "Ready");
+    *services.session().borrow_mut() = acacia_editor::session::EditorSession::from_state(state_b);
+    services.retire_rust_editor_for_reload().unwrap();
+    services.replace_rust_editor(&plugins, None);
+    services.shutdown_rust_editor();
+
+    assert_eq!(
+        *linked.events.borrow(),
+        [
+            "init:Initial",
+            "shutdown:Reload",
+            "init:Reload",
+            "shutdown:Reload",
+            "init:Reload",
+            "shutdown:Shutdown",
+            "init:Initial",
+            "shutdown:Shutdown",
+            "init:Initial",
+            "shutdown:Shutdown",
+        ]
+    );
 }
