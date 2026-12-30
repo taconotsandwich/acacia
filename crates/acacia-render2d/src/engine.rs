@@ -21,7 +21,9 @@ use acacia_render::render_texture_asset::check_camera_target_texture;
 use glam::{Vec2, Vec4};
 
 #[cfg(feature = "render")]
-use crate::camera2d::Camera2D;
+use crate::camera2d::{Camera2D, UNSET_RAW};
+#[cfg(feature = "render")]
+pub use crate::camera2d::{PixelPerfectDefaults, Render2DSettings};
 #[cfg(feature = "render")]
 use crate::renderer::{SpriteDrawMode, SpriteFilterMode, SpriteRenderer, SpriteRendererError, SpriteRendererFlags};
 #[cfg(feature = "render")]
@@ -210,9 +212,9 @@ pub fn camera_2d_fit_zoom(
     camera: &Camera2D,
     world_size: Vec2,
     screen: &crate::ScreenSize,
-    ppu: &crate::PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Option<f32> {
-    camera.fit_zoom(world_size, screen, ppu)
+    camera.fit_zoom(world_size, screen, settings)
 }
 
 #[cfg(feature = "render")]
@@ -269,9 +271,9 @@ pub enum Camera2DWriteError {
     NonPositiveReferenceResolution,
     #[error("Camera2D framing_mode must be 0, 1, 2, or 3")]
     InvalidFramingMode,
-    #[error("Camera2D pixel_snap_mode must be 0, 1, or 2")]
+    #[error("Camera2D pixel_snap_mode must be 0, 1, 2, or 255 (unset)")]
     InvalidPixelSnapMode,
-    #[error("Camera2D upscale_filter must be 0, 1, or 2")]
+    #[error("Camera2D upscale_filter must be 0, 1, 2, or 255 (unset)")]
     InvalidUpscaleFilter,
     #[error("Camera2D smooth_camera must be 0 or 1")]
     InvalidSmoothCamera,
@@ -349,10 +351,10 @@ pub fn check_camera_2d(
     if framing_mode > 3 {
         return Err(Camera2DWriteError::InvalidFramingMode);
     }
-    if pixel_snap_mode > 2 {
+    if pixel_snap_mode > 2 && pixel_snap_mode != UNSET_RAW {
         return Err(Camera2DWriteError::InvalidPixelSnapMode);
     }
-    if upscale_filter > 2 {
+    if upscale_filter > 2 && upscale_filter != UNSET_RAW {
         return Err(Camera2DWriteError::InvalidUpscaleFilter);
     }
     let smooth_camera = match smooth_camera {

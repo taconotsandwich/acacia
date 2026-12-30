@@ -62,7 +62,8 @@ fn output(world: &mut World, camera: &RenderCamera2D, is_main: bool, first: bool
     acacia_zone::engine::prepare_zones(world);
     let target =
         acacia_render::render_texture_asset::resolve_camera_target(world, camera.camera.target_texture()).handle_bits();
-    let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0), target).0;
+    let settings = Render2DSettings::from_world(world);
+    let view = sprite_view_data(camera, &ScreenSize::new(64, 64), &settings, target).0;
     camera2d_render_output(world, camera, is_main, first, view)
 }
 
@@ -114,7 +115,13 @@ fn the_first_clearing_camera2d_clears_the_whole_target_and_names_its_renderer() 
     authored.renderer = AcaciaRenderer2DId(renderer);
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
-    let view = sprite_view_data(&job, &ScreenSize::new(64, 64), &PixelsPerUnit(1.0), None).0;
+    let view = sprite_view_data(
+        &job,
+        &ScreenSize::new(64, 64),
+        &Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+        None,
+    )
+    .0;
     acacia_zone::engine::prepare_zones(&mut world);
     let expected_query = acacia_zone::ZoneQuery::Query2D(
         acacia_zone::engine::query_zones_2d(&world, Vec2::ZERO, acacia_zone::ZoneLayerMask::ALL).unwrap(),
@@ -525,7 +532,8 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
     let entity = spawn_camera(&mut world, authored, Vec2::ZERO);
     let job = render_camera(entity, authored);
     acacia_zone::engine::prepare_zones(&mut world);
-    let view = sprite_view_data(&job, &ScreenSize::new(1366, 768), &PixelsPerUnit(1.0), None).0;
+    let settings = Render2DSettings::from_world(&world);
+    let view = sprite_view_data(&job, &ScreenSize::new(1366, 768), &settings, None).0;
 
     let first_out = camera2d_render_output(&world, &job, true, true, view);
     assert_eq!(first_out.render_extent(), Some((320, 180)));
@@ -543,4 +551,35 @@ fn pixel_perfect_viewport_camera_sets_render_extent_exact_letterbox_pixels_and_c
     let second_out = camera2d_render_output(&world, &job, false, false, view);
     assert_eq!(second_out.render_extent(), Some((320, 180)));
     assert!(!second_out.clears_target());
+}
+
+#[test]
+fn camera2d_render_output_inherits_project_default_upscale_filter_and_respects_override() {
+    use crate::camera2d::{PixelPerfectDefaults, PixelSnapMode, PixelUpscaleFilter};
+    use acacia_render::engine::OutputUpscaleFilter;
+
+    let mut world = world();
+    world.insert_resource(ScreenSize::new(640, 360));
+    world.insert_resource(PixelPerfectDefaults {
+        pixel_snap_mode: PixelSnapMode::None,
+        upscale_filter: PixelUpscaleFilter::SharpBilinear,
+    });
+    let base = Camera2D::default()
+        .with_scaling_mode(crate::PixelScalingMode::PixelPerfectViewport)
+        .with_reference_resolution(glam::UVec2::new(320, 180));
+    let inherited_entity = spawn_camera(&mut world, base, Vec2::ZERO);
+    let override_cam = base.with_upscale_filter(Some(PixelUpscaleFilter::Nearest));
+    let override_entity = spawn_camera(&mut world, override_cam, Vec2::ZERO);
+    acacia_zone::engine::prepare_zones(&mut world);
+    let settings = Render2DSettings::from_world(&world);
+
+    let inherited_job = render_camera(inherited_entity, base);
+    let inherited_view = sprite_view_data(&inherited_job, &ScreenSize::new(640, 360), &settings, None).0;
+    let inherited_out = camera2d_render_output(&world, &inherited_job, true, true, inherited_view);
+    assert_eq!(inherited_out.upscale_filter(), OutputUpscaleFilter::SharpBilinear);
+
+    let override_job = render_camera(override_entity, override_cam);
+    let override_view = sprite_view_data(&override_job, &ScreenSize::new(640, 360), &settings, None).0;
+    let override_out = camera2d_render_output(&world, &override_job, false, false, override_view);
+    assert_eq!(override_out.upscale_filter(), OutputUpscaleFilter::Nearest);
 }

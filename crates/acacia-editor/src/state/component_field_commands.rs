@@ -7,8 +7,10 @@ use super::command_state::EditorCommand;
 use super::component_tables::ensure_component_table;
 use super::console::ConsoleEntry;
 use super::field_hints::clamp_and_normalize_field_value;
+use super::field_kinds::is_unsettable_enum;
 use super::field_path::{
-    ComponentArrayOp, array_at_path, default_value_for_type, resolve_leaf_type, set_field_path_value,
+    ComponentArrayOp, array_at_path, default_value_for_type, field_path_value, remove_field_path_value,
+    resolve_leaf_descriptor, resolve_leaf_type, set_field_path_value,
 };
 use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::reference_field_commands::ReferenceFieldOwner;
@@ -111,6 +113,28 @@ impl EditorState {
         let descriptor = self
             .find_component_descriptor(component)
             .ok_or_else(|| EditorStateError::UnknownComponent(component.to_string()))?;
+        if text.is_some_and(|text| text.trim().is_empty())
+            && resolve_leaf_descriptor(&descriptor.fields, &segments).is_some_and(is_unsettable_enum)
+        {
+            let currently_set = self.nodes[index]
+                .components
+                .get(component)
+                .and_then(acacia_binary::Value::as_table)
+                .and_then(|table| field_path_value(table, &segments))
+                .is_some();
+            if !currently_set {
+                return Ok(());
+            }
+            let mut next_node = self.nodes[index].clone();
+            if let Some(table) = next_node
+                .components
+                .get_mut(component)
+                .and_then(acacia_binary::Value::as_table_mut)
+            {
+                remove_field_path_value(table, &segments);
+            }
+            return self.commit_world_owner_field_edit(index, next_node, component, field);
+        }
         let (root_ty, parsed) = {
             let root_ty = descriptor
                 .fields

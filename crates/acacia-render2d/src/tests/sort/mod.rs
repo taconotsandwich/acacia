@@ -161,3 +161,65 @@ fn a_2d_renderer_applies_the_pixels_per_unit_it_sets_and_only_a_positive_one() {
         );
     }
 }
+
+#[test]
+fn a_2d_renderer_applies_the_pixel_snap_mode_and_upscale_filter_it_sets_and_only_valid_ones() {
+    use crate::camera2d::{PixelPerfectDefaults, PixelSnapMode, PixelUpscaleFilter};
+    use acacia_binary::{Table, Value};
+
+    let config = |settings: Table| AcaciaRendererConfig {
+        asset_type: Some("AcaciaRenderer2DAsset".to_owned()),
+        rendering_path: None,
+        settings,
+        features: Vec::new(),
+        drawn_pass_tags: Vec::new(),
+    };
+    let mut world = World::new();
+
+    apply_sort_settings(&mut world, &config(Table::new()));
+    assert!(world.get_resource::<PixelPerfectDefaults>().is_none());
+
+    apply_sort_settings(
+        &mut world,
+        &config(Table::from([("pixel_snap_mode".to_owned(), Value::Integer(2))])),
+    );
+    assert_eq!(
+        world.get_resource::<PixelPerfectDefaults>().map(|r| *r),
+        Some(PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::Nearest,
+        })
+    );
+
+    // Setting only upscale_filter preserves the already applied pixel_snap_mode.
+    apply_sort_settings(
+        &mut world,
+        &config(Table::from([("upscale_filter".to_owned(), Value::Integer(1))])),
+    );
+    assert_eq!(
+        world.get_resource::<PixelPerfectDefaults>().map(|r| *r),
+        Some(PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::SharpBilinear,
+        })
+    );
+
+    for refused in [
+        Table::from([("pixel_snap_mode".to_owned(), Value::Integer(-1))]),
+        Table::from([("pixel_snap_mode".to_owned(), Value::Integer(3))]),
+        Table::from([("pixel_snap_mode".to_owned(), Value::Integer(255))]),
+        Table::from([("upscale_filter".to_owned(), Value::Integer(-1))]),
+        Table::from([("upscale_filter".to_owned(), Value::Integer(3))]),
+        Table::from([("upscale_filter".to_owned(), Value::Integer(255))]),
+        Table::from([("pixel_snap_mode".to_owned(), Value::String("Vertex".to_owned()))]),
+    ] {
+        apply_sort_settings(&mut world, &config(refused));
+        assert_eq!(
+            world.get_resource::<PixelPerfectDefaults>().map(|r| *r),
+            Some(PixelPerfectDefaults {
+                pixel_snap_mode: PixelSnapMode::Vertex,
+                upscale_filter: PixelUpscaleFilter::SharpBilinear,
+            })
+        );
+    }
+}

@@ -216,10 +216,29 @@ fn registers_the_sprite_features_and_the_2d_renderer_settings() {
     let renderer = registry
         .renderer_settings(CameraSourceKind::Camera2D)
         .expect("a 2D renderer has settings");
-    assert_eq!(renderer.fields.len(), 2);
+    assert_eq!(renderer.fields.len(), 4);
     assert_eq!(renderer.fields[0].name, "isometric_angle");
     assert_eq!(renderer.fields[1].name, "pixels_per_unit");
+    assert_eq!(renderer.fields[2].name, "pixel_snap_mode");
+    assert_eq!(renderer.fields[3].name, "upscale_filter");
     assert!(registry.renderer_settings(CameraSourceKind::Camera3D).is_none());
+}
+
+#[test]
+fn authored_2d_renderer_compiles_pixel_snap_mode_and_upscale_filter_settings() {
+    use acacia_binary::{Table, Value};
+
+    let mut registry = RenderFeatureConstructorRegistry::new();
+    register_authored_feature_constructors(&mut registry);
+    let table = Table::from([
+        ("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned())),
+        ("pixel_snap_mode".to_owned(), Value::Integer(2)),
+        ("upscale_filter".to_owned(), Value::Integer(1)),
+    ]);
+    let config = acacia_render::config::compile_authored_renderer(&table, &registry, |_| unreachable!())
+        .expect("AcaciaRenderer2DAsset must accept pixel_snap_mode and upscale_filter");
+    assert_eq!(config.settings.get("pixel_snap_mode"), Some(&Value::Integer(2)));
+    assert_eq!(config.settings.get("upscale_filter"), Some(&Value::Integer(1)));
 }
 
 #[test]
@@ -356,6 +375,86 @@ fn assembling_a_2d_default_applies_its_sort_settings_through_the_camera2d_settin
 
     let axis = app.world.resource::<crate::IsometricProjection>().axis;
     assert_eq!(axis, crate::IsometricProjection::from_angle_degrees(30.0).axis);
+}
+
+#[test]
+fn only_the_active_quality_levels_default_2d_renderer_applies_pixel_perfect_defaults() {
+    use crate::camera2d::{PixelPerfectDefaults, PixelSnapMode, PixelUpscaleFilter};
+    use acacia_binary::{Table, Value};
+
+    let baked_2d = |name: &str, ppu: f64, snap: i64, filter: i64| {
+        let mut renderer = Table::new();
+        renderer.insert("type".to_owned(), Value::String("AcaciaRenderer2DAsset".to_owned()));
+        renderer.insert(
+            "settings".to_owned(),
+            Value::Table(Table::from([
+                ("pixels_per_unit".to_owned(), Value::Float(ppu)),
+                ("pixel_snap_mode".to_owned(), Value::Integer(snap)),
+                ("upscale_filter".to_owned(), Value::Integer(filter)),
+            ])),
+        );
+        acacia_loader::BakedRenderer {
+            id: acacia_core::AssetId::from_stable_name(name),
+            pipeline: acacia_binary::binary_value::encode(&Value::Table(renderer)).unwrap(),
+        }
+    };
+
+    let mut app = App::new();
+    app.add_resource(AcaciaRenderer::new());
+    app.add_plugin(crate::SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+
+    let default_2d = baked_2d("pixel-default-2d", 16.0, 2, 1);
+    let secondary_2d = baked_2d("pixel-secondary-2d", 32.0, 1, 2);
+
+    // Even when a camera explicitly selects secondary_2d, project defaults come
+    // from the active quality level's default 2D renderer — matching PixelsPerUnit.
+    let cam = app.world.spawn();
+    app.world
+        .add_component(cam, crate::Camera2D::default().with_renderer(Some(secondary_2d.id)));
+
+    let manifest = acacia_loader::RendererManifest {
+        renderers: vec![default_2d.clone(), secondary_2d.clone()],
+        defaults: vec![default_2d.id],
+        quality_levels: vec![
+            acacia_loader::BakedQualityLevel {
+                defaults: vec![secondary_2d.id],
+                substitutions: Vec::new(),
+            },
+            acacia_loader::BakedQualityLevel::default(),
+        ],
+    };
+
+    acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
+    assert_eq!(
+        *app.world.resource::<crate::PixelsPerUnit>(),
+        crate::PixelsPerUnit(16.0)
+    );
+    assert_eq!(
+        *app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::SharpBilinear,
+        }
+    );
+
+    // Switching the active quality level switches the default 2D renderer and applies its defaults.
+    app.world
+        .resource_mut::<acacia_render::CameraRenderers>()
+        .set_quality_level(Some(0))
+        .expect("quality level 0 exists");
+    acacia_render::config::assemble_renderers(&mut app.world, &manifest).unwrap();
+    assert_eq!(
+        *app.world.resource::<crate::PixelsPerUnit>(),
+        crate::PixelsPerUnit(32.0)
+    );
+    assert_eq!(
+        *app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Transform,
+            upscale_filter: PixelUpscaleFilter::Linear,
+        }
+    );
 }
 
 fn feature_signature(pipeline: &AcaciaRenderer) -> Vec<(&'static str, bool, Vec<PipelineSlot>)> {

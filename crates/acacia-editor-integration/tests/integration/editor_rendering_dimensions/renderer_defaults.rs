@@ -74,3 +74,18 @@ fn a_new_renderer2d_keeps_the_default_pixels_per_unit_in_its_settings() {
         Some(&acacia_binary::Value::Float(100.0))
     );
 }
+
+#[test]
+fn a_new_renderer2d_keeps_the_default_pixel_snap_mode_and_upscale_filter_in_its_settings() {
+    crate::initialize_editor_registry();
+    let table = new_asset("AcaciaRenderer2DAsset");
+    let config = compile_authored_renderer(&table, &registry(), |_| unreachable!()).unwrap();
+    assert_eq!(
+        config.settings.get("pixel_snap_mode"),
+        Some(&acacia_binary::Value::Integer(0))
+    );
+    assert_eq!(
+        config.settings.get("upscale_filter"),
+        Some(&acacia_binary::Value::Integer(0))
+    );
+}

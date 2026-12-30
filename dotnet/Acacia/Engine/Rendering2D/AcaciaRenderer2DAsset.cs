@@ -19,6 +19,16 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
     [InspectorOrder(1)]
     private float _pixelsPerUnit = 100.0f;
 
+    [SerializeField]
+    [InspectorName("Pixel Snap Mode")]
+    [InspectorOrder(2)]
+    private PixelSnapMode _pixelSnapMode = PixelSnapMode.None;
+
+    [SerializeField]
+    [InspectorName("Upscale Filter")]
+    [InspectorOrder(3)]
+    private PixelUpscaleFilter _upscaleFilter = PixelUpscaleFilter.Nearest;
+
     public float IsometricAngle
     {
         get => _isometricAngle;
@@ -29,6 +39,36 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
     {
         get => _pixelsPerUnit;
         set => _pixelsPerUnit = value;
+    }
+
+    /// <summary>
+    /// Project-wide default pixel snapping mode for 2D cameras whose
+    /// <see cref="Camera2D.PixelSnapMode"/> is <see langword="null"/>.
+    /// Applied from the active quality level's default 2D renderer asset (the
+    /// project default 2D renderer, or the active quality level's default or
+    /// substitution), following the same rule as <see cref="PixelsPerUnit"/>;
+    /// settings on a non-default 2D renderer asset are not applied even when a
+    /// camera selects it via <see cref="Camera2D.Renderer"/>.
+    /// </summary>
+    public PixelSnapMode PixelSnapMode
+    {
+        get => _pixelSnapMode;
+        set => _pixelSnapMode = value;
+    }
+
+    /// <summary>
+    /// Project-wide default virtual-target upscale filter for 2D cameras whose
+    /// <see cref="Camera2D.UpscaleFilter"/> is <see langword="null"/>.
+    /// Applied from the active quality level's default 2D renderer asset (the
+    /// project default 2D renderer, or the active quality level's default or
+    /// substitution), following the same rule as <see cref="PixelsPerUnit"/>;
+    /// settings on a non-default 2D renderer asset are not applied even when a
+    /// camera selects it via <see cref="Camera2D.Renderer"/>.
+    /// </summary>
+    public PixelUpscaleFilter UpscaleFilter
+    {
+        get => _upscaleFilter;
+        set => _upscaleFilter = value;
     }
 
     protected override string RendererAssetTypeName => nameof(AcaciaRenderer2DAsset);
@@ -59,16 +99,49 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
                 )
             );
         }
+
+        if (!Enum.IsDefined(_pixelSnapMode))
+        {
+            diagnostics.Add(
+                new AcaciaRenderPipelineDiagnostic(
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    "ACRP112",
+                    $"Renderer pixel_snap_mode must be a defined PixelSnapMode; got {_pixelSnapMode}."
+                )
+            );
+        }
+
+        if (!Enum.IsDefined(_upscaleFilter))
+        {
+            diagnostics.Add(
+                new AcaciaRenderPipelineDiagnostic(
+                    AcaciaRenderPipelineDiagnosticSeverity.Error,
+                    "ACRP113",
+                    $"Renderer upscale_filter must be a defined PixelUpscaleFilter; got {_upscaleFilter}."
+                )
+            );
+        }
     }
 
     protected override void AddRendererSpecificConfig(Dictionary<string, object> config)
     {
-        config["settings"] = RendererSettings(_isometricAngle, _pixelsPerUnit);
+        config["settings"] = RendererSettings(_isometricAngle, _pixelsPerUnit, _pixelSnapMode, _upscaleFilter);
     }
 
     /// <summary>The 2D camera kind's renderer settings, as the native renderer config holds them.</summary>
-    private static Dictionary<string, object> RendererSettings(float isometricAngle, float pixelsPerUnit) =>
-        new(StringComparer.Ordinal) { ["isometric_angle"] = isometricAngle, ["pixels_per_unit"] = pixelsPerUnit };
+    private static Dictionary<string, object> RendererSettings(
+        float isometricAngle,
+        float pixelsPerUnit,
+        PixelSnapMode pixelSnapMode,
+        PixelUpscaleFilter upscaleFilter
+    ) =>
+        new(StringComparer.Ordinal)
+        {
+            ["isometric_angle"] = isometricAngle,
+            ["pixels_per_unit"] = pixelsPerUnit,
+            ["pixel_snap_mode"] = (int)pixelSnapMode,
+            ["upscale_filter"] = (int)upscaleFilter,
+        };
 
     internal static byte[] CreateDefaultConfigPayload(bool includeUI = true)
     {
@@ -76,7 +149,12 @@ public sealed class AcaciaRenderer2DAsset : AcaciaRendererAsset
         var config = new Dictionary<string, object>(StringComparer.Ordinal)
         {
             ["type"] = nameof(AcaciaRenderer2DAsset),
-            ["settings"] = RendererSettings(renderer.IsometricAngle, renderer.PixelsPerUnit),
+            ["settings"] = RendererSettings(
+                renderer.IsometricAngle,
+                renderer.PixelsPerUnit,
+                renderer.PixelSnapMode,
+                renderer.UpscaleFilter
+            ),
         };
         var features = new List<object>();
         AddDefaultFeature(features, AcaciaRenderFeatureIdValues.Sprites);

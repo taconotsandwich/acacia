@@ -74,6 +74,71 @@ fn a_no_post_scene_view_keeps_authored_renderer_flags_in_either_setup_order() {
 }
 
 #[test]
+fn changed_2d_renderer_defaults_reach_a_running_editor_viewport() {
+    crate::initialize_editor_registry();
+    use acacia_binary::{Table, Value};
+    use acacia_core::AssetId;
+    use acacia_loader::{BakedRenderer, RendererManifest};
+    use acacia_render::config::AcaciaRendererConfig;
+    use acacia_render2d::engine::PixelPerfectDefaults;
+    use acacia_render2d::{PixelSnapMode, PixelUpscaleFilter, PixelsPerUnit};
+
+    let project = tempfile::tempdir().unwrap();
+    write_manifest(project.path(), &["acacia-rendering2d"]);
+    let make_manifest = |ppu: f64, snap: i64, filter: i64| {
+        let id = AssetId::from_stable_name("editor-2d-defaults-renderer");
+        let config = AcaciaRendererConfig {
+            asset_type: Some("AcaciaRenderer2DAsset".into()),
+            rendering_path: None,
+            settings: Table::from([
+                ("pixels_per_unit".to_owned(), Value::Float(ppu)),
+                ("pixel_snap_mode".to_owned(), Value::Integer(snap)),
+                ("upscale_filter".to_owned(), Value::Integer(filter)),
+            ]),
+            features: Vec::new(),
+            drawn_pass_tags: Vec::new(),
+        };
+        RendererManifest {
+            renderers: vec![BakedRenderer {
+                id,
+                pipeline: config.to_binary().unwrap(),
+            }],
+            defaults: vec![id],
+            quality_levels: Vec::new(),
+        }
+    };
+
+    let mut renderer = ViewportRenderer::new_without_gpu(64, 64);
+    renderer.set_project_root(project.path().to_path_buf());
+    renderer
+        .apply_authored_renderer(&make_manifest(16.0, 2, 1))
+        .expect("initial 2D renderer applies to the editor viewport");
+
+    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().0, 16.0);
+    assert_eq!(
+        *renderer.app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::SharpBilinear,
+        }
+    );
+
+    // Re-applying a changed project 2D renderer updates all three defaults on the running viewport.
+    renderer
+        .apply_authored_renderer(&make_manifest(32.0, 1, 2))
+        .expect("updated 2D renderer applies to the running editor viewport");
+
+    assert_eq!(renderer.app.world.resource::<PixelsPerUnit>().0, 32.0);
+    assert_eq!(
+        *renderer.app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Transform,
+            upscale_filter: PixelUpscaleFilter::Linear,
+        }
+    );
+}
+
+#[test]
 fn a_no_post_scene_view_draws_world_debug_overlays() {
     crate::initialize_editor_registry();
     let Some((_project, mut renderer, _)) = no_post_scene() else {

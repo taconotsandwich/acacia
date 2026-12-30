@@ -41,6 +41,24 @@ pub(crate) fn editor_kind_for_field(ty: &FieldType) -> (&'static str, Vec<String
     }
 }
 
+pub(crate) fn is_unsettable_enum(field: &FieldDescriptor) -> bool {
+    field.default_value.is_none() && matches!(field.ty, FieldType::Enum { .. })
+}
+
+pub(crate) fn unsettable_enum_picker(field: &FieldDescriptor) -> Option<(Vec<String>, Vec<String>)> {
+    if !is_unsettable_enum(field) {
+        return None;
+    }
+    let FieldType::Enum { variants, .. } = &field.ty else {
+        return None;
+    };
+    let labels = std::iter::once("Not set".to_string())
+        .chain(variants.iter().cloned())
+        .collect();
+    let option_values = std::iter::once(String::new()).chain(variants.iter().cloned()).collect();
+    Some((labels, option_values))
+}
+
 pub(crate) fn reference_type_option_values(ty: &FieldType) -> Vec<String> {
     match ty {
         FieldType::Reference { contract } => std::iter::once("0".to_string())

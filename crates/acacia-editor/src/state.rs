@@ -175,7 +175,9 @@ pub use field_kinds::{
     asset_type_for_field, editor_kind_for_descriptor_field, flags_attribute_names, format_layer_mask_summary,
     inspector_attribute_keys, resolve_layer_names,
 };
-pub(crate) use field_kinds::{reference_picker_display, reference_type_option_values};
+pub(crate) use field_kinds::{
+    is_unsettable_enum, reference_picker_display, reference_type_option_values, unsettable_enum_picker,
+};
 pub use field_path::ComponentArrayOp;
 #[cfg(test)]
 use field_path::{array_at_path, set_field_path_value};

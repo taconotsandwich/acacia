@@ -22,10 +22,7 @@ fn viewports_into(
     world: &acacia_ecs::World,
     viewports: &mut HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
 ) {
-    let ppu = world
-        .get_resource::<crate::PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = crate::Render2DSettings::from_world(world);
     world.query_each::<(acacia_core::Entity, &Camera2D), Active, ()>(|(entity, camera)| {
         if !acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture()).is_ready() {
             return;
@@ -37,7 +34,7 @@ fn viewports_into(
             if target_size.width() == 0 || target_size.height() == 0 {
                 camera.viewport().sanitized()
             } else {
-                crate::camera2d::resolve_camera_2d_projection(camera, glam::Vec2::ZERO, &target_size, &ppu)
+                crate::camera2d::resolve_camera_2d_projection(camera, glam::Vec2::ZERO, &target_size, &settings)
                     .active_viewport
             }
         };

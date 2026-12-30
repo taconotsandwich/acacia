@@ -1,15 +1,12 @@
 use acacia_core::Rect;
 use acacia_ecs::World;
-use acacia_render2d::{PixelsPerUnit, RenderCamera2D, camera_2d_target_size, viewport_rect};
+use acacia_render2d::{Render2DSettings, RenderCamera2D, camera_2d_target_size, viewport_rect};
 
 /// The world rect `camera` sees.
 pub(crate) fn camera_viewport(world: &World, camera: &RenderCamera2D) -> Rect {
     let screen = camera_2d_target_size(world, &camera.camera);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
-    viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu)
+    let settings = Render2DSettings::from_world(world);
+    viewport_rect(&camera.camera, camera.transform.position(), &screen, &settings)
 }
 
 #[cfg(test)]

@@ -1,7 +1,57 @@
-use acacia_api_desc::FieldType;
+use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_editor_protocol::field_path::FieldPathSeg;
 
 use super::component_tables::enum_member_value;
+
+/// Walk a component's declared [`FieldDescriptor`] list alongside `segs` to
+/// find the leaf field descriptor. Returns `None` for array-element paths or
+/// paths that do not match the component's shape.
+pub(super) fn resolve_leaf_descriptor<'a>(
+    fields: &'a [FieldDescriptor],
+    segs: &[FieldPathSeg],
+) -> Option<&'a FieldDescriptor> {
+    let (FieldPathSeg::Key(root), rest) = segs.split_first()? else {
+        return None;
+    };
+    let mut current = fields.iter().find(|field| &field.name == root)?;
+    for seg in rest {
+        let FieldPathSeg::Key(key) = seg else {
+            return None;
+        };
+        let FieldType::Table { fields } = &current.ty else {
+            return None;
+        };
+        current = fields.iter().find(|field| &field.name == key)?;
+    }
+    Some(current)
+}
+
+/// Remove the leaf key at `segs` from a component table. Returns `true` when
+/// the key existed and was removed, or `false` when it was already absent.
+pub(super) fn remove_field_path_value(table: &mut acacia_binary::Table, segs: &[FieldPathSeg]) -> bool {
+    let Some((FieldPathSeg::Key(top), rest)) = segs.split_first() else {
+        return false;
+    };
+    if rest.is_empty() {
+        return table.remove(top).is_some();
+    }
+    let Some(mut current) = table.get_mut(top) else {
+        return false;
+    };
+    let Some((FieldPathSeg::Key(leaf), parents)) = rest.split_last() else {
+        return false;
+    };
+    for seg in parents {
+        let FieldPathSeg::Key(key) = seg else {
+            return false;
+        };
+        let Some(next) = current.as_table_mut().and_then(|map| map.get_mut(key)) else {
+            return false;
+        };
+        current = next;
+    }
+    current.as_table_mut().is_some_and(|map| map.remove(leaf).is_some())
+}
 
 /// Walk a field's declared [`FieldType`] alongside the trailing path segments to
 /// find the leaf value's type, so nested edits parse against the right type.

@@ -101,8 +101,8 @@ pub use camera_selection::{
 #[cfg(feature = "render")]
 pub use camera2d::{
     Camera2D, DEFAULT_FAR, DEFAULT_NEAR, DEFAULT_ZOOM, PixelFramingMode, PixelScalingMode, PixelSnapMode,
-    PixelUpscaleFilter, ScreenSize, active_camera_2d_background, active_camera_2d_clear_color, camera_2d_target_size,
-    screen_to_world, viewport_rect, viewport_rect_from_transform, world_to_screen,
+    PixelUpscaleFilter, Render2DSettings, ScreenSize, active_camera_2d_background, active_camera_2d_clear_color,
+    camera_2d_target_size, screen_to_world, viewport_rect, viewport_rect_from_transform, world_to_screen,
 };
 #[cfg(feature = "render")]
 pub use effective_sprite::{EffectiveSpriteContributor, EffectiveSpriteRegistry, ResolveEffectiveSprite};

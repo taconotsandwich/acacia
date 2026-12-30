@@ -139,6 +139,10 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         cam = camera(1.0, 0);
+        cam.pixel_snap_mode = 254;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
         cam.reference_width = 0;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
@@ -148,6 +152,10 @@ fn camera_2d_set_rejects_invalid_ffi_values() {
 
         cam = camera(1.0, 0);
         cam.upscale_filter = 3;
+        assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
+
+        cam = camera(1.0, 0);
+        cam.upscale_filter = 254;
         assert_eq!(set_cam(entity, cam), StatusCode::InvalidArgument);
 
         cam = camera(1.0, 0);
@@ -383,11 +391,38 @@ fn camera_2d_round_trips_every_field_through_the_live_component() {
         .with_scaling_mode(acacia_render2d::PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(glam::UVec2::new(640, 360))
         .with_framing_mode(acacia_render2d::PixelFramingMode::Crop)
-        .with_pixel_snap_mode(acacia_render2d::PixelSnapMode::Vertex)
-        .with_upscale_filter(acacia_render2d::PixelUpscaleFilter::SharpBilinear)
+        .with_pixel_snap_mode(Some(acacia_render2d::PixelSnapMode::Vertex))
+        .with_upscale_filter(Some(acacia_render2d::PixelUpscaleFilter::SharpBilinear))
         .with_smooth_camera(true)
         .with_renderer(Some(asset(SCRIPT_RENDERER)));
     assert_eq!(live_camera(&world, entity), expected);
+}
+
+#[test]
+fn camera_2d_ffi_round_trips_unset_pixel_perfect_overrides_as_255() {
+    let (mut world, entity) = setup();
+    enter_world(&mut world, |_| {
+        let initial = get_cam(entity);
+        assert_eq!(initial.pixel_snap_mode, u8::MAX);
+        assert_eq!(initial.upscale_filter, u8::MAX);
+
+        let mut updated = initial;
+        updated.pixel_snap_mode = 0;
+        updated.upscale_filter = 1;
+        assert_eq!(set_cam(entity, updated), StatusCode::Ok);
+        assert_eq!(get_cam(entity).pixel_snap_mode, 0);
+        assert_eq!(get_cam(entity).upscale_filter, 1);
+
+        updated.pixel_snap_mode = u8::MAX;
+        updated.upscale_filter = u8::MAX;
+        assert_eq!(set_cam(entity, updated), StatusCode::Ok);
+        assert_eq!(get_cam(entity).pixel_snap_mode, u8::MAX);
+        assert_eq!(get_cam(entity).upscale_filter, u8::MAX);
+    })
+    .expect("no world is bound");
+    let cam = live_camera(&world, entity);
+    assert_eq!(cam.pixel_snap_mode(), None);
+    assert_eq!(cam.upscale_filter(), None);
 }
 
 #[test]

@@ -513,7 +513,10 @@ mod wiring {
             resources.register::<acacia_render::ColorVision>();
         }
         #[cfg(feature = "acacia-rendering2d")]
-        resources.register::<acacia_render2d::PixelsPerUnit>();
+        {
+            resources.register::<acacia_render2d::PixelsPerUnit>();
+            resources.register::<acacia_render2d::engine::PixelPerfectDefaults>();
+        }
         #[cfg(feature = "acacia-post")]
         resources.register::<acacia_post::AntiAliasing>();
         #[cfg(feature = "acacia-rendering3d")]

@@ -9,7 +9,7 @@ use glam::Vec2;
 use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::camera_selection::Render2DView;
 use crate::camera2d::pixel_perfect::output_is_capture;
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, render_viewport_rect_for_output};
+use crate::camera2d::{Render2DSettings, camera_2d_target_size, render_viewport_rect_for_output};
 use crate::gpu_cull::{
     NonSpriteDraw, NonSpriteDrawKind, PreparedGpuView, SpriteGpuCullerResource, build_slice_schedule_from_boundaries,
     can_use_bindless, can_use_gpu_indirect,
@@ -39,10 +39,7 @@ pub(crate) fn build_cull_params(
     sprite_count: u32,
     supports_first_instance: bool,
 ) -> SpriteCullParams {
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let iso_axis = world
         .get_resource::<IsometricProjection>()
         .map(|proj| proj.axis)
@@ -51,8 +48,13 @@ pub(crate) fn build_cull_params(
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
             let capture = output_is_capture(world);
-            let rect =
-                render_viewport_rect_for_output(&camera.camera, camera.transform.position(), &screen, &ppu, capture);
+            let rect = render_viewport_rect_for_output(
+                &camera.camera,
+                camera.transform.position(),
+                &screen,
+                &settings,
+                capture,
+            );
             (rect.min(), rect.max(), 1u32, camera.camera.culling_mask)
         }
         Render2DView::World3D { culling_mask, .. } => (Vec2::ZERO, Vec2::ZERO, 0u32, culling_mask),

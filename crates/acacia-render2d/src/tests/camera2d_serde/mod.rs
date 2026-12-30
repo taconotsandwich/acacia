@@ -79,7 +79,6 @@ table
   ClearMode = string \"SolidColor\"
   CullingMask = int 4294967295
   FramingMode = string \"Letterbox\"
-  PixelSnapMode = string \"None\"
   Priority = int 0
   ReferenceResolutionHeight = int 180
   ReferenceResolutionWidth = int 320
@@ -87,7 +86,6 @@ table
   ScalingMode = string \"Free\"
   SmoothCamera = bool false
   TargetTexture = string \"\"
-  UpscaleFilter = string \"Nearest\"
   ViewportHeight = float 1.0
   ViewportWidth = float 1.0
   ViewportX = float 0.0
@@ -156,8 +154,8 @@ fn descriptor_round_trips() {
             scaling_mode: scaling_mode_to_raw(PixelScalingMode::PixelPerfectViewport),
             reference_resolution: [640, 360],
             framing_mode: framing_mode_to_raw(PixelFramingMode::Expand),
-            pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::Vertex),
-            upscale_filter: upscale_filter_to_raw(PixelUpscaleFilter::SharpBilinear),
+            pixel_snap_mode: pixel_snap_mode_to_raw(Some(PixelSnapMode::Vertex)),
+            upscale_filter: upscale_filter_to_raw(Some(PixelUpscaleFilter::SharpBilinear)),
             smooth_camera: true,
         },
     );
@@ -186,8 +184,8 @@ fn descriptor_round_trips() {
     assert_eq!(camera.scaling_mode(), PixelScalingMode::PixelPerfectViewport);
     assert_eq!(camera.reference_resolution(), glam::UVec2::new(640, 360));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Expand);
-    assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::Vertex);
-    assert_eq!(camera.upscale_filter(), PixelUpscaleFilter::SharpBilinear);
+    assert_eq!(camera.pixel_snap_mode(), Some(PixelSnapMode::Vertex));
+    assert_eq!(camera.upscale_filter(), Some(PixelUpscaleFilter::SharpBilinear));
     assert!(camera.smooth_camera());
 }
 
@@ -257,9 +255,58 @@ fn absent_group_keys_decode_to_their_own_defaults() {
     assert_eq!(camera.scaling_mode(), PixelScalingMode::Free);
     assert_eq!(camera.reference_resolution(), glam::UVec2::new(320, 180));
     assert_eq!(camera.framing_mode(), PixelFramingMode::Letterbox);
-    assert_eq!(camera.pixel_snap_mode(), PixelSnapMode::None);
-    assert_eq!(camera.upscale_filter(), PixelUpscaleFilter::Nearest);
+    assert_eq!(camera.pixel_snap_mode(), None);
+    assert_eq!(camera.upscale_filter(), None);
     assert!(!camera.smooth_camera());
+}
+
+#[test]
+fn pixel_perfect_overrides_omit_unset_keep_explicit_none_and_reject_empty_string() {
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_camera_2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("Camera2D").unwrap();
+
+    // Default camera omits both optional override keys when serialized.
+    let unset = world.spawn();
+    world.add_component(unset, Camera2D::default());
+    let saved_unset = (descriptor.serialize_fn.as_ref().unwrap())(&world, unset)
+        .unwrap()
+        .expect("Camera2D is present");
+    assert!(saved_unset.as_table().unwrap().get("PixelSnapMode").is_none());
+    assert!(saved_unset.as_table().unwrap().get("UpscaleFilter").is_none());
+
+    // Explicit "None" and "Nearest" round-trip as explicit Some(...) overrides, not unset.
+    let explicit = world.spawn();
+    world.add_component(
+        explicit,
+        Camera2D::default()
+            .with_pixel_snap_mode(Some(PixelSnapMode::None))
+            .with_upscale_filter(Some(PixelUpscaleFilter::Nearest)),
+    );
+    let saved_explicit = (descriptor.serialize_fn.as_ref().unwrap())(&world, explicit)
+        .unwrap()
+        .expect("Camera2D is present");
+    assert_eq!(saved_explicit["PixelSnapMode"].as_str(), Some("None"));
+    assert_eq!(saved_explicit["UpscaleFilter"].as_str(), Some("Nearest"));
+
+    let reloaded = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, reloaded, &saved_explicit).unwrap();
+    let cam = *world.get_component::<Camera2D>(reloaded).unwrap();
+    assert_eq!(cam.pixel_snap_mode(), Some(PixelSnapMode::None));
+    assert_eq!(cam.upscale_filter(), Some(PixelUpscaleFilter::Nearest));
+
+    // Empty string is rejected for both keys; unset must be an omitted key.
+    for key in ["PixelSnapMode", "UpscaleFilter"] {
+        let entity = world.spawn();
+        let mut table = Table::new();
+        table.insert(key.into(), Value::String(String::new()));
+        assert!(
+            (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).is_err(),
+            "{key} must reject empty string"
+        );
+    }
 }
 
 #[test]

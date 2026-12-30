@@ -155,7 +155,12 @@ fn create_view_bind_group(
     width: u32,
     height: u32,
 ) -> acacia_gpu::api::BindGroup {
-    let vp = build_view_projection(camera, Vec2::ZERO, &ScreenSize::new(width, height), &PixelsPerUnit(1.0));
+    let vp = build_view_projection(
+        camera,
+        Vec2::ZERO,
+        &ScreenSize::new(width, height),
+        &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+    );
     let view_buf = gpu
         .create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
             label: Some("tilemap.gpu_test.view"),

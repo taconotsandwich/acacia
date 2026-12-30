@@ -31,7 +31,7 @@ use glam::{Vec2, Vec3};
 use crate::atlas_index::SpriteAtlasIndex;
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::camera_selection::{Render2DView, active_render_camera_2d};
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, viewport_rect};
+use crate::camera2d::{Render2DSettings, camera_2d_target_size, viewport_rect};
 use crate::effective_sprite::{resolve_effective_sprite, snapshot_into};
 use crate::instance::{SpriteInstance, pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::parallax::ParallaxOffset;
@@ -204,17 +204,14 @@ pub(crate) fn collect_sprites_for_view(world: &World, view: Option<&Render2DView
     } else {
         1.0
     };
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let atlas_textures = world.get_resource::<SpriteAtlasTextures>();
     let asset_server = world.get_resource::<AssetServer>();
 
     let (culling_mask, viewport) = match view {
         Render2DView::Camera2D(camera) => {
             let screen = camera_2d_target_size(world, &camera.camera);
-            let viewport = viewport_rect(&camera.camera, camera.transform.position(), &screen, &ppu);
+            let viewport = viewport_rect(&camera.camera, camera.transform.position(), &screen, &settings);
             (camera.camera.culling_mask, Some(viewport))
         }
         Render2DView::World3D { culling_mask, .. } => (*culling_mask, None),

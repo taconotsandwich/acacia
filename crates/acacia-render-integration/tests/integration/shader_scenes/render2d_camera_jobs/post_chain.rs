@@ -370,7 +370,7 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
         .with_reference_resolution(UVec2::new(16, 16))
         .with_framing_mode(PixelFramingMode::Letterbox)
-        .with_upscale_filter(PixelUpscaleFilter::Nearest)
+        .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
         .with_smooth_camera(smooth_camera);
         let cam_entity = app.world.spawn();
         app.world.add_component(cam_entity, cam_comp);
@@ -402,7 +402,12 @@ fn smooth_camera_capture_matches_visible_window_at_whole_texel_position() {
         app.world.add_component(bar_entity, WorldTransform2D::default());
 
         let target_bits = capture_handle.value();
-        let vp = build_view_projection(&cam_comp, Vec2::ZERO, &ScreenSize::new(SIZE, SIZE), &PixelsPerUnit(1.0));
+        let vp = build_view_projection(
+            &cam_comp,
+            Vec2::ZERO,
+            &ScreenSize::new(SIZE, SIZE),
+            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+        );
         let upscale_uv = if smooth_camera {
             [1.0 / 18.0, 1.0 / 18.0, 17.0 / 18.0, 17.0 / 18.0]
         } else {

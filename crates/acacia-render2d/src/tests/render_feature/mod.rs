@@ -119,7 +119,7 @@ fn script_cull_2d_entities_filters_by_frustum_visibility_and_layers() {
         &Camera2D::default(),
         Vec2::ZERO,
         &ScreenSize::new(200, 200),
-        &PixelsPerUnit::default(),
+        &Render2DSettings::default(),
     );
     let params =
         acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp).with_culling_mask(RenderLayerMask::new(0b0001));
@@ -582,7 +582,7 @@ fn collect_and_cull_respect_sliced_tiled_sizes_and_filter_override() {
         &Camera2D::default(),
         Vec2::ZERO,
         &ScreenSize::new(400, 400),
-        &PixelsPerUnit::default(),
+        &Render2DSettings::default(),
     );
     let params = acacia_render::CullingParams::new(glam::Mat4::IDENTITY, vp);
     let visible = cull_2d_entities(&world, &params);

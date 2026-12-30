@@ -3,7 +3,8 @@ use acacia_node::NodeFile;
 
 use super::command_state::{EditorCommand, SelectionState};
 use super::field_hints::clamp_to_range;
-use super::field_values::parse_component_field_value;
+use super::field_kinds::is_unsettable_enum;
+use super::field_values::{invalid_component_input, parse_component_field_value};
 use super::node_instance_overrides::{
     apply_node_asset_overrides_to_node_file, prune_overrides, read_override_delta, remove_override_field,
     remove_override_field_canonical, set_override_field, set_override_field_canonical,
@@ -81,6 +82,35 @@ impl EditorState {
         field: &str,
         value: &str,
     ) -> Result<(), EditorStateError> {
+        let is_unsettable = self
+            .find_component_descriptor(component)
+            .and_then(|descriptor| descriptor.fields.iter().find(|candidate| candidate.name == field))
+            .is_some_and(is_unsettable_enum);
+        if value.trim().is_empty() && is_unsettable {
+            let baseline = meta
+                .source_baseline_components
+                .get(component)
+                .and_then(acacia_binary::Value::as_table)
+                .and_then(|table| table.get(field));
+            if baseline.is_some() {
+                return Err(invalid_component_input(
+                    component,
+                    field,
+                    value,
+                    "cannot unset a field that the node asset source sets",
+                ));
+            }
+            let target = self.override_delta_target(meta, component, field)?;
+            return self.apply_override_delta(
+                &meta.instance_root_id,
+                &meta.source_node_key,
+                component,
+                field,
+                target,
+                None,
+                "Override",
+            );
+        }
         let parsed = self.parse_component_field(component, field, value)?;
         self.set_instance_override_value(meta, component, field, parsed)
     }

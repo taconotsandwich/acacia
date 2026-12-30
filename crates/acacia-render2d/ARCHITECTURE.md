@@ -29,7 +29,7 @@ Package: `acacia-rendering2d`. Zone: runtime.
 | Module | Responsibility |
 |---|---|
 | `sprite_asset`, `loader`, `atlas_loader`, `units`, `serde_helpers` | Asset types and loaders; the data surface, with a stand-in atlas texture without pixels when headless |
-| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (`TextureRef` target, `renderer`, virtual resolution, framing, upscale filter, smooth subpixel camera, pixel snapping), screen/world conversions, `ExclusiveCamera2D`, `Render2DView`, `CameraViewportProviders` |
+| `camera2d`, `camera2d_serde`, `camera_selection`, `camera_viewports` | `Camera2D` (`TextureRef` target, `renderer`, virtual resolution, framing, optional per-camera upscale filter and pixel snap overrides resolved via `Render2DSettings` against `PixelPerfectDefaults`, smooth subpixel camera), screen/world conversions, `ExclusiveCamera2D`, `Render2DView`, `CameraViewportProviders` |
 | `renderer`, `sprite_renderer_serde`, `sort`, `sort_serde`, `sorting_group`, `sorting_group_serde`, `sprite_mask`, `sprite_mask_serde`, `parallax`, `visibility` | `SpriteRenderer`, `SpriteDrawMode`, `SpriteFilterMode`, `SpriteMaskInteraction`, `SpriteRendererError`, `SortingGroup`, `SpriteMask`, `SpriteMaskError`, sort markers/`sprite_sort_key`, `ParallaxLayer`/`ParallaxOffset`, `VisibilityBitset2D` |
 | `sprite_patches`, `polygon_mesh` | 9-slice/`Tiled` (`MAX_TILED_SPRITE_QUADS`) sub-quad decomposition, effective filter/size helpers; `SpriteMesh` validation and `AssetId`-keyed `SpritePolygonMeshCache` |
 | `effective_sprite` | `EffectiveSpriteRegistry`, the sprite override hook |
@@ -139,9 +139,9 @@ Package: `acacia-rendering2d`. Zone: runtime.
 ## Entry points
 
 - `SpritePlugin`, `RenderPlugin2D`, `Camera2DJobsPlugin` and
-  `InterleavedCamera2DPlugin` (`acacia-runtime`);
+  `InterleavedCamera2DPlugin` (`acacia-runtime`); `cull_2d_entities`,
   `register_authored_feature_constructors`, `apply_sort_settings`
-  (`isometric_angle`, `pixels_per_unit`), `cull_2d_entities`.
+  (`isometric_angle`, `pixels_per_unit`, `pixel_snap_mode`, `upscale_filter`).
 - `script`: re-exports `Camera2D`, `PixelScalingMode`, `PixelFramingMode`,
   `PixelSnapMode`, `PixelUpscaleFilter`, `ParallaxLayer`,
   `ParallaxLayerError`, `PivotMode`, `SortingGroup`, `Sprite`,

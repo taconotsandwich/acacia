@@ -10,7 +10,7 @@ use acacia_gpu::GpuTextureId;
 use acacia_loader::{AssetServer, Handle};
 use acacia_render::sort_key;
 use acacia_render2d::{
-    PixelsPerUnit, Render2DView, RenderCamera2D, Sprite, SpriteAtlasTextures, SpriteNormalMapBindings, TextureAtlas,
+    Render2DView, RenderCamera2D, Sprite, SpriteAtlasTextures, SpriteNormalMapBindings, TextureAtlas,
     camera_2d_target_size, render_2d_view, sort_depth, viewport_rect_from_transform,
 };
 use glam::{Affine2, Vec2};
@@ -214,8 +214,13 @@ pub fn prepare_skeleton_frame_2d(world: &mut World, camera: Option<&RenderCamera
         Some(Render2DView::Camera2D(cam)) => {
             let size = camera_2d_target_size(world, &cam.camera);
             if size.width() > 0 && size.height() > 0 {
-                let ppu = world.get_resource::<PixelsPerUnit>().map(|p| *p).unwrap_or_default();
-                Some(viewport_rect_from_transform(&cam.camera, &cam.transform, &size, &ppu))
+                let settings = acacia_render2d::Render2DSettings::from_world(world);
+                Some(viewport_rect_from_transform(
+                    &cam.camera,
+                    &cam.transform,
+                    &size,
+                    &settings,
+                ))
             } else {
                 None
             }

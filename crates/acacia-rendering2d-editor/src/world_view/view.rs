@@ -7,7 +7,9 @@ use acacia_editor_host::world_view::view2d::{WorldView2d, WorldView2dProvider};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_node::NodeComponent;
 use acacia_render::ScreenSize;
-use acacia_render2d::{Camera2D, ExclusiveCamera2D, PixelScalingMode, PixelsPerUnit, SpriteRenderer};
+use acacia_render2d::{
+    Camera2D, ExclusiveCamera2D, PixelScalingMode, PixelSnapMode, PixelsPerUnit, Render2DSettings, SpriteRenderer,
+};
 use glam::{Vec2, Vec3};
 
 /// The zoom the editor's 2D camera shows a world with no 2D camera at.
@@ -56,14 +58,14 @@ pub(super) fn camera_2d_virtual_reference_rect(
     camera: &Camera2D,
     position: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Option<Rect> {
     if camera.scaling_mode() == PixelScalingMode::Free {
         return None;
     }
-    let outer = acacia_render2d::viewport_rect(camera, position, screen, ppu);
+    let outer = acacia_render2d::viewport_rect(camera, position, screen, settings);
     let center = (outer.min() + outer.max()) * 0.5;
-    let ppu_val = ppu.0.abs().max(f32::EPSILON);
+    let ppu_val = settings.ppu.0.abs().max(f32::EPSILON);
     let zoom = camera.zoom().abs().max(f32::EPSILON);
     let reference = camera.reference_resolution();
     let size = Vec2::new(
@@ -161,7 +163,7 @@ impl WorldView2d for Editor2dView {
             &camera,
             position,
             &screen(size),
-            &pixels_per_unit(world),
+            &Render2DSettings::from_world(world),
         ))
     }
 
@@ -214,7 +216,7 @@ impl WorldView2d for Editor2dView {
             camera_position(world, self.camera),
             point,
             &screen(size),
-            &pixels_per_unit(world),
+            &Render2DSettings::from_world(world),
         ))
     }
 
@@ -265,7 +267,8 @@ impl WorldView2d for Editor2dView {
 
     fn runtime_camera_bounds(&self, world: &World, size: [u32; 2]) -> Option<(Entity, Rect)> {
         let (entity, camera, position) = self.active_runtime_camera(world)?;
-        let rect = acacia_render2d::viewport_rect(&camera, position, &screen(size), &pixels_per_unit(world));
+        let settings = Render2DSettings::from_world(world);
+        let rect = acacia_render2d::viewport_rect(&camera, position, &screen(size), &settings);
         Some((entity, rect))
     }
 
@@ -276,22 +279,22 @@ impl WorldView2d for Editor2dView {
             &camera,
             position,
             &screen(size),
-            &pixels_per_unit(world),
+            &Render2DSettings::from_world(world),
         ))
     }
 
     fn camera_guides(&self, world: &World, size: [u32; 2]) -> Vec<(Entity, Rect)> {
         let screen = screen(size);
-        let ppu = pixels_per_unit(world);
+        let settings = Render2DSettings::from_world(world);
         let mut guides = Vec::new();
         world.for_each_instance::<Camera2D>(Active, |entity, camera| {
             if entity == self.camera {
                 return;
             }
             let position = camera_position(world, entity);
-            let outer_rect = acacia_render2d::viewport_rect(camera, position, &screen, &ppu);
+            let outer_rect = acacia_render2d::viewport_rect(camera, position, &screen, &settings);
             guides.push((entity, outer_rect));
-            if let Some(ref_rect) = camera_2d_virtual_reference_rect(camera, position, &screen, &ppu)
+            if let Some(ref_rect) = camera_2d_virtual_reference_rect(camera, position, &screen, &settings)
                 && !rects_approx_eq(outer_rect, ref_rect)
             {
                 guides.push((entity, ref_rect));
@@ -333,7 +336,8 @@ fn create(app: &mut acacia_app::App, clear_color: [f32; 4]) -> Box<dyn WorldView
         camera,
         Camera2D::default()
             .with_priority(10_000)
-            .with_background_color(clear_color),
+            .with_background_color(clear_color)
+            .with_pixel_snap_mode(Some(PixelSnapMode::None)),
     );
     app.world.add_component(camera, WorldTransform2D::identity());
     app.world.set_component_enabled::<Camera2D>(camera, false);

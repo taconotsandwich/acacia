@@ -16,7 +16,8 @@ use glam::{Mat4, Quat, Vec2, Vec3};
 use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
 use crate::camera2d::pixel_perfect::{output_is_capture, resolve_camera_2d_projection_for_output};
 use crate::camera2d::{
-    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, PixelsPerUnit, ScreenSize, camera_2d_target_size, resolve_camera_2d_projection,
+    Camera2D, DEFAULT_FAR, DEFAULT_NEAR, Render2DSettings, ScreenSize, camera_2d_target_size,
+    resolve_camera_2d_projection,
 };
 use crate::pipeline::ViewUniform;
 use crate::render_resources::SpriteRenderResources;
@@ -82,8 +83,13 @@ impl Resource for SpriteViewUniformState {}
 /// world `z = 0` lands at NDC `z = 0.5` (mid-range, valid). The sprite
 /// shader doesn't depth-test, so the exact mapping doesn't matter, but the
 /// math is consistent with the rest of the engine.
-pub fn build_view_projection(cam2d: &Camera2D, cam_pos: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Mat4 {
-    let proj_data = resolve_camera_2d_projection(cam2d, cam_pos, screen, ppu);
+pub fn build_view_projection(
+    cam2d: &Camera2D,
+    cam_pos: Vec2,
+    screen: &ScreenSize,
+    settings: &Render2DSettings,
+) -> Mat4 {
+    let proj_data = resolve_camera_2d_projection(cam2d, cam_pos, screen, settings);
     view_projection_from_resolved(&proj_data)
 }
 
@@ -101,21 +107,21 @@ fn view_uniform_key(uniform: &ViewUniform) -> [u32; 20] {
 pub(crate) fn sprite_view_data(
     camera: &RenderCamera2D,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
     target_texture: Option<u64>,
 ) -> (CurrentRenderView, ViewUniform) {
-    sprite_view_data_for_output(camera, screen, ppu, target_texture, false)
+    sprite_view_data_for_output(camera, screen, settings, target_texture, false)
 }
 
 pub(crate) fn sprite_view_data_for_output(
     camera: &RenderCamera2D,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
     target_texture: Option<u64>,
     capture: bool,
 ) -> (CurrentRenderView, ViewUniform) {
     let proj_data =
-        resolve_camera_2d_projection_for_output(&camera.camera, camera.transform.position(), screen, ppu, capture);
+        resolve_camera_2d_projection_for_output(&camera.camera, camera.transform.position(), screen, settings, capture);
     let view_projection = view_projection_from_resolved(&proj_data);
     (
         CurrentRenderView::new(
@@ -160,10 +166,7 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
         return;
     };
 
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
 
     let capture = output_is_capture(world);
     // Phase 2: build the camera's shared view data.
@@ -171,7 +174,7 @@ pub(crate) fn prepare_sprite_view_uniform(world: &mut World, camera: Option<&Ren
         let size = camera_2d_target_size(world, &camera.camera);
         let target = acacia_render::render_texture_asset::resolve_camera_target(world, camera.camera.target_texture())
             .handle_bits();
-        sprite_view_data_for_output(camera, &size, &ppu, target, capture)
+        sprite_view_data_for_output(camera, &size, &settings, target, capture)
     }) else {
         // No camera. On the very first frame, `SpriteViewBuffer.buffer` has
         // never received an initial upload and reads as all-zeros. Later frames

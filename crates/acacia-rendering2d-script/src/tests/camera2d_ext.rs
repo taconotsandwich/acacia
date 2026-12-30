@@ -111,3 +111,45 @@ fn world_and_screen_point_conversions_round_trip_and_validate() {
         );
     });
 }
+
+#[test]
+fn world_and_screen_point_inherit_project_default_snap_mode() {
+    use acacia_render2d::engine::PixelPerfectDefaults;
+    use acacia_render2d::{PixelSnapMode, PixelUpscaleFilter};
+
+    let mut harness = ScriptHarness::new();
+    harness.insert_resource(ScreenSize::new(320, 180));
+    harness.insert_resource(PixelsPerUnit(100.0));
+    harness.insert_resource(PixelPerfectDefaults {
+        pixel_snap_mode: PixelSnapMode::Transform,
+        upscale_filter: PixelUpscaleFilter::Nearest,
+    });
+
+    let inherited = harness.spawn();
+    harness.add_component(inherited, Camera2D::default());
+    harness.add_component(
+        inherited,
+        Transform2D::identity()
+            .with_local_position(Vec2::new(0.004, 0.0))
+            .to_world(),
+    );
+
+    let explicit_none = harness.spawn();
+    harness.add_component(
+        explicit_none,
+        Camera2D::default().with_pixel_snap_mode(Some(PixelSnapMode::None)),
+    );
+    harness.add_component(
+        explicit_none,
+        Transform2D::identity()
+            .with_local_position(Vec2::new(0.004, 0.0))
+            .to_world(),
+    );
+
+    harness.ctx(inherited, |ctx| {
+        let snapped = Camera2D::world_to_screen_point(ctx, inherited, Vec2::ZERO).unwrap();
+        assert!(approx(snapped, Vec2::new(160.0, 90.0)), "snapped = {snapped:?}");
+        let unsnapped = Camera2D::world_to_screen_point(ctx, explicit_none, Vec2::ZERO).unwrap();
+        assert!(approx(unsnapped, Vec2::new(159.6, 90.0)), "unsnapped = {unsnapped:?}");
+    });
+}

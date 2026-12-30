@@ -1,5 +1,5 @@
 use acacia_ecs::world::World;
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, active_camera_2d_with_transform, build_view_projection};
+use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize, active_camera_2d_with_transform, build_view_projection};
 use glam::{Vec2, Vec3};
 
 use super::{CpuParticleSystem2D, GpuParticleSystem2D};
@@ -83,21 +83,17 @@ fn output_view_uniform(world: &World) -> Option<VfxViewUniform> {
         });
     }
     let screen = acacia_render2d::camera_2d_target_size(world, &camera);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .as_deref()
-        .copied()
-        .unwrap_or_default();
-    Some(build_view_uniform_2d(&camera, position, &screen, &ppu))
+    let settings = Render2DSettings::from_world(world);
+    Some(build_view_uniform_2d(&camera, position, &screen, &settings))
 }
 
 fn build_view_uniform_2d(
     camera: &Camera2D,
     camera_pos: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> VfxViewUniform {
-    let vp = build_view_projection(camera, camera_pos, screen, ppu);
+    let vp = build_view_projection(camera, camera_pos, screen, settings);
     VfxViewUniform {
         view_projection: vp.to_cols_array_2d(),
         camera_right: [1.0, 0.0, 0.0, 0.0],

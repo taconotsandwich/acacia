@@ -61,8 +61,8 @@ Package: `acacia-rendering2d`. Zone: runtime.
 1. Writes validate first: zoom finite and positive, colours in `0..=1`,
    a viewport inside the normalized target, camera `FfiTextureRef` target
    (accepting empty, `Render`, or `RenderAsset`; refusing `R32Float` with
-   `Unsupported`), known clear, scaling, framing, pixel snap and upscale
-   filter modes, positive reference resolution, a non-nil sprite id, flags
+   `Unsupported`), known clear, scaling, framing, optional pixel snap and
+   upscale filter modes (`255` = unset), positive reference resolution, a non-nil sprite id, flags
    of 0 or 1, known sprite draw, filter and mask interaction modes, finite
    non-negative sprite size, finite mask alpha cutoff in `0..=1`, finite
    parallax scroll/autoscroll, finite non-negative parallax repeat size,

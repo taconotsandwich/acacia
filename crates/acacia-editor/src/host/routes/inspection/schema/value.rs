@@ -10,6 +10,18 @@ use glam::{Quat, Vec2, Vec3, Vec4};
 use crate::host::route_args::{host_integer, object_string_field};
 use crate::state::{EditorStateError, format_component_json, format_component_value, parse_component_field_value};
 
+pub(in crate::host::routes::inspection) fn property_value_for_component_field(
+    ty: &FieldType,
+    stored: Option<&acacia_binary::Value>,
+    default: Option<&DescriptorValue>,
+    refs: Option<&SerializedReferenceTable>,
+) -> EditorHostValue {
+    if stored.is_none() && default.is_none() && matches!(ty, FieldType::Enum { .. }) {
+        return property_null_value();
+    }
+    property_value_for_field(ty, stored, default, refs)
+}
+
 pub(in crate::host::routes::inspection) fn property_value_for_field(
     ty: &FieldType,
     stored: Option<&acacia_binary::Value>,

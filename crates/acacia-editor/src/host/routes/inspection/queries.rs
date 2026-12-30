@@ -13,7 +13,7 @@ use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostR
 use super::args::{component_type_arg, component_type_value, node_targets_arg, property_path_arg, property_path_value};
 use super::schema::{
     attached_component_descriptors, component_descriptor, component_schema_value, inspector_context_value,
-    missing_component_manifest_response, property_reference_value, property_value_for_field,
+    missing_component_manifest_response, property_reference_value, property_value_for_component_field,
 };
 use super::script_values::{script_of, script_value};
 use super::scripts::node_scripts_value;
@@ -297,7 +297,7 @@ fn read_property_value(
             format!("Component '{}' has no scalar field '{path}'.", descriptor.name),
         ));
     }
-    Ok(property_value_for_field(
+    Ok(property_value_for_component_field(
         &field.ty,
         table.get(&field.name),
         field.default_value.as_ref(),

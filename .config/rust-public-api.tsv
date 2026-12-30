@@ -7088,7 +7088,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	clear_mode	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	culling_mask	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	framing_mode	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	pixel_snap_mode	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	pixel_snap_mode	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	priority	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	reference_resolution	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	renderer	self|fallible	script
@@ -7111,7 +7111,7 @@ acacia-render2d	Acacia.Engine	method	Camera2D	set_zone_layers	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	set_zoom	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	smooth_camera	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	target_texture	self	script
-acacia-render2d	Acacia.Engine	method	Camera2D	upscale_filter	self	script
+acacia-render2d	Acacia.Engine	method	Camera2D	upscale_filter	self|fallible	script
 acacia-render2d	Acacia.Engine	method	Camera2D	viewport	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_background_color	self	script
 acacia-render2d	Acacia.Engine	method	Camera2D	with_clear_mode	self	script

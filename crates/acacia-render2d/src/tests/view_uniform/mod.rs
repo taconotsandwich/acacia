@@ -10,8 +10,8 @@ fn vp_at_default_centers_origin() {
     // should produce a VP that maps world (0, 0) to clip (0, 0, ...).
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let ppu = PixelsPerUnit(100.0);
-    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_origin = glam::Vec4::new(0.0, 0.0, 0.0, 1.0);
     let clip = vp * world_origin;
@@ -24,8 +24,8 @@ fn vp_translates_with_camera_position() {
     // A camera at world (5, 0) should map world (5, 0) to clip (0, 0).
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let ppu = PixelsPerUnit(100.0);
-    let vp = build_view_projection(&cam, Vec2::new(5.0, 0.0), &screen, &ppu);
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let vp = build_view_projection(&cam, Vec2::new(5.0, 0.0), &screen, &settings);
 
     let world_pt = glam::Vec4::new(5.0, 0.0, 0.0, 1.0);
     let clip = vp * world_pt;
@@ -40,8 +40,8 @@ fn vp_at_default_maps_viewport_edges_to_unit_clip() {
     // World (4, 0) should map to clip x = +1.
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let ppu = PixelsPerUnit(100.0);
-    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_right_edge = glam::Vec4::new(4.0, 0.0, 0.0, 1.0);
     let clip = vp * world_right_edge;
@@ -67,8 +67,8 @@ fn vp_zoom_scales_viewport() {
         ..Default::default()
     };
     let screen = ScreenSize::new(800, 600);
-    let ppu = PixelsPerUnit(100.0);
-    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &ppu);
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let vp = build_view_projection(&cam, Vec2::ZERO, &screen, &settings);
 
     let world_right_edge = glam::Vec4::new(2.0, 0.0, 0.0, 1.0);
     let clip = vp * world_right_edge;
@@ -83,8 +83,8 @@ fn vp_zoom_scales_viewport() {
 fn view_uniform_key_tracks_matrix_changes() {
     let cam = make_camera();
     let screen = ScreenSize::new(800, 600);
-    let ppu = PixelsPerUnit(100.0);
-    let at = |position| build_view_projection(&cam, position, &screen, &ppu).to_cols_array_2d();
+    let settings = Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0));
+    let at = |position| build_view_projection(&cam, position, &screen, &settings).to_cols_array_2d();
     let first = ViewUniform::new(at(Vec2::ZERO));
     let same = ViewUniform::new(at(Vec2::ZERO));
     let moved = ViewUniform::new(at(Vec2::new(1.0, 0.0)));
@@ -93,6 +93,34 @@ fn view_uniform_key_tracks_matrix_changes() {
     assert_ne!(view_uniform_key(&first), view_uniform_key(&moved));
     let snapped = first.with_pixel_snap([-4.0, -3.0, 0.01, 0.01]);
     assert_ne!(view_uniform_key(&first), view_uniform_key(&snapped));
+}
+
+#[test]
+fn sprite_view_data_inherits_project_default_vertex_snap_and_respects_explicit_none() {
+    use crate::camera2d::{PixelSnapMode, PixelUpscaleFilter};
+
+    let settings = Render2DSettings {
+        ppu: crate::PixelsPerUnit(100.0),
+        pixel_snap_mode: PixelSnapMode::Vertex,
+        upscale_filter: PixelUpscaleFilter::Nearest,
+    };
+    let screen = ScreenSize::new(800, 600);
+    let job = |camera: Camera2D| RenderCamera2D {
+        entity: acacia_core::Entity::new(1, 1),
+        camera,
+        transform: acacia_ecs::engine::world_transform_2d(Vec2::new(0.004, 0.0), 0.0, Vec2::ONE),
+    };
+
+    let (_, inherited) = sprite_view_data(&job(Camera2D::default()), &screen, &settings, None);
+    assert_eq!(inherited.pixel_snap, [-4.0, -3.0, 0.01, 0.01]);
+
+    let (_, explicit_none) = sprite_view_data(
+        &job(Camera2D::default().with_pixel_snap_mode(Some(PixelSnapMode::None))),
+        &screen,
+        &settings,
+        None,
+    );
+    assert_eq!(explicit_none.pixel_snap, [0.0; 4]);
 }
 
 #[test]

@@ -36,6 +36,13 @@ fn body_manifest() -> DescriptorManifest {
     body.fields = vec![
         field_with_default("gravity", FieldType::F32, 1.0),
         unset("mass", FieldType::F32),
+        unset(
+            "snap",
+            FieldType::Enum {
+                variants: vec!["None".into(), "Transform".into(), "Vertex".into()],
+                values: Vec::new(),
+            },
+        ),
         unset("material", FieldType::AssetRef { asset_type: None }),
         unset("points", numbers()),
         unset(
@@ -254,4 +261,121 @@ fn an_instance_at_its_defaults_clears_what_an_empty_value_can_clear() {
         (overridden, effective),
         "removed and required again"
     );
+}
+
+#[test]
+fn an_unset_enum_shows_not_set_takes_explicit_none_and_clears_back_to_omitted() {
+    use crate::presentation::asset_structure::AssetStructurePanel;
+    use crate::presentation::inspector::InspectorPanel;
+    use crate::session::{EditorSession, InspectorFieldEdit};
+
+    let (mut state, node_id) = body_world();
+    state.attach_component_to_node(&node_id, "Body").unwrap();
+
+    let snap_row = |session: &EditorSession| {
+        let snapshot = session.snapshot();
+        let panel = InspectorPanel::from_snapshot(&snapshot, &AssetStructurePanel::from_snapshot(&snapshot));
+        panel
+            .rows
+            .into_iter()
+            .find(|row| row.component == "Body" && row.field_key == "snap")
+            .expect("Body.snap row")
+    };
+
+    let mut session = EditorSession::from_state(state);
+    let session_body = |session: &EditorSession| {
+        session
+            .snapshot()
+            .nodes
+            .iter()
+            .find(|node| node.components.contains_key("Body"))
+            .unwrap()
+            .components["Body"]
+            .as_table()
+            .unwrap()
+            .clone()
+    };
+    let initial = snap_row(&session);
+    assert_eq!(initial.editor_kind, "enum");
+    assert_eq!(initial.value, "Not set");
+    assert_eq!(initial.selected_index, 0);
+    assert_eq!(initial.variants, vec!["Not set", "None", "Transform", "Vertex"]);
+    assert_eq!(initial.option_values, vec!["", "None", "Transform", "Vertex"]);
+    assert!(!session_body(&session).contains_key("snap"));
+
+    // Choosing "None" stores an explicit override rather than omitting the key.
+    assert!(
+        session
+            .edit_inspector_field(&initial.stamp, InspectorFieldEdit::Value("None"))
+            .is_success()
+    );
+    let explicit_none = snap_row(&session);
+    assert_eq!(explicit_none.value, "None");
+    assert_eq!(explicit_none.selected_index, 1);
+    assert_eq!(session_body(&session).get("snap"), Some(&Value::String("None".into())));
+
+    // Choosing "Not set" (option value "") removes the key from the saved table.
+    assert!(
+        session
+            .edit_inspector_field(&explicit_none.stamp, InspectorFieldEdit::Value(""))
+            .is_success()
+    );
+    let cleared = snap_row(&session);
+    assert_eq!(cleared.value, "Not set");
+    assert_eq!(cleared.selected_index, 0);
+    assert!(!session_body(&session).contains_key("snap"));
+
+    // Clearing an already unset enum is a no-op and pushes no extra undo step.
+    let head = session.undo_history_head();
+    assert!(
+        session
+            .edit_inspector_field(&cleared.stamp, InspectorFieldEdit::Value(""))
+            .is_success()
+    );
+    assert_eq!(session.undo_history_head(), head);
+
+    // Undo restores the explicit "None" value; invalid variants are rejected.
+    assert!(session.undo().is_success());
+    assert_eq!(session_body(&session).get("snap"), Some(&Value::String("None".into())));
+    assert!(
+        !session
+            .edit_inspector_field(&snap_row(&session).stamp, InspectorFieldEdit::Value("Bogus"))
+            .is_success()
+    );
+    assert_eq!(session_body(&session).get("snap"), Some(&Value::String("None".into())));
+}
+
+#[test]
+fn an_instance_unset_enum_can_override_and_return_to_unset_when_source_leaves_it_unset() {
+    let (mut state, id) = body_instance(table([("gravity", Value::Float(3.0))]));
+    state.select_node(&id);
+    let snap_field = |state: &EditorState| {
+        state
+            .snapshot()
+            .inspector_fields
+            .into_iter()
+            .find(|field| field.component == "Body" && field.field_key == "snap")
+            .unwrap()
+    };
+
+    assert_eq!(snap_field(&state).value, "Not set");
+    assert!(!snap_field(&state).is_overridden);
+
+    state.set_node_component_field(&id, "Body", "snap", "Vertex").unwrap();
+    assert_eq!(snap_field(&state).value, "Vertex");
+    assert!(snap_field(&state).is_overridden);
+    assert_eq!(snap_field(&state).revert_value.as_deref(), Some("Not set"));
+
+    state.set_node_component_field(&id, "Body", "snap", "").unwrap();
+    assert_eq!(snap_field(&state).value, "Not set");
+    assert!(!snap_field(&state).is_overridden);
+    assert!(state.nodes[0].overrides.is_none());
+
+    // When the source sets a value, clearing via empty string cannot represent
+    // key deletion in an additive override table and is refused.
+    let (mut state, id) = body_instance(table([
+        ("gravity", Value::Float(3.0)),
+        ("snap", Value::String("Transform".into())),
+    ]));
+    assert!(state.set_node_component_field(&id, "Body", "snap", "").is_err());
 }

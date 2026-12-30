@@ -179,7 +179,12 @@ impl Fixture {
             .get_component::<WorldTransform2D>(self.camera)
             .map(|tx| tx.position())
             .unwrap_or(Vec2::ZERO);
-        let vp = build_view_projection(&Camera2D::default(), cam_pos, &SCREEN, &PixelsPerUnit(1.0));
+        let vp = build_view_projection(
+            &Camera2D::default(),
+            cam_pos,
+            &SCREEN,
+            &acacia_render2d::Render2DSettings::from_ppu(PixelsPerUnit(1.0)),
+        );
         let culled = cull_2d_entities(&self.world, &CullingParams::new(Mat4::IDENTITY, vp));
         let collected = collect_sprites(&self.world);
         (culled.len(), collected.sprites.len())

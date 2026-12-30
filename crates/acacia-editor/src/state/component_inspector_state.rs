@@ -14,8 +14,8 @@ use super::reference_field_commands::{
 };
 use super::{
     DISABLED_COMPONENT_KEY, EditorState, Node, asset_type_for_field, editor_kind_for_descriptor_field,
-    editor_kind_for_field, field_label, ordered, place_in_foldouts, reference_picker_display,
-    reference_type_option_values, resolve_layer_names,
+    editor_kind_for_field, field_label, is_unsettable_enum, ordered, place_in_foldouts, reference_picker_display,
+    reference_type_option_values, resolve_layer_names, unsettable_enum_picker,
 };
 
 pub(super) struct DescriptorFieldRender<'a> {
@@ -123,7 +123,11 @@ impl EditorState {
                                 field.default_value.as_ref(),
                             )
                             .unwrap_or_else(|| {
-                                format_component_field(&field.ty, baseline_stored, field.default_value.as_ref())
+                                if baseline_stored.is_none() && is_unsettable_enum(field) {
+                                    "Not set".to_string()
+                                } else {
+                                    format_component_field(&field.ty, baseline_stored, field.default_value.as_ref())
+                                }
                             });
                             if baseline == value {
                                 (false, None)
@@ -213,9 +217,20 @@ impl EditorState {
             let stored_cow = stored_for(field);
             let stored = stored_cow.as_deref();
             let value = reference_picker_display(&field.ty, &node.refs, stored, field.default_value.as_ref())
-                .unwrap_or_else(|| format_component_field(&field.ty, stored, field.default_value.as_ref()));
+                .unwrap_or_else(|| {
+                    if !is_script && stored.is_none() && is_unsettable_enum(field) {
+                        "Not set".to_string()
+                    } else {
+                        format_component_field(&field.ty, stored, field.default_value.as_ref())
+                    }
+                });
             let name = field_label(field);
             let (editor_kind, mut enum_variants, editable) = editor_kind_for_descriptor_field(field);
+            let mut option_values = reference_type_option_values(&field.ty);
+            if !is_script && let Some((labels, values)) = unsettable_enum_picker(field) {
+                enum_variants = labels;
+                option_values = values;
+            }
             if editor_kind == "flags" {
                 enum_variants = resolve_layer_names(Path::new(&self.project_path), field);
             }
@@ -395,7 +410,7 @@ impl EditorState {
                 component: render.owner_name.to_string(),
                 editor_kind: editor_kind.to_string(),
                 enum_variants,
-                option_values: reference_type_option_values(&field.ty),
+                option_values,
                 is_script,
                 is_overridden,
                 revert_value,
@@ -481,19 +496,26 @@ pub(super) fn append_table_fields(
             continue;
         }
         let (kind, mut variants, editable) = editor_kind_for_descriptor_field(field);
+        let mut option_values = Vec::new();
+        if !is_script && let Some((labels, values)) = unsettable_enum_picker(field) {
+            variants = labels;
+            option_values = values;
+        }
         if kind == "flags" {
             variants = resolve_layer_names(project, field);
         }
-        let mut row = InspectorField::new(
-            group,
-            field_label(field),
-            format_component_field(&field.ty, value, field.default_value.as_ref()),
-        );
+        let formatted = if !is_script && value.is_none() && is_unsettable_enum(field) {
+            "Not set".to_string()
+        } else {
+            format_component_field(&field.ty, value, field.default_value.as_ref())
+        };
+        let mut row = InspectorField::new(group, field_label(field), formatted);
         row.raw_value = raw_number_field(&field.ty, value, field.default_value.as_ref());
         row.component = component.to_string();
         row.field_key = key;
         row.editor_kind = kind.to_string();
         row.enum_variants = variants;
+        row.option_values = option_values;
         row.editable = editable;
         row.is_script = is_script;
         row.hints = FieldHints::of(field);
