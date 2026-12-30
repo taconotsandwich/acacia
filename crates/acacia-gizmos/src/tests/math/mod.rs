@@ -142,66 +142,44 @@ fn point_to_segment_distance_clamps_to_endpoints_and_handles_zero_length() {
 }
 
 #[test]
-fn center_mouse_ray_starts_on_near_plane_and_points_at_target() {
-    let (origin, direction) = unproject_mouse_ray(
-        400.0,
-        300.0,
-        800,
-        600,
-        [0.0, 0.0, 10.0],
-        [0.0, 0.0, 0.0],
-        std::f64::consts::FRAC_PI_2,
+fn center_screen_ray_starts_on_near_plane_and_points_at_target() {
+    let camera = GizmoCameraView::perspective(
+        Vec3::new(0.0, 0.0, 10.0),
+        Vec3::ZERO,
+        Vec3::Y,
+        std::f32::consts::FRAC_PI_2,
+        Vec2::new(800.0, 600.0),
+        0.1,
+        1000.0,
     );
+    let (origin, direction) = camera.screen_ray(Vec2::new(400.0, 300.0));
 
     assert_vec3_near(origin, Vec3::new(0.0, 0.0, 9.9));
     assert_vec3_near(direction, -Vec3::Z);
 }
 
 #[test]
-fn public_projection_maps_mouse_to_axis_and_plane() {
-    let camera_position = [0.0, 0.0, 10.0];
-    let camera_target = [0.0, 0.0, 0.0];
-    let fov = std::f64::consts::FRAC_PI_2;
-
-    let on_axis = project_mouse_onto_axis(
-        600.0,
-        300.0,
-        800,
-        600,
-        camera_position,
-        camera_target,
-        fov,
+fn camera_projection_maps_cursor_to_axis_and_plane() {
+    let camera = GizmoCameraView::perspective(
+        Vec3::new(0.0, 0.0, 10.0),
         Vec3::ZERO,
-        Vec3::X,
+        Vec3::Y,
+        std::f32::consts::FRAC_PI_2,
+        Vec2::new(800.0, 600.0),
+        0.1,
+        1000.0,
     );
+
+    let on_axis = camera.project_onto_axis(Vec2::new(600.0, 300.0), Vec3::ZERO, Vec3::X);
     assert_vec3_near(on_axis, Vec3::new(20.0 / 3.0, 0.0, 0.0));
 
-    let on_plane = project_mouse_onto_plane(
-        600.0,
-        300.0,
-        800,
-        600,
-        camera_position,
-        camera_target,
-        fov,
-        Vec3::ZERO,
-        Vec3::Z,
-    )
-    .expect("the ray intersects the XY plane");
+    let on_plane = camera
+        .project_onto_plane(Vec2::new(600.0, 300.0), Vec3::ZERO, Vec3::Z)
+        .expect("the ray intersects the XY plane");
     assert_vec3_near(on_plane, Vec3::new(20.0 / 3.0, 0.0, 0.0));
 
     assert_eq!(
-        project_mouse_onto_plane(
-            400.0,
-            300.0,
-            800,
-            600,
-            camera_position,
-            camera_target,
-            fov,
-            Vec3::ZERO,
-            Vec3::X,
-        ),
+        camera.project_onto_plane(Vec2::new(400.0, 300.0), Vec3::ZERO, Vec3::X),
         None
     );
 }

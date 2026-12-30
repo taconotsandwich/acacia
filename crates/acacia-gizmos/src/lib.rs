@@ -25,10 +25,7 @@ pub use config::{GizmoConfig, GizmoConfigStore, GizmoGroupConfig, GizmoGroupStyl
 pub use gizmos2d::{GizmoScope2D, Gizmos2D};
 pub use gizmos3d::{GizmoScope3D, Gizmos3D};
 pub use handles::{HandleChange, HandleInput, HandleState, Handles2D, Handles3D};
-pub use math::{
-    GizmoAxis, gizmo_hit_test, gizmo_screen_scale, gizmo_tool_from_str, project_mouse_onto_axis,
-    project_mouse_onto_plane,
-};
+pub use math::{GizmoAxis, gizmo_hit_test, gizmo_screen_scale, gizmo_tool_from_str};
 pub use plugin::{ADVANCE_GIZMOS_SET, COLLECT_GIZMOS_SET, GizmosPlugin};
 pub use retained::{GizmoRenderer2D, GizmoRenderer3D, RetainedGizmo2D, RetainedGizmo3D};
 pub use stream::{
