@@ -235,7 +235,7 @@ fn exposure_scene(ev100: f32, sun: bool, bulb: bool) -> NodeFile {
             ("intensity", Value::Float(100_000.0)),
             ("casts_shadows", Value::Boolean(true)),
             ("contact_shadows", Value::Boolean(false)),
-            ("angular_diameter", Value::Float(0.53)),
+            ("angular_diameter", Value::Float(0.00925)),
             ("shadow_resolution", Value::Integer(1024)),
             ("__acacia", Value::Table(fields([("enabled", Value::Boolean(sun))]))),
         ]),

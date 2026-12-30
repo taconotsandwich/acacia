@@ -382,6 +382,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
             kind: LocalShadowKind::PointFace,
             point_cube_index: 1,
             spot_array_index: 0,
+            bias: None,
         });
     }
     state.local_shadows.push(LocalShadowData {
@@ -394,6 +395,7 @@ fn terrain_shadow_local_contributions_run_in_the_shared_frame_graph() {
         kind: LocalShadowKind::Spot,
         point_cube_index: 0,
         spot_array_index: 2,
+        bias: None,
     });
     let mut world = World::new();
     world.insert_resource(config);

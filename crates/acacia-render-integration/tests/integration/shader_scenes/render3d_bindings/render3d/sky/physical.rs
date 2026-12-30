@@ -26,8 +26,8 @@ const HEIGHT: u32 = 72;
 const CLEAR: [f32; 4] = [1.0, 0.0, 1.0, 1.0];
 /// A sunlit scene's exposure.
 const EV100: f32 = 14.0;
-/// The sun's disc, degrees across, wide enough to cover a few pixels.
-const SUN_DIAMETER: f32 = 3.0;
+/// The sun's disc, radians across (3 degrees), wide enough to cover a few pixels.
+const SUN_DIAMETER: f32 = 3.0_f32.to_radians();
 const CAMERA: Vec3 = Vec3::new(0.0, 2.0, 0.0);
 /// The camera looks along +Z, 10 degrees up: the horizon lies below the
 /// middle of the frame.

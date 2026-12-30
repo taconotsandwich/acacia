@@ -54,7 +54,7 @@ enum Kind {
         outer: f32,
     },
     /// A directional light of `illuminance` lux from a disc `diameter`
-    /// degrees across.
+    /// radians across.
     Sun { illuminance: f32, diameter: f32 },
 }
 
@@ -129,7 +129,7 @@ impl Bulb {
             Kind::Sun { illuminance, diameter } => {
                 return Source {
                     direction: -facing,
-                    sin: (f64::from(diameter) / 2.0).to_radians().sin(),
+                    sin: (f64::from(diameter) / 2.0).sin(),
                     illuminance: color * f64::from(illuminance),
                 };
             }
@@ -192,7 +192,7 @@ fn round() -> [Bulb; 3] {
             name: "sun",
             kind: Kind::Sun {
                 illuminance: 20.0,
-                diameter: 8.0,
+                diameter: 8.0_f32.to_radians(),
             },
             color: Color::new(1.0, 0.95, 0.9, 1.0),
             transform: placed(

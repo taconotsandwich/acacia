@@ -259,8 +259,8 @@ fn a_larger_sun_softens_a_directional_shadow() {
     for samples in [1, 4] {
         for (extra, render_scale) in [(FORWARD, 1.0), (FORWARD, 0.5), (NO_EXTRA, 1.0), (NO_EXTRA, 0.5)] {
             let sharp = directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, Some(20.0));
-            let soft = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(20.0));
-            let close = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0, Some(8.0));
+            let soft = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0_f32.to_radians(), Some(20.0));
+            let close = directional_shadow_pixel(&gpu, samples, render_scale, extra, 45.0_f32.to_radians(), Some(8.0));
             assert_eq!(sharp[3], 255, "the sharp fixture must draw");
             assert_eq!(soft[3], 255, "the soft fixture must draw");
             assert_eq!(close[3], 255, "the close fixture must draw");
@@ -286,7 +286,7 @@ fn directional_pcss_keeps_an_unobstructed_plane_lit() {
             let sharp = directional_shadow_pixel(&gpu, samples, render_scale, extra, 0.0, None);
             assert_eq!(sharp[3], 255);
             assert!(sharp[1] >= 128, "the unobstructed surface must be lit: {sharp:?}");
-            for diameter in [0.53, 5.0, 45.0] {
+            for diameter in [0.00925, 5.0_f32.to_radians(), 45.0_f32.to_radians()] {
                 let soft = directional_shadow_pixel(&gpu, samples, render_scale, extra, diameter, None);
                 assert_eq!(soft[3], 255);
                 assert!(
@@ -408,5 +408,162 @@ fn local_shadows_consume_current_skinned_deformation_each_frame() {
                 "spot={spot}: the current deformation must restore its shadow: {returned:?}, initial={shadowed:?}"
             );
         }
+    }
+}
+
+#[test]
+fn color_temperature_tints_direct_lighting_when_enabled() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let render_with = |extra: Extra, enabled: bool, kelvin: f32| {
+        super::face_pixel(&gpu, 1, extra, white(), |app| {
+            let light = app.world.spawn();
+            app.world.add_component(
+                light,
+                acacia_light3d::DirectionalLight3D::default()
+                    .with_intensity(2.0)
+                    .unwrap()
+                    .with_casts_shadows(false)
+                    .with_use_color_temperature(enabled)
+                    .with_color_temperature(kelvin)
+                    .unwrap(),
+            );
+            app.world.add_component(
+                light,
+                acacia_ecs::Transform3D::identity()
+                    .with_local_rotation(Quat::from_rotation_y(PI))
+                    .to_world(),
+            );
+        })
+    };
+    for extra in [NO_EXTRA, FORWARD] {
+        let disabled = render_with(extra, false, 2_000.0);
+        let warm = render_with(extra, true, 2_000.0);
+        let cool = render_with(extra, true, 15_000.0);
+        assert!(
+            disabled[0].abs_diff(disabled[2]) <= 2 && disabled[0] >= 120,
+            "disabled color temperature must stay neutral white: {disabled:?}"
+        );
+        assert!(
+            warm[0] >= warm[2].saturating_add(60) && warm[0] > warm[1] && warm[1] > warm[2],
+            "2000 K light must render warm: {warm:?}"
+        );
+        assert!(
+            cool[2] >= cool[0].saturating_add(30) && cool[2] > cool[1],
+            "15000 K light must render cool: {cool:?}"
+        );
+    }
+}
+
+#[test]
+fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let make_bias = |depth: f32, slope: f32, normal: f32| {
+        let mut bias = acacia_light3d::ShadowBias::default();
+        bias.depth = depth;
+        bias.slope = slope;
+        bias.normal = normal;
+        bias
+    };
+    for extra in [NO_EXTRA, FORWARD] {
+        // Two shadowed spot lights in one frame behind the same occluder:
+        // red spot overrides depth bias (unshadowed), green spot keeps None (stays shadowed).
+        let two_spots = |red_bias: Option<acacia_light3d::ShadowBias>,
+                         green_bias: Option<acacia_light3d::ShadowBias>| {
+            super::face_pixel(&gpu, 1, extra, white(), |app| {
+                let mut config = app.world.resource_mut::<acacia_light3d::ShadowConfig>();
+                config.depth_bias = 0.0001;
+                config.slope_bias = 0.0;
+                config.normal_bias = 0.0;
+                config.filter = acacia_light3d::ShadowFilter::Hard;
+
+                let transform = acacia_ecs::Transform3D::identity()
+                    .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+                    .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                    .to_world();
+                for (color, bias) in [
+                    (acacia_core::Color::new(1.0, 0.0, 0.0, 1.0), red_bias),
+                    (acacia_core::Color::new(0.0, 1.0, 0.0, 1.0), green_bias),
+                ] {
+                    let light = app.world.spawn();
+                    app.world.add_component(
+                        light,
+                        acacia_light3d::SpotLight3D::default()
+                            .with_color(color)
+                            .unwrap()
+                            .with_intensity(4000.0)
+                            .unwrap()
+                            .with_range(40.0)
+                            .unwrap()
+                            .with_casts_shadows(true)
+                            .with_shadow_bias(bias)
+                            .unwrap(),
+                    );
+                    app.world.add_component(light, transform);
+                }
+                super::shadow_occluder(app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+            })
+        };
+
+        let baseline = two_spots(None, None);
+        assert!(
+            baseline[0] <= 25 && baseline[1] <= 25,
+            "baseline both spots must be shadowed: {baseline:?}"
+        );
+
+        let depth_override = two_spots(Some(make_bias(0.9, 0.0, 0.0)), None);
+        assert!(
+            depth_override[0] >= 100 && depth_override[1] <= 25,
+            "per-light depth bias must unshadow only the red spot: {depth_override:?}"
+        );
+
+        let normal_override = two_spots(Some(make_bias(0.0001, 0.0, 8.0)), None);
+        assert!(
+            normal_override[0] >= 100 && normal_override[1] <= 25,
+            "per-light normal bias must unshadow only the red spot: {normal_override:?}"
+        );
+
+        let slope_override = two_spots(Some(make_bias(0.0001, 1_000_000.0, 0.0)), None);
+        assert!(
+            slope_override[0] >= 100 && slope_override[1] <= 25,
+            "per-light slope bias must unshadow only the red spot in the depth pass: {slope_override:?}"
+        );
+
+        // Per-light zero/small bias must also override a large renderer ShadowConfig bias.
+        let dir_pixel = |light_bias: Option<acacia_light3d::ShadowBias>| {
+            super::face_pixel(&gpu, 1, extra, white(), |app| {
+                let mut config = app.world.resource_mut::<acacia_light3d::ShadowConfig>();
+                config.depth_bias = 0.9;
+                config.slope_bias = 0.0;
+                config.normal_bias = 0.0;
+                config.filter = acacia_light3d::ShadowFilter::Hard;
+                let light = app.world.spawn();
+                app.world.add_component(
+                    light,
+                    acacia_light3d::DirectionalLight3D::default()
+                        .with_intensity(2.0)
+                        .unwrap()
+                        .with_casts_shadows(true)
+                        .with_shadow_bias(light_bias)
+                        .unwrap(),
+                );
+                app.world.add_component(
+                    light,
+                    acacia_ecs::Transform3D::identity()
+                        .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+                        .to_world(),
+                );
+                super::shadow_occluder(app, FACE + Vec3::new(-8.0, 0.0, 8.0), 8.0);
+            })
+        };
+        let leaked = dir_pixel(None);
+        let restored = dir_pixel(Some(make_bias(0.0001, 0.0, 0.0)));
+        assert!(
+            leaked[1] >= restored[1].saturating_add(64),
+            "per-light small bias must restore shadow over large ShadowConfig: leaked={leaked:?}, restored={restored:?}"
+        );
     }
 }

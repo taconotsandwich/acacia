@@ -367,6 +367,7 @@ fn local_shadow_state() -> ShadowState {
             kind: LocalShadowKind::PointFace,
             point_cube_index: 0,
             spot_array_index: 0,
+            bias: None,
         });
     }
     state.local_shadows.push(LocalShadowData {
@@ -379,6 +380,7 @@ fn local_shadow_state() -> ShadowState {
         kind: LocalShadowKind::Spot,
         point_cube_index: 0,
         spot_array_index: 0,
+        bias: None,
     });
     state
 }
@@ -605,6 +607,7 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
         viewport: [0, 0, 128, 128],
         uv_rect: [0.0; 4],
         world_position: Vec3::ZERO,
+        bias: None,
     };
     let mut shadows: Vec<LocalShadowData> = (0..6)
         .map(|face| LocalShadowData {
@@ -630,8 +633,28 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
     });
 
     let windows = local_passes::classify_spot_windows(&shadows);
-    assert_eq!(windows[0], Some(LocalShadowKind::Spot));
-    assert_eq!(windows[1], Some(LocalShadowKind::Area));
+    assert_eq!(windows[0], Some((LocalShadowKind::Spot, None)));
+    assert_eq!(windows[1], Some((LocalShadowKind::Area, None)));
+
+    // Mixing per-light shadow bias within a spot multiview window disables multiview
+    // batching for that window so each spot uses its own DepthBiasState pipeline.
+    let mut mixed_bias = shadows.clone();
+    mixed_bias[7].bias = Some(ShadowBias::default());
+    let mixed_windows = local_passes::classify_spot_windows(&mixed_bias);
+    assert_eq!(mixed_windows[0], None);
+    assert_eq!(mixed_windows[1], Some((LocalShadowKind::Area, None)));
+
+    // Two spots in the same window sharing identical custom depth/slope bias still batch.
+    let mut shared_bias = shadows.clone();
+    let mut custom = ShadowBias::default();
+    custom.depth = 0.02;
+    custom.slope = 3.0;
+    shared_bias[6].bias = Some(custom);
+    shared_bias[7].bias = Some(custom);
+    assert_eq!(
+        local_passes::classify_spot_windows(&shared_bias)[0],
+        Some((LocalShadowKind::Spot, Some(custom)))
+    );
     assert!(local_passes::uses_multiview_spot_window(
         LocalShadowKind::Spot,
         Some(LocalShadowKind::Spot),

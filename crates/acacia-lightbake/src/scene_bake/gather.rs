@@ -106,15 +106,15 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
     for (entity, light) in instances::<DirectionalLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Directional {
             direction: global(world, entity).rotation() * Vec3::Z,
-            color: light_color(light.color()),
+            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
             illuminance: light.intensity(),
-            angular_diameter: light.angular_diameter().to_radians(),
+            angular_diameter: light.angular_diameter(),
         });
     }
     for (entity, light) in instances::<PointLight3D, _>(world, Clone::clone) {
         lights.push(BakeLight::Point {
             position: global(world, entity).position(),
-            color: light_color(light.color()),
+            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
             intensity: luminous_intensity(light.intensity(), -1.0),
             range: light.range(),
             radius: light.source_radius(),
@@ -126,7 +126,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
         lights.push(BakeLight::Spot {
             position: transform.position(),
             direction: transform.rotation() * Vec3::Z,
-            color: light_color(light.color()),
+            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
             intensity: luminous_intensity(light.intensity(), cos_outer),
             range: light.range(),
             cos_inner: light.inner_angle().cos(),
@@ -140,7 +140,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
             center: transform.position(),
             half_u: transform.rotation() * Vec3::X * (light.size().x * 0.5),
             half_v: transform.rotation() * Vec3::Y * (light.size().y * 0.5),
-            color: light_color(light.color()),
+            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
             luminance: light.luminance(),
         });
     }
@@ -150,7 +150,7 @@ pub(crate) fn gather_lights(world: &World) -> Vec<BakeLight> {
             center: transform.position(),
             normal: transform.rotation() * Vec3::Z,
             radius: light.radius(),
-            color: light_color(light.color()),
+            color: light_color(light.color(), light.use_color_temperature(), light.color_temperature()),
             luminance: light.luminance(),
         });
     }
@@ -199,9 +199,9 @@ fn pbr(material: &PbrMaterial) -> BakeMaterial {
     }
 }
 
-/// A light's sRGB color as linear light.
-fn light_color(color: acacia_core::Color) -> Vec3 {
-    color.to_linear().truncate()
+/// A light's sRGB color as linear light (tinted by its color temperature when enabled).
+fn light_color(color: acacia_core::Color, use_color_temperature: bool, color_temperature: f32) -> Vec3 {
+    acacia_light3d::engine::linear_light_color(color, use_color_temperature, color_temperature)
 }
 
 /// A material's sRGB color as the share of light it reflects.

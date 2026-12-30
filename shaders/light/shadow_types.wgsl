@@ -21,6 +21,9 @@ struct ShadowUniforms {
     _padding1:          u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
+    // Per-slot resolved shadow bias [depth, slope, normal, 0.0].
+    cascade_bias:       array<vec4<f32>, 4>,
+    local_bias:         array<vec4<f32>, 64>,
 };
 
 struct ShadowProjected {

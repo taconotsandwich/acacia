@@ -268,13 +268,20 @@ fn fog() -> VolumetricConfig {
     }
 }
 
-fn light_buffer(light: [[f32; 4]; 4]) -> Vec<u8> {
+fn light_buffer(light: [[f32; 4]; 4], role: u32) -> Vec<u8> {
     let mut bytes = vec![0; LIGHT_BUFFER_BYTES];
     bytes[..4].copy_from_slice(&1u32.to_le_bytes());
-    for (index, value) in light.iter().flatten().enumerate() {
-        let offset = 16 + index * 4;
-        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-    }
+    let record = GpuLight3D {
+        position_range: light[0],
+        direction_type: light[1],
+        color_intensity: light[2],
+        spot_angles: light[3],
+        shape: [0.0; 4],
+        params: [0, 0, role, 0],
+        extra: GpuLight3D::DEFAULT_EXTRA,
+    };
+    let end = 16 + std::mem::size_of::<GpuLight3D>();
+    bytes[16..end].copy_from_slice(bytemuck::bytes_of(&record));
     bytes
 }
 
@@ -376,12 +383,11 @@ fn fog_app(
 /// Runs one frame of `app` and returns the resolved `hdr` pixels its probe
 /// read, row by row from the top.
 fn run_frame(gpu: &GpuDevice, app: &mut App, pixels: &Buffer) -> Vec<[f32; 4]> {
-    let mut lights = light_buffer(app.world.resource::<FogScene>().light);
     let role = app
         .world
         .get_resource::<lighting::FogLightRole>()
         .map_or(0, |role| role.0);
-    lights[104..108].copy_from_slice(&role.to_le_bytes());
+    let lights = light_buffer(app.world.resource::<FogScene>().light, role);
     let handle = app.world.resource::<acacia_light3d::SceneLightBuffer>().0;
     gpu.write_buffer(
         app.world.resource::<acacia_gpu::BufferStore>().get(handle).unwrap(),

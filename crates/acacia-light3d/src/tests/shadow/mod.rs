@@ -31,7 +31,7 @@ fn shadow_state_default() {
 
 #[test]
 fn shadow_buffer_size() {
-    assert_eq!(std::mem::size_of::<ShadowBuffer>(), 5488);
+    assert_eq!(std::mem::size_of::<ShadowBuffer>(), 6576);
 }
 
 #[test]
@@ -180,6 +180,8 @@ fn shadow_buffer_is_zeroed() {
     assert_eq!(buf.normal_bias, 0.0);
     assert_eq!(buf.filter_mode, 0);
     assert_eq!(buf.use_cascade_array, 0);
+    assert_eq!(buf.cascade_bias, [[0.0; 4]; MAX_CASCADES]);
+    assert_eq!(buf.local_bias, [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS]);
 }
 
 #[test]

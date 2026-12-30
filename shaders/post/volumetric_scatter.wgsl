@@ -52,13 +52,19 @@ fn henyey_greenstein(cos_theta: f32, g: f32) -> f32 {
 // volumetric pass omits PCF filtering — froxel cells are larger than a screen
 // pixel so the cheap 1-tap comparison is sufficient to produce a god-ray
 // silhouette.
-fn sample_projected_shadow_volumetric(light_clip: vec4<f32>, uv_rect: vec4<f32>, array_kind: u32, layer: u32) -> f32 {
+fn sample_projected_shadow_volumetric(
+    light_clip: vec4<f32>,
+    uv_rect: vec4<f32>,
+    array_kind: u32,
+    layer: u32,
+    depth_bias: f32,
+) -> f32 {
     let projected = shadow_project_clip(light_clip);
     if !projected.valid {
         return 1.0;
     }
     let local_uv = projected.uv;
-    let compare_depth = projected.depth - shadow_uniforms.bias;
+    let compare_depth = projected.depth - depth_bias;
     if array_kind == 1u {
         return textureSampleCompareLevel(shadow_cascades, shadow_sampler, local_uv, layer, compare_depth);
     }
@@ -76,7 +82,14 @@ fn sample_directional_shadow(world_pos: vec3<f32>, view_depth: f32) -> f32 {
     }
     let cascade_idx = shadow_cascade_index(shadow_uniforms.split_depths, shadow_uniforms.cascade_count, view_depth);
     let light_clip = shadow_uniforms.light_vp[cascade_idx] * vec4<f32>(world_pos, 1.0);
-    return sample_projected_shadow_volumetric(light_clip, shadow_uniforms.cascade_uv_rects[cascade_idx], shadow_uniforms.use_cascade_array, cascade_idx);
+    let depth_bias = shadow_uniforms.cascade_bias[cascade_idx].x;
+    return sample_projected_shadow_volumetric(
+        light_clip,
+        shadow_uniforms.cascade_uv_rects[cascade_idx],
+        shadow_uniforms.use_cascade_array,
+        cascade_idx,
+        depth_bias,
+    );
 }
 
 fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, slot: u32) -> f32 {
@@ -85,7 +98,8 @@ fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, slot: u32) -> f32 {
     }
     let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(world_pos, 1.0);
     let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
-    return sample_projected_shadow_volumetric(light_clip, vec4<f32>(0.0), 2u, layer);
+    let depth_bias = shadow_uniforms.local_bias[slot].x;
+    return sample_projected_shadow_volumetric(light_clip, vec4<f32>(0.0), 2u, layer, depth_bias);
 }
 
 fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: u32) -> f32 {
@@ -97,7 +111,8 @@ fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot:
     if distance <= LOCAL_SHADOW_NEAR_PLANE {
         return 1.0;
     }
-    let compare_depth = local_project_depth(distance, light.position_range.w) - shadow_uniforms.bias;
+    let depth_bias = shadow_uniforms.local_bias[slot].x;
+    let compare_depth = local_project_depth(distance, light.position_range.w) - depth_bias;
     return textureSampleCompareLevel(shadow_point_cubes, shadow_sampler, dir, i32(slot / 6u), compare_depth);
 }
 
@@ -111,7 +126,11 @@ fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shado
     if light_type > 2.5 {
         return vec3<f32>(0.0);
     }
-    let light_color = light.color_intensity.xyz * light.color_intensity.w
+    let volumetric_intensity = bitcast<f32>(light.extra.w);
+    if !(volumetric_intensity > 0.0) {
+        return vec3<f32>(0.0);
+    }
+    let light_color = light.color_intensity.xyz * light.color_intensity.w * volumetric_intensity
         * atmosphere_light_transmittance(light_type, light.params.z);
 
     var light_dir: vec3<f32>;

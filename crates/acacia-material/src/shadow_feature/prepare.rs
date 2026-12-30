@@ -33,6 +33,7 @@ pub(crate) fn prepare_shadows(
     state.light_slots.clear();
     state.cascades.clear();
     state.local_shadows.clear();
+    state.directional_bias = None;
     if let Some(pipeline) = shadow_pipeline.as_deref_mut() {
         pipeline.prepared_frame = None;
     }
@@ -71,8 +72,9 @@ pub(crate) fn prepare_shadows(
     let point_resolution = point_cube_resolution(&config);
     let spot_resolution = spot_array_resolution(&config);
 
-    if let Some((_, (_, _, transform))) = csm_light {
+    if let Some((_, (_, light, transform))) = csm_light {
         state.light_direction = (transform.rotation() * Vec3::Z).normalize();
+        state.directional_bias = light.shadow_bias();
     }
     if cascade_count > 0
         && let Some((light_index, (sun, _, _))) = csm_light
@@ -109,6 +111,7 @@ pub(crate) fn prepare_shadows(
                 kind: LocalShadowKind::PointFace,
                 point_cube_index: next_cube,
                 spot_array_index: 0,
+                bias: light.shadow_bias(),
             });
         }
         state.light_slots.push(LightShadowSlots {
@@ -144,6 +147,7 @@ pub(crate) fn prepare_shadows(
                 light.range(),
                 light.outer_angle(),
                 LocalShadowKind::Spot,
+                light.shadow_bias(),
             )
         })
         .chain(rect_lights.iter().map(|(entity, light, transform)| {
@@ -154,6 +158,7 @@ pub(crate) fn prepare_shadows(
                 light.range(),
                 area_outer_angle,
                 LocalShadowKind::Area,
+                light.shadow_bias(),
             )
         }))
         .chain(disc_lights.iter().map(|(entity, light, transform)| {
@@ -164,9 +169,10 @@ pub(crate) fn prepare_shadows(
                 light.range(),
                 area_outer_angle,
                 LocalShadowKind::Area,
+                light.shadow_bias(),
             )
         }));
-    for (entity, transform, casts_shadows, range, outer_angle, kind) in projected_lights {
+    for (entity, transform, casts_shadows, range, outer_angle, kind, bias) in projected_lights {
         if light_count >= MAX_LIGHTS_3D {
             break;
         }
@@ -187,6 +193,7 @@ pub(crate) fn prepare_shadows(
             kind,
             point_cube_index: 0,
             spot_array_index: next_spot,
+            bias,
         });
         state.light_slots.push(LightShadowSlots {
             light: entity,

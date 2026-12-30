@@ -47,9 +47,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 - `LightPlugin3D`: registers the seven components, the three baked-data
   loaders and, when a `NodeComponentRegistry` exists, every descriptor.
-- `ShadowState`: the frame's cascades, local shadow slots and the
-  `LightShadowSlots` each casting light owns; `slots_of` is how the light
-  upload finds a light's slots.
+- `ShadowState`: the frame's cascades, local shadow slots, per-light
+  `ShadowBias` overrides (`directional_bias` and `LocalShadowData::bias`)
+  and the `LightShadowSlots` each casting light owns; `slots_of` is how the
+  light upload finds a light's slots.
 - `ProbeVolumeAtlas`: every resident volume's probes in one compact
   block-major payload behind a `GpuProbeVolumeTable`, with the lightmap
   placement rows appended by `with_lightmaps`.

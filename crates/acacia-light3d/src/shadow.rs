@@ -210,6 +210,8 @@ pub struct LocalShadowData {
     /// `shadow_spot_array` depth `Texture2dArray`. Spots batch into multiview
     /// windows of `SPOT_MULTIVIEW_VIEWS` layers. Unused (`0`) by point-face slots.
     pub spot_array_index: u32,
+    /// Optional per-light shadow bias overrides; `None` uses the renderer's `ShadowConfig`.
+    pub bias: Option<ShadowBias>,
 }
 
 /// The run of shadow slots the shadow pass reserved for one light this frame.
@@ -229,6 +231,9 @@ pub struct ShadowState {
     pub cascades: Vec<CascadeData>,
     pub local_shadows: Vec<LocalShadowData>,
     pub light_direction: Vec3,
+    /// Optional per-light shadow bias overrides for the primary shadow-casting
+    /// directional light; `None` uses the renderer's `ShadowConfig`.
+    pub directional_bias: Option<ShadowBias>,
     /// The lights that cast a shadow this frame and the slots each one owns.
     pub light_slots: Vec<LightShadowSlots>,
 }
@@ -249,6 +254,7 @@ impl Default for ShadowState {
             cascades: Vec::new(),
             local_shadows: Vec::new(),
             light_direction: Vec3::NEG_Y,
+            directional_bias: None,
             light_slots: Vec::new(),
         }
     }
@@ -278,11 +284,15 @@ pub struct ShadowBuffer {
     /// Per slot: a spot's view-projection, or a point face's.
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
+    /// Per-cascade resolved shadow bias `[depth, slope, normal, 0.0]`.
+    pub cascade_bias: [[f32; 4]; MAX_CASCADES],
+    /// Per-local-slot resolved shadow bias `[depth, slope, normal, 0.0]`.
+    pub local_bias: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ShadowBuffer>() == 5488,
-    "ShadowBuffer must be exactly 5488 bytes for GPU upload"
+    std::mem::size_of::<ShadowBuffer>() == 6576,
+    "ShadowBuffer must be exactly 6576 bytes for GPU upload"
 );
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

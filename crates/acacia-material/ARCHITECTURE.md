@@ -112,8 +112,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
 12. Shadow settings layer renderer < `Shadows` options < camera. A camera changes only what each output fits
-    and uploads alone (max distance, cascade split, depth and normal bias, filter); atlas size, cascade count
-    and slope bias stay the frame's. The world's atlas is no wider than the device's widest texture.
+    and uploads alone (max distance, cascade split, depth/normal bias, filter); atlas size, cascade count and
+    slope bias stay the frame's. Per-light `ShadowBias` overrides its `ShadowBuffer` slots (`cascade_bias`,
+    `local_bias`) and depth-pass pipelines (bounded cache). The atlas is no wider than the device limit.
 
 ## Dependencies
 
@@ -133,8 +134,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors the modules; GPU tests take a device from
-  `acacia-gpu-test-support`.
+- `src/tests/` mirrors the modules; GPU tests use `acacia-gpu-test-support`.
 - `tests/integration/`: advanced graph compilation, failure modes, pass-order and LOD-dither snapshots,
   complementary crossfade dither, `SortKey` and `lighting_ibl_variant` (`shader-authoring`).
 - Steps: `breadth.acacia-material` (GPU), `breadth.acacia-material.advanced-graph`,

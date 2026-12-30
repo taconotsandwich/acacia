@@ -228,6 +228,16 @@ fn encode_shadow_buffer(buffer: &ShadowBuffer) -> Vec<u8> {
             bytes.extend_from_slice(&value.to_le_bytes());
         }
     }
+    for bias in &buffer.cascade_bias {
+        for value in bias {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
+    for bias in &buffer.local_bias {
+        for value in bias {
+            bytes.extend_from_slice(&value.to_le_bytes());
+        }
+    }
     assert_eq!(bytes.len(), std::mem::size_of::<ShadowBuffer>());
     bytes
 }
@@ -461,6 +471,8 @@ fn base_shadow_buffer(use_cascade_array: u32, bias: f32, local_shadow_count: u32
         _padding: [0; 2],
         local_light_vp: [[[0.0; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
         local_uv_rects: [[0.0; 4]; MAX_LOCAL_SHADOW_SLOTS],
+        cascade_bias: [[bias, 0.0, 0.0, 0.0]; MAX_CASCADES],
+        local_bias: [[bias, 0.0, 0.0, 0.0]; MAX_LOCAL_SHADOW_SLOTS],
     }
 }
 
@@ -535,5 +547,59 @@ fn volumetric_scatter_shadow_enabled_tracks_each_shadow_source() {
     assert!(
         point_shadowed < 0.01,
         "shadow_point_cubes must enable volumetric shadows (got {point_shadowed})"
+    );
+}
+
+#[test]
+fn volumetric_scatter_scales_light_contribution_by_volumetric_intensity() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let make_light = |volumetric_intensity: f32| PackedLight {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [0.0, 0.0, -1.0, 0.0],
+        color_intensity: [1.0, 1.0, 1.0, 100.0],
+        spot_angles: [0.0, 0.0, -1.0, 0.0],
+        shape: [0.0; 4],
+        params: [0, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, volumetric_intensity.to_bits()],
+    };
+    let shadows = base_shadow_buffer(0, 0.0, 0);
+    let zero = scatter_inscatter_r(&gpu, make_light(0.0), &shadows, ShadowTextureKind::None);
+    let unit = scatter_inscatter_r(&gpu, make_light(1.0), &shadows, ShadowTextureKind::None);
+    let doubled = scatter_inscatter_r(&gpu, make_light(2.0), &shadows, ShadowTextureKind::None);
+
+    assert!(
+        zero < 1e-5,
+        "volumetric_intensity=0 must produce no light inscatter (got {zero})"
+    );
+    assert!(unit > 0.5, "volumetric_intensity=1 must scatter light (got {unit})");
+    assert!(
+        (doubled - 2.0 * unit).abs() < 0.05 * unit,
+        "volumetric_intensity=2 must double inscatter: unit={unit}, doubled={doubled}"
+    );
+}
+
+#[test]
+fn volumetric_scatter_reads_per_slot_shadow_bias_instead_of_global_bias() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let directional = PackedLight {
+        position_range: [0.0, 0.0, 0.0, 0.0],
+        direction_type: [0.0, 0.0, -1.0, 0.0],
+        color_intensity: [1.0, 1.0, 1.0, 100.0],
+        spot_angles: [0.0, 0.0, 0.0, 0.0],
+        shape: [0.0; 4],
+        params: [1, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
+    };
+    // Global bias is 0 (would shadow against cleared depth=0.0), while cascade_bias[0].x = 1.0 unshadows.
+    let mut shadows = base_shadow_buffer(1, 0.0, 0);
+    shadows.cascade_bias[0] = [1.0, 0.0, 0.0, 0.0];
+    let lit = scatter_inscatter_r(&gpu, directional, &shadows, ShadowTextureKind::Cascades);
+    assert!(
+        lit > 0.5,
+        "per-cascade depth bias must unshadow volumetric scatter despite global bias=0 (got {lit})"
     );
 }

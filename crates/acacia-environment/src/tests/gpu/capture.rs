@@ -219,7 +219,7 @@ pub(super) fn check_atmosphere_capture(gpu: &GpuDevice) {
     let primary = spawn_light(
         &mut app,
         sun(AtmosphereLight::Primary, sun_color, 100_000.0)
-            .with_angular_diameter(5.0)
+            .with_angular_diameter(5.0_f32.to_radians())
             .unwrap(),
         sun_towards,
     );

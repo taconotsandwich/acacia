@@ -296,7 +296,7 @@ fn check_frame(app: &App, frame: &[Vec3], table: &[Vec3], rays: DMat4, scene: &s
         .collect()
 }
 
-/// The view's lights have discs of these angular diameters, in degrees, or
+/// The view's lights have discs of these angular diameters, in radians, or
 /// none.
 fn assert_discs(app: &App, angular_diameters: [Option<f64>; 2]) {
     let view = app
@@ -310,12 +310,12 @@ fn assert_discs(app: &App, angular_diameters: [Option<f64>; 2]) {
             assert_eq!(solid_angle, 0.0, "light {light:?} has a disc");
             continue;
         };
-        let radius = 0.5 * angular_diameter.to_radians();
+        let radius = 0.5 * angular_diameter;
         let expected_solid_angle = (std::f64::consts::TAU * (1.0 - radius.cos())) as f32;
         assert!(
             (cosine - radius.cos() as f32).abs() <= 2e-7
                 && (solid_angle - expected_solid_angle).abs() <= 1e-5 * expected_solid_angle,
-            "light {light:?} has no disc {angular_diameter} degrees across"
+            "light {light:?} has no disc {angular_diameter} radians across"
         );
     }
 }
@@ -350,11 +350,11 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
     let sun_color = Vec3::new(1.0, 0.96, 0.9);
     let primary = spawn_light(
         &mut app,
-        sun_with_disc(AtmosphereLight::Primary, sun_color, 100_000.0, 3.0),
+        sun_with_disc(AtmosphereLight::Primary, sun_color, 100_000.0, 3.0_f32.to_radians()),
         towards(20.0, 30.0),
     );
     let (frame, table) = render_sky(&mut app, gpu).expect("the view draws its physical sky");
-    assert_discs(&app, [Some(3.0), None]);
+    assert_discs(&app, [Some(f64::from(3.0_f32.to_radians())), None]);
     check_frame(&app, &frame, &table, rays, "near the ground, by day");
 
     // Exposed for the sky's own light, the sun's disc is past a half float.
@@ -397,13 +397,24 @@ pub(super) fn check_physical_sky(gpu: &GpuDevice) {
     );
     spawn_light(
         &mut app,
-        sun_with_disc(AtmosphereLight::Secondary, Vec3::new(0.8, 0.85, 1.0), 50.0, 4.0),
+        sun_with_disc(
+            AtmosphereLight::Secondary,
+            Vec3::new(0.8, 0.85, 1.0),
+            50.0,
+            4.0_f32.to_radians(),
+        ),
         towards(55.0, 185.0),
     );
     let high = Vec3::new(0.0, 20_000.0, 0.0);
     let rays = aim(&mut app, gpu, camera, high, towards(45.0, 190.0));
     set_output(&mut app, Some(camera), 0.02);
     let (frame, table) = render_sky(&mut app, gpu).expect("the view draws its physical sky");
-    assert_discs(&app, [Some(3.0), Some(4.0)]);
+    assert_discs(
+        &app,
+        [
+            Some(f64::from(3.0_f32.to_radians())),
+            Some(f64::from(4.0_f32.to_radians())),
+        ],
+    );
     check_frame(&app, &frame, &table, rays, "at 20 km, a moon at sunset");
 }
