@@ -130,10 +130,15 @@ unsafe extern "C" fn record_ends(packet_ptr: *mut u8, packet_len: u32) -> u32 {
     write_test_dispatch_response(packet, header, PacketStatus::Ok, false, "")
 }
 
+/// The hook is registered for the whole process, so it also runs in the worlds
+/// of other tests, which may hold no C# scripts.
 fn record_detach_hook() {
     struct Package;
     register_detach_hook::<Package>(|world, entity, script_type, _| {
-        let hook = if world.resource::<ManagedScriptStore>().contains(entity, script_type) {
+        let stored = world
+            .get_resource::<ManagedScriptStore>()
+            .is_some_and(|store| store.contains(entity, script_type));
+        let hook = if stored {
             "detach hook"
         } else {
             "detach hook without storage"
