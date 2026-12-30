@@ -1,4 +1,7 @@
-use std::ffi::CStr;
+use std::{
+    ffi::CStr,
+    sync::{Arc, Mutex, OnceLock},
+};
 
 use acacia_rhi::{BackendId, RhiError};
 use ash::{Entry, vk};
@@ -7,6 +10,35 @@ use super::features::has_extension;
 
 const MINIMUM_API_VERSION: u32 = vk::API_VERSION_1_1;
 const MAXIMUM_API_VERSION: u32 = vk::API_VERSION_1_2;
+
+struct SharedInstanceSlot<T> {
+    instance: OnceLock<Arc<T>>,
+    init: Mutex<()>,
+}
+
+impl<T> SharedInstanceSlot<T> {
+    const fn new() -> Self {
+        Self {
+            instance: OnceLock::new(),
+            init: Mutex::new(()),
+        }
+    }
+
+    fn get_or_try_init<E>(&self, create: impl FnOnce() -> Result<T, E>) -> Result<Arc<T>, E> {
+        if let Some(instance) = self.instance.get() {
+            return Ok(Arc::clone(instance));
+        }
+        let _guard = self.init.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(instance) = self.instance.get() {
+            return Ok(Arc::clone(instance));
+        }
+        let instance = Arc::new(create()?);
+        let _ = self.instance.set(Arc::clone(&instance));
+        Ok(instance)
+    }
+}
+
+static SHARED_INSTANCE: SharedInstanceSlot<VulkanInstance> = SharedInstanceSlot::new();
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct VulkanError {
@@ -53,7 +85,25 @@ struct PlatformSurfaceExtensions {
 }
 
 impl VulkanInstance {
-    pub(crate) fn new() -> Result<Self, VulkanError> {
+    pub(crate) fn shared() -> Result<Arc<Self>, VulkanError> {
+        SHARED_INSTANCE.get_or_try_init(Self::new_enumerated)
+    }
+
+    fn new_enumerated() -> Result<Self, VulkanError> {
+        let instance = Self::new()?;
+        // Enumerate physical devices once inside initialization so the Vulkan
+        // loader unloads drivers with no physical device before any caller can
+        // open a logical device. Handles are discarded so later enumerations
+        // continue to observe changes in available GPUs.
+        //
+        // SAFETY: the instance is live for the call and ash owns the returned
+        // handle storage; discarding the handles leaves the instance intact.
+        let _ = unsafe { instance.raw().enumerate_physical_devices() }
+            .map_err(|error| VulkanError::from_vk("failed to enumerate Vulkan physical devices", error))?;
+        Ok(instance)
+    }
+
+    fn new() -> Result<Self, VulkanError> {
         // SAFETY: the returned Entry owns the loader library and this wrapper
         // retains it until after every instance function pointer is discarded.
         let entry = unsafe { Entry::load() }.map_err(|error| {

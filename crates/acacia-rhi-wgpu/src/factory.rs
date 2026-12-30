@@ -1,4 +1,11 @@
 use std::sync::Arc;
+#[cfg(not(target_arch = "wasm32"))]
+use std::{
+    future::Future,
+    pin::pin,
+    sync::OnceLock,
+    task::{Context, Waker},
+};
 
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture, RhiResult,
@@ -32,20 +39,20 @@ struct CachedAdapters {
 impl WgpuBackendFactory {
     #[must_use]
     pub fn new() -> Self {
-        #[cfg(target_os = "android")]
-        let flags = wgpu::InstanceFlags::empty();
-        #[cfg(not(target_os = "android"))]
-        let flags = wgpu::InstanceFlags::default();
+        #[cfg(not(target_arch = "wasm32"))]
         let data = FactoryData {
-            instance: wgpu::Instance::new(wgpu::InstanceDescriptor {
-                backends: wgpu::Backends::PRIMARY,
-                flags,
-                ..wgpu::InstanceDescriptor::new_without_display_handle()
-            }),
+            instance: shared_instance(),
             last_enumeration: Mutex::new(None),
         };
         #[cfg(target_arch = "wasm32")]
-        let data = send_wrapper::SendWrapper::new(data);
+        let data = send_wrapper::SendWrapper::new(FactoryData {
+            instance: wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::PRIMARY,
+                flags: instance_flags(),
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            }),
+            last_enumeration: Mutex::new(None),
+        });
         Self { data }
     }
 
@@ -167,6 +174,77 @@ impl RhiBackendFactory for WgpuBackendFactory {
     }
 }
 
+fn base_instance_flags() -> wgpu::InstanceFlags {
+    // Vulkan loader 1.4.341.0's `loader_get_icd_and_device` walks the global
+    // instance, ICD, and logical-device lists under
+    // `loader_global_instance_list_lock` alone while `vkCreateInstance`,
+    // `vkEnumeratePhysicalDevices`, `vkCreateDevice`, and `vkDestroyDevice`
+    // mutate and free them under `loader_lock` alone. `wgpu-hal` enables
+    // `VK_EXT_debug_utils` and calls `vkSetDebugUtilsObjectNameEXT` (which
+    // enters that path on object creation and pass encoding) only when
+    // `InstanceFlags::DEBUG` is set.
+    //
+    // Omitting `DEBUG` by default loses driver-side Vulkan object names and
+    // Vulkan validation-layer messages delivered through the debug-utils
+    // messenger, because both require `VK_EXT_debug_utils`. `wgpu`'s own
+    // validation and resource labels in `wgpu` error messages stay active;
+    // single-device captures can opt back in by setting `WGPU_DEBUG=1`.
+    #[cfg(target_os = "android")]
+    {
+        wgpu::InstanceFlags::empty()
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        wgpu::InstanceFlags::default().difference(wgpu::InstanceFlags::DEBUG)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn instance_flags() -> wgpu::InstanceFlags {
+    base_instance_flags()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn instance_flags() -> wgpu::InstanceFlags {
+    let mut flags = base_instance_flags();
+    // Workspace `wgpu` disables default features, so `wgpu-types/std` is off
+    // and `InstanceFlags::with_env` cannot read the process environment; read
+    // `WGPU_DEBUG` directly with the same "0" vs set semantics.
+    if let Some(value) = std::env::var_os("WGPU_DEBUG") {
+        flags.set(wgpu::InstanceFlags::DEBUG, value != "0");
+    }
+    flags
+}
+
+/// Returns the process-wide native `wgpu::Instance` configured with Acacia's
+/// default instance flags and pre-enumerated once before first use.
+#[cfg(not(target_arch = "wasm32"))]
+#[must_use]
+pub fn shared_instance() -> wgpu::Instance {
+    static SHARED_INSTANCE: OnceLock<wgpu::Instance> = OnceLock::new();
+    SHARED_INSTANCE
+        .get_or_init(|| {
+            let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+                backends: wgpu::Backends::PRIMARY,
+                flags: instance_flags(),
+                ..wgpu::InstanceDescriptor::new_without_display_handle()
+            });
+            // Enumerate adapters once inside initialization so the Vulkan loader
+            // unloads drivers with no physical device before any caller opens a
+            // logical device. Returned adapters are discarded so later
+            // enumerations still observe changes in available GPUs.
+            let mut enumeration = pin!(instance.enumerate_adapters(wgpu::Backends::PRIMARY));
+            let mut context = Context::from_waker(Waker::noop());
+            let _ = enumeration.as_mut().poll(&mut context);
+            instance
+        })
+        .clone()
+}
+
 fn surface_key(target: &SharedSurfaceTarget) -> usize {
     target.get() as *const dyn acacia_rhi::WindowSurfaceTarget as *const () as usize
 }
+
+#[cfg(test)]
+#[path = "tests/factory/mod.rs"]
+mod tests;

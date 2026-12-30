@@ -18,16 +18,11 @@ use acacia_rhi::{
 
 use crate::{WgpuBackendAbi, WgpuBackendFactory, encode_wgpu_backend_abi, graphics_api};
 
-/// The backend factory every test opens its adapters through: one wgpu
-/// instance for the whole test process.
+/// The shared factory headless tests open adapters through.
 ///
-/// The first adapter enumeration on a new Vulkan instance makes the loader
-/// unload every driver that exposes no physical device. That unload does not
-/// exclude device calls on other live instances: wgpu names objects through
-/// `vkSetDebugUtilsObjectNameEXT`, whose loader terminator walks the drivers of
-/// every instance, so it faulted on a driver that another test's fresh instance
-/// was unloading. With one instance the loader drops those drivers once, while
-/// no test can hold a device yet, and no instance is destroyed mid-run.
+/// `WgpuBackendFactory::new` already shares one pre-enumerated native
+/// `wgpu::Instance` across the process; keeping one factory here avoids
+/// re-enumerating adapters unnecessarily across the headless test helpers.
 pub(crate) fn test_factory() -> &'static WgpuBackendFactory {
     static FACTORY: OnceLock<WgpuBackendFactory> = OnceLock::new();
     FACTORY.get_or_init(WgpuBackendFactory::new)

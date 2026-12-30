@@ -1,4 +1,4 @@
-use std::sync::{Arc, OnceLock};
+use std::sync::Arc;
 
 use acacia_rhi::{
     AdapterInfo, AdapterRequest, BackendId, OpenedDevice, RhiBackendFactory, RhiError, RhiFuture, RhiResult,
@@ -6,29 +6,22 @@ use acacia_rhi::{
 };
 
 use super::{
-    adapter::project_adapter_info,
-    device::VulkanDevice,
-    formats::required_compression_feature,
-    instance::{VulkanError, VulkanInstance},
+    adapter::project_adapter_info, device::VulkanDevice, formats::required_compression_feature,
+    instance::VulkanInstance,
 };
 
 pub struct AshBackendFactory {
-    instance: OnceLock<Result<Arc<VulkanInstance>, VulkanError>>,
+    _private: (),
 }
 
 impl AshBackendFactory {
     #[must_use]
     pub const fn new() -> Self {
-        Self {
-            instance: OnceLock::new(),
-        }
+        Self { _private: () }
     }
 
     fn instance(&self) -> RhiResult<Arc<VulkanInstance>> {
-        match self.instance.get_or_init(|| VulkanInstance::new().map(Arc::new)) {
-            Ok(instance) => Ok(Arc::clone(instance)),
-            Err(error) => Err(error.to_rhi_error()),
-        }
+        VulkanInstance::shared().map_err(|error| error.to_rhi_error())
     }
 }
 
