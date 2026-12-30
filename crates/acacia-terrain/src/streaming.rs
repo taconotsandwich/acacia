@@ -352,6 +352,7 @@ pub fn terrain_streaming_system(world: &mut World, source_world: Vec3) {
 pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]) {
     let terrain_entities = collect_terrain_entities(world);
     for terrain_entity in terrain_entities {
+        sync_terrain_from_data(world, terrain_entity);
         spawn_tiles_for_terrain(world, terrain_entity);
         let Some(terrain) = world
             .get_component::<Terrain3D>(terrain_entity)
@@ -362,6 +363,17 @@ pub fn terrain_streaming_system_with_sources(world: &mut World, sources: &[Vec3]
         let source_index = TerrainStreamingSourceIndex::new(sources, terrain.streaming_config.unload_distance());
         apply_transitions_for_terrain(world, terrain_entity, &terrain, &source_index);
         enforce_memory_budget(world, terrain_entity, &terrain, &source_index);
+    }
+}
+
+fn sync_terrain_from_data(world: &mut World, terrain_entity: Entity) {
+    let needs_sync = world.get_component::<Terrain3D>(terrain_entity).is_some_and(|terrain| {
+        terrain.terrain_data.get().is_some_and(|data| {
+            terrain.grid_size != data.grid_size || terrain.tile_world_size.to_bits() != data.tile_world_size.to_bits()
+        })
+    });
+    if needs_sync && let Some(mut terrain) = world.get_component_mut::<Terrain3D>(terrain_entity) {
+        terrain.sync_from_terrain_data();
     }
 }
 

@@ -16,29 +16,28 @@ fn fixture(format: HeightmapFormat) -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: BTreeMap::new(),
         tile_path_prefix: String::new(),
     }
 }
 
 #[test]
-fn tile_asset_key_returns_none_for_empty_prefix() {
+fn tile_asset_id_returns_none_for_unlisted_cell() {
     let data = fixture(HeightmapFormat::R16Unorm);
-    assert!(data.tile_path_prefix.is_empty());
-    assert!(data.tile_asset_key(UVec2::new(2, 3)).is_none());
+    assert!(data.tiles.is_empty());
+    assert!(data.tile_asset_id(UVec2::new(2, 3)).is_none());
 }
 
 #[test]
-fn tile_asset_key_formats_x_y_suffix() {
+fn tile_asset_id_looks_up_listed_coords() {
     let mut data = fixture(HeightmapFormat::R16Unorm);
-    data.tile_path_prefix = "assets/terrain/world".to_string();
-    assert_eq!(
-        data.tile_asset_key(UVec2::new(0, 0)).as_deref(),
-        Some("assets/terrain/world-x0-y0.terrain-tile"),
-    );
-    assert_eq!(
-        data.tile_asset_key(UVec2::new(3, 7)).as_deref(),
-        Some("assets/terrain/world-x3-y7.terrain-tile"),
-    );
+    let origin = AssetId::new();
+    let corner = AssetId::new();
+    data.tiles.insert([0, 0], origin);
+    data.tiles.insert([3, 7], corner);
+    assert_eq!(data.tile_asset_id(UVec2::new(0, 0)), Some(origin));
+    assert_eq!(data.tile_asset_id(UVec2::new(3, 7)), Some(corner));
+    assert_eq!(data.tile_asset_id(UVec2::new(1, 0)), None);
 }
 
 #[test]

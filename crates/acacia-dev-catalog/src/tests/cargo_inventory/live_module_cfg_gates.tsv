@@ -162,7 +162,6 @@ acacia-script-cs	script_lifecycle	teleport	+dimension-3d
 acacia-script-cs	script_lifecycle	world_pose	all(+dimension-2d,+dimension-3d)
 acacia-shader	integration	graph_authoring	+graph-authoring
 acacia-shader	integration	shader_phase_gate	all(+authoring,+compute)
-acacia-terrain	integration	directory_loader	+source
 acacia-terrain	integration	end_to_end	all(+authoring,+terrain3d)
 acacia-terrain	integration	end_to_end_asset_io	all(+authoring,+terrain3d)
 acacia-terrain	integration	multi_terrain	all(+physics-3d,+render-3d)
@@ -170,6 +169,7 @@ acacia-terrain	integration	node_descriptor	all(+authoring,+terrain3d)
 acacia-terrain	integration	shader_parse	all(+render-3d,+shader-authoring)
 acacia-terrain	integration	streaming_asset_io	all(+authoring,+terrain3d)
 acacia-terrain	integration	streaming_collider_integration	all(+physics-3d,+terrain3d)
+acacia-terrain	integration	terrain_data_loader	+terrain3d
 acacia-terrain	integration	terrain_despawn_cleanup	all(+physics-3d,+render-3d)
 acacia-terrain2d	integration	terrain2d	+authoring
 acacia-terrain2d	integration	terrain2d_assets	-render-2d

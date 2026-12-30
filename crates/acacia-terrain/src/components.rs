@@ -63,19 +63,16 @@ pub struct TerrainStreamingSource {}
 )]
 #[component(enableable)]
 pub struct Terrain3D {
-    /// Asset handle resolved against the loader catalog. Until the
-    /// asset is loaded, cached fields default to placeholders supplied
-    /// by the loader (next slice).
+    /// Asset handle resolved against the loader catalog.
     #[node_component(rename = "TerrainData")]
     pub(crate) terrain_data: Handle<TerrainData>,
-    /// Cached copy of `TerrainData::grid_size`.
-    #[node_component(
-        rename = "GridSize",
-        group = crate::node_descriptor::GridSizeKeys
-    )]
+    /// Cached copy of `TerrainData::grid_size`, populated only from the loaded
+    /// asset.
+    #[node_component(skip)]
     pub(crate) grid_size: UVec2,
-    /// Cached copy of `TerrainData::tile_world_size`.
-    #[node_component(rename = "TileWorldSize", default = 256.0)]
+    /// Cached copy of `TerrainData::tile_world_size`, populated only from the
+    /// loaded asset.
+    #[node_component(skip, default = 256.0)]
     pub(crate) tile_world_size: f32,
     /// World-space XZ offset for the `(0, 0)` tile corner.
     #[node_component(
@@ -122,37 +119,42 @@ impl Terrain3D {
 
     pub fn set_terrain_data(&mut self, terrain_data: Handle<TerrainData>) {
         self.terrain_data = terrain_data;
+        if let Some(data) = self.terrain_data.get() {
+            self.grid_size = data.grid_size;
+            self.tile_world_size = data.tile_world_size;
+        } else {
+            self.grid_size = UVec2::ZERO;
+            self.tile_world_size = 256.0;
+        }
     }
 
     pub fn with_terrain_data(mut self, terrain_data: Handle<TerrainData>) -> Self {
-        self.terrain_data = terrain_data;
+        self.set_terrain_data(terrain_data);
         self
+    }
+
+    /// Sync cached grid and tile size from the loaded [`TerrainData`] asset.
+    /// Returns `true` when either cached value changed.
+    pub(crate) fn sync_from_terrain_data(&mut self) -> bool {
+        let Some(data) = self.terrain_data.get() else {
+            return false;
+        };
+        if self.grid_size == data.grid_size && self.tile_world_size.to_bits() == data.tile_world_size.to_bits() {
+            return false;
+        }
+        self.grid_size = data.grid_size;
+        self.tile_world_size = data.tile_world_size;
+        true
     }
 
     pub fn grid_size(&self) -> UVec2 {
-        self.grid_size
-    }
-
-    pub fn set_grid_size(&mut self, grid_size: UVec2) {
-        self.grid_size = grid_size;
-    }
-
-    pub fn with_grid_size(mut self, grid_size: UVec2) -> Self {
-        self.grid_size = grid_size;
-        self
+        self.terrain_data.get().map_or(self.grid_size, |data| data.grid_size)
     }
 
     pub fn tile_world_size(&self) -> f32 {
-        self.tile_world_size
-    }
-
-    pub fn set_tile_world_size(&mut self, tile_world_size: f32) {
-        self.tile_world_size = tile_world_size;
-    }
-
-    pub fn with_tile_world_size(mut self, tile_world_size: f32) -> Self {
-        self.tile_world_size = tile_world_size;
-        self
+        self.terrain_data
+            .get()
+            .map_or(self.tile_world_size, |data| data.tile_world_size)
     }
 
     pub fn world_origin_xz(&self) -> glam::Vec2 {

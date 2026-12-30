@@ -88,15 +88,13 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
         let terrain = app.world.spawn();
         app.world.add_component(
             terrain,
             Terrain3D::default()
                 .with_terrain_data(loaded(data))
-                .with_grid_size(UVec2::ONE)
-                .with_tile_world_size(TILE_SIZE)
                 .with_world_origin_xz(centre - Vec2::splat(TILE_SIZE / 2.0))
                 .with_clipmap_levels(1)
                 .with_clipmap_base_resolution(clipmap_base_resolution)
@@ -475,7 +473,7 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let mut streaming = StreamingConfig::default();
     streaming.load_distance = load_distance;
@@ -486,8 +484,6 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_grid_size(UVec2::ONE)
-            .with_tile_world_size(tile_size)
             .with_world_origin_xz(Vec2::splat(-tile_size * 0.5))
             .with_clipmap_levels(4)
             .with_clipmap_base_resolution(32)
@@ -580,15 +576,13 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
         Terrain3D::default()
             .with_terrain_data(loaded(data))
-            .with_grid_size(UVec2::new(2, 1))
-            .with_tile_world_size(tile_size)
             .with_world_origin_xz(Vec2::new(-tile_size, -tile_size * 0.5))
             .with_clipmap_levels(clipmap_levels)
             .with_clipmap_base_resolution(64)

@@ -2,7 +2,9 @@
 
 #[cfg(feature = "terrain3d")]
 pub mod terrain3d {
-    use acacia_core::HeightmapFormat;
+    use std::collections::BTreeMap;
+
+    use acacia_core::{AssetId, HeightmapFormat};
     use acacia_ecs::CollisionFilter;
     use glam::UVec2;
 
@@ -134,7 +136,8 @@ pub mod terrain3d {
 
     /// Check that `coord` names a cell of `terrain`'s grid.
     pub fn check_tile_coord(terrain: &Terrain3D, coord: UVec2) -> Result<(), TerrainTileError> {
-        if coord.x < terrain.grid_size.x && coord.y < terrain.grid_size.y {
+        let grid_size = terrain.grid_size();
+        if coord.x < grid_size.x && coord.y < grid_size.y {
             Ok(())
         } else {
             Err(TerrainTileError::OutsideGrid)
@@ -148,8 +151,10 @@ pub mod terrain3d {
         coord: UVec2,
         content: &TerrainTileContent<'_>,
     ) -> Result<CheckedTileContent, TerrainTileError> {
-        check_tile_coord(terrain, coord)?;
         let data = terrain.terrain_data.get().ok_or(TerrainTileError::DataNotLoaded)?;
+        if coord.x >= data.grid_size.x || coord.y >= data.grid_size.y {
+            return Err(TerrainTileError::OutsideGrid);
+        }
         let resolution = data.heightmap_resolution;
         let texels = (resolution as usize)
             .checked_mul(resolution as usize)
@@ -264,7 +269,7 @@ pub mod terrain3d {
         pub friction: f32,
         pub restitution: f32,
         pub collision_filter: CollisionFilter,
-        pub tile_path_prefix: String,
+        pub tiles: BTreeMap<[u32; 2], AssetId>,
     }
 
     pub fn new_terrain_data(fields: TerrainDataFields) -> TerrainData {
@@ -280,7 +285,8 @@ pub mod terrain3d {
             friction: fields.friction,
             restitution: fields.restitution,
             collision_filter: fields.collision_filter,
-            tile_path_prefix: fields.tile_path_prefix,
+            tiles: fields.tiles,
+            tile_path_prefix: String::new(),
         }
     }
 
@@ -328,12 +334,12 @@ pub mod terrain3d {
         data.restitution
     }
 
-    pub fn terrain_data_tile_path_prefix(data: &TerrainData) -> &str {
-        &data.tile_path_prefix
+    pub fn terrain_data_tiles(data: &TerrainData) -> &BTreeMap<[u32; 2], AssetId> {
+        &data.tiles
     }
 
-    pub fn terrain_data_tile_asset_key(data: &TerrainData, coord: UVec2) -> Option<String> {
-        data.tile_asset_key(coord)
+    pub fn terrain_data_tile_id(data: &TerrainData, coord: UVec2) -> Option<AssetId> {
+        data.tile_asset_id(coord)
     }
 
     pub fn terrain_data_heightmap_blob_len(data: &TerrainData) -> usize {

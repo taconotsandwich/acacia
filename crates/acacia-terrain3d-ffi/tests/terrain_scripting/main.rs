@@ -81,7 +81,7 @@ fn terrain_data() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     })
 }
 
@@ -126,8 +126,6 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
     let terrain = spawn_terrain_root(world, terrain_data(), |terrain_data| {
         Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_grid_size(UVec2::ONE)
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(Vec2::ZERO)
             .with_streaming_config(StreamingConfig::default())
             .with_clipmap_levels(6)

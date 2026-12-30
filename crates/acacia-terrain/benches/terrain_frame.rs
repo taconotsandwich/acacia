@@ -101,16 +101,11 @@ impl Landscape {
             friction: 0.5,
             restitution: 0.0,
             collision_filter: Default::default(),
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
         let terrain = app.world.spawn();
-        app.world.insert(
-            terrain,
-            Terrain3D::default()
-                .with_terrain_data(ready(data))
-                .with_grid_size(UVec2::splat(side))
-                .with_tile_world_size(TILE_SIZE),
-        );
+        app.world
+            .insert(terrain, Terrain3D::default().with_terrain_data(ready(data)));
         app.world.insert(terrain, Transform3D::identity());
         app.world.insert(terrain, Transform3D::identity().to_world());
         let camera = app.world.spawn();

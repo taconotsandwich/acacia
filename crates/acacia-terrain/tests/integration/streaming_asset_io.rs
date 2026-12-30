@@ -6,9 +6,8 @@
 //! [`acacia_loader::DevelopmentProvider`] pointing at a tempdir of
 //! encoded `.terrain-tile` blobs. Verifies that:
 //!
-//! 1. The streaming system resolves each tile's asset key from the
-//!    parent terrain's `tile_path_prefix` via
-//!    [`acacia_terrain::TerrainData::tile_asset_key`].
+//! 1. The streaming system resolves each tile's asset id from the
+//!    parent terrain's tile map.
 //! 2. The asset server actually delivers tile bytes off disk (the
 //!    runtime tokio runtime drives the async load completion).
 //! 3. The state machine walks `Unloaded → Loading → Loaded →
@@ -19,6 +18,7 @@
 //! `handle.set_loaded` directly. This file is the first place we
 //! exercise the production wiring end-to-end.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -97,13 +97,27 @@ fn wait_for_loaded<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServ
     }
 }
 
-#[test]
-fn streaming_loads_tile_blob_via_asset_server_load_key() {
-    let dir = tempdir("via_load_key");
+fn wait_for_failed<T: acacia_core::Asset>(handle: &Handle<T>, server: &AssetServer) {
+    let start = Instant::now();
+    loop {
+        server.process_dependencies();
+        let _ = server.drain_events();
+        match handle.state() {
+            AssetState::Failed => return,
+            AssetState::Loaded => panic!("expected Failed state, got Loaded"),
+            _ => {}
+        }
+        if start.elapsed() > Duration::from_secs(5) {
+            panic!("timed out waiting for tile failure (state: {:?})", handle.state());
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
 
-    // Place two encoded tiles on disk under a `tiles/` subdir. The
-    // prefix matches the convention in `TerrainData::tile_asset_key`:
-    // `{prefix}-x{X}-y{Y}.terrain-tile`.
+#[test]
+fn streaming_loads_tile_blob_via_asset_server_load_by_id() {
+    let dir = tempdir("via_load_id");
+
     let resolution = 17;
     let coords = [UVec2::new(0, 0), UVec2::new(1, 0)];
     let mut tile_ids = Vec::new();
@@ -114,10 +128,6 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
         tile_ids.push((coord, filename, AssetId::new()));
     }
 
-    // Register every tile blob in a DevelopmentCatalog. The key the
-    // streaming system passes to `load_key` is exactly the per-tile
-    // filename — the prefix is the path stem so the format matches:
-    // `world-x{X}-y{Y}.terrain-tile`.
     let mut catalog = DevelopmentCatalog::new();
     for (_, filename, id) in &tile_ids {
         catalog.register(*id, "acacia.terrain.tiledata", filename, Some(filename));
@@ -129,9 +139,10 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
     server.add_catalog(catalog);
     server.add_provider(provider);
 
-    // Build the parent `TerrainData` asset and surface it as a
-    // loaded handle so the streaming system can read
-    // `tile_path_prefix` without a second async hop.
+    let tiles = tile_ids
+        .iter()
+        .map(|(coord, _, id)| (coord.to_array(), *id))
+        .collect::<BTreeMap<_, _>>();
     let terrain_data =
         acacia_terrain::engine::terrain3d::new_terrain_data(acacia_terrain::engine::terrain3d::TerrainDataFields {
             grid_size: UVec2::new(2, 1),
@@ -148,7 +159,7 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: "world".to_string(),
+            tiles,
         });
     let terrain_data_handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&terrain_data_handle);
@@ -162,8 +173,6 @@ fn streaming_loads_tile_blob_via_asset_server_load_key() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(terrain_data_handle)
-            .with_grid_size(UVec2::new(2, 1))
-            .with_tile_world_size(64.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();
@@ -267,7 +276,7 @@ fn streaming_handles_missing_tile_blob_gracefully() {
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: "no-such-terrain".to_string(),
+            tiles: BTreeMap::from([([0, 0], AssetId::new())]),
         });
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -281,8 +290,6 @@ fn streaming_handles_missing_tile_blob_gracefully() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(64.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();
@@ -299,14 +306,20 @@ fn streaming_handles_missing_tile_blob_gracefully() {
     );
 
     // First tick must complete without panicking. The tile entity is
-    // created and pushed to Loading with a failed handle that records
-    // the catalog error.
+    // created and pushed to Loading with a handle that fails against
+    // the empty catalog.
     terrain_streaming_system(&mut world, Vec3::ZERO);
     let child = world.get_component::<Children>(terrain_entity).map(|c| c.0[0]).unwrap();
-    let tile = world.get_component::<TerrainTile>(child).unwrap();
-    assert_eq!(tile.state, TileState::Loading);
-    assert_eq!(tile.tile_data.as_ref().unwrap().state(), AssetState::Failed);
-    drop(tile);
+    let tile_handle = {
+        let tile = world.get_component::<TerrainTile>(child).unwrap();
+        assert_eq!(tile.state, TileState::Loading);
+        tile.tile_data.clone().unwrap()
+    };
+    {
+        let server = world.resource::<AssetServer>();
+        wait_for_failed(&tile_handle, &server);
+    }
+    assert_eq!(tile_handle.state(), AssetState::Failed);
 
     terrain_streaming_system(&mut world, Vec3::ZERO);
     let tile = world.get_component::<TerrainTile>(child).unwrap();

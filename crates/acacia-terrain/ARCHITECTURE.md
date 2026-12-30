@@ -25,7 +25,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 | `streaming` | Tile spawning, `evaluate_tile_transition`, `terrain_streaming_system_with_sources`, the memory budget, `despawn_orphaned_terrain_tiles_system`, `TerrainGpuReleaseQueue` |
 | `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `TerrainSurface`, one terrain's surface over its tile children; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
 | `physics`, `node_descriptor`, `plugin` | `TerrainCollider` and `sync_terrain_colliders_system` (`physics-3d`); node-file descriptors of `Terrain3D` and `TerrainStreamingSource`; `TerrainPlugin3D` |
-| `loader`, `stored` | `TerrainDirectoryLoader` for `*.acaciadata/` directories holding `terrain.toml`, and its `Stored*` types (`source`); its `[physics.collision_filter]` table is the tile colliders' `CollisionFilter` |
+| `data_loader`, `stored` | `TerrainDataLoader` for baked `acacia.terrain.terraindata` `AVAL` payloads, and its `Stored*` types (`terrain3d`); `[physics.collision_filter]` sets the tile colliders' `CollisionFilter` |
 | `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo`, `persist_tile_edits_system` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `src/shaders/` | `terrain/*.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
@@ -34,23 +34,24 @@ Package: `acacia-terrain3d`. Zone: runtime.
 ## Key types
 
 - `Terrain3D`: the root component. It names a `TerrainData` handle and caches
-  its grid and tile size, so streaming and clipmap math run before the asset
-  loads. Tiles are `TerrainTile` children, one per grid cell, which a clone
-  leaves out (`clone = skip_entity`) for the copy to stream.
+  grid and tile size from the loaded asset. Tiles are `TerrainTile` children,
+  one per grid cell, which a clone leaves out (`clone = skip_entity`) for the
+  copy to stream.
 - `TerrainData` and `TerrainTileData`: the header (grid, tile size, height
-  range, up to `MAX_LAYERS` layers, `tile_path_prefix`) and one tile's payload
-  (heightmap and mips, splatmaps, `HoleMask`, normal map).
+  range, up to `MAX_LAYERS` layers, authored tile `AssetId` map) and one tile's
+  payload (heightmap and mips, splatmaps, `HoleMask`, normal map).
 - `TileState`: `Unloaded`, `Loading`, `Loaded`, `Active`; the legal edges are
   in `TileState::can_transition_to`.
 
 ## Flow
 
 1. `TerrainPlugin3D`, `EarlyUpdate`: `despawn_orphaned_terrain_tiles_system`;
-   streaming around every active `TerrainStreamingSource` spawns the tile
-   children, loads tiles in range through `TerrainData::tile_asset_key`
-   (capped by `max_concurrent_loads`), unloads past the hysteresis band and
-   enforces `memory_budget_mb`; then `persist_tile_edits_system` (`authoring`)
-   and `sync_terrain_colliders_system` (`physics-3d`).
+   streaming around every active `TerrainStreamingSource` syncs cached grid
+   and tile size from `TerrainData`, spawns the tile children, loads tiles in
+   range by `AssetId` (capped by `max_concurrent_loads`), unloads past the
+   hysteresis band and enforces `memory_budget_mb`; then
+   `persist_tile_edits_system` (`authoring`) and `sync_terrain_colliders_system`
+   (`physics-3d`).
 2. `TerrainRenderPlugin3D`, `PreRender`: drain the release queue, allocate
    `TerrainGpuStorage`, upload active tiles (whole, or the `dirty_region` an
    edit left) and layer textures, build grid meshes. The features draw the
@@ -118,9 +119,8 @@ Package: `acacia-terrain3d`. Zone: runtime.
 - `authoring`: brush tools, persistence and the tile encoder, for the editor
   manifest, `acacia-terrain3d-import`, `acacia-terrain3d-ffi` and
   `acacia-runtime`'s `editor-host` and `internal-terrain-authoring`.
-- `source`: `TerrainDirectoryLoader`, for the importers. `shader-authoring`:
-  WGSL sources and variant sets, for `-shader-aot`. `native-scripts`:
-  `ScriptCtx` twins, on through the facade's `script`.
+- `shader-authoring`: WGSL sources and variant sets, for `-shader-aot`.
+  `native-scripts`: `ScriptCtx` twins, on through the facade's `script`.
 
 ## Testing
 
@@ -130,7 +130,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
   `tests/integration/main.rs` gates a module per feature set; `benches/` holds
   `terrain_hot_paths.rs` (`terrain-hot-paths`) and `terrain_frame.rs` (`terrain-frame`).
 - Steps: `breadth.acacia-terrain.runtime`, `.authoring`, `.physics`,
-  `.physics-render`, `.shader`, `.source`, `gpu.terrain-render3d`,
+  `.physics-render`, `.shader`, `gpu.terrain-render3d`,
   `isolation.terrain-{featureless,runtime}-build`, and
   `formal.reachability.{terrain-hot-paths,benchmark-workloads}`.
 

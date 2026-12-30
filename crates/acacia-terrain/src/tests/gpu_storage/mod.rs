@@ -108,6 +108,7 @@ fn dummy_terrain() -> Terrain3D {
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());

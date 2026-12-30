@@ -204,33 +204,10 @@ fn begin_tile_load(
 ) -> Handle<TerrainTileData> {
     let server = asset_server;
     let parent = parent_handle.get();
-    let asset_key = parent.as_ref().and_then(|p| p.tile_asset_key(coord));
+    let asset_id = parent.as_ref().and_then(|p| p.tile_asset_id(coord));
 
-    if let (Some(server), Some(key)) = (server, asset_key) {
-        match server.load_key::<TerrainTileData>(&key) {
-            Ok(handle) => {
-                // `load_key` returned a coalesced handle. It may
-                // already be in `Failed` state (a previous tick
-                // attempted the same key and the loader rejected the
-                // bytes). The state machine handles that on the next
-                // tick — see `evaluate_tile_transition`'s `Loading`
-                // branch — and the `AssetServer` does not re-issue
-                // I/O when the handle is cached. Return as-is.
-                return handle;
-            }
-            Err(err) => {
-                tracing::warn!(
-                    "terrain streaming: failed to load tile {:?} via key {:?}: {}",
-                    coord,
-                    key,
-                    err,
-                );
-                let handle = Handle::<TerrainTileData>::new(acacia_core::AssetId::new());
-                acacia_loader::engine::handle_set_loading(&handle);
-                acacia_loader::engine::handle_set_failed(&handle, std::sync::Arc::new(err));
-                return handle;
-            }
-        }
+    if let (Some(server), Some(tile_id)) = (server, asset_id) {
+        return server.load::<TerrainTileData>(tile_id);
     }
 
     // Unmanaged direct-data path. The handle's `AssetId` is unique per

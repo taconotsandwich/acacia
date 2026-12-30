@@ -47,6 +47,7 @@ use glam::Vec3;
 #[cfg(feature = "authoring")]
 use crate::authoring::persist_tile_edits_system;
 use crate::components::{Terrain3D, TerrainStreamingSource, TerrainTile};
+use crate::data_loader::TerrainDataLoader;
 use crate::node_descriptor::register_terrain_descriptor;
 #[cfg(feature = "physics-3d")]
 use crate::physics::{TerrainCollider, sync_terrain_colliders_system};
@@ -111,12 +112,13 @@ impl Plugin for TerrainPlugin3D {
         if app.world.get_resource::<AssetServer>().is_none() {
             tracing::warn!(
                 "TerrainPlugin3D: AssetServer resource missing; \
-                 TerrainTileDataLoader will not be \
+                 TerrainDataLoader and TerrainTileDataLoader will not be \
                  registered. Add `AssetLoaderPlugin` before \
                  `TerrainPlugin3D`."
             );
         } else {
             let mut server = app.world.resource_mut::<AssetServer>();
+            server.register_loader(TerrainDataLoader);
             server.register_loader(TerrainTileDataLoader);
         }
 

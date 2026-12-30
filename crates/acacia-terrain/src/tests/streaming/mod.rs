@@ -74,6 +74,7 @@ fn terrain_with_loaded_data(
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     };
     let id = AssetId::new();

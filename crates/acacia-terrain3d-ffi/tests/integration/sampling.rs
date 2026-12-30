@@ -164,7 +164,7 @@ fn get_resolutions_writes_heightmap_and_splatmap_resolution() {
                     membership: u32::MAX,
                     mask: u32::MAX,
                 },
-                tile_path_prefix: String::new(),
+                tiles: std::collections::BTreeMap::new(),
             }
         },
     ));
@@ -231,7 +231,7 @@ fn get_physics_writes_the_terrain_data_collider_material() {
                     membership: u32::MAX,
                     mask: u32::MAX,
                 },
-                tile_path_prefix: String::new(),
+                tiles: std::collections::BTreeMap::new(),
             }
         },
     ));
@@ -322,8 +322,6 @@ fn sample_height_respects_terrain_world_origin() {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::new(100.0, 50.0))
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();

@@ -1,34 +1,42 @@
 # acacia-terrain3d-import
 
 The asset-pipeline importers, source-image conversion library and CLI for
-3D terrain tiles: converts heightmap, splatmap, hole-mask and detail
-images into typed `.terrain-tile` payloads for `acacia-terrain`'s
-`TerrainTileDataLoader`, and imports pre-encoded `.terrain-tile` files.
+3D terrains: bakes `.acaciadata` `acacia.terrain.terraindata` assets,
+converts heightmap, splatmap, hole-mask and detail images into typed
+`.terrain-tile` payloads for `acacia-terrain`'s `TerrainTileDataLoader`, and
+imports pre-encoded `.terrain-tile` files.
 
 Package: `acacia-terrain3d`. Zone: tooling.
 
 ## Responsibilities
 
-- Registers `TerrainTileImporter` and supplies the terrain half of
+- Registers `TerrainDataImporter` (typed `.acaciadata`) and
+  `TerrainTileImporter` (`.terrain-tile`), and supplies the terrain half of
   `acacia-rendering-import`'s image importer.
 - Decodes and validates terrain source images, builds one
   `TerrainTileData`, derives its mips and normal map, encodes it, and
   splits master images into `N x N` edge-sharing tile grids. The asset
   importer and the CLI share this one conversion path (`tile_import`).
-- Holds no tile format: `TerrainTileData`, `encode_tile` and
-  `rebuild_derived_tile_data` are `acacia-terrain`'s.
+- Holds no runtime format: `TerrainData`, `StoredTerrainData`,
+  `TerrainTileData`, `encode_tile` and `rebuild_derived_tile_data` belong to
+  `acacia-terrain`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
 | `src/lib.rs` | `register`, `terrain_image_importer` and `pub mod tile_import` |
+| `src/terrain_asset_importer.rs` | `TerrainDataImporter` (`TypedDataImporter` for `acacia.terrain.terraindata`) |
 | `src/terrain_data_importer.rs` | `TerrainTileImporter`, `TerrainSourceImageImporter`, split output |
 | `src/tile_import.rs` | `import_tile`, per-map encoders, `split_master_image`, `resolve_r32_height_range`, `ImportError` |
 | `src/main.rs` | The `acacia-terrain3d-import` `clap` CLI: one tile, or `--split` |
 
 ## Key types
 
+- `TerrainDataImporter`: `TypedDataImporter` for `acacia.terrain.terraindata`
+  `.acaciadata` files; resolves layer texture and tile references during
+  analysis and emits only layer textures as output dependencies so runtime
+  streaming loads tiles on demand.
 - `TerrainTileImporter`: the `terrain-tile` importer of the
   `acacia-terrain3d` package, algorithm
   `TERRAIN_TILE_IMPORTER_ALGORITHM`, no settings.
@@ -71,13 +79,17 @@ Package: `acacia-terrain3d`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-terrain` (`source`, `authoring`), `acacia-rendering-import`,
-  `acacia-import-core`, `acacia-import-support`, `acacia-asset`
-  (`authoring`), `acacia-core`, `clap`, `glam`, `image`, `thiserror`.
+- `acacia-terrain` (`terrain3d`, `authoring`), `acacia-binary`,
+  `acacia-rendering-import`, `acacia-import-core`, `acacia-import-support`,
+  `acacia-asset` (`authoring`), `acacia-core`, `clap`, `glam`, `image`,
+  `serde`, `thiserror`.
 - Dependent: `acacia-import` (its `acacia-terrain3d` feature).
 
 ## Testing
 
+- `src/tests/terrain_asset_importer/mod.rs`: `TerrainDataImporter` round
+  trips through `TerrainDataLoader`, omits tiles from output dependencies
+  while keeping them in analysis dependencies, and rejects invalid entries.
 - `src/tests/terrain_data_importer/mod.rs`: an R32 source import matches
   a direct `import_tile`; tile files are typed for the runtime loader.
 - `src/tests/tile_import/mod.rs`: format encoding, mask thresholds,

@@ -63,14 +63,12 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
     let _ = terrain_data();
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
         let mut terrain = Terrain3D::default()
             .with_terrain_data(terrain_data)
-            .with_grid_size(UVec2::ONE)
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(Vec2::ZERO)
             .with_streaming_config(authored_streaming())
             .with_clipmap_levels(9)

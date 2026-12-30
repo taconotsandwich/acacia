@@ -416,7 +416,6 @@ _lint-runtime *args:
         --features acacia-terrain/physics-3d \
         --features acacia-terrain/render-3d \
         --features acacia-terrain/shader-authoring \
-        --features acacia-terrain/source \
         --features acacia-terrain2d/authoring \
         --features acacia-terrain2d/shader-authoring \
         --features acacia-terrain2d-shader-aot/acacia-lighting2d \

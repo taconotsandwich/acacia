@@ -11,18 +11,21 @@ path = "src/main.rs"
 
 [dependencies]
 acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary" }
 acacia-core = { path = "../acacia-core" }
 acacia-import-core = { path = "../acacia-import-core", default-features = false }
 acacia-import-support = { path = "../acacia-import-support", default-features = false }
 acacia-rendering-import = { path = "../acacia-rendering-import" }
-acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["source", "authoring"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d", "authoring"] }
 clap = { workspace = true }
 glam.workspace = true
 image = { workspace = true, features = ["webp", "tiff"] }
+serde.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
 acacia-import-test-support = { path = "../acacia-import-test-support" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 tempfile.workspace = true
 
 [lints]

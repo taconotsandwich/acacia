@@ -190,6 +190,7 @@ fn terrain_with_loaded_physics() -> Terrain3D {
         friction: 0.25,
         restitution: 0.75,
         collision_filter: LOADED_FILTER,
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
@@ -212,4 +213,15 @@ fn collider_material_and_filter_are_absent_until_the_terrain_data_loads() {
     assert_eq!(terrain.friction(), None);
     assert_eq!(terrain.restitution(), None);
     assert_eq!(terrain.collision_filter(), None);
+}
+
+#[test]
+fn grid_and_tile_size_read_from_loaded_terrain_data() {
+    let unloaded = Terrain3D::default();
+    assert_eq!(unloaded.grid_size(), UVec2::ZERO);
+    assert_eq!(unloaded.tile_world_size(), 256.0);
+
+    let loaded = terrain_with_loaded_physics();
+    assert_eq!(loaded.grid_size(), UVec2::new(2, 2));
+    assert_eq!(loaded.tile_world_size(), 64.0);
 }

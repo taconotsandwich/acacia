@@ -41,6 +41,7 @@ fn terrain_data() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     }
 }
@@ -48,8 +49,6 @@ fn terrain_data() -> TerrainData {
 fn terrain_component(terrain_data: Handle<TerrainData>) -> Terrain3D {
     Terrain3D::default()
         .with_terrain_data(terrain_data)
-        .with_grid_size(UVec2::new(2, 1))
-        .with_tile_world_size(TILE_WORLD_SIZE)
         .with_world_origin_xz(ORIGIN)
 }
 

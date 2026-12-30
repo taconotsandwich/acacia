@@ -55,7 +55,7 @@ fn flat_terrain_data() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     })
 }
 
@@ -89,8 +89,6 @@ fn spawn_terrain(world: &mut World) -> Entity {
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();
@@ -190,7 +188,7 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
                 membership: u32::MAX,
                 mask: u32::MAX,
             },
-            tile_path_prefix: String::new(),
+            tiles: std::collections::BTreeMap::new(),
         });
     let data_handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&data_handle);
@@ -200,8 +198,6 @@ fn spawn_empty_terrain(world: &mut World, format: HeightmapFormat, resolution: u
         terrain_entity,
         Terrain3D::default()
             .with_terrain_data(data_handle)
-            .with_grid_size(UVec2::new(1, 1))
-            .with_tile_world_size(4.0)
             .with_world_origin_xz(glam::Vec2::ZERO)
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();

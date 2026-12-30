@@ -1,16 +1,14 @@
 //! Terrain asset and per-tile binary payload types.
 //!
 //! [`TerrainData`] describes the whole terrain (grid size, tile size,
-//! layers, height range, formats). [`TerrainTileData`] is the per-tile binary payload
-//! streamed from disk: a raw heightmap blob, up to four splatmaps, a
-//! [`crate::HoleMask`], and the detail-density bytes consumed by the
-//! future foliage system.
-//!
-//! The TOML loader (`loader.rs`) and the binary tile loader
-//! (`tile_loader.rs`) land in the next slice; only the data types live
-//! here on the foundation branch.
+//! layers, height range, formats, and authored tile asset ids).
+//! [`TerrainTileData`] is the per-tile binary payload streamed from disk:
+//! a raw heightmap blob, up to four splatmaps, a [`crate::HoleMask`], and
+//! the detail-density bytes consumed by the future foliage system.
 
-use acacia_core::{Asset, HeightmapFormat, Resource};
+use std::collections::BTreeMap;
+
+use acacia_core::{Asset, AssetId, HeightmapFormat, Resource};
 use acacia_ecs::CollisionFilter;
 use glam::UVec2;
 use serde::Deserialize;
@@ -29,8 +27,8 @@ use crate::layer::TerrainLayer;
 /// vertices and normals stay continuous across tile boundaries.
 ///
 /// `Serialize`/`Deserialize` are omitted: [`TerrainLayer`] carries
-/// non-serde [`acacia_loader::Handle`] fields. The loader slice
-/// introduces a `StoredTerrainData` descriptor for the on-disk form.
+/// non-serde [`acacia_loader::Handle`] fields. [`crate::StoredTerrainData`]
+/// carries the baked `AVAL` form decoded by [`crate::TerrainDataLoader`].
 #[derive(Debug, Clone)]
 pub struct TerrainData {
     /// Number of tiles along each axis (e.g. `(4, 4)`).
@@ -64,22 +62,43 @@ pub struct TerrainData {
     pub(crate) restitution: f32,
     /// Collision filter copied onto each terrain tile collider.
     pub(crate) collision_filter: CollisionFilter,
-    /// Catalog-key prefix used to resolve a tile's `.terrain-tile` blob.
+    /// Authored tile assets keyed by `[x, y]` grid coordinate. Cells absent
+    /// from this map are intentionally empty (sparse or procedural terrain).
+    pub(crate) tiles: BTreeMap<[u32; 2], AssetId>,
+    #[cfg_attr(
+        not(feature = "authoring"),
+        expect(dead_code, reason = "read by authoring persistence")
+    )]
     pub(crate) tile_path_prefix: String,
 }
 
 impl TerrainData {
-    /// Build the catalog key the streaming system passes to
-    /// [`acacia_loader::AssetServer::load_key`] when it begins loading
-    /// the tile at `coord`.
-    pub(crate) fn tile_asset_key(&self, coord: UVec2) -> Option<String> {
-        if self.tile_path_prefix.is_empty() {
-            return None;
+    /// Return the baked `.terrain-tile` [`AssetId`] listed for grid cell
+    /// `coord`, or `None` when the terrain leaves that cell empty.
+    pub(crate) fn tile_asset_id(&self, coord: UVec2) -> Option<AssetId> {
+        self.tiles.get(&coord.to_array()).copied()
+    }
+
+    /// Every non-nil texture [`AssetId`] referenced by `self.layers`, in layer
+    /// order.
+    pub(crate) fn layer_texture_ids(&self) -> Vec<AssetId> {
+        let mut ids = Vec::new();
+        for layer in &self.layers {
+            for id in [
+                Some(layer.albedo.id()),
+                layer.normal.as_ref().map(acacia_loader::Handle::id),
+                layer.roughness_map.as_ref().map(acacia_loader::Handle::id),
+                layer.height_map.as_ref().map(acacia_loader::Handle::id),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if id != AssetId::NIL {
+                    ids.push(id);
+                }
+            }
         }
-        Some(format!(
-            "{}-x{}-y{}.terrain-tile",
-            self.tile_path_prefix, coord.x, coord.y,
-        ))
+        ids
     }
 
     /// Heightmap blob length in bytes for one tile given the current

@@ -32,7 +32,6 @@ authoring = [
     "acacia-node?/authoring",
     "dep:acacia-paths",
 ]
-source = ["terrain3d", "dep:toml"]
 # GPU tile storage, clipmap meshing, and the render-feature/pipeline
 # modules, layered on top of `terrain3d`.
 render-3d = [
@@ -85,7 +84,6 @@ bytemuck = { workspace = true, optional = true }
 glam.workspace = true
 serde.workspace = true
 thiserror.workspace = true
-toml = { workspace = true, optional = true, features = ["parse"] }
 tracing.workspace = true
 uuid.workspace = true
 

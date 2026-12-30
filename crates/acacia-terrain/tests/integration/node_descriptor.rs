@@ -18,9 +18,6 @@ use glam::{UVec2, Vec2};
 
 const TERRAIN_KEYS: &[&str] = &[
     "TerrainData",
-    "GridSizeX",
-    "GridSizeY",
-    "TileWorldSize",
     "WorldOriginX",
     "WorldOriginZ",
     "ClipmapLevels",
@@ -77,9 +74,6 @@ name = "World Terrain"
 
 [node.components.Terrain3D]
 TerrainData = "{data_id}"
-GridSizeX = 4
-GridSizeY = 4
-TileWorldSize = 256.0
 WorldOriginX = -64.0
 WorldOriginZ = 32.0
 ClipmapLevels = 5
@@ -122,7 +116,7 @@ MipStreaming = false
         .expect("Terrain3D component was attached");
 
     assert_eq!(terrain.terrain_data().id(), data_id);
-    assert_eq!(terrain.grid_size(), UVec2::new(4, 4));
+    assert_eq!(terrain.grid_size(), UVec2::ZERO);
     assert!((terrain.tile_world_size() - 256.0).abs() < 1e-5);
     assert_eq!(terrain.world_origin_xz(), Vec2::new(-64.0, 32.0));
     assert_eq!(terrain.clipmap_levels(), 5);
@@ -164,9 +158,6 @@ name = "Minimal Terrain"
 
 [node.components.Terrain3D]
 TerrainData = "{data_id}"
-GridSizeX = 2
-GridSizeY = 2
-TileWorldSize = 128.0
 "#
     );
 
@@ -179,8 +170,8 @@ TileWorldSize = 128.0
 
     let terrain = world.get_component::<Terrain3D>(entity).unwrap();
     assert_eq!(terrain.terrain_data().id(), data_id);
-    assert_eq!(terrain.grid_size(), UVec2::new(2, 2));
-    assert!((terrain.tile_world_size() - 128.0).abs() < 1e-5);
+    assert_eq!(terrain.grid_size(), UVec2::ZERO);
+    assert!((terrain.tile_world_size() - 256.0).abs() < 1e-5);
     // Defaults:
     assert_eq!(terrain.world_origin_xz(), Vec2::ZERO);
     assert_eq!(terrain.clipmap_levels(), 6);

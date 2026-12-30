@@ -340,6 +340,7 @@ fn terrain_data_fixture() -> TerrainData {
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     }
 }
@@ -462,6 +463,7 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
             membership: u32::MAX,
             mask: u32::MAX,
         },
+        tiles: std::collections::BTreeMap::new(),
         tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());

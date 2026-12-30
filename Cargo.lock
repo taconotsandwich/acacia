@@ -6132,15 +6132,18 @@ name = "acacia-terrain3d-import"
 version = "0.1.0"
 dependencies = [
  "acacia-asset",
+ "acacia-binary",
  "acacia-core",
  "acacia-import-core",
  "acacia-import-support",
  "acacia-import-test-support",
+ "acacia-loader",
  "acacia-rendering-import",
  "acacia-terrain",
  "clap",
  "glam 0.34.2",
  "image",
+ "serde",
  "tempfile",
  "thiserror 2.0.21",
 ]

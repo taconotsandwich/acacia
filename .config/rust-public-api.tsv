@@ -8121,10 +8121,8 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	sample_splat	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_collision_resolution	self	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	set_grid_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_streaming_config	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_terrain_data	self	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	set_tile_world_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	set_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	streaming_config	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	terrain_data	self	script
@@ -8133,10 +8131,8 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	update_tile	ctx|fallible	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_base_resolution	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_clipmap_levels	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_collision_resolution	self	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	with_grid_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_streaming_config	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_terrain_data	self	script
-acacia-terrain	Acacia.Engine	method	Terrain3D	with_tile_world_size	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	TerrainStreamingSource	of	ctx|fallible	script

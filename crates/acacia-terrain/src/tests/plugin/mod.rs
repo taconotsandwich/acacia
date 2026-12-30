@@ -110,6 +110,22 @@ fn plugin_registers_tile_loader() {
 }
 
 #[test]
+fn plugin_registers_terrain_data_loader() {
+    let mut app = App::new();
+    app.add_plugin(AssetLoaderPlugin);
+    app.add_plugin(TerrainPlugin3D);
+
+    let server = app.world.resource::<AssetServer>();
+    let bad = server.load_from_bytes::<crate::data::TerrainData>(AssetId::new(), &[]);
+    assert!(matches!(bad.state(), acacia_core::AssetState::Failed));
+    let err = acacia_loader::engine::handle_error(&bad).expect("loader returned an error");
+    assert!(
+        matches!(&*err, acacia_loader::error::AssetError::Deserialize(_)),
+        "expected AssetError::Deserialize from TerrainDataLoader, got: {err:?}"
+    );
+}
+
+#[test]
 fn plugin_without_source_does_not_assume_origin() {
     // This tile is well inside the old implicit-origin load radius. With
     // no explicit source it must remain unloaded.

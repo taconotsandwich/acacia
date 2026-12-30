@@ -59,7 +59,7 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
             membership: u32::MAX,
             mask: u32::MAX,
         },
-        tile_path_prefix: String::new(),
+        tiles: std::collections::BTreeMap::new(),
     });
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -69,8 +69,6 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         entity,
         Terrain3D::default()
             .with_terrain_data(handle)
-            .with_grid_size(grid)
-            .with_tile_world_size(64.0)
             .with_world_origin_xz(world_origin)
             .with_streaming_config({
                 let mut streaming = StreamingConfig::default();

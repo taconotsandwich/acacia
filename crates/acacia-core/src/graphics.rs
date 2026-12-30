@@ -262,7 +262,7 @@ pub enum FrontFace {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum HeightmapFormat {
     /// 16-bit unsigned normalised texels.
-    #[serde(alias = "r16unorm")]
+    #[serde(alias = "r16unorm", alias = "r16_unorm")]
     R16Unorm,
     /// 32-bit IEEE float texels.
     #[serde(alias = "r32_float")]
