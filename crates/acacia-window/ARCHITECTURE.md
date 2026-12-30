@@ -127,8 +127,7 @@ the same frames through `drive_pointer`, `drive_ray_pointer` and
 
 - `server`: sets `IS_HEADLESS_BUILD`; enabled by `acacia-runtime/server`.
 - `input-injection`: `injection` module (`acacia-input-editor`, `acacia-test-host/input`).
-- `native-dialogs`: desktop `rfd` file dialogs (`acacia-runtime/acacia-window`).
-- `editor-native-dialogs`: implies `native-dialogs` (`acacia-editor-app`, `acacia-launcher-app`); kept off game edges by `edge-feature-purity`.
+- `native-dialogs`: desktop `rfd` file dialogs (`acacia-runtime/acacia-window`, `acacia-editor-app`, `acacia-launcher-app`).
 
 ## Testing
 

@@ -49,9 +49,9 @@ const FACADE_CAPABILITY_FEATURES: &[&str] = &[
 const HOST_ONLY_FEATURES: &[&str] = &[
     "accessibility",
     "asio",
-    "editor-native-dialogs",
     "gilrs",
     "jack",
+    "native-dialogs",
     "pipewire",
     "pulseaudio",
     "rfd",
