@@ -472,8 +472,8 @@ public sealed class AudioMixerSettingsAssetTests : IDisposable
             """
         );
         var loaded = ProjectSettings.Get<AudioMixerSettingsAsset>();
-        Dictionary<string, object> saved = TreeSerializer.WriteTable(loaded);
-        var reloaded = TreeSerializer.ReadTable<AudioMixerSettingsAsset>(saved);
+        byte[] saved = TreeSerializer.Write(loaded);
+        var reloaded = TreeSerializer.Read<AudioMixerSettingsAsset>(saved, TreeLoadMode.Strict);
 
         Assert.Equal(loaded.Master.VolumeDb, reloaded.Master.VolumeDb);
         Assert.Equal(2, reloaded.Master.Effects.Length);
