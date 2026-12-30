@@ -436,6 +436,118 @@ fn another_texture_is_drawn_in_the_frame_it_was_handed_over_in() {
     assert_pixel(&draw(&world), [24, 16], RED, 1);
 }
 
+/// Switching a copied UI image between render textures every frame reuses the
+/// element's exchange slots and paint's bind groups instead of allocating new
+/// GPU textures and descriptor sets on every switch.
+#[test]
+fn changing_a_copied_ui_image_every_frame_reuses_exchange_slots_and_bind_groups() {
+    use acacia_ui_api::UIImageSampler;
+    use acacia_ui_paint::UIImageSource;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut authored = gallery::authored("", "", false, SIZE);
+    let [first, second] = two_targets(&gpu, &mut authored, [GpuTextureFormat::Rgba8UnormSrgb; 2]);
+    let (canvas, element) = image_element(&authored);
+    set_element_image(&mut authored, canvas, element, render_image(first)).unwrap();
+    let (mut world, feature) = showing(&gpu, &mut authored, |world| {
+        draw_into(&gpu, world, first, RED, RED);
+        draw_into(&gpu, world, second, GREEN, GREEN);
+    });
+    let draw = |world: &World| render_prepared(&gpu, world, feature.as_ref(), OUTPUT, CanvasMode::Overlay, [SIZE; 2]);
+    let source = UIImageSource::Dynamic(UIDynamicSourceId::new(PRIMARY_WINDOW_ID, element));
+
+    let mut smooth_bgs = Vec::new();
+    let mut pixelated_bgs = Vec::new();
+    let mut record_bgs = |world: &World| {
+        let buffers = world.resource::<UIGpuBuffers>();
+        let smooth = buffers
+            .image_bind_group(&source, UIImageSampler::Smooth)
+            .expect("dynamic source has a smooth bind group")
+            .clone();
+        let pixelated = buffers
+            .image_bind_group(&source, UIImageSampler::Pixelated)
+            .expect("dynamic source has a pixelated bind group")
+            .clone();
+        if !smooth_bgs.contains(&smooth) {
+            smooth_bgs.push(smooth);
+        }
+        if !pixelated_bgs.contains(&pixelated) {
+            pixelated_bgs.push(pixelated);
+        }
+    };
+
+    assert_pixel(&draw(&world), [24, 16], RED, 1);
+    record_bgs(&world);
+
+    for step in 1..12 {
+        let (target, expected) = if step % 2 == 1 { (second, GREEN) } else { (first, RED) };
+        let before = held(&world, element);
+        set_element_image(&mut world, canvas, element, render_image(target)).unwrap();
+        frame(&mut world);
+        assert!(held(&world, element) > before, "step {step} publishes a new copy");
+        assert_pixel(&draw(&world), [24, 16], expected, 1);
+        record_bgs(&world);
+    }
+
+    assert!(
+        smooth_bgs.len() <= acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS,
+        "switching a copied UI image across 12 frames allocated {} smooth bind groups (at most {} exchange slots)",
+        smooth_bgs.len(),
+        acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS,
+    );
+    assert!(
+        pixelated_bgs.len() <= acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS,
+        "switching a copied UI image across 12 frames allocated {} pixelated bind groups (at most {} exchange slots)",
+        pixelated_bgs.len(),
+        acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS,
+    );
+
+    // Switching to a different-sized render texture draws the new pixels and
+    // reuses slots at the new size too.
+    let wider = world
+        .resource_scope::<RenderTextureRegistry, _>(|world, mut targets| {
+            let mut textures = world.resource_mut::<TextureStore>();
+            targets
+                .create_with_gpu(8, 4, GpuTextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
+                .expect("wider render texture is created")
+        })
+        .unwrap();
+    {
+        let color = world
+            .resource::<RenderTextureRegistry>()
+            .get(wider)
+            .and_then(|t| acacia_gpu::engine::RenderTextureState::of(t).color_texture)
+            .unwrap();
+        let textures = world.resource::<TextureStore>();
+        let blue = [0u8, 0, 255, 255].repeat(8 * 4);
+        gpu.write_texture(
+            acacia_gpu::api::TexelCopyTextureInfo {
+                texture: textures.texture(color).unwrap(),
+                mip_level: 0,
+                origin: acacia_rhi::Origin3d::default(),
+                aspect: acacia_rhi::TextureAspect::All,
+            },
+            &blue,
+            acacia_rhi::BufferDataLayout {
+                offset: 0,
+                bytes_per_row: Some(32),
+                rows_per_image: Some(4),
+            },
+            acacia_rhi::Extent3d {
+                width: 8,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+        )
+        .unwrap();
+    }
+    set_element_image(&mut world, canvas, element, render_image(wider)).unwrap();
+    frame(&mut world);
+    assert_pixel(&draw(&world), [24, 16], [0, 0, 255, 255], 1);
+}
+
 /// An image that stops resolving draws nothing until it resolves again. A
 /// reload that fails keeps the asset that was loaded, and so its image.
 #[test]

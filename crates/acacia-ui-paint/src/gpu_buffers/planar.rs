@@ -52,6 +52,7 @@ impl UIGpuBuffers {
             )
         });
         if needs_texture {
+            self.dynamic_slot_bgs.evict(&key);
             self.sources
                 .insert(key.clone(), create_entry(gpu, pipeline, width, height)?);
         }
@@ -132,8 +133,23 @@ impl UIGpuBuffers {
                 yuv.uniform = Some(uniform);
             }
             if rebind {
-                entry.bind_groups =
-                    nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color).map_err(UIDynamicSourceError::Gpu)?;
+                let single_nv12 = frame.texture.format() == acacia_rhi::TextureFormat::Nv12;
+                if !single_nv12
+                    || entry.texture.width() != frame.width
+                    || entry.texture.height() != frame.height
+                    || entry.texture.format() != frame.texture.format()
+                {
+                    self.dynamic_slot_bgs.evict(&key);
+                }
+                entry.bind_groups = if single_nv12 {
+                    self.dynamic_slot_bgs
+                        .get_or_insert_with(&key, &frame.texture, || {
+                            nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color)
+                        })
+                        .map_err(UIDynamicSourceError::Gpu)?
+                } else {
+                    nv12_bind_groups(gpu, pipeline, luma, chroma, &yuv.color).map_err(UIDynamicSourceError::Gpu)?
+                };
                 entry.texture = frame.texture.clone();
                 entry.view = luma.clone();
                 entry.revision = Some(revision);
@@ -144,10 +160,19 @@ impl UIGpuBuffers {
             return Ok(());
         }
 
+        self.dynamic_slot_bgs.evict(&key);
         let color = create_color_uniform_buffer(gpu, "ui_nv12_color").map_err(UIDynamicSourceError::Gpu)?;
         gpu.write_buffer(&color, 0, bytemuck::cast_slice(&uniform))
             .map_err(UIDynamicSourceError::Gpu)?;
-        let bind_groups = nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UIDynamicSourceError::Gpu)?;
+        let bind_groups = if frame.texture.format() == acacia_rhi::TextureFormat::Nv12 {
+            self.dynamic_slot_bgs
+                .get_or_insert_with(&key, &frame.texture, || {
+                    nv12_bind_groups(gpu, pipeline, luma, chroma, &color)
+                })
+                .map_err(UIDynamicSourceError::Gpu)?
+        } else {
+            nv12_bind_groups(gpu, pipeline, luma, chroma, &color).map_err(UIDynamicSourceError::Gpu)?
+        };
         let sampled = SampledTexture::lend(nv12.consumer, frame.generation);
         self.sources.insert(
             key,

@@ -4,6 +4,51 @@ use crate::dynamic_source::{
     UIDynamicTextureFrame,
 };
 
+#[derive(Default)]
+pub(super) struct SlotBindGroupCache {
+    entries: HashMap<UIImageSource, Vec<(acacia_gpu::api::Texture, [acacia_gpu::api::BindGroup; 2])>>,
+}
+
+impl SlotBindGroupCache {
+    pub(super) fn get_or_insert_with(
+        &mut self,
+        key: &UIImageSource,
+        texture: &acacia_gpu::api::Texture,
+        build: impl FnOnce() -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError>,
+    ) -> Result<[acacia_gpu::api::BindGroup; 2], acacia_gpu::GpuError> {
+        let slots = self.entries.entry(key.clone()).or_default();
+        if let Some((_, bind_groups)) = slots.iter().find(|(cached, _)| cached == texture) {
+            return Ok(bind_groups.clone());
+        }
+        let bind_groups = build()?;
+        if slots.len() >= acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS {
+            slots.remove(0);
+        }
+        slots.push((texture.clone(), bind_groups.clone()));
+        Ok(bind_groups)
+    }
+
+    pub(super) fn evict(&mut self, key: &UIImageSource) {
+        self.entries.remove(key);
+    }
+
+    pub(super) fn retain_dynamic(&mut self, sources: &UIDynamicImageSources) {
+        self.entries.retain(|source, _| match source {
+            UIImageSource::Dynamic(id) => sources.contains(*id),
+            UIImageSource::Key(_) | UIImageSource::Id(_) => false,
+        });
+    }
+
+    pub(super) fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    #[cfg(test)]
+    pub(super) fn slot_count(&self, key: &UIImageSource) -> usize {
+        self.entries.get(key).map_or(0, Vec::len)
+    }
+}
+
 impl UIGpuBuffers {
     /// Take one frame for `id`, uploading it into that source's own texture,
     /// or sampling a texture frame where its producer rendered it.
@@ -67,6 +112,7 @@ impl UIGpuBuffers {
             )
         });
         if needs_texture {
+            self.dynamic_slot_bgs.evict(&key);
             let entry = self
                 .create_dynamic_entry(gpu, pipeline_res, format, frame.width, frame.height)
                 .map_err(UIDynamicSourceError::Gpu)?;
@@ -84,7 +130,8 @@ impl UIGpuBuffers {
     }
 
     /// Sample a frame in the texture its producer rendered it into. Nothing is
-    /// uploaded; only a new revision builds new bind groups.
+    /// uploaded; bind groups for an exchange's slot textures are reused across
+    /// frames.
     fn submit_texture_frame(
         &mut self,
         gpu: &acacia_gpu::GpuDevice,
@@ -105,7 +152,23 @@ impl UIGpuBuffers {
         let Some(view) = frame.view.whole() else {
             return Err(UIDynamicSourceError::UnsupportedFormat(frame.format));
         };
-        let bind_groups = super::images::image_source_bind_groups(gpu, pipeline_res, view, "ui_texture_source_bg")
+        if self.sources.get(&key).is_some_and(|entry| {
+            texture_slot_cache_stale(
+                entry.yuv.is_some(),
+                entry.sampled.is_some(),
+                [entry.texture.width(), entry.texture.height()],
+                entry.texture.format(),
+                [frame.width, frame.height],
+                frame.texture.format(),
+            )
+        }) {
+            self.dynamic_slot_bgs.evict(&key);
+        }
+        let bind_groups = self
+            .dynamic_slot_bgs
+            .get_or_insert_with(&key, &frame.texture, || {
+                super::images::image_source_bind_groups(gpu, pipeline_res, view, "ui_texture_source_bg")
+            })
             .map_err(UIDynamicSourceError::Gpu)?;
         let sampled = SampledTexture::lend(texture.consumer, frame.generation);
         self.sources.insert(
@@ -204,6 +267,7 @@ impl UIGpuBuffers {
             UIImageSource::Key(_) | UIImageSource::Id(_) => true,
             UIImageSource::Dynamic(id) => sources.contains(*id),
         });
+        self.dynamic_slot_bgs.retain_dynamic(sources);
     }
 
     /// Drop every dynamic source's GPU objects, for example when the bind
@@ -212,7 +276,19 @@ impl UIGpuBuffers {
     /// Catalog images keep their texture and are rebound instead.
     pub fn clear_dynamic_sources(&mut self) {
         self.sources.retain(|source, _| source.is_catalog());
+        self.dynamic_slot_bgs.clear();
     }
+}
+
+pub(super) fn texture_slot_cache_stale(
+    has_yuv: bool,
+    has_sampled: bool,
+    cached_size: [u32; 2],
+    cached_format: acacia_rhi::TextureFormat,
+    frame_size: [u32; 2],
+    frame_format: acacia_rhi::TextureFormat,
+) -> bool {
+    has_yuv || !has_sampled || cached_size != frame_size || cached_format != frame_format
 }
 
 pub(super) fn rgba8_entry_is_current(

@@ -185,6 +185,11 @@ pub struct UIGpuBuffers {
     /// and package-resolved sub-rects that refer to the same image asset.
     asset_textures: HashMap<acacia_core::AssetId, (acacia_gpu::api::Texture, acacia_gpu::api::TextureView)>,
 
+    /// Cached `[smooth, pixelated]` bind groups per exchange slot texture for
+    /// dynamic texture and single-texture NV12 sources, bounded to
+    /// `MAX_TEXTURE_EXCHANGE_SLOTS` per source.
+    dynamic_slot_bgs: dynamic::SlotBindGroupCache,
+
     /// The layout the atlas and image groups were created from. `UIPipelines`
     /// is rebuilt whenever the formats the UI draws into change, and a bind
     /// group only works with the layout it was created from, so every group is
