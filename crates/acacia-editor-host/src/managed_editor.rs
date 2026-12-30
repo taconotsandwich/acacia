@@ -19,7 +19,7 @@ pub mod fixture;
 mod invocations;
 mod snapshots;
 mod window_state;
-pub(crate) use snapshots::{ManagedWindowSnapshot, managed_declarations, window_snapshot};
+pub(crate) use snapshots::{ManagedWindowSnapshot, declaration_revision, managed_declarations, window_snapshot};
 pub(crate) use window_state::WindowStateRead;
 pub use window_state::{EditorWindowStateLocation, ManagedWindowStateInput};
 pub(crate) use window_state::{read_project_window_state, read_rust_window_state, write_rust_window_state};

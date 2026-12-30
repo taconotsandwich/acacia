@@ -5,6 +5,7 @@ using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Packages;
+using Acacia.Editor.Windows;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.CompilerServices;
@@ -23,6 +24,37 @@ internal static partial class NativeEditorHostWire
             Version.Parse(RequiredString(fields, "engineVersion")),
             RequiredBool(fields, "isDirty"),
             RequiredEnum<PlayModeState>(fields, "playModeState")
+        );
+    }
+
+    private static CommandDescriptor CommandDescriptorValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new CommandDescriptor(
+            RequiredString(fields, "id"),
+            RequiredString(fields, "displayName"),
+            RequiredString(fields, "category"),
+            RequiredString(fields, "description")
+        );
+    }
+
+    private static MenuItemDescriptor MenuItemDescriptorValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new MenuItemDescriptor(
+            RequiredString(fields, "path"),
+            RequiredString(fields, "commandId"),
+            checked((int)RequiredI64(fields, "order"))
+        );
+    }
+
+    private static ShortcutBinding ShortcutBindingValue(EditorHostWireValue value)
+    {
+        var fields = value.AsObject();
+        return new ShortcutBinding(
+            RequiredString(fields, "commandId"),
+            RequiredString(fields, "shortcut"),
+            OptionalString(fields, "context")
         );
     }
 

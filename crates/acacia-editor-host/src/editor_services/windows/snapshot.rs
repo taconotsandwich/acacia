@@ -11,9 +11,10 @@ impl EditorServices {
             .iter()
             .find(|(provider, _)| *provider == ExtensionProvider::CoreClr)
             .map(|(_, snapshot)| snapshot.declaration_revision);
+        let synced_pending = self.managed_declarations_surface_refresh_due.replace(false);
         let revision_changed =
             coreclr_revision.is_some_and(|revision| revision != self.managed_declaration_revision.get());
-        let mut declarations_refreshed = false;
+        let mut declarations_refreshed = synced_pending;
         let (mut declarations, mut invocations) = if revision_changed {
             match self.compose_managed_declarations() {
                 Ok((declarations, invocations)) => {
@@ -162,6 +163,41 @@ impl EditorServices {
             self.session.borrow_mut().publish_snapshot();
         }
         Ok(())
+    }
+
+    /// Recompose managed declarations in place when C# editor code has
+    /// registered or disposed declarations since the last sync, without
+    /// running a full managed window refresh.
+    pub(in crate::editor_services) fn sync_managed_declarations_if_stale(&self) {
+        if !self.uses_managed_extensions() {
+            return;
+        }
+        let Ok(revision) = managed_editor::declaration_revision() else {
+            return;
+        };
+        if revision == self.managed_declaration_revision.get() {
+            return;
+        }
+        match self.compose_managed_declarations() {
+            Ok((declarations, invocations)) => {
+                self.managed_declarations_rejected.set(false);
+                *self.managed_editor.borrow_mut() = declarations;
+                *self.extension_invocations.borrow_mut() = invocations;
+                self.managed_declaration_revision.set(revision);
+                self.managed_declarations_surface_refresh_due.set(true);
+            }
+            Err(error) => {
+                self.managed_declarations_rejected.set(true);
+                self.managed_declaration_revision.set(revision);
+                self.session
+                    .borrow_mut()
+                    .push_console_entry(acacia_editor::state::ConsoleEntry::error(
+                        format!("Runtime editor declarations were ignored: {error}"),
+                        "editor extensions",
+                    ));
+                self.session.borrow_mut().publish_snapshot();
+            }
+        }
     }
 
     fn compose_managed_declarations(

@@ -35,8 +35,8 @@ public sealed class EditorPluginLiveHostTests
                 EditorCommands.Register(new CommandDescriptor("test.live", "Live", "Tests", ""), _ =>
                     EditorConsole.Clear()
                 );
-                EditorCommands.Execute("test.live");
             });
+            RouteValue(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "test.live" });
             Assert.Equal(new[] { RouteIds.EDITOR_SESSION_CONSOLE_CLEAR }, _requests);
             bind(null);
             session.Invoke(() => Assert.Throws<EditorBridgeUnavailableException>(EditorConsole.Clear));
@@ -76,8 +76,8 @@ public sealed class EditorPluginLiveHostTests
                 EditorCommands.Register(new CommandDescriptor("test.awaiting", "Awaiting", "Tests", ""), _ =>
                     ClearAfterYield()
                 );
-                EditorCommands.Execute("test.awaiting");
             });
+            RouteValue(session, RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE, new { commandId = "test.awaiting" });
             Assert.Null(_resumedOn);
             Assert.Empty(_requests);
 
@@ -367,6 +367,167 @@ public sealed class EditorPluginLiveHostTests
     {
         using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
         Assert.Equal("MissingRoute", RouteError(session, RouteIds.EDITOR_SESSION_CONSOLE_CLEAR));
+    }
+
+    [ThreadStatic]
+    private static EditorPluginBootstrap.EditorPluginStartupSession? _commandsSession;
+
+    [Fact]
+    public unsafe void Commands_routes_from_CSharp_use_the_live_host_transport_without_looping()
+    {
+        delegate* unmanaged<delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int>, void> bind =
+            &EditorPluginBootstrap.BindStartupHost;
+        delegate* unmanaged[Cdecl]<byte*, int, byte*, int, int> dispatch = &DispatchCommandsHost;
+        _requests = new List<string>();
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        _commandsSession = session;
+        bind(dispatch);
+        try
+        {
+            string? nestedMode = null;
+            session.Invoke(() =>
+            {
+                EditorCommands.Register(new CommandDescriptor("cs.nested", "Nested", "Tests", ""), ctx =>
+                    nestedMode = ctx.Arguments.TryGetValue("mode", out var value) ? value : null
+                );
+                EditorCommands.Register(new CommandDescriptor("cs.throws", "Throws", "Tests", ""), _ =>
+                    throw new InvalidOperationException("boom from cs")
+                );
+
+                var commands = EditorCommands.GetRegisteredCommands();
+                Assert.Contains(commands, c => c.Id == "menu:Fixture/Rust Command");
+                var searched = EditorCommands.Search("rust");
+                Assert.Equal("menu:Fixture/Rust Command", Assert.Single(searched).Id);
+                var menus = EditorCommands.GetRegisteredMenuItems();
+                Assert.Contains(menus, m => m.Path == "Fixture/Rust Command" && m.Order == 5);
+                var shortcuts = EditorCommands.GetRegisteredShortcuts();
+                Assert.Contains(shortcuts, s => s.CommandId == "fixture.rust.shortcut" && s.Shortcut == "Ctrl+Alt+N");
+
+                EditorCommands.Execute("menu:Fixture/Rust Command");
+                EditorCommands.Execute(
+                    new CommandContext("cs.nested", new Dictionary<string, string> { ["mode"] = "nested-ok" })
+                );
+                Assert.Equal("nested-ok", nestedMode);
+
+                int beforeUnknown = _requests.Count;
+                Assert.Throws<EditorBridgeUnavailableException>(() => EditorCommands.Execute("missing.unknown"));
+                Assert.Equal(beforeUnknown + 1, _requests.Count);
+
+                var failure = Assert.Throws<EditorHostException>(() => EditorCommands.Execute("cs.throws"));
+                Assert.Equal(EditorHostErrorKind.HostFailure, failure.Kind);
+                Assert.Contains("boom from cs", failure.Message);
+            });
+        }
+        finally
+        {
+            bind(null);
+            _commandsSession = null;
+            _requests = null;
+            _response = null;
+        }
+    }
+
+    [UnmanagedCallersOnly(CallConvs = new[] { typeof(System.Runtime.CompilerServices.CallConvCdecl) })]
+    private static unsafe int DispatchCommandsHost(byte* input, int length, byte* output, int capacity)
+    {
+        if (input != null)
+        {
+            byte[] bytes = new ReadOnlySpan<byte>(input, length).ToArray();
+            string json = Encoding.UTF8.GetString(bytes);
+            using var request = JsonDocument.Parse(bytes);
+            string api = request.RootElement.GetProperty("api").GetString()!;
+            _requests!.Add(api);
+            object? payload = api switch
+            {
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS or RouteIds.EDITOR_WINDOW_COMMANDS_SEARCH => new
+                {
+                    value = new[]
+                    {
+                        new
+                        {
+                            id = "menu:Fixture/Rust Command",
+                            displayName = "Rust Command",
+                            category = "Fixture",
+                            description = "",
+                        },
+                    },
+                    error = (object?)null,
+                    message = "",
+                    refreshHints = Array.Empty<string>(),
+                },
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS => new
+                {
+                    value = new[]
+                    {
+                        new
+                        {
+                            path = "Fixture/Rust Command",
+                            commandId = "menu:Fixture/Rust Command",
+                            order = 5,
+                        },
+                    },
+                    error = (object?)null,
+                    message = "",
+                    refreshHints = Array.Empty<string>(),
+                },
+                RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS => new
+                {
+                    value = new[]
+                    {
+                        new
+                        {
+                            commandId = "fixture.rust.shortcut",
+                            shortcut = "Ctrl+Alt+N",
+                            context = (string?)null,
+                        },
+                    },
+                    error = (object?)null,
+                    message = "",
+                    refreshHints = Array.Empty<string>(),
+                },
+                RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE => HandleHostExecute(request.RootElement, json),
+                _ => new
+                {
+                    value = (object?)null,
+                    error = (object?)new { kind = "MissingRoute", message = "unhandled" },
+                    message = "",
+                    refreshHints = Array.Empty<string>(),
+                },
+            };
+            _response = Encoding.UTF8.GetBytes(JsonSerializer.Serialize(payload, EditorPluginBootstrap.JsonOptions));
+        }
+        if (_response is null)
+            return -1;
+        if (capacity >= _response.Length)
+            _response.CopyTo(new Span<byte>(output, capacity));
+        return _response.Length;
+    }
+
+    private static object HandleHostExecute(JsonElement root, string requestJson)
+    {
+        var args = root.GetProperty("arguments");
+        string id =
+            args.TryGetProperty("context", out var ctx) && ctx.ValueKind == JsonValueKind.Object
+                ? ctx.GetProperty("commandId").GetString()!
+                : args.GetProperty("commandId").GetString()!;
+        if (id == "menu:Fixture/Rust Command")
+            return new
+            {
+                value = (object?)null,
+                error = (object?)null,
+                message = "",
+                refreshHints = Array.Empty<string>(),
+            };
+        if (id is "cs.nested" or "cs.throws")
+            return _commandsSession!.DispatchRoute(requestJson);
+        return new
+        {
+            value = (object?)null,
+            error = (object?)
+                new { kind = "MissingRoute", message = $"No editor command is registered with id '{id}'." },
+            message = "",
+            refreshHints = Array.Empty<string>(),
+        };
     }
 
     private static void SetField(object target, string name, object value) =>

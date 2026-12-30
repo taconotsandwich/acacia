@@ -560,3 +560,127 @@ fn extension_events_stay_disconnected_when_no_plugin_has_subscriptions() {
     assert!(!services.editor_events.deliver(services.session()));
     services.shutdown_extensions();
 }
+
+#[cfg(unix)]
+#[test]
+fn control_socket_executes_linked_and_native_commands_with_host_scope() {
+    use acacia_editor_protocol::{decode_response, encode_request, routes::api};
+    use std::{
+        io::{BufRead, BufReader, Write},
+        os::unix::net::UnixStream,
+        time::Duration,
+    };
+
+    let fixture = Fixture::new();
+    crate::initialize_editor_registry();
+    let project = fixture.directory.path().join("socket-project");
+    std::fs::create_dir_all(project.join("plugins/sample")).unwrap();
+    std::fs::write(
+        project.join("native-plugins.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n\
+         [native_plugins]\nsample = { path = \"plugins/sample\", editor = true }\n",
+    )
+    .unwrap();
+    std::fs::write(project.join("fixture-parts"), "commands\n").unwrap();
+    let project = project.canonicalize().unwrap();
+    publish(&project, &fixture.generation("only"));
+
+    let socket_path = fixture.directory.path().join("editor.sock");
+    let project_for_thread = project.clone();
+    let thread = crate::session_thread::SessionThread::spawn_services(move || {
+        let mut state = acacia_editor::state::EditorState::default();
+        state.set_project("native-plugins", project_for_thread.display().to_string(), "ready");
+        state.new_world("assets/worlds/main.acacia");
+        let services = crate::editor_services::fixture::services_for_session(
+            acacia_editor::session::EditorSession::from_state(state),
+        );
+        {
+            let _init = services.extension_scope();
+            services.replace_native_plugins();
+            let linked = crate::managed_editor::LinkedDeclarations::of(
+                services.linked_editor.as_deref().unwrap(),
+                [crate::editor_services::rust_extensions::linked_tests::FIXTURE_PLUGIN.to_owned()].into(),
+            )
+            .unwrap();
+            let mut loaded = crate::managed_editor::LoadedEditorDeclarations::from_provider(
+                linked.document.clone(),
+                ExtensionProvider::Linked,
+            );
+            loaded.linked_plugins = linked.plugins;
+            loaded.linked_document = Some(linked.document);
+            services.install_extensions(loaded).unwrap();
+        }
+        Ok(Rc::try_unwrap(services).unwrap_or_else(|_| panic!("sole owner on session thread")))
+    })
+    .unwrap();
+    let handle = thread.handle();
+    let server = handle.start_control(socket_path.clone()).unwrap();
+    let mut stream = UnixStream::connect(&socket_path).unwrap();
+    stream.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut exchange = |request: acacia_editor_protocol::EditorHostRequest| {
+        writeln!(stream, "{}", encode_request(&request).unwrap()).unwrap();
+        let mut line = String::new();
+        BufReader::new(&mut stream).read_line(&mut line).unwrap();
+        decode_response(&line).unwrap()
+    };
+    let mut run_command = |command_id: &str| {
+        let submitted = exchange(
+            acacia_editor_protocol::agentic::request(
+                api::AGENTIC_RUN,
+                serde_json::json!({
+                    "operation": api::EDITOR_WINDOW_COMMANDS_EXECUTE,
+                    "args": { "commandId": command_id },
+                }),
+            )
+            .unwrap(),
+        );
+        assert!(submitted.is_success(), "{submitted:?}");
+        let job_id = serde_json::to_value(submitted.value).unwrap()["jobId"].clone();
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        loop {
+            let observed = exchange(
+                acacia_editor_protocol::agentic::request(api::AGENTIC_OBSERVE, serde_json::json!({ "jobId": job_id }))
+                    .unwrap(),
+            );
+            assert!(observed.is_success(), "{observed:?}");
+            let job = serde_json::to_value(observed.value).unwrap()["job"].clone();
+            if job["status"] == "succeeded" {
+                return job;
+            }
+            assert!(matches!(job["status"].as_str(), Some("queued" | "running")), "{job}");
+            assert!(std::time::Instant::now() < deadline, "{job}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    };
+
+    // Discard plugin load reports so we only inspect what the socket commands record.
+    let _ = fixture.reports();
+
+    // Neither call holds `extension_scope()` in this test; `SessionThread` provides it.
+    let linked_job = run_command("menu:Fixture/Rust Relay");
+    assert_eq!(linked_job["status"], "succeeded", "{linked_job}");
+
+    let native_job = run_command("fixture.native.ping");
+    assert_eq!(native_job["status"], "succeeded", "{native_job}");
+
+    let linked_calls: Vec<String> = std::fs::read_to_string(project.join("calls.txt"))
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    assert!(
+        linked_calls.iter().any(|line| line == "first:shortcut"),
+        "linked command's host callback must run under SessionThread's HostScope: {linked_calls:?}"
+    );
+    let reports = fixture.reports();
+    assert!(
+        reports
+            .iter()
+            .any(|line| line.starts_with("call status=0 {") && line.contains("\"state\"")),
+        "native command's host callback must succeed under SessionThread's HostScope: {reports:?}"
+    );
+
+    drop(stream);
+    drop(server);
+    thread.stop().unwrap();
+}

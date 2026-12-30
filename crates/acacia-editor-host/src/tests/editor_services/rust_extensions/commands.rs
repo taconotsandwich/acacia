@@ -1,5 +1,8 @@
 use super::*;
 
+#[path = "commands/live.rs"]
+mod live;
+
 #[test]
 fn package_editor_menus_shortcuts_and_validators_use_the_live_command_path() {
     crate::initialize_editor_registry();
@@ -442,7 +445,7 @@ fn commands_routes_serve_linked_rust_editors_without_csharp_loaded() {
 fn commands_routes_merge_and_execute_across_csharp_and_linked_rust_providers() {
     use crate::managed_editor::tests::declaration_differential::{MANAGED_TEST_LOCK, managed_editor_dir};
     use crate::test_support::managed_editor::build_fixture_assembly;
-    use acacia_editor_protocol::{EditorHostRequest, EditorHostValue, routes::api};
+    use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue, routes::api};
 
     let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
     let dotnet = managed_editor_dir();
@@ -454,11 +457,14 @@ fn commands_routes_merge_and_execute_across_csharp_and_linked_rust_providers() {
     let marker_json = serde_json::to_string(marker.to_str().unwrap()).unwrap();
     let source = format!(
         r#"
+using System;
 using Acacia.Editor;
 using Acacia.Editor.Windows;
 
 public static class CombinedCommandsFixture
 {{
+    private static IDisposable? _runtimeHandle;
+
     private static void Log(string line) =>
         System.IO.File.AppendAllText({marker_json}, line + "\n");
 
@@ -478,9 +484,16 @@ public static class CombinedCommandsFixture
             new CommandDescriptor("fixture.cs.add-runtime", "Add Runtime", "Fixture", "Adds a runtime command"),
             _ =>
             {{
-                EditorCommands.Register(
+                _runtimeHandle = EditorCommands.Register(
                     new CommandDescriptor("fixture.cs.runtime", "Runtime C# Command", "Fixture", "Added later"),
                     _ => Log("cs:runtime"));
+            }});
+        EditorCommands.Register(
+            new CommandDescriptor("fixture.cs.remove-runtime", "Remove Runtime", "Fixture", "Disposes runtime command"),
+            _ =>
+            {{
+                _runtimeHandle?.Dispose();
+                _runtimeHandle = null;
             }});
     }}
 }}
@@ -593,40 +606,83 @@ public static class CombinedCommandsFixture
         );
         assert!(rust_exec.is_success(), "{rust_exec:?}");
 
+        let refreshes_before = services.managed_window_refreshes();
         let add_runtime = dispatch_commands_route(
             &services,
             &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_EXECUTE)
                 .with_argument("commandId", "fixture.cs.add-runtime".into()),
         );
         assert!(add_runtime.is_success(), "{add_runtime:?}");
-    }
-    services.refresh_managed_windows().unwrap();
 
-    let after_refresh = serde_json::to_value(
-        dispatch_commands_route(
-            &services,
-            &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS),
+        let after_add = serde_json::to_value(
+            dispatch_commands_route(
+                &services,
+                &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS),
+            )
+            .value
+            .unwrap(),
         )
-        .value
-        .unwrap(),
-    )
-    .unwrap();
-    assert!(
-        after_refresh
-            .as_array()
-            .unwrap()
-            .iter()
-            .any(|entry| entry["id"] == "fixture.cs.runtime"),
-        "runtime-registered C# command must appear after refresh_managed_windows: {after_refresh}"
-    );
-    {
-        let _host = services.extension_scope();
+        .unwrap();
+        assert!(
+            after_add
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["id"] == "fixture.cs.runtime"),
+            "runtime-registered C# command must appear on the very next request without refresh_managed_windows: \
+             {after_add}"
+        );
         let run_runtime = dispatch_commands_route(
             &services,
             &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_EXECUTE)
                 .with_argument("commandId", "fixture.cs.runtime".into()),
         );
-        assert!(run_runtime.is_success(), "{run_runtime:?}");
+        assert!(
+            run_runtime.is_success(),
+            "runtime-registered C# command must execute on the very next request without refresh_managed_windows: \
+             {run_runtime:?}"
+        );
+
+        let remove_runtime = dispatch_commands_route(
+            &services,
+            &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_EXECUTE)
+                .with_argument("commandId", "fixture.cs.remove-runtime".into()),
+        );
+        assert!(remove_runtime.is_success(), "{remove_runtime:?}");
+
+        let after_remove = serde_json::to_value(
+            dispatch_commands_route(
+                &services,
+                &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS),
+            )
+            .value
+            .unwrap(),
+        )
+        .unwrap();
+        assert!(
+            !after_remove
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["id"] == "fixture.cs.runtime"),
+            "disposed runtime C# command must disappear on the very next request without refresh_managed_windows: \
+             {after_remove}"
+        );
+        let run_disposed = dispatch_commands_route(
+            &services,
+            &EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_EXECUTE)
+                .with_argument("commandId", "fixture.cs.runtime".into()),
+        );
+        assert_eq!(
+            run_disposed.error.as_ref().map(|e| e.kind),
+            Some(EditorHostErrorKind::MissingRoute),
+            "disposed runtime C# command must return MissingRoute on the very next request: {run_disposed:?}"
+        );
+        assert_eq!(
+            services.managed_window_refreshes(),
+            refreshes_before,
+            "live command declaration sync must not trigger full managed window refreshes"
+        );
     }
 
     let cs_lines: Vec<String> = std::fs::read_to_string(&marker)

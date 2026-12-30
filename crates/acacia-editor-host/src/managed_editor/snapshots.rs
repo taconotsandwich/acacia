@@ -76,6 +76,19 @@ pub(crate) fn managed_declarations() -> Result<super::ManagedEditorDeclarations,
     read_snapshot("ReadStartupDeclarations", "declarations")
 }
 
+pub(crate) fn declaration_revision() -> Result<u64, ManagedEditorInvokeError> {
+    let binding = EditorBinding::bind()?;
+    // SAFETY: `EditorPluginBootstrap.ReadStartupDeclarationRevision` takes no
+    // arguments and returns the current revision or `u64::MAX` when no session runs.
+    let read: extern "C" fn() -> u64 = unsafe { binding.fn_ptr("ReadStartupDeclarationRevision") }?;
+    match read() {
+        u64::MAX => Err(ManagedEditorInvokeError::InvalidResult(
+            "no managed session loaded".into(),
+        )),
+        revision => Ok(revision),
+    }
+}
+
 /// The overlays every open viewport of the managed session holds.
 pub fn viewport_overlays() -> Result<Vec<ViewportOverlayState>, ManagedEditorInvokeError> {
     read_snapshot("ReadStartupOverlays", "overlay")

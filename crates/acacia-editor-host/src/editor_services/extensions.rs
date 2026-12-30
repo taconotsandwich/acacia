@@ -303,6 +303,7 @@ impl EditorServices {
             *self.linked_declarations.borrow_mut() = None;
             self.managed_declaration_revision.set(0);
             self.managed_declarations_rejected.set(false);
+            self.managed_declarations_surface_refresh_due.set(false);
             *self.extension_windows.borrow_mut() = Default::default();
             self.viewport_overlays.borrow_mut().reset_session();
             if self.extensions_active.replace(false) {
@@ -390,6 +391,7 @@ impl EditorServices {
         *self.linked_declarations.borrow_mut() = linked_document;
         self.managed_declaration_revision.set(0);
         self.managed_declarations_rejected.set(false);
+        self.managed_declarations_surface_refresh_due.set(false);
         for warning in loaded.window_state_warnings {
             self.session.borrow_mut().push_console_entry(ConsoleEntry::warn(
                 format!("Acacia editor window state could not be loaded: {warning}"),

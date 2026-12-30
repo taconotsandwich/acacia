@@ -8,6 +8,17 @@ use acacia_scripting_tools::RouteScope;
 
 use crate::editor_services::EditorServices;
 
+/// The five editor `Commands.*` routes served by the host across C#, linked
+/// package editors, and native plugins.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum CommandsRoute {
+    Execute,
+    GetRegisteredCommands,
+    Search,
+    GetRegisteredMenuItems,
+    GetRegisteredShortcuts,
+}
+
 /// What in an editor runs a route.
 enum RouteHandler {
     /// The editor services.
@@ -15,7 +26,7 @@ enum RouteHandler {
     /// The editor host, on the session.
     Host,
     /// Host-served extension commands routes across C#, linked Rust, and native providers.
-    Commands(ManagedEditorRoute),
+    Commands(CommandsRoute),
     /// C# editor code.
     Managed,
     /// The session's board.
@@ -28,13 +39,19 @@ enum RouteHandler {
 fn route_handler(spec: &RouteSpec) -> Option<RouteHandler> {
     match spec.route {
         Route::Live(_) => Some(RouteHandler::Live),
-        Route::ManagedEditor(
-            route @ (ManagedEditorRoute::CommandsExecute
-            | ManagedEditorRoute::CommandsGetRegisteredCommands
-            | ManagedEditorRoute::CommandsSearch
-            | ManagedEditorRoute::CommandsGetRegisteredMenuItems
-            | ManagedEditorRoute::CommandsGetRegisteredShortcuts),
-        ) => Some(RouteHandler::Commands(route)),
+        Route::ManagedEditor(ManagedEditorRoute::CommandsExecute) => {
+            Some(RouteHandler::Commands(CommandsRoute::Execute))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredCommands) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredCommands))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsSearch) => Some(RouteHandler::Commands(CommandsRoute::Search)),
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredMenuItems) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredMenuItems))
+        }
+        Route::ManagedEditor(ManagedEditorRoute::CommandsGetRegisteredShortcuts) => {
+            Some(RouteHandler::Commands(CommandsRoute::GetRegisteredShortcuts))
+        }
         Route::ManagedEditor(_) => Some(RouteHandler::Managed),
         Route::Builtin(route) => Some(RouteHandler::Builtin(route)),
         Route::Project(_) => Some(RouteHandler::Worker),
@@ -100,7 +117,7 @@ pub(crate) fn scope_refusal(services: &EditorServices, name: &str, scope: RouteS
 pub enum ControlRoute {
     Live(LiveArguments),
     Host(&'static RouteSpec),
-    Commands(ManagedEditorRoute),
+    Commands(CommandsRoute),
     Managed,
     Builtin(BuiltinRoute),
     Worker(&'static RouteSpec),

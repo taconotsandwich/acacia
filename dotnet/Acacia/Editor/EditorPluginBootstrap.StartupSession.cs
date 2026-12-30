@@ -68,7 +68,8 @@ internal static partial class EditorPluginBootstrap
                 new CallbackEditorHostTransport(StartupHostCallback),
                 NotifyManagedWrite,
                 context: new EditorSessionContext(_startupWake, _startupSessionToken),
-                onEventSubscriptionsChanged: NotifyEventSubscriptions
+                onEventSubscriptionsChanged: NotifyEventSubscriptions,
+                routeCommandsToHost: () => _notifyWrites && StartupHostCallback() != null
             );
             _bridge = new EditorHostBridge(_host);
             _loadContext = new EditorPluginLoadContext(paths.All);
@@ -94,6 +95,7 @@ internal static partial class EditorPluginBootstrap
         internal EditorStartupDeclarations CurrentDeclarations()
         {
             Declarations = CreateDeclarations(
+                _host.Declarations,
                 _assemblies,
                 _hooks,
                 _gizmos,
@@ -106,6 +108,25 @@ internal static partial class EditorPluginBootstrap
             );
             return Declarations;
         }
+
+        internal void ExecuteLocalCommand(string commandId) =>
+            Invoke(() =>
+            {
+                var request = new EditorHostRequest(
+                    RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE,
+                    new Dictionary<string, object?>(StringComparer.Ordinal) { ["commandId"] = commandId },
+                    ExpectedResultType: null
+                );
+                if (!_host.TryDispatchManaged(request, out var response))
+                {
+                    response = EditorHostResponse.Failure(
+                        EditorHostErrorKind.MissingRoute,
+                        $"No editor command is registered with id '{commandId}'."
+                    );
+                }
+
+                EditorHostBridge.ThrowIfFailed(response);
+            });
 
         internal ManagedEditorWindowHost Windows => _host.Windows;
 
@@ -240,6 +261,7 @@ internal static partial class EditorPluginBootstrap
                         session.NotifyManagedWrite
                     );
                     session.Declarations = CreateDeclarations(
+                        session._host.Declarations,
                         session._assemblies,
                         session._hooks,
                         session._gizmos,

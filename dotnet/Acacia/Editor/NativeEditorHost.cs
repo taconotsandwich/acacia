@@ -19,6 +19,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly NativeEditorHostEntityMap _entities = new();
     private readonly EditorSessionContext _context;
     private readonly bool _presentWindows;
+    private readonly Func<bool>? _routeCommandsToHost;
     private long _declarationRevision;
     private uint _reportedEventMask;
 
@@ -27,12 +28,14 @@ internal sealed class NativeEditorHost : IEditorHost
         Action onWrite,
         bool presentWindows = true,
         EditorSessionContext? context = null,
-        Action<uint>? onEventSubscriptionsChanged = null
+        Action<uint>? onEventSubscriptionsChanged = null,
+        Func<bool>? routeCommandsToHost = null
     )
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _onWrite = onWrite ?? throw new ArgumentNullException(nameof(onWrite));
         _presentWindows = presentWindows;
+        _routeCommandsToHost = routeCommandsToHost;
         _context = context ?? new EditorSessionContext();
         _onEventSubscriptionsChanged = onEventSubscriptionsChanged;
         _editorDeclarations = new ManagedEditorDeclarationHost(OnDeclarationChanged);
@@ -77,8 +80,23 @@ internal sealed class NativeEditorHost : IEditorHost
     /// </summary>
     internal EditorSessionContext Context => _context;
 
-    public EditorHostResponse Dispatch(EditorHostRequest request) =>
-        TryDispatchManaged(request, out var response) ? response : DispatchNative(request);
+    public EditorHostResponse Dispatch(EditorHostRequest request)
+    {
+        if (_routeCommandsToHost?.Invoke() == true && IsHostCommandsRoute(request.Api))
+        {
+            return DispatchNative(request);
+        }
+
+        return TryDispatchManaged(request, out var response) ? response : DispatchNative(request);
+    }
+
+    private static bool IsHostCommandsRoute(string api) =>
+        api
+            is RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
+                or RouteIds.EDITOR_WINDOW_COMMANDS_SEARCH
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_MENU_ITEMS
+                or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_SHORTCUTS;
 
     /// <summary>
     /// Serves a route the C# editor code answers itself: its windows, commands, tools, overlays and asset

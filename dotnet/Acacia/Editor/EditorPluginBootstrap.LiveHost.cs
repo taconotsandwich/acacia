@@ -307,6 +307,19 @@ internal static partial class EditorPluginBootstrap
         );
 
     /// <summary>
+    /// Return the active startup session's current declaration revision, or
+    /// <see cref="ulong.MaxValue"/> when no startup session is loaded.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ReadStartupDeclarationRevision))]
+    public static ulong ReadStartupDeclarationRevision()
+    {
+        lock (StartupGate)
+        {
+            return _startupSession is { } session ? session.DeclarationRevision : ulong.MaxValue;
+        }
+    }
+
+    /// <summary>
     /// Read the active session's current declaration document as camelCase JSON,
     /// in the same two calls as <see cref="ReadStartupWindows"/>.
     /// </summary>

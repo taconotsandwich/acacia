@@ -15,6 +15,7 @@ namespace Acacia.Editor;
 internal static partial class EditorPluginBootstrap
 {
     private static EditorStartupDeclarations CreateDeclarations(
+        ManagedEditorDeclarationHost declarations,
         IReadOnlyList<Assembly> pluginAssemblies,
         IReadOnlyList<EditorHookEntry> hooks,
         IReadOnlyList<GizmoDrawerEntry> gizmos,
@@ -27,9 +28,9 @@ internal static partial class EditorPluginBootstrap
     ) =>
         new(
             EditorWindowRegistry.GetRegisteredWindows().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredCommands().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredMenuItems().Select(ToDto).ToArray(),
-            EditorCommands.GetRegisteredShortcuts().Select(ToDto).ToArray(),
+            declarations.Commands().Select(ToDto).ToArray(),
+            declarations.MenuItems().Select(ToDto).ToArray(),
+            declarations.Shortcuts().Select(ToDto).ToArray(),
             EditorCreateMenu.GetNodeEntries().Select(ToDto).ToArray(),
             EditorTools.GetRegisteredTools().Select(ToDto).ToArray(),
             AssetActionRegistry.GetRegisteredActions().Select(ToDto).ToArray(),

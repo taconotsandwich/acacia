@@ -104,6 +104,10 @@ pub struct EditorServices {
     /// True while the last seen managed declaration revision failed composition
     /// and the last good declarations remain in force.
     managed_declarations_rejected: Cell<bool>,
+    /// True when live command dispatch already composed a newer managed
+    /// declaration revision whose dock, tool, preview, and overlay refresh
+    /// still waits for the next `refresh_managed_windows`.
+    managed_declarations_surface_refresh_due: Cell<bool>,
     /// The windows each Rust provider had when a reload retired it.
     rust_window_reload:
         RefCell<std::collections::BTreeMap<crate::managed_editor::ExtensionProvider, serde_json::Value>>,
@@ -251,6 +255,7 @@ impl EditorServices {
             linked_declarations: RefCell::default(),
             managed_declaration_revision: Cell::new(0),
             managed_declarations_rejected: Cell::new(false),
+            managed_declarations_surface_refresh_due: Cell::new(false),
             rust_window_reload: RefCell::default(),
             rust_window_storage: RefCell::default(),
             rust_loaded_project: RefCell::default(),

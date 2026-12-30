@@ -1,11 +1,9 @@
 use std::collections::BTreeMap;
 
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
-    routes::{ManagedEditorRoute, api},
-};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
 
 use super::EditorServices;
+use crate::live_routes::CommandsRoute;
 use crate::managed_editor::{ExtensionLookupError, ExtensionProvider};
 
 impl EditorServices {
@@ -14,16 +12,16 @@ impl EditorServices {
     /// plugins), including when no C# editor code is loaded.
     pub(crate) fn dispatch_commands_route(
         &self,
-        route: ManagedEditorRoute,
+        route: CommandsRoute,
         request: &EditorHostRequest,
     ) -> EditorHostResponse {
+        self.sync_managed_declarations_if_stale();
         match route {
-            ManagedEditorRoute::CommandsGetRegisteredCommands => self.registered_commands_response(),
-            ManagedEditorRoute::CommandsSearch => self.search_commands_response(request),
-            ManagedEditorRoute::CommandsGetRegisteredMenuItems => self.registered_menu_items_response(),
-            ManagedEditorRoute::CommandsGetRegisteredShortcuts => self.registered_shortcuts_response(),
-            ManagedEditorRoute::CommandsExecute => self.execute_command_route(request),
-            _ => self.dispatch_managed_route(request),
+            CommandsRoute::GetRegisteredCommands => self.registered_commands_response(),
+            CommandsRoute::Search => self.search_commands_response(request),
+            CommandsRoute::GetRegisteredMenuItems => self.registered_menu_items_response(),
+            CommandsRoute::GetRegisteredShortcuts => self.registered_shortcuts_response(),
+            CommandsRoute::Execute => self.execute_command_route(request),
         }
     }
 
@@ -116,16 +114,19 @@ impl EditorServices {
         if let Err(error) = self.extension_command_availability(&command_id) {
             return EditorHostResponse::error(EditorHostErrorKind::State, error.to_string());
         }
-        if !self.extension_command_enabled(&command_id) {
+        if !self.extension_command_enabled_now(provider, &command_id) {
             return EditorHostResponse::error(
                 EditorHostErrorKind::State,
                 format!("Editor command '{command_id}' is currently disabled."),
             );
         }
 
+        if provider == ExtensionProvider::CoreClr {
+            return self.dispatch_managed_route(request);
+        }
+
         let depth = self.session.borrow().operation_scope_depth();
         let response = match provider {
-            ExtensionProvider::CoreClr => self.dispatch_coreclr_command(&command_id, &arguments),
             ExtensionProvider::Native => match self.run_native_command(&command_id) {
                 Ok(()) => EditorHostResponse::success(None),
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
@@ -141,6 +142,7 @@ impl EditorServices {
                 Ok(_) => EditorHostResponse::success(None),
                 Err(error) => EditorHostResponse::error(EditorHostErrorKind::HostFailure, error.to_string()),
             },
+            ExtensionProvider::CoreClr => unreachable!("handled above"),
         };
         self.session
             .borrow_mut()
@@ -150,33 +152,51 @@ impl EditorServices {
         response
     }
 
-    fn dispatch_coreclr_command(&self, command_id: &str, arguments: &BTreeMap<String, String>) -> EditorHostResponse {
-        if !self.uses_managed_extensions() {
-            return EditorHostResponse::error(
-                EditorHostErrorKind::State,
-                format!(
-                    "C# editor code serves '{}', and none is loaded",
-                    api::EDITOR_WINDOW_COMMANDS_EXECUTE
-                ),
-            );
+    /// Evaluate the owning provider's validators against the present editor
+    /// state so consecutive requests see immediate selection/session changes
+    /// without waiting for a tick or `deliver_editor_events`.
+    fn extension_command_enabled_now(&self, provider: ExtensionProvider, command_id: &str) -> bool {
+        match provider {
+            ExtensionProvider::CoreClr => match crate::managed_editor::disabled_commands() {
+                Ok(disabled) => !disabled.iter().any(|id| id == command_id),
+                Err(error) => {
+                    self.record_validator_failure(
+                        "editor extensions",
+                        format!("Editor menu validators could not be read, so their commands are disabled: {error}"),
+                    );
+                    false
+                }
+            },
+            ExtensionProvider::Linked => {
+                let Some(editor) = self.rust_editor(ExtensionProvider::Linked) else {
+                    return false;
+                };
+                match super::rust_extensions::validators(&editor) {
+                    Ok((disabled, failures)) => {
+                        for failure in failures {
+                            self.record_validator_failure("Rust editor extensions", failure);
+                        }
+                        !disabled.iter().any(|id| id == command_id)
+                    }
+                    Err(error) => {
+                        self.record_validator_failure(
+                            "Rust editor extensions",
+                            format!(
+                                "Editor menu validators could not be read, so their commands are disabled: {error}"
+                            ),
+                        );
+                        false
+                    }
+                }
+            }
+            ExtensionProvider::Native => true,
         }
-        let encoded_args = arguments
-            .iter()
-            .map(|(name, value)| (name.clone(), EditorHostValue::String(value.clone())))
-            .collect();
-        let context = BTreeMap::from([
-            ("commandId".to_owned(), EditorHostValue::String(command_id.to_owned())),
-            ("arguments".to_owned(), EditorHostValue::Object(encoded_args)),
-        ]);
-        let request = EditorHostRequest::new(api::EDITOR_WINDOW_COMMANDS_EXECUTE)
-            .with_argument("context", EditorHostValue::Object(context));
-        acacia_editor_protocol::encode_request(&request)
-            .map_err(|error| error.to_string())
-            .and_then(|encoded| {
-                crate::managed_editor::invoke_startup_json("DispatchStartupRoute", &encoded)
-                    .map_err(|error| error.to_string())
-            })
-            .unwrap_or_else(|error| EditorHostResponse::error(EditorHostErrorKind::HostFailure, error))
+    }
+
+    fn record_validator_failure(&self, source: &str, message: String) {
+        let mut session = self.session.borrow_mut();
+        session.push_console_entry(acacia_editor::state::ConsoleEntry::error(message, source));
+        session.publish_snapshot();
     }
 }
 

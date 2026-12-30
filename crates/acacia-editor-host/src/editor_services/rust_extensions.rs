@@ -310,7 +310,9 @@ fn strings(
 
 /// The commands a Rust editor's validators disable, and the validators
 /// that failed.
-fn validators(editor: &RustEditor) -> Result<(Vec<String>, Vec<String>), crate::editor_events::EditorCodeError> {
+pub(super) fn validators(
+    editor: &RustEditor,
+) -> Result<(Vec<String>, Vec<String>), crate::editor_events::EditorCodeError> {
     let state = editor.call("disabledCommands", Value::Null)?;
     Ok((
         strings(Ok(state["disabled"].clone()))?,

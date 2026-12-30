@@ -62,7 +62,7 @@ internal sealed class EditorHostBridge : IEditorBridge
         ThrowIfFailed(response);
     }
 
-    private static void ThrowIfFailed(EditorHostResponse response)
+    internal static void ThrowIfFailed(EditorHostResponse response)
     {
         if (response.Error is null)
         {
