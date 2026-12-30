@@ -15,7 +15,7 @@ use glam::{Mat4, UVec2, Vec2};
 
 use crate::components::{StreamingConfig, Terrain3D, TerrainTile, TexelRect, TileState};
 use crate::data::{TerrainData, TerrainTileData};
-use crate::gpu_storage::TerrainGpuStorage;
+use crate::gpu_storage::{SLOT_MAP_MIP_SHIFT, SLOT_MAP_SLOT_MASK, TerrainGpuStorage, pack_slot_map_entry};
 use crate::hole_mask::HoleMask;
 use crate::layer::TerrainLayer;
 use crate::layer_upload::upload_terrain_layer_textures_system;
@@ -342,4 +342,125 @@ fn a_debug_pipeline_still_compiling_is_asked_for_again() {
     assert!(pending.is_none(), "the pipeline compiles in the background");
     compiler.release();
     assert!(resources.debug_pipeline_for(&gpu, format).is_some());
+}
+
+#[test]
+fn rebuild_slot_map_packs_resident_mip_and_updates_when_mip_changes() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let alloc = sample_allocation(HeightmapFormat::R32Float, 4);
+    let textures = allocate_terrain_textures(&gpu, alloc).expect("allocate terrain textures");
+    let mut storage = TerrainGpuStorage::new();
+    storage.replace_with(textures, alloc);
+    let slot = storage.assign_slot(UVec2::new(1, 0)).expect("assign tile slot");
+    storage.mark_heightmap_mip_uploaded(slot, 1);
+
+    assert!(
+        storage
+            .rebuild_slot_map(&gpu, UVec2::new(2, 1))
+            .expect("initial rebuild")
+    );
+    assert_eq!(storage.slot_map_entries()[1], pack_slot_map_entry(slot, 1));
+    assert_eq!(storage.slot_map_entries()[1] & SLOT_MAP_SLOT_MASK, slot);
+    assert_eq!(storage.slot_map_entries()[1] >> SLOT_MAP_MIP_SHIFT, 1);
+
+    assert!(
+        !storage
+            .rebuild_slot_map(&gpu, UVec2::new(2, 1))
+            .expect("unchanged rebuild is a no-op")
+    );
+
+    storage.mark_heightmap_mip_uploaded(slot, 0);
+    assert!(
+        storage
+            .rebuild_slot_map(&gpu, UVec2::new(2, 1))
+            .expect("mip refinement rewrites slot map")
+    );
+    assert_eq!(storage.slot_map_entries()[1], pack_slot_map_entry(slot, 0));
+}
+
+#[test]
+fn upload_active_tiles_packs_streamed_mip_and_skips_clamped_reuploads() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let alloc = sample_allocation(HeightmapFormat::R32Float, 4);
+    let textures = allocate_terrain_textures(&gpu, alloc).expect("allocate terrain textures");
+    let mut storage = TerrainGpuStorage::new();
+    storage.replace_with(textures, alloc);
+
+    let data = sample_terrain_data(Vec::new());
+    let mut tile_data = TerrainTileData {
+        coord: UVec2::ZERO,
+        heightmap: vec![0u8; data.heightmap_blob_len()],
+        heightmap_mips: Vec::new(),
+        splatmaps: vec![vec![255u8; data.splatmap_blob_len()]],
+        hole_mask: HoleMask::new(data.heightmap_resolution),
+        detail_density: Vec::new(),
+        normal_map: Vec::new(),
+    };
+    rebuild_derived_tile_data(
+        &mut tile_data,
+        data.heightmap_format,
+        data.height_range,
+        data.tile_world_size,
+    )
+    .expect("build derived terrain tile data");
+
+    let terrain_handle = loaded(AssetId::new(), data);
+    let tile_handle = loaded(AssetId::new(), tile_data);
+
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainTile>("TerrainTile");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    world.register_component::<Parent>("Parent");
+    world.insert_resource(gpu.clone());
+
+    let terrain_entity = world.spawn();
+    world.add_component(terrain_entity, sample_terrain_component(terrain_handle));
+    world.add_component(terrain_entity, storage);
+
+    let tile_entity = world.spawn();
+    let mut tile = TerrainTile::unloaded(UVec2::ZERO);
+    tile.state = TileState::Active;
+    tile.target_mip = 5;
+    tile.tile_data = Some(tile_handle);
+    world.add_component(tile_entity, tile);
+    world.add_component(tile_entity, Parent(terrain_entity));
+
+    upload_active_tiles_system(&mut world);
+    {
+        let storage = world.get_component::<TerrainGpuStorage>(terrain_entity).unwrap();
+        let slot = storage.slot_for(UVec2::ZERO).expect("tile has GPU slot");
+        assert_eq!(storage.uploaded_heightmap_mip(slot), Some(1));
+        assert_eq!(storage.slot_map_entries()[0], pack_slot_map_entry(slot, 1));
+    }
+
+    // A second tick with the same clamped target_mip must not re-upload.
+    let before = gpu.transfer_statistics();
+    upload_active_tiles_system(&mut world);
+    let after = gpu.transfer_statistics();
+    assert_eq!(
+        after.staged_texture_bytes, before.staged_texture_bytes,
+        "clamped target_mip must not trigger repeated texture uploads"
+    );
+
+    // Editing a distant tile at mip > 0 must upload its active mip cleanly and clear dirty_region.
+    {
+        let mut tile = world.get_component_mut::<TerrainTile>(tile_entity).unwrap();
+        tile.dirty_region = Some(TexelRect {
+            x: 1,
+            y: 1,
+            width: 2,
+            height: 2,
+        });
+    }
+    upload_active_tiles_system(&mut world);
+    let tile = world.get_component::<TerrainTile>(tile_entity).unwrap();
+    assert!(tile.dirty_region.is_none());
+    let storage = world.get_component::<TerrainGpuStorage>(terrain_entity).unwrap();
+    let slot = storage.slot_for(UVec2::ZERO).unwrap();
+    assert_eq!(storage.uploaded_heightmap_mip(slot), Some(1));
 }

@@ -75,6 +75,20 @@ fn layer_upload_cache_is_keyed_by_slot_and_channel() {
     assert_eq!(storage.uploaded_layer_texture(1, 1), None);
 }
 
+#[test]
+fn pack_slot_map_entry_encodes_slot_and_mip_without_colliding_with_unloaded() {
+    assert_eq!(pack_slot_map_entry(0, 0), 0);
+    let packed = pack_slot_map_entry(5, 2);
+    assert_ne!(packed, SLOT_MAP_UNLOADED);
+    assert_eq!(packed & SLOT_MAP_SLOT_MASK, 5);
+    assert_eq!(packed >> SLOT_MAP_MIP_SHIFT, 2);
+
+    let max_valid = pack_slot_map_entry(SLOT_MAP_SLOT_MASK, 13);
+    assert_ne!(max_valid, SLOT_MAP_UNLOADED);
+    assert_eq!(max_valid & SLOT_MAP_SLOT_MASK, SLOT_MAP_SLOT_MASK);
+    assert_eq!(max_valid >> SLOT_MAP_MIP_SHIFT, 13);
+}
+
 fn dummy_terrain() -> Terrain3D {
     use acacia_core::AssetId;
     use acacia_loader::Handle;

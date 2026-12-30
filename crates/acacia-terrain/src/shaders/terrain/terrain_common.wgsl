@@ -146,6 +146,9 @@ struct TerrainFrameUniform {
 // vertex shader falls back to height_min (a degenerate flat
 // surface at the bottom of the height range) when it reads this.
 const SLOT_MAP_UNLOADED: u32 = 0xFFFFFFFFu;
+// Packed tile-slot-map bit layout: `(uploaded_mip << 24u) | slot`.
+const TILE_SLOT_MASK: u32 = 0x00FFFFFFu;
+const TILE_MIP_SHIFT: u32 = 24u;
 
 struct RingInstance {
     // XZ corner of the ring (snapped to its own texel grid). The vertex
@@ -190,12 +193,19 @@ const HEIGHT_BLEND_RANGE: f32 = 0.2;
 // Helper functions
 // ---------------------------------------------------------------------------
 
-// Sample the heightmap at the given UV and tile-array slot, returning the
-// world-space height in metres.
-fn sample_height(uv: vec2<f32>, slot: u32, tex: texture_2d_array<f32>, samp: sampler, frame: TerrainFrameUniform) -> f32 {
-    // textureSampleLevel with explicit LOD 0 — heightmap mip selection is
-    // driven by the streaming layer, not the GPU's automatic gradient.
-    let raw = textureSampleLevel(tex, samp, uv, i32(slot), 0.0).r;
+// Sample the heightmap at the given UV, tile-array slot, and resident mip
+// level, returning the world-space height in metres.
+fn sample_height(
+    uv: vec2<f32>,
+    slot: u32,
+    mip: u32,
+    tex: texture_2d_array<f32>,
+    samp: sampler,
+    frame: TerrainFrameUniform,
+) -> f32 {
+    // Explicit mip level from the tile slot map: heightmap mip selection is
+    // driven by the streaming layer rather than screen-space derivatives.
+    let raw = textureSampleLevel(tex, samp, uv, i32(slot), f32(mip)).r;
     if (frame.heightmap_format == 0u) {
         // R16Unorm -> world height via height_range
         return frame.height_min + raw * (frame.height_max - frame.height_min);
@@ -232,14 +242,9 @@ fn splatmap_array_layer(slot: u32, chunk: u32) -> u32 {
 // (negative) coord for positions outside the grid so the caller can
 // short-circuit to the fallback height.
 //
-// Shared across stages: the vertex shader calls this to choose the
-// heightmap array slot for displacement, and the fragment shader
-// calls it for per-pixel splatmap / hole / normal sampling. Lives in
-// `terrain_common.wgsl` so both `terrain_vertex.wgsl` and
-// `terrain_fragment.wgsl` see the same definition without
-// duplicating the helper. Only references `frame` (declared by every
-// entry-point file), so the shadow / debug shaders that don't bind
-// the slot map still compile cleanly.
+// Shared across every terrain pipeline (GBuffer, forward, shadow, debug)
+// so vertex displacement, shadows, debug LOD, and per-fragment splat /
+// hole / normal sampling all resolve the same tile slot and resident mip.
 struct TileLookup {
     tile_coord: vec2<i32>,
     tile_uv: vec2<f32>,
@@ -254,6 +259,44 @@ fn lookup_tile(world_xz: vec2<f32>) -> TileLookup {
     out.tile_coord = vec2<i32>(tile_f);
     out.tile_uv = scaled - tile_f;
     return out;
+}
+
+// Look up the packed `(mip << 24) | slot` entry for the tile containing
+// `world_xz`, or `SLOT_MAP_UNLOADED` outside the grid or for unloaded tiles.
+fn lookup_tile_entry(world_xz: vec2<f32>) -> u32 {
+    let lookup = lookup_tile(world_xz);
+    let gw = i32(frame.grid_size.x);
+    let gh = i32(frame.grid_size.y);
+    if (lookup.tile_coord.x < 0 || lookup.tile_coord.y < 0
+        || lookup.tile_coord.x >= gw || lookup.tile_coord.y >= gh) {
+        return SLOT_MAP_UNLOADED;
+    }
+    let map_index = u32(lookup.tile_coord.y) * frame.grid_size.x + u32(lookup.tile_coord.x);
+    return tile_slot_map[map_index];
+}
+
+// Look up the unpacked heightmap/splatmap/normal/hole array-layer slot for
+// the tile containing `world_xz`, or `SLOT_MAP_UNLOADED` when unloaded.
+fn lookup_tile_slot(world_xz: vec2<f32>) -> u32 {
+    let entry = lookup_tile_entry(world_xz);
+    if (entry == SLOT_MAP_UNLOADED) {
+        return SLOT_MAP_UNLOADED;
+    }
+    return entry & TILE_SLOT_MASK;
+}
+
+// Multi-tile heightmap sample: resolves the tile slot and its resident
+// heightmap mip level from `tile_slot_map` and samples at the within-tile UV.
+// Returns `frame.height_min` for out-of-bounds or unloaded tiles.
+fn sample_height_multitile(world_xz: vec2<f32>) -> f32 {
+    let entry = lookup_tile_entry(world_xz);
+    if (entry == SLOT_MAP_UNLOADED) {
+        return frame.height_min;
+    }
+    let slot = entry & TILE_SLOT_MASK;
+    let mip = entry >> TILE_MIP_SHIFT;
+    let lookup = lookup_tile(world_xz);
+    return sample_height(lookup.tile_uv, slot, mip, heightmap_tex, heightmap_samp, frame);
 }
 
 // NOTE: the hole-mask read helper is intentionally NOT a function.

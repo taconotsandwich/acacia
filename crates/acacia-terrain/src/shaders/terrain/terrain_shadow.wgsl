@@ -32,6 +32,7 @@ struct LightViewUniform {
 @group(1) @binding(1) var<uniform> ring: RingPushConstants;
 @group(2) @binding(0) var heightmap_tex: texture_2d_array<f32>;
 @group(2) @binding(1) var heightmap_samp: sampler;
+@group(2) @binding(7) var<storage, read> tile_slot_map: array<u32>;
 
 @vertex
 fn vs_shadow(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec4<f32> {
@@ -42,8 +43,7 @@ fn vs_shadow(@builtin(vertex_index) vertex_index: u32) -> @builtin(position) vec
 
     let local_xz = vec2<f32>(f32(gx), f32(gy)) * ring.cell_scale;
     let world_xz = ring.world_offset + local_xz;
-    let uv = ring.heightmap_uv_offset + (local_xz / (ring.cell_scale * f32(res))) * ring.heightmap_uv_scale;
-    let height = sample_height(uv, ring.lod_level, heightmap_tex, heightmap_samp, frame);
+    let height = sample_height_multitile(world_xz);
     let world_position = vec3<f32>(world_xz.x, height, world_xz.y);
     return cascade_view_proj.view_projection * vec4<f32>(world_position, 1.0);
 }

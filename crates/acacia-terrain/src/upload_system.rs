@@ -175,10 +175,15 @@ fn schedule_upload(
     let existing_slot = storage.slot_for(tile.coord);
     let dirty = tile.dirty_region;
     let already_uploaded_mip = existing_slot.and_then(|s| storage.uploaded_heightmap_mip(s));
+    let max_gpu_mip = storage
+        .textures()
+        .map_or(0, |textures| textures.heightmap_mip_count.saturating_sub(1));
+    let max_asset_mip = tile_data.heightmap_mips.len() as u32;
+    let desired_mip = tile.target_mip.min(max_gpu_mip).min(max_asset_mip);
     let mip_needs_refresh = match (existing_slot, already_uploaded_mip) {
         (None, _) => true,
         (Some(_), None) => true,
-        (Some(_), Some(uploaded)) => uploaded != tile.target_mip,
+        (Some(_), Some(uploaded)) => uploaded != desired_mip,
     };
     let needs_upload = existing_slot.is_none() || dirty.is_some() || mip_needs_refresh;
     if !needs_upload {
@@ -329,12 +334,13 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             // mip 1 lives at index 0 of heightmap_mips, etc.
             &job.heightmap_mips[(effective_mip - 1) as usize][..]
         };
-        let result = if let Some(rect) = job.dirty_region {
-            // Authoring path: rect uploads always target mip 0 with
-            // the base bytes because the rect is in level-0 vertex
-            // coordinates. The mip refinement still happens via the
-            // separate mip-upload branch on the next tick when the
-            // dirty region clears.
+        let use_partial_heightmap_rect = effective_mip == 0 && storage.uploaded_heightmap_mip(job.slot) == Some(0);
+        let result = if let Some(rect) = job.dirty_region
+            && use_partial_heightmap_rect
+        {
+            // Authoring path: rect uploads write mip 0 in place when mip 0 is
+            // already resident; otherwise upload the full active mip so the
+            // shader never samples uninitialized texels.
             upload_tile_heightmap_rect(&gpu, textures, job.slot, rect, &job.heightmap)
         } else {
             upload_tile_heightmap_mip(&gpu, textures, job.slot, effective_mip, heightmap_bytes)

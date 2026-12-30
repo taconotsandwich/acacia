@@ -22,7 +22,8 @@ use acacia_terrain::engine::terrain3d::{
 };
 use acacia_terrain::tile_loader::derived::rebuild_derived_tile_data;
 use acacia_terrain::{
-    HoleMask, MAX_BASE_RESOLUTION, Terrain3D, TerrainDebugSettings, TerrainRenderPlugin3D, TerrainTile, TileState,
+    HoleMask, MAX_BASE_RESOLUTION, StreamingConfig, Terrain3D, TerrainDebugSettings, TerrainGpuStorage,
+    TerrainPlugin3D, TerrainRenderPlugin3D, TerrainStreamingSource, TerrainTile, TileState,
 };
 use glam::{Quat, UVec2, Vec2, Vec3};
 
@@ -409,4 +410,311 @@ fn a_forward_camera_lights_the_terrain_as_a_mesh_of_its_surface() {
             }
         }
     }
+}
+
+fn flat_r16_tile(
+    coord: UVec2,
+    resolution: u32,
+    raw_height: u16,
+    height_range: (f32, f32),
+    tile_world_size: f32,
+) -> acacia_terrain::TerrainTileData {
+    let mut tile = new_terrain_tile_data(TerrainTileDataFields {
+        coord,
+        heightmap: raw_height.to_le_bytes().repeat((resolution * resolution) as usize),
+        heightmap_mips: Vec::new(),
+        splatmaps: Vec::new(),
+        hole_mask: HoleMask::new(resolution),
+        detail_density: Vec::new(),
+        normal_map: Vec::new(),
+    });
+    rebuild_derived_tile_data(&mut tile, HeightmapFormat::R16Unorm, height_range, tile_world_size).unwrap();
+    tile
+}
+
+fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streaming: bool, expected_mip: u32) -> Vec<u8> {
+    let tile_size = 64.0;
+    let resolution = 17;
+    let height_range = (-60.0, 0.0);
+    // Flat height at y = -10.0 (5/6 up the [-60, 0] range), well above height_min = -60.
+    let raw_height = ((50.0_f32 / 60.0) * 65535.0).round() as u16;
+    let (mut app, target, camera) = super::composed_mixed_app(gpu, false, TERRAIN_REGISTRIES, true, 1);
+    app.add_plugin(TerrainPlugin3D);
+    app.add_plugin(TerrainRenderPlugin3D);
+    app.world.register_component::<Parent>("Parent");
+    app.world
+        .register_component::<acacia_ecs::hierarchy::Children>("Children");
+    app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    super::look_at_z0_from_z111(&mut app, camera);
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 10.0, 111.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
+    app.world.add_component(camera, TerrainStreamingSource::default());
+
+    let sun = app.world.spawn();
+    app.world.add_component(sun, DirectionalLight3D::default());
+    app.world.add_component(
+        sun,
+        acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_x(FRAC_PI_2), Vec3::ONE),
+    );
+
+    let data = new_terrain_data(TerrainDataFields {
+        grid_size: UVec2::ONE,
+        tile_world_size: tile_size,
+        height_range,
+        heightmap_resolution: resolution,
+        heightmap_format: HeightmapFormat::R16Unorm,
+        splatmap_resolution: resolution,
+        layers: Vec::new(),
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
+        tile_path_prefix: String::new(),
+    });
+    let mut streaming = StreamingConfig::default();
+    streaming.load_distance = load_distance;
+    streaming.hysteresis_margin = 50.0;
+    streaming.mip_streaming = mip_streaming;
+    let terrain = app.world.spawn();
+    app.world.add_component(
+        terrain,
+        Terrain3D::default()
+            .with_terrain_data(loaded(data))
+            .with_grid_size(UVec2::ONE)
+            .with_tile_world_size(tile_size)
+            .with_world_origin_xz(Vec2::splat(-tile_size * 0.5))
+            .with_clipmap_levels(4)
+            .with_clipmap_base_resolution(32)
+            .with_collision_resolution(0)
+            .with_streaming_config(streaming),
+    );
+    let tile_entity = app.world.spawn();
+    let tile = flat_r16_tile(UVec2::ZERO, resolution, raw_height, height_range, tile_size);
+    app.world.add_component(
+        tile_entity,
+        TerrainTile {
+            coord: UVec2::ZERO,
+            state: TileState::Active,
+            tile_data: Some(loaded(tile)),
+            dirty_region: None,
+            pending_collider_rebuild: false,
+            pending_save: false,
+            target_mip: 0,
+            scripted: false,
+        },
+    );
+    app.world.set_parent(tile_entity, terrain);
+
+    fill_green(&app, &target, gpu);
+    let pixels = render(&mut app, &target, gpu);
+    let storage = app.world.get_component::<TerrainGpuStorage>(terrain).unwrap();
+    let slot = storage.slot_for(UVec2::ZERO).expect("tile occupies a GPU slot");
+    assert_eq!(
+        storage.uploaded_heightmap_mip(slot),
+        Some(expected_mip),
+        "mip_streaming={mip_streaming}, load_distance={load_distance}: uploaded mip must match streaming target"
+    );
+    pixels
+}
+
+#[test]
+fn far_terrain_matches_with_mip_streaming_on_and_off() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for (load_distance, streamed_mip) in [(150.0, 1_u32), (100.0, 2_u32)] {
+        let streamed = render_streamed_far_terrain(&gpu, load_distance, true, streamed_mip);
+        let unstreamed = render_streamed_far_terrain(&gpu, load_distance, false, 0);
+        // Row 42 at center hits the elevated y = -10 terrain tile (well above height_min = -60).
+        let center_offset = ((42 * SIZE + SIZE / 2) * 4) as usize;
+        let ref_px: [u8; 4] = unstreamed[center_offset..center_offset + 4].try_into().unwrap();
+        assert!(
+            ref_px[0].abs_diff(ref_px[1]) <= 1 && ref_px[1].abs_diff(ref_px[2]) <= 1 && ref_px[0] >= 64,
+            "mip {streamed_mip}: reference unstreamed pixel must show lit grey terrain, got {ref_px:?}"
+        );
+        let got_px: [u8; 4] = streamed[center_offset..center_offset + 4].try_into().unwrap();
+        assert!(
+            got_px.iter().zip(ref_px).all(|(a, b)| a.abs_diff(b) <= 2),
+            "mip {streamed_mip}: streamed terrain pixel {got_px:?} must match unstreamed {ref_px:?}"
+        );
+        let mismatched = streamed
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(unstreamed.as_chunks::<4>().0)
+            .filter(|(a, b)| !a.iter().zip(b.iter()).all(|(x, y)| x.abs_diff(*y) <= 2))
+            .count();
+        assert_eq!(
+            mismatched, 0,
+            "mip {streamed_mip}: {mismatched} pixels differed between mip_streaming=true and mip_streaming=false"
+        );
+    }
+}
+
+fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_core::Entity {
+    let tile_size = 128.0;
+    let resolution = 17;
+    let height_range = (-20.0, 10.0);
+    app.add_plugin(TerrainRenderPlugin3D);
+    app.world.register_component::<Terrain3D>("Terrain3D");
+    app.world.register_component::<TerrainTile>("TerrainTile");
+    app.world.register_component::<Parent>("Parent");
+    let data = new_terrain_data(TerrainDataFields {
+        grid_size: UVec2::new(2, 1),
+        tile_world_size: tile_size,
+        height_range,
+        heightmap_resolution: resolution,
+        heightmap_format: HeightmapFormat::R16Unorm,
+        splatmap_resolution: resolution,
+        layers: Vec::new(),
+        collision_resolution: 0,
+        friction: 1.0,
+        restitution: 0.0,
+        collision_filter: acacia_ecs::CollisionFilter {
+            membership: u32::MAX,
+            mask: u32::MAX,
+        },
+        tile_path_prefix: String::new(),
+    });
+    let terrain = app.world.spawn();
+    app.world.add_component(
+        terrain,
+        Terrain3D::default()
+            .with_terrain_data(loaded(data))
+            .with_grid_size(UVec2::new(2, 1))
+            .with_tile_world_size(tile_size)
+            .with_world_origin_xz(Vec2::new(-tile_size, -tile_size * 0.5))
+            .with_clipmap_levels(clipmap_levels)
+            .with_clipmap_base_resolution(64)
+            .with_collision_resolution(0),
+    );
+    // Tile (0, 0) gets slot 0 at y = -20; tile (1, 0) gets slot 1 at y = +10.
+    for (coord, raw_height) in [(UVec2::new(0, 0), 0_u16), (UVec2::new(1, 0), u16::MAX)] {
+        let tile = flat_r16_tile(coord, resolution, raw_height, height_range, tile_size);
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            TerrainTile {
+                coord,
+                state: TileState::Active,
+                tile_data: Some(loaded(tile)),
+                dirty_region: None,
+                pending_collider_rebuild: false,
+                pending_save: false,
+                target_mip: 0,
+                scripted: true,
+            },
+        );
+        app.world.add_component(entity, Parent(terrain));
+    }
+    terrain
+}
+
+fn render_two_tile_shadow_center(gpu: &GpuDevice, clipmap_levels: u32, light_dir: Vec3) -> [u8; 4] {
+    let (mut app, target, camera) = super::composed_mixed_app(gpu, false, TERRAIN_REGISTRIES, true, 1);
+    let terrain = spawn_two_tile_step_terrain(&mut app, clipmap_levels);
+    app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+    super::look_at_z0_from_z111(&mut app, camera);
+    let pitch = 20.0_f32.atan2(32.0);
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(-16.0, 0.0, 48.0),
+        Quat::from_rotation_y(std::f32::consts::PI) * Quat::from_rotation_x(pitch),
+        Vec3::ONE,
+    );
+    {
+        let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+    }
+    let sun = app.world.spawn();
+    app.world.add_component(
+        sun,
+        DirectionalLight3D::default()
+            .with_intensity(3.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
+    app.world.add_component(
+        sun,
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::ZERO,
+            Quat::from_rotation_arc(Vec3::Z, light_dir.normalize()),
+            Vec3::ONE,
+        ),
+    );
+    app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0005;
+
+    fill_green(&app, &target, gpu);
+    let pixels = render(&mut app, &target, gpu);
+    let storage = app.world.get_component::<TerrainGpuStorage>(terrain).unwrap();
+    assert_eq!(storage.slot_for(UVec2::new(0, 0)), Some(0));
+    assert_eq!(storage.slot_for(UVec2::new(1, 0)), Some(1));
+    pixel(&pixels, SIZE / 2)
+}
+
+#[test]
+fn multi_tile_terrain_casts_shadows_from_the_right_tile_slot() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for clipmap_levels in [1_u32, 2_u32] {
+        // Shining from +X (the +10m plateau on tile (1, 0)) down onto tile (0, 0) at -20m casts a shadow.
+        let shadowed = render_two_tile_shadow_center(&gpu, clipmap_levels, Vec3::new(-1.0, -1.0, 0.0));
+        // Shining from -X (no higher terrain to the west) leaves tile (0, 0) directly lit.
+        let lit = render_two_tile_shadow_center(&gpu, clipmap_levels, Vec3::new(1.0, -1.0, 0.0));
+        assert!(
+            lit[1] >= 64 && lit[0].abs_diff(lit[1]) <= 2 && lit[1].abs_diff(lit[2]) <= 2,
+            "clipmap_levels={clipmap_levels}: unblocked west light must illuminate tile (0, 0), got {lit:?}"
+        );
+        assert!(
+            lit[1] >= shadowed[1].saturating_add(48),
+            "clipmap_levels={clipmap_levels}: tall tile (1, 0) must shadow tile (0, 0): \
+             lit {lit:?}, shadowed {shadowed:?}"
+        );
+    }
+}
+
+#[test]
+fn multi_tile_terrain_debug_lod_reads_each_tiles_own_slot() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera) = super::composed_mixed_app(&gpu, false, TERRAIN_REGISTRIES, true, 1);
+    let terrain = spawn_two_tile_step_terrain(&mut app, 1);
+    super::look_at_z0_from_z111(&mut app, camera);
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 15.0, 48.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
+    show_lod_overlay_only(&mut app);
+    fill_green(&app, &target, &gpu);
+    let pixels = render(&mut app, &target, &gpu);
+    let storage = app.world.get_component::<TerrainGpuStorage>(terrain).unwrap();
+    assert_eq!(storage.slot_for(UVec2::new(0, 0)), Some(0));
+    assert_eq!(storage.slot_for(UVec2::new(1, 0)), Some(1));
+
+    let sample = |x: u32, y: u32| -> [u8; 4] {
+        let start = ((y * SIZE + x) * 4) as usize;
+        pixels[start..start + 4].try_into().unwrap()
+    };
+    // Row 46: right half (x = 48) hits tile (1, 0) at y = +10; left half (x = 16) is sky above tile (0, 0) at y = -20.
+    let left = sample(16, 46);
+    let right = sample(48, 46);
+    let lod0_pink = Pixel::Is([249, 149, 149, 255]);
+    assert!(
+        Pixel::Reddish.matches(left),
+        "left half above low tile (0, 0) must show camera clear, got {left:?}"
+    );
+    assert!(
+        lod0_pink.matches(right),
+        "right half over tall tile (1, 0) must show LOD 0 overlay, got {right:?}"
+    );
 }
