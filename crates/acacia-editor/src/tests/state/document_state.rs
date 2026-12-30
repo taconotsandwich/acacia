@@ -302,3 +302,108 @@ fn set_refreshed_assets_rebuilds_instances_from_reimported_fragments() {
         "rebuilding the expanded instance must preserve authored undo history"
     );
 }
+
+#[test]
+fn world_document_generation_tracks_replacements_and_ignores_save_as() {
+    let mut state = EditorState::default();
+    let initial = state.world_document_generation();
+
+    state.new_world("assets/worlds/main.acacia");
+    let created = state.world_document_generation();
+    assert_ne!(
+        created, initial,
+        "creating a world must advance world_document_generation"
+    );
+
+    let saved_file = state.to_node_file().expect("valid world file");
+    state
+        .load_world_document("assets/worlds/main.acacia", saved_file.clone())
+        .expect("reload same world file");
+    let reloaded = state.world_document_generation();
+    assert_ne!(
+        reloaded, created,
+        "reloading or reverting the same world path and header id must advance generation"
+    );
+
+    state
+        .set_world_document_path("assets/worlds/renamed.acacia")
+        .expect("save as path update");
+    assert_eq!(
+        state.world_document_generation(),
+        reloaded,
+        "Save As path change must not advance world_document_generation"
+    );
+
+    state.close_world_document();
+    let closed = state.world_document_generation();
+    assert_ne!(closed, reloaded, "closing an open world must advance generation");
+
+    state.close_world_document();
+    assert_eq!(
+        state.world_document_generation(),
+        closed,
+        "closing when no world is open must not advance generation"
+    );
+
+    state.new_world("assets/worlds/main.acacia");
+    let reopened = state.world_document_generation();
+    state.set_project("Other", "/tmp/other", "Ready");
+    let after_project = state.world_document_generation();
+    assert_ne!(
+        after_project, reopened,
+        "switching project while a world is open must advance generation"
+    );
+
+    let mut replacement = EditorState::default();
+    replacement
+        .load_world_document("assets/worlds/main.acacia", saved_file)
+        .expect("open in replacement state");
+    assert_ne!(
+        replacement.world_document_generation(),
+        reopened,
+        "a fresh state opening a world must receive a distinct generation"
+    );
+}
+
+#[test]
+fn session_undo_state_accessors_match_snapshot_and_scopes() {
+    let mut session = crate::session::EditorSession::new();
+    session.new_world(Some("assets/worlds/main.acacia".to_string()));
+    assert!(!session.can_undo());
+    assert!(!session.can_redo());
+    assert_eq!(session.next_undo_label(), None);
+    assert_eq!(session.next_redo_label(), None);
+
+    let gen_before = session.world_document_generation();
+    assert!(session.create_node().is_success());
+    assert_eq!(session.world_document_generation(), gen_before);
+    assert!(session.can_undo());
+    assert!(!session.can_redo());
+    assert_eq!(session.next_undo_label(), Some("Create node Node"));
+    assert_eq!(session.next_undo_label(), Some(session.snapshot().undo_label.as_str()));
+    assert_eq!(session.next_redo_label(), None);
+
+    let scope = session.begin_operation_scope("Batch");
+    assert!(
+        !session.can_undo(),
+        "can_undo must be false while an operation scope is open"
+    );
+    assert!(
+        !session.can_redo(),
+        "can_redo must be false while an operation scope is open"
+    );
+    assert!(session.end_operation_scope(scope).is_success());
+    assert!(session.can_undo());
+
+    assert!(session.undo().is_success());
+    assert!(!session.can_undo());
+    assert!(session.can_redo());
+    assert_eq!(session.next_undo_label(), None);
+    assert_eq!(session.next_redo_label(), Some("Create node Node"));
+
+    assert!(session.redo().is_success());
+    assert!(session.can_undo());
+    assert!(!session.can_redo());
+    assert_eq!(session.next_undo_label(), Some("Create node Node"));
+    assert_eq!(session.next_redo_label(), None);
+}

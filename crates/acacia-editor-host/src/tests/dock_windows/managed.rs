@@ -548,9 +548,7 @@ fn failed_extension_reload_keeps_extension_tabs_in_dock_layout() {
     impl DeclarationProducer for StopFailsProducer {
         fn reload_declarations(
             &self,
-            _: Option<&std::path::Path>,
-            _: Option<&crate::managed_editor::ManagedWindowStateInput>,
-            _: &[String],
+            _: crate::managed_editor::DeclarationLoadRequest<'_>,
             validate: &dyn Fn(
                 &crate::managed_editor::ManagedEditorDeclarations,
             ) -> Result<(), crate::managed_editor::ManagedEditorLoadError>,

@@ -128,7 +128,7 @@ mod linked;
 pub use linked::LinkedEditorSession;
 mod linked_editors;
 pub use acacia_script_manifest::editor::PACKAGE_SCHEME;
-pub use linked_editors::LinkedEditors;
+pub use linked_editors::{CodeLoadReason, CodeUnloadReason, LinkedEditors};
 #[cfg(feature = "plugin")]
 mod package_assets;
 #[cfg(feature = "plugin")]
@@ -138,6 +138,16 @@ pub mod routes;
 
 #[doc(hidden)]
 pub mod __private {
+    pub use crate::linked_editors::{CodeLoadReason, CodeUnloadReason};
+
+    pub fn parse_code_load_reason(value: &str) -> Result<CodeLoadReason, String> {
+        CodeLoadReason::from_wire(value)
+    }
+
+    pub fn parse_code_unload_reason(value: &str) -> Result<CodeUnloadReason, String> {
+        CodeUnloadReason::from_wire(value)
+    }
+
     #[cfg(feature = "plugin")]
     pub use crate::assets::run_asset_postprocessor;
     #[cfg(feature = "plugin")]

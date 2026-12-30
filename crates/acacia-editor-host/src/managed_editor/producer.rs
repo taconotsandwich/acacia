@@ -9,6 +9,15 @@ use super::declarations::ManagedEditorDeclarations;
 /// project key.
 pub type NativeLibraries = BTreeMap<String, String>;
 
+/// Inputs for loading managed editor declarations for a project.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct DeclarationLoadRequest<'a> {
+    pub project_root: Option<&'a Path>,
+    pub extra_plugin_assembly: Option<&'a Path>,
+    pub window_state: Option<&'a super::ManagedWindowStateInput>,
+    pub engine_packages: &'a [String],
+}
+
 /// Source of the editor's startup declarations for one open project.
 ///
 /// [`CoreClrDeclarationProducer`] asks the managed editor for the declarations
@@ -16,14 +25,7 @@ pub type NativeLibraries = BTreeMap<String, String>;
 /// shared path in [`super::declarations`], so every producer's declarations
 /// parse identically.
 pub trait DeclarationProducer {
-    /// Load (or reload) the startup declarations. `extra_plugin_assembly` is the
-    /// open project's compiled script assembly, when it already exists, so a
-    /// producer can pick up plugin types the project itself defines.
-    /// `window_state` supplies that project's identity, storage location, and
-    /// already-read managed window states; `None` keeps metadata-only and
-    /// fixture sessions off the filesystem.
-    /// `engine_packages` are the open project's enabled engine packages; the
-    /// declarations other engine packages own are left out.
+    /// Load (or reload) the startup declarations for `request`.
     /// A producer that runs code calls `before_stop` after candidate
     /// validation passes and before stopping old code (marking the point of
     /// no return), then calls `after_stop` once its old code has stopped and
@@ -31,9 +33,7 @@ pub trait DeclarationProducer {
     /// import.
     fn reload_declarations(
         &self,
-        extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&super::ManagedWindowStateInput>,
-        engine_packages: &[String],
+        request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -48,9 +48,12 @@ pub trait DeclarationProducer {
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         self.reload_declarations(
-            extra_plugin_assembly,
-            window_state,
-            engine_packages,
+            DeclarationLoadRequest {
+                project_root: None,
+                extra_plugin_assembly,
+                window_state,
+                engine_packages,
+            },
             validate,
             &|| {},
             &|| Ok(NativeLibraries::new()),
@@ -65,21 +68,12 @@ pub struct CoreClrDeclarationProducer;
 impl DeclarationProducer for CoreClrDeclarationProducer {
     fn reload_declarations(
         &self,
-        extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&super::ManagedWindowStateInput>,
-        engine_packages: &[String],
+        request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-        coreclr_startup_declarations(
-            extra_plugin_assembly,
-            window_state,
-            engine_packages,
-            validate,
-            before_stop,
-            after_stop,
-        )
+        coreclr_startup_declarations(request, validate, before_stop, after_stop)
     }
 }
 

@@ -333,7 +333,8 @@ public partial class SourceGeneratorTests
         Assert.Equal(4, messages.Length);
         Assert.Contains(messages, message =>
             message.Contains(
-                "[OnCodeLoaded] method 'Hooks.Loaded(int)' must be static, return void and take no parameters"
+                "[OnCodeLoaded] method 'Hooks.Loaded(int)' must be static, return void, and take no parameters "
+                    + "or one CodeLoadReason parameter"
             )
         );
         Assert.Contains(messages, message =>
@@ -649,6 +650,113 @@ public partial class SourceGeneratorTests
     }
 
     [Fact]
+    public void LifecycleHooks_AcceptZeroArgsOrMatchingReason()
+    {
+        const string source = """
+            using Acacia.Editor;
+
+            namespace Studio
+            {
+                public static class Hooks
+                {
+                    public static string? Log;
+
+                    private static void Append(string value) => Log = Log is null ? value : Log + "|" + value;
+
+                    [OnCodeLoaded]
+                    public static void LoadedNoArg() => Append("loaded0");
+
+                    [OnCodeLoaded]
+                    private static void LoadedPrivate(CodeLoadReason reason) => Append("loaded:" + reason);
+
+                    [OnCodeInitializing]
+                    public static void InitializingPublic(CodeLoadReason reason) => Append("init:" + reason);
+
+                    [OnCodeDeinitializing]
+                    private static void DeinitializingPrivate(CodeUnloadReason reason) => Append("deinit:" + reason);
+
+                    [OnCodeUnloading]
+                    public static void UnloadingPublic(CodeUnloadReason reason) => Append("unload:" + reason);
+
+                    [OnCodeUnloading]
+                    private static void UnloadingNoArg() => Append("unload0");
+
+                    [OnExitingEditMode]
+                    public static void ExitingEdit() => Append("exitEdit");
+                }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        Assert.Empty(fixture.Errors);
+        fixture.Run(declared =>
+        {
+            Assert.Equal(
+                new[]
+                {
+                    "hook CodeDeinitializing Studio.Hooks DeinitializingPrivate 0 unload",
+                    "hook CodeUnloading Studio.Hooks UnloadingNoArg 0",
+                    "hook CodeUnloading Studio.Hooks UnloadingPublic 0 unload",
+                    "hook CodeLoaded Studio.Hooks LoadedNoArg 0",
+                    "hook CodeLoaded Studio.Hooks LoadedPrivate 0 load",
+                    "hook CodeInitializing Studio.Hooks InitializingPublic 0 load",
+                    "hook ExitingEditMode Studio.Hooks ExitingEdit 0",
+                },
+                declared.Entries
+            );
+
+            declared.Runs[0]();
+            declared.Runs[1]();
+            declared.Runs[2]();
+            declared.InvokeLoadHook(0, "Initial");
+            declared.InvokeLoadHook(1, "Reload");
+            declared.InvokeUnloadHook(0, "Reload");
+            declared.InvokeUnloadHook(1, "Shutdown");
+            Assert.Equal(
+                "unload0|loaded0|exitEdit|loaded:Initial|init:Reload|deinit:Reload|unload:Shutdown",
+                declared.StaticField("Studio.Hooks", "Log")
+            );
+        });
+    }
+
+    [Fact]
+    public void LifecycleHooks_RejectInvalidReasonParameters()
+    {
+        const string source = """
+            using Acacia.Editor;
+
+            public static class BadHooks
+            {
+                [OnCodeLoaded] public static void WrongLoadEnum(CodeUnloadReason reason) { }
+                [OnCodeInitializing] public static void ExtraArg(CodeLoadReason reason, int extra) { }
+                [OnCodeLoaded] public static void RefArg(ref CodeLoadReason reason) { }
+                [OnCodeDeinitializing] public static void WrongUnloadEnum(CodeLoadReason reason) { }
+                [OnCodeUnloading] public static void StringArg(string reason) { }
+                [OnExitingEditMode] public static void PlayWithLoad(CodeLoadReason reason) { }
+                [OnExitingPlayMode] public static void PlayWithUnload(CodeUnloadReason reason) { }
+                [OnEnteringEditMode] public static void PlayWithInt(int value) { }
+            }
+            """;
+
+        EditorFixture fixture = RunEditorGenerator(source);
+
+        string[] diagnostics = fixture
+            .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
+            .Select(diagnostic => diagnostic.GetMessage())
+            .ToArray();
+        Assert.Equal(8, diagnostics.Length);
+        Assert.Contains(diagnostics, m => m.Contains("WrongLoadEnum") && m.Contains("CodeLoadReason"));
+        Assert.Contains(diagnostics, m => m.Contains("ExtraArg") && m.Contains("CodeLoadReason"));
+        Assert.Contains(diagnostics, m => m.Contains("RefArg") && m.Contains("CodeLoadReason"));
+        Assert.Contains(diagnostics, m => m.Contains("WrongUnloadEnum") && m.Contains("CodeUnloadReason"));
+        Assert.Contains(diagnostics, m => m.Contains("StringArg") && m.Contains("CodeUnloadReason"));
+        Assert.Contains(diagnostics, m => m.Contains("PlayWithLoad") && m.Contains("take no parameters"));
+        Assert.Contains(diagnostics, m => m.Contains("PlayWithUnload") && m.Contains("take no parameters"));
+        Assert.Contains(diagnostics, m => m.Contains("PlayWithInt") && m.Contains("take no parameters"));
+    }
+
+    [Fact]
     public void AssemblyWithoutEditorDeclarations_EmitsNoTable()
     {
         EditorFixture withEditor = RunEditorGenerator("public static class Plain { public static void Run() { } }");
@@ -759,6 +867,8 @@ public partial class SourceGeneratorTests
                         editor,
                         (List<string>)tableType.GetField("Entries")!.GetValue(table)!,
                         (List<Action>)tableType.GetField("Runs")!.GetValue(table)!,
+                        (System.Collections.IList)tableType.GetField("LoadHooks")!.GetValue(table)!,
+                        (System.Collections.IList)tableType.GetField("UnloadHooks")!.GetValue(table)!,
                         (List<Func<bool>>)tableType.GetField("Validators")!.GetValue(table)!,
                         (System.Collections.IList)tableType.GetField("AssetActions")!.GetValue(table)!
                     )
@@ -777,12 +887,26 @@ public partial class SourceGeneratorTests
         Assembly Editor,
         List<string> Entries,
         List<Action> Runs,
+        System.Collections.IList LoadHooks,
+        System.Collections.IList UnloadHooks,
         List<Func<bool>> Validators,
         System.Collections.IList AssetActions
     )
     {
         public object? StaticField(string typeName, string fieldName) =>
             Fixture.GetType(typeName, throwOnError: true)!.GetField(fieldName)!.GetValue(null);
+
+        public void InvokeLoadHook(int index, string reasonName)
+        {
+            Type reasonType = Editor.GetType("Acacia.Editor.CodeLoadReason", throwOnError: true)!;
+            ((Delegate)LoadHooks[index]!).DynamicInvoke(Enum.Parse(reasonType, reasonName));
+        }
+
+        public void InvokeUnloadHook(int index, string reasonName)
+        {
+            Type reasonType = Editor.GetType("Acacia.Editor.CodeUnloadReason", throwOnError: true)!;
+            ((Delegate)UnloadHooks[index]!).DynamicInvoke(Enum.Parse(reasonType, reasonName));
+        }
 
         public void InvokeAssetAction(int index, string actionId, string path)
         {

@@ -116,6 +116,7 @@
     <Compile Include="../Shared/EditorDeclarationValidation.cs" Link="Shared/EditorDeclarationValidation.cs" />
     <Compile Include="../Shared/EditorShortcutChord.cs" Link="Shared/EditorShortcutChord.cs" />
     <Compile Include="../Shared/EditorToolIcon.cs" Link="Shared/EditorToolIcon.cs" />
+    <Compile Include="Undo/UndoChangedEvent.cs" />
     <Compile Include="World/NodeRef.cs" />
     <Compile Include="World/ReparentMode.cs" />
     <Compile Include="World/NodeCreateOptions.cs" />
@@ -124,6 +125,8 @@
     <Compile Include="World/WorldNodeInfo.cs" />
     <Compile Include="World/NodeSnapshot.cs" />
     <Compile Include="World/SelectionChangedEvent.cs" />
+    <Compile Include="World/WorldChangedEvent.cs" />
+    <Compile Include="World/HierarchyChangedEvent.cs" />
     <Compile Include="World/WorldDocumentId.cs" />
     <Compile Include="World/WorldDocument.cs" />
     <Compile Include="World/Selection.cs" />
@@ -209,6 +212,8 @@
     <Compile Include="OnEnteringEditModeAttribute.cs" />
     <Compile Include="MenuItemAttribute.cs" />
     <Compile Include="ShortcutAttribute.cs" />
+    <Compile Include="CodeLoadReason.cs" />
+    <Compile Include="CodeUnloadReason.cs" />
     <Compile Include="EditorHook.cs" />
     <Compile Include="EditorDeclarationTableAttribute.cs" />
     <Compile Include="EditorDeclarationSource.cs" />

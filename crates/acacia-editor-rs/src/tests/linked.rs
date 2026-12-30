@@ -3,9 +3,10 @@ use std::{cell::RefCell, collections::BTreeSet, rc::Rc};
 use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use serde_json::{Value, json};
 
-use super::{CALLS, PROJECT, TEST_GATE};
+use super::{CALLS, PROJECT, REASON_CALLS, TEST_GATE};
 use crate::{
-    EditorSessionError, LinkedEditorError, LinkedEditorSession, LinkedEditors, PackageAssetError,
+    CodeLoadReason, CodeUnloadReason, EditorSessionError, LinkedEditorError, LinkedEditorSession, LinkedEditors,
+    PackageAssetError,
     native::{HostRequest, SavedWindowError},
 };
 
@@ -35,6 +36,7 @@ fn host(requests: &Rc<RefCell<Vec<String>>>) -> Box<dyn Fn(HostRequest) -> Resul
 fn a_linked_session_runs_load_hooks_against_the_host_as_values() {
     let _gate = TEST_GATE.lock().unwrap();
     CALLS.lock().unwrap().clear();
+    REASON_CALLS.with(|calls| calls.borrow_mut().clear());
     let requests = Rc::new(RefCell::new(Vec::new()));
     let linked = LinkedEditorSession::default();
     assert!(!linked.is_running());
@@ -44,6 +46,7 @@ fn a_linked_session_runs_load_hooks_against_the_host_as_values() {
             &plugins(&[PLUGIN]),
             Some(std::path::Path::new("/projects/game")),
             &Value::Null,
+            CodeLoadReason::Initial,
             host(&requests),
         )
         .unwrap();
@@ -54,6 +57,10 @@ fn a_linked_session_runs_load_hooks_against_the_host_as_values() {
     );
     assert!(linked.is_running());
     assert_eq!(*CALLS.lock().unwrap(), ["first", "loaded", "linked"]);
+    assert_eq!(
+        REASON_CALLS.with(|calls| calls.borrow().clone()),
+        ["loaded:Initial", "initializing:Initial"]
+    );
     // The initializing hook's route, then the declared tool's OnEnable.
     assert_eq!(*requests.borrow(), ["test", "fixture.tool"]);
     assert!(crate::EditorContext::current().is_err());
@@ -63,12 +70,15 @@ fn a_linked_session_runs_load_hooks_against_the_host_as_values() {
 fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     let _gate = TEST_GATE.lock().unwrap();
     CALLS.lock().unwrap().clear();
+    REASON_CALLS.with(|calls| calls.borrow_mut().clear());
     let requests = Rc::new(RefCell::new(Vec::new()));
     let linked = LinkedEditorSession::default();
     let chosen = plugins(&[PLUGIN]);
-    linked.initialize(&chosen, None, &Value::Null, host(&requests)).unwrap();
+    linked
+        .initialize(&chosen, None, &Value::Null, CodeLoadReason::Initial, host(&requests))
+        .unwrap();
     let error = linked
-        .initialize(&chosen, None, &Value::Null, host(&requests))
+        .initialize(&chosen, None, &Value::Null, CodeLoadReason::Reload, host(&requests))
         .unwrap_err();
     assert!(matches!(error, LinkedEditorError::AlreadyInitialized), "{error}");
 
@@ -77,15 +87,31 @@ fn a_linked_session_dispatches_operations_until_it_shuts_down() {
     assert_eq!(linked.call("event", &selection).unwrap(), json!([]));
     assert_eq!(CALLS.lock().unwrap().last().unwrap(), "selection");
 
-    assert_eq!(linked.shutdown(), json!([]));
+    assert_eq!(linked.shutdown(CodeUnloadReason::Reload), json!([]));
     assert!(!linked.is_running());
     let error = linked.call("event", &selection).unwrap_err();
     assert!(matches!(error, LinkedEditorError::NotRunning), "{error}");
-    assert_eq!(linked.shutdown(), json!([]));
+    assert_eq!(linked.shutdown(CodeUnloadReason::Shutdown), json!([]));
 
     CALLS.lock().unwrap().clear();
-    linked.initialize(&chosen, None, &Value::Null, host(&requests)).unwrap();
+    linked
+        .initialize(&chosen, None, &Value::Null, CodeLoadReason::Reload, host(&requests))
+        .unwrap();
     assert_eq!(*CALLS.lock().unwrap(), ["first", "loaded", "linked"]);
+    assert_eq!(linked.shutdown(CodeUnloadReason::Shutdown), json!([]));
+    assert_eq!(
+        REASON_CALLS.with(|calls| calls.borrow().clone()),
+        [
+            "loaded:Initial",
+            "initializing:Initial",
+            "deinitializing:Reload",
+            "unloading:Reload",
+            "loaded:Reload",
+            "initializing:Reload",
+            "deinitializing:Shutdown",
+            "unloading:Shutdown",
+        ]
+    );
 }
 
 #[test]
@@ -95,7 +121,13 @@ fn a_malformed_window_state_leaves_the_linked_session_stopped() {
     let requests = Rc::new(RefCell::new(Vec::new()));
     let linked = LinkedEditorSession::default();
     let error = linked
-        .initialize(&plugins(&[PLUGIN]), None, &json!({"windows": false}), host(&requests))
+        .initialize(
+            &plugins(&[PLUGIN]),
+            None,
+            &json!({"windows": false}),
+            CodeLoadReason::Initial,
+            host(&requests),
+        )
         .unwrap_err();
     assert!(
         matches!(
@@ -117,13 +149,15 @@ fn a_linked_session_runs_only_the_plugins_it_starts_with() {
     let linked = LinkedEditorSession::default();
     let other = plugins(&["another_package_editor"]);
 
-    let failures = linked.initialize(&other, None, &Value::Null, host(&requests)).unwrap();
+    let failures = linked
+        .initialize(&other, None, &Value::Null, CodeLoadReason::Initial, host(&requests))
+        .unwrap();
     assert_eq!(failures, json!([]));
     assert!(CALLS.lock().unwrap().is_empty(), "no hook of {PLUGIN} ran");
     assert!(requests.borrow().is_empty(), "no tool of {PLUGIN} enabled");
     assert_eq!(linked.call("hasTool", &json!("fixture.paint")).unwrap(), false);
     assert_eq!(linked.call("hasCommand", &json!("fixture.next")).unwrap(), false);
-    assert_eq!(linked.shutdown(), json!([]));
+    assert_eq!(linked.shutdown(CodeUnloadReason::Shutdown), json!([]));
     assert!(requests.borrow().is_empty(), "no tool of {PLUGIN} disabled");
 }
 

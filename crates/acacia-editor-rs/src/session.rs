@@ -4,7 +4,10 @@ use acacia_editor_protocol::{EditorHostError, EditorHostErrorKind};
 use acacia_script_host::editor::EditorDeclarationKind;
 use serde_json::Value;
 
-use crate::{EditorContext, EditorEvent, EditorEventKind, EditorSessionError, plugins::PluginScope};
+use crate::{
+    CodeLoadReason, CodeUnloadReason, EditorContext, EditorEvent, EditorEventKind, EditorSessionError,
+    plugins::PluginScope,
+};
 
 pub(crate) mod commands;
 pub(crate) mod previews;
@@ -100,18 +103,24 @@ impl EditorPluginSession {
         Ok(session)
     }
 
-    /// Runs the load hooks, restores and resumes windows, then enables tools.
-    /// Returns every failure they reported.
-    pub(crate) fn start(&self) -> Vec<String> {
-        let mut failures = self.run_hooks("codeLoaded");
+    /// Runs the load hooks with `reason`, restores and resumes windows, then
+    /// enables tools. Returns every failure they reported.
+    pub(crate) fn start(&self, reason: CodeLoadReason) -> Vec<String> {
+        let arg = reason.as_str();
+        let mut failures = self.run_hooks_with_arg("codeLoaded", arg);
         failures.extend(reported(self.call("windowRestore", &Value::Null)));
-        failures.extend(self.run_hooks("codeInitializing"));
+        failures.extend(self.run_hooks_with_arg("codeInitializing", arg));
         failures.extend(reported(self.call("windowResume", &Value::Null)));
         failures.extend(self.enable_tools());
         failures
     }
 
+    /// Runs play-mode hooks that take no argument.
     pub fn run_hooks(&self, kind: &str) -> Vec<String> {
+        self.run_hooks_with_arg(kind, "")
+    }
+
+    pub fn run_hooks_with_arg(&self, kind: &str, argument: &str) -> Vec<String> {
         if !self.active.get() {
             return vec!["The Rust editor session has unloaded".into()];
         }
@@ -129,7 +138,7 @@ impl EditorPluginSession {
             hooks
                 .into_iter()
                 .filter_map(|(_, hook)| {
-                    self.invoke(hook.kind, hook.type_name, hook.method, "")
+                    self.invoke(hook.kind, hook.type_name, hook.method, argument)
                         .err()
                         .map(|error| {
                             format!(
@@ -156,17 +165,22 @@ impl EditorPluginSession {
     }
 
     pub fn shutdown(&self) -> Vec<String> {
+        self.shutdown_with_reason(CodeUnloadReason::Shutdown)
+    }
+
+    pub fn shutdown_with_reason(&self, reason: CodeUnloadReason) -> Vec<String> {
         if !self.active.get() || self.stopping.replace(true) {
             return Vec::new();
         }
-        let mut failures = self.run_hooks("codeDeinitializing");
+        let arg = reason.as_str();
+        let mut failures = self.run_hooks_with_arg("codeDeinitializing", arg);
         failures.extend(self.context.with(|| self.routes.clear()));
         failures.extend(self.context.with(|| self.windows.retire()));
         failures.extend(self.context.with(|| self.tools.disable()));
         failures.extend(self.context.with(|| self.previews.retire()));
         failures.extend(self.context.with(|| self.inspectors.retire()));
         failures.extend(self.context.with(|| self.panels.retire()));
-        failures.extend(self.run_hooks("codeUnloading"));
+        failures.extend(self.run_hooks_with_arg("codeUnloading", arg));
         failures.extend(self.context.events.clear());
         self.active.set(false);
         failures

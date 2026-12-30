@@ -110,6 +110,26 @@ public sealed class EditorDeclarationTable
     public void Hook(EditorHook hook, string typeName, string methodName, int order, Action run) =>
         _hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, run));
 
+    public void Hook(EditorHook hook, string typeName, string methodName, int order, Action<CodeLoadReason> run)
+    {
+        if (hook is not (EditorHook.CodeLoaded or EditorHook.CodeInitializing))
+        {
+            throw new ArgumentException($"{hook} does not accept a {nameof(CodeLoadReason)}.", nameof(hook));
+        }
+
+        _hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, null, RunLoad: run));
+    }
+
+    public void Hook(EditorHook hook, string typeName, string methodName, int order, Action<CodeUnloadReason> run)
+    {
+        if (hook is not (EditorHook.CodeDeinitializing or EditorHook.CodeUnloading))
+        {
+            throw new ArgumentException($"{hook} does not accept a {nameof(CodeUnloadReason)}.", nameof(hook));
+        }
+
+        _hooks.Add(new EditorHookEntry(hook, typeName, methodName, order, null, RunUnload: run));
+    }
+
     public void Command(string id, string displayName, string category, string description, Action run) =>
         _commands.Add(new EditorCommandEntry(new CommandDescriptor(id, displayName, category, description), run));
 
@@ -346,6 +366,28 @@ public sealed class EditorDeclarationTable
     /// <summary>A static method the generated code cannot name directly, bound by name.</summary>
     public static Action StaticAction(Type type, string methodName) =>
         StaticMethod(type, methodName).CreateDelegate<Action>();
+
+    /// <summary>A static load hook taking <see cref="CodeLoadReason"/> bound by name.</summary>
+    public static Action<CodeLoadReason> StaticLoadHook(Type type, string methodName)
+    {
+        var method = type.GetMethod(
+            methodName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            new[] { typeof(CodeLoadReason) }
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
+        return method.CreateDelegate<Action<CodeLoadReason>>();
+    }
+
+    /// <summary>A static unload hook taking <see cref="CodeUnloadReason"/> bound by name.</summary>
+    public static Action<CodeUnloadReason> StaticUnloadHook(Type type, string methodName)
+    {
+        var method = type.GetMethod(
+            methodName,
+            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly,
+            new[] { typeof(CodeUnloadReason) }
+        ) ?? throw new MissingMethodException(type.FullName, methodName);
+        return method.CreateDelegate<Action<CodeUnloadReason>>();
+    }
 
     /// <summary>A static validator the generated code cannot name directly, bound by name.</summary>
     public static Func<bool> StaticPredicate(Type type, string methodName) =>

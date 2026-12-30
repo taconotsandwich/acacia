@@ -177,6 +177,7 @@ impl LinkedEditors for StubLinkedEditors {
         _: &BTreeSet<String>,
         _: Option<&std::path::Path>,
         _: &serde_json::Value,
+        _: acacia_editor_rs::CodeLoadReason,
         _: Box<
             dyn Fn(
                 acacia_editor_rs::native::HostRequest,
@@ -202,7 +203,7 @@ impl LinkedEditors for StubLinkedEditors {
         unreachable!("package_asset is not invoked by project_linked_plugins")
     }
 
-    fn shutdown(&self) -> serde_json::Value {
+    fn shutdown(&self, _: acacia_editor_rs::CodeUnloadReason) -> serde_json::Value {
         serde_json::Value::Null
     }
 }

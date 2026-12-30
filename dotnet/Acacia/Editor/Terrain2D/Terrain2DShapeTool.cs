@@ -71,8 +71,8 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         LoadSelection();
         Active = this;
         EditorEvents.SelectionChanged += OnNodeSelection;
-        EditorEvents.UndoChanged += Refresh;
-        EditorEvents.HierarchyChanged += Refresh;
+        EditorEvents.UndoChanged += OnUndoChanged;
+        EditorEvents.HierarchyChanged += OnHierarchyChanged;
         EditorEvents.WorldChanged += OnWorldChanged;
     }
 
@@ -80,8 +80,8 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         EndGesture();
         EditorEvents.SelectionChanged -= OnNodeSelection;
-        EditorEvents.UndoChanged -= Refresh;
-        EditorEvents.HierarchyChanged -= Refresh;
+        EditorEvents.UndoChanged -= OnUndoChanged;
+        EditorEvents.HierarchyChanged -= OnHierarchyChanged;
         EditorEvents.WorldChanged -= OnWorldChanged;
         Active = null;
         _node = null;
@@ -94,7 +94,11 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
             LoadSelection();
     }
 
-    private void OnWorldChanged(string _) => LoadSelection();
+    private void OnUndoChanged(UndoChangedEvent _) => Refresh();
+
+    private void OnHierarchyChanged(HierarchyChangedEvent _) => Refresh();
+
+    private void OnWorldChanged(WorldChangedEvent _) => LoadSelection();
 
     private void LoadSelection()
     {

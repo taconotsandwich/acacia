@@ -20,7 +20,7 @@
 //! and asset events follow on the next delivery, after the observed changes.
 
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::rc::Rc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -61,17 +61,33 @@ impl PlayModeHook {
 pub enum EditorEvent {
     /// The play mode is now `Edit`, `Playing` or `Paused`.
     PlayModeChanged(&'static str),
-    /// The open world's project-relative path, empty when none is open.
-    WorldChanged(String),
-    /// A structural edit, activation or rename changed the node hierarchy.
-    HierarchyChanged,
+    /// The open world document changed, reloaded, reverted, was renamed via
+    /// Save As, or closed. Paths match `WorldDocument.Path` or `None` when no
+    /// world is open.
+    WorldChanged {
+        previous_path: Option<String>,
+        current_path: Option<String>,
+    },
+    /// A structural edit, activation, rename, reorder or world replacement
+    /// changed the node hierarchy.
+    HierarchyChanged {
+        added: Vec<String>,
+        removed: Vec<String>,
+        modified: Vec<String>,
+    },
     /// The world-node selection changed.
     SelectionChanged {
         previous: Vec<String>,
         current: Vec<String>,
     },
-    /// A change was recorded, undone or redone.
-    UndoChanged,
+    /// A change was recorded, undone, redone or cleared; values reflect the
+    /// observed undo state when the change occurred.
+    UndoChanged {
+        can_undo: bool,
+        can_redo: bool,
+        next_undo_label: Option<String>,
+        next_redo_label: Option<String>,
+    },
     /// The active terrain tool changed its point selection.
     Terrain2DPointSelectionChanged,
     /// The shared tilemap brush changed.
@@ -92,10 +108,10 @@ impl EditorEvent {
     pub fn event_kind(&self) -> EditorEventKind {
         match self {
             Self::PlayModeChanged(_) => EditorEventKind::PlayModeChanged,
-            Self::WorldChanged(_) => EditorEventKind::WorldChanged,
-            Self::HierarchyChanged => EditorEventKind::HierarchyChanged,
+            Self::WorldChanged { .. } => EditorEventKind::WorldChanged,
+            Self::HierarchyChanged { .. } => EditorEventKind::HierarchyChanged,
             Self::SelectionChanged { .. } => EditorEventKind::SelectionChanged,
-            Self::UndoChanged => EditorEventKind::UndoChanged,
+            Self::UndoChanged { .. } => EditorEventKind::UndoChanged,
             Self::Terrain2DPointSelectionChanged => EditorEventKind::Terrain2DPointSelectionChanged,
             Self::TilemapBrushChanged => EditorEventKind::TilemapBrushChanged,
             Self::BuildStarted(_) => EditorEventKind::BuildStarted,
@@ -124,11 +140,39 @@ impl EditorEvent {
             Self::PlayModeChanged(state) => {
                 serde_json::json!({ "kind": kind, "state": state })
             }
-            Self::WorldChanged(path) => serde_json::json!({ "kind": kind, "path": path }),
-            Self::HierarchyChanged
-            | Self::UndoChanged
-            | Self::Terrain2DPointSelectionChanged
-            | Self::TilemapBrushChanged => serde_json::json!({ "kind": kind }),
+            Self::WorldChanged {
+                previous_path,
+                current_path,
+            } => serde_json::json!({
+                "kind": kind,
+                "previousPath": previous_path,
+                "currentPath": current_path,
+            }),
+            Self::HierarchyChanged {
+                added,
+                removed,
+                modified,
+            } => serde_json::json!({
+                "kind": kind,
+                "added": added,
+                "removed": removed,
+                "modified": modified,
+            }),
+            Self::UndoChanged {
+                can_undo,
+                can_redo,
+                next_undo_label,
+                next_redo_label,
+            } => serde_json::json!({
+                "kind": kind,
+                "canUndo": can_undo,
+                "canRedo": can_redo,
+                "nextUndoLabel": next_undo_label,
+                "nextRedoLabel": next_redo_label,
+            }),
+            Self::Terrain2DPointSelectionChanged | Self::TilemapBrushChanged => {
+                serde_json::json!({ "kind": kind })
+            }
             Self::SelectionChanged { previous, current } => serde_json::json!({
                 "kind": kind,
                 "previous": previous,
@@ -309,7 +353,8 @@ impl EditorCode for ManagedEditorCode {
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Observed {
     play_mode: &'static str,
-    world: String,
+    world: Option<String>,
+    world_generation: u64,
     hierarchy: Vec<HierarchyNode>,
     selection: Vec<String>,
     history: (Option<EditorTransactionId>, Option<EditorTransactionId>),
@@ -325,11 +370,43 @@ struct HierarchyNode {
     active: bool,
 }
 
+/// Compare two hierarchy snapshots in O(N) time while keeping output in
+/// deterministic hierarchy order (never iterating a hash table for output).
+fn diff_hierarchy(
+    previous: &[HierarchyNode],
+    next: &[HierarchyNode],
+    world_replaced: bool,
+) -> (Vec<String>, Vec<String>, Vec<String>) {
+    if world_replaced {
+        let added = next.iter().map(|node| node.id.clone()).collect();
+        let removed = previous.iter().map(|node| node.id.clone()).collect();
+        return (added, removed, Vec::new());
+    }
+    let previous_by_id: HashMap<&str, &HierarchyNode> = previous.iter().map(|node| (node.id.as_str(), node)).collect();
+    let next_ids: HashSet<&str> = next.iter().map(|node| node.id.as_str()).collect();
+    let mut added = Vec::new();
+    let mut modified = Vec::new();
+    for node in next {
+        match previous_by_id.get(node.id.as_str()) {
+            None => added.push(node.id.clone()),
+            Some(old) if *old != node => modified.push(node.id.clone()),
+            Some(_) => {}
+        }
+    }
+    let removed = previous
+        .iter()
+        .filter(|node| !next_ids.contains(node.id.as_str()))
+        .map(|node| node.id.clone())
+        .collect();
+    (added, removed, modified)
+}
+
 impl Observed {
     fn of(session: &EditorSession) -> Self {
         Self {
             play_mode: session.play_session_state().editor_mode_name(),
-            world: session.world_document_path().unwrap_or_default().to_owned(),
+            world: session.world_document_path().map(str::to_owned),
+            world_generation: session.world_document_generation(),
             hierarchy: session.with_hierarchy_nodes(|nodes| {
                 nodes
                     .iter()
@@ -348,27 +425,70 @@ impl Observed {
         }
     }
 
-    fn changes(&self, next: &Self, session: &EditorSession, observe_console: bool) -> Vec<EditorEvent> {
+    /// Observe changes between `self` and `next`, returning the events to raise
+    /// for subscribed kinds and whether any authoring state changed (which
+    /// refreshes menus and windows even when no handler listens).
+    fn changes(
+        &self,
+        next: &Self,
+        session: &EditorSession,
+        code: &dyn EditorCode,
+        #[cfg(test)] hierarchy_diffs: &Cell<usize>,
+    ) -> (Vec<EditorEvent>, bool) {
         let mut events = Vec::new();
+        let mut state_changed = false;
         if self.play_mode != next.play_mode {
-            events.push(EditorEvent::PlayModeChanged(next.play_mode));
+            state_changed = true;
+            if code.has_subscribers(EditorEventKind::PlayModeChanged) {
+                events.push(EditorEvent::PlayModeChanged(next.play_mode));
+            }
         }
-        if self.world != next.world {
-            events.push(EditorEvent::WorldChanged(next.world.clone()));
+        let world_replaced = self.world_generation != next.world_generation;
+        if world_replaced || self.world != next.world {
+            state_changed = true;
+            if code.has_subscribers(EditorEventKind::WorldChanged) {
+                events.push(EditorEvent::WorldChanged {
+                    previous_path: self.world.clone(),
+                    current_path: next.world.clone(),
+                });
+            }
         }
-        if self.world != next.world || self.hierarchy != next.hierarchy {
-            events.push(EditorEvent::HierarchyChanged);
+        if world_replaced || self.hierarchy != next.hierarchy {
+            state_changed = true;
+            if code.has_subscribers(EditorEventKind::HierarchyChanged) {
+                #[cfg(test)]
+                hierarchy_diffs.set(hierarchy_diffs.get() + 1);
+                let (added, removed, modified) = diff_hierarchy(&self.hierarchy, &next.hierarchy, world_replaced);
+                events.push(EditorEvent::HierarchyChanged {
+                    added,
+                    removed,
+                    modified,
+                });
+            }
         }
         if self.selection != next.selection {
-            events.push(EditorEvent::SelectionChanged {
-                previous: self.selection.clone(),
-                current: next.selection.clone(),
-            });
+            state_changed = true;
+            if code.has_subscribers(EditorEventKind::SelectionChanged) {
+                events.push(EditorEvent::SelectionChanged {
+                    previous: self.selection.clone(),
+                    current: next.selection.clone(),
+                });
+            }
         }
         if self.history != next.history {
-            events.push(EditorEvent::UndoChanged);
+            state_changed = true;
+            if code.has_subscribers(EditorEventKind::UndoChanged) {
+                events.push(EditorEvent::UndoChanged {
+                    can_undo: session.can_undo(),
+                    can_redo: session.can_redo(),
+                    next_undo_label: session.next_undo_label().map(str::to_owned),
+                    next_redo_label: session.next_redo_label().map(str::to_owned),
+                });
+            }
         }
-        if observe_console && next.console_next_sequence != self.console_next_sequence {
+        if code.has_subscribers(EditorEventKind::ConsoleEntryReceived)
+            && next.console_next_sequence != self.console_next_sequence
+        {
             let from_sequence = if next.console_next_sequence < self.console_next_sequence {
                 1
             } else {
@@ -381,7 +501,7 @@ impl Observed {
                 });
             }
         }
-        events
+        (events, state_changed)
     }
 }
 
@@ -420,6 +540,8 @@ pub struct EditorEvents {
     profiler: RefCell<ProfilerCursor>,
     profiler_subscribed: Cell<bool>,
     building: Cell<bool>,
+    #[cfg(test)]
+    hierarchy_diffs: Cell<usize>,
 }
 
 impl EditorEvents {
@@ -432,6 +554,8 @@ impl EditorEvents {
         *self.profiler.borrow_mut() = ProfilerCursor::default();
         self.profiler_subscribed.set(false);
         self.menu_stale.set(true);
+        #[cfg(test)]
+        self.hierarchy_diffs.set(0);
     }
 
     pub fn disconnect(&self) {
@@ -441,6 +565,13 @@ impl EditorEvents {
         *self.profiler.borrow_mut() = ProfilerCursor::default();
         self.profiler_subscribed.set(false);
         self.menu_stale.set(false);
+        #[cfg(test)]
+        self.hierarchy_diffs.set(0);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn hierarchy_diff_count(&self) -> usize {
+        self.hierarchy_diffs.get()
     }
 
     /// Whether editor code is currently connected to receive events.
@@ -768,20 +899,26 @@ impl EditorEvents {
     /// handler makes is told on the next delivery. Returns whether authoring
     /// state or menu validity changed and managed surfaces should refresh.
     pub fn deliver(&self, session: &RefCell<EditorSession>) -> bool {
-        let (code, events) = {
+        let (code, events, state_changed) = {
             let mut connected = self.connected.borrow_mut();
             let Some((code, observed)) = connected.as_mut() else {
                 return false;
             };
-            let observe_console = code.has_subscribers(EditorEventKind::ConsoleEntryReceived);
             let session_ref = session.borrow();
             let next = Observed::of(&session_ref);
-            let mut events = observed.changes(&next, &session_ref, observe_console);
-            events.append(&mut self.pending.borrow_mut());
+            let (mut events, mut state_changed) = observed.changes(
+                &next,
+                &session_ref,
+                code.as_ref(),
+                #[cfg(test)]
+                &self.hierarchy_diffs,
+            );
+            let pending = std::mem::take(&mut *self.pending.borrow_mut());
+            state_changed |= pending.iter().any(EditorEvent::affects_menus_and_windows);
+            events.extend(pending);
             *observed = next;
-            (Rc::clone(code), events)
+            (Rc::clone(code), events, state_changed)
         };
-        let state_changed = events.iter().any(EditorEvent::affects_menus_and_windows);
         let menu_stale = self.menu_stale.replace(false) || state_changed;
         for event in events {
             if !code.has_subscribers(event.event_kind()) {

@@ -204,6 +204,7 @@ impl acacia_editor_rs::LinkedEditors for FailingFocusEditors {
         _: &std::collections::BTreeSet<String>,
         _: Option<&std::path::Path>,
         _: &serde_json::Value,
+        _: acacia_editor_rs::CodeLoadReason,
         _: Box<
             dyn Fn(
                 acacia_editor_rs::native::HostRequest,
@@ -236,7 +237,7 @@ impl acacia_editor_rs::LinkedEditors for FailingFocusEditors {
         unreachable!("no package assets")
     }
 
-    fn shutdown(&self) -> serde_json::Value {
+    fn shutdown(&self, _: acacia_editor_rs::CodeUnloadReason) -> serde_json::Value {
         serde_json::Value::Null
     }
 }

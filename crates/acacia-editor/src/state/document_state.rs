@@ -1,7 +1,18 @@
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use acacia_api_desc::ComponentDescriptor;
 use acacia_api_manifest::DescriptorManifest;
 use acacia_node::{NodeData, NodeError, NodeFile, NodeHeader, NodeSettings, TransformData2D, TransformData3D};
 use uuid::Uuid;
+
+/// Monotonic world document generations across all `EditorState` instances so
+/// replacing or reloading a world (even at the same path with the same header
+/// id, or across a project replacement) always produces a distinct generation.
+static WORLD_DOCUMENT_GENERATIONS: AtomicU64 = AtomicU64::new(1);
+
+fn next_world_document_generation() -> u64 {
+    WORLD_DOCUMENT_GENERATIONS.fetch_add(1, Ordering::Relaxed)
+}
 
 use super::node_instances::canonicalized_authored_nodes;
 use super::node_snapshot::rooted_node_file;
@@ -25,7 +36,9 @@ impl EditorState {
         self.selected_node_id.clear();
         self.selected_asset_id.clear();
         self.asset_browser_folder.clear();
-        self.world_document = None;
+        if self.world_document.take().is_some() {
+            self.world_document_generation = next_world_document_generation();
+        }
         self.nodes = Revised::default();
         self.expanded_nodes = Revised::default();
         self.expansion = Revised::default();
@@ -64,6 +77,7 @@ impl EditorState {
             format_version: header.format_version,
             settings: header.settings.clone(),
         });
+        self.world_document_generation = next_world_document_generation();
         self.history.clear();
     }
 
@@ -158,7 +172,9 @@ impl EditorState {
     }
 
     pub fn close_world_document(&mut self) {
-        self.world_document = None;
+        if self.world_document.take().is_some() {
+            self.world_document_generation = next_world_document_generation();
+        }
         self.nodes = Revised::default();
         self.expanded_nodes = Revised::default();
         self.expansion = Revised::default();
@@ -280,6 +296,13 @@ impl EditorState {
         self.world_document
             .as_ref()
             .map(|document| document.relative_path.as_str())
+    }
+
+    /// Monotonic generation for the open world document instance; advances on
+    /// world open, reload, revert, close, or project switch while staying
+    /// unchanged across Save As path renames.
+    pub fn world_document_generation(&self) -> u64 {
+        self.world_document_generation
     }
 
     pub(crate) fn world_document_id(&self) -> Option<Uuid> {

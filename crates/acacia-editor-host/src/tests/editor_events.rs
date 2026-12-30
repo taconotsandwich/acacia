@@ -2,6 +2,9 @@ use super::*;
 use crate::test_support::editor_events::Recorder;
 use acacia_editor::test_play_backend::{Backend, session};
 
+#[path = "editor_events/payloads.rs"]
+mod payloads;
+
 fn editor() -> Rc<RefCell<EditorSession>> {
     crate::initialize_editor_registry();
     Rc::new(RefCell::new(session(Backend::default())))
@@ -61,7 +64,13 @@ fn selection_change_raises_selection_changed_once() {
                 current: vec![node],
             }
             .to_json(),
-            EditorEvent::UndoChanged.to_json(),
+            EditorEvent::UndoChanged {
+                can_undo: true,
+                can_redo: false,
+                next_undo_label: Some("Select node Node".to_string()),
+                next_redo_label: None,
+            }
+            .to_json(),
         ]
     );
     let console_event: serde_json::Value = serde_json::from_str(&heard[2]).unwrap();

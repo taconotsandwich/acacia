@@ -138,6 +138,19 @@ fn on_load(host: &PluginHost) -> Result<(), String> {
         )
     };
     assert_eq!(subscribed, PLUGIN_OK);
+    // SAFETY: as above; subscribe to worldChanged, hierarchyChanged and undoChanged.
+    assert_eq!(
+        unsafe { (editor.subscribe)(c"worldChanged".as_ptr(), Some(on_selection), 6 as *mut c_void) },
+        PLUGIN_OK
+    );
+    assert_eq!(
+        unsafe { (editor.subscribe)(c"hierarchyChanged".as_ptr(), Some(on_selection), 7 as *mut c_void) },
+        PLUGIN_OK
+    );
+    assert_eq!(
+        unsafe { (editor.subscribe)(c"undoChanged".as_ptr(), Some(on_selection), 8 as *mut c_void) },
+        PLUGIN_OK
+    );
     // SAFETY: `add_command` is the editor's own function, the id and menu path
     // are NUL-terminated literals, and the callback matches `EditorCommandFn`.
     let added = unsafe {

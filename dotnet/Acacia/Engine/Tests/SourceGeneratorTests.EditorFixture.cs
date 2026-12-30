@@ -60,6 +60,10 @@ public partial class SourceGeneratorTests
                 ExitingEditMode, ExitingPlayMode, EnteringEditMode,
             }
 
+            public enum CodeLoadReason { Initial, Reload }
+
+            public enum CodeUnloadReason { Reload, Shutdown }
+
             [AttributeUsage(AttributeTargets.Assembly)]
             public sealed class EditorDeclarationTableAttribute : Attribute
             {
@@ -76,6 +80,8 @@ public partial class SourceGeneratorTests
             {
                 public readonly List<string> Entries = new List<string>();
                 public readonly List<Action> Runs = new List<Action>();
+                public readonly List<Action<CodeLoadReason>> LoadHooks = new List<Action<CodeLoadReason>>();
+                public readonly List<Action<CodeUnloadReason>> UnloadHooks = new List<Action<CodeUnloadReason>>();
                 public readonly List<Func<bool>> Validators = new List<Func<bool>>();
                 public readonly List<Action<Acacia.Editor.Authoring.AssetActionContext>> AssetActions =
                     new List<Action<Acacia.Editor.Authoring.AssetActionContext>>();
@@ -87,6 +93,44 @@ public partial class SourceGeneratorTests
                     Entries.Add($"hook {hook} {typeName} {methodName} {order}");
                     Runs.Add(run);
                 }
+
+                public void Hook(
+                    EditorHook hook,
+                    string typeName,
+                    string methodName,
+                    int order,
+                    Action<CodeLoadReason> run)
+                {
+                    Entries.Add($"hook {hook} {typeName} {methodName} {order} load");
+                    LoadHooks.Add(run);
+                }
+
+                public void Hook(
+                    EditorHook hook,
+                    string typeName,
+                    string methodName,
+                    int order,
+                    Action<CodeUnloadReason> run)
+                {
+                    Entries.Add($"hook {hook} {typeName} {methodName} {order} unload");
+                    UnloadHooks.Add(run);
+                }
+
+                public static Action<CodeLoadReason> StaticLoadHook(Type type, string methodName) =>
+                    (Action<CodeLoadReason>)Delegate.CreateDelegate(
+                        typeof(Action<CodeLoadReason>),
+                        type.GetMethod(
+                            methodName,
+                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+                            new[] { typeof(CodeLoadReason) })!);
+
+                public static Action<CodeUnloadReason> StaticUnloadHook(Type type, string methodName) =>
+                    (Action<CodeUnloadReason>)Delegate.CreateDelegate(
+                        typeof(Action<CodeUnloadReason>),
+                        type.GetMethod(
+                            methodName,
+                            BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic,
+                            new[] { typeof(CodeUnloadReason) })!);
 
                 public void Command(string id, string displayName, string category, string description, Action run)
                 {

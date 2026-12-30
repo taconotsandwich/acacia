@@ -47,9 +47,9 @@ impl RustEditor {
         (self.0.subscribed_events() & kind.bit()) != 0
     }
 
-    /// Stops the running session and returns its failures.
-    pub(crate) fn shutdown(&self) -> Value {
-        self.0.shutdown()
+    /// Stops the running session with `reason` and returns its failures.
+    pub(crate) fn shutdown(&self, reason: acacia_editor_rs::CodeUnloadReason) -> Value {
+        self.0.shutdown(reason)
     }
 
     fn downgrade(&self) -> Weak<dyn LinkedEditors> {

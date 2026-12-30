@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Acacia.Editor.Assets;
 using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Undo;
 using Acacia.Editor.World;
 using Acacia.Engine.CompilerServices;
 
@@ -92,8 +93,14 @@ internal sealed class ManagedEditorEventHost(
                     case Action<SelectionChangedEvent> selection:
                         selection((SelectionChangedEvent)argument!);
                         break;
-                    case Action<string> world:
-                        world((string)argument!);
+                    case Action<WorldChangedEvent> world:
+                        world((WorldChangedEvent)argument!);
+                        break;
+                    case Action<HierarchyChangedEvent> hierarchy:
+                        hierarchy((HierarchyChangedEvent)argument!);
+                        break;
+                    case Action<UndoChangedEvent> undo:
+                        undo((UndoChangedEvent)argument!);
                         break;
                     case Action<BuildProfile> started:
                         started((BuildProfile)argument!);
@@ -174,12 +181,12 @@ internal sealed class ManagedEditorEventHost(
         {
             EditorEventKind.PlayModeChanged => typeof(Action<PlayModeState>),
             EditorEventKind.SelectionChanged => typeof(Action<SelectionChangedEvent>),
-            EditorEventKind.WorldChanged => typeof(Action<string>),
-            EditorEventKind.UndoChanged => typeof(Action),
+            EditorEventKind.WorldChanged => typeof(Action<WorldChangedEvent>),
+            EditorEventKind.UndoChanged => typeof(Action<UndoChangedEvent>),
             EditorEventKind.BuildStarted => typeof(Action<BuildProfile>),
             EditorEventKind.BuildFinished => typeof(Action<BuildReport>),
             EditorEventKind.AssetsChanged => typeof(Action<AssetChanges>),
-            EditorEventKind.HierarchyChanged => typeof(Action),
+            EditorEventKind.HierarchyChanged => typeof(Action<HierarchyChangedEvent>),
             EditorEventKind.Terrain2DPointSelectionChanged => typeof(Action),
             EditorEventKind.TilemapBrushChanged => typeof(Action),
             EditorEventKind.ConsoleEntryReceived => typeof(Action<ConsoleLogEntry>),
@@ -207,9 +214,30 @@ internal sealed class ManagedEditorEventHost(
                 EditorEventKind.SelectionChanged,
                 new SelectionChangedEvent(Nodes(root.GetProperty("previous")), Nodes(root.GetProperty("current")))
             ),
-            "worldChanged" => (EditorEventKind.WorldChanged, root.GetProperty("path").GetString() ?? string.Empty),
-            "hierarchyChanged" => (EditorEventKind.HierarchyChanged, null),
-            "undoChanged" => (EditorEventKind.UndoChanged, null),
+            "worldChanged" => (
+                EditorEventKind.WorldChanged,
+                new WorldChangedEvent(
+                    root.GetProperty("previousPath").GetString(),
+                    root.GetProperty("currentPath").GetString()
+                )
+            ),
+            "hierarchyChanged" => (
+                EditorEventKind.HierarchyChanged,
+                new HierarchyChangedEvent(
+                    Nodes(root.GetProperty("added")),
+                    Nodes(root.GetProperty("removed")),
+                    Nodes(root.GetProperty("modified"))
+                )
+            ),
+            "undoChanged" => (
+                EditorEventKind.UndoChanged,
+                new UndoChangedEvent(
+                    root.GetProperty("canUndo").GetBoolean(),
+                    root.GetProperty("canRedo").GetBoolean(),
+                    root.GetProperty("nextUndoLabel").GetString(),
+                    root.GetProperty("nextRedoLabel").GetString()
+                )
+            ),
             "terrain2dPointSelectionChanged" => (EditorEventKind.Terrain2DPointSelectionChanged, null),
             "tilemapBrushChanged" => (EditorEventKind.TilemapBrushChanged, null),
             "buildStarted" => (EditorEventKind.BuildStarted, PlayerBuildJson.Profile(root.GetProperty("build"))),

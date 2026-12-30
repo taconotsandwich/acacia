@@ -1,8 +1,8 @@
 use std::{collections::BTreeSet, path::Path};
 
 use super::{
-    DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorDeclarations,
-    ManagedEditorLoadError, RustEditor,
+    DeclarationLoadRequest, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    ManagedEditorDeclarations, ManagedEditorLoadError, RustEditor,
 };
 
 /// The linked package editor plugins an extension load runs, and what they
@@ -120,9 +120,12 @@ pub fn load_project_startup_declarations(
     let loaded_managed = match managed {
         Some(producer) => {
             let result = producer.reload_declarations(
-                extra_plugin_assembly,
-                managed_window_state.as_ref(),
-                &enabled_packages,
+                DeclarationLoadRequest {
+                    project_root: Some(project_root),
+                    extra_plugin_assembly,
+                    window_state: managed_window_state.as_ref(),
+                    engine_packages: &enabled_packages,
+                },
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;

@@ -32,6 +32,7 @@ internal static partial class EditorPluginBootstrap
         private readonly bool _hasStatePersistence;
         private readonly IReadOnlyList<EditorWindowState> _savedWindows;
         private readonly string? _projectIdentity;
+        private readonly bool _hasProjectCode;
         private EditorHostBridge? _bridge;
         private EditorPluginLoadContext? _loadContext;
         private EditorHookEntry[] _hooks = Array.Empty<EditorHookEntry>();
@@ -58,8 +59,9 @@ internal static partial class EditorPluginBootstrap
             _refresh = _startupRefresh;
             _setEventSubscriptions = _startupEventSubscriptions;
             _session = _startupSessionToken;
-            _hasStatePersistence = paths.ProjectIdentity is not null;
+            _hasStatePersistence = paths.SavedWindows is not null;
             _savedWindows = paths.SavedWindows ?? Array.Empty<EditorWindowState>();
+            _hasProjectCode = paths.Project is not null;
             _projectIdentity = paths.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             _host = new NativeEditorHost(
@@ -107,7 +109,14 @@ internal static partial class EditorPluginBootstrap
 
         internal ManagedEditorWindowHost Windows => _host.Windows;
 
+        internal string? ProjectIdentity => _projectIdentity;
+
         internal bool HasProject => _projectIdentity is not null;
+
+        internal bool HasProjectCode => _hasProjectCode;
+
+        internal bool SharesProjectIdentity(EditorPluginStartupSession other) =>
+            string.Equals(_projectIdentity, other._projectIdentity, StringComparison.Ordinal);
 
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
             SharesProject(previous._hasStatePersistence, previous._projectIdentity);
@@ -258,21 +267,21 @@ internal static partial class EditorPluginBootstrap
         /// CreateGui. The shortcuts limited to a window are bound once the
         /// hooks registered the windows.
         /// </summary>
-        public void Start(IReadOnlyList<EditorWindowState>? previous)
+        public void Start(IReadOnlyList<EditorWindowState>? previous, CodeLoadReason reason = CodeLoadReason.Initial)
         {
             Invoke(() =>
             {
                 _started = true;
                 NotifyEventSubscriptions(_host.EventSubscriptionMask);
                 _host.Windows.BeginInitialization();
-                RunHooks(EditorHook.CodeLoaded);
+                RunLoadHooks(EditorHook.CodeLoaded, reason);
                 previous ??= _savedWindows;
                 var restored = previous
                     .Select(state => (state.Id, state.DeclarationId, Window: Restore(state)))
                     .ToArray();
                 foreach (var (id, declarationId, window) in restored)
                     _host.Windows.StageRestored(id, declarationId, window);
-                RunHooks(EditorHook.CodeInitializing);
+                RunLoadHooks(EditorHook.CodeInitializing, reason);
                 Tools.Enable(_toolEntries);
                 RegisterWindowShortcuts();
                 foreach (var (id, declarationId, window) in restored)
@@ -316,18 +325,22 @@ internal static partial class EditorPluginBootstrap
         /// </summary>
         public IReadOnlyList<EditorWindowState> Stop(
             Action<string> warn,
+            CodeUnloadReason reason = CodeUnloadReason.Reload,
             Action<IReadOnlyList<EditorWindowState>>? onCaptured = null
-        ) => Retire(capture: true, warn, onCaptured);
+        ) => Retire(capture: true, warn, reason, onCaptured);
 
         /// <summary>Stop for good without persisting captured window state.</summary>
-        public void Dispose() => Retire(capture: false, EditorReports.Warn, onCaptured: null);
+        public void Dispose() =>
+            Retire(capture: false, EditorReports.Warn, CodeUnloadReason.Shutdown, onCaptured: null);
 
         /// <summary>Unload a session whose start failed without overwriting saved window state.</summary>
-        internal void Abort() => Retire(capture: false, EditorReports.Warn, onCaptured: null);
+        internal void Abort() =>
+            Retire(capture: false, EditorReports.Warn, CodeUnloadReason.Shutdown, onCaptured: null);
 
         private IReadOnlyList<EditorWindowState> Retire(
             bool capture,
             Action<string> warn,
+            CodeUnloadReason unloadReason,
             Action<IReadOnlyList<EditorWindowState>>? onCaptured
         )
         {
@@ -350,7 +363,7 @@ internal static partial class EditorPluginBootstrap
                     Invoke(() =>
                     {
                         _host.Windows.BeginRetirement();
-                        RunHooks(EditorHook.CodeDeinitializing);
+                        RunUnloadHooks(EditorHook.CodeDeinitializing, unloadReason);
                         Tools.Disable();
                         var closed = _host.Windows.CloseAll();
                         ComponentEditors.Close();
@@ -376,7 +389,7 @@ internal static partial class EditorPluginBootstrap
                             EditorReports.Error($"Acacia editor settings page shutdown failed: {error}");
                         }
 
-                        RunHooks(EditorHook.CodeUnloading);
+                        RunUnloadHooks(EditorHook.CodeUnloading, unloadReason);
 
                         if (capture)
                         {
@@ -605,7 +618,15 @@ internal static partial class EditorPluginBootstrap
 
         // A failing hook is reported and the rest still run, so one broken
         // extension cannot keep the others from loading or unloading.
-        private void RunHooks(EditorHook hook)
+        private void RunHooks(EditorHook hook) => RunHooks(hook, static entry => entry.Invoke());
+
+        private void RunLoadHooks(EditorHook hook, CodeLoadReason reason) =>
+            RunHooks(hook, entry => entry.InvokeLoad(reason));
+
+        private void RunUnloadHooks(EditorHook hook, CodeUnloadReason reason) =>
+            RunHooks(hook, entry => entry.InvokeUnload(reason));
+
+        private void RunHooks(EditorHook hook, Action<EditorHookEntry> invoke)
         {
             foreach (var entry in _hooks)
             {
@@ -618,7 +639,7 @@ internal static partial class EditorPluginBootstrap
                 using var callback = EditorSessionContext.Running(name);
                 try
                 {
-                    entry.Run();
+                    invoke(entry);
                 }
                 catch (Exception error)
                 {

@@ -1,6 +1,8 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using Acacia.Editor.Diagnostics;
+using Acacia.Editor.Undo;
+using Acacia.Editor.World;
 using Xunit;
 
 namespace Acacia.Editor.Tests;
@@ -8,7 +10,8 @@ namespace Acacia.Editor.Tests;
 public sealed class EditorEventsTests
 {
     internal const string Gate = "acacia.tests.editor-events";
-    private const string UndoChanged = """{"kind":"undoChanged"}""";
+    private const string UndoChanged =
+        """{"kind":"undoChanged","canUndo":true,"canRedo":false,"nextUndoLabel":"Rename","nextRedoLabel":null}""";
 
     private static readonly string[] Paths = { typeof(EventSubscriber).Assembly.Location };
 
@@ -137,7 +140,7 @@ public sealed class EditorEventsTests
     {
         var events = new ManagedEditorEventHost();
         events.Close();
-        Action handler = () => { };
+        Action<UndoChangedEvent> handler = _ => { };
 
         var error = Assert.Throws<InvalidOperationException>(() =>
             events.Subscribe(EditorEventKind.UndoChanged, handler)
@@ -151,11 +154,23 @@ public sealed class EditorEventsTests
     public void A_handler_must_match_its_event()
     {
         var events = new ManagedEditorEventHost();
-        Action handler = () => { };
+        Action<string> legacyWorld = _ => { };
+        Action legacyHierarchy = () => { };
+        Action legacyUndo = () => { };
 
-        var error = Assert.Throws<ArgumentException>(() => events.Subscribe(EditorEventKind.WorldChanged, handler));
+        var worldError = Assert.Throws<ArgumentException>(() =>
+            events.Subscribe(EditorEventKind.WorldChanged, legacyWorld)
+        );
+        var hierarchyError = Assert.Throws<ArgumentException>(() =>
+            events.Subscribe(EditorEventKind.HierarchyChanged, legacyHierarchy)
+        );
+        var undoError = Assert.Throws<ArgumentException>(() =>
+            events.Subscribe(EditorEventKind.UndoChanged, legacyUndo)
+        );
 
-        Assert.Contains("WorldChanged handler must be", error.Message);
+        Assert.Contains("WorldChanged handler must be", worldError.Message);
+        Assert.Contains("HierarchyChanged handler must be", hierarchyError.Message);
+        Assert.Contains("UndoChanged handler must be", undoError.Message);
         Assert.Equal(0, events.Count);
     }
 
@@ -164,16 +179,106 @@ public sealed class EditorEventsTests
     {
         var events = new ManagedEditorEventHost();
         var heard = 0;
-        Action handler = () => heard++;
+        Action<UndoChangedEvent> handler = _ => heard++;
+        Action<HierarchyChangedEvent> other = _ => { };
         events.Subscribe(EditorEventKind.UndoChanged, handler);
         events.Subscribe(EditorEventKind.UndoChanged, handler);
 
         events.Unsubscribe(EditorEventKind.UndoChanged, handler);
-        events.Unsubscribe(EditorEventKind.HierarchyChanged, handler);
+        events.Unsubscribe(EditorEventKind.HierarchyChanged, other);
 
         Assert.Equal(1, events.Count);
-        events.Raise("""{"kind":"undoChanged"}""");
+        events.Raise(UndoChanged);
         Assert.Equal(1, heard);
+    }
+
+    [Fact]
+    public void World_changed_event_decodes_nullable_paths_and_rejects_legacy_path_only_payload()
+    {
+        var events = new ManagedEditorEventHost();
+        var received = new List<WorldChangedEvent>();
+        Action<WorldChangedEvent> handler = change => received.Add(change);
+        events.Subscribe(EditorEventKind.WorldChanged, handler);
+
+        events.Raise("""{"kind":"worldChanged","previousPath":null,"currentPath":"assets/worlds/a.acacia"}""");
+        events.Raise(
+            """{"kind":"worldChanged","previousPath":"assets/worlds/a.acacia","currentPath":"assets/worlds/a.acacia"}"""
+        );
+        events.Raise("""{"kind":"worldChanged","previousPath":"assets/worlds/a.acacia","currentPath":null}""");
+
+        Assert.Equal(
+            new[]
+            {
+                new WorldChangedEvent(null, "assets/worlds/a.acacia"),
+                new WorldChangedEvent("assets/worlds/a.acacia", "assets/worlds/a.acacia"),
+                new WorldChangedEvent("assets/worlds/a.acacia", null),
+            },
+            received
+        );
+        Assert.Throws<KeyNotFoundException>(() =>
+            events.Raise("""{"kind":"worldChanged","path":"assets/worlds/a.acacia"}""")
+        );
+    }
+
+    [Fact]
+    public void Hierarchy_changed_event_decodes_added_removed_and_modified_node_refs()
+    {
+        var events = new ManagedEditorEventHost();
+        HierarchyChangedEvent? received = null;
+        Action<HierarchyChangedEvent> handler = change => received = change;
+        events.Subscribe(EditorEventKind.HierarchyChanged, handler);
+
+        events.Raise("""{"kind":"hierarchyChanged","added":["n1","n2"],"removed":["n0"],"modified":["n3"]}""");
+
+        Assert.NotNull(received);
+        Assert.Equal(new[] { new NodeRef("n1"), new NodeRef("n2") }, received!.Added);
+        Assert.Equal(new[] { new NodeRef("n0") }, received.Removed);
+        Assert.Equal(new[] { new NodeRef("n3") }, received.Modified);
+    }
+
+    [Fact]
+    public void Undo_changed_event_decodes_flags_and_nullable_labels()
+    {
+        var events = new ManagedEditorEventHost();
+        var received = new List<UndoChangedEvent>();
+        Action<UndoChangedEvent> handler = change => received.Add(change);
+        events.Subscribe(EditorEventKind.UndoChanged, handler);
+
+        events.Raise(
+            """{"kind":"undoChanged","canUndo":true,"canRedo":false,"""
+                + """ "nextUndoLabel":"Create node","nextRedoLabel":null}"""
+        );
+        events.Raise(
+            """{"kind":"undoChanged","canUndo":false,"canRedo":true,"""
+                + """ "nextUndoLabel":null,"nextRedoLabel":"Create node"}"""
+        );
+
+        Assert.Equal(
+            new[]
+            {
+                new UndoChangedEvent(true, false, "Create node", null),
+                new UndoChangedEvent(false, true, null, "Create node"),
+            },
+            received
+        );
+    }
+
+    [Fact]
+    public void Declaration_table_hook_overloads_validate_load_and_unload_hook_kinds()
+    {
+        var table = EditorDeclarationTable.Read(typeof(EditorEventsTests).Assembly, null)!;
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.ExitingEditMode, "T", "M", 0, (Action<CodeLoadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.CodeUnloading, "T", "M", 0, (Action<CodeLoadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.CodeLoaded, "T", "M", 0, (Action<CodeUnloadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.EnteringEditMode, "T", "M", 0, (Action<CodeUnloadReason>)(_ => { }))
+        );
     }
 
     [Fact]

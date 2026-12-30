@@ -368,11 +368,45 @@ fn a_plugin_hears_the_events_it_subscribed_to_until_it_unloads() {
 
     change_selection();
     let reports = fixture.reports();
-    assert_eq!(reports.len(), 1, "{reports:?}");
-    assert!(
-        reports[0].starts_with("event user=5 ") && reports[0].contains("selectionChanged"),
-        "{reports:?}"
-    );
+    assert_eq!(reports.len(), 3, "{reports:?}");
+    let parse_report = |line: &str, prefix: &str| -> serde_json::Value {
+        let json = line.strip_prefix(prefix).expect(line);
+        serde_json::from_str(json).expect(line)
+    };
+    let hierarchy = parse_report(&reports[0], "event user=7 ");
+    assert_eq!(hierarchy["kind"], "hierarchyChanged");
+    assert_eq!(hierarchy["added"].as_array().map(Vec::len), Some(1));
+    assert_eq!(hierarchy["removed"], serde_json::json!([]));
+    assert_eq!(hierarchy["modified"], serde_json::json!([]));
+    let selection = parse_report(&reports[1], "event user=5 ");
+    assert_eq!(selection["kind"], "selectionChanged");
+    let undo = parse_report(&reports[2], "event user=8 ");
+    assert_eq!(undo["kind"], "undoChanged");
+    assert_eq!(undo["canUndo"], true);
+    assert_eq!(undo["canRedo"], false);
+    assert_eq!(undo["nextUndoLabel"], "Create node Node");
+    assert_eq!(undo["nextRedoLabel"], serde_json::Value::Null);
+
+    {
+        let _host = services.extension_scope();
+        assert!(
+            services
+                .session()
+                .borrow_mut()
+                .new_world(Some("assets/worlds/other.acacia".into()))
+                .is_success()
+        );
+        services.deliver_editor_events();
+    }
+    let world_reports = fixture.reports();
+    let world = world_reports
+        .iter()
+        .find_map(|line| line.strip_prefix("event user=6 "))
+        .map(|json| serde_json::from_str::<serde_json::Value>(json).unwrap())
+        .expect("native plugin must receive worldChanged");
+    assert!(world.get("path").is_none(), "legacy path field must be absent: {world}");
+    assert_eq!(world["previousPath"], "assets/worlds/main.acacia");
+    assert_eq!(world["currentPath"], "assets/worlds/other.acacia");
 
     services.shutdown_extensions();
     fixture.reports();

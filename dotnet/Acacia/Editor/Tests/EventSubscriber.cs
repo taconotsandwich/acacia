@@ -28,8 +28,8 @@ public static class EventSubscriber
         }
 
         Hear("subscribed");
-        EditorEvents.UndoChanged += () => Hear("first");
-        EditorEvents.UndoChanged += () => Hear("second");
+        EditorEvents.UndoChanged += _ => Hear("first");
+        EditorEvents.UndoChanged += _ => Hear("second");
         EditorEvents.PlayModeChanged += state => Hear("play mode " + state);
     }
 }
