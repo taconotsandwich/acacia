@@ -457,7 +457,13 @@ namespace Acacia.SourceGenerator
 
                 string label =
                     "[" + attributeClass.Name.Substring(0, attributeClass.Name.Length - "Attribute".Length) + "]";
-                string? run = StaticDelegateExpression(compilation, scan, method, label, predicate: false);
+                string? run = EditorHookDelegateExpression(
+                    compilation,
+                    scan,
+                    method,
+                    label,
+                    EditorHookAttributes[hookIndex].Value
+                );
                 if (run is not null)
                 {
                     scan.Hooks.Add(
@@ -474,6 +480,113 @@ namespace Acacia.SourceGenerator
                     );
                 }
             }
+        }
+
+        private static string? EditorHookDelegateExpression(
+            Compilation compilation,
+            EditorDeclarationScan scan,
+            IMethodSymbol method,
+            string label,
+            string hookName
+        )
+        {
+            string? reasonTypeName = hookName switch
+            {
+                "CodeLoaded" or "CodeInitializing" => EditorNamespace + ".CodeLoadReason",
+                "CodeDeinitializing" or "CodeUnloading" => EditorNamespace + ".CodeUnloadReason",
+                _ => null,
+            };
+            if (reasonTypeName is null)
+                return StaticDelegateExpression(compilation, scan, method, label, predicate: false);
+
+            string name = method.ToDisplayString();
+            INamedTypeSymbol? reasonType = compilation.GetTypeByMetadataName(reasonTypeName);
+            string reasonShortName = hookName is "CodeLoaded" or "CodeInitializing"
+                ? "CodeLoadReason"
+                : "CodeUnloadReason";
+            bool takesReason = false;
+            string? error = null;
+            if (!method.IsStatic || !method.ReturnsVoid)
+            {
+                error =
+                    $"{label} method '{name}' must be static, return void, and take no parameters or one "
+                    + $"{reasonShortName} parameter.";
+            }
+            else if (method.Parameters.Length == 1)
+            {
+                IParameterSymbol parameter = method.Parameters[0];
+                if (
+                    parameter.RefKind != RefKind.None
+                    || reasonType is null
+                    || !SymbolEqualityComparer.Default.Equals(parameter.Type, reasonType)
+                )
+                {
+                    error =
+                        $"{label} method '{name}' must be static, return void, and take no parameters or one "
+                        + $"{reasonShortName} parameter.";
+                }
+                else
+                {
+                    takesReason = true;
+                }
+            }
+            else if (method.Parameters.Length != 0)
+            {
+                error =
+                    $"{label} method '{name}' must be static, return void, and take no parameters or one "
+                    + $"{reasonShortName} parameter.";
+            }
+            else if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
+            {
+                error = $"{label} method '{name}' must not be generic or declared in a generic type.";
+            }
+            else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
+            {
+                error =
+                    $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in a "
+                    + "private or protected nested type.";
+            }
+
+            if (error is null && takesReason)
+            {
+                if (method.IsGenericMethod || IsInGenericType(method.ContainingType))
+                    error = $"{label} method '{name}' must not be generic or declared in a generic type.";
+                else if (!compilation.IsSymbolAccessibleWithin(method.ContainingType, compilation.Assembly))
+                    error =
+                        $"{label} method '{name}' must be declared in a type visible to its assembly; it cannot be in "
+                        + "a private or protected nested type.";
+            }
+
+            if (error is not null)
+            {
+                ReportEditorDeclaration(scan, method, error);
+                return null;
+            }
+
+            string type = method.ContainingType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
+            if (!takesReason)
+            {
+                if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                    return "static () => " + type + "." + method.Name + "()";
+                return "global::Acacia.Editor.EditorDeclarationTable.StaticAction(typeof("
+                    + type
+                    + "), "
+                    + SymbolDisplay.FormatLiteral(method.Name, true)
+                    + ")";
+            }
+
+            string reasonCodeType = "global::" + reasonTypeName;
+            if (compilation.IsSymbolAccessibleWithin(method, compilation.Assembly))
+                return "static (" + reasonCodeType + " reason) => " + type + "." + method.Name + "(reason)";
+
+            string helper = hookName is "CodeLoaded" or "CodeInitializing" ? "StaticLoadHook" : "StaticUnloadHook";
+            return "global::Acacia.Editor.EditorDeclarationTable."
+                + helper
+                + "(typeof("
+                + type
+                + "), "
+                + SymbolDisplay.FormatLiteral(method.Name, true)
+                + ")";
         }
 
         private static bool IsInGenericType(INamedTypeSymbol? type)

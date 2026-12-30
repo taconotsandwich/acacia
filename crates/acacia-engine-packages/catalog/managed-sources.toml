@@ -2657,6 +2657,8 @@ files = [
   "OnEnteringEditModeAttribute.cs",
   "MenuItemAttribute.cs",
   "ShortcutAttribute.cs",
+  "CodeLoadReason.cs",
+  "CodeUnloadReason.cs",
   "EditorHook.cs",
   "EditorDeclarationTableAttribute.cs",
   "EditorDeclarationSource.cs",

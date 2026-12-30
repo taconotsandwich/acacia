@@ -212,6 +212,8 @@
     <Compile Include="OnEnteringEditModeAttribute.cs" />
     <Compile Include="MenuItemAttribute.cs" />
     <Compile Include="ShortcutAttribute.cs" />
+    <Compile Include="CodeLoadReason.cs" />
+    <Compile Include="CodeUnloadReason.cs" />
     <Compile Include="EditorHook.cs" />
     <Compile Include="EditorDeclarationTableAttribute.cs" />
     <Compile Include="EditorDeclarationSource.cs" />

@@ -3,7 +3,7 @@ use std::sync::Mutex;
 
 use super::declarations::{ManagedEditorDeclarations, parse_declarations};
 use super::paths::{EditorPluginPaths, editor_plugin_paths, resolve_dotnet_dir};
-use super::producer::{DeclarationProducer, NativeLibraries, default_declaration_producer};
+use super::producer::{DeclarationLoadRequest, DeclarationProducer, NativeLibraries, default_declaration_producer};
 use super::{ManagedEditorLoadError, required_file, shared_managed_editor_host};
 
 pub(super) type LoadStartupDeclarationsFn = StartupStringResultFn;
@@ -119,22 +119,24 @@ pub fn load_startup_declarations(
 /// `[OnCodeInitializing]` and window OnEnable, and returns the full document,
 /// which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
-    extra_plugin_assembly: Option<&Path>,
-    window_state: Option<&super::ManagedWindowStateInput>,
-    engine_packages: &[String],
+    request: DeclarationLoadRequest<'_>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     before_stop: &dyn Fn(),
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    let mut paths = editor_plugin_paths(extra_plugin_assembly);
-    if let Some(state) = window_state {
-        paths.project_identity = Some(state.location.project_identity.clone());
+    let mut paths = editor_plugin_paths(request.extra_plugin_assembly);
+    paths.project_identity = request.project_root.map(acacia_paths::project_path_key).or_else(|| {
+        request
+            .window_state
+            .map(|state| state.location.project_identity.clone())
+    });
+    if let Some(state) = request.window_state {
         paths.saved_windows = Some(state.saved_windows.clone());
     }
-    paths.engine_packages = engine_packages.to_vec();
+    paths.engine_packages = request.engine_packages.to_vec();
     coreclr_declarations(
         &paths,
-        window_state.map(|state| &state.location),
+        request.window_state.map(|state| &state.location),
         validate,
         before_stop,
         after_stop,

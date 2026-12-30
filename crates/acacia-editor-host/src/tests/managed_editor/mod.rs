@@ -3,6 +3,7 @@ use declarations::{parse_declarations, validate_declarations};
 
 mod contract_snapshot;
 pub(crate) mod declaration_differential;
+mod lifecycle_reasons;
 mod project_reload;
 mod rust_fixture;
 mod rust_producer;
@@ -139,9 +140,7 @@ struct FixedJsonProducer(&'static str);
 impl DeclarationProducer for FixedJsonProducer {
     fn reload_declarations(
         &self,
-        _extra_plugin_assembly: Option<&Path>,
-        _window_state: Option<&super::ManagedWindowStateInput>,
-        _engine_packages: &[String],
+        _request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         _before_stop: &dyn Fn(),
         _after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,

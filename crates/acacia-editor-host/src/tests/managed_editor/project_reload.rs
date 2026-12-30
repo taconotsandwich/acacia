@@ -464,9 +464,7 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
     impl DeclarationProducer for StopFailsProducer {
         fn reload_declarations(
             &self,
-            _: Option<&Path>,
-            _: Option<&ManagedWindowStateInput>,
-            _: &[String],
+            _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn(),
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -561,9 +559,7 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
     impl DeclarationProducer for CommitFailsProducer {
         fn reload_declarations(
             &self,
-            _: Option<&Path>,
-            _: Option<&ManagedWindowStateInput>,
-            _: &[String],
+            _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             before_stop: &dyn Fn(),
             after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -620,9 +616,7 @@ fn before_stop_failure_falls_back_to_builtin_with_error_and_notification() {
     impl DeclarationProducer for StopFailsProducer {
         fn reload_declarations(
             &self,
-            _: Option<&Path>,
-            _: Option<&ManagedWindowStateInput>,
-            _: &[String],
+            _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             before_stop: &dyn Fn(),
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -679,9 +673,7 @@ fn validation_failure_keeps_old_declarations_and_linked_editors_without_notifica
     impl DeclarationProducer for ValidateFailsProducer {
         fn reload_declarations(
             &self,
-            _: Option<&Path>,
-            _: Option<&ManagedWindowStateInput>,
-            _: &[String],
+            _: DeclarationLoadRequest<'_>,
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn(),
             _: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -859,9 +851,7 @@ struct CommitThrowsProducer;
 impl DeclarationProducer for CommitThrowsProducer {
     fn reload_declarations(
         &self,
-        extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&ManagedWindowStateInput>,
-        engine_packages: &[String],
+        request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),
         after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -872,12 +862,16 @@ impl DeclarationProducer for CommitThrowsProducer {
         let dotnet_dir = super::paths::resolve_dotnet_dir().unwrap();
         let runtime_config = super::required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json")).unwrap();
         let editor_dll = super::required_file(dotnet_dir.join("Acacia.Editor.dll")).unwrap();
-        let mut paths = super::paths::editor_plugin_paths(extra_plugin_assembly);
-        if let Some(state) = window_state {
-            paths.project_identity = Some(state.location.project_identity.clone());
+        let mut paths = super::paths::editor_plugin_paths(request.extra_plugin_assembly);
+        paths.project_identity = request.project_root.map(acacia_paths::project_path_key).or_else(|| {
+            request
+                .window_state
+                .map(|state| state.location.project_identity.clone())
+        });
+        if let Some(state) = request.window_state {
             paths.saved_windows = Some(state.saved_windows.clone());
         }
-        paths.engine_packages = engine_packages.to_vec();
+        paths.engine_packages = request.engine_packages.to_vec();
         let plugin_paths_json = paths.to_json();
         let host = super::shared_managed_editor_host(&runtime_config).unwrap();
         super::live_host::bind(host.runtime(), &editor_dll).unwrap();

@@ -264,6 +264,24 @@ public sealed class EditorEventsTests
     }
 
     [Fact]
+    public void Declaration_table_hook_overloads_validate_load_and_unload_hook_kinds()
+    {
+        var table = EditorDeclarationTable.Read(typeof(EditorEventsTests).Assembly, null)!;
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.ExitingEditMode, "T", "M", 0, (Action<CodeLoadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.CodeUnloading, "T", "M", 0, (Action<CodeLoadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.CodeLoaded, "T", "M", 0, (Action<CodeUnloadReason>)(_ => { }))
+        );
+        Assert.Throws<ArgumentException>(() =>
+            table.Hook(EditorHook.EnteringEditMode, "T", "M", 0, (Action<CodeUnloadReason>)(_ => { }))
+        );
+    }
+
+    [Fact]
     public void Subscription_mask_tracks_subscribe_unsubscribe_and_close()
     {
         var notifications = new List<uint>();

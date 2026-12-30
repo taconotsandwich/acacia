@@ -108,6 +108,7 @@ internal static partial class EditorPluginBootstrap
     private static EditorPluginStartupSession? _pendingSession;
     private static StoppedWindows? _stoppedWindows;
     private static byte[]? _capturedWindowState;
+    private static string? _loadedProjectCodeIdentity;
     private static readonly List<string> NativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
@@ -187,11 +188,17 @@ internal static partial class EditorPluginBootstrap
                     {
                         _stoppedWindows = null;
                     }
+                    var unloadReason =
+                        previous.HasProject
+                        && _pendingSession.HasProject
+                        && !previous.SharesProjectIdentity(_pendingSession)
+                            ? CodeUnloadReason.Shutdown
+                            : CodeUnloadReason.Reload;
                     try
                     {
                         // Stop waits out the grace period for work still ending,
                         // then cuts off and reports what is left.
-                        previous.Stop(EditorReports.Warn, captured =>
+                        previous.Stop(EditorReports.Warn, unloadReason, captured =>
                         {
                             if (!keepStopped)
                             {
@@ -277,6 +284,24 @@ internal static partial class EditorPluginBootstrap
             {
                 _stoppedWindows = null;
             }
+            CodeLoadReason loadReason;
+            if (next.HasProjectCode)
+            {
+                loadReason = string.Equals(_loadedProjectCodeIdentity, next.ProjectIdentity, StringComparison.Ordinal)
+                    ? CodeLoadReason.Reload
+                    : CodeLoadReason.Initial;
+            }
+            else
+            {
+                if (
+                    next.HasProject
+                    && !string.Equals(_loadedProjectCodeIdentity, next.ProjectIdentity, StringComparison.Ordinal)
+                )
+                {
+                    _loadedProjectCodeIdentity = null;
+                }
+                loadReason = CodeLoadReason.Initial;
+            }
             try
             {
                 PublishNativePlugins(librariesJson);
@@ -284,8 +309,13 @@ internal static partial class EditorPluginBootstrap
                 next.Start(
                     stopped is not null && next.SharesProject(stopped.HasStatePersistence, stopped.ProjectIdentity)
                         ? stopped.Windows
-                        : null
+                        : null,
+                    loadReason
                 );
+                if (next.HasProjectCode)
+                {
+                    _loadedProjectCodeIdentity = next.ProjectIdentity;
+                }
             }
             catch
             {
@@ -474,6 +504,7 @@ internal static partial class EditorPluginBootstrap
                 _startupSession = null;
                 _stoppedWindows = null;
                 _capturedWindowState = null;
+                _loadedProjectCodeIdentity = null;
                 try
                 {
                     pending?.Dispose();
@@ -482,7 +513,7 @@ internal static partial class EditorPluginBootstrap
                 {
                     if (running is not null)
                     {
-                        running.Stop(EditorReports.Warn, captured =>
+                        running.Stop(EditorReports.Warn, CodeUnloadReason.Shutdown, captured =>
                             _capturedWindowState = JsonSerializer.SerializeToUtf8Bytes(captured, JsonOptions)
                         );
                     }
@@ -545,7 +576,7 @@ internal static partial class EditorPluginBootstrap
                 savedWindows
             )
         );
-        session.Start(null);
+        session.Start(null, CodeLoadReason.Initial);
         return session;
     }
 
@@ -565,8 +596,14 @@ internal static partial class EditorPluginBootstrap
         var next = EditorPluginStartupSession.Create(
             new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0, projectIdentity, savedWindows)
         );
-        var windows = current.Stop(warn ?? EditorReports.Warn);
-        next.Start(next.SharesProjectWith(current) ? windows : null);
+        var switchingProjects = current.HasProject && next.HasProject && !current.SharesProjectIdentity(next);
+        var unloadReason = switchingProjects ? CodeUnloadReason.Shutdown : CodeUnloadReason.Reload;
+        var loadReason =
+            switchingProjects || (next.HasProjectCode && !current.HasProjectCode)
+                ? CodeLoadReason.Initial
+                : CodeLoadReason.Reload;
+        var windows = current.Stop(warn ?? EditorReports.Warn, unloadReason);
+        next.Start(next.SharesProjectWith(current) ? windows : null, loadReason);
         return next;
     }
 
