@@ -20,8 +20,8 @@ use acacia_ui_core::DomTree;
 use acacia_ui_paint::{UIDynamicImageSources, UIDynamicSourceFormat, UIDynamicSourceId, UIImageSource};
 
 use super::{
-    Shown, UIElementImageRefusal, UIElementImages, UIImage, element_image, set_element_image, set_element_rgba8_image,
-    ui_element_image_system,
+    Drawn, Shown, UIElementImageRefusal, UIElementImages, UIImage, element_image, retains_exchange, set_element_image,
+    set_element_rgba8_image, ui_element_image_system,
 };
 use crate::mounted::{MountedUIInstance, UIDocumentStore, UIHandleRefusal};
 
@@ -752,4 +752,42 @@ fn rgba8_image_refuses_invalid_dimensions_length_and_foreign_attachment() {
     );
     assert_eq!(harness.drawn(), Some(attached));
     assert_eq!(harness.sources(), 0);
+}
+
+#[test]
+fn retains_exchange_only_when_switching_between_copied_images() {
+    let source = UIDynamicSourceId::new(acacia_window::WindowId(1), Entity::new(1, 1));
+    let copied = Drawn::Copied(source);
+    let catalog = Drawn::Catalog(AssetId::new());
+    let rgba8 = Drawn::Rgba8(source);
+
+    assert!(retains_exchange(copied, copied));
+    assert!(!retains_exchange(copied, catalog));
+    assert!(!retains_exchange(copied, rgba8));
+    assert!(!retains_exchange(catalog, copied));
+    assert!(!retains_exchange(rgba8, copied));
+    assert!(!retains_exchange(catalog, catalog));
+}
+
+#[test]
+fn replacing_a_copied_image_with_another_clears_revision_and_keeps_its_source() {
+    let mut harness = Harness::new();
+    let first = harness.target(TextureFormat::Rgba8UnormSrgb);
+    let second = harness.target(TextureFormat::Rgba8UnormSrgb);
+    assert_eq!(harness.show(first), Ok(()));
+    let source = harness.source();
+    harness.entry().revision = 5;
+    harness.entry().report(&"earlier failure");
+
+    assert_eq!(harness.show(second), Ok(()));
+    assert_eq!(harness.drawn(), Some(UIImageSource::Dynamic(source)));
+    assert_eq!(harness.entry().revision, 0);
+    assert!(!harness.entry().reported);
+
+    let mut sources = harness.world.remove_resource::<UIDynamicImageSources>().unwrap();
+    harness.entry().offer(source, &mut sources);
+    assert!(
+        !sources.contains(source),
+        "a switched image with revision 0 must stay unregistered until copied"
+    );
 }

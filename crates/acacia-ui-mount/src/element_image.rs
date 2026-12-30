@@ -265,8 +265,10 @@ struct Shown {
     image: UIImage,
     rgba8: Option<Rgba8Data>,
     drawn: Drawn,
-    /// Holds copies of this image alone. A new image starts another, so its
-    /// first copy never waits for a slot that paint still samples.
+    /// Reused across copied images on this element while spare slots exist, so
+    /// changing a copied image every frame does not allocate fresh exchange
+    /// textures; replaced only when every slot is still lent and a new image
+    /// needs its first copy.
     exchange: Option<(TextureProducer, TextureConsumer)>,
     /// The revision of the image's copy or RGBA8 pixels published last, or zero
     /// while a copied texture has none and the element draws nothing.
@@ -496,6 +498,7 @@ fn set_element_image_inner(
         revision: 0,
         reported: false,
     });
+    let previous_drawn = shown.drawn;
     if shown.drawn != drawn {
         if matches!(drawn, Drawn::Catalog(_)) {
             shown.drawn.release(sources);
@@ -505,7 +508,14 @@ fn set_element_image_inner(
     let switched_from_rgba8 = shown.rgba8.take().is_some();
     if switched_from_rgba8 || shown.image != image {
         shown.image = image;
-        shown.drop_copies();
+        if !switched_from_rgba8 && retains_exchange(previous_drawn, drawn) {
+            // Keep the exchange so its spare slots absorb the new image
+            // without allocating new textures; clear the revision so an
+            // undrawable replacement never falls back to the previous frame.
+            shown.revision = 0;
+        } else {
+            shown.drop_copies();
+        }
         shown.reported = false;
         instance.mark_dirty_slot(world, node, DirtyFlags::PAINT_DIRTY);
         if let Some(demand) = world.get_resource::<FrameDemand>() {
@@ -513,6 +523,12 @@ fn set_element_image_inner(
         }
     }
     Ok(())
+}
+
+/// Whether replacing an element's drawn source keeps its copied-texture
+/// exchange for slot reuse.
+fn retains_exchange(previous: Drawn, next: Drawn) -> bool {
+    matches!((previous, next), (Drawn::Copied(_), Drawn::Copied(_)))
 }
 
 /// Show CPU-owned RGBA8 sRGB straight-alpha pixels (rows top-to-bottom, no
@@ -772,10 +788,24 @@ fn copy_image(world: &mut World, shown: &mut Shown, texture: TextureRef) -> Resu
         ));
     }
     let (producer, _) = shown.exchange.get_or_insert_with(|| texture_exchange(&gpu, EXCHANGE));
-    Ok(copy(&gpu, producer, texture).unwrap_or_else(|error| {
-        tracing::error!(%error, "copying a UI element's image failed");
-        false
-    }))
+    match copy(&gpu, producer, texture) {
+        Ok(true) => Ok(true),
+        Ok(false) if shown.revision == 0 => {
+            // Every slot of the retained exchange is still lent to paint while
+            // a newly switched image needs its first copy; start a fresh
+            // exchange so the replacement draws in this frame without a gap.
+            let (producer, _) = shown.exchange.insert(texture_exchange(&gpu, EXCHANGE));
+            Ok(copy(&gpu, producer, texture).unwrap_or_else(|error| {
+                tracing::error!(%error, "copying a UI element's image failed");
+                false
+            }))
+        }
+        Ok(false) => Ok(false),
+        Err(error) => {
+            tracing::error!(%error, "copying a UI element's image failed");
+            Ok(false)
+        }
+    }
 }
 
 /// Copy `texture` into a spare slot of `producer` and publish it, reporting
@@ -833,7 +863,7 @@ pub fn ui_element_image_pump(world: &World, sink: &mut UIDynamicFrameSink<'_>) {
                     tracing::error!(%error, "paint refused a UI element's RGBA8 image");
                 }
             }
-            (Drawn::Copied(source), _, Some((_, consumer))) => {
+            (Drawn::Copied(source), _, Some((_, consumer))) if shown.revision > 0 => {
                 let Some(frame) = consumer.latest() else {
                     continue;
                 };

@@ -78,7 +78,7 @@ Package: `acacia-ui`. Zone: runtime.
    generation. An `inert` subtree leaves the tree, as does all outside an
    open modal popup; a canvas something modal covers publishes nothing.
 10. Paint never samples a runtime or render texture a `UIImage` hands an element: it is copied once a frame
-    before paint. A sprite or texture asset draws by asset id, through the resolvers markup images use.
+    before paint through an exchange the element reuses across copied images. A sprite or texture asset draws by asset id, through the resolvers markup images use.
 11. A non-empty `title` creates one internal `popover="hint"` under the root, anchored to its owner
     with fixed UA styling, excluded from selector child counts and raising no `toggle`.
 12. Parts resolve into `UIPartStyles` without layout nodes, moving no boxes.

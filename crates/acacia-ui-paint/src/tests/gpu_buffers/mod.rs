@@ -49,7 +49,9 @@ fn planar_color_bytes_match_the_shader_uniform_layout() {
 /// as one in a window opened since, has its view written rather than skipped.
 #[test]
 fn dynamic_and_yuv_buffer_decisions_hold_without_a_device() {
-    use super::dynamic::{rgba8_entry_is_current, rgba8_entry_needs_recreate, texture_entry_is_current};
+    use super::dynamic::{
+        rgba8_entry_is_current, rgba8_entry_needs_recreate, texture_entry_is_current, texture_slot_cache_stale,
+    };
     use super::planar::{
         YuvSourceKind, color_uniform_buffer_descriptor, extract_sample_transform, nv12_entry_is_reusable,
         nv12_update_action, planar_entry_needs_recreate,
@@ -70,6 +72,15 @@ fn dynamic_and_yuv_buffer_decisions_hold_without_a_device() {
     assert!(!texture_entry_is_current(Some(4), false, true, 5));
     assert!(!texture_entry_is_current(Some(5), true, true, 5));
     assert!(!texture_entry_is_current(Some(5), false, false, 5));
+
+    let srgb = acacia_rhi::TextureFormat::Rgba8UnormSrgb;
+    let bgra = acacia_rhi::TextureFormat::Bgra8UnormSrgb;
+    assert!(!texture_slot_cache_stale(false, true, [4, 2], srgb, [4, 2], srgb));
+    assert!(texture_slot_cache_stale(true, true, [4, 2], srgb, [4, 2], srgb));
+    assert!(texture_slot_cache_stale(false, false, [4, 2], srgb, [4, 2], srgb));
+    assert!(texture_slot_cache_stale(false, true, [4, 2], srgb, [8, 2], srgb));
+    assert!(texture_slot_cache_stale(false, true, [4, 2], srgb, [4, 4], srgb));
+    assert!(texture_slot_cache_stale(false, true, [4, 2], srgb, [4, 2], bgra));
 
     assert!(!planar_entry_needs_recreate(Some(YuvSourceKind::Planar), [4, 4], 4, 4));
     assert!(planar_entry_needs_recreate(Some(YuvSourceKind::Nv12), [4, 4], 4, 4));
@@ -429,4 +440,149 @@ fn sampled_texture_lend_protects_published_slot_from_reuse() {
         !producer.is_spare(0).unwrap(),
         "a slot lent via SampledTexture::lend stays protected until sampled"
     );
+}
+
+#[test]
+fn slot_bind_group_cache_reuses_exchange_slots_and_evicts_on_invalidation() {
+    use crate::{UIDynamicImageSources, UIDynamicSourceFormat};
+    use acacia_core::FilterMode;
+    use acacia_gpu::api::{BindGroupDescriptor, BindGroupEntry, BindingResource};
+    use acacia_rhi::{
+        BindGroupLayoutDescriptor, BindGroupLayoutEntry, BindGroupLifetime, BindingType, Extent3d, SamplerBindingType,
+        SamplerDescriptor, ShaderStages, TextureDescriptor, TextureDimension, TextureFormat, TextureSampleType,
+        TextureUsages, TextureViewDescriptor, TextureViewDimension,
+    };
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let layout = gpu
+        .create_bind_group_layout(&BindGroupLayoutDescriptor::new(vec![
+            BindGroupLayoutEntry {
+                binding: 0,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Texture {
+                    sample_type: TextureSampleType::Float { filterable: true },
+                    view_dimension: TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            BindGroupLayoutEntry {
+                binding: 1,
+                visibility: ShaderStages::FRAGMENT,
+                ty: BindingType::Sampler(SamplerBindingType::Filtering),
+                count: None,
+            },
+        ]))
+        .unwrap();
+    let smooth_sampler = gpu
+        .create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Linear,
+            min_filter: FilterMode::Linear,
+            ..Default::default()
+        })
+        .unwrap();
+    let pixelated_sampler = gpu
+        .create_sampler(&SamplerDescriptor {
+            mag_filter: FilterMode::Nearest,
+            min_filter: FilterMode::Nearest,
+            ..Default::default()
+        })
+        .unwrap();
+    let make_texture = || {
+        let texture = gpu
+            .create_texture(&TextureDescriptor::new(
+                Extent3d {
+                    width: 4,
+                    height: 2,
+                    depth_or_array_layers: 1,
+                },
+                TextureDimension::D2,
+                TextureFormat::Rgba8UnormSrgb,
+                TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+            ))
+            .unwrap();
+        let view = texture.create_view(&TextureViewDescriptor::default());
+        (texture, view)
+    };
+    let slots = [make_texture(), make_texture(), make_texture(), make_texture()];
+    let build_pair = |view: &acacia_gpu::api::TextureView| {
+        let make = |sampler: &acacia_gpu::api::Sampler| {
+            gpu.create_bind_group(&BindGroupDescriptor {
+                label: Some("ui_slot_cache_test"),
+                layout: &layout,
+                lifetime: BindGroupLifetime::Persistent,
+                entries: &[
+                    BindGroupEntry {
+                        binding: 0,
+                        resource: BindingResource::TextureView(view),
+                    },
+                    BindGroupEntry {
+                        binding: 1,
+                        resource: BindingResource::Sampler(sampler),
+                    },
+                ],
+            })
+        };
+        Ok([make(&smooth_sampler)?, make(&pixelated_sampler)?])
+    };
+
+    let source_a = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_core::Entity::new(10, 1));
+    let source_b = UIDynamicSourceId::new(acacia_window::WindowId(1), acacia_core::Entity::new(11, 1));
+    let key_a = UIImageSource::Dynamic(source_a);
+    let key_b = UIImageSource::Dynamic(source_b);
+
+    let mut cache = super::dynamic::SlotBindGroupCache::default();
+    let mut builds = 0usize;
+    let mut first_round = Vec::new();
+    for round in 0..4 {
+        for (idx, (texture, view)) in slots[..3].iter().enumerate() {
+            let bgs = cache
+                .get_or_insert_with(&key_a, texture, || {
+                    builds += 1;
+                    build_pair(view)
+                })
+                .unwrap();
+            if round == 0 {
+                first_round.push(bgs);
+            } else {
+                assert_eq!(bgs, first_round[idx], "slot {idx} round {round} must reuse bind groups");
+            }
+        }
+    }
+    assert_eq!(builds, 3, "12 frames across 3 exchange slots must build only 3 pairs");
+    assert_eq!(cache.slot_count(&key_a), acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS);
+
+    // Adding a 4th distinct texture caps entries at MAX_TEXTURE_EXCHANGE_SLOTS and evicts the oldest.
+    cache
+        .get_or_insert_with(&key_a, &slots[3].0, || {
+            builds += 1;
+            build_pair(&slots[3].1)
+        })
+        .unwrap();
+    assert_eq!(builds, 4);
+    assert_eq!(cache.slot_count(&key_a), acacia_gpu::MAX_TEXTURE_EXCHANGE_SLOTS);
+
+    // Slot 0 was evicted; asking for it again rebuilds it.
+    cache
+        .get_or_insert_with(&key_a, &slots[0].0, || {
+            builds += 1;
+            build_pair(&slots[0].1)
+        })
+        .unwrap();
+    assert_eq!(builds, 5);
+
+    // retain_dynamic keeps registered sources and drops unregistered ones.
+    cache
+        .get_or_insert_with(&key_b, &slots[1].0, || build_pair(&slots[1].1))
+        .unwrap();
+    let mut sources = UIDynamicImageSources::new();
+    sources.register(source_b, UIDynamicSourceFormat::Texture);
+    cache.retain_dynamic(&sources);
+    assert_eq!(cache.slot_count(&key_a), 0);
+    assert_eq!(cache.slot_count(&key_b), 1);
+
+    cache.clear();
+    assert_eq!(cache.slot_count(&key_b), 0);
 }
