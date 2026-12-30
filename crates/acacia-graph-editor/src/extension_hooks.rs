@@ -21,6 +21,7 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::live::DynamicGraphLiveAdapter;
+use crate::preview::{DetailedGraphNodePreviewProvider, PreviewEvaluation};
 use crate::session::GraphEditing;
 use crate::session::schemas::{GraphChoiceRequest, GraphConnectionProposal, GraphSchemaHookError, GraphSchemaHooks};
 
@@ -217,7 +218,7 @@ fn install_graph_extensions(
         }));
     }
 
-    let mut node_previews: Vec<Arc<dyn GraphNodePreviewProvider>> = Vec::new();
+    let mut node_previews: Vec<Arc<PluginNodePreviewProvider>> = Vec::new();
     for (descriptor, backend) in raw_node_previews {
         if refused_schema_domains.contains(&descriptor.domain) {
             continue;
@@ -257,7 +258,7 @@ fn install_graph_extensions(
     }
     graphs.clear_node_preview_providers();
     for provider in node_previews {
-        graphs.register_node_preview_provider(provider);
+        graphs.register_detailed_node_preview_provider(provider);
     }
     failures
 }
@@ -380,6 +381,14 @@ impl DynamicGraphLiveAdapter for PluginLiveAdapter {
     }
 }
 
+#[derive(Deserialize)]
+struct WireNodePreviewAnswer {
+    #[serde(flatten)]
+    answer: GraphNodePreviewAnswer,
+    #[serde(default)]
+    detail: Option<String>,
+}
+
 struct PluginNodePreviewProvider {
     domain: String,
     backend: PluginBackend,
@@ -391,6 +400,12 @@ impl GraphNodePreviewProvider for PluginNodePreviewProvider {
     }
 
     fn preview(&self, request: &GraphNodePreviewRequest) -> GraphNodePreviewAnswer {
+        self.preview_with_detail(request).answer
+    }
+}
+
+impl DetailedGraphNodePreviewProvider for PluginNodePreviewProvider {
+    fn preview_with_detail(&self, request: &GraphNodePreviewRequest) -> PreviewEvaluation {
         let reply = self.backend.call(
             "graphNodePreview",
             json!({
@@ -398,13 +413,27 @@ impl GraphNodePreviewProvider for PluginNodePreviewProvider {
                 "request": request,
             }),
         );
-        match reply.and_then(|value| serde_json::from_value::<GraphNodePreviewAnswer>(value).map_err(|e| e.to_string()))
+        match reply
+            .and_then(|value| serde_json::from_value::<WireNodePreviewAnswer>(value).map_err(|error| error.to_string()))
         {
-            Ok(answer) => answer,
-            Err(_) => GraphNodePreviewAnswer {
-                node: request.node,
-                payload: GraphNodePreviewPayload::Unavailable,
+            Ok(wire) => PreviewEvaluation {
+                answer: wire.answer,
+                detail: wire.detail,
             },
+            Err(error) => {
+                let message = error
+                    .lines()
+                    .find(|line| !line.trim().is_empty())
+                    .map(|line| line.trim().to_owned())
+                    .unwrap_or_else(|| "Preview failed".to_owned());
+                PreviewEvaluation {
+                    answer: GraphNodePreviewAnswer {
+                        node: request.node,
+                        payload: GraphNodePreviewPayload::Failed { message },
+                    },
+                    detail: Some(error),
+                }
+            }
         }
     }
 }

@@ -144,6 +144,23 @@ public sealed class GraphModelJsonTests
         var rgba = Assert.IsType<GraphNodePreviewPayload.Rgba8>(decodedPreview.Payload);
         Assert.Equal(new byte[] { 12, 34, 56, 255 }, rgba.Pixels);
 
+        var failedPreview = new GraphNodePreviewAnswer
+        {
+            Node = nodeId,
+            Payload = new GraphNodePreviewPayload.Failed("shader compilation failed"),
+        };
+        var failedPreviewJson = GraphJson.Serialize(failedPreview);
+        using (var failedDoc = JsonDocument.Parse(failedPreviewJson))
+        {
+            var payload = failedDoc.RootElement.GetProperty("payload");
+            Assert.Equal("failed", payload.GetProperty("kind").GetString());
+            Assert.Equal("shader compilation failed", payload.GetProperty("message").GetString());
+        }
+
+        var decodedFailed = GraphJson.Deserialize<GraphNodePreviewAnswer>(failedPreviewJson);
+        var failed = Assert.IsType<GraphNodePreviewPayload.Failed>(decodedFailed.Payload);
+        Assert.Equal("shader compilation failed", failed.Message);
+
         var command = new GraphCommand.SetNodeProperty(nodeId, "label", new GraphValue.String("updated"));
         var cmdJson = GraphJson.Serialize<GraphCommand>(command);
         Assert.Contains("\"SetNodeProperty\"", cmdJson, StringComparison.Ordinal);

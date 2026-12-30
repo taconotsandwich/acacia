@@ -189,6 +189,27 @@ public sealed class GraphPluginHostTests
         var decodedPreview = GraphJson.Deserialize<GraphNodePreviewAnswer>(previewAnswer);
         var rgba = Assert.IsType<GraphNodePreviewPayload.Rgba8>(decodedPreview.Payload);
         Assert.Equal(new byte[] { 10, 20, 30, 255 }, rgba.Pixels);
+
+        var failingRequest = new GraphNodePreviewRequest
+        {
+            Session = GraphSessionId.New(),
+            AssetId = new AssetId(Guid.NewGuid()),
+            Node = nodeId,
+            NodeKind = "acacia.test.failing_preview",
+        };
+        var failingAnswer = CallOk(
+            session,
+            "graphNodePreview",
+            $$"""{"domain":"acacia.test.graph","request":{{GraphJson.Serialize(failingRequest)}}}"""
+        );
+        var decodedFailed = GraphJson.Deserialize<GraphNodePreviewAnswer>(failingAnswer);
+        var failed = Assert.IsType<GraphNodePreviewPayload.Failed>(decodedFailed.Payload);
+        Assert.Equal("preview boom", failed.Message);
+        var detail = failingAnswer.GetProperty("detail").GetString();
+        Assert.NotNull(detail);
+        Assert.Contains("InvalidOperationException", detail, StringComparison.Ordinal);
+        Assert.Contains("preview boom", detail, StringComparison.Ordinal);
+        Assert.Contains("ThrowPreviewFailure", detail, StringComparison.Ordinal);
     }
 
     private static JsonElement CallOk(

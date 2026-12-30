@@ -15,7 +15,7 @@ use acacia_core::{PortDirection, Rect};
 use acacia_graph::GraphValue;
 use acacia_graph::{
     DescriptorKey, EdgeId, GraphDocument, GraphEdgeLiveState, GraphElementId, GraphLiveState, GraphNode,
-    GraphNodeLiveState, GraphSchema, GroupId, NodeId, NoteId, PortId,
+    GraphNodeLiveState, GraphNodePreviewAnswer, GraphNodePreviewPayload, GraphSchema, GroupId, NodeId, NoteId, PortId,
 };
 use uuid::Uuid;
 
@@ -76,6 +76,7 @@ pub struct GraphNodeProjection {
     pub prop_start: usize,
     pub prop_count: usize,
     pub live: Option<GraphNodeLiveState>,
+    pub preview_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -235,6 +236,21 @@ impl GraphProjection {
             wire.live = live.edges.get(&wire.id).cloned();
         }
     }
+
+    /// Overlay inline node-preview failures onto projected nodes without
+    /// modifying document geometry or ids.
+    pub fn apply_node_previews(&mut self, answers: &[GraphNodePreviewAnswer]) {
+        for node in &mut self.nodes {
+            node.preview_error = None;
+        }
+        for answer in answers {
+            if let GraphNodePreviewPayload::Failed { message } = &answer.payload
+                && let Some(node) = self.nodes.iter_mut().find(|node| node.id == answer.node)
+            {
+                node.preview_error = Some(message.clone());
+            }
+        }
+    }
 }
 
 /// Projects a Graph, showing the property fields its domain's schema declares
@@ -321,6 +337,7 @@ impl<'a> GraphProjector<'a> {
                 prop_start,
                 prop_count,
                 live: None,
+                preview_error: None,
             });
         }
 

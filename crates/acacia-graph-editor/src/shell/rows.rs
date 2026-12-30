@@ -16,6 +16,7 @@ pub(super) struct Item {
     pub port: Option<([u8; 3], bool)>,
     pub swatch: Option<[u8; 4]>,
     pub live_status: Option<GraphLiveStatus>,
+    pub preview_failed: bool,
 }
 
 pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntry]) -> Vec<Item> {
@@ -23,10 +24,14 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
     for node in &projection.nodes {
         let key = format!("node:{}", node.id);
         let live_status = node.live.as_ref().map(|live| live.status);
+        let preview_failed = node.preview_error.is_some();
         items.push(Item {
-            row: with_live_fields(
-                row(&key, &node.title, &node.kind, "node", None, "", assets),
-                node.live.as_ref(),
+            row: with_preview_fields(
+                with_live_fields(
+                    row(&key, &node.title, &node.kind, "node", None, "", assets),
+                    node.live.as_ref(),
+                ),
+                node.preview_error.as_deref(),
             ),
             key,
             rect: node.rect,
@@ -35,21 +40,25 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
             port: None,
             swatch: None,
             live_status,
+            preview_failed,
         });
         for port in &projection.ports[node.port_start..node.port_start + node.port_count] {
             let key = format!("port:{}", port.id);
             // Slint's port cell keeps its top-left and never draws smaller
             // than 10 screen pixels; its label takes no presses.
             items.push(Item {
-                row: with_live_fields(
-                    row(
-                        &key,
-                        &port.label,
-                        "",
-                        "port",
+                row: with_preview_fields(
+                    with_live_fields(
+                        row(
+                            &key,
+                            &port.label,
+                            "",
+                            "port",
+                            None,
+                            &format!("{} : {}", port.label, port.type_label),
+                            assets,
+                        ),
                         None,
-                        &format!("{} : {}", port.label, port.type_label),
-                        assets,
                     ),
                     None,
                 ),
@@ -64,6 +73,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
                 port: Some((port.tint, port.connected)),
                 swatch: None,
                 live_status: None,
+                preview_failed: false,
             });
         }
         let rows = &projection.properties[node.prop_start..node.prop_start + node.prop_count];
@@ -73,7 +83,10 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
     for panel in &projection.edge_panels {
         let key = format!("edge:{}", panel.id);
         items.push(Item {
-            row: with_live_fields(row(&key, &panel.title, &panel.kind, "node", None, "", assets), None),
+            row: with_preview_fields(
+                with_live_fields(row(&key, &panel.title, &panel.kind, "node", None, "", assets), None),
+                None,
+            ),
             key,
             rect: panel.rect,
             selected: true,
@@ -81,6 +94,7 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
             port: None,
             swatch: None,
             live_status: None,
+            preview_failed: false,
         });
         let rows = &projection.properties[panel.prop_start..panel.prop_start + panel.prop_count];
         items.extend(rows.iter().map(|row| property_item(row, assets)));
@@ -91,8 +105,11 @@ pub(super) fn items(projection: &GraphProjection, zoom: f32, assets: &[AssetEntr
 pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetEntry]) -> Item {
     let key = format!("property:{}:{}", property.owner_id(), property.property);
     Item {
-        row: with_live_fields(
-            row(&key, &property.label, "", "property", Some(property), "", assets),
+        row: with_preview_fields(
+            with_live_fields(
+                row(&key, &property.label, "", "property", Some(property), "", assets),
+                None,
+            ),
             None,
         ),
         key,
@@ -107,7 +124,18 @@ pub(super) fn property_item(property: &GraphPropertyProjection, assets: &[AssetE
         port: None,
         swatch: property.is_color.then_some(property.swatch),
         live_status: None,
+        preview_failed: false,
     }
+}
+
+fn with_preview_fields(row: UICollectionRow, preview_error: Option<&str>) -> UICollectionRow {
+    let has_error = preview_error.is_some();
+    let text = match preview_error {
+        Some(message) if !message.trim().is_empty() => message,
+        Some(_) => "Preview failed",
+        None => "",
+    };
+    row.flag("preview-has-error", has_error).text("preview-error", text)
 }
 
 fn with_live_fields(row: UICollectionRow, live: Option<&GraphNodeLiveState>) -> UICollectionRow {

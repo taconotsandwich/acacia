@@ -53,6 +53,7 @@ struct GraphDomain {
     last_live_sessions: BTreeMap<GraphSessionId, acacia_inspection::PlaySessionId>,
     live_adapters: GraphLiveAdapterRegistry,
     previews: GraphNodePreviewRegistry,
+    failing_previews: BTreeSet<(GraphSessionId, NodeId)>,
 }
 
 impl GraphDomain {
@@ -112,6 +113,7 @@ impl SessionDomain for GraphDomain {
         self.last_live_sessions.clear();
         self.live_adapters.clear();
         self.previews.clear();
+        self.failing_previews.clear();
         true
     }
 }

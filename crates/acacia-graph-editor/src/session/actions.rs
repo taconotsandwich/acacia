@@ -5,9 +5,12 @@ use std::sync::Arc;
 
 use acacia_editor::session::EditorCommandStatus;
 use acacia_graph::{
-    GRAPH_SOURCE_TYPE, GraphContextAction, GraphContextTarget, GraphNodePreviewAnswer, GraphNodePreviewMode,
-    GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, NodeKindDescriptor,
+    DescriptorRef, GRAPH_SOURCE_TYPE, GraphContextAction, GraphContextTarget, GraphNodePreviewAnswer,
+    GraphNodePreviewMode, GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest,
+    NodeKindDescriptor,
 };
+
+use crate::preview::DetailedGraphNodePreviewProvider;
 
 use super::*;
 
@@ -60,9 +63,14 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     pub fn node_preview_provider(&self, graph_domain: &str) -> Option<Arc<dyn GraphNodePreviewProvider>> {
         self.graph().previews.provider_for_domain(graph_domain)
     }
+}
 
+impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Query inline node previews for the active session.
-    pub fn node_previews(&self, nodes: Option<&[NodeId]>) -> Result<Vec<GraphNodePreviewAnswer>, GraphAuthoringError> {
+    pub fn node_previews(
+        &mut self,
+        nodes: Option<&[NodeId]>,
+    ) -> Result<Vec<GraphNodePreviewAnswer>, GraphAuthoringError> {
         let session_id = self.resolve_session_id(None)?;
         self.node_previews_for_session(session_id, nodes)
     }
@@ -72,75 +80,152 @@ impl<S: Borrow<EditorSession>> GraphSession<S> {
     /// When `nodes` is `Some`, returns one answer per requested node id (failing
     /// if any id is absent from the document). When `nodes` is `None`, queries
     /// every node whose schema declares a non-`None` [`GraphNodePreviewMode`].
+    /// Logs a full failure report to the Console once each time a node
+    /// transitions into [`GraphNodePreviewPayload::Failed`].
     pub fn node_previews_for_session(
-        &self,
+        &mut self,
         session_id: GraphSessionId,
         nodes: Option<&[NodeId]>,
     ) -> Result<Vec<GraphNodePreviewAnswer>, GraphAuthoringError> {
-        let session = self
-            .graph()
-            .session(session_id)
-            .ok_or(GraphAuthoringError::UnknownSession(session_id))?;
-        let asset_id = session.asset_id();
-        let document = session.source().graph();
-        let schema = self.graph().schemas.get(&document.domain.key);
-        let provider = self.graph().previews.provider_for_domain(document.domain.key.as_str());
+        self.evaluate_node_previews(session_id, nodes)
+            .map(|(answers, _)| answers)
+    }
 
-        let targets: Vec<&GraphNode> = match nodes {
-            Some(ids) => ids
-                .iter()
-                .map(|&id| {
-                    document
-                        .node(id)
-                        .ok_or_else(|| GraphAuthoringError::InvalidElementId(id.to_string()))
-                })
-                .collect::<Result<Vec<_>, _>>()?,
-            None => match schema {
-                Some(schema) => document
-                    .nodes
+    pub(crate) fn evaluate_node_previews(
+        &mut self,
+        session_id: GraphSessionId,
+        nodes: Option<&[NodeId]>,
+    ) -> Result<(Vec<GraphNodePreviewAnswer>, bool), GraphAuthoringError> {
+        let (asset_id, domain, targets, present_nodes) = {
+            let session = self
+                .graph()
+                .session(session_id)
+                .ok_or(GraphAuthoringError::UnknownSession(session_id))?;
+            let asset_id = session.asset_id();
+            let document = session.source().graph();
+            let domain = document.domain.key.to_string();
+            let schema = self.graph().schemas.get(&document.domain.key);
+            let targets: Vec<(NodeId, DescriptorRef)> = match nodes {
+                Some(ids) => ids
                     .iter()
-                    .filter(|node| schema.node_preview_mode(&node.kind.key) != GraphNodePreviewMode::None)
-                    .collect(),
-                None => Vec::new(),
-            },
+                    .map(|&id| {
+                        document
+                            .node(id)
+                            .map(|node| (node.id, node.kind.clone()))
+                            .ok_or_else(|| GraphAuthoringError::InvalidElementId(id.to_string()))
+                    })
+                    .collect::<Result<Vec<_>, _>>()?,
+                None => match schema {
+                    Some(schema) => document
+                        .nodes
+                        .iter()
+                        .filter(|node| schema.node_preview_mode(&node.kind.key) != GraphNodePreviewMode::None)
+                        .map(|node| (node.id, node.kind.clone()))
+                        .collect(),
+                    None => Vec::new(),
+                },
+            };
+            let present_nodes: Option<BTreeSet<NodeId>> = nodes
+                .is_none()
+                .then(|| document.nodes.iter().map(|node| node.id).collect());
+            (asset_id, domain, targets, present_nodes)
         };
 
-        Ok(targets
-            .into_iter()
-            .map(|node| match &provider {
-                Some(provider) => provider.preview(&GraphNodePreviewRequest {
-                    session: session_id,
-                    asset_id,
-                    node: node.id,
-                    node_kind: node.kind.clone(),
-                }),
-                None => GraphNodePreviewAnswer {
-                    node: node.id,
-                    payload: GraphNodePreviewPayload::Unavailable,
-                },
-            })
-            .collect())
-    }
-}
+        if let Some(present_nodes) = present_nodes {
+            self.graph_mut()
+                .failing_previews
+                .retain(|(sid, nid)| *sid != session_id || present_nodes.contains(nid));
+        }
 
-impl<S: BorrowMut<EditorSession>> GraphSession<S> {
+        let mut answers = Vec::with_capacity(targets.len());
+        let mut logged_error = false;
+        for (node_id, node_kind) in targets {
+            let request = GraphNodePreviewRequest {
+                session: session_id,
+                asset_id,
+                node: node_id,
+                node_kind: node_kind.clone(),
+            };
+            let evaluation = self.graph().previews.evaluate(&domain, &request);
+            match evaluation {
+                Some(evaluation) => {
+                    if let GraphNodePreviewPayload::Failed { message } = &evaluation.answer.payload {
+                        if self.graph_mut().failing_previews.insert((session_id, node_id)) {
+                            let detail = evaluation
+                                .detail
+                                .as_deref()
+                                .filter(|text| !text.trim().is_empty())
+                                .unwrap_or(message.as_str());
+                            let report = if detail.contains('\n') {
+                                format!("Graph node preview failed for {node_id} ({}):\n{detail}", node_kind.key)
+                            } else {
+                                format!("Graph node preview failed for {node_id} ({}): {detail}", node_kind.key)
+                            };
+                            self.editor_mut().edit_context().state().report_error(report, "graph");
+                            logged_error = true;
+                        }
+                    } else {
+                        self.graph_mut().failing_previews.remove(&(session_id, node_id));
+                    }
+                    answers.push(evaluation.answer);
+                }
+                None => {
+                    self.graph_mut().failing_previews.remove(&(session_id, node_id));
+                    answers.push(GraphNodePreviewAnswer {
+                        node: node_id,
+                        payload: GraphNodePreviewPayload::Unavailable,
+                    });
+                }
+            }
+        }
+        Ok((answers, logged_error))
+    }
+
     /// Register a dynamic [`GraphNodePreviewProvider`] for its graph domain.
     /// Cleared whenever the editor resets its project.
     pub fn register_node_preview_provider(
         &mut self,
         provider: Arc<dyn GraphNodePreviewProvider>,
     ) -> Option<Arc<dyn GraphNodePreviewProvider>> {
+        self.clear_failing_previews_for_domain(provider.graph_domain());
         self.graph_mut().previews.register(provider)
+    }
+
+    pub(crate) fn register_detailed_node_preview_provider<P>(
+        &mut self,
+        provider: Arc<P>,
+    ) -> Option<Arc<dyn GraphNodePreviewProvider>>
+    where
+        P: DetailedGraphNodePreviewProvider + 'static,
+    {
+        self.clear_failing_previews_for_domain(provider.graph_domain());
+        self.graph_mut().previews.register_detailed(provider)
     }
 
     /// Remove the registered [`GraphNodePreviewProvider`] for `graph_domain`.
     pub fn remove_node_preview_provider(&mut self, graph_domain: &str) -> Option<Arc<dyn GraphNodePreviewProvider>> {
+        self.clear_failing_previews_for_domain(graph_domain);
         self.graph_mut().previews.remove(graph_domain)
     }
 
     /// Clear every dynamically registered [`GraphNodePreviewProvider`].
     pub fn clear_node_preview_providers(&mut self) {
-        self.graph_mut().previews.clear();
+        let domain = self.graph_mut();
+        domain.previews.clear();
+        domain.failing_previews.clear();
+    }
+
+    fn clear_failing_previews_for_domain(&mut self, graph_domain: &str) {
+        let domain = self.graph_mut();
+        let matching_sessions: BTreeSet<GraphSessionId> = domain
+            .sessions
+            .iter()
+            .filter(|(_, session)| session.source().graph().domain.key.as_str() == graph_domain)
+            .map(|(&id, _)| id)
+            .collect();
+        domain
+            .failing_previews
+            .retain(|(session_id, _)| !matching_sessions.contains(session_id));
     }
 
     /// Execute a domain context menu action in the active session.

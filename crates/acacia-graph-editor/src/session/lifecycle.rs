@@ -333,6 +333,7 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
         let domain = self.graph_mut();
         domain.debug_targets.remove(&session_id);
         domain.last_live_sessions.remove(&session_id);
+        domain.failing_previews.retain(|(sid, _)| *sid != session_id);
         domain.embedded_windows.retain(|_, embedded| *embedded != session_id);
         let Some(session) = domain.sessions.remove(&session_id) else {
             return false;

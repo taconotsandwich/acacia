@@ -49,6 +49,8 @@
 .graph-item.live-failed .graph-node-live-progress-fill { background-color: #e87474; }
 .graph-node-live-value { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 14px; line-height: 14px; font-size: 10px; color: #9be8c6; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-node-live-diagnostic { position: absolute; left: 8px; right: 8px; bottom: 18px; height: 14px; line-height: 14px; font-size: 10px; color: var(--warn); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.graph-item.preview-failed .graph-node { border-width: calc(var(--inv-zoom, 1) * 2px); border-color: #e87474; box-shadow: 0 0 14px rgba(232, 116, 116, 0.30), var(--shadow-2); }
+.graph-node-preview-error { position: absolute; left: 8px; right: 8px; bottom: 4px; height: 14px; line-height: 14px; font-size: 10px; color: #f39c9c; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .graph-wire.live-stale { opacity: 0.45; }
 .graph-node-header { position: absolute; display: flex; align-items: center; left: calc(var(--inv-zoom, 1) * -1px); right: calc(var(--inv-zoom, 1) * -1px); top: calc(var(--inv-zoom, 1) * -1px); height: 28px; padding: calc(var(--inv-zoom, 1) * 1px) 8px 0; background-color: var(--bg-header); color: var(--text); border-width: 0; border-bottom-width: calc(var(--inv-zoom, 1) * 1px); border-style: solid; border-color: transparent; border-radius: 6px 6px 0 0; }
 .graph-item.selected .graph-node-header, .graph-item.dragged .graph-node-header { left: calc(var(--inv-zoom, 1) * -2px); right: calc(var(--inv-zoom, 1) * -2px); top: calc(var(--inv-zoom, 1) * -2px); }
@@ -155,6 +157,7 @@
       <div id="graph-node-live-progress" class="graph-node-live-progress" acacia-bind-hidden="!$item.live-has-progress"><div class="graph-node-live-progress-fill" style="--live-progress: 0" acacia-bind-style="--live-progress: $item.live-progress"></div></div>
       <label id="graph-node-live-value" class="graph-node-live-value" acacia-bind-hidden="!$item.live-has-value" acacia-bind-text="$item.live-value"></label>
       <label id="graph-node-live-diagnostic" class="graph-node-live-diagnostic" acacia-bind-hidden="!$item.live-has-diagnostic" acacia-bind-text="$item.live-diagnostic"></label>
+      <label id="graph-node-preview-error" class="graph-node-preview-error" acacia-bind-hidden="!$item.preview-has-error" acacia-bind-text="$item.preview-error"></label>
     </button>
     <button id="graph-port" class="graph-port" acacia-bind-hidden="!$item.graph-port" interestfor="graph-port-tip" style="interest-delay-start: 0.45s;">
       <div id="graph-port-dot" class="graph-port-dot" style="--bd-w: 1.5; --bd-r: 255; --bd-g: 255; --bd-b: 255; --bd-a: 1; --bg-r: 12; --bg-g: 12; --bg-b: 12; --bg-a: 1" acacia-bind-style="--bd-w: $item.port-bd-w; --bd-r: $item.port-bd-r; --bd-g: $item.port-bd-g; --bd-b: $item.port-bd-b; --bd-a: $item.port-bd-a; --bg-r: $item.port-bg-r; --bg-g: $item.port-bg-g; --bg-b: $item.port-bg-b; --bg-a: $item.port-bg-a"></div><editor-bound-tooltip text="$item.tooltip" variant="above" id="graph-port-tip"></editor-bound-tooltip>

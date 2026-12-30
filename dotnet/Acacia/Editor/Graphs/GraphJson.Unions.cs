@@ -373,6 +373,7 @@ internal static partial class GraphJson
                     root.GetProperty("detail").GetString() ?? string.Empty
                 ),
                 "unavailable" => new GraphNodePreviewPayload.Unavailable(),
+                "failed" => new GraphNodePreviewPayload.Failed(root.GetProperty("message").GetString() ?? string.Empty),
                 _ => throw new JsonException($"Unknown GraphNodePreviewPayload kind '{kind}'."),
             };
         }
@@ -399,6 +400,10 @@ internal static partial class GraphJson
                     break;
                 case GraphNodePreviewPayload.Unavailable:
                     writer.WriteString("kind", "unavailable");
+                    break;
+                case GraphNodePreviewPayload.Failed failed:
+                    writer.WriteString("kind", "failed");
+                    writer.WriteString("message", failed.Message);
                     break;
                 default:
                     throw new JsonException($"Unsupported GraphNodePreviewPayload '{value.GetType().Name}'.");

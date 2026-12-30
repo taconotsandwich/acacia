@@ -181,3 +181,35 @@ fn connected_ports_marked_and_stable() {
     assert_eq!(flags(&first), flags(&second));
     assert_eq!(first.ports, second.ports);
 }
+
+#[test]
+fn apply_node_previews_attaches_and_clears_failed_messages() {
+    let graph = rich_graph();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new());
+    let first_id = projection.nodes[0].id;
+    let second_id = projection.nodes[1].id;
+
+    projection.apply_node_previews(&[
+        GraphNodePreviewAnswer {
+            node: first_id,
+            payload: GraphNodePreviewPayload::Failed {
+                message: "boom".to_string(),
+            },
+        },
+        GraphNodePreviewAnswer {
+            node: second_id,
+            payload: GraphNodePreviewPayload::Summary {
+                text: "OK".to_string(),
+                detail: "ready".to_string(),
+            },
+        },
+    ]);
+    assert_eq!(projection.nodes[0].preview_error.as_deref(), Some("boom"));
+    assert_eq!(projection.nodes[1].preview_error, None);
+
+    projection.apply_node_previews(&[GraphNodePreviewAnswer {
+        node: first_id,
+        payload: GraphNodePreviewPayload::Pending,
+    }]);
+    assert_eq!(projection.nodes[0].preview_error, None);
+}

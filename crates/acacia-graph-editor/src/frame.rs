@@ -73,6 +73,24 @@ impl GraphSessionHandle for SessionHandle {
             } else {
                 None
             };
+            if let Ok(Some(open_panel)) = panel.as_mut()
+                && let Some(session_id) = session.graphs().active_session_id()
+                && let Some(snapshot) = session.graphs().snapshot_for_session(session_id)
+                && snapshot
+                    .schema
+                    .as_ref()
+                    .is_some_and(|schema| !schema.node_previews.is_empty())
+                && session
+                    .graphs()
+                    .node_preview_provider(snapshot.document.domain.key.as_str())
+                    .is_some()
+                && let Ok((answers, logged_error)) = session.graphs_mut().evaluate_node_previews(session_id, None)
+            {
+                open_panel.projection.apply_node_previews(&answers);
+                if logged_error {
+                    session.publish_snapshot();
+                }
+            }
             let compatible_ports = wire_source
                 .as_ref()
                 .and_then(|source| {

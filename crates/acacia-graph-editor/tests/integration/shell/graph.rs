@@ -24,6 +24,8 @@ mod live;
 mod navigation;
 #[path = "graph/parity.rs"]
 mod parity;
+#[path = "graph/preview.rs"]
+mod preview;
 #[path = "graph/sourced.rs"]
 mod sourced;
 #[path = "graph/zoom.rs"]

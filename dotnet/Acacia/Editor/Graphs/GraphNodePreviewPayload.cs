@@ -11,4 +11,6 @@ public abstract record GraphNodePreviewPayload
     public sealed record Summary(string Text, string Detail) : GraphNodePreviewPayload;
 
     public sealed record Unavailable : GraphNodePreviewPayload;
+
+    public sealed record Failed(string Message) : GraphNodePreviewPayload;
 }

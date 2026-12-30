@@ -7,6 +7,15 @@ internal sealed class DeclaredGraphNodePreviewProvider : GraphNodePreviewProvide
 {
     public override string GraphDomain => "acacia.test.graph";
 
-    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
-        new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Rgba8(1, 1, [10, 20, 30, 255]) };
+    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request)
+    {
+        if (request.NodeKind == "acacia.test.failing_preview")
+        {
+            ThrowPreviewFailure();
+        }
+
+        return new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Rgba8(1, 1, [10, 20, 30, 255]) };
+    }
+
+    private static void ThrowPreviewFailure() => throw new InvalidOperationException("preview boom");
 }

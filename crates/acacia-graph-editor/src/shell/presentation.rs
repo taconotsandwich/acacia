@@ -334,6 +334,9 @@ impl Graph {
             if item.output {
                 classes.push("output");
             }
+            if item.preview_failed {
+                classes.push("preview-failed");
+            }
             if live_active && item.key.starts_with("node:") {
                 let status_class = match item.live_status {
                     Some(acacia_graph::GraphLiveStatus::Active) => "live-active",

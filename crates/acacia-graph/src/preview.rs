@@ -26,6 +26,7 @@ pub enum GraphNodePreviewPayload {
     Rgba8 { width: u32, height: u32, pixels: Vec<u8> },
     Summary { text: String, detail: String },
     Unavailable,
+    Failed { message: String },
 }
 
 /// Preview answer pairing one node id with its current preview payload.

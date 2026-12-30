@@ -29,7 +29,7 @@ Package: `acacia-graph`. Zone: tooling.
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphSessionSummary`, `GraphContextActionExecution`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError` |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: concurrent `GraphSessionId` sessions, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, variables, clipboard, context actions, search entries, node previews, live inspection capture and per-session debug targets; `session::schemas` holds declared domains, hooks and providers |
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
-| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows and `apply_live_state` live overlay attachment |
+| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows, `apply_live_state` live overlay attachment, and `apply_node_previews` failed-preview attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) |
 | `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions after validating each schema with `acacia-graph` and refusing domains without a compiler from `acacia_import::compiled_graph_domains`, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
@@ -50,7 +50,9 @@ Package: `acacia-graph`. Zone: tooling.
   `GraphLiveAdapterRegistry`: live runtime overlay and static/dynamic
   adapter resolution.
 - `GraphNodePreviewProvider` and `GraphNodePreviewRegistry`: dynamic inline
-  node preview resolution cleared on project reset.
+  node preview resolution cleared on project reset; preview failures surface
+  `GraphNodePreviewPayload::Failed` on the node and log full detail once per
+  failure transition to the Console.
 
 ## Flow
 

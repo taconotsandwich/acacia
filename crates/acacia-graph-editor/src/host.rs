@@ -113,7 +113,7 @@ trait GraphRoutes {
     fn graph_context_actions_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_execute_context_action_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_search_entries_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
-    fn graph_node_previews_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
+    fn graph_node_previews_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse;
     fn graph_snapshot_command_response(
         &self,
         session_id: Option<GraphSessionId>,
@@ -709,7 +709,7 @@ impl GraphRoutes for EditorSession {
         }
     }
 
-    fn graph_node_previews_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+    fn graph_node_previews_route(&mut self, request: &EditorHostRequest) -> EditorHostResponse {
         let session_arg = match optional_session_arg(request) {
             Ok(session_arg) => session_arg,
             Err(response) => return response,
@@ -722,10 +722,13 @@ impl GraphRoutes for EditorSession {
             Ok(session_id) => session_id,
             Err(error) => return graph_authoring_error_response(error),
         };
-        let answers = match self.graphs().node_previews_for_session(session_id, nodes.as_deref()) {
-            Ok(answers) => answers,
+        let (answers, logged_error) = match self.graphs_mut().evaluate_node_previews(session_id, nodes.as_deref()) {
+            Ok(result) => result,
             Err(error) => return graph_authoring_error_response(error),
         };
+        if logged_error {
+            self.publish_snapshot();
+        }
         match serde_json::to_value(answers) {
             Ok(encoded) => EditorHostResponse::success(Some(EditorHostValue::from_json(encoded))),
             Err(error) => EditorHostResponse::error(
