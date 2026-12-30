@@ -9,6 +9,7 @@ namespace Acacia.Editor.Tests;
 /// Window state goes through the store as a value tree: the next session restores it into a
 /// fresh window, and a value that no longer fits drops that window's state with one warning.
 /// </summary>
+[Collection(EditorReportsCollection.Name)]
 public sealed class EditorWindowTreeStateTests
 {
     private const string Filled = "wide:3|b,a|ignore-case|Name=120|Play|kept|shared:2.5|transient=0";
@@ -40,24 +41,17 @@ public sealed class EditorWindowTreeStateTests
         int index = Array.FindIndex(mutated, state => state.Id == StateWindow.Id);
         mutated[index] = mutated[index] with { Payload = Retag(mutated[index].Payload, "columns", from: 1, to: 2) };
 
-        var errors = new StringWriter();
-        TextWriter previous = Console.Error;
-        Console.SetError(errors);
-        try
-        {
-            using var third = EditorPluginBootstrap.CreateStartupSessionForTesting(
+        using var reports = new EditorReportCapture();
+        using (
+            var third = EditorPluginBootstrap.CreateStartupSessionForTesting(
                 paths,
                 projectIdentity: "project",
                 savedWindows: mutated
-            );
+            )
+        )
             Assert.Equal(Defaults, Call(third.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Describe)));
-        }
-        finally
-        {
-            Console.SetError(previous);
-        }
 
-        string warning = Assert.Single(errors.ToString().Split(Environment.NewLine), line =>
+        string warning = Assert.Single(reports.Warnings, line =>
             line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal)
         );
         Assert.Contains("'layout.columns'", warning, StringComparison.Ordinal);
