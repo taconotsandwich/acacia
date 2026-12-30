@@ -184,7 +184,7 @@ impl RagdollMapping3D {
 
     /// Whether any unplaced row names a body that `has_body_world` now finds,
     /// so a read-only pass can skip mutating mappings with nothing new to take.
-    #[cfg(any(feature = "physics", test))]
+    #[cfg(feature = "physics")]
     pub(crate) fn has_placeable_body(&self, has_body_world: impl Fn(Entity) -> bool) -> bool {
         if self.has_body_placements() {
             return false;
