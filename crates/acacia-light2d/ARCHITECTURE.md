@@ -9,10 +9,10 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the components `PointLight2D` (radius, falloff, discrete
-  `falloff_bands`, and 4x4 ordered `dither`), `DirectionalLight2D`,
-  `AmbientLight` and `ShadowCaster` (a closed polygon in local space),
-  with their node descriptors.
+- Owns the components `PointLight2D` (radius, falloff, `falloff_bands`,
+  `dither`, `casts_shadows`, `shadow_strength`, `shadow_softness`),
+  `DirectionalLight2D`, `AmbientLight` and `ShadowCaster`, with their
+  node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.

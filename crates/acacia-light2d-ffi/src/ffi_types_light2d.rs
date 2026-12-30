@@ -12,6 +12,8 @@ impl FfiLight2DError {
     pub const DIRECTION_OUT_OF_RANGE: Self = Self(4);
     pub const DITHER_OUT_OF_RANGE: Self = Self(5);
     pub const SHAPE_OUT_OF_RANGE: Self = Self(6);
+    pub const SHADOW_STRENGTH_OUT_OF_RANGE: Self = Self(7);
+    pub const SHADOW_SOFTNESS_OUT_OF_RANGE: Self = Self(8);
 }
 
 #[repr(C)]
@@ -25,9 +27,12 @@ pub struct FfiPointLight2D {
     pub falloff: f32,
     pub dither: f32,
     pub falloff_bands: u32,
+    pub shadow_strength: f32,
+    pub shadow_softness: f32,
+    pub casts_shadows: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiPointLight2D>() == 32);
+    assert!(core::mem::size_of::<FfiPointLight2D>() == 44);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_r) == 0);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_g) == 4);
     assert!(core::mem::offset_of!(FfiPointLight2D, color_b) == 8);
@@ -36,6 +41,9 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiPointLight2D, falloff) == 20);
     assert!(core::mem::offset_of!(FfiPointLight2D, dither) == 24);
     assert!(core::mem::offset_of!(FfiPointLight2D, falloff_bands) == 28);
+    assert!(core::mem::offset_of!(FfiPointLight2D, shadow_strength) == 32);
+    assert!(core::mem::offset_of!(FfiPointLight2D, shadow_softness) == 36);
+    assert!(core::mem::offset_of!(FfiPointLight2D, casts_shadows) == 40);
 };
 
 #[repr(C)]

@@ -68,9 +68,12 @@ public sealed class Light2DExceptionTests
     [Fact]
     public void FfiPointLight2D_Layout_Matches_Rust()
     {
-        Assert.Equal(32, Marshal.SizeOf<FfiPointLight2D>());
+        Assert.Equal(44, Marshal.SizeOf<FfiPointLight2D>());
         Assert.Equal(24, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.Dither)).ToInt32());
         Assert.Equal(28, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.FalloffBands)).ToInt32());
+        Assert.Equal(32, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowStrength)).ToInt32());
+        Assert.Equal(36, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.ShadowSoftness)).ToInt32());
+        Assert.Equal(40, Marshal.OffsetOf<FfiPointLight2D>(nameof(FfiPointLight2D.CastsShadows)).ToInt32());
     }
 
     [Fact]
@@ -93,17 +96,34 @@ public sealed class Light2DExceptionTests
 
         Assert.Equal(0u, light.FalloffBands);
         Assert.Equal(0f, light.Dither);
+        Assert.True(light.CastsShadows);
+        Assert.Equal(1f, light.ShadowStrength);
+        Assert.Equal(0f, light.ShadowSoftness);
 
         light.FalloffBands = 4u;
         light.Dither = 0.75f;
+        light.CastsShadows = false;
+        light.ShadowStrength = 0.4f;
+        light.ShadowSoftness = 0.6f;
         Assert.Equal(4u, node.Require<PointLight2D>().FalloffBands);
         Assert.Equal(0.75f, node.Require<PointLight2D>().Dither);
+        Assert.False(node.Require<PointLight2D>().CastsShadows);
+        Assert.Equal(0.4f, node.Require<PointLight2D>().ShadowStrength);
+        Assert.Equal(0.6f, node.Require<PointLight2D>().ShadowSoftness);
 
         foreach (float bad in new[] { -0.1f, 1.1f, float.NaN, float.PositiveInfinity })
         {
-            Light2DException ex = Assert.Throws<Light2DException>(() => light.Dither = bad);
-            Assert.Equal(Light2DError.DitherOutOfRange, ex.Error);
+            Light2DException ditherEx = Assert.Throws<Light2DException>(() => light.Dither = bad);
+            Assert.Equal(Light2DError.DitherOutOfRange, ditherEx.Error);
             Assert.Equal(0.75f, light.Dither);
+
+            Light2DException strengthEx = Assert.Throws<Light2DException>(() => light.ShadowStrength = bad);
+            Assert.Equal(Light2DError.ShadowStrengthOutOfRange, strengthEx.Error);
+            Assert.Equal(0.4f, light.ShadowStrength);
+
+            Light2DException softnessEx = Assert.Throws<Light2DException>(() => light.ShadowSoftness = bad);
+            Assert.Equal(Light2DError.ShadowSoftnessOutOfRange, softnessEx.Error);
+            Assert.Equal(0.6f, light.ShadowSoftness);
         }
     }
 }

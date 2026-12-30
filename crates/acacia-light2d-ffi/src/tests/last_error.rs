@@ -38,6 +38,16 @@ fn the_last_error_names_only_the_value_the_last_set_refused() {
         reads(&mut world, || set(entity, None)),
         (StatusCode::InvalidArgument, 255)
     );
+
+    let bad_flag = FfiPointLight2D {
+        casts_shadows: 2,
+        ..data
+    };
+    assert_eq!(reads(&mut world, || set(entity, Some(&refused))), radius);
+    assert_eq!(
+        reads(&mut world, || set(entity, Some(&bad_flag))),
+        (StatusCode::InvalidArgument, 255)
+    );
 }
 
 #[test]
@@ -56,6 +66,14 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
         ),
         (Light2DError::DitherOutOfRange, FfiLight2DError::DITHER_OUT_OF_RANGE),
         (Light2DError::ShapeOutOfRange, FfiLight2DError::SHAPE_OUT_OF_RANGE),
+        (
+            Light2DError::ShadowStrengthOutOfRange,
+            FfiLight2DError::SHADOW_STRENGTH_OUT_OF_RANGE,
+        ),
+        (
+            Light2DError::ShadowSoftnessOutOfRange,
+            FfiLight2DError::SHADOW_SOFTNESS_OUT_OF_RANGE,
+        ),
     ] {
         assert_eq!(error as u8, twin.0, "{error:?}");
     }

@@ -16,6 +16,8 @@ variants = [
     "DirectionOutOfRange",
     "DitherOutOfRange",
     "ShapeOutOfRange",
+    "ShadowStrengthOutOfRange",
+    "ShadowSoftnessOutOfRange",
 ]
 
 [[types]]
@@ -33,6 +35,9 @@ fields = [
     { name = "falloff", type = "f32" },
     { name = "dither", type = "f32" },
     { name = "falloff_bands", type = "u32" },
+    { name = "shadow_strength", type = "f32" },
+    { name = "shadow_softness", type = "f32" },
+    { name = "casts_shadows", type = "u8" },
 ]
 
 [[types]]

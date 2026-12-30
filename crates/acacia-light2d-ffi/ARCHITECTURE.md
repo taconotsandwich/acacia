@@ -36,7 +36,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 - `FfiPointLight2D`, `FfiDirectionalLight2D`, `FfiAmbientLight`: one
   record per light, of sRGB colour, intensity and the light's own
-  fields (including `dither` and `falloff_bands` on point lights).
+  fields (including `dither`, `falloff_bands`, `casts_shadows`,
+  `shadow_strength`, and `shadow_softness` on point lights).
   Generated, as is the managed copy.
 - `Lighting2dCommand`: a caster write buffered during a deferred script
   callback.
@@ -45,10 +46,12 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 1. A light set builds the next light with the checked `with_*` builders of
    its kind and assigns it through
-   `checked_write::write_component_with_status`. This crate holds no rule:
-   a refused value fails with `InvalidArgument` and is kept per thread,
-   until the next light set, as the `Light2DError` that crosses by
-   position in the order of `api/lighting2d.toml`.
+   `checked_write::write_component_with_status`. This crate holds no field
+   rule beyond refusing invalid boolean flag bytes (`casts_shadows > 1`
+   without setting `last_error`): a refused light value fails with
+   `InvalidArgument` and is kept per thread, until the next light set, as
+   the `Light2DError` that crosses by position in the order of
+   `api/lighting2d.toml`.
 2. A set replaces a component the entity already has. On an entity
    without it, the set fails with `ComponentNotFound` and adds nothing,
    immediately or deferred.

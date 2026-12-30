@@ -85,6 +85,40 @@ fn a_point_light_validates_dither_and_sets_falloff_bands() {
 }
 
 #[test]
+fn a_point_light_validates_shadow_parameters_and_toggles_casts_shadows() {
+    let start = PointLight2D::default();
+    assert_eq!(
+        (start.casts_shadows(), start.shadow_strength(), start.shadow_softness()),
+        (true, 1.0, 0.0)
+    );
+    for bad in [-0.1, 1.1, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        refuses(&start, Light2DError::ShadowStrengthOutOfRange, |light| {
+            light.set_shadow_strength(bad)
+        });
+        refuses(&start, Light2DError::ShadowSoftnessOutOfRange, |light| {
+            light.set_shadow_softness(bad)
+        });
+    }
+    let mut light = start.clone();
+    light.set_casts_shadows(false);
+    light.set_shadow_strength(0.5).unwrap();
+    light.set_shadow_softness(0.25).unwrap();
+    assert_eq!(
+        (light.casts_shadows(), light.shadow_strength(), light.shadow_softness()),
+        (false, 0.5, 0.25)
+    );
+    light.set_shadow_strength(0.0).unwrap();
+    light.set_shadow_softness(1.0).unwrap();
+    assert_eq!((light.shadow_strength(), light.shadow_softness()), (0.0, 1.0));
+    let built = start
+        .with_casts_shadows(false)
+        .with_shadow_strength(0.0)
+        .and_then(|light| light.with_shadow_softness(1.0))
+        .unwrap();
+    assert_eq!(built, light);
+}
+
+#[test]
 fn a_directional_light_needs_a_direction_it_can_normalize() {
     let start = DirectionalLight2D::default();
     for bad in [

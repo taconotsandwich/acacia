@@ -113,6 +113,42 @@ public sealed partial class PointLight2D : Component2D
         }
     }
 
+    /// <summary>Whether this point light casts 2D shadows and uses a shadow-map slot.</summary>
+    public bool CastsShadows
+    {
+        get => ReadData().CastsShadows != 0;
+        set
+        {
+            var data = ReadData();
+            data.CastsShadows = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Shadow occlusion strength in 0..=1 (0 = unshadowed, 1 = full shadow).</summary>
+    public float ShadowStrength
+    {
+        get => ReadData().ShadowStrength;
+        set
+        {
+            var data = ReadData();
+            data.ShadowStrength = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>Shadow edge softness in 0..=1 (0 = hard edge, 1 = widest soft penumbra).</summary>
+    public float ShadowSoftness
+    {
+        get => ReadData().ShadowSoftness;
+        set
+        {
+            var data = ReadData();
+            data.ShadowSoftness = value;
+            WriteData(data);
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

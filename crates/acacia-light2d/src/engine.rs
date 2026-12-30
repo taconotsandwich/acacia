@@ -38,6 +38,14 @@ fn check_positive(value: f32, error: Light2DError) -> Result<f32, Light2DError> 
     }
 }
 
+fn check_unit_interval(value: f32, error: Light2DError) -> Result<f32, Light2DError> {
+    if (0.0..=1.0).contains(&value) {
+        Ok(value)
+    } else {
+        Err(error)
+    }
+}
+
 pub fn check_set_point_light_2d_color(_current: &PointLight2D, color: Color) -> Result<Color, Light2DError> {
     check_color(color)
 }
@@ -79,15 +87,41 @@ pub fn apply_set_point_light_2d_falloff_bands(target: &mut PointLight2D, falloff
 }
 
 pub fn check_set_point_light_2d_dither(_current: &PointLight2D, dither: f32) -> Result<f32, Light2DError> {
-    if (0.0..=1.0).contains(&dither) {
-        Ok(dither)
-    } else {
-        Err(Light2DError::DitherOutOfRange)
-    }
+    check_unit_interval(dither, Light2DError::DitherOutOfRange)
 }
 
 pub fn apply_set_point_light_2d_dither(target: &mut PointLight2D, dither: f32) {
     target.dither = dither;
+}
+
+pub fn check_set_point_light_2d_casts_shadows(_current: &PointLight2D, casts_shadows: bool) -> bool {
+    casts_shadows
+}
+
+pub fn apply_set_point_light_2d_casts_shadows(target: &mut PointLight2D, casts_shadows: bool) {
+    target.casts_shadows = casts_shadows;
+}
+
+pub fn check_set_point_light_2d_shadow_strength(
+    _current: &PointLight2D,
+    shadow_strength: f32,
+) -> Result<f32, Light2DError> {
+    check_unit_interval(shadow_strength, Light2DError::ShadowStrengthOutOfRange)
+}
+
+pub fn apply_set_point_light_2d_shadow_strength(target: &mut PointLight2D, shadow_strength: f32) {
+    target.shadow_strength = shadow_strength;
+}
+
+pub fn check_set_point_light_2d_shadow_softness(
+    _current: &PointLight2D,
+    shadow_softness: f32,
+) -> Result<f32, Light2DError> {
+    check_unit_interval(shadow_softness, Light2DError::ShadowSoftnessOutOfRange)
+}
+
+pub fn apply_set_point_light_2d_shadow_softness(target: &mut PointLight2D, shadow_softness: f32) {
+    target.shadow_softness = shadow_softness;
 }
 
 pub fn check_set_directional_light_2d_color(
