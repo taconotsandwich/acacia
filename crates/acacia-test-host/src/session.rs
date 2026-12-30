@@ -202,6 +202,7 @@ impl TestSession {
                 .map_or(0, |started| started.elapsed().as_millis().min(u64::MAX as u128) as u64),
             failures: self.failures,
             observations: self.evidence.observations,
+            measurements: Vec::new(),
             artifacts: self.evidence.artifacts,
         }
     }

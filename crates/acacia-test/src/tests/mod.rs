@@ -150,6 +150,18 @@ fn result_round_trip_preserves_failure_locations_and_rejects_a_false_pass() {
             frame: 7,
             fixed_tick: 4,
         }],
+        measurements: vec![Measurement {
+            name: "walk.frame".into(),
+            sample_frames: 60,
+            median_frame_ms: 4.5,
+            p95_frame_ms: 6.2,
+            min_frame_ms: 3.1,
+            max_frame_ms: 7.0,
+            allocations_per_frame: 2,
+            allocated_bytes_per_frame: 256,
+            peak_rss_bytes: 16_777_216,
+            managed_allocated_bytes_per_frame: Some(128),
+        }],
         artifacts: vec!["position.json".into()],
         logs: vec![TestLog {
             frame: 7,

@@ -93,6 +93,21 @@ impl TestContext {
             source: Some(source),
         });
     }
+
+    pub(crate) fn push_begin_measure(
+        &mut self,
+        name: String,
+        options: crate::MeasureOptions,
+        budget: Option<crate::MeasureBudget>,
+        source: crate::SourceLocation,
+    ) {
+        self.commands.push(TestCommand::BeginMeasure {
+            name,
+            options,
+            budget,
+            source: Some(source),
+        });
+    }
     pub fn watch_events<E: acacia_ecs::Event + Clone>(
         &mut self,
         cx: &acacia_script_host::ctx::ScriptCtx<'_>,

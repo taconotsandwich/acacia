@@ -3,6 +3,7 @@ extern crate self as acacia_test;
 mod aliases;
 mod command;
 mod descriptor;
+mod measure;
 mod observation;
 mod recording;
 mod result;
@@ -13,6 +14,7 @@ pub use descriptor::{
     SourceLocation, TestDescriptor, TestDescriptorError, TestGpuAdapter, TestHost, TestLanguage, TestOptions,
     TestOptionsError, TestPresentation,
 };
+pub use measure::{MeasureBudget, MeasureBudgetError, MeasureOptions, MeasureOptionsError, Measurement};
 pub use observation::Observation;
 pub use recording::{InputRecording, InputRecordingError, RecordedInput};
 pub use result::{FailureKind, TestEvent, TestFailure, TestLog, TestResult, TestStatus};

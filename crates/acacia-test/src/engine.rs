@@ -8,9 +8,44 @@ use std::collections::BTreeMap;
 use serde_json::Value;
 
 use crate::{
-    ImageTolerance, ImageToleranceError, InputRecording, InputRecordingError, RecordedInput, SnapshotTolerance,
-    SnapshotToleranceError, TestCommand, TestFailure, TestOptions, TestOptionsError,
+    ImageTolerance, ImageToleranceError, InputRecording, InputRecordingError, MeasureBudget, MeasureBudgetError,
+    MeasureOptions, MeasureOptionsError, RecordedInput, SnapshotTolerance, SnapshotToleranceError, TestCommand,
+    TestFailure, TestOptions, TestOptionsError,
 };
+
+pub use crate::measure::{AllocationSnapshot, MeasurementWindow};
+
+pub fn validate_measure_options(options: &MeasureOptions) -> Result<(), MeasureOptionsError> {
+    options.validate()
+}
+
+pub fn validate_measure_budget(budget: &MeasureBudget) -> Result<(), MeasureBudgetError> {
+    budget.validate()
+}
+
+pub fn mark_counting_allocator_installed() {
+    crate::measure::mark_counting_allocator_installed();
+}
+
+pub fn is_counting_allocator_installed() -> bool {
+    crate::measure::is_counting_allocator_installed()
+}
+
+pub fn record_allocation(bytes: usize) {
+    crate::measure::record_allocation(bytes);
+}
+
+pub fn record_deallocation(bytes: usize) {
+    crate::measure::record_deallocation(bytes);
+}
+
+pub fn snapshot_allocations() -> AllocationSnapshot {
+    crate::measure::snapshot_allocations()
+}
+
+pub fn read_peak_rss_bytes() -> u64 {
+    crate::measure::read_peak_rss_bytes()
+}
 
 pub fn validate_test_options(options: &TestOptions) -> Result<(), TestOptionsError> {
     options.validate()

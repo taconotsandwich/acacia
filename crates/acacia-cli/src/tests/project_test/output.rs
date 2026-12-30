@@ -39,6 +39,7 @@ fn report(status: TestStatus) -> TestRunReport {
                 Vec::new()
             },
             observations: Vec::new(),
+            measurements: Vec::new(),
             artifacts: Vec::new(),
             logs: Vec::new(),
         }],

@@ -322,6 +322,7 @@ pub(super) fn empty_result(descriptor: TestDescriptor) -> TestResult {
         elapsed_ms: 0,
         failures: Vec::new(),
         observations: Vec::new(),
+        measurements: Vec::new(),
         artifacts: Vec::new(),
         logs: Vec::new(),
     }

@@ -384,6 +384,7 @@ fn integration_passes() {
                     elapsed_ms: 5,
                     failures: Vec::new(),
                     observations: Vec::new(),
+                    measurements: Vec::new(),
                     artifacts: Vec::new(),
                     logs: Vec::new(),
                 }),

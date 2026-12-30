@@ -393,6 +393,7 @@ fn build_case_result(
         elapsed_ms,
         failures,
         observations: Vec::new(),
+        measurements: Vec::new(),
         artifacts,
         logs: Vec::new(),
     }
@@ -407,6 +408,7 @@ fn canceled_result(case: &CargoTestCase) -> TestResult {
         elapsed_ms: 0,
         failures: vec![TestFailure::new(FailureKind::Canceled, "test run canceled")],
         observations: Vec::new(),
+        measurements: Vec::new(),
         artifacts: Vec::new(),
         logs: Vec::new(),
     }
@@ -427,6 +429,7 @@ fn missing_result(case: &CargoTestCase, status: &std::process::ExitStatus) -> Te
             ),
         )],
         observations: Vec::new(),
+        measurements: Vec::new(),
         artifacts: Vec::new(),
         logs: Vec::new(),
     }

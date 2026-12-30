@@ -70,6 +70,7 @@ fn reports_retain_failed_status_failure_details_and_xml_safe_text() {
         elapsed_ms: 125,
         failures: vec![failure],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };
@@ -111,6 +112,7 @@ fn cancellation_cannot_hide_failure_details_behind_inconsistent_worker_status() 
         elapsed_ms: 0,
         failures: vec![TestFailure::new(FailureKind::Teardown, "cleanup failed")],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };
@@ -140,6 +142,7 @@ fn cancellation_preserves_failed_cases_in_the_aggregate_status() {
         elapsed_ms: 0,
         failures: vec![],
         observations: vec![],
+        measurements: vec![],
         artifacts: vec![],
         logs: vec![],
     };

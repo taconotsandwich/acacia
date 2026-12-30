@@ -69,6 +69,7 @@ fn finished(status: TestStatus, failures: Vec<TestFailure>) -> String {
                 elapsed_ms: 1,
                 failures,
                 observations: vec![],
+                measurements: vec![],
                 artifacts: vec![],
                 logs: vec![line("one"), line("two")],
             }),

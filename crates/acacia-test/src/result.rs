@@ -97,6 +97,8 @@ pub struct TestResult {
     pub elapsed_ms: u64,
     pub failures: Vec<TestFailure>,
     pub observations: Vec<Observation>,
+    #[serde(default)]
+    pub measurements: Vec<crate::Measurement>,
     pub artifacts: Vec<String>,
     #[serde(default)]
     pub logs: Vec<TestLog>,
