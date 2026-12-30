@@ -93,7 +93,11 @@ internal sealed partial class ManagedEditorWindowHost
             return true;
         }
 
-        return request.Api
+        return Handles(request.Api);
+    }
+
+    internal static bool Handles(string api) =>
+        api
             is RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_REGISTERED_WINDOWS
                 or RouteIds.EDITOR_WINDOW_WINDOWS_OPEN
                 or RouteIds.EDITOR_WINDOW_WINDOWS_OPEN_NEW
@@ -102,7 +106,6 @@ internal sealed partial class ManagedEditorWindowHost
                 or RouteIds.EDITOR_WINDOW_WINDOWS_CLOSE
                 or RouteIds.EDITOR_WINDOW_WINDOWS_REPAINT
                 or RouteIds.EDITOR_WINDOW_WINDOW_REGISTRY_GET_OPEN_WINDOWS;
-    }
 
     /// <summary>What each open window presents: document, repaint count, title and size bounds.</summary>
     public IReadOnlyDictionary<string, EditorWindowContent> GetOpenWindowContents() =>

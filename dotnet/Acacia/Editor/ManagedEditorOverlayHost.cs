@@ -22,9 +22,11 @@ internal sealed class ManagedEditorOverlayHost
         _onDeclarationChanged = onDeclarationChanged ?? _onWrite;
     }
 
+    internal static bool Handles(string api) => api == RouteIds.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS;
+
     public bool TryDispatch(EditorHostRequest request, out EditorHostResponse response)
     {
-        if (request.Api != RouteIds.EDITOR_WINDOW_OVERLAY_REGISTRY_GET_REGISTERED_OVERLAYS)
+        if (!Handles(request.Api))
         {
             response = EditorHostResponse.Success();
             return false;

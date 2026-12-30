@@ -14,7 +14,7 @@ Package: `acacia-tilemap3d`. Zone: tooling.
   requests.
 - Declares and answers `Acacia.Editor.Session.Tileset3D.FromSelectedModel`.
 - Provides `Tilemap3DTransform` implementing `TilemapBrushTransform` for
-  Rust editor plugins using `acacia-tilemap-editor::brush::TilemapBrush`.
+  linked package editors using `acacia-tilemap-editor::brush::TilemapBrush`.
 - Adds the 3D tilemap plugins, tile asset status and ray picking to the
   World View.
 - Holds no shared brush, palette or stroke logic: shared brush, routes and

@@ -392,6 +392,7 @@
     <Compile Include="EditorRegistrationHandle.cs" />
     <Compile Include="ManagedEditorDeclarationHost.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
+    <Compile Include="ManagedEditorRouteHost.cs" />
     <Compile Include="ViewportOverlayState.cs" />
     <Compile Include="ManagedEditorSettingsPageHost.cs" />
     <Compile Include="SettingsPageState.cs" />
@@ -475,7 +476,6 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN2D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="NativeEditorHostWire.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="NativeEditorHostWire.Spline2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
-    <Compile Include="EditorPluginBootstrap.Terrain2D.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/ShapePointValues.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DShapeTool.cs" AcaciaEnginePackages="acacia-terrain2d" />
     <Compile Include="Terrain2D/Terrain2DCreation.cs" AcaciaEnginePackages="acacia-terrain2d" />
@@ -485,7 +485,6 @@
     <Compile Include="Terrain3D/TerrainEditor.cs" AcaciaEnginePackages="acacia-terrain3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
-    <Compile Include="EditorPluginBootstrap.Tilemap.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/TilemapPaintMode.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/ITilemapBrushTransformAdapter.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/TilemapBrush.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />

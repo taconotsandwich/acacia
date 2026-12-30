@@ -16,6 +16,7 @@ internal sealed class NativeEditorHost : IEditorHost
     private readonly ManagedEditorDeclarationHost _editorDeclarations;
     private readonly ManagedEditorWindowHost _editorWindows;
     private readonly ManagedEditorOverlayHost _editorOverlays;
+    private readonly ManagedEditorRouteHost _editorRoutes = new();
     private readonly NativeEditorHostEntityMap _entities = new();
     private readonly EditorSessionContext _context;
     private readonly bool _presentWindows;
@@ -70,7 +71,14 @@ internal sealed class NativeEditorHost : IEditorHost
     /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
     internal ManagedEditorOverlayHost Overlays => _editorOverlays;
 
+    internal ManagedEditorRouteHost Routes => _editorRoutes;
+
     internal ManagedEditorEventHost Events => _events;
+
+    internal bool HandlesBuiltinRoute(string api) =>
+        ManagedEditorDeclarationHost.Handles(api)
+        || ManagedEditorWindowHost.Handles(api)
+        || ManagedEditorOverlayHost.Handles(api);
 
     /// <summary>
     /// The synchronization context the session's editor code runs with, bound to the thread that made the host.
@@ -81,8 +89,8 @@ internal sealed class NativeEditorHost : IEditorHost
         TryDispatchManaged(request, out var response) ? response : DispatchNative(request);
 
     /// <summary>
-    /// Serves a route the C# editor code answers itself: its windows, commands, tools, overlays and asset
-    /// extensions. False for a route the native editor serves.
+    /// Serves a route the C# editor code answers itself: its registered managed routes, windows, commands, tools,
+    /// overlays and asset extensions. False for a route the native editor serves.
     /// </summary>
     internal bool TryDispatchManaged(EditorHostRequest request, out EditorHostResponse response)
     {
@@ -103,7 +111,8 @@ internal sealed class NativeEditorHost : IEditorHost
             return true;
         }
 
-        return _editorDeclarations.TryDispatch(request, out response)
+        return _editorRoutes.TryDispatch(request, out response)
+            || _editorDeclarations.TryDispatch(request, out response)
             || _editorWindows.TryDispatch(request, out response)
             || _editorOverlays.TryDispatch(request, out response);
     }

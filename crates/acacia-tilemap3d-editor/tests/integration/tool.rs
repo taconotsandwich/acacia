@@ -10,7 +10,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform3DProvider;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_node::TransformData3D;
 use acacia_tilemap3d::{CellAxis, CellOrientation, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
@@ -113,9 +113,13 @@ impl TileTools {
     }
 
     fn configured(existing_data: bool, tilemap_enabled: bool) -> Self {
+        Self::configured_with_source(existing_data, tilemap_enabled, RESET_BRUSH)
+    }
+
+    fn configured_with_source(existing_data: bool, tilemap_enabled: bool, source: &str) -> Self {
         crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
-        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
+        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), source);
         let project = directory.path().join("project");
         let (mut session, _) = EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
         dispatch(
@@ -577,6 +581,190 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     }
     assert_eq!(tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(), Some(7));
     assert_eq!(tools.data().used_cell_count(), 2);
+}
+
+const REENTRANT_BRUSH: &str = r#"
+using Acacia.Editor;
+using Acacia.Editor.Tilemap;
+using Acacia.Editor.Tilemap3D;
+using Acacia.Editor.World;
+using Acacia.Engine.Tilemap3D;
+public static class ReentrantBrushFixture {
+    [OnCodeInitializing] public static void Initialize() {
+        var brush = TilemapBrush.Current;
+        brush.TileId = 7;
+        brush.Mode = TilemapPaintMode.Paint;
+        var transform = Tilemap3DTransform.Current;
+        transform.Orientation = CellOrientation.Identity;
+        transform.FloorAxis = CellAxis.PositiveY;
+        transform.FloorLevel = 0;
+        brush.Changed += OnBrushChanged;
+    }
+    [OnCodeDeinitializing] public static void Deinitialize() {
+        TilemapBrush.Current.Changed -= OnBrushChanged;
+    }
+    private static void OnBrushChanged() {
+        if (TilemapBrush.Current.TileId != 42) return;
+        var selected = Selection.Nodes;
+        if (selected.Count != 1)
+            throw new System.InvalidOperationException($"expected 1 selected node, got {selected.Count}");
+        WorldNodes.Rename(selected[0], "BrushObserved_" + selected[0].Value);
+    }
+}
+"#;
+
+#[test]
+fn brush_managed_route_reads_selection_without_session_borrow_and_fails_with_state_error_when_unloaded() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    {
+        let tools = TileTools::configured_with_source(true, true, REENTRANT_BRUSH);
+        let state = json!({
+            "tileId": 42,
+            "mode": 0,
+            "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
+        });
+        let updated = tools.brush(Some(state.clone()));
+        assert_eq!(updated, state);
+        let snapshot = tools.services.session().borrow().snapshot();
+        let node = snapshot.nodes.iter().find(|node| node.id == tools.node).unwrap();
+        assert_eq!(node.name, format!("BrushObserved_{}", tools.node));
+    }
+
+    let without = TileTools::without_tilemap();
+    let _scope = without.services.extension_scope();
+    let response = without.services.dispatch(
+        &EditorHost::new(),
+        acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        },
+        &request(
+            "Acacia.Editor.Session.TilemapBrush.GetState",
+            json!({"dimension": "3d"}),
+        ),
+    );
+    let error = response.error.expect("disabled tilemap brush handler must fail");
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(error.message.contains("tilemap brush"), "{}", error.message);
+    assert!(error.message.contains("does not serve the route"), "{}", error.message);
+    assert!(!error.message.to_ascii_lowercase().contains("unknown route"));
+}
+
+#[test]
+fn brush_get_state_does_not_run_validators_while_set_state_updates_open_window() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let scratch = tempfile::tempdir().unwrap();
+    let validators_log = scratch.path().join("validators.txt");
+    let escaped = serde_json::to_string(&validators_log.display().to_string()).unwrap();
+    let source = format!(
+        r#"
+using System;
+using System.Globalization;
+using Acacia.Editor;
+using Acacia.Editor.Tilemap;
+using Acacia.Editor.Tilemap3D;
+using Acacia.Editor.Windows;
+using Acacia.Engine.Tilemap3D;
+
+[EditorWindow("brush-monitor")]
+public sealed class BrushMonitorWindow : EditorWindow {{
+    internal static BrushMonitorWindow? Current;
+    public override void OnEnable() => Current = this;
+    internal void ShowTile(int tileId) {{
+        Title = "Brush " + tileId.ToString(CultureInfo.InvariantCulture);
+        Repaint();
+    }}
+}}
+
+public static class BrushRefreshFixture {{
+    [OnCodeInitializing]
+    public static void Initialize() {{
+        var brush = TilemapBrush.Current;
+        brush.TileId = 7;
+        brush.Mode = TilemapPaintMode.Paint;
+        var transform = Tilemap3DTransform.Current;
+        transform.Orientation = CellOrientation.Identity;
+        transform.FloorAxis = CellAxis.PositiveY;
+        transform.FloorLevel = 0;
+        brush.Changed += OnBrushChanged;
+    }}
+
+    [OnCodeDeinitializing]
+    public static void Deinitialize() {{
+        TilemapBrush.Current.Changed -= OnBrushChanged;
+    }}
+
+    private static void OnBrushChanged() => BrushMonitorWindow.Current?.ShowTile(TilemapBrush.Current.TileId);
+
+    [MenuItem("Fixture/BrushValidate", Validate = true)]
+    private static bool ValidateBrush() {{
+        System.IO.File.AppendAllText({escaped}, "v\n");
+        return true;
+    }}
+
+    [MenuItem("Fixture/BrushValidate")]
+    private static void RunBrush() {{}}
+}}
+"#
+    );
+    let tools = TileTools::configured_with_source(true, true, &source);
+    let validator_reads = || {
+        std::fs::read_to_string(&validators_log)
+            .unwrap_or_default()
+            .lines()
+            .count()
+    };
+    {
+        let _scope = tools.services.extension_scope();
+        tools.services.dock().borrow_mut().open_or_select_panel("brush-monitor");
+        tools.services.sync_extension_windows();
+        tools.services.deliver_editor_events();
+    }
+
+    let reads_before = validator_reads();
+    let repaints_before = tools
+        .services
+        .extension_window_content("brush-monitor")
+        .unwrap()
+        .repaints;
+
+    let initial = tools.brush(None);
+    assert_eq!(initial["tileId"], 7);
+    {
+        let _scope = tools.services.extension_scope();
+        tools.services.deliver_editor_events();
+    }
+    assert_eq!(
+        validator_reads(),
+        reads_before,
+        "TilemapBrush.GetState must not trigger menu validators"
+    );
+    assert_eq!(
+        tools
+            .services
+            .extension_window_content("brush-monitor")
+            .unwrap()
+            .repaints,
+        repaints_before,
+        "TilemapBrush.GetState must not repaint open windows"
+    );
+
+    let next = json!({
+        "tileId": 19,
+        "mode": 0,
+        "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
+    });
+    assert_eq!(tools.brush(Some(next.clone())), next);
+    {
+        let _scope = tools.services.extension_scope();
+        tools.services.deliver_editor_events();
+    }
+    let window = tools.services.extension_window_content("brush-monitor").unwrap();
+    assert_eq!(window.title, "Brush 19");
+    assert_eq!(window.repaints, repaints_before + 1);
 }
 
 #[path = "tool/boxes.rs"]

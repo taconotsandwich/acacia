@@ -7,13 +7,6 @@ use acacia_editor_protocol::viewport::{
 
 use super::{EditorBinding, ManagedEditorInvokeError};
 
-pub(crate) fn tool_query(
-    callback: &str,
-    request: &acacia_editor_protocol::EditorHostRequest,
-) -> Result<acacia_editor_protocol::EditorHostValue, ManagedEditorInvokeError> {
-    EditorBinding::bind()?.exchange_json(callback, "tool query response", request)
-}
-
 /// Make the tool `id` the active C# tool, or no tool for an empty id. The
 /// tool that was active is told it will be deactivated first. `Ok(false)`
 /// means the tool said it is not available, and none is active.

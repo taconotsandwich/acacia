@@ -46,17 +46,17 @@ pub(crate) fn register_test_handlers(registry: &mut acacia_editor_protocol::Edit
 }
 
 struct Editor {
-    answer: Result<EditorHostValue, String>,
-    queries: RefCell<Vec<(String, String)>>,
+    answer: EditorHostResponse,
+    routes: RefCell<Vec<String>>,
     frames: RefCell<u32>,
     events: RefCell<Vec<String>>,
 }
 
 impl Editor {
-    fn new(answer: Result<EditorHostValue, String>) -> Self {
+    fn new(answer: EditorHostResponse) -> Self {
         Self {
             answer,
-            queries: RefCell::new(Vec::new()),
+            routes: RefCell::new(Vec::new()),
             frames: RefCell::new(0),
             events: RefCell::new(Vec::new()),
         }
@@ -68,17 +68,9 @@ impl LiveRouteServices for Editor {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, acacia_editor::host::package_routes::ManagedToolQueryError> {
-        self.queries
-            .borrow_mut()
-            .push((callback.to_owned(), request.api.clone()));
-        self.answer
-            .clone()
-            .map_err(acacia_editor::host::package_routes::ManagedToolQueryError::QueryReplyMessage)
+    fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        self.routes.borrow_mut().push(request.api.clone());
+        self.answer.clone()
     }
 
     fn request_viewport_frame(&self) {
@@ -108,9 +100,9 @@ fn every_route_is_registered_under_shared_tilemap_editor_package() {
 }
 
 #[test]
-fn brush_routes_reach_managed_tool_and_redraw_after_set() {
+fn brush_routes_reach_managed_routes_and_redraw_after_set() {
     crate::initialize_editor_registry();
-    let editor = Editor::new(Ok(EditorHostValue::Bool(true)));
+    let editor = Editor::new(EditorHostResponse::success(Some(EditorHostValue::Bool(true))));
     for api in [
         api::EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE,
         api::EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE,
@@ -119,33 +111,49 @@ fn brush_routes_reach_managed_tool_and_redraw_after_set() {
         assert_eq!(response.value, Some(EditorHostValue::Bool(true)));
     }
     assert_eq!(
-        *editor.queries.borrow(),
+        *editor.routes.borrow(),
         [
-            api::EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE,
-            api::EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE,
+            api::EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE.to_owned(),
+            api::EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE.to_owned(),
         ]
-        .map(|api| ("InvokeTilemapBrush".to_owned(), api.to_owned()))
     );
     assert_eq!(*editor.frames.borrow(), 1);
     assert!(editor.events.borrow().is_empty());
 }
 
 #[test]
-fn a_refused_brush_edit_is_a_state_error_and_draws_nothing() {
+fn a_refused_brush_edit_or_unloaded_handler_is_a_state_error_and_draws_nothing() {
     crate::initialize_editor_registry();
-    let editor = Editor::new(Err("tile -2".into()));
     let api = api::EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE;
+
+    let editor = Editor::new(EditorHostResponse::error(EditorHostErrorKind::State, "tile -2"));
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
     let error = response.error.unwrap();
     assert_eq!(error.kind, EditorHostErrorKind::State);
     assert_eq!(error.message, "tile -2");
     assert_eq!(*editor.frames.borrow(), 0);
+
+    let missing = Editor::new(EditorHostResponse::error(
+        EditorHostErrorKind::MissingRoute,
+        "nested capability unavailable",
+    ));
+    let response = dispatch_live(&missing, route(api), &EditorHostRequest::new(api)).unwrap();
+    let error = response.error.unwrap();
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(error.message.contains("tilemap brush"), "{}", error.message);
+    assert!(
+        error.message.contains("nested capability unavailable"),
+        "{}",
+        error.message
+    );
+    assert!(!error.message.to_ascii_lowercase().contains("unknown route"));
+    assert_eq!(*missing.frames.borrow(), 0);
 }
 
 #[test]
 fn brush_change_raises_shared_event_and_redraws() {
     crate::initialize_editor_registry();
-    let editor = Editor::new(Err("unused".into()));
+    let editor = Editor::new(EditorHostResponse::error(EditorHostErrorKind::State, "unused"));
     let api = api::EDITOR_SESSION_TILEMAP_BRUSH_CHANGED;
     let response = dispatch_live(&editor, route(api), &EditorHostRequest::new(api)).unwrap();
     assert!(response.is_success(), "{response:?}");
@@ -166,7 +174,7 @@ fn tile_data_and_tileset_routes_dispatch_by_dimension_and_reject_unregistered_or
     assert_eq!(answered.value, Some("d2:bare:ping".into()));
     assert_eq!(query(&session.snapshot(), data_route, &d2_request), Some(answered));
 
-    let editor = Editor::new(Err("unused".into()));
+    let editor = Editor::new(EditorHostResponse::error(EditorHostErrorKind::State, "unused"));
     let live_answered = dispatch_live(&editor, data_route, &d2_request).unwrap();
     assert_eq!(live_answered.value, Some("d2:live:ping".into()));
 

@@ -33,9 +33,6 @@ const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     dispatch: dispatch_live,
 };
 
-/// The managed editor's query callback for the shared tilemap brush.
-const BRUSH: &str = "InvokeTilemapBrush";
-
 /// The wire kind of the event a brush change raises.
 const BRUSH_CHANGED: &str = "tilemapBrushChanged";
 
@@ -148,9 +145,11 @@ fn dispatch_live(
             Err(response) => response,
         }),
         TilemapRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),
-        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => {
-            Some(services.query_managed_tool(BRUSH, request, operation == TilemapRoute::BrushSetState))
-        }
+        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => Some(services.forward_managed_route(
+            "The tilemap brush handler",
+            request,
+            operation == TilemapRoute::BrushSetState,
+        )),
         TilemapRoute::ResolveTileDataPath | TilemapRoute::AssetsTilesetGetTiles => None,
     }
 }

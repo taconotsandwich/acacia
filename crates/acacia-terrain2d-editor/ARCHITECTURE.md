@@ -10,8 +10,8 @@ Package: `acacia-terrain2d`. Zone: tooling.
 
 - Declares the `acacia-terrain2d` package routes and answers them in the
   editor host.
-- Gives Rust editor plugins `Terrain2DShapeTool` and ships the point
-  overlay page.
+- Provides `Terrain2DShapeTool` for linked package editors and ships the
+  point overlay page.
 - Adds the 2D terrain plugins, shape profile preloading and terrain
   picking to the World View.
 - Answers the managed `Spline2D`'s and `Terrain2D`'s static queries for
@@ -51,10 +51,11 @@ Package: `acacia-terrain2d`. Zone: tooling.
    `detail` is clamped to 1 through 64. `dotnet/Acacia/Editor/EditorApi.cs`
    installs the managed queries that send them here while an editor bridge
    is installed.
-2. Shape tool routes need a live editor: they reach the managed tool's
-   `InvokeTerrain2DShapeTool` callback, and an accepted edit requests a
-   viewport frame. A refused edit, or a bare session, answers a state
-   error. A selection change raises
+2. Shape tool routes need a live editor: they dispatch through
+   `LiveRouteServices::forward_managed_route` to the managed tool's
+   registered route handlers, and an accepted edit requests a viewport
+   frame. A refused edit, an unavailable handler, or a bare session answers
+   an error without redrawing. A selection change raises
    `terrain2dPointSelectionChanged` without asking the tool.
 3. Picking places a Terrain2D as the 2D pass draws it (at the origin with
    no transform), hit-tests its fill and edge triangles, and orders hits by
@@ -100,4 +101,4 @@ Package: `acacia-terrain2d`. Zone: tooling.
 - `register`, called from `crates/acacia-editor-app/src/package_editors.rs`,
   `crates/acacia-editor-cli/src/package_editors.rs` and
   `crates/acacia-editor-cdylib/src/lib.rs`.
-- `Terrain2DShapeTool::active` for editor plugins.
+- `Terrain2DShapeTool::active` for linked package editors.

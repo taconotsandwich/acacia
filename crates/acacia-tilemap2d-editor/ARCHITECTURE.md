@@ -83,7 +83,7 @@ Package: `acacia-tilemap`. Zone: tooling.
 ## Features
 
 - `default = ["plugin"]`.
-- `plugin`: `Tilemap2DTransform` facade for Rust editor scripts.
+- `plugin`: `Tilemap2DTransform` facade for linked package editors.
 - `host`: 2D `TilemapDimensionHandler` (`tile_data`, `tileset_tiles`).
 - `world-view`: World View plugins, asset preloading, picking, grid overlay
   and tile stats.

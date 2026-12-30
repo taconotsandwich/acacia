@@ -22,9 +22,6 @@ const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     dispatch: dispatch_live,
 };
 
-/// The managed editor's query callback for the engine-shipped shape tool.
-const SHAPE_TOOL: &str = "InvokeTerrain2DShapeTool";
-
 /// The wire kind of the event the shape tool's selection change raises.
 const POINT_SELECTION_CHANGED: &str = "terrain2dPointSelectionChanged";
 
@@ -86,8 +83,8 @@ fn dispatch_live(
     match operation {
         Terrain2DRoute::ShapeToolSelectionChanged => Some(services.notify_tool_event(POINT_SELECTION_CHANGED, false)),
         Terrain2DRoute::ShapeToolGetState | Terrain2DRoute::ShapeToolSetSelectedPoint => {
-            Some(services.query_managed_tool(
-                SHAPE_TOOL,
+            Some(services.forward_managed_route(
+                "The Terrain2D shape tool handler",
                 request,
                 operation == Terrain2DRoute::ShapeToolSetSelectedPoint,
             ))
