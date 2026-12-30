@@ -91,6 +91,7 @@ fn override_collision_and_properties_applied() {
         rect: None,
         collision: Some(TileCollisionSettings::Simple(SimpleCollision::Full)),
         navigation: None,
+        occluder: None,
         properties: {
             let mut m = BTreeMap::new();
             m.insert("solid".into(), acacia_binary::Value::Boolean(true));
@@ -124,6 +125,7 @@ fn explicit_none_collision_maps_to_stored_none() {
         rect: None,
         collision: Some(TileCollisionSettings::Simple(SimpleCollision::None)),
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let tiles = slice_grid([16, 16], &grid, &overrides, None).expect("slice_grid");
@@ -145,6 +147,7 @@ fn shape_collision_converted_correctly() {
             vertices: vec![[0.0, 0.0], [16.0, 0.0], [8.0, 16.0]],
         }),
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let tiles = slice_grid([16, 16], &grid, &overrides, None).expect("slice_grid");
@@ -175,6 +178,7 @@ fn unknown_override_id_returns_error() {
         rect: None,
         collision: None,
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let err = slice_grid([32, 32], &grid, &overrides, None).expect_err("should fail with UnknownTileOverride");
@@ -274,6 +278,7 @@ fn slice_explicit_emits_sliced_tile_per_override() {
             rect: Some([100, 200, 32, 48]),
             collision: None,
             navigation: None,
+            occluder: None,
             properties: BTreeMap::new(),
         },
         TileOverride {
@@ -282,6 +287,7 @@ fn slice_explicit_emits_sliced_tile_per_override() {
             rect: Some([200, 200, 32, 48]),
             collision: Some(TileCollisionSettings::Simple(SimpleCollision::Full)),
             navigation: None,
+            occluder: None,
             properties: BTreeMap::new(),
         },
     ];
@@ -337,6 +343,7 @@ fn grid_mode_override_carries_anchor() {
         rect: None,
         collision: None,
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let tiles = slice_grid([32, 16], &grid, &overrides, None).expect("slice_grid");
@@ -352,6 +359,7 @@ fn slice_explicit_rejects_missing_rect() {
         rect: None,
         collision: None,
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let err = slice_explicit([64, 64], &overrides, None).expect_err("should fail");
@@ -369,6 +377,7 @@ fn slice_explicit_rejects_out_of_bounds_rect() {
         rect: Some([60, 0, 16, 16]),
         collision: None,
         navigation: None,
+        occluder: None,
         properties: BTreeMap::new(),
     }];
     let err = slice_explicit([64, 64], &overrides, None).expect_err("should fail");

@@ -10,11 +10,13 @@ use std::collections::HashMap;
 
 use acacia_core::AssetId;
 use acacia_core::Rect;
-use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileset2D};
+use acacia_tilemap::tileset::{
+    StoredTileCollision2D, StoredTileDef2D, StoredTileNavigation2D, StoredTileOccluder2D, StoredTileset2D,
+};
 use glam::Vec2;
 
 use crate::tileset_settings::{
-    GridParams, TileCollisionSettings, TileNavigationSettings, TileOverride, TilesetSettingsError,
+    GridParams, TileCollisionSettings, TileNavigationSettings, TileOccluderSettings, TileOverride, TilesetSettingsError,
 };
 
 // ---------------------------------------------------------------------------
@@ -36,6 +38,7 @@ pub struct SlicedTile {
     /// Resolved collision — `None` means no collision.
     pub collision: Option<StoredTileCollision2D>,
     pub navigation: Option<StoredTileNavigation2D>,
+    pub occluder: Option<StoredTileOccluder2D>,
     /// Free-form properties forwarded verbatim.
     pub properties: BTreeMap<String, acacia_binary::Value>,
 }
@@ -126,12 +129,13 @@ pub fn slice_grid(
             let prefix = name_prefix.unwrap_or("tile");
             let name = format!("{prefix}_{id}");
 
-            let (anchor, collision, navigation, properties) = if let Some(ov) = override_map.get(&id) {
+            let (anchor, collision, navigation, occluder, properties) = if let Some(ov) = override_map.get(&id) {
                 let col_stored = ov.collision.as_ref().and_then(TileCollisionSettings::to_stored);
                 let navigation = ov.navigation.as_ref().and_then(TileNavigationSettings::to_stored);
-                (ov.anchor, col_stored, navigation, ov.properties.clone())
+                let occluder = ov.occluder.as_ref().and_then(TileOccluderSettings::to_stored);
+                (ov.anchor, col_stored, navigation, occluder, ov.properties.clone())
             } else {
-                (None, None, None, BTreeMap::new())
+                (None, None, None, None, BTreeMap::new())
             };
 
             tiles.push(SlicedTile {
@@ -141,6 +145,7 @@ pub fn slice_grid(
                 anchor,
                 collision,
                 navigation,
+                occluder,
                 properties,
             });
         }
@@ -186,6 +191,7 @@ pub fn slice_explicit(
             anchor: ov.anchor,
             collision,
             navigation: ov.navigation.as_ref().and_then(TileNavigationSettings::to_stored),
+            occluder: ov.occluder.as_ref().and_then(TileOccluderSettings::to_stored),
             properties: ov.properties.clone(),
         });
     }
@@ -224,7 +230,7 @@ pub fn to_stored_tileset_with_normal(
                 anchor: t.anchor,
                 collision: t.collision.clone(),
                 navigation: t.navigation.clone(),
-                occluder: None,
+                occluder: t.occluder.clone(),
                 // BTreeMap -> HashMap is lossless. SlicedTile uses BTreeMap for
                 // deterministic test output; StoredTileDef2D uses HashMap to match the
                 // existing acacia-tilemap type.

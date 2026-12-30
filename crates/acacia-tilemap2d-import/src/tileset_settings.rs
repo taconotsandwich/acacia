@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::collections::HashMap;
 
 use acacia_render2d::DEFAULT_PIXELS_PER_UNIT;
-use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileNavigation2D};
+use acacia_tilemap::tileset::{StoredTileCollision2D, StoredTileNavigation2D, StoredTileOccluder2D};
 use serde::Deserialize;
 use thiserror::Error;
 
@@ -154,6 +154,32 @@ impl TileNavigationSettings {
             Self::Polygons { polygons, area } => Some(StoredTileNavigation2D::Polygons {
                 polygons: polygons.clone(),
                 area: *area,
+            }),
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(untagged)]
+pub enum TileOccluderSettings {
+    Keyword(TileOccluderKeyword),
+    Polygons { polygons: Vec<Vec<[f32; 2]>> },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum TileOccluderKeyword {
+    SameAsCollision,
+    None,
+}
+
+impl TileOccluderSettings {
+    pub fn to_stored(&self) -> Option<StoredTileOccluder2D> {
+        match self {
+            Self::Keyword(TileOccluderKeyword::SameAsCollision) => Some(StoredTileOccluder2D::SameAsCollision {}),
+            Self::Keyword(TileOccluderKeyword::None) => None,
+            Self::Polygons { polygons } => Some(StoredTileOccluder2D::Polygons {
+                polygons: polygons.clone(),
             }),
         }
     }
@@ -347,6 +373,8 @@ pub struct TileOverride {
     pub collision: Option<TileCollisionSettings>,
     #[serde(default)]
     pub navigation: Option<TileNavigationSettings>,
+    #[serde(default)]
+    pub occluder: Option<TileOccluderSettings>,
     /// Free-form per-tile properties, forwarded verbatim to `StoredTileDef2D`.
     #[serde(default)]
     pub properties: BTreeMap<String, acacia_binary::Value>,
