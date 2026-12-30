@@ -3,12 +3,18 @@
 //! with `test-fixtures`, which `.config/just/managed-native-ffi` turns on
 //! through `acacia-runtime`, so no shipped runtime exports it.
 
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
 use acacia_ecs::{Resource, World};
+use acacia_ffi_abi::slice;
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::write_world;
+use acacia_scripting_core::report;
 use acacia_window::{
-    WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent, WindowEventKind,
-    WindowInputFrames,
+    PRIMARY_WINDOW_ID, WindowClipboardOutcome, WindowClipboardResult, WindowCommand, WindowCommands, WindowEvent,
+    WindowEventKind, WindowFileDialogError, WindowFileDialogId, WindowFileDialogs, WindowIcons, WindowId,
+    WindowInputFrames, WindowState, Windows,
 };
 
 use super::ensure_window_resources;
@@ -109,4 +115,208 @@ fn serve_clipboard(world: &mut World, answer: u8) -> Option<i32> {
     }
     world.insert_resource(clipboard);
     Some(taken)
+}
+
+#[derive(Default)]
+struct FixtureTakenDialogs(BTreeMap<WindowId, WindowFileDialogId>);
+
+impl Resource for FixtureTakenDialogs {}
+
+const DIALOG_DISMISS: u8 = 0;
+const DIALOG_SELECT_PATHS: u8 = 1;
+const DIALOG_UNAVAILABLE: u8 = 2;
+const DIALOG_CLOSE_WINDOW: u8 = 3;
+const DIALOG_INVALID_UTF8: u8 = 4;
+
+/// Enable or disable native file dialogs in the pinned test world.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_window_backend_enable_file_dialogs(enabled: u8) -> u8 {
+    acacia_ffi_abi::guard(|| {
+        let updated = write_world(|world| {
+            ensure_window_resources(world);
+            if world.get_resource::<WindowFileDialogs>().is_none() {
+                world.insert_resource(WindowFileDialogs::default());
+            }
+            world.resource_mut::<WindowFileDialogs>().set_native(enabled != 0);
+        });
+        if updated.is_none() {
+            set_last_error("no world pointer set");
+        }
+        u8::from(updated.is_some())
+    })
+}
+
+/// Answer the open file dialog on `window_id` in the pinned test world:
+/// 0 = dismiss, 1 = select length-prefixed UTF-8 paths in `payload_ptr/len`,
+/// 2 = unavailable error, 3 = close window, 4 = include a non-UTF-8 path.
+///
+/// # Safety
+///
+/// `payload_ptr` must point to `payload_len` readable bytes unless `payload_len` is 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_test_window_backend_answer_file_dialog(
+    window_id: u64,
+    kind: u8,
+    payload_ptr: *const u8,
+    payload_len: i32,
+) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: Caller passes readable bytes or len 0.
+        let payload = match unsafe { slice(payload_ptr, payload_len) } {
+            Ok(bytes) => bytes,
+            Err(err) => {
+                report("payload_ptr", err);
+                return -1;
+            }
+        };
+        let target = WindowId(window_id);
+        match write_world(|world| answer_file_dialog(world, target, kind, payload)) {
+            Some(Ok(answered)) => i32::from(answered),
+            Some(Err(message)) => {
+                set_last_error(message);
+                -1
+            }
+            None => {
+                set_last_error("no world pointer set");
+                -1
+            }
+        }
+    })
+}
+
+fn decode_paths(bytes: &[u8]) -> Result<Vec<PathBuf>, &'static str> {
+    if bytes.len() < 4 {
+        return Err("path payload truncated");
+    }
+    let count = u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]) as usize;
+    let mut offset = 4usize;
+    let mut paths = Vec::with_capacity(count.min(64));
+    for _ in 0..count {
+        let end_len = offset.checked_add(4).ok_or("path payload truncated")?;
+        let len_bytes = bytes.get(offset..end_len).ok_or("path payload truncated")?;
+        let len = u32::from_le_bytes([len_bytes[0], len_bytes[1], len_bytes[2], len_bytes[3]]) as usize;
+        offset = end_len;
+        let end = offset.checked_add(len).ok_or("path payload truncated")?;
+        let raw = bytes.get(offset..end).ok_or("path payload truncated")?;
+        offset = end;
+        let text = std::str::from_utf8(raw).map_err(|_| "path payload invalid UTF-8")?;
+        paths.push(PathBuf::from(text));
+    }
+    if offset != bytes.len() {
+        return Err("path payload trailing bytes");
+    }
+    Ok(paths)
+}
+
+fn invalid_unicode_path() -> PathBuf {
+    #[cfg(unix)]
+    {
+        use std::ffi::OsString;
+        use std::os::unix::ffi::OsStringExt;
+        PathBuf::from(OsString::from_vec(vec![b'/', b'b', b'a', b'd', b'/', 0xff, 0xfe]))
+    }
+    #[cfg(windows)]
+    {
+        use std::ffi::OsString;
+        use std::os::windows::ffi::OsStringExt;
+        PathBuf::from(OsString::from_wide(&[b'C' as u16, b':' as u16, b'\\' as u16, 0xD800]))
+    }
+}
+
+fn answer_file_dialog(world: &mut World, target: WindowId, kind: u8, payload: &[u8]) -> Result<bool, &'static str> {
+    if world.get_resource::<WindowFileDialogs>().is_none() {
+        return Ok(false);
+    }
+    let taken_requests = world.resource_mut::<WindowFileDialogs>().take_requests();
+    let mut tracked = world.remove_resource::<FixtureTakenDialogs>().unwrap_or_default();
+    for request in taken_requests {
+        tracked.0.insert(request.window, request.id);
+    }
+    if kind == DIALOG_CLOSE_WINDOW {
+        tracked.0.remove(&target);
+        world.insert_resource(tracked);
+        world.resource_mut::<WindowFileDialogs>().remove_window(target);
+        if target != PRIMARY_WINDOW_ID
+            && let Some(mut windows) = world.get_resource_mut::<Windows>()
+        {
+            windows.remove(target);
+        }
+        return Ok(true);
+    }
+    let Some(id) = tracked.0.remove(&target) else {
+        world.insert_resource(tracked);
+        return Ok(false);
+    };
+    world.insert_resource(tracked);
+    let result = match kind {
+        DIALOG_DISMISS => Ok(None),
+        DIALOG_SELECT_PATHS => Ok(Some(decode_paths(payload)?)),
+        DIALOG_UNAVAILABLE => Err(WindowFileDialogError::Unavailable(
+            "fixture dialog unavailable".to_owned(),
+        )),
+        DIALOG_INVALID_UTF8 => Ok(Some(vec![PathBuf::from("/valid.txt"), invalid_unicode_path()])),
+        _ => return Err("unknown file dialog fixture answer kind"),
+    };
+    Ok(world.resource_mut::<WindowFileDialogs>().finish(target, id, result))
+}
+
+/// Drain `SetKeepScreenAwake` commands from `WindowCommands` and record the
+/// platform-applied state (`supported != 0 && keep_awake`) on `Windows` and
+/// `WindowState`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_window_backend_serve_keep_screen_awake(supported: u8) -> i32 {
+    acacia_ffi_abi::guard(|| {
+        match write_world(|world| {
+            let mut handled = Vec::new();
+            if let Some(mut cmds) = world.get_resource_mut::<WindowCommands>() {
+                cmds.queue.retain(|cmd| match cmd {
+                    WindowCommand::SetKeepScreenAwake { id, keep_awake } => {
+                        handled.push((*id, *keep_awake));
+                        false
+                    }
+                    _ => true,
+                });
+            }
+            let count = handled.len() as i32;
+            for (id, keep_awake) in handled {
+                let applied = supported != 0 && keep_awake;
+                if let Some(mut windows) = world.get_resource_mut::<Windows>()
+                    && let Some(state) = windows.get_mut(id)
+                {
+                    state.keep_screen_awake = applied;
+                }
+                if id == PRIMARY_WINDOW_ID
+                    && let Some(mut state) = world.get_resource_mut::<WindowState>()
+                {
+                    state.keep_screen_awake = applied;
+                }
+            }
+            count
+        }) {
+            Some(count) => count,
+            None => {
+                set_last_error("no world pointer set");
+                -1
+            }
+        }
+    })
+}
+
+/// Remove `WindowIcons` from the pinned test world so C# tests can verify
+/// `Window.SetIcon` behavior when `acacia-rendering` is absent.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_test_window_backend_disable_icon_resolver() -> u8 {
+    acacia_ffi_abi::guard(|| {
+        let removed = write_world(|world| {
+            let _ = world.remove_resource::<WindowIcons>();
+        });
+        if removed.is_none() {
+            set_last_error("no world pointer set");
+        }
+        u8::from(removed.is_some())
+    })
 }

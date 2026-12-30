@@ -22,10 +22,11 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `src/lib.rs` | `register`, the `domain_ffi_exports!` table, `write_window_command` and `with_window_state_by_id` over the engine's `write_window` and `read_window_state`, `window_error_status`, `ensure_window_resources`, `u8` encodings |
 | `lifecycle` | `acacia_window_create`, `acacia_window_exists`, `acacia_window_primary_id`, `acacia_window_count`, `acacia_window_get_ids` |
-| `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, attention, close |
-| `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, which begin an exchange, and `acacia_window_clipboard_async_is_complete`, `_take` and `_dispose` over the handle table |
-| `monitors` | `acacia_window_monitors_get_generation`, `_count`, `_get`, `_get_name` and `_get_video_mode` over `Monitors`; a window's monitor and video mode: `acacia_window_get_monitor_by_id`, `_set_monitor_by_id`, `_get_video_mode_by_id`, `_set_video_mode_by_id` |
-| `test_fixtures` | With `test-fixtures`: `acacia_test_window_backend_install` and `acacia_test_window_backend_serve_clipboard`, a stand-in backend that answers the queued clipboard commands from a clipboard of its own |
+| `properties` | Per-window getters and setters: size, minimum size, position, maximize, dropped files, title, mode, scale, focus, present mode, theme, cursor, keep screen awake, icon, attention, close |
+| `clipboard` | `acacia_window_read_clipboard_text_async_by_id` and `acacia_window_write_clipboard_text_async_by_id`, plus `_is_complete`, `_take` and `_dispose` |
+| `file_dialog` | `acacia_window_open_file_dialog_async_by_id` and `acacia_window_save_file_dialog_async_by_id` (length-prefixed UTF-8 options and results), plus `_is_complete`, `_take` and world-independent `_dispose` |
+| `monitors` | `acacia_window_monitors_*` and `acacia_window_{get,set}_{monitor,video_mode}_by_id` |
+| `test_fixtures` | With `test-fixtures`: stand-in backend helpers for clipboard, file dialogs, keep-screen-awake and icon-resolver tests |
 | `ffi_types` | Includes `src/ffi_types_window.rs` (`FfiWindowMode`, `FfiWindowDescriptor`, `FfiMonitorInfo`), written by `acacia-bindgen` from `window.toml` and `window_monitors.toml` in `crates/acacia-bindgen/api/` |
 
 ## Key types
@@ -72,9 +73,10 @@ Package: `acacia-window`. Zone: runtime.
     window where monitors have no position or exclusive fullscreen where
     they list no video modes, returns `Unsupported`. Before the first
     report neither is refused: the request is queued for the backend.
-11. Sizes and refresh rates cross as `i32`, as a window's size does. A
-    monitor without a refresh rate writes 0, and a window on a monitor the
-    platform does not name writes an empty name, since no monitor has one.
+11. File dialog options and selected paths cross as length-prefixed UTF-8
+    (never NUL-terminated). File dialog handles live in a process-wide
+    `SyncHandleTable`, so `acacia_window_file_dialog_async_dispose` runs
+    safely from CLR finalizer threads without a bound world.
 
 ## Dependencies
 
@@ -92,14 +94,15 @@ Package: `acacia-window`. Zone: runtime.
 
 - `src/tests/window/`, calling the exports against a test world. Steps:
   `breadth.acacia-window-ffi`, `fast.bindgen-consistency`.
-- `dotnet/Acacia/Engine/Tests/WindowClipboardNativeTests.cs` awaits the
-  clipboard exchanges against the fixture backend, in
+- `dotnet/Acacia/Engine/Tests/WindowClipboardNativeTests.cs` and
+  `WindowDesktopNativeTests.cs` await clipboard and file dialog tasks,
+  keep-screen-awake and icon calls against the fixture backend, in
   `fast.dotnet-engine-tests`.
 
 ## Entry points
 
 - The C exports, called from `Window.cs`, `Window.Clipboard.cs`,
-  `Window.Monitor.cs` and `Monitors.cs` in `dotnet/Acacia/Engine/Window/`
-  and kept
-  linked by `acacia-runtime` through `bindings/output/ffi_retain.rs`;
-  `register`, called from `crates/acacia-runtime/src/package_ffi.rs`.
+  `Window.FileDialog.cs`, `Window.Monitor.cs` and `Monitors.cs` in
+  `dotnet/Acacia/Engine/Window/` and kept linked by `acacia-runtime`
+  through `bindings/output/ffi_retain.rs`; `register`, called from
+  `crates/acacia-runtime/src/package_ffi.rs`.

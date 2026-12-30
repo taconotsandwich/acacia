@@ -535,6 +535,7 @@ acacia-cloth = [
 acacia-window = [
     "acacia-rendering",
     "internal-window",
+    "acacia-window/native-dialogs",
     "dep:acacia-window-ffi",
     "acacia-input-ffi?/window",
 ]

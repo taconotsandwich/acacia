@@ -238,6 +238,31 @@ internal static partial class NativeTestFixtures
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     internal static partial int acacia_test_window_backend_serve_clipboard(byte answer);
 
+    /// <summary>Enable or disable native file dialogs in the pinned test world.</summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_window_backend_enable_file_dialogs(byte enabled);
+
+    /// <summary>Answer the open file dialog on <paramref name="window_id"/> in the pinned test world.</summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_test_window_backend_answer_file_dialog(
+        ulong window_id,
+        byte kind,
+        IntPtr payload_ptr,
+        int payload_len
+    );
+
+    /// <summary>Drain SetKeepScreenAwake commands in the pinned test world and record applied state.</summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial int acacia_test_window_backend_serve_keep_screen_awake(byte supported);
+
+    /// <summary>Remove the WindowIcons resolver from the pinned test world.</summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial byte acacia_test_window_backend_disable_icon_resolver();
+
     /// <summary>
     /// Ensure the pinned test world holds compute and texture registries and register a compute
     /// shader with kernel <c>main</c>, sampled texture <c>source</c> (binding 0) and

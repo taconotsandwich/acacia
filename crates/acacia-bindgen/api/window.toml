@@ -403,3 +403,78 @@ params = [
     { name = "y", type = "i32" },
 ]
 doc = "Move a runtime window so its client area's top-left corner sits at a desktop position in physical pixels."
+
+[[functions]]
+name = "acacia_window_open_file_dialog_async_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "options_ptr", type = "*const u8" },
+    { name = "options_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Begin a native open file dialog over a runtime window with length-prefixed UTF-8 options and write an operation handle to out_handle."
+
+[[functions]]
+name = "acacia_window_save_file_dialog_async_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "options_ptr", type = "*const u8" },
+    { name = "options_len", type = "i32" },
+    { name = "out_handle", type = "*mut u64", web_single_value = true },
+]
+doc = "Begin a native save file dialog over a runtime window with length-prefixed UTF-8 options and write an operation handle to out_handle."
+
+[[functions]]
+name = "acacia_window_file_dialog_async_is_complete"
+returns = "u8"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Return 1 once a window file dialog operation has ended, 0 while waiting for the user, or 255 with the last error set when the handle names no operation."
+
+[[functions]]
+name = "acacia_window_file_dialog_async_take"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+    { name = "out_buf", type = "*mut u8" },
+    { name = "buf_len", type = "u32" },
+    { name = "out_written", type = "*mut u32", web_single_value = true },
+]
+doc = "Take the result of a completed window file dialog operation. Writes 0 to out_written when dismissed, or a little-endian u32 count followed by length-prefixed UTF-8 paths. Releases the handle once copied, when dismissed, or on failure."
+
+[[functions]]
+name = "acacia_window_file_dialog_async_dispose"
+returns = "StatusCode"
+params = [
+    { name = "handle", type = "u64" },
+]
+doc = "Release a window file dialog operation handle without requiring a bound world."
+
+[[functions]]
+name = "acacia_window_get_keep_screen_awake_by_id"
+returns = "u8"
+params = [
+    { name = "window_id", type = "u64" },
+]
+doc = "Return 1 when the platform is currently holding a keep-screen-awake request for a runtime window, 0 when not, or 255 when the window is unknown."
+
+[[functions]]
+name = "acacia_window_set_keep_screen_awake_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "keep_awake", type = "u8" },
+]
+doc = "Request that the platform keep the screen awake while a runtime window is open, or release that request."
+
+[[functions]]
+name = "acacia_window_set_icon_by_id"
+returns = "StatusCode"
+params = [
+    { name = "window_id", type = "u64" },
+    { name = "icon", type = "*const TextureRef" },
+]
+doc = "Set a runtime window's icon from a TextureRef. Pass the empty reference to restore the platform default icon."
