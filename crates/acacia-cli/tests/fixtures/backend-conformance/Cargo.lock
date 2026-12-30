@@ -363,6 +363,7 @@ dependencies = [
  "acacia-inspection",
  "acacia-loader",
  "acacia-node",
+ "acacia-script-host",
  "acacia-zone",
  "cpal",
  "crossbeam-channel",

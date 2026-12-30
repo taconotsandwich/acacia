@@ -191,8 +191,12 @@ pub use acacia_audio_event::AudioBeatInspection;
 pub use acacia_audio_event::AudioBuiltinParameterInspection;
 pub use acacia_audio_event::AudioBusBindingInspection;
 pub use acacia_audio_event::AudioEventInspection;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioEventInstance;
 pub use acacia_audio_event::AudioEventParameterInspection;
 pub use acacia_audio_event::AudioEventPlayOptions;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioEventScriptExt;
 pub use acacia_audio_event::AudioEvents;
 pub use acacia_audio_event::AudioEventsInspection;
 pub use acacia_audio_event::AudioInspection;

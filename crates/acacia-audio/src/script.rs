@@ -32,6 +32,8 @@ pub use acacia_audio_core::AudioClip;
 pub use acacia_audio_core::AudioClipLoadType;
 pub use acacia_audio_core::AudioCodec;
 pub use acacia_audio_core::AudioCue;
+pub use acacia_audio_core::AudioError;
+pub use acacia_audio_core::AudioEventId;
 pub use acacia_audio_core::AudioInputPermission;
 pub use acacia_audio_core::AudioMemory;
 pub use acacia_audio_core::AudioMemoryCategory;
@@ -92,7 +94,11 @@ pub use acacia_audio_effects::effects::params::AudioPhaserParam;
 pub use acacia_audio_effects::effects::params::AudioPitchShiftParam;
 pub use acacia_audio_effects::effects::params::AudioReverbParam;
 pub use acacia_audio_effects::effects::params::AudioTremoloParam;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioEventInstance;
 pub use acacia_audio_event::AudioEventPlayOptions;
+#[cfg(feature = "native-scripts")]
+pub use acacia_audio_event::AudioEventScriptExt;
 pub use acacia_audio_event::AudioSpawnOptions;
 pub use acacia_audio_event::EventState;
 pub use acacia_audio_event_model::AudioEvent;
