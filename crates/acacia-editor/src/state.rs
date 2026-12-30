@@ -214,6 +214,7 @@ pub struct EditorState {
     project_name: String,
     project_path: String,
     world_document: Option<WorldDocumentMetadata>,
+    world_document_generation: u64,
     /// Authored world nodes. NodeAsset instances are stored as a single node
     /// carrying `instance` + `overrides`; their descendants live in the node_asset.
     /// This is the list that is saved and snapshotted for undo.
@@ -313,6 +314,7 @@ impl Default for EditorState {
             project_name: "No Project".to_string(),
             project_path: String::new(),
             world_document: None,
+            world_document_generation: 0,
             nodes: Revised::default(),
             expanded_nodes: Revised::default(),
             expansion: Revised::default(),

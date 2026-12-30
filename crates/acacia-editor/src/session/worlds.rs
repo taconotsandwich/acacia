@@ -144,6 +144,13 @@ impl EditorSession {
         )
     }
 
+    /// Monotonic generation identifying the loaded world document instance;
+    /// advances on open, reload, revert, close, or project switch while staying
+    /// unchanged on Save As.
+    pub fn world_document_generation(&self) -> u64 {
+        self.workspace.state.world_document_generation()
+    }
+
     /// The newest command the next undo would revert and the first the next
     /// redo would replay. Recording, undoing or redoing a change, or clearing
     /// the history, changes them.
@@ -152,6 +159,26 @@ impl EditorSession {
             self.workspace.state.next_undo_transaction_ids().first().copied(),
             self.workspace.state.next_redo_transaction_ids().first().copied(),
         )
+    }
+
+    /// Whether an undo step is available now, matching `EditorUndo.CanUndo`.
+    pub fn can_undo(&self) -> bool {
+        !self.play_session_state().is_active() && self.workspace.state.can_undo()
+    }
+
+    /// Whether a redo step is available now, matching `EditorUndo.CanRedo`.
+    pub fn can_redo(&self) -> bool {
+        !self.play_session_state().is_active() && self.workspace.state.can_redo()
+    }
+
+    /// Label of the next undo step, matching `EditorUndo.NextUndoLabel`.
+    pub fn next_undo_label(&self) -> Option<&str> {
+        self.workspace.state.next_undo_label().filter(|label| !label.is_empty())
+    }
+
+    /// Label of the next redo step, matching `EditorUndo.NextRedoLabel`.
+    pub fn next_redo_label(&self) -> Option<&str> {
+        self.workspace.state.next_redo_label().filter(|label| !label.is_empty())
     }
 
     pub fn undo(&mut self) -> EditorCommandResult {

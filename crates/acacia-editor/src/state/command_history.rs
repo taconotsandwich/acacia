@@ -54,6 +54,14 @@ impl EditorState {
         Some(replay)
     }
 
+    pub fn can_undo(&self) -> bool {
+        self.history.can_undo()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.history.can_redo()
+    }
+
     pub fn next_undo_label(&self) -> Option<&str> {
         self.history.undo_label()
     }
