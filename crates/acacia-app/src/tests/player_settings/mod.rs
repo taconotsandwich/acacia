@@ -159,7 +159,9 @@ fn a_saved_player_file_without_a_present_mode_loads_the_default_mode() {
     registry.register::<PlayerSettings>();
     world.insert_resource(registry);
 
-    if let Err(report) = crate::load_authored_runtime_settings(&mut world, dir.path(), |_| true) {
+    if let Err(report) =
+        crate::load_authored_runtime_settings(&mut world, dir.path(), |_| true, crate::UnownedProjectSettings::Reject)
+    {
         panic!("{}", report.summary());
     }
 

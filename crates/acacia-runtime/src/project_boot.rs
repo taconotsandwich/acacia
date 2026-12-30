@@ -150,7 +150,7 @@ pub(crate) fn boot_project(
     // C# and Rust scripts register their `[ProjectSettings]`/`#[project_settings]`
     // claims below.
     let settings_report =
-        acacia_app::load_all_settings_with_policy(&mut app.world, data_dir, acacia_app::UnownedProjectSettings::Defer);
+        acacia_app::load_all_settings(&mut app.world, data_dir, acacia_app::UnownedProjectSettings::Defer);
     if !settings_report.is_success() {
         StartupError::record(
             app,
@@ -235,11 +235,9 @@ pub(crate) fn boot_project(
     #[cfg(feature = "scripting")]
     {
         let native_claims = crate::runtime_native_project_settings_claims(&app.world);
-        if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings_with_native_claims(
-            &mut app.world,
-            data_dir,
-            &native_claims,
-        ) {
+        if let Err(error) =
+            acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir, &native_claims)
+        {
             StartupError::record(app, error.to_string());
             return;
         }

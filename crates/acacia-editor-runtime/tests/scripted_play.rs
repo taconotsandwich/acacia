@@ -318,7 +318,7 @@ impl Default for SharedRustCombatSettings {
 fn load_rust_shared_combat_settings(project: &Path) -> Result<i32, String> {
     let mut app = acacia_app::App::new();
     app.add_plugins(acacia_app::MinimalPlugins);
-    acacia_app::load_authored_runtime_settings_with_policy(
+    acacia_app::load_authored_runtime_settings(
         &mut app.world,
         project,
         |_| true,

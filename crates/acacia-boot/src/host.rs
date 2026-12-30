@@ -35,7 +35,7 @@ impl Host {
         #[cfg(any(feature = "dimension-2d", feature = "dimension-3d"))]
         acacia_spline::engine::install_splines(&mut app.world);
 
-        let settings = acacia_app::load_scoped_settings_entries(
+        let settings = acacia_app::load_scoped_settings_tables(
             &mut app.world,
             content.settings,
             acacia_app::UnownedProjectSettings::Defer,

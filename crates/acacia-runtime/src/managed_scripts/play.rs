@@ -47,7 +47,7 @@ use super::coreclr::{ManagedCoreClrRuntimeResource, coreclr_runtime_config, core
 use super::retry::ManagedScriptRetrySnapshot;
 
 #[cfg(not(target_arch = "wasm32"))]
-pub(super) struct SessionSettingsFiles(pub(super) Vec<acacia_app::settings::SettingsFile>);
+pub(super) struct SessionSettingsFiles(pub(super) Vec<acacia_app::SettingsEntry>);
 #[cfg(not(target_arch = "wasm32"))]
 impl acacia_ecs::Resource for SessionSettingsFiles {}
 
@@ -141,7 +141,9 @@ pub fn load_managed_play(
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
 
-        app.world.insert_resource(SessionSettingsFiles(settings.to_vec()));
+        let setting_entries: Vec<acacia_app::SettingsEntry> =
+            settings.iter().map(acacia_app::SettingsEntry::from).collect();
+        app.world.insert_resource(SessionSettingsFiles(setting_entries.clone()));
         let settings_report = crate::finalize_runtime_project_settings(&mut app.world);
         if !settings_report.is_success() {
             return Err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
@@ -153,12 +155,10 @@ pub fn load_managed_play(
             acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
         })?;
         let native_claims = crate::runtime_native_project_settings_claims(&app.world);
-        acacia_script_cs::ffi::data_asset::pre_cache_settings_tables_with_native_claims(
-            &mut app.world,
-            settings,
-            &native_claims,
-        )
-        .map_err(|error| acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string()))?;
+        acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, &setting_entries, &native_claims)
+            .map_err(|error| {
+                acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
+            })?;
         Ok(())
     })?;
     Ok(true)

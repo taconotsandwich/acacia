@@ -198,12 +198,8 @@ pub fn reload_managed_play(app: &mut App) -> Result<ManagedPlayScriptReloadRepor
                 .map(|files| files.0.clone())
             {
                 let native_claims = crate::runtime_native_project_settings_claims(world);
-                acacia_script_cs::ffi::data_asset::pre_cache_settings_tables_with_native_claims(
-                    world,
-                    &settings,
-                    &native_claims,
-                )
-                .map_err(ManagedPlayReloadError::CachePlayData)?;
+                acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(world, &settings, &native_claims)
+                    .map_err(ManagedPlayReloadError::CachePlayData)?;
             }
             let attach = attach_pending_managed_scripts_report(world);
             if attach.failed > 0 {

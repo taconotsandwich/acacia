@@ -67,15 +67,12 @@ pub use settings::{
     PendingProjectSetting, PendingProjectSettings, PreparedSettingsApply, ProjectSettingsClaims, ProjectSettingsTables,
     RustProjectSettingsClaim, SettingsDecodeError, SettingsEntry, SettingsError, SettingsLoadReport, SettingsProvider,
     SettingsRegistry, SettingsScope, SettingsTableOrderError, UnownedProjectSettings, decode_settings_table,
-    finalize_project_settings, load_scoped_settings_entries, load_scoped_settings_tables, settings_asset_id,
-    validate_project_settings_claims,
+    finalize_project_settings, load_scoped_settings_tables, settings_asset_id,
 };
 #[cfg(feature = "std")]
-pub use settings::{SettingsScanError, load_all_settings, load_all_settings_with_policy, scan_settings_dir};
+pub use settings::{SettingsScanError, load_all_settings, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use settings::{
-    load_authored_runtime_settings, load_authored_runtime_settings_with_policy, scan_authored_settings_dir,
-};
+pub use settings::{load_authored_runtime_settings, scan_authored_settings_dir};
 pub use sort_layer::{SortLayer, SortOrder};
 pub use time::{ClockError, ClockId, ClockIdError, ClockState, Time};
 

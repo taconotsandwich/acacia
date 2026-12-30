@@ -42,6 +42,18 @@ pub struct SettingsEntry {
     pub table: Table,
 }
 
+#[cfg(feature = "std")]
+impl From<&SettingsFile> for SettingsEntry {
+    fn from(file: &SettingsFile) -> Self {
+        Self {
+            scope: file.scope,
+            key: file.key.clone(),
+            source: file.path.display().to_string(),
+            table: file.data.clone(),
+        }
+    }
+}
+
 /// One `settings/project/<key>.acaciadata` file deferred until scripts register
 /// their `[ProjectSettings]` / `#[project_settings]` claims.
 #[derive(Clone, Debug)]
@@ -123,16 +135,10 @@ impl SettingsLoadReport {
 }
 
 /// Load all settings files from a project directory and apply them to the world
-/// using the registered settings providers.
-#[cfg(feature = "std")]
-pub fn load_all_settings(world: &mut acacia_ecs::World, project_path: &Path) -> SettingsLoadReport {
-    load_all_settings_with_policy(world, project_path, UnownedProjectSettings::Reject)
-}
-
-/// Load all settings files from a project directory with explicit handling for
+/// using the registered settings providers, with explicit handling for
 /// project-scope files whose key no registered engine provider owns.
 #[cfg(feature = "std")]
-pub fn load_all_settings_with_policy(
+pub fn load_all_settings(
     world: &mut acacia_ecs::World,
     project_path: &Path,
     unowned: UnownedProjectSettings,
@@ -144,22 +150,12 @@ pub fn load_all_settings_with_policy(
 /// Load the authored settings of the project at `project_path` into a game's
 /// world, as a built game loads the ones its build staged: every file of a
 /// runtime scope whose key the game `reads`, each by the provider of its
-/// scope. Files only authoring tools read ([`is_authoring_only_settings`])
-/// are left out without asking. Returns the files it applied, or, when it
-/// applied none, why.
+/// scope, with explicit handling for project-scope files whose key no
+/// registered engine provider owns. Files only authoring tools read
+/// ([`is_authoring_only_settings`]) are left out without asking. Returns the
+/// files it applied, or, when it applied none, why.
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub fn load_authored_runtime_settings(
-    world: &mut acacia_ecs::World,
-    project_path: &Path,
-    reads: impl Fn(&str) -> bool,
-) -> Result<Vec<SettingsFile>, SettingsLoadReport> {
-    load_authored_runtime_settings_with_policy(world, project_path, reads, UnownedProjectSettings::Reject)
-}
-
-/// Like [`load_authored_runtime_settings`], with explicit handling for
-/// project-scope files whose key no registered engine provider owns.
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub fn load_authored_runtime_settings_with_policy(
     world: &mut acacia_ecs::World,
     project_path: &Path,
     reads: impl Fn(&str) -> bool,
@@ -216,27 +212,10 @@ pub fn load_settings_tables(
     report
 }
 
-/// Load parsed settings tables only when their physical scope matches the
-/// registered provider.
+/// Load parsed settings entries only when their physical scope matches the
+/// registered provider, with explicit handling for project-scope files whose
+/// key no registered engine provider owns.
 pub fn load_scoped_settings_tables(
-    world: &mut acacia_ecs::World,
-    files: impl IntoIterator<Item = (SettingsScope, String, Table)>,
-) -> SettingsLoadReport {
-    let report = load_matching_settings_tables(
-        world,
-        files
-            .into_iter()
-            .map(|(scope, key, table)| (Some(scope), key, None, table)),
-        UnownedProjectSettings::Reject,
-    );
-    report.log_errors();
-    report
-}
-
-/// Load parsed settings entries carrying their source paths, with explicit
-/// handling for project-scope files whose key no registered engine provider
-/// owns.
-pub fn load_scoped_settings_entries(
     world: &mut acacia_ecs::World,
     entries: impl IntoIterator<Item = SettingsEntry>,
     unowned: UnownedProjectSettings,
@@ -359,21 +338,6 @@ fn load_matching_settings_tables(
     }
 
     SettingsLoadReport { errors }
-}
-
-/// Validate script-side project settings claims (duplicate keys within either
-/// language and mismatched C# claims on engine provider keys) without mutating
-/// the world.
-pub fn validate_project_settings_claims(
-    world: &acacia_ecs::World,
-    claims: &ProjectSettingsClaims<'_>,
-) -> SettingsLoadReport {
-    let report = match index_claims(world, claims) {
-        Ok(_) => SettingsLoadReport::default(),
-        Err(errors) => SettingsLoadReport { errors },
-    };
-    report.log_errors();
-    report
 }
 
 /// Validate all script claims and resolve every deferred project settings file

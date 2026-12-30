@@ -329,7 +329,7 @@ fn authored_runtime_settings_load_without_the_files_only_authoring_tools_read() 
     let dir = project_with_authoring_only_settings();
     let mut world = world_with_test_settings();
 
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| true)
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
 
     let loaded: Vec<_> = files.iter().map(|file| (file.scope, file.key.as_str())).collect();
@@ -355,10 +355,15 @@ fn authored_runtime_settings_load_without_the_files_the_game_does_not_read() {
     let asked = core::cell::RefCell::new(Vec::new());
     let mut world = world_with_test_settings();
 
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |key| {
-        asked.borrow_mut().push(key.to_owned());
-        key == "test"
-    })
+    let files = load_authored_runtime_settings(
+        &mut world,
+        dir.path(),
+        |key| {
+            asked.borrow_mut().push(key.to_owned());
+            key == "test"
+        },
+        UnownedProjectSettings::Reject,
+    )
     .unwrap_or_else(|report| panic!("{}", report.summary()));
     assert_eq!(files.iter().map(|file| file.key.as_str()).collect::<Vec<_>>(), ["test"]);
     assert_eq!(world.resource::<TestConfig>().value, 200);
@@ -367,7 +372,7 @@ fn authored_runtime_settings_load_without_the_files_the_game_does_not_read() {
     assert_eq!(asked, ["test", "unowned"]);
 
     let mut world = world_with_test_settings();
-    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| false)
+    let files = load_authored_runtime_settings(&mut world, dir.path(), |_| false, UnownedProjectSettings::Reject)
         .unwrap_or_else(|report| panic!("{}", report.summary()));
     assert!(files.is_empty());
     assert_eq!(world.resource::<TestConfig>().value, 42);
@@ -386,7 +391,8 @@ fn authored_runtime_settings_refuse_persistence_settings_outside_the_player_scop
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
+    let report =
+        load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject).unwrap_err();
 
     assert_eq!(
         report.errors(),
@@ -406,7 +412,8 @@ fn authored_runtime_settings_report_a_file_that_does_not_parse() {
     .unwrap();
     let mut world = world_with_test_settings();
 
-    let report = load_authored_runtime_settings(&mut world, dir.path(), |_| true).unwrap_err();
+    let report =
+        load_authored_runtime_settings(&mut world, dir.path(), |_| true, UnownedProjectSettings::Reject).unwrap_err();
 
     assert_eq!(report.errors().len(), 1);
     assert!(report.summary().contains("broken.acaciadata"), "{}", report.summary());
@@ -495,7 +502,7 @@ fn load_all_settings_reports_invalid_binary() {
     std::fs::write(settings_dir.join("broken.acaciadata"), "not = [valid").unwrap();
     let mut world = acacia_ecs::World::new();
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(report.summary().contains("broken.acaciadata"));
@@ -529,7 +536,7 @@ fn load_all_settings_reports_provider_errors() {
     registry.register::<RejectingConfig>();
     world.insert_resource(registry);
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(report.summary().contains("Failed to load settings 'rejecting'"));
@@ -662,7 +669,7 @@ fn load_all_settings_applies_matching_files() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    load_all_settings(&mut world, dir.path());
+    load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     let config = world.resource::<TestConfig>();
     assert_eq!(config.value, 200);
@@ -679,7 +686,16 @@ fn scoped_tables_reject_a_provider_in_the_wrong_scope() {
 
     let mut table = Table::new();
     table.insert("value".to_string(), Value::Integer(200));
-    let report = load_scoped_settings_tables(&mut world, [(SettingsScope::Player, "test".to_string(), table)]);
+    let report = load_scoped_settings_tables(
+        &mut world,
+        [SettingsEntry {
+            scope: SettingsScope::Player,
+            key: "test".to_string(),
+            source: "settings/player/test.acaciadata".to_string(),
+            table,
+        }],
+        UnownedProjectSettings::Reject,
+    );
 
     assert!(!report.is_success());
     assert!(report.summary().contains("requires scope 'project'"));
@@ -699,7 +715,7 @@ fn load_all_settings_keeps_defaults_when_no_file() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    load_all_settings(&mut world, dir.path());
+    load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     let config = world.resource::<TestConfig>();
     assert_eq!(config.value, 42);
@@ -723,7 +739,7 @@ fn load_all_settings_rejects_unknown_files() {
     registry.register::<TestConfig>();
     world.insert_resource(registry);
 
-    let report = load_all_settings(&mut world, dir.path());
+    let report = load_all_settings(&mut world, dir.path(), UnownedProjectSettings::Reject);
 
     assert!(!report.is_success());
     assert!(
@@ -820,7 +836,7 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     combat.insert("max_combo".to_string(), Value::Integer(9));
     combat.insert(SETTINGS_TABLE_ORDER_KEY.to_string(), Value::Array(Vec::new()));
 
-    let report = load_scoped_settings_entries(
+    let report = load_scoped_settings_tables(
         &mut world,
         [SettingsEntry {
             scope: SettingsScope::Project,
@@ -873,8 +889,8 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     assert!(!decoded.contains_key(SETTINGS_TABLE_ORDER_KEY));
 
     // Duplicate Rust claims fail naming both types.
-    let dup_rust = validate_project_settings_claims(
-        &world,
+    let dup_rust = finalize_project_settings(
+        &mut world,
         &ProjectSettingsClaims {
             managed: vec![],
             native: vec![
@@ -893,8 +909,8 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     assert!(dup_rust.summary().contains("other::OtherCombat"));
 
     // Duplicate C# claims fail naming both types.
-    let dup_cs = validate_project_settings_claims(
-        &world,
+    let dup_cs = finalize_project_settings(
+        &mut world,
         &ProjectSettingsClaims {
             managed: vec![("combat", "CombatA"), ("combat", "CombatB")],
             native: vec![],
@@ -905,8 +921,8 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     assert!(dup_cs.summary().contains("CombatB"));
 
     // C# claiming an engine key under another class fails naming both.
-    let engine_wrong_cs = validate_project_settings_claims(
-        &world,
+    let engine_wrong_cs = finalize_project_settings(
+        &mut world,
         &ProjectSettingsClaims {
             managed: vec![("test", "WrongTestClass")],
             native: vec![],
@@ -917,8 +933,8 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     assert!(engine_wrong_cs.summary().contains("WrongTestClass"));
 
     // C# claiming a C#-less engine key fails naming key and class.
-    let engine_no_cs = validate_project_settings_claims(
-        &world,
+    let engine_no_cs = finalize_project_settings(
+        &mut world,
         &ProjectSettingsClaims {
             managed: vec![("other", "RogueOtherClass")],
             native: vec![],
@@ -932,7 +948,7 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
     let mut wrong_type = combat;
     wrong_type.insert("type".to_string(), Value::String("WrongName".to_string()));
     assert!(
-        load_scoped_settings_entries(
+        load_scoped_settings_tables(
             &mut world,
             [SettingsEntry {
                 scope: SettingsScope::Project,
@@ -961,7 +977,7 @@ fn deferred_project_settings_support_csharp_rust_shared_and_reject_unclaimed_and
 
     // Unowned player-scope file fails immediately even under Defer and Skip.
     for policy in [UnownedProjectSettings::Defer, UnownedProjectSettings::Skip] {
-        let player_report = load_scoped_settings_entries(
+        let player_report = load_scoped_settings_tables(
             &mut world,
             [SettingsEntry {
                 scope: SettingsScope::Player,

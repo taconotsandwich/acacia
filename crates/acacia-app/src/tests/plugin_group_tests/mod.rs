@@ -82,7 +82,7 @@ fn minimal_plugins_load_player_settings_from_disk() {
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
 
-    load_all_settings(&mut app.world, dir.path());
+    load_all_settings(&mut app.world, dir.path(), UnownedProjectSettings::Reject);
 
     let config = app.world.resource::<PlayerSettings>();
     assert_eq!(config.default_width, 2560);
@@ -109,7 +109,7 @@ fn player_settings_are_not_loaded_from_project_scope() {
 
     let mut app = App::new();
     app.add_plugins(MinimalPlugins);
-    load_all_settings(&mut app.world, dir.path());
+    load_all_settings(&mut app.world, dir.path(), UnownedProjectSettings::Reject);
 
     assert_eq!(
         app.world.resource::<PlayerSettings>().default_width,

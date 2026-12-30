@@ -302,6 +302,19 @@ mod rust_project_settings_boot {
         .unwrap();
     }
 
+    fn boot_test_app() -> App {
+        let mut app = App::new();
+        app.add_plugins(acacia_app::MinimalPlugins);
+        app.add_plugin(acacia_loader::AssetLoaderPlugin);
+        app.add_plugin(acacia_node::NodePlugin);
+        #[cfg(feature = "scripting")]
+        app.add_plugin(acacia_script_cs::ScriptingPlugin);
+        #[cfg(feature = "acacia-physics3d")]
+        app.world
+            .register_component::<acacia_physics3d::Rigidbody3D>("Rigidbody3D");
+        app
+    }
+
     #[test]
     fn boot_project_loads_rust_project_settings_before_awake_and_rejects_unclaimed() {
         OBSERVED_RUNTIME_COMBO.store(-1, Ordering::SeqCst);
@@ -319,10 +332,7 @@ mod rust_project_settings_boot {
         )
         .unwrap();
 
-        let mut app = App::new();
-        app.add_plugins(acacia_app::MinimalPlugins);
-        app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        app.add_plugin(acacia_node::NodePlugin);
+        let mut app = boot_test_app();
         boot_project_from_data_dir(&mut app, data_dir.path());
 
         assert!(
@@ -340,10 +350,7 @@ mod rust_project_settings_boot {
             acacia_binary::binary_value::encode(&acacia_binary::Value::Table(typo)).unwrap(),
         )
         .unwrap();
-        let mut bad_app = App::new();
-        bad_app.add_plugins(acacia_app::MinimalPlugins);
-        bad_app.add_plugin(acacia_loader::AssetLoaderPlugin);
-        bad_app.add_plugin(acacia_node::NodePlugin);
+        let mut bad_app = boot_test_app();
         boot_project_from_data_dir(&mut bad_app, data_dir.path());
         let failure = bad_app
             .world

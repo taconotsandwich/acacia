@@ -148,7 +148,7 @@ async fn build_web_app(
         )
         .map_err(|err| RuntimeError::Web(format!("failed to configure persistence: {err}")))?;
         mount_asset_data_web(app, catalog, provider);
-        let settings_report = acacia_app::settings::load_scoped_settings_entries(
+        let settings_report = acacia_app::settings::load_scoped_settings_tables(
             &mut app.world,
             settings.clone(),
             acacia_app::UnownedProjectSettings::Defer,
@@ -184,7 +184,7 @@ async fn build_web_app(
         }
         #[cfg(feature = "scripting")]
         if managed_scripts {
-            acacia_script_cs::ffi::data_asset::pre_cache_settings_entries(&mut app.world, &settings, &[])
+            acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, &settings, &[])
                 .map_err(|error| RuntimeError::Web(error.to_string()))?;
         }
         // The camera renderers assemble before the startup node, as on the

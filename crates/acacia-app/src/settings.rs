@@ -20,15 +20,15 @@ pub use files::{SettingsDecodeError, SettingsScope, decode_settings_table};
 pub use files::{SettingsFile, SettingsScanError, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use files::{is_authoring_only_settings, scan_authored_settings_dir};
+#[cfg(feature = "std")]
+pub use load::load_all_settings;
+#[cfg(any(feature = "authoring", all(test, feature = "std")))]
+pub use load::load_authored_runtime_settings;
 pub use load::{
     PendingProjectSetting, PendingProjectSettings, ProjectSettingsClaims, RustProjectSettingsClaim, SettingsEntry,
-    SettingsLoadReport, UnownedProjectSettings, finalize_project_settings, load_scoped_settings_entries,
-    load_scoped_settings_tables, load_settings_tables, validate_project_settings_claims,
+    SettingsLoadReport, UnownedProjectSettings, finalize_project_settings, load_scoped_settings_tables,
+    load_settings_tables,
 };
-#[cfg(feature = "std")]
-pub use load::{load_all_settings, load_all_settings_with_policy};
-#[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use load::{load_authored_runtime_settings, load_authored_runtime_settings_with_policy};
 
 /// Field type used by the settings UI to select the appropriate widget.
 #[cfg(any(feature = "authoring", test))]

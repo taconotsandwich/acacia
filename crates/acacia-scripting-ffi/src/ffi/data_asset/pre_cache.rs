@@ -11,7 +11,7 @@ use acacia_scripting_core::ffi::world_ptr;
 use super::bridge::{load_by_id, load_payload};
 
 /// Failure returned by [`pre_cache_acaciadata`], [`pre_cache_project_settings`],
-/// [`pre_cache_settings_tables`], and [`pre_cache_settings_entries`].
+/// and [`pre_cache_settings_tables`].
 #[derive(Debug, thiserror::Error)]
 pub enum DataPreCacheError {
     MissingAssetServer,
@@ -219,54 +219,19 @@ fn is_acaciadata_entry(entry: &acacia_loader::CatalogEntry) -> bool {
 pub fn pre_cache_project_settings(
     world: &mut acacia_ecs::World,
     data_dir: &std::path::Path,
-) -> Result<usize, DataPreCacheError> {
-    pre_cache_project_settings_with_native_claims(world, data_dir, &[])
-}
-
-/// Like [`pre_cache_project_settings`], recognizing Rust `#[project_settings]`
-/// claims in `native_claims` alongside engine providers and C# claims.
-pub fn pre_cache_project_settings_with_native_claims(
-    world: &mut acacia_ecs::World,
-    data_dir: &std::path::Path,
     native_claims: &[RustProjectSettingsClaim<'_>],
 ) -> Result<usize, DataPreCacheError> {
     let files = acacia_app::scan_settings_dir(data_dir).map_err(DataPreCacheError::ScanSettings)?;
-    pre_cache_settings_tables_with_native_claims(world, &files, native_claims)
-}
-
-/// Mirror the same decoded settings tables that the host applied natively.
-/// The provider or claiming C# type of each file names its C# class, so a file
-/// may leave its `type` out here as it may for the native reader. Run after
-/// managed registration and before attaching any managed script.
-pub fn pre_cache_settings_tables(
-    world: &mut acacia_ecs::World,
-    files: &[acacia_app::settings::SettingsFile],
-) -> Result<usize, DataPreCacheError> {
-    pre_cache_settings_tables_with_native_claims(world, files, &[])
-}
-
-/// Like [`pre_cache_settings_tables`], recognizing Rust `#[project_settings]`
-/// claims in `native_claims` alongside engine providers and C# claims.
-pub fn pre_cache_settings_tables_with_native_claims(
-    world: &mut acacia_ecs::World,
-    files: &[acacia_app::settings::SettingsFile],
-    native_claims: &[RustProjectSettingsClaim<'_>],
-) -> Result<usize, DataPreCacheError> {
-    let entries: Vec<SettingsEntry> = files
-        .iter()
-        .map(|file| SettingsEntry {
-            scope: file.scope,
-            key: file.key.clone(),
-            source: file.path.display().to_string(),
-            table: file.data.clone(),
-        })
-        .collect();
-    pre_cache_settings_entries(world, &entries, native_claims)
+    let entries: Vec<SettingsEntry> = files.iter().map(SettingsEntry::from).collect();
+    pre_cache_settings_tables(world, &entries, native_claims)
 }
 
 /// Mirror decoded settings entries (with display source paths, including web
 /// boot data without filesystem paths) into the managed `DataBridge`.
-pub fn pre_cache_settings_entries(
+/// The provider or claiming C# type of each entry names its C# class, so a
+/// file may leave its `type` out here as it may for the native reader. Run
+/// after managed registration and before attaching any managed script.
+pub fn pre_cache_settings_tables(
     world: &mut acacia_ecs::World,
     entries: &[SettingsEntry],
     native_claims: &[RustProjectSettingsClaim<'_>],

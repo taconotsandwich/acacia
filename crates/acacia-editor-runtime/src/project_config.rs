@@ -95,7 +95,7 @@ pub(super) fn load_settings(
     role: RuntimeRole,
 ) -> Result<Vec<SettingsFile>, PlayError> {
     let running = engine_packages(project_root, role)?;
-    acacia_app::load_authored_runtime_settings_with_policy(
+    acacia_app::load_authored_runtime_settings(
         &mut app.world,
         project_root,
         |key| engine_packages_read_settings(&running, key),
@@ -114,7 +114,7 @@ pub(super) fn load_preview_settings(
     role: RuntimeRole,
 ) -> Result<Vec<SettingsFile>, PlayError> {
     let running = engine_packages(project_root, role)?;
-    acacia_app::load_authored_runtime_settings_with_policy(
+    acacia_app::load_authored_runtime_settings(
         &mut app.world,
         project_root,
         |key| engine_packages_read_settings(&running, key),

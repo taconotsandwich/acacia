@@ -22,8 +22,13 @@ default = true
     .unwrap();
 
     let mut app = RuntimePlayBackend::build_scripting_app();
-    acacia_app::load_authored_runtime_settings(&mut app.world, project.path(), |_| true)
-        .unwrap_or_else(|report| panic!("{}", report.summary()));
+    acacia_app::load_authored_runtime_settings(
+        &mut app.world,
+        project.path(),
+        |_| true,
+        acacia_app::UnownedProjectSettings::Reject,
+    )
+    .unwrap_or_else(|report| panic!("{}", report.summary()));
     {
         let mut input = app.world.resource_mut::<Input>();
         let input = InputState::of_mut(&mut input);
