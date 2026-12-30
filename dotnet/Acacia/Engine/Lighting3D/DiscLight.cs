@@ -206,17 +206,6 @@ public sealed partial class DiscLight : Component3D
         }
     }
 
-    public float VolumetricIntensity
-    {
-        get => ReadData().VolumetricIntensity;
-        set
-        {
-            var data = ReadData();
-            data.VolumetricIntensity = value;
-            WriteData(data);
-        }
-    }
-
     public RenderLayerMask LayerMask
     {
         get => new(ReadData().LayerMask);

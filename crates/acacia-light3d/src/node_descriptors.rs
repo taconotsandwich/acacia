@@ -47,7 +47,6 @@ fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
         field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
         shadow_bias_field(),
         layer_mask_field(),
-        field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
     ]
 }
 

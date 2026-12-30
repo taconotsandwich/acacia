@@ -199,23 +199,19 @@ public sealed class Light3DExceptionTests
         {
             light.UseColorTemperature = true;
             light.ColorTemperature = 4000f;
-            light.VolumetricIntensity = 3f;
             light.ShadowBias = customBias;
             Assert.True(light.UseColorTemperature);
             Assert.Equal(4000f, light.ColorTemperature);
-            Assert.Equal(3f, light.VolumetricIntensity);
             Assert.Equal(customBias, light.ShadowBias);
-            Refuses(Light3DError.VolumetricIntensityOutOfRange, () => light.VolumetricIntensity = -1f);
+            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
         });
         WithComponent<DiscLight>(light =>
         {
             light.UseColorTemperature = true;
             light.ColorTemperature = 5500f;
-            light.VolumetricIntensity = 1.25f;
             light.ShadowBias = customBias;
             Assert.True(light.UseColorTemperature);
             Assert.Equal(5500f, light.ColorTemperature);
-            Assert.Equal(1.25f, light.VolumetricIntensity);
             Assert.Equal(customBias, light.ShadowBias);
             Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 500f);
         });

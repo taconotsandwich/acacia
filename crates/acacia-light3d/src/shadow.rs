@@ -79,17 +79,24 @@ pub enum ShadowFilter {
     Pcss = 2,
 }
 
-/// Per-light shadow bias overrides replacing the renderer's shadow bias
-/// settings.
+/// Per-light shadow bias overrides.
+///
+/// Leaving `shadow_bias` as `None` on a light uses the renderer's shadow
+/// bias settings, including any active camera override.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct ShadowBias {
-    /// Constant depth bias to reduce shadow acne.
+    /// Constant depth bias in normalized shadow-map depth units (fraction of
+    /// the shadow map's `[0, 1]` depth range). Subtracted during shadow
+    /// comparison and scaled by `1000` (rounded) for the shadow depth pass's
+    /// hardware constant bias.
     pub depth: f32,
-    /// Slope-scaled depth bias applied during the shadow depth pass.
+    /// Hardware slope-scaled depth bias multiplier (`DepthBiasState::slope_scale`)
+    /// applied during the shadow depth pass.
     pub slope: f32,
-    /// World-space receiver normal offset used when sampling shadows.
+    /// Receiver surface-normal offset in world metres applied when sampling
+    /// shadows.
     pub normal: f32,
 }
 

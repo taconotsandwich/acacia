@@ -4798,11 +4798,9 @@ acacia-light3d	Acacia.Engine	method	DiscLight	set_radius	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	set_shadow_bias	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	set_shadow_resolution	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	set_use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	DiscLight	set_volumetric_intensity	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	shadow_bias	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	shadow_resolution	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	DiscLight	volumetric_intensity	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_color	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_color_temperature	self|fallible	script
@@ -4813,7 +4811,6 @@ acacia-light3d	Acacia.Engine	method	DiscLight	with_radius	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_shadow_bias	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_shadow_resolution	self|fallible	script
 acacia-light3d	Acacia.Engine	method	DiscLight	with_use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	DiscLight	with_volumetric_intensity	self|fallible	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	color	self	script
 acacia-light3d	Acacia.Engine	method	PointLight3D	color_temperature	self	script
@@ -4878,12 +4875,10 @@ acacia-light3d	Acacia.Engine	method	RectLight	set_shadow_bias	self|fallible	scri
 acacia-light3d	Acacia.Engine	method	RectLight	set_shadow_resolution	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	set_size	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	set_use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	RectLight	set_volumetric_intensity	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	shadow_bias	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	shadow_resolution	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	size	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	RectLight	volumetric_intensity	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	with_casts_shadows	self	script
 acacia-light3d	Acacia.Engine	method	RectLight	with_color	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	with_color_temperature	self|fallible	script
@@ -4894,7 +4889,6 @@ acacia-light3d	Acacia.Engine	method	RectLight	with_shadow_bias	self|fallible	scr
 acacia-light3d	Acacia.Engine	method	RectLight	with_shadow_resolution	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	with_size	self|fallible	script
 acacia-light3d	Acacia.Engine	method	RectLight	with_use_color_temperature	self	script
-acacia-light3d	Acacia.Engine	method	RectLight	with_volumetric_intensity	self|fallible	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	blend_distance	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	box_projection	self	script
 acacia-light3d	Acacia.Engine	method	ReflectionProbe	center	self	script

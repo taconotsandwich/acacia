@@ -2029,7 +2029,6 @@ internal struct FfiRectLight
     public float SizeX;
     public float SizeY;
     public float ColorTemperature;
-    public float VolumetricIntensity;
     public float ShadowBiasDepth;
     public float ShadowBiasSlope;
     public float ShadowBiasNormal;
@@ -2052,7 +2051,6 @@ internal struct FfiDiscLight
     public float Intensity;
     public float Radius;
     public float ColorTemperature;
-    public float VolumetricIntensity;
     public float ShadowBiasDepth;
     public float ShadowBiasSlope;
     public float ShadowBiasNormal;

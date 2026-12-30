@@ -260,7 +260,6 @@ fn decode_rect(data: &FfiRectLight) -> Result<RectLight, RecordError> {
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
-        .with_volumetric_intensity(data.volumetric_intensity)?
         .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
@@ -277,7 +276,6 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
         size_x: size.x,
         size_y: size.y,
         color_temperature: light.color_temperature(),
-        volumetric_intensity: light.volumetric_intensity(),
         shadow_bias_depth,
         shadow_bias_slope,
         shadow_bias_normal,
@@ -313,7 +311,6 @@ fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
         .with_contact_shadows(contact_shadows)
         .with_shadow_resolution(data.shadow_resolution)?
         .with_shadow_bias(shadow_bias)?
-        .with_volumetric_intensity(data.volumetric_intensity)?
         .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
@@ -328,7 +325,6 @@ pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
         intensity: light.intensity(),
         radius: light.radius(),
         color_temperature: light.color_temperature(),
-        volumetric_intensity: light.volumetric_intensity(),
         shadow_bias_depth,
         shadow_bias_slope,
         shadow_bias_normal,

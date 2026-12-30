@@ -93,9 +93,17 @@ fn all_five_3d_lights_declare_color_temperature_volumetric_and_shadow_bias_descr
                 .find(|f| f.name == field_name)
                 .unwrap_or_else(|| panic!("{name} descriptor missing {field_name} field"))
         };
+        let has_volumetric = matches!(name, "DirectionalLight3D" | "PointLight3D" | "SpotLight3D");
         assert_eq!(find("use_color_temperature").ty, desc::FieldType::Bool);
         assert_eq!(find("color_temperature").ty, desc::FieldType::F32);
-        assert_eq!(find("volumetric_intensity").ty, desc::FieldType::F32);
+        if has_volumetric {
+            assert_eq!(find("volumetric_intensity").ty, desc::FieldType::F32);
+        } else {
+            assert!(
+                !fields.iter().any(|f| f.name == "volumetric_intensity"),
+                "{name} must not declare volumetric_intensity"
+            );
+        }
         match &find("shadow_bias").ty {
             desc::FieldType::Table { fields: subfields } => {
                 let names: Vec<&str> = subfields.iter().map(|f| f.name.as_str()).collect();
@@ -121,7 +129,14 @@ fn all_five_3d_lights_declare_color_temperature_volumetric_and_shadow_bias_descr
             Some(false)
         );
         assert_eq!(table.get("color_temperature").and_then(|v| v.as_float()), Some(6500.0));
-        assert_eq!(table.get("volumetric_intensity").and_then(|v| v.as_float()), Some(1.0));
+        if has_volumetric {
+            assert_eq!(table.get("volumetric_intensity").and_then(|v| v.as_float()), Some(1.0));
+        } else {
+            assert!(
+                table.get("volumetric_intensity").is_none(),
+                "{name} default_fn must not contain volumetric_intensity"
+            );
+        }
         assert!(
             table.get("shadow_bias").is_none(),
             "{name} default_fn must omit shadow_bias when None"

@@ -550,17 +550,6 @@ pub fn apply_set_rect_light_color_temperature(target: &mut RectLight, color_temp
     target.color_temperature = color_temperature;
 }
 
-pub fn check_set_rect_light_volumetric_intensity(
-    _current: &RectLight,
-    volumetric_intensity: f32,
-) -> Result<f32, Light3DError> {
-    check_volumetric_intensity(volumetric_intensity)
-}
-
-pub fn apply_set_rect_light_volumetric_intensity(target: &mut RectLight, volumetric_intensity: f32) {
-    target.volumetric_intensity = volumetric_intensity;
-}
-
 pub fn check_set_rect_light_shadow_bias(
     _current: &RectLight,
     shadow_bias: Option<ShadowBias>,
@@ -616,17 +605,6 @@ pub fn check_set_disc_light_color_temperature(
 
 pub fn apply_set_disc_light_color_temperature(target: &mut DiscLight, color_temperature: f32) {
     target.color_temperature = color_temperature;
-}
-
-pub fn check_set_disc_light_volumetric_intensity(
-    _current: &DiscLight,
-    volumetric_intensity: f32,
-) -> Result<f32, Light3DError> {
-    check_volumetric_intensity(volumetric_intensity)
-}
-
-pub fn apply_set_disc_light_volumetric_intensity(target: &mut DiscLight, volumetric_intensity: f32) {
-    target.volumetric_intensity = volumetric_intensity;
 }
 
 pub fn check_set_disc_light_shadow_bias(

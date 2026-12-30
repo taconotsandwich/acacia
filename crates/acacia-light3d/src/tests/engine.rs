@@ -40,11 +40,6 @@ macro_rules! assert_shared_light_rules {
                 light.set_color_temperature(bad)
             });
         }
-        for bad in [-0.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            refuses(&start, Light3DError::VolumetricIntensityOutOfRange, |light| {
-                light.set_volumetric_intensity(bad)
-            });
-        }
         for bad in [
             ShadowBias {
                 depth: -0.001,
@@ -89,14 +84,12 @@ macro_rules! assert_shared_light_rules {
         light.set_use_color_temperature(true);
         light.set_color_temperature(1_000.0).unwrap();
         light.set_color_temperature(20_000.0).unwrap();
-        light.set_volumetric_intensity(0.0).unwrap();
         light.set_shadow_bias(Some(zero_bias)).unwrap();
         assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
         assert_eq!(light.intensity(), 0.0);
         assert_eq!(light.shadow_resolution(), 1);
         assert!(light.use_color_temperature());
         assert_eq!(light.color_temperature(), 20_000.0);
-        assert_eq!(light.volumetric_intensity(), 0.0);
         assert_eq!(light.shadow_bias(), Some(zero_bias));
         let built = <$light>::default()
             .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
@@ -104,9 +97,23 @@ macro_rules! assert_shared_light_rules {
             .and_then(|light| light.with_shadow_resolution(1))
             .map(|light| light.with_use_color_temperature(true))
             .and_then(|light| light.with_color_temperature(20_000.0))
-            .and_then(|light| light.with_volumetric_intensity(0.0))
             .and_then(|light| light.with_shadow_bias(Some(zero_bias)));
         assert_eq!(built, Ok(light));
+    }};
+}
+
+macro_rules! assert_volumetric_light_rules {
+    ($light:ty) => {{
+        let start = <$light>::default();
+        for bad in [-0.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            refuses(&start, Light3DError::VolumetricIntensityOutOfRange, |light| {
+                light.set_volumetric_intensity(bad)
+            });
+        }
+        let mut light = start;
+        light.set_volumetric_intensity(0.0).unwrap();
+        assert_eq!(light.volumetric_intensity(), 0.0);
+        assert_eq!(<$light>::default().with_volumetric_intensity(0.0), Ok(light));
     }};
 }
 
@@ -117,6 +124,9 @@ fn every_light_refuses_a_bad_color_intensity_or_shadow_resolution() {
     assert_shared_light_rules!(SpotLight3D);
     assert_shared_light_rules!(RectLight);
     assert_shared_light_rules!(DiscLight);
+    assert_volumetric_light_rules!(DirectionalLight3D);
+    assert_volumetric_light_rules!(PointLight3D);
+    assert_volumetric_light_rules!(SpotLight3D);
 }
 
 #[test]

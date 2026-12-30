@@ -280,28 +280,23 @@ fn all_five_3d_lights_default_and_round_trip_temperature_volumetric_and_shadow_b
     assert_eq!(default_bias.slope, 1.5);
     assert_eq!(default_bias.normal, 0.02);
 
-    macro_rules! check_light {
+    macro_rules! check_light_base {
         ($light:ty) => {{
             let mut light = <$light>::default();
             assert!(!light.use_color_temperature());
             assert_eq!(light.color_temperature(), 6500.0);
-            assert_eq!(light.volumetric_intensity(), 1.0);
             assert_eq!(light.shadow_bias(), None);
 
             light.set_use_color_temperature(true);
             light.set_color_temperature(3200.0).unwrap();
-            light.set_volumetric_intensity(2.5).unwrap();
             light.set_shadow_bias(Some(bias)).unwrap();
             assert!(light.use_color_temperature());
             assert_eq!(light.color_temperature(), 3200.0);
-            assert_eq!(light.volumetric_intensity(), 2.5);
             assert_eq!(light.shadow_bias(), Some(bias));
 
             let built = <$light>::default()
                 .with_use_color_temperature(true)
                 .with_color_temperature(3200.0)
-                .unwrap()
-                .with_volumetric_intensity(2.5)
                 .unwrap()
                 .with_shadow_bias(Some(bias))
                 .unwrap();
@@ -325,9 +320,36 @@ fn all_five_3d_lights_default_and_round_trip_temperature_volumetric_and_shadow_b
         }};
     }
 
-    check_light!(DirectionalLight3D);
-    check_light!(PointLight3D);
-    check_light!(SpotLight3D);
-    check_light!(RectLight);
-    check_light!(DiscLight);
+    macro_rules! check_punctual_volumetric {
+        ($light:ty) => {{
+            let mut light = <$light>::default();
+            assert_eq!(light.volumetric_intensity(), 1.0);
+            light.set_volumetric_intensity(2.5).unwrap();
+            assert_eq!(light.volumetric_intensity(), 2.5);
+            let built = <$light>::default().with_volumetric_intensity(2.5).unwrap();
+            assert_eq!(built, light);
+            let saved = toml::to_string(&light).unwrap();
+            let loaded: $light = toml::from_str(&saved).unwrap();
+            assert_eq!(loaded.volumetric_intensity(), 2.5);
+        }};
+    }
+
+    check_light_base!(DirectionalLight3D);
+    check_light_base!(PointLight3D);
+    check_light_base!(SpotLight3D);
+    check_light_base!(RectLight);
+    check_light_base!(DiscLight);
+    check_punctual_volumetric!(DirectionalLight3D);
+    check_punctual_volumetric!(PointLight3D);
+    check_punctual_volumetric!(SpotLight3D);
+    assert!(
+        !toml::to_string(&RectLight::default())
+            .unwrap()
+            .contains("volumetric_intensity")
+    );
+    assert!(
+        !toml::to_string(&DiscLight::default())
+            .unwrap()
+            .contains("volumetric_intensity")
+    );
 }

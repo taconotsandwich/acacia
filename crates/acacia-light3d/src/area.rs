@@ -33,8 +33,6 @@ pub struct RectLight {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
-    /// Scale applied to this light in volumetric fog scattering.
-    pub(crate) volumetric_intensity: f32,
 }
 
 impl RectLight {
@@ -184,23 +182,6 @@ impl RectLight {
         Ok(self)
     }
 
-    pub fn volumetric_intensity(&self) -> f32 {
-        self.volumetric_intensity
-    }
-
-    /// Set the volumetric fog scattering multiplier. Refuses negative or non-finite values.
-    pub fn set_volumetric_intensity(&mut self, volumetric_intensity: f32) -> Result<(), Light3DError> {
-        let volumetric_intensity = engine::check_set_rect_light_volumetric_intensity(self, volumetric_intensity)?;
-        engine::apply_set_rect_light_volumetric_intensity(self, volumetric_intensity);
-        Ok(())
-    }
-
-    /// This light with the given volumetric fog scattering multiplier.
-    pub fn with_volumetric_intensity(mut self, volumetric_intensity: f32) -> Result<Self, Light3DError> {
-        self.set_volumetric_intensity(volumetric_intensity)?;
-        Ok(self)
-    }
-
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -250,7 +231,6 @@ impl Default for RectLight {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
-            volumetric_intensity: 1.0,
         }
     }
 }
@@ -275,8 +255,6 @@ pub struct DiscLight {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
-    /// Scale applied to this light in volumetric fog scattering.
-    pub(crate) volumetric_intensity: f32,
 }
 
 impl DiscLight {
@@ -425,23 +403,6 @@ impl DiscLight {
         Ok(self)
     }
 
-    pub fn volumetric_intensity(&self) -> f32 {
-        self.volumetric_intensity
-    }
-
-    /// Set the volumetric fog scattering multiplier. Refuses negative or non-finite values.
-    pub fn set_volumetric_intensity(&mut self, volumetric_intensity: f32) -> Result<(), Light3DError> {
-        let volumetric_intensity = engine::check_set_disc_light_volumetric_intensity(self, volumetric_intensity)?;
-        engine::apply_set_disc_light_volumetric_intensity(self, volumetric_intensity);
-        Ok(())
-    }
-
-    /// This light with the given volumetric fog scattering multiplier.
-    pub fn with_volumetric_intensity(mut self, volumetric_intensity: f32) -> Result<Self, Light3DError> {
-        self.set_volumetric_intensity(volumetric_intensity)?;
-        Ok(self)
-    }
-
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -491,7 +452,6 @@ impl Default for DiscLight {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
-            volumetric_intensity: 1.0,
         }
     }
 }

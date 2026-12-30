@@ -250,11 +250,7 @@ pub fn prepare_lights(
                 light.size() * 0.5,
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(
-                    light.layer_mask().value(),
-                    LIGHT_PARAM_NONE,
-                    light.volumetric_intensity(),
-                ),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }
@@ -277,11 +273,7 @@ pub fn prepare_lights(
                 Vec2::splat(light.radius()),
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(
-                    light.layer_mask().value(),
-                    LIGHT_PARAM_NONE,
-                    light.volumetric_intensity(),
-                ),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }

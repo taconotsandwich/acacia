@@ -514,8 +514,6 @@ fn prepare_lights_applies_color_temperature_and_volumetric_intensity() {
         RectLight::default()
             .with_use_color_temperature(true)
             .with_color_temperature(2_000.0)
-            .unwrap()
-            .with_volumetric_intensity(0.5)
             .unwrap(),
     );
     world.add_component(rect, WorldTransform3D::identity());
@@ -525,8 +523,6 @@ fn prepare_lights_applies_color_temperature_and_volumetric_intensity() {
         DiscLight::default()
             .with_use_color_temperature(true)
             .with_color_temperature(2_000.0)
-            .unwrap()
-            .with_volumetric_intensity(1.75)
             .unwrap(),
     );
     world.add_component(disc, WorldTransform3D::identity());
@@ -535,7 +531,7 @@ fn prepare_lights_applies_color_temperature_and_volumetric_intensity() {
     assert_eq!(lights.len(), 6);
     assert_vec_close(&lights[0].color_intensity[..3], Vec3::ONE, "disabled color temp");
     assert_eq!(lights[0].extra[3], 0.0_f32.to_bits());
-    for (idx, expected_vol) in [(1, 2.5_f32), (2, 3.0), (3, 0.25), (4, 0.5), (5, 1.75)] {
+    for (idx, expected_vol) in [(1, 2.5_f32), (2, 3.0), (3, 0.25), (4, 1.0), (5, 1.0)] {
         assert_vec_close(
             &lights[idx].color_intensity[..3],
             warm_expected,

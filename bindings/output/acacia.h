@@ -1130,7 +1130,6 @@ struct acacia_rect_light {
     float size_x;
     float size_y;
     float color_temperature;
-    float volumetric_intensity;
     float shadow_bias_depth;
     float shadow_bias_slope;
     float shadow_bias_normal;
@@ -1149,7 +1148,6 @@ struct acacia_disc_light {
     float intensity;
     float radius;
     float color_temperature;
-    float volumetric_intensity;
     float shadow_bias_depth;
     float shadow_bias_slope;
     float shadow_bias_normal;

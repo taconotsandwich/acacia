@@ -315,7 +315,6 @@ pub struct FfiRectLight {
     pub size_x: f32,
     pub size_y: f32,
     pub color_temperature: f32,
-    pub volumetric_intensity: f32,
     pub shadow_bias_depth: f32,
     pub shadow_bias_slope: f32,
     pub shadow_bias_normal: f32,
@@ -327,7 +326,7 @@ pub struct FfiRectLight {
     pub has_shadow_bias: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiRectLight>() == 56);
+    assert!(core::mem::size_of::<FfiRectLight>() == 52);
     assert!(core::mem::offset_of!(FfiRectLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiRectLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiRectLight, color_b) == 8);
@@ -335,16 +334,15 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiRectLight, size_x) == 16);
     assert!(core::mem::offset_of!(FfiRectLight, size_y) == 20);
     assert!(core::mem::offset_of!(FfiRectLight, color_temperature) == 24);
-    assert!(core::mem::offset_of!(FfiRectLight, volumetric_intensity) == 28);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_depth) == 32);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_slope) == 36);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_normal) == 40);
-    assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 44);
-    assert!(core::mem::offset_of!(FfiRectLight, layer_mask) == 48);
-    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 52);
-    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 53);
-    assert!(core::mem::offset_of!(FfiRectLight, use_color_temperature) == 54);
-    assert!(core::mem::offset_of!(FfiRectLight, has_shadow_bias) == 55);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_depth) == 28);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_slope) == 32);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_bias_normal) == 36);
+    assert!(core::mem::offset_of!(FfiRectLight, shadow_resolution) == 40);
+    assert!(core::mem::offset_of!(FfiRectLight, layer_mask) == 44);
+    assert!(core::mem::offset_of!(FfiRectLight, casts_shadows) == 48);
+    assert!(core::mem::offset_of!(FfiRectLight, contact_shadows) == 49);
+    assert!(core::mem::offset_of!(FfiRectLight, use_color_temperature) == 50);
+    assert!(core::mem::offset_of!(FfiRectLight, has_shadow_bias) == 51);
 };
 
 #[repr(C)]
@@ -356,7 +354,6 @@ pub struct FfiDiscLight {
     pub intensity: f32,
     pub radius: f32,
     pub color_temperature: f32,
-    pub volumetric_intensity: f32,
     pub shadow_bias_depth: f32,
     pub shadow_bias_slope: f32,
     pub shadow_bias_normal: f32,
@@ -368,23 +365,22 @@ pub struct FfiDiscLight {
     pub has_shadow_bias: u8,
 }
 const _: () = {
-    assert!(core::mem::size_of::<FfiDiscLight>() == 52);
+    assert!(core::mem::size_of::<FfiDiscLight>() == 48);
     assert!(core::mem::offset_of!(FfiDiscLight, color_r) == 0);
     assert!(core::mem::offset_of!(FfiDiscLight, color_g) == 4);
     assert!(core::mem::offset_of!(FfiDiscLight, color_b) == 8);
     assert!(core::mem::offset_of!(FfiDiscLight, intensity) == 12);
     assert!(core::mem::offset_of!(FfiDiscLight, radius) == 16);
     assert!(core::mem::offset_of!(FfiDiscLight, color_temperature) == 20);
-    assert!(core::mem::offset_of!(FfiDiscLight, volumetric_intensity) == 24);
-    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_depth) == 28);
-    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_slope) == 32);
-    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_normal) == 36);
-    assert!(core::mem::offset_of!(FfiDiscLight, shadow_resolution) == 40);
-    assert!(core::mem::offset_of!(FfiDiscLight, layer_mask) == 44);
-    assert!(core::mem::offset_of!(FfiDiscLight, casts_shadows) == 48);
-    assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 49);
-    assert!(core::mem::offset_of!(FfiDiscLight, use_color_temperature) == 50);
-    assert!(core::mem::offset_of!(FfiDiscLight, has_shadow_bias) == 51);
+    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_depth) == 24);
+    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_slope) == 28);
+    assert!(core::mem::offset_of!(FfiDiscLight, shadow_bias_normal) == 32);
+    assert!(core::mem::offset_of!(FfiDiscLight, shadow_resolution) == 36);
+    assert!(core::mem::offset_of!(FfiDiscLight, layer_mask) == 40);
+    assert!(core::mem::offset_of!(FfiDiscLight, casts_shadows) == 44);
+    assert!(core::mem::offset_of!(FfiDiscLight, contact_shadows) == 45);
+    assert!(core::mem::offset_of!(FfiDiscLight, use_color_temperature) == 46);
+    assert!(core::mem::offset_of!(FfiDiscLight, has_shadow_bias) == 47);
 };
 
 #[repr(C)]
