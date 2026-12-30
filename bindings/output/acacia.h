@@ -470,6 +470,8 @@ typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_DIRECTION_OUT_OF_RANGE 4
 #define ACACIA_LIGHT2_D_ERROR_DITHER_OUT_OF_RANGE 5
 #define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 6
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 7
+#define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 8
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -1175,6 +1177,9 @@ struct acacia_point_light2_d {
     float falloff;
     float dither;
     uint32_t falloff_bands;
+    float shadow_strength;
+    float shadow_softness;
+    uint8_t casts_shadows;
 };
 
 struct acacia_runtime_mesh_info {

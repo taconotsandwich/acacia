@@ -113,6 +113,52 @@ public sealed partial class PointLight2D : Component2D
         }
     }
 
+    /// <summary>
+    /// Whether this point light casts 2D shadows and takes one of the 16 shadow-map slots.
+    /// Set to <c>false</c> to free the slot for other point lights.
+    /// </summary>
+    public bool CastsShadows
+    {
+        get => ReadData().CastsShadows != 0;
+        set
+        {
+            var data = ReadData();
+            data.CastsShadows = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Shadow occlusion strength in 0..=1 (0 = no darkening, 1 = full shadow).
+    /// Strength 0 keeps the light's shadow-map slot; turn <see cref="CastsShadows"/> off to free it.
+    /// </summary>
+    public float ShadowStrength
+    {
+        get => ReadData().ShadowStrength;
+        set
+        {
+            var data = ReadData();
+            data.ShadowStrength = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Angular shadow edge softness in 0..=1 (not a size in pixels or world units).
+    /// The penumbra widens with distance from the light: 0 uses the hard single-sample edge
+    /// and 1 is the widest, about 8 degrees to each side.
+    /// </summary>
+    public float ShadowSoftness
+    {
+        get => ReadData().ShadowSoftness;
+        set
+        {
+            var data = ReadData();
+            data.ShadowSoftness = value;
+            WriteData(data);
+        }
+    }
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

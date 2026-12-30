@@ -18,4 +18,8 @@ pub enum Light2DError {
     DitherOutOfRange,
     #[error("2D shadow caster points must be finite")]
     ShapeOutOfRange,
+    #[error("2D point light shadow strength must be finite and in 0..=1")]
+    ShadowStrengthOutOfRange,
+    #[error("2D point light shadow softness must be finite and in 0..=1")]
+    ShadowSoftnessOutOfRange,
 }

@@ -37,6 +37,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
+                shadow_params: [0.0; 4],
             });
         }
     });
@@ -48,6 +49,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
+                shadow_params: [0.0; 4],
             });
         }
     });
@@ -62,16 +64,17 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
         {
             return;
         }
+        let shadow_slot = if light.casts_shadows {
+            shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity))
+        } else {
+            -1.0
+        };
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
             color_intensity: color_intensity(light.color(), light.intensity),
-            spot_angles: [
-                light.falloff,
-                shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity)),
-                light.falloff_bands as f32,
-                light.dither,
-            ],
+            spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],
+            shadow_params: [light.shadow_strength, light.shadow_softness, 0.0, 0.0],
         });
     });
     lights

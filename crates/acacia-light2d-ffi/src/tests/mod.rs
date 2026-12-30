@@ -73,6 +73,9 @@ fn lights_round_trip_through_their_own_exports() {
             falloff: 2.0,
             dither: 0.75,
             falloff_bands: 4,
+            shadow_strength: 0.6,
+            shadow_softness: 0.4,
+            casts_shadows: 0,
         };
         let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
@@ -108,6 +111,9 @@ fn lights_round_trip_through_their_own_exports() {
             assert_eq!(point_light.falloff(), 2.0);
             assert_eq!(point_light.falloff_bands(), 4);
             assert_eq!(point_light.dither(), 0.75);
+            assert!(!point_light.casts_shadows());
+            assert_eq!(point_light.shadow_strength(), 0.6);
+            assert_eq!(point_light.shadow_softness(), 0.4);
             assert_eq!(
                 world.get_component::<DirectionalLight2D>(entity).unwrap().direction(),
                 Vec2::new(0.0, -1.0)
@@ -183,6 +189,55 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                     ..point_data
                 },
                 "2D point light dither must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_strength: -0.1,
+                    ..point_data
+                },
+                "2D point light shadow strength must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_strength: 1.1,
+                    ..point_data
+                },
+                "2D point light shadow strength must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_strength: f32::NAN,
+                    ..point_data
+                },
+                "2D point light shadow strength must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_softness: -0.1,
+                    ..point_data
+                },
+                "2D point light shadow softness must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_softness: 1.1,
+                    ..point_data
+                },
+                "2D point light shadow softness must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    shadow_softness: f32::INFINITY,
+                    ..point_data
+                },
+                "2D point light shadow softness must be finite and in 0..=1",
+            ),
+            (
+                FfiPointLight2D {
+                    casts_shadows: 2,
+                    ..point_data
+                },
+                "2D light casts_shadows must be 0 or 1",
             ),
         ] {
             assert_eq!(
@@ -264,6 +319,9 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             falloff: 2.0,
             dither: 0.5,
             falloff_bands: 3,
+            shadow_strength: 0.7,
+            shadow_softness: 0.3,
+            casts_shadows: 0,
         };
         enter_deferred();
         begin_script_overlay();
@@ -281,6 +339,9 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             assert_eq!(applied.radius(), written.radius);
             assert_eq!(applied.falloff_bands(), written.falloff_bands);
             assert_eq!(applied.dither(), written.dither);
+            assert!(!applied.casts_shadows());
+            assert_eq!(applied.shadow_strength(), written.shadow_strength);
+            assert_eq!(applied.shadow_softness(), written.shadow_softness);
         });
     })
     .expect("no world is bound");

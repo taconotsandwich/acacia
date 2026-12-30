@@ -151,3 +151,268 @@ fn a_camera3d_lights_its_world_sprites_with_the_projects_2d_lights() {
         }
     }
 }
+
+/// Imports a pre-created texture as `"hdr"` so the forward world-sprite pass
+/// (`sprite_lit.wgsl` with `FORWARD_LIGHTING`) writes directly into a readable
+/// `Rgba8UnormSrgb` target without tone-map distortion.
+struct ForwardHdrTarget(acacia_gpu::GpuTextureId);
+
+impl acacia_render::AcaciaRenderFeature for ForwardHdrTarget {
+    fn id(&self) -> &'static str {
+        "fixture::forward_hdr_target"
+    }
+
+    fn name(&self) -> &str {
+        "Forward HDR target"
+    }
+
+    fn event(&self) -> Option<acacia_render::RenderPassEvent> {
+        Some(acacia_render::RenderPassEvent::BeforeRendering)
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _world| {
+            graph.import_texture("hdr", self.0);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for ForwardHdrTarget {
+    fn requires(&self) -> Vec<acacia_render::PipelineSlot> {
+        Vec::new()
+    }
+
+    fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
+        vec![acacia_render::PipelineSlot::Color("hdr".into())]
+    }
+}
+
+fn render_deferred_2d_shadow_case(
+    gpu: &GpuDevice,
+    caster_shape: &[Vec2],
+    light_pos: Vec2,
+    light: &acacia_light2d::PointLight2D,
+) -> Vec<u8> {
+    use acacia_gpu::{BindGroupStore, BufferStore};
+    use acacia_rhi::TextureFormat;
+
+    let registries: Vec<acacia_shader_groups::CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([
+            ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ])
+        .collect();
+    let mut app = super::super::render2d_frame::render2d_resources(gpu, &registries, AcaciaRenderer::new());
+    app.add_plugins(DefaultPlugins);
+    app.add_resource(BufferStore::new());
+    app.add_resource(BindGroupStore::new());
+    app.add_plugin(acacia_node::NodePlugin);
+    app.add_plugin(acacia_light2d::LightPlugin2D);
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+    let output = acacia_shader_test_support::texture(
+        gpu,
+        &mut app.world.resource_mut::<TextureStore>(),
+        TextureFormat::Rgba8UnormSrgb,
+    );
+    app.add_resource(acacia_render::engine::RhiRenderGraph::new(SIZE, SIZE));
+    app.add_resource(acacia_gpu::BufferPool::new());
+    app.add_resource(acacia_gpu::TexturePool::new());
+    app.world.insert_resource(FrameTarget::imported(
+        acacia_render::FrameTargetKind::Swapchain,
+        output,
+        SIZE,
+        SIZE,
+        TextureFormat::Rgba8UnormSrgb,
+    ));
+    app.add_plugin(acacia_render2d::Camera2DJobsPlugin);
+    app.add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
+    acacia_render::config::assemble_renderers(&mut app.world, &acacia_loader::RendererManifest::default()).unwrap();
+
+    let cam = app.world.spawn();
+    app.world.add_component(
+        cam,
+        Camera2D::default()
+            .with_clear_mode(CameraClearMode::SolidColor)
+            .with_background_color([0.0, 0.0, 0.0, 1.0]),
+    );
+    app.world.add_component(cam, WorldTransform2D::default());
+
+    let atlas = super::super::render2d_frame::atlas(&mut app, gpu, [128, 128, 128, 255]);
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let bg = app.world.spawn();
+    app.world.add_component(bg, SpriteRenderer::new(sprite));
+    app.world.add_component(bg, WorldTransform2D::default());
+
+    let caster = app.world.spawn();
+    app.world.add_component(caster, acacia_ecs::Transform2D::identity());
+    app.world.add_component(caster, WorldTransform2D::default());
+    app.world.add_component(
+        caster,
+        acacia_light2d::ShadowCaster::default()
+            .with_shape(caster_shape.to_vec())
+            .unwrap(),
+    );
+
+    let light_ent = app.world.spawn();
+    let tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
+    app.world.add_component(light_ent, tf);
+    app.world.add_component(light_ent, tf.to_world());
+    app.world.add_component(light_ent, light.clone());
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+    app.world
+        .resource::<FrameTarget>()
+        .render_result()
+        .expect("deferred 2D shadow frame must render");
+    let textures = app.world.resource::<TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(output).unwrap(),
+        SIZE,
+        SIZE,
+    ))
+}
+
+fn render_forward_2d_shadow_case(
+    gpu: &GpuDevice,
+    caster_shape: &[Vec2],
+    light_pos: Vec2,
+    light: &acacia_light2d::PointLight2D,
+) -> Vec<u8> {
+    use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat};
+
+    let (mut app, _target, camera3d) = composed_mixed_app(gpu, true, &[], true, 1);
+    app.world.resource_mut::<RenderTargetSettings>().hdr_format = TextureFormat::Rgba8UnormSrgb;
+
+    let forward_out = app.world.resource_mut::<TextureStore>().create(
+        gpu,
+        &TextureDescriptor::new(
+            Extent3d {
+                width: SIZE,
+                height: SIZE,
+                depth_or_array_layers: 1,
+            },
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_SRC,
+        )
+        .with_label("forward_2d_shadow_parity"),
+    );
+    let mut chain = AcaciaRenderer::new();
+    chain.add_feature(Box::new(ForwardHdrTarget(forward_out)));
+    chain.add_feature(Box::new(acacia_render2d::AcaciaWorldSpritesFeature::new()));
+    chain.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+    chain.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
+    app.world
+        .resource_mut::<acacia_render::CameraRenderers>()
+        .insert_kind(acacia_render::CameraSourceKind::Camera3D, chain);
+
+    *app.world.get_component_mut::<Camera3D>(camera3d).unwrap() = Camera3D::default()
+        .with_clear_mode(CameraClearMode::SolidColor)
+        .with_clear_color([0.0, 0.0, 0.0, 1.0])
+        .with_projection_type(ProjectionType::Orthographic {
+            left: -32.0,
+            right: 32.0,
+            bottom: -32.0,
+            top: 32.0,
+        });
+    *app.world.get_component_mut::<WorldTransform3D>(camera3d).unwrap() =
+        acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 10.0), Quat::from_rotation_y(PI), Vec3::ONE);
+
+    let atlas = super::super::render2d_frame::atlas(&mut app, gpu, [128, 128, 128, 255]);
+    let sprite = loaded(acacia_render2d::engine::sprite_from_atlas(
+        atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let bg = app.world.spawn();
+    app.world.add_component(bg, SpriteRenderer::new(sprite));
+    app.world.add_component(bg, WorldTransform2D::default());
+
+    let caster = app.world.spawn();
+    app.world.add_component(caster, acacia_ecs::Transform2D::identity());
+    app.world.add_component(caster, WorldTransform2D::default());
+    app.world.add_component(
+        caster,
+        acacia_light2d::ShadowCaster::default()
+            .with_shape(caster_shape.to_vec())
+            .unwrap(),
+    );
+
+    let light_ent = app.world.spawn();
+    let tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
+    app.world.add_component(light_ent, tf);
+    app.world.add_component(light_ent, tf.to_world());
+    app.world.add_component(light_ent, light.clone());
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+    app.world
+        .resource::<FrameTarget>()
+        .render_result()
+        .expect("forward 2D shadow frame must render");
+    let textures = app.world.resource::<TextureStore>();
+    pollster::block_on(acacia_gpu::read_texture_rgba8(
+        gpu,
+        textures.texture(forward_out).unwrap(),
+        SIZE,
+        SIZE,
+    ))
+}
+
+#[test]
+fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softness() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let light_pos = Vec2::new(-10.0, 0.0);
+    // Top corner sits on y = 0 so the shadow boundary crosses the 0 / 2pi seam.
+    let half_wall = [
+        Vec2::new(-1.0, -20.0),
+        Vec2::new(1.0, -20.0),
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-1.0, 0.0),
+    ];
+
+    for (label, strength, softness) in [
+        ("strength=0.0 hard", 0.0_f32, 0.0_f32),
+        ("strength=0.5 hard", 0.5_f32, 0.0_f32),
+        ("strength=1.0 hard", 1.0_f32, 0.0_f32),
+        ("strength=1.0 soft across 0/2pi seam", 1.0_f32, 1.0_f32),
+    ] {
+        let light = acacia_light2d::PointLight2D::default()
+            .with_radius(64.0)
+            .and_then(|l| l.with_intensity(25.0))
+            .and_then(|l| l.with_shadow_strength(strength))
+            .and_then(|l| l.with_shadow_softness(softness))
+            .unwrap();
+        let deferred = render_deferred_2d_shadow_case(&gpu, &half_wall, light_pos, &light);
+        let forward = render_forward_2d_shadow_case(&gpu, &half_wall, light_pos, &light);
+
+        let mut mismatches = Vec::new();
+        for y in 0..SIZE {
+            for x in 0..SIZE {
+                let start = ((y * SIZE + x) * 4) as usize;
+                let d = &deferred[start..start + 4];
+                let f = &forward[start..start + 4];
+                if !d.iter().zip(f).all(|(a, b)| a.abs_diff(*b) <= 1) {
+                    mismatches.push((x, y, [d[0], d[1], d[2], d[3]], [f[0], f[1], f[2], f[3]]));
+                }
+            }
+        }
+        assert!(
+            mismatches.is_empty(),
+            "{label}: forward (sprite_lit.wgsl) diverged from deferred (light2d.wgsl) on {} pixels; first few: {:?}",
+            mismatches.len(),
+            &mismatches[..mismatches.len().min(8)]
+        );
+    }
+}

@@ -10,6 +10,60 @@ fn bayer4x4_centered(cell: vec2<i32>) -> f32 {
     return (bayer[y * 4u + x] + 0.5) / 16.0 - 0.5;
 }
 
+const SHADOW_2D_ANGLE_SAMPLES: f32 = 256.0;
+const SHADOW_2D_TAU: f32 = 6.28318530718;
+const SHADOW_2D_MAX_SOFT_BINS: f32 = 6.0;
+
+fn sample_point_shadow_2d(
+    slot_idx: i32,
+    frag_dir: vec2<f32>,
+    dist: f32,
+    softness: f32,
+) -> f32 {
+    // Fragment's angle relative to the light. `atan2` returns [-pi, pi];
+    // remap to [0, 2pi) and map into the 256-sample polar shadow map.
+    var angle = atan2(frag_dir.y, frag_dir.x);
+    if (angle < 0.0) {
+        angle = angle + SHADOW_2D_TAU;
+    }
+    let angle_pos = angle / SHADOW_2D_TAU * SHADOW_2D_ANGLE_SAMPLES;
+    if (softness <= 1e-4) {
+        let angle_idx = u32(angle_pos) % 256u;
+        let shadow_dist = textureLoad(
+            shadow_map_2d,
+            vec2<i32>(i32(angle_idx), slot_idx),
+            0,
+        ).r;
+        // A small bias avoids self-shadowing at the occluder edge.
+        return select(1.0, 0.0, shadow_dist > 0.0 && dist > shadow_dist + 0.001);
+    }
+
+    let half_span = softness * SHADOW_2D_MAX_SOFT_BINS;
+    let lo = angle_pos - half_span;
+    let hi = angle_pos + half_span;
+    let base = i32(floor(angle_pos));
+    let half_k = i32(ceil(half_span));
+    var vis_sum = 0.0;
+    var weight_sum = 0.0;
+    for (var k: i32 = -half_k; k <= half_k; k++) {
+        let cell_lo = f32(base + k);
+        let cell_hi = cell_lo + 1.0;
+        let overlap = max(min(cell_hi, hi) - max(cell_lo, lo), 0.0);
+        if (overlap > 0.0) {
+            let angle_idx = (base + k + 256) % 256;
+            let shadow_dist = textureLoad(
+                shadow_map_2d,
+                vec2<i32>(angle_idx, slot_idx),
+                0,
+            ).r;
+            let unoccluded = select(1.0, 0.0, shadow_dist > 0.0 && dist > shadow_dist + 0.001);
+            vis_sum += unoccluded * overlap;
+            weight_sum += overlap;
+        }
+    }
+    return select(1.0, vis_sum / weight_sum, weight_sum > 0.0);
+}
+
 fn evaluate_light_2d(
     surface_color: vec3<f32>,
     view_normal: vec3<f32>,
@@ -53,30 +107,20 @@ fn evaluate_light_2d(
             let dist = length(to_light_vec);
 
             if (dist < radius) {
-                var in_shadow = false;
-                if (slot_idx_f >= 0.0) {
-                    // Fragment's angle relative to the light. `atan2` returns
-                    // [-π, π]; remap to [0, 2π) and snap to the matching
-                    // shadow-map texel.
-                    let frag_dir = frag_world - light_pos;
-                    var angle = atan2(frag_dir.y, frag_dir.x);
-                    if (angle < 0.0) {
-                        angle = angle + 6.28318530718;
-                    }
-                    let angle_idx = u32(angle / 6.28318530718 * 256.0) % 256u;
-                    let slot_idx = i32(slot_idx_f);
-                    let shadow_dist = textureLoad(
-                        shadow_map_2d,
-                        vec2<i32>(i32(angle_idx), slot_idx),
-                        0,
-                    ).r;
-                    // A small bias avoids self-shadowing at the occluder edge.
-                    if (shadow_dist > 0.0 && dist > shadow_dist + 0.001) {
-                        in_shadow = true;
-                    }
+                let shadow_strength = clamp(light.shadow_params.x, 0.0, 1.0);
+                let shadow_softness = clamp(light.shadow_params.y, 0.0, 1.0);
+                var visibility = 1.0;
+                if (slot_idx_f >= 0.0 && shadow_strength > 0.0 && dist > 0.001) {
+                    let raw_visibility = sample_point_shadow_2d(
+                        i32(slot_idx_f),
+                        frag_world - light_pos,
+                        dist,
+                        shadow_softness,
+                    );
+                    visibility = mix(1.0, raw_visibility, shadow_strength);
                 }
 
-                if (!in_shadow) {
+                if (visibility > 0.0) {
                     let t = clamp(1.0 - dist / radius, 0.0, 1.0);
                     var att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
                     let bands = light.spot_angles.z;
@@ -90,7 +134,7 @@ fn evaluate_light_2d(
                     let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
                     let n_dot_l = max(dot(view_normal, l_dir_3d), 0.0);
 
-                    lit += surface_color * color * intensity * att * n_dot_l;
+                    lit += surface_color * color * intensity * att * n_dot_l * visibility;
                 }
             }
         }

@@ -2075,6 +2075,9 @@ internal struct FfiPointLight2D
     public float Falloff;
     public float Dither;
     public uint FalloffBands;
+    public float ShadowStrength;
+    public float ShadowSoftness;
+    public byte CastsShadows;
 }
 
 #endif

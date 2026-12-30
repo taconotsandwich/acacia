@@ -125,6 +125,9 @@ fn light2d_round_trips_non_default_values() {
         .and_then(|light| light.with_falloff(2.0))
         .map(|light| light.with_falloff_bands(4))
         .and_then(|light| light.with_dither(0.75))
+        .map(|light| light.with_casts_shadows(false))
+        .and_then(|light| light.with_shadow_strength(0.5))
+        .and_then(|light| light.with_shadow_softness(0.25))
         .unwrap();
     let directional = DirectionalLight2D::default()
         .with_color(Color::new(0.8, 0.8, 1.0, 1.0))
@@ -229,10 +232,10 @@ fn light2d_no_panic_without_render_pipeline() {
     // No AcaciaRenderer — should be a silent no-op for render feature registration.
 }
 
-/// `GpuLight2D` must be exactly 64 bytes so the WGSL storage buffer layout matches.
+/// `GpuLight2D` must be exactly 80 bytes so the WGSL storage buffer layout matches.
 #[test]
-fn gpu_light2d_size_is_64_bytes() {
-    assert_eq!(std::mem::size_of::<GpuLight2D>(), 64);
+fn gpu_light2d_size_is_80_bytes() {
+    assert_eq!(std::mem::size_of::<GpuLight2D>(), 80);
 }
 
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.

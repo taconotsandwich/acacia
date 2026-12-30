@@ -270,4 +270,22 @@ fn a_loaded_point_light_keeps_its_authored_radius() {
     let world = renderer.world().expect("the view holds a world");
     let light = world.get_component::<PointLight2D>(entity).expect("the light loaded");
     assert_eq!(light.radius(), 7.5);
+    assert!(light.casts_shadows());
+    assert_eq!(light.shadow_strength(), 1.0);
+    assert_eq!(light.shadow_softness(), 0.0);
+}
+
+#[test]
+fn a_loaded_point_light_keeps_its_authored_shadow_settings() {
+    let mut fields = Table::new();
+    fields.insert("CastsShadows".to_owned(), Value::Boolean(false));
+    fields.insert("ShadowStrength".to_owned(), Value::Float(0.45));
+    fields.insert("ShadowSoftness".to_owned(), Value::Float(0.7));
+    let (renderer, id, _) = view_with("PointLight2D", fields);
+    let entity = renderer.node_entity(&id).expect("the node loaded");
+    let world = renderer.world().expect("the view holds a world");
+    let light = world.get_component::<PointLight2D>(entity).expect("the light loaded");
+    assert!(!light.casts_shadows());
+    assert_eq!(light.shadow_strength(), 0.45);
+    assert_eq!(light.shadow_softness(), 0.7);
 }

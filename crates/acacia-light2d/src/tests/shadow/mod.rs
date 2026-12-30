@@ -210,6 +210,127 @@ fn prepare_caps_at_16_lights() {
 }
 
 #[test]
+fn prepare_skips_non_casting_lights_and_frees_slots_for_casting_lights() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    let mut non_casters = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP);
+    for _ in 0..SHADOW_LIGHT_SOFT_CAP {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+        );
+        world.add_component(
+            light,
+            PointLight2D::default()
+                .with_radius(100.0)
+                .unwrap()
+                .with_casts_shadows(false),
+        );
+        non_casters.push(light);
+    }
+
+    let caster_light = world.spawn();
+    world.add_component(
+        caster_light,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+    );
+    world.add_component(caster_light, PointLight2D::default().with_radius(100.0).unwrap());
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert_eq!(
+        frame.light_entities,
+        vec![caster_light],
+        "non-casting lights must take no shadow slot so later casting lights still get one"
+    );
+    assert_eq!(frame.slot_index_for(caster_light), 0.0);
+    for non_caster in non_casters {
+        assert_eq!(frame.slot_index_for(non_caster), -1.0);
+    }
+}
+
+#[test]
+fn prepare_gives_freed_slot_to_17th_light_when_one_switches_casts_shadows_off() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    let mut lights = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP + 1);
+    for _ in 0..=SHADOW_LIGHT_SOFT_CAP {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+        );
+        world.add_component(light, PointLight2D::default().with_radius(100.0).unwrap());
+        lights.push(light);
+    }
+
+    run_prepare(&mut world);
+    {
+        let frame = world.resource::<ShadowPreparedFrame>();
+        assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
+        assert_eq!(
+            frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP]),
+            -1.0,
+            "17th casting light has no slot while first 16 cast"
+        );
+    }
+
+    world
+        .get_component_mut::<PointLight2D>(lights[0])
+        .unwrap()
+        .set_casts_shadows(false);
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
+    assert_eq!(frame.slot_index_for(lights[0]), -1.0);
+    assert!(
+        frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP]) >= 0.0,
+        "switching one light's casts_shadows off must give its slot to the 17th light"
+    );
+}
+
+#[test]
+fn prepare_keeps_shadow_slot_when_shadow_strength_is_zero() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    let light = world.spawn();
+    world.add_component(
+        light,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+    );
+    world.add_component(
+        light,
+        PointLight2D::default()
+            .with_radius(100.0)
+            .and_then(|l| l.with_shadow_strength(0.0))
+            .unwrap(),
+    );
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert_eq!(
+        frame.slot_index_for(light),
+        0.0,
+        "shadow_strength=0 must keep its shadow-map slot while casts_shadows is true"
+    );
+}
+
+#[test]
 fn prepare_caps_edges_at_max_shadow_edges_2d() {
     // 1024-edge cap divided across many lights: every light's range must
     // stay valid against `prepared.edges.len()`. Construct a scene whose

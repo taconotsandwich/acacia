@@ -62,6 +62,12 @@ field 6 FalloffBands
   id a6d0e074-5d49-5d76-b2d9-1de46d533ecd
 field 7 Dither
   id 0251e0e1-5536-54d7-8854-7f16648e8b8e
+field 8 CastsShadows
+  id 5f425fd2-b6c8-5975-8a7a-18bec7f81b3d
+field 9 ShadowStrength
+  id 79d712b4-1944-5c1c-b995-b2bb9d00f65d
+field 10 ShadowSoftness
+  id c32e0091-38e8-5274-a557-6b31ae1893ac
 ";
 
 /// The authored table a freshly added `AmbientLight` starts from.
@@ -87,6 +93,7 @@ table
 /// The authored table a freshly added `PointLight2D` starts from.
 const POINT_DEFAULT_VALUE_PIN: &str = "\
 table
+  CastsShadows = bool true
   ColorB = float 1.0
   ColorG = float 1.0
   ColorR = float 1.0
@@ -95,6 +102,8 @@ table
   FalloffBands = int 0
   Intensity = float 1.0
   Radius = float 5.0
+  ShadowSoftness = float 0.0
+  ShadowStrength = float 1.0
 ";
 
 #[test]
@@ -220,6 +229,9 @@ fn point_descriptor_round_trips() {
             falloff: 2.0,
             falloff_bands: 4,
             dither: 0.75,
+            casts_shadows: false,
+            shadow_strength: 0.4,
+            shadow_softness: 0.6,
         },
     );
 
@@ -237,10 +249,13 @@ fn point_descriptor_round_trips() {
     assert_eq!(light.falloff, 2.0);
     assert_eq!(light.falloff_bands, 4);
     assert_eq!(light.dither, 0.75);
+    assert!(!light.casts_shadows);
+    assert_eq!(light.shadow_strength, 0.4);
+    assert_eq!(light.shadow_softness, 0.6);
 }
 
 #[test]
-fn point_light_absent_falloff_bands_and_dither_decode_to_defaults() {
+fn point_light_absent_falloff_bands_dither_and_shadow_fields_decode_to_defaults() {
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
     let mut registry = NodeComponentRegistry::new();
@@ -253,6 +268,38 @@ fn point_light_absent_falloff_bands_and_dither_decode_to_defaults() {
     let light = world.get_component::<PointLight2D>(entity).unwrap();
     assert_eq!(light.falloff_bands, 0);
     assert_eq!(light.dither, 0.0);
+    assert!(light.casts_shadows);
+    assert_eq!(light.shadow_strength, 1.0);
+    assert_eq!(light.shadow_softness, 0.0);
+}
+
+#[test]
+fn point_light_legacy_table_without_shadow_keys_decodes_to_shadow_defaults() {
+    let mut world = World::new();
+    world.register_component::<PointLight2D>("PointLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_point_light_2d_descriptor(&mut registry);
+
+    let mut table = Table::new();
+    table.insert("ColorR".into(), Value::Float(0.9));
+    table.insert("ColorG".into(), Value::Float(0.8));
+    table.insert("ColorB".into(), Value::Float(0.7));
+    table.insert("Intensity".into(), Value::Float(2.5));
+    table.insert("Radius".into(), Value::Float(12.0));
+    table.insert("Falloff".into(), Value::Float(1.5));
+    table.insert("FalloffBands".into(), Value::Integer(3));
+    table.insert("Dither".into(), Value::Float(0.5));
+
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name("PointLight2D").unwrap();
+    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).unwrap();
+
+    let light = world.get_component::<PointLight2D>(entity).unwrap();
+    assert_eq!(light.radius, 12.0);
+    assert_eq!(light.falloff_bands, 3);
+    assert!(light.casts_shadows);
+    assert_eq!(light.shadow_strength, 1.0);
+    assert_eq!(light.shadow_softness, 0.0);
 }
 
 /// A table carrying none of the group's keys decodes to white pointing down,

@@ -13,6 +13,14 @@ use glam::{Vec2, Vec3};
 use crate::engine;
 use crate::error::Light2DError;
 
+const fn default_casts_shadows() -> bool {
+    true
+}
+
+const fn default_shadow_strength() -> f32 {
+    1.0
+}
+
 /// Emits light in all directions from a single 2D point.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize, Component, acacia_node::NodeComponent)]
 #[node_component(
@@ -42,6 +50,24 @@ pub struct PointLight2D {
     #[serde(default)]
     #[node_component(rename = "Dither", default = 0.0)]
     pub(crate) dither: f32,
+    /// Whether this light casts 2D shadows and uses one of the 16 shadow-map
+    /// slots. Turning this off frees the slot for other point lights.
+    #[serde(default = "default_casts_shadows")]
+    #[node_component(rename = "CastsShadows", default = true)]
+    pub(crate) casts_shadows: bool,
+    /// Shadow occlusion strength in 0..=1 (0 = no darkening, 1 = full shadow).
+    /// Setting strength to 0 keeps the light's shadow-map slot so fading does
+    /// not drop or reshuffle slots; set `casts_shadows` to `false` to free it.
+    #[serde(default = "default_shadow_strength")]
+    #[node_component(rename = "ShadowStrength", default = 1.0)]
+    pub(crate) shadow_strength: f32,
+    /// Angular shadow edge softness in 0..=1 (not a size in pixels or world
+    /// units). The penumbra widens with distance from the light: 0 uses the
+    /// single-sample hard edge and 1 is the widest, about 8 degrees to each
+    /// side.
+    #[serde(default)]
+    #[node_component(rename = "ShadowSoftness", default = 0.0)]
+    pub(crate) shadow_softness: f32,
 }
 
 impl Default for PointLight2D {
@@ -53,6 +79,9 @@ impl Default for PointLight2D {
             falloff: 1.0,
             falloff_bands: 0,
             dither: 0.0,
+            casts_shadows: true,
+            shadow_strength: 1.0,
+            shadow_softness: 0.0,
         }
     }
 }
@@ -160,6 +189,71 @@ impl PointLight2D {
     /// This light with the given 4x4 ordered dithering strength.
     pub fn with_dither(mut self, dither: f32) -> Result<Self, Light2DError> {
         self.set_dither(dither)?;
+        Ok(self)
+    }
+
+    /// Whether this light casts 2D shadows and takes one of the 16 shadow-map
+    /// slots. Turning this off frees the slot for other point lights.
+    pub fn casts_shadows(&self) -> bool {
+        self.casts_shadows
+    }
+
+    /// Set whether this light casts 2D shadows. Turning this off frees its
+    /// shadow-map slot.
+    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
+        let casts_shadows = engine::check_set_point_light_2d_casts_shadows(self, casts_shadows);
+        engine::apply_set_point_light_2d_casts_shadows(self, casts_shadows);
+    }
+
+    /// This light with shadow casting enabled or disabled.
+    #[must_use]
+    pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
+        self.set_casts_shadows(casts_shadows);
+        self
+    }
+
+    /// Shadow occlusion strength in 0..=1 (0 = no darkening, 1 = full shadow).
+    /// Strength 0 keeps the light's shadow-map slot; turn `casts_shadows` off
+    /// to free it.
+    pub fn shadow_strength(&self) -> f32 {
+        self.shadow_strength
+    }
+
+    /// Set the shadow occlusion strength in 0..=1. Strength 0 keeps the
+    /// light's shadow-map slot; turn `casts_shadows` off to free it. Refuses a
+    /// value outside 0 to 1 or non-finite.
+    pub fn set_shadow_strength(&mut self, shadow_strength: f32) -> Result<(), Light2DError> {
+        let shadow_strength = engine::check_set_point_light_2d_shadow_strength(self, shadow_strength)?;
+        engine::apply_set_point_light_2d_shadow_strength(self, shadow_strength);
+        Ok(())
+    }
+
+    /// This light with the given shadow occlusion strength.
+    pub fn with_shadow_strength(mut self, shadow_strength: f32) -> Result<Self, Light2DError> {
+        self.set_shadow_strength(shadow_strength)?;
+        Ok(self)
+    }
+
+    /// Angular shadow edge softness in 0..=1 (not a size in pixels or world
+    /// units). The edge widens with distance from the light: 0 is the hard
+    /// single-sample edge and 1 is the widest, about 8 degrees to each side.
+    pub fn shadow_softness(&self) -> f32 {
+        self.shadow_softness
+    }
+
+    /// Set the angular shadow edge softness in 0..=1 (not a size in pixels or
+    /// world units). The edge widens with distance from the light: 0 is the
+    /// hard edge and 1 is the widest, about 8 degrees to each side. Refuses a
+    /// value outside 0 to 1 or non-finite.
+    pub fn set_shadow_softness(&mut self, shadow_softness: f32) -> Result<(), Light2DError> {
+        let shadow_softness = engine::check_set_point_light_2d_shadow_softness(self, shadow_softness)?;
+        engine::apply_set_point_light_2d_shadow_softness(self, shadow_softness);
+        Ok(())
+    }
+
+    /// This light with the given angular shadow edge softness.
+    pub fn with_shadow_softness(mut self, shadow_softness: f32) -> Result<Self, Light2DError> {
+        self.set_shadow_softness(shadow_softness)?;
         Ok(self)
     }
 }

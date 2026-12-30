@@ -1,4 +1,5 @@
 use core::cell::Cell;
+use core::fmt;
 
 use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D};
 use acacia_core::Color;
@@ -27,14 +28,45 @@ pub(crate) fn set_refused(error: Option<Light2DError>) {
     REFUSED.set(error);
 }
 
-fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, Light2DError> {
-    PointLight2D::default()
+/// Why a 2D light record is refused.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RecordError {
+    /// A flag byte with no meaning, named by its message. No Rust setter takes
+    /// such a value, so only the C ABI can meet one.
+    Undefined(&'static str),
+    /// A value the component's own setter refuses.
+    Value(Light2DError),
+}
+
+impl fmt::Display for RecordError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Undefined(message) => f.write_str(message),
+            Self::Value(error) => error.fmt(f),
+        }
+    }
+}
+
+impl From<Light2DError> for RecordError {
+    fn from(error: Light2DError) -> Self {
+        Self::Value(error)
+    }
+}
+
+fn decode_point(data: &FfiPointLight2D) -> Result<PointLight2D, RecordError> {
+    if data.casts_shadows > 1 {
+        return Err(RecordError::Undefined("2D light casts_shadows must be 0 or 1"));
+    }
+    Ok(PointLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
         .with_radius(data.radius)?
         .with_falloff(data.falloff)?
         .with_falloff_bands(data.falloff_bands)
-        .with_dither(data.dither)
+        .with_dither(data.dither)?
+        .with_casts_shadows(data.casts_shadows != 0)
+        .with_shadow_strength(data.shadow_strength)?
+        .with_shadow_softness(data.shadow_softness)?)
 }
 
 pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
@@ -48,14 +80,17 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         falloff: light.falloff(),
         dither: light.dither(),
         falloff_bands: light.falloff_bands(),
+        shadow_strength: light.shadow_strength(),
+        shadow_softness: light.shadow_softness(),
+        casts_shadows: u8::from(light.casts_shadows()),
     }
 }
 
-fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D, Light2DError> {
-    DirectionalLight2D::default()
+fn decode_directional(data: &FfiDirectionalLight2D) -> Result<DirectionalLight2D, RecordError> {
+    Ok(DirectionalLight2D::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
         .with_intensity(data.intensity)?
-        .with_direction(Vec2::new(data.direction_x, data.direction_y))
+        .with_direction(Vec2::new(data.direction_x, data.direction_y))?)
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLight2D {
@@ -71,10 +106,10 @@ pub(crate) fn encode_directional(light: &DirectionalLight2D) -> FfiDirectionalLi
     }
 }
 
-fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, Light2DError> {
-    AmbientLight::default()
+fn decode_ambient(data: &FfiAmbientLight) -> Result<AmbientLight, RecordError> {
+    Ok(AmbientLight::default()
         .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
-        .with_intensity(data.intensity)
+        .with_intensity(data.intensity)?)
 }
 
 pub(crate) fn encode_ambient(light: &AmbientLight) -> FfiAmbientLight {
@@ -119,7 +154,7 @@ fn set_light<C, T>(
     data: In<'_, T>,
     overlay_key: &'static str,
     missing: &str,
-    decode: impl FnOnce(&T) -> Result<C, Light2DError>,
+    decode: impl FnOnce(&T) -> Result<C, RecordError>,
 ) -> StatusCode
 where
     C: acacia_ecs::Component + Clone + Send + Sync + 'static,
@@ -136,7 +171,9 @@ where
         |_: &C| decode(data),
         |target, next| *target = next,
         |error| {
-            REFUSED.set(Some(*error));
+            if let RecordError::Value(error) = error {
+                REFUSED.set(Some(*error));
+            }
             StatusCode::InvalidArgument
         },
     )

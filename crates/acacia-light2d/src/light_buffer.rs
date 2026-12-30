@@ -11,13 +11,15 @@ pub const MAX_LIGHTS_2D: usize = 256;
 /// Bytes ahead of the lights: the light count, padded to a vec4.
 const HEADER_SIZE: usize = 16;
 
-/// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/light2d.wgsl`.
+/// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/types.wgsl`.
 ///
 /// Each field is a `[f32; 4]` (vec4) for GPU alignment:
 /// - `position_range`: xy = world position (point), z = 0, w = radius (0 for ambient/directional)
 /// - `direction_type`: xyz = normalized direction (directional), w = type (0 = ambient, 1 = directional, 2 = point)
 /// - `color_intensity`: xyz = color (linear RGB), w = intensity
 /// - `spot_angles`: `[falloff, shadow_slot_index, falloff_bands, dither]` for point lights,
+///   zero for ambient/directional
+/// - `shadow_params`: `[shadow_strength, shadow_softness, 0, 0]` for point lights,
 ///   zero for ambient/directional
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
@@ -26,6 +28,7 @@ pub struct GpuLight2D {
     pub direction_type: [f32; 4],
     pub color_intensity: [f32; 4],
     pub spot_angles: [f32; 4],
+    pub shadow_params: [f32; 4],
 }
 
 pub const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
@@ -137,7 +140,7 @@ impl LightBuffer2D {
     }
 }
 
-const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 64);
+const _: () = assert!(std::mem::size_of::<GpuLight2D>() == 80);
 
 #[cfg(test)]
 #[path = "tests/light_buffer/mod.rs"]
