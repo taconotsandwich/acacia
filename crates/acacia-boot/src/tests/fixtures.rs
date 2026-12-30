@@ -2,7 +2,9 @@ use alloc::vec::Vec;
 use core::sync::atomic::{AtomicI32, Ordering};
 
 use acacia_binary::Table;
-use acacia_script_rs::script::{Awake, ProjectSettings, ScriptCtx, Update, data, project_settings, script};
+use acacia_script_rs::script::{
+    Awake, OnApplicationSuspended, ProjectSettings, ScriptCtx, Update, data, project_settings, script,
+};
 
 pub(super) use crate::test_fixtures::{content_image, runtime_manifest};
 use crate::test_fixtures::{empty_content_image, node_bytes as fixture_node_bytes, scripted_content_image};
@@ -56,6 +58,7 @@ pub(super) struct Counter {
     pub ticks: u32,
     pub last_delta: f32,
     pub elapsed: f64,
+    pub suspended: u32,
 }
 
 impl Update for Counter {
@@ -63,6 +66,12 @@ impl Update for Counter {
         self.ticks += 1;
         self.last_delta = ctx.delta_time();
         self.elapsed = ctx.elapsed();
+    }
+}
+
+impl OnApplicationSuspended for Counter {
+    fn on_application_suspended(&mut self, _ctx: &mut ScriptCtx) {
+        self.suspended += 1;
     }
 }
 

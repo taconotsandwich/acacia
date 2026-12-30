@@ -36,3 +36,42 @@ fn route_pending_scripts_reports_unknown_script_names() {
     assert!(failures.0[0].contains("missing::Script"));
     assert!(!failures.0[0].contains(SCRIPT_NAME));
 }
+
+#[test]
+fn unrendered_frame_delivers_suspend_signal_once_to_boot_scripts() {
+    use core::time::Duration;
+
+    use acacia_app::ApplicationLifecycle;
+    use acacia_ecs::FrameExecution;
+
+    use super::fixtures::{counter, scripted_image};
+    use crate::Host;
+
+    let image = scripted_image();
+    let mut host = Host::boot(&image, [9; 16]).expect("host should boot");
+    host.tick(Duration::from_millis(16)).expect("initial tick should run");
+    assert_eq!(counter(&host).suspended, 0);
+
+    host.app_mut()
+        .world
+        .resource_mut::<ApplicationLifecycle>()
+        .set_suspended(true);
+    host.app_mut().run_frame(FrameExecution::UpdateOnly);
+    assert_eq!(counter(&host).suspended, 0);
+
+    host.app_mut().end_unrendered_frame();
+    assert_eq!(
+        counter(&host).suspended,
+        1,
+        "suspend must reach no_std host scripts on the unrendered frame"
+    );
+
+    host.tick(Duration::from_millis(16))
+        .expect("next rendered tick should run");
+    assert_eq!(
+        counter(&host).suspended,
+        1,
+        "the next rendered frame must not deliver suspend a second time"
+    );
+    host.shutdown().expect("host should shut down");
+}

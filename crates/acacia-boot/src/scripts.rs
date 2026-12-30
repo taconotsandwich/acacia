@@ -9,8 +9,7 @@ use acacia_script_host::{
     application::run_native_application_signal, attach::attach_pending_native_scripts, mask::Callback,
     parallel::install_declared_script_nodes, registry::NativeDataRegistry, registry::NativeScriptRegistry,
     registry::register_linked_native, runners::run_native_fixed_update, runners::run_native_late_update,
-    runners::run_native_update, schedule::NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
-    schedule::NATIVE_SCRIPT_FIXED_UPDATE_PHASE, schedule::NATIVE_SCRIPT_LATE_UPDATE_PHASE,
+    runners::run_native_update, schedule::NATIVE_SCRIPT_FIXED_UPDATE_PHASE, schedule::NATIVE_SCRIPT_LATE_UPDATE_PHASE,
     schedule::NATIVE_SCRIPT_UPDATE_PHASE, schedule::native_script_application_signal_key,
     schedule::native_script_fixed_update_key, schedule::native_script_late_update_key,
     schedule::native_script_update_key, storage::register_script_components,
@@ -27,6 +26,10 @@ use {
 };
 
 use crate::BootError;
+
+#[derive(Default)]
+struct BootApplicationCursor(ApplicationSignalCursor);
+impl Resource for BootApplicationCursor {}
 
 pub struct NativeScriptRegistryHandle(pub Arc<NativeScriptRegistry>);
 impl Resource for NativeScriptRegistryHandle {}
@@ -140,31 +143,41 @@ fn install_lifecycle_systems(app: &mut App, handle: &Arc<NativeScriptRegistry>) 
         },
     );
 
-    let signals = handle.clone();
-    // The cursor lives in the system itself, not in a resource: it is
-    // per-host bookkeeping ("which edges has *this* dispatcher consumed"),
-    // and the managed host owns a second, independent one. Owning it here is
-    // what makes `on_application_quit` fire exactly once however many times
-    // exit is requested.
-    let mut cursor = ApplicationSignalCursor::new();
-    app.schedule.upsert_exclusive_system(
-        NATIVE_SCRIPT_APPLICATION_SIGNAL_PHASE,
+    // Per-host bookkeeping in a crate-private resource: each signal edge fires
+    // once across rendered (`PostRender`) and unrendered (`end_unrendered_frame`)
+    // frames, and upserting by key replaces the frame-end entry in place.
+    if app.world.get_resource::<BootApplicationCursor>().is_none() {
+        app.world.insert_resource(BootApplicationCursor::default());
+    }
+    app.schedule.upsert_frame_end_system(
         native_script_application_signal_key(),
         NATIVE_SCRIPTS_APPLICATION_SIGNAL_SET,
-        move |world| {
-            for signal in cursor.poll_world(world).into_iter().flatten() {
-                let callback = match signal {
-                    ApplicationSignal::FocusGained => Callback::OnApplicationFocusGained,
-                    ApplicationSignal::FocusLost => Callback::OnApplicationFocusLost,
-                    ApplicationSignal::Suspended => Callback::OnApplicationSuspended,
-                    ApplicationSignal::Resumed => Callback::OnApplicationResumed,
-                    ApplicationSignal::LowMemory => Callback::OnLowMemory,
-                    ApplicationSignal::Quit => Callback::OnApplicationQuit,
-                };
-                run_native_application_signal(world, &signals, callback);
-            }
-        },
+        dispatch_boot_application_signals,
     );
+}
+
+fn dispatch_boot_application_signals(world: &mut World) {
+    let Some(registry) = world
+        .get_resource::<NativeScriptRegistryHandle>()
+        .map(|handle| handle.0.clone())
+    else {
+        return;
+    };
+    let mut cursor = world.resource::<BootApplicationCursor>().0;
+    let signals = cursor.poll_world(world);
+    // Store the consumed edges before callbacks can request more lifecycle work.
+    world.resource_mut::<BootApplicationCursor>().0 = cursor;
+    for signal in signals.into_iter().flatten() {
+        let callback = match signal {
+            ApplicationSignal::FocusGained => Callback::OnApplicationFocusGained,
+            ApplicationSignal::FocusLost => Callback::OnApplicationFocusLost,
+            ApplicationSignal::Suspended => Callback::OnApplicationSuspended,
+            ApplicationSignal::Resumed => Callback::OnApplicationResumed,
+            ApplicationSignal::LowMemory => Callback::OnLowMemory,
+            ApplicationSignal::Quit => Callback::OnApplicationQuit,
+        };
+        run_native_application_signal(world, &registry, callback);
+    }
 }
 
 pub fn route_pending_scripts(world: &mut World) {

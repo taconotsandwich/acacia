@@ -287,3 +287,74 @@ fn low_memory_fires_once_per_frame_that_saw_a_warning() {
         "two warnings in one frame are one signal, and a later warning is another"
     );
 }
+
+#[test]
+fn suspend_signal_reaches_managed_scripts_on_an_unrendered_frame_and_not_again_on_the_next_rendered_frame() {
+    reset_counts();
+
+    let mut app = app_with_signal_script(1010);
+    app.update();
+
+    app.world.resource_mut::<ApplicationLifecycle>().set_suspended(true);
+    app.run_frame(acacia_ecs::FrameExecution::UpdateOnly);
+    assert!(
+        signal_calls().is_empty(),
+        "signals must wait until frame end on an unrendered frame"
+    );
+
+    app.end_unrendered_frame();
+    assert_eq!(
+        signal_calls(),
+        vec![(ScriptDispatchControl::ApplicationSuspended, 1010)],
+        "suspend must reach C# scripts on the unrendered frame"
+    );
+
+    app.update();
+    assert_eq!(
+        signal_calls(),
+        vec![(ScriptDispatchControl::ApplicationSuspended, 1010)],
+        "the next rendered frame must not deliver suspend a second time"
+    );
+
+    app.world.resource_mut::<ApplicationLifecycle>().set_suspended(false);
+    app.run_frame(acacia_ecs::FrameExecution::UpdateOnly);
+    app.end_unrendered_frame();
+    assert_eq!(
+        signal_calls(),
+        vec![
+            (ScriptDispatchControl::ApplicationSuspended, 1010),
+            (ScriptDispatchControl::ApplicationResumed, 1010),
+        ],
+        "resume must also reach C# scripts on an unrendered frame"
+    );
+
+    app.update();
+    assert_eq!(signal_calls().len(), 2);
+}
+
+#[test]
+fn rendered_frame_runs_managed_application_signals_before_later_post_render_sets() {
+    use acacia_ecs::{Phase, Resource};
+
+    struct SignalsSeenInAfterSet(usize);
+    impl Resource for SignalsSeenInAfterSet {}
+
+    reset_counts();
+    let mut app = app_with_signal_script(1020);
+    app.world.insert_resource(SignalsSeenInAfterSet(0));
+    app.add_exclusive_system_to_set(Phase::PostRender, "after_signals_probe", |world| {
+        world.resource_mut::<SignalsSeenInAfterSet>().0 = signal_calls().len();
+    });
+    app.schedule
+        .configure_set_order(Phase::PostRender, "script_application_signals", "after_signals_probe");
+
+    app.update();
+    app.world.resource_mut::<ApplicationLifecycle>().set_suspended(true);
+    app.update();
+
+    assert_eq!(
+        app.world.resource::<SignalsSeenInAfterSet>().0,
+        1,
+        "script_application_signals must run before sets ordered after it in PostRender"
+    );
+}
