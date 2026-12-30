@@ -5,8 +5,8 @@ use acacia_ecs::{Active, Phase, RenderLayers, Resource, World, WorldTransform2D}
 use acacia_gpu::{GpuDevice, TextureStore, api::RenderPass};
 use acacia_render::sort_key;
 use acacia_render2d::{
-    PixelsPerUnit, RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D,
-    SpriteViewBuffer, active_render_camera_2d, camera_2d_target_size, viewport_rect_from_transform,
+    RenderCamera2D, RenderDraw2D, RenderDrawContributor2D, RenderDrawRegistry2D, RenderPassTarget2D, SpriteViewBuffer,
+    active_render_camera_2d, camera_2d_target_size, viewport_rect_from_transform,
 };
 use acacia_shader::ShaderVariantCache;
 use glam::Vec2;
@@ -52,11 +52,8 @@ fn prepare_terrain_frame_system(world: &mut World) {
 
 fn prepare_terrain_camera(world: &mut World, camera: &RenderCamera2D) {
     let size = camera_2d_target_size(world, &camera.camera);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
-    let viewport = viewport_rect_from_transform(&camera.camera, &camera.transform, &size, &ppu);
+    let settings = acacia_render2d::Render2DSettings::from_world(world);
+    let viewport = viewport_rect_from_transform(&camera.camera, &camera.transform, &size, &settings);
     let mut draws = Vec::new();
     world.query_each::<(
         Entity,

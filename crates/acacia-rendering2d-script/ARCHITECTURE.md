@@ -39,9 +39,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 2. Every world read and write goes through `ScriptCtx::get_on`,
    `get_on_mut` and `resource`, so a plugin image runs the same calls as
    the host and respects declared access.
-3. Missing `ScreenSize` or `PixelsPerUnit` resources fall back to their
-   defaults and missing `WorldTransform2D` falls back to `Transform2D` or
-   the origin, matching `acacia-rendering2d-ffi`.
+3. Missing `ScreenSize`, `PixelsPerUnit`, or `PixelPerfectDefaults`
+   resources fall back to their defaults and missing `WorldTransform2D`
+   falls back to `Transform2D` or the origin, matching
+   `acacia-rendering2d-ffi`.
 
 ## Dependencies
 

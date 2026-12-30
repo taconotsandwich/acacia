@@ -7,8 +7,10 @@
 use acacia_core::{ClockId, Entity, Resource, SettingSchema};
 use acacia_ecs::{Component, World};
 use acacia_render::AcaciaRendererConfig;
-use acacia_render::config::settings::{f32_field, setting_f32, settings_block};
+use acacia_render::config::settings::{enum_field, f32_field, setting_enum, setting_f32, settings_block};
 use glam::Vec2;
+
+use crate::camera2d::{PixelPerfectDefaults, pixel_snap_mode_from_raw, upscale_filter_from_raw};
 
 use crate::renderer::SpriteRenderer;
 use crate::sprite_asset::{SpriteAlphaEncoding, TextureAtlas};
@@ -291,9 +293,9 @@ pub fn sprite_sort_key(
     )
 }
 
-/// The schema of a 2D renderer's settings: the angle of its isometric
-/// projection, in degrees from the x axis, and the project-wide pixels per
-/// world unit.
+/// The schema of a 2D renderer's settings: isometric projection angle,
+/// project-wide pixels per world unit, and default pixel-perfect snap mode and
+/// upscale filter.
 pub(crate) fn renderer_settings_schema() -> SettingSchema {
     SettingSchema::new(
         "AcaciaRenderer2DAsset".to_owned(),
@@ -305,14 +307,17 @@ pub(crate) fn renderer_settings_schema() -> SettingSchema {
                 Some(f32::MIN_POSITIVE),
                 None,
             ),
+            enum_field("pixel_snap_mode", 0, &["None", "Transform", "Vertex"]),
+            enum_field("upscale_filter", 0, &["Nearest", "SharpBilinear", "Linear"]),
         ],
     )
     .expect("2D renderer settings schema")
 }
 
-/// Apply the 2D renderer settings of `config`: the isometric projection angle
-/// and project-wide `PixelsPerUnit` it sets. Settings left unset keep the
-/// world's existing resources unchanged.
+/// Apply the 2D renderer settings of `config`: the isometric projection angle,
+/// project-wide `PixelsPerUnit`, and default `PixelSnapMode` /
+/// `PixelUpscaleFilter` it sets. Settings left unset keep the world's existing
+/// resources unchanged.
 pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
     let settings = settings_block(&std::sync::Arc::new(renderer_settings_schema()), &config.settings);
     let settings = match settings {
@@ -341,6 +346,53 @@ pub fn apply_sort_settings(world: &mut World, config: &AcaciaRendererConfig) {
             }
             Ok(ppu) => tracing::error!("2D renderer sort settings: invalid pixels_per_unit {ppu}"),
             Err(error) => tracing::error!("2D renderer sort settings: {error}"),
+        }
+    }
+    let snap_override = if settings.get("pixel_snap_mode").is_ok_and(|value| value.overrides) {
+        match setting_enum(&settings, "pixel_snap_mode") {
+            Ok(raw) => match u8::try_from(raw).ok().and_then(pixel_snap_mode_from_raw) {
+                Some(mode) => Some(mode),
+                None => {
+                    tracing::error!("2D renderer sort settings: invalid pixel_snap_mode {raw}");
+                    None
+                }
+            },
+            Err(error) => {
+                tracing::error!("2D renderer sort settings: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let filter_override = if settings.get("upscale_filter").is_ok_and(|value| value.overrides) {
+        match setting_enum(&settings, "upscale_filter") {
+            Ok(raw) => match u8::try_from(raw).ok().and_then(upscale_filter_from_raw) {
+                Some(filter) => Some(filter),
+                None => {
+                    tracing::error!("2D renderer sort settings: invalid upscale_filter {raw}");
+                    None
+                }
+            },
+            Err(error) => {
+                tracing::error!("2D renderer sort settings: {error}");
+                None
+            }
+        }
+    } else {
+        None
+    };
+    if snap_override.is_some() || filter_override.is_some() {
+        let current = world.get_resource::<PixelPerfectDefaults>().as_deref().copied();
+        let mut next = current.unwrap_or_default();
+        if let Some(mode) = snap_override {
+            next.pixel_snap_mode = mode;
+        }
+        if let Some(filter) = filter_override {
+            next.upscale_filter = filter;
+        }
+        if current != Some(next) {
+            world.insert_resource(next);
         }
     }
 }

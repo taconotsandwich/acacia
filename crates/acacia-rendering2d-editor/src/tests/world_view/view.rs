@@ -60,16 +60,19 @@ fn camera_2d_virtual_reference_rect_and_guides_cover_scaling_and_framing_modes()
     assert_eq!(view.pixels_per_unit(&app.world), Some(16.0));
 
     let screen = ScreenSize::new(1280, 1080);
-    let ppu = PixelsPerUnit(16.0);
+    let settings = Render2DSettings::from_ppu(PixelsPerUnit(16.0));
     let free = Camera2D::default().with_scaling_mode(PixelScalingMode::Free);
-    assert_eq!(camera_2d_virtual_reference_rect(&free, Vec2::ZERO, &screen, &ppu), None);
+    assert_eq!(
+        camera_2d_virtual_reference_rect(&free, Vec2::ZERO, &screen, &settings),
+        None
+    );
 
     let direct = Camera2D::default()
         .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
         .with_framing_mode(PixelFramingMode::Crop)
         .with_reference_resolution(UVec2::new(320, 180))
         .with_zoom(2.0);
-    let direct_ref = camera_2d_virtual_reference_rect(&direct, Vec2::new(1.0, 2.0), &screen, &ppu)
+    let direct_ref = camera_2d_virtual_reference_rect(&direct, Vec2::new(1.0, 2.0), &screen, &settings)
         .expect("non-Free camera reports virtual reference rect");
     assert!((direct_ref.size() - Vec2::new(320.0 / 32.0, 180.0 / 32.0)).length() < 1e-4);
 

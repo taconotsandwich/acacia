@@ -2,7 +2,7 @@ use acacia_core::Entity;
 use acacia_core::Rect;
 use acacia_ecs::WorldTransform2D;
 use acacia_render::render_texture_asset::{AssetTargets, CameraTargetTexture, resolve_camera_target_from};
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize, viewport_rect};
+use acacia_render2d::{Camera2D, Render2DSettings, ScreenSize, viewport_rect};
 use glam::Vec2;
 
 const NO_CAMERA: (Option<f32>, bool) = (None, true);
@@ -16,11 +16,10 @@ impl CameraView2D {
     pub(crate) fn resolve(
         cameras: impl IntoIterator<Item = (Entity, Camera2D, WorldTransform2D)>,
         screen: Option<&ScreenSize>,
-        ppu: Option<&PixelsPerUnit>,
+        settings: Render2DSettings,
         asset_targets: Option<&AssetTargets>,
         targets: Option<&acacia_gpu::RenderTextureRegistry>,
     ) -> Option<Self> {
-        let ppu = ppu.copied().unwrap_or_default();
         let views: Vec<_> = cameras
             .into_iter()
             .filter_map(|(_, camera, transform)| {
@@ -36,7 +35,7 @@ impl CameraView2D {
                 Some((
                     camera.culling_mask().value(),
                     transform.position(),
-                    target.map(|size| viewport_rect(&camera, transform.position(), &size, &ppu)),
+                    target.map(|size| viewport_rect(&camera, transform.position(), &size, &settings)),
                 ))
             })
             .collect();

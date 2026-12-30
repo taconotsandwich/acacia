@@ -7,9 +7,93 @@ use super::{Camera2D, PixelsPerUnit, ScreenSize};
 
 pub(crate) const DEFAULT_REFERENCE_WIDTH: u32 = 320;
 pub(crate) const DEFAULT_REFERENCE_HEIGHT: u32 = 180;
+/// Raw wire and storage sentinel for an unset optional `Camera2D` setting
+/// (`None` in Rust, `null` in C#), meaning "inherit from the project's 2D
+/// renderer asset".
+pub(crate) const UNSET_RAW: u8 = u8::MAX;
 
 pub(crate) const fn default_reference_resolution() -> [u32; 2] {
     [DEFAULT_REFERENCE_WIDTH, DEFAULT_REFERENCE_HEIGHT]
+}
+
+pub(crate) const fn default_unset_raw() -> u8 {
+    UNSET_RAW
+}
+
+/// Project-wide default pixel-perfect settings applied by the active quality
+/// level's default `AcaciaRenderer2DAsset`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct PixelPerfectDefaults {
+    pub pixel_snap_mode: PixelSnapMode,
+    pub upscale_filter: PixelUpscaleFilter,
+}
+
+impl acacia_core::Resource for PixelPerfectDefaults {}
+
+/// Project-wide 2D camera defaults read together from the world:
+/// [`PixelsPerUnit`], default [`PixelSnapMode`], and default
+/// [`PixelUpscaleFilter`].
+///
+/// This is the single place that resolves a [`Camera2D`]'s effective snap mode
+/// and upscale filter (the camera's override if set, otherwise the project
+/// default).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Render2DSettings {
+    pub ppu: PixelsPerUnit,
+    pub pixel_snap_mode: PixelSnapMode,
+    pub upscale_filter: PixelUpscaleFilter,
+}
+
+impl Render2DSettings {
+    /// Read the current project-wide 2D settings from `world`.
+    pub fn from_world(world: &acacia_ecs::World) -> Self {
+        Self::from_resources(
+            world.get_resource::<PixelsPerUnit>().as_deref(),
+            world.get_resource::<PixelPerfectDefaults>().as_deref(),
+        )
+    }
+
+    /// Build settings from optional world resources, using built-in defaults
+    /// for any absent resource.
+    pub fn from_resources(ppu: Option<&PixelsPerUnit>, defaults: Option<&PixelPerfectDefaults>) -> Self {
+        let ppu = ppu.copied().unwrap_or_default();
+        let defaults = defaults.copied().unwrap_or_default();
+        Self {
+            ppu,
+            pixel_snap_mode: defaults.pixel_snap_mode,
+            upscale_filter: defaults.upscale_filter,
+        }
+    }
+
+    /// Build settings from `ppu` with built-in pixel-perfect defaults
+    /// (`PixelSnapMode::None`, `PixelUpscaleFilter::Nearest`).
+    pub const fn from_ppu(ppu: PixelsPerUnit) -> Self {
+        Self {
+            ppu,
+            pixel_snap_mode: PixelSnapMode::None,
+            upscale_filter: PixelUpscaleFilter::Nearest,
+        }
+    }
+
+    /// Effective [`PixelSnapMode`] for `camera`: its own override, else the
+    /// project default.
+    #[inline]
+    pub const fn resolve_pixel_snap_mode(&self, camera: &Camera2D) -> PixelSnapMode {
+        match camera.pixel_snap_mode() {
+            Some(mode) => mode,
+            None => self.pixel_snap_mode,
+        }
+    }
+
+    /// Effective [`PixelUpscaleFilter`] for `camera`: its own override, else
+    /// the project default.
+    #[inline]
+    pub const fn resolve_upscale_filter(&self, camera: &Camera2D) -> PixelUpscaleFilter {
+        match camera.upscale_filter() {
+            Some(filter) => filter,
+            None => self.upscale_filter,
+        }
+    }
 }
 
 /// How a [`Camera2D`] sizes its projection and render target.
@@ -113,37 +197,39 @@ pub(crate) const fn framing_mode_to_raw(mode: PixelFramingMode) -> u8 {
     }
 }
 
-pub(crate) const fn pixel_snap_mode_from_raw(raw: u8) -> PixelSnapMode {
+pub(crate) const fn pixel_snap_mode_from_raw(raw: u8) -> Option<PixelSnapMode> {
     match raw {
-        0 => PixelSnapMode::None,
-        1 => PixelSnapMode::Transform,
-        2 => PixelSnapMode::Vertex,
-        _ => PixelSnapMode::None,
+        0 => Some(PixelSnapMode::None),
+        1 => Some(PixelSnapMode::Transform),
+        2 => Some(PixelSnapMode::Vertex),
+        _ => None,
     }
 }
 
-pub(crate) const fn pixel_snap_mode_to_raw(mode: PixelSnapMode) -> u8 {
+pub(crate) const fn pixel_snap_mode_to_raw(mode: Option<PixelSnapMode>) -> u8 {
     match mode {
-        PixelSnapMode::None => 0,
-        PixelSnapMode::Transform => 1,
-        PixelSnapMode::Vertex => 2,
+        Some(PixelSnapMode::None) => 0,
+        Some(PixelSnapMode::Transform) => 1,
+        Some(PixelSnapMode::Vertex) => 2,
+        None => UNSET_RAW,
     }
 }
 
-pub(crate) const fn upscale_filter_from_raw(raw: u8) -> PixelUpscaleFilter {
+pub(crate) const fn upscale_filter_from_raw(raw: u8) -> Option<PixelUpscaleFilter> {
     match raw {
-        0 => PixelUpscaleFilter::Nearest,
-        1 => PixelUpscaleFilter::SharpBilinear,
-        2 => PixelUpscaleFilter::Linear,
-        _ => PixelUpscaleFilter::Nearest,
+        0 => Some(PixelUpscaleFilter::Nearest),
+        1 => Some(PixelUpscaleFilter::SharpBilinear),
+        2 => Some(PixelUpscaleFilter::Linear),
+        _ => None,
     }
 }
 
-pub(crate) const fn upscale_filter_to_raw(filter: PixelUpscaleFilter) -> u8 {
+pub(crate) const fn upscale_filter_to_raw(filter: Option<PixelUpscaleFilter>) -> u8 {
     match filter {
-        PixelUpscaleFilter::Nearest => 0,
-        PixelUpscaleFilter::SharpBilinear => 1,
-        PixelUpscaleFilter::Linear => 2,
+        Some(PixelUpscaleFilter::Nearest) => 0,
+        Some(PixelUpscaleFilter::SharpBilinear) => 1,
+        Some(PixelUpscaleFilter::Linear) => 2,
+        None => UNSET_RAW,
     }
 }
 
@@ -168,6 +254,8 @@ pub(crate) struct Camera2DProjection {
     pub visible_center: Vec2,
     pub vertex_pixel_snap: [f32; 4],
     pub upscale_source_uv: [f32; 4],
+    pub pixel_snap_mode: PixelSnapMode,
+    pub upscale_filter: PixelUpscaleFilter,
 }
 
 fn letterbox_pixels(base: CameraViewportPixels, ref_w: u32, ref_h: u32) -> CameraViewportPixels {
@@ -199,16 +287,16 @@ pub(crate) fn resolve_camera_2d_projection(
     cam2d: &Camera2D,
     cam_position: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Camera2DProjection {
-    resolve_camera_2d_projection_for_output(cam2d, cam_position, screen, ppu, false)
+    resolve_camera_2d_projection_for_output(cam2d, cam_position, screen, settings, false)
 }
 
 pub(crate) fn resolve_camera_2d_projection_for_output(
     cam2d: &Camera2D,
     cam_position: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
     capture: bool,
 ) -> Camera2DProjection {
     let target_w = screen.width().max(1);
@@ -216,7 +304,7 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
     let sanitized_vp = cam2d.viewport().sanitized();
     let base_pixels = acacia_render::engine::viewport_pixel_rect(sanitized_vp, target_w, target_h);
     let zoom = cam2d.zoom.abs().max(f32::EPSILON);
-    let ppu_val = ppu.0.abs().max(f32::EPSILON);
+    let ppu_val = settings.ppu.0.abs().max(f32::EPSILON);
     let ref_w = cam2d.reference_resolution[0].max(1);
     let ref_h = cam2d.reference_resolution[1].max(1);
 
@@ -297,7 +385,8 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
     let half_w = unit_half_extents.0 / zoom;
     let half_h = unit_half_extents.1 / zoom;
     let step = 1.0 / (ppu_val * zoom);
-    let snap_mode = cam2d.pixel_snap_mode();
+    let snap_mode = settings.resolve_pixel_snap_mode(cam2d);
+    let upscale_filter = settings.resolve_upscale_filter(cam2d);
     if cam2d.scaling_mode() == PixelScalingMode::PixelPerfectViewport
         && cam2d.smooth_camera()
         && cam_position.is_finite()
@@ -326,6 +415,8 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
                 visible_center: cam_position,
                 vertex_pixel_snap: snap_uniform,
                 upscale_source_uv: [0.0, 0.0, 1.0, 1.0],
+                pixel_snap_mode: snap_mode,
+                upscale_filter,
             };
         }
         let ow = vw.saturating_add(2);
@@ -361,6 +452,8 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
             visible_center: cam_position,
             vertex_pixel_snap: snap_uniform,
             upscale_source_uv,
+            pixel_snap_mode: snap_mode,
+            upscale_filter,
         };
     }
 
@@ -391,5 +484,7 @@ pub(crate) fn resolve_camera_2d_projection_for_output(
         visible_center: center,
         vertex_pixel_snap,
         upscale_source_uv: [0.0, 0.0, 1.0, 1.0],
+        pixel_snap_mode: snap_mode,
+        upscale_filter,
     }
 }

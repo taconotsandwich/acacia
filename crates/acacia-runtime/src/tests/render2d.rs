@@ -64,6 +64,111 @@ fn isometric_angle_from_authored_renderer_is_applied_after_sprite_plugin() {
     );
 }
 
+#[cfg(all(feature = "acacia-rendering2d", feature = "test-support", not(feature = "server")))]
+#[test]
+fn changed_2d_renderer_defaults_reach_a_running_game() {
+    use acacia_binary::{Table, Value};
+    use acacia_core::AssetId;
+    use acacia_loader::{BakedQualityLevel, BakedRenderer, RendererManifest};
+    use acacia_render::AcaciaRendererConfig;
+    use acacia_render2d::engine::PixelPerfectDefaults;
+    use acacia_render2d::{PixelSnapMode, PixelUpscaleFilter, PixelsPerUnit};
+
+    let bake = |name: &str, ppu: f64, snap: i64, filter: i64| {
+        let id = AssetId::from_stable_name(name);
+        let pipeline = AcaciaRendererConfig {
+            asset_type: Some("AcaciaRenderer2DAsset".to_string()),
+            rendering_path: None,
+            settings: Table::from([
+                ("pixels_per_unit".to_owned(), Value::Float(ppu)),
+                ("pixel_snap_mode".to_owned(), Value::Integer(snap)),
+                ("upscale_filter".to_owned(), Value::Integer(filter)),
+            ]),
+            features: Vec::new(),
+            drawn_pass_tags: Vec::new(),
+        };
+        BakedRenderer {
+            id,
+            pipeline: pipeline.to_binary().expect("2D renderer payload encodes"),
+        }
+    };
+
+    let initial = bake("runtime-2d-initial", 16.0, 2, 1);
+    let updated = bake("runtime-2d-updated", 32.0, 1, 2);
+    let quality_renderer = bake("runtime-2d-quality", 64.0, 0, 0);
+
+    let initial_config = RuntimeConfig {
+        renderers: RendererManifest {
+            renderers: vec![initial.clone(), quality_renderer.clone()],
+            defaults: vec![initial.id],
+            quality_levels: vec![
+                BakedQualityLevel {
+                    defaults: vec![quality_renderer.id],
+                    substitutions: Vec::new(),
+                },
+                BakedQualityLevel::default(),
+            ],
+        },
+        ..runtime_2d_config()
+    };
+    let mut app = app_with_runtime_2d_plugins(&initial_config);
+    app.add_plugin(acacia_render::RenderCorePlugin);
+    crate::player_composition::PlayerComposition { config: initial_config }
+        .apply_renderers(&mut app)
+        .expect("initial authored 2D renderer assembles");
+
+    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 16.0);
+    assert_eq!(
+        *app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::SharpBilinear,
+        }
+    );
+
+    // Switching quality levels on the running game updates all three defaults on the next frame.
+    app.world
+        .resource_mut::<acacia_render::CameraRenderers>()
+        .set_quality_level(Some(0))
+        .expect("quality level 0 exists");
+    app.run_frame(acacia_app::FrameExecution::UpdateOnly);
+
+    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 64.0);
+    assert_eq!(
+        *app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::None,
+            upscale_filter: PixelUpscaleFilter::Nearest,
+        }
+    );
+
+    // Re-applying a changed project manifest updates all three defaults live on the running game.
+    app.world
+        .resource_mut::<acacia_render::CameraRenderers>()
+        .set_quality_level(None)
+        .expect("automatic quality level resets");
+    let updated_config = RuntimeConfig {
+        renderers: RendererManifest {
+            renderers: vec![updated.clone()],
+            defaults: vec![updated.id],
+            quality_levels: Vec::new(),
+        },
+        ..runtime_2d_config()
+    };
+    crate::player_composition::PlayerComposition { config: updated_config }
+        .apply_renderers(&mut app)
+        .expect("updated authored 2D renderer assembles");
+
+    assert_eq!(app.world.resource::<PixelsPerUnit>().0, 32.0);
+    assert_eq!(
+        *app.world.resource::<PixelPerfectDefaults>(),
+        PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Transform,
+            upscale_filter: PixelUpscaleFilter::Linear,
+        }
+    );
+}
+
 #[cfg(all(feature = "acacia-rendering2d", not(feature = "server")))]
 #[test]
 fn a_host_bakes_against_the_features_the_2d_plugins_register() {

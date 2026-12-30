@@ -383,51 +383,68 @@ public sealed partial class Camera2D : Component2D
         }
     }
 
-    /// <summary>How this camera quantizes camera and sprite vertex positions to its texel grid.</summary>
-    public PixelSnapMode PixelSnapMode
+    private const byte UnsetSettingRaw = byte.MaxValue;
+
+    /// <summary>
+    /// Per-camera texel-grid snapping override. <see langword="null"/> uses the project's
+    /// default 2D renderer setting (<see cref="AcaciaRenderer2DAsset.PixelSnapMode"/>);
+    /// <see cref="Rendering2D.PixelSnapMode.None"/> turns snapping off for this camera.
+    /// </summary>
+    public PixelSnapMode? PixelSnapMode
     {
         get
         {
             unsafe
             {
-                var mode = (PixelSnapMode)ReadNativeCamera().PixelSnapMode;
+                byte raw = ReadNativeCamera().PixelSnapMode;
+                if (raw == UnsetSettingRaw)
+                    return null;
+                var mode = (PixelSnapMode)raw;
                 EnumGuards.ThrowIfUndefined(mode, nameof(PixelSnapMode));
                 return mode;
             }
         }
         set
         {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            if (value.HasValue)
+                EnumGuards.ThrowIfUndefined(value.Value, nameof(value));
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                data.PixelSnapMode = (byte)value;
+                data.PixelSnapMode = value.HasValue ? (byte)value.Value : UnsetSettingRaw;
                 WriteNativeCamera(data);
             }
         }
     }
 
     /// <summary>
-    /// How a <see cref="PixelScalingMode.PixelPerfectViewport"/> camera filters its virtual target on upscale.
+    /// Per-camera virtual-target upscale filter override for
+    /// <see cref="PixelScalingMode.PixelPerfectViewport"/> cameras. <see langword="null"/> uses
+    /// the project's default 2D renderer setting (<see cref="AcaciaRenderer2DAsset.UpscaleFilter"/>);
+    /// <see cref="PixelUpscaleFilter.Nearest"/> forces nearest-neighbour filtering for this camera.
     /// </summary>
-    public PixelUpscaleFilter UpscaleFilter
+    public PixelUpscaleFilter? UpscaleFilter
     {
         get
         {
             unsafe
             {
-                var filter = (PixelUpscaleFilter)ReadNativeCamera().UpscaleFilter;
+                byte raw = ReadNativeCamera().UpscaleFilter;
+                if (raw == UnsetSettingRaw)
+                    return null;
+                var filter = (PixelUpscaleFilter)raw;
                 EnumGuards.ThrowIfUndefined(filter, nameof(UpscaleFilter));
                 return filter;
             }
         }
         set
         {
-            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            if (value.HasValue)
+                EnumGuards.ThrowIfUndefined(value.Value, nameof(value));
             unsafe
             {
                 FfiCamera2D data = ReadNativeCamera();
-                data.UpscaleFilter = (byte)value;
+                data.UpscaleFilter = value.HasValue ? (byte)value.Value : UnsetSettingRaw;
                 WriteNativeCamera(data);
             }
         }

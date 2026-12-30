@@ -1,6 +1,6 @@
 //! Built-in first-party data schemas that are not harvested from project code.
 
-use acacia_api_desc::{DescriptorKey, DescriptorRef, FieldType};
+use acacia_api_desc::{DescriptorKey, DescriptorRef, DescriptorValue, FieldType};
 
 use super::{DataFieldDescriptor, DataTypeSchema};
 
@@ -42,6 +42,16 @@ pub fn builtin_engine_data_schema(type_header: &str) -> Option<DataTypeSchema> {
             vec![
                 defaulted("isometric_angle", FieldType::F32, toml::Value::Float(45.0)),
                 defaulted("pixels_per_unit", FieldType::F32, toml::Value::Float(100.0)),
+                defaulted(
+                    "pixel_snap_mode",
+                    enum_i32(&["None", "Transform", "Vertex"]),
+                    toml::Value::Integer(0),
+                ),
+                defaulted(
+                    "upscale_filter",
+                    enum_i32(&["Nearest", "SharpBilinear", "Linear"]),
+                    toml::Value::Integer(0),
+                ),
             ],
         )),
         "AcaciaShadowFeatureAsset" => Some(feature_schema(
@@ -238,6 +248,15 @@ fn defaulted(key: &str, ty: FieldType, default: toml::Value) -> DataFieldDescrip
     DataFieldDescriptor {
         default: Some(default),
         ..field(key, ty)
+    }
+}
+
+fn enum_i32(members: &[&str]) -> FieldType {
+    FieldType::Enum {
+        variants: members.iter().map(|member| (*member).to_string()).collect(),
+        values: (0..members.len())
+            .map(|index| DescriptorValue::new(index as i64))
+            .collect(),
     }
 }
 

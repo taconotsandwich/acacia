@@ -4,7 +4,8 @@ use acacia_ecs::{Active, IncludeInactive, Query, Res, ResMut, WorldTransform2D};
 use acacia_loader::AssetServer;
 #[cfg(feature = "physics-2d")]
 use acacia_physics2d::{PhysicsWorlds2D, WorldId2D};
-use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use acacia_render2d::engine::PixelPerfectDefaults;
+use acacia_render2d::{Camera2D, PixelsPerUnit, Render2DSettings, ScreenSize};
 use acacia_vfx::VfxBudget;
 use acacia_vfx::engine::component_kit::{
     CollisionProvider, CompiledEffectCache, ParticleOutputs, ParticleSystemComponent, SimulationInputs,
@@ -36,6 +37,7 @@ type Camera2dInputs<'w> = (
     Option<Res<'w, acacia_render2d::ExclusiveCamera2D>>,
     Option<Res<'w, ScreenSize>>,
     Option<Res<'w, PixelsPerUnit>>,
+    Option<Res<'w, PixelPerfectDefaults>>,
     Option<Res<'w, acacia_render::render_texture_asset::AssetTargets>>,
     Option<Res<'w, acacia_gpu::RenderTextureRegistry>>,
 );
@@ -56,7 +58,7 @@ type SimulateFrameInputs<'w> = (Option<Res<'w, Time>>, Option<Res<'w, AssetServe
 /// admitted camera viewport can keep its simulation visible.
 pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events = ParticleEvents2D>>(
     mut emitters: Emitters2d<'_, C>,
-    (cameras, exclusive, screen, ppu, asset_targets, targets): Camera2dInputs<'_>,
+    (cameras, exclusive, screen, ppu, defaults, asset_targets, targets): Camera2dInputs<'_>,
     (time, server): SimulateFrameInputs<'_>,
     #[cfg(feature = "physics-2d")] physics: Option<Res<'_, PhysicsWorlds2D>>,
     mut budget: Option<ResMut<'_, VfxBudget>>,
@@ -84,6 +86,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
         effects: &mut effect_cache,
         budget: budget.as_deref_mut(),
     };
+    let settings = Render2DSettings::from_resources(ppu.as_deref(), defaults.as_deref());
     let camera = server.and_then(|_| {
         CameraView2D::resolve(
             cameras
@@ -91,7 +94,7 @@ pub(crate) fn particle_simulate_2d<C: ParticleSystemComponent<Vec = Vec2, Events
                 .filter(|(entity, _, _)| acacia_render2d::ExclusiveCamera2D::admits(exclusive.as_deref(), *entity))
                 .map(|(entity, camera, transform)| (entity, *camera, *transform)),
             screen.as_deref(),
-            ppu.as_deref(),
+            settings,
             asset_targets.as_deref(),
             targets.as_deref(),
         )

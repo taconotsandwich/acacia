@@ -155,3 +155,46 @@ fn deferred_projection_observes_pending_pixel_perfect_letterbox_and_snap_setting
     assert_eq!((top_center.x, top_center.y), (960.0, 60.0));
     assert_eq!(fit, 2.0);
 }
+
+#[test]
+fn camera_2d_projection_honors_project_default_pixel_snap_mode() {
+    use acacia_ecs::WorldTransform2D;
+    use acacia_render2d::engine::PixelPerfectDefaults;
+    use acacia_render2d::{PixelSnapMode, PixelUpscaleFilter};
+    use glam::Vec2;
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.insert_resource(ScreenSize::new(320, 180));
+    world.insert_resource(PixelsPerUnit(100.0));
+    world.insert_resource(PixelPerfectDefaults {
+        pixel_snap_mode: PixelSnapMode::Transform,
+        upscale_filter: PixelUpscaleFilter::Nearest,
+    });
+
+    let inherited = world.spawn();
+    world.add_component(inherited, Camera2D::default());
+    world.add_component(
+        inherited,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(0.004, 0.0), 0.0, Vec2::ONE),
+    );
+
+    let explicit_none = world.spawn();
+    world.add_component(
+        explicit_none,
+        Camera2D::default().with_pixel_snap_mode(Some(PixelSnapMode::None)),
+    );
+    world.add_component(
+        explicit_none,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(0.004, 0.0), 0.0, Vec2::ONE),
+    );
+
+    // Inherited Transform snap snaps camera center from 0.004 to 0.0 -> world 0.0 lands at screen x=160.0.
+    let snapped = camera2d_world_to_screen(&world, inherited, FfiVec2 { x: 0.0, y: 0.0 }).unwrap();
+    assert!((snapped.x - 160.0).abs() < 1e-4, "snapped.x={}", snapped.x);
+
+    // Explicit None leaves camera at 0.004 -> world 0.0 lands at screen x=159.6.
+    let unsnapped = camera2d_world_to_screen(&world, explicit_none, FfiVec2 { x: 0.0, y: 0.0 }).unwrap();
+    assert!((unsnapped.x - 159.6).abs() < 1e-4, "unsnapped.x={}", unsnapped.x);
+}

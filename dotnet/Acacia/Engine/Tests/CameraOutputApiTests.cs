@@ -94,7 +94,9 @@ public class CameraOutputApiTests
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ScalingMode = (PixelScalingMode)99);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.FramingMode = (PixelFramingMode)99);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.PixelSnapMode = (PixelSnapMode)99);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.PixelSnapMode = (PixelSnapMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.UpscaleFilter = (PixelUpscaleFilter)99);
+        Assert.Throws<ArgumentOutOfRangeException>(() => camera.UpscaleFilter = (PixelUpscaleFilter)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(0, 180));
         Assert.Throws<ArgumentOutOfRangeException>(() => camera.ReferenceResolution = new Vector2Int(320, -1));
         Assert.Throws<ArgumentException>(() => camera.TargetTexture = AssetRef<TextureAsset>.From(AssetId.New()));

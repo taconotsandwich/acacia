@@ -13,22 +13,22 @@ use acacia_light2d::{LightActive2D, LightViewport2D};
 use crate::camera2d::pixel_perfect::{
     PixelScalingMode, PixelSnapMode, output_is_capture, resolve_camera_2d_projection_for_output,
 };
-use crate::camera2d::{Camera2D, PixelsPerUnit, ScreenSize};
+use crate::camera2d::{Camera2D, Render2DSettings, ScreenSize};
 
 fn light_viewport(
     camera: &Camera2D,
     transform: &WorldTransform2D,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
     capture: bool,
 ) -> LightViewport2D {
-    let proj = resolve_camera_2d_projection_for_output(camera, transform.position(), screen, ppu, capture);
+    let proj = resolve_camera_2d_projection_for_output(camera, transform.position(), screen, settings, capture);
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let (half_w, half_h) = proj.half_extents;
     let cam_pos = proj.center;
-    let step = 1.0 / (ppu.0.abs().max(f32::EPSILON) * camera.zoom().abs().max(f32::EPSILON));
+    let step = 1.0 / (settings.ppu.0.abs().max(f32::EPSILON) * camera.zoom().abs().max(f32::EPSILON));
     let valid_step = step.is_finite() && step > 0.0;
-    let snap_active = camera.pixel_snap_mode() != PixelSnapMode::None
+    let snap_active = proj.pixel_snap_mode != PixelSnapMode::None
         || (camera.scaling_mode() == PixelScalingMode::PixelPerfectViewport && camera.smooth_camera());
     let (origin_x, origin_y, snap_step) = if snap_active && valid_step {
         (cam_pos.x - half_w, cam_pos.y - half_h, step)
@@ -57,13 +57,9 @@ pub(crate) fn prepare_light2d_output(world: &mut acacia_ecs::World, camera: &cra
         return;
     }
     let size = crate::camera2d::camera_2d_target_size(world, &camera.camera);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .as_deref()
-        .copied()
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let capture = output_is_capture(world);
-    let value = light_viewport(&camera.camera, &camera.transform, &size, &ppu, capture);
+    let value = light_viewport(&camera.camera, &camera.transform, &size, &settings, capture);
     if let Some(mut viewport) = world.get_resource_mut::<LightViewport2D>() {
         *viewport = value;
     }

@@ -1,4 +1,5 @@
 use super::*;
+use crate::PixelsPerUnit;
 use acacia_ecs::world::World;
 
 fn run_output_prep(world: &mut World) {
@@ -143,7 +144,13 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
         ] {
             let uv = Vec2::new((point.x - x) / width, (point.y - y) / height);
             let lighting_world = Vec2::new(cx + (uv.x * 2.0 - 1.0) * hw, cy + (1.0 - uv.y * 2.0) * hh);
-            let projected_world = crate::screen_to_world(&camera, position, point, &screen, &PixelsPerUnit(100.0));
+            let projected_world = crate::screen_to_world(
+                &camera,
+                position,
+                point,
+                &screen,
+                &Render2DSettings::from_ppu(crate::PixelsPerUnit(100.0)),
+            );
             assert!(
                 (lighting_world - projected_world).length() < 0.001,
                 "{rect:?} at {point}: {lighting_world} rather than {projected_world}"
@@ -400,7 +407,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(UVec2::new(16, 8))
             .with_framing_mode(PixelFramingMode::Letterbox)
-            .with_pixel_snap_mode(PixelSnapMode::Transform)
+            .with_pixel_snap_mode(Some(PixelSnapMode::Transform))
             .with_zoom(2.0),
         Vec2::new(1.23, -0.77),
         ScreenSize::new(64, 32),
@@ -417,7 +424,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(UVec2::new(16, 8))
-            .with_pixel_snap_mode(PixelSnapMode::Vertex),
+            .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         Vec2::ZERO,
         ScreenSize::new(64, 32),
         1.0,
@@ -429,7 +436,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         Camera2D::default()
             .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
             .with_reference_resolution(UVec2::new(16, 8))
-            .with_pixel_snap_mode(PixelSnapMode::None),
+            .with_pixel_snap_mode(Some(PixelSnapMode::None)),
         Vec2::ZERO,
         ScreenSize::new(64, 32),
         1.0,
@@ -442,7 +449,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
             .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
             .with_reference_resolution(UVec2::new(16, 8))
             .with_smooth_camera(true)
-            .with_pixel_snap_mode(PixelSnapMode::None),
+            .with_pixel_snap_mode(Some(PixelSnapMode::None)),
         Vec2::new(0.25, 0.25),
         ScreenSize::new(64, 32),
         1.0,
@@ -465,6 +472,43 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
 
     let free_plain = run(Camera2D::default(), Vec2::ZERO, ScreenSize::new(64, 32), 16.0);
     assert_eq!(free_plain.pixel_grid, [0.0, 0.0, 0.0, 1.0 / 16.0]);
+}
+
+#[test]
+fn pixel_grid_inherits_project_default_snap_mode_and_respects_explicit_none() {
+    use crate::camera2d::{PixelPerfectDefaults, PixelScalingMode, PixelSnapMode, PixelUpscaleFilter};
+    use glam::{UVec2, Vec2};
+
+    let run = |camera: Camera2D| -> LightViewport2D {
+        let mut world = World::new();
+        world.register_component::<Camera2D>("Camera2D");
+        world.register_component::<WorldTransform2D>("WorldTransform2D");
+        world.insert_resource(LightActive2D);
+        world.insert_resource(LightViewport2D::default());
+        world.insert_resource(ScreenSize::new(64, 32));
+        world.insert_resource(crate::PixelsPerUnit(1.0));
+        world.insert_resource(PixelPerfectDefaults {
+            pixel_snap_mode: PixelSnapMode::Vertex,
+            upscale_filter: PixelUpscaleFilter::Nearest,
+        });
+        let entity = world.spawn();
+        world.add_component(entity, camera);
+        world.add_component(
+            entity,
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
+        );
+        run_output_prep(&mut world);
+        *world.resource::<LightViewport2D>()
+    };
+
+    let base = Camera2D::default()
+        .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
+        .with_reference_resolution(UVec2::new(16, 8));
+    assert_eq!(run(base).pixel_grid, [-8.0, -4.0, 1.0, 1.0]);
+    assert_eq!(
+        run(base.with_pixel_snap_mode(Some(PixelSnapMode::None))).pixel_grid,
+        [0.0, 0.0, 0.0, 1.0]
+    );
 }
 
 #[test]

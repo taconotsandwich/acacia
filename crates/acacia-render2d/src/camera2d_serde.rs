@@ -12,7 +12,7 @@ use acacia_render::camera::CameraClearMode;
 
 use crate::camera2d::{
     Camera2D, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, PixelFramingMode, PixelScalingMode, PixelSnapMode,
-    PixelUpscaleFilter, clear_mode_from_raw, clear_mode_to_raw, framing_mode_from_raw, framing_mode_to_raw,
+    PixelUpscaleFilter, UNSET_RAW, clear_mode_from_raw, clear_mode_to_raw, framing_mode_from_raw, framing_mode_to_raw,
     pixel_snap_mode_from_raw, pixel_snap_mode_to_raw, scaling_mode_from_raw, scaling_mode_to_raw,
     upscale_filter_from_raw, upscale_filter_to_raw,
 };
@@ -337,6 +337,10 @@ impl DescriptorFieldGroup for FramingModeKey {
 }
 
 /// Authored key adapter for [`Camera2D::pixel_snap_mode`].
+///
+/// An unset override (`None`) omits the key from the authored table, and a
+/// missing key decodes back to `None`. An explicit string such as `"None"`
+/// remains an override; empty strings are rejected.
 pub struct PixelSnapModeKey;
 
 impl DescriptorFieldGroup for PixelSnapModeKey {
@@ -351,19 +355,26 @@ impl DescriptorFieldGroup for PixelSnapModeKey {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        table.insert(field.to_string(), pixel_snap_mode_from_raw(*value).encode_field());
+        if let Some(mode) = pixel_snap_mode_from_raw(*value) {
+            table.insert(field.to_string(), mode.encode_field());
+        }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        let mode = match table.get(field) {
-            Some(value) => PixelSnapMode::decode_field(component, field, value)?,
-            None => PixelSnapMode::None,
-        };
-        Ok(pixel_snap_mode_to_raw(mode))
+        match table.get(field) {
+            Some(value) => Ok(pixel_snap_mode_to_raw(Some(PixelSnapMode::decode_field(
+                component, field, value,
+            )?))),
+            None => Ok(UNSET_RAW),
+        }
     }
 }
 
 /// Authored key adapter for [`Camera2D::upscale_filter`].
+///
+/// An unset override (`None`) omits the key from the authored table, and a
+/// missing key decodes back to `None`. An explicit string such as `"Nearest"`
+/// remains an override; empty strings are rejected.
 pub struct UpscaleFilterKey;
 
 impl DescriptorFieldGroup for UpscaleFilterKey {
@@ -378,15 +389,18 @@ impl DescriptorFieldGroup for UpscaleFilterKey {
     }
 
     fn encode_group(value: &Self::Value, field: &str, table: &mut Table) {
-        table.insert(field.to_string(), upscale_filter_from_raw(*value).encode_field());
+        if let Some(filter) = upscale_filter_from_raw(*value) {
+            table.insert(field.to_string(), filter.encode_field());
+        }
     }
 
     fn decode_group(component: &str, field: &str, table: &Table) -> Result<Self::Value, NodeError> {
-        let filter = match table.get(field) {
-            Some(value) => PixelUpscaleFilter::decode_field(component, field, value)?,
-            None => PixelUpscaleFilter::Nearest,
-        };
-        Ok(upscale_filter_to_raw(filter))
+        match table.get(field) {
+            Some(value) => Ok(upscale_filter_to_raw(Some(PixelUpscaleFilter::decode_field(
+                component, field, value,
+            )?))),
+            None => Ok(UNSET_RAW),
+        }
     }
 }
 

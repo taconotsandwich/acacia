@@ -131,7 +131,8 @@ fn odd_width_sprite_preserves_seventeen_pixel_width_across_neighbouring_position
                 ));
 
                 let cam = world.spawn();
-                world.add_component(cam, Camera2D::default().with_pixel_snap_mode(PixelSnapMode::Vertex));
+                let camera = Camera2D::default().with_pixel_snap_mode(Some(PixelSnapMode::Vertex));
+                world.add_component(cam, camera);
                 world.add_component(cam, WorldTransform2D::default());
 
                 let sprite = upload_solid_white_sprite(&gpu, &mut textures, 17, 8, Vec2::splat(0.5), ppu);
@@ -599,7 +600,8 @@ fn sub_half_texel_thin_sprite_stays_one_pixel_wide_under_vertex_snapping() {
     ));
 
     let cam = world.spawn();
-    world.add_component(cam, Camera2D::default().with_pixel_snap_mode(PixelSnapMode::Vertex));
+    let camera = Camera2D::default().with_pixel_snap_mode(Some(PixelSnapMode::Vertex));
+    world.add_component(cam, camera);
     world.add_component(cam, WorldTransform2D::default());
 
     let sprite = upload_solid_white_sprite(&gpu, &mut textures, 1, 8, Vec2::splat(0.5), 1.0);
@@ -719,7 +721,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             Camera2D::default()
                 .with_scaling_mode(PixelScalingMode::PixelPerfectDirect)
                 .with_reference_resolution(UVec2::new(64, 16))
-                .with_pixel_snap_mode(PixelSnapMode::Vertex),
+                .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
 
@@ -843,7 +845,7 @@ fn parallax_sprite_and_repeated_layer_land_on_whole_art_pixels_without_gaps() {
             Camera2D::default()
                 .with_scaling_mode(mode)
                 .with_reference_resolution(UVec2::new(64, 16))
-                .with_pixel_snap_mode(PixelSnapMode::Vertex),
+                .with_pixel_snap_mode(Some(PixelSnapMode::Vertex)),
         );
         world.add_component(cam, WorldTransform2D::default());
 
@@ -977,7 +979,7 @@ fn upscale_filters_and_smooth_camera_pan_subpixel_without_texel_shimmer() {
                 .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
                 .with_reference_resolution(glam::UVec2::new(16, 8))
                 .with_framing_mode(PixelFramingMode::Letterbox)
-                .with_upscale_filter(filter)
+                .with_upscale_filter(Some(filter))
                 .with_smooth_camera(smooth_camera)
                 .with_background_color([0.0, 0.0, 0.0, 1.0]),
         );

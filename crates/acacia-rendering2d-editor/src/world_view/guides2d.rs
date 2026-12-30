@@ -18,11 +18,11 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_editor_protocol::viewport::GizmoKind;
 use acacia_editor_theme::viewport::rgba_u8;
 use acacia_render::ScreenSize;
-use acacia_render2d::{Camera2D, Sprite, SpriteDrawMode, SpriteRenderer};
+use acacia_render2d::{Camera2D, Render2DSettings, Sprite, SpriteDrawMode, SpriteRenderer};
 use glam::{Vec2, Vec4};
 
 use super::picking::resolve_pick_sprite;
-use super::view::{Editor2dCameraEntity, camera_2d_virtual_reference_rect, camera_position, pixels_per_unit};
+use super::view::{Editor2dCameraEntity, camera_2d_virtual_reference_rect, camera_position};
 use crate::sprite_gesture::{PACKAGE, SpriteGesture};
 
 const CORNER_TICK_PX: f32 = 10.0;
@@ -123,7 +123,7 @@ impl Guides2dExtension {
             return;
         }
         let screen = ScreenSize::new(context.info.width, context.info.height);
-        let ppu = pixels_per_unit(context.world);
+        let settings = Render2DSettings::from_world(context.world);
         let editor_cam = context.world.get_resource::<Editor2dCameraEntity>().map(|cam| cam.0);
         let scale = (context.info.scale_factor as f32).max(1.0);
 
@@ -132,7 +132,7 @@ impl Guides2dExtension {
                 return;
             }
             let position = camera_position(context.world, entity);
-            let Some(ref_rect) = camera_2d_virtual_reference_rect(camera, position, &screen, &ppu) else {
+            let Some(ref_rect) = camera_2d_virtual_reference_rect(camera, position, &screen, &settings) else {
                 return;
             };
             let world_corners = [
@@ -266,7 +266,11 @@ impl Guides2dExtension {
         let Some(start_local) = world_to_sprite_local(&selected.transform, world_pt) else {
             return WorldViewPointerOutcome::Ignored;
         };
-        let ppu = pixels_per_unit(context.world).0.abs().max(f32::EPSILON);
+        let ppu = Render2DSettings::from_world(context.world)
+            .ppu
+            .0
+            .abs()
+            .max(f32::EPSILON);
         self.drag = Some(ActiveDrag {
             entity: selected.entity,
             node_id: selected.node_id,

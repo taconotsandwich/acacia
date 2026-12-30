@@ -11,7 +11,7 @@ use acacia_render::{
 use crate::camera_selection::{
     ExclusiveCamera2D, Render2DView, RenderCamera2D, camera2d_job, compare_camera2d_candidates, render_2d_view,
 };
-use crate::camera2d::{Camera2D, PixelsPerUnit, camera_2d_target_size, resolve_camera_2d_projection};
+use crate::camera2d::{Camera2D, Render2DSettings, camera_2d_target_size, resolve_camera_2d_projection};
 use crate::frame_prep::{PreparedRender2DView, SpritePreparedFrame, prepare_sprite_frame};
 use crate::gpu_table::SpriteGpuTable;
 use crate::render_feature::{PrepareRenderDraws2D, RenderDrawRegistry2D};
@@ -54,12 +54,9 @@ pub(crate) fn camera2d_render_output(
         CameraClearMode::Sky => CameraClearMode::SolidColor,
         mode => mode,
     };
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let target_size = camera_2d_target_size(world, &camera.camera);
-    let proj = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), &target_size, &ppu);
+    let proj = resolve_camera_2d_projection(&camera.camera, camera.transform.position(), &target_size, &settings);
     let letterboxed = proj.active_pixels != proj.base_pixels;
     let custom_framing = proj.render_extent.is_some() || letterboxed;
     // The first camera on a target clears all of it, so pixels no camera
@@ -72,7 +69,7 @@ pub(crate) fn camera2d_render_output(
     let [r, g, b, a] = camera.camera.background_color;
     let (zone_query, zone_anchor) = resolve_camera2d_zone_query(world, camera);
     let upscale_filter = if proj.render_extent.is_some() {
-        crate::camera2d::to_output_upscale_filter(camera.camera.upscale_filter())
+        crate::camera2d::to_output_upscale_filter(proj.upscale_filter)
     } else {
         acacia_render::engine::OutputUpscaleFilter::Linear
     };
@@ -225,16 +222,13 @@ pub(crate) fn register_camera2d_jobs(world: &mut World) {
 fn camera2d_cameras(world: &World) -> Vec<(i32, RenderOutputDescriptor)> {
     let jobs = camera_2d_render_jobs(world);
     let last = jobs.len().saturating_sub(1);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     jobs.iter()
         .enumerate()
         .map(|(index, job)| {
             let size = camera_2d_target_size(world, &job.camera);
             let target = camera2d_target(world, &job.camera);
-            let (view, _) = sprite_view_data(job, &size, &ppu, target);
+            let (view, _) = sprite_view_data(job, &size, &settings, target);
             let output = camera2d_render_output(world, job, index == last, false, view);
             (job.camera.priority, output)
         })
@@ -253,12 +247,9 @@ fn render_camera2d(world: &mut World, frame: &mut RenderFrame<'_>, output: Rende
 fn render_camera2d_job(world: &mut World, frame: &mut RenderFrame<'_>, job: &RenderCamera2D, is_main: bool) {
     let target = camera2d_target(world, &job.camera);
     let first_on_target = !frame.has_drawn(target);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let size = camera_2d_target_size(world, &job.camera);
-    let (view, _) = sprite_view_data(job, &size, &ppu, target);
+    let (view, _) = sprite_view_data(job, &size, &settings, target);
     frame.render_output(
         world,
         camera2d_render_output(world, job, is_main, first_on_target, view),

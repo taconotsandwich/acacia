@@ -196,7 +196,15 @@ public partial class ProjectSettingsTests
             { typeof(AcaciaTonemapFeatureAsset), new[] { "contrast", "enabled", "event", "order" } },
             {
                 typeof(AcaciaRenderer2DAsset),
-                new[] { "drawn_pass_tags", "feature_assets", "isometric_angle", "pixels_per_unit" }
+                new[]
+                {
+                    "drawn_pass_tags",
+                    "feature_assets",
+                    "isometric_angle",
+                    "pixel_snap_mode",
+                    "pixels_per_unit",
+                    "upscale_filter",
+                }
             },
             {
                 typeof(AcaciaContactShadowFeatureAsset),

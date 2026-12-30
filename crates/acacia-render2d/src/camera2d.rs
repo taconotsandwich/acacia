@@ -20,12 +20,14 @@ use acacia_rhi::Handle;
 use glam::{UVec2, Vec2};
 
 pub(crate) use pixel_perfect::{
-    Camera2DProjection, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, default_reference_resolution,
-    framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw, pixel_snap_mode_to_raw,
+    Camera2DProjection, DEFAULT_REFERENCE_HEIGHT, DEFAULT_REFERENCE_WIDTH, UNSET_RAW, default_reference_resolution,
+    default_unset_raw, framing_mode_from_raw, framing_mode_to_raw, pixel_snap_mode_from_raw, pixel_snap_mode_to_raw,
     resolve_camera_2d_projection, scaling_mode_from_raw, scaling_mode_to_raw, to_output_upscale_filter,
     upscale_filter_from_raw, upscale_filter_to_raw,
 };
-pub use pixel_perfect::{PixelFramingMode, PixelScalingMode, PixelSnapMode, PixelUpscaleFilter};
+pub use pixel_perfect::{
+    PixelFramingMode, PixelPerfectDefaults, PixelScalingMode, PixelSnapMode, PixelUpscaleFilter, Render2DSettings,
+};
 
 use crate::camera_selection::active_camera_2d;
 use crate::pipeline::SpriteTargetSpace;
@@ -87,10 +89,10 @@ pub struct Camera2D {
     #[serde(default)]
     #[node_component(rename = "FramingMode", group = crate::camera2d_serde::FramingModeKey)]
     pub(crate) framing_mode: u8,
-    #[serde(default)]
+    #[serde(default = "default_unset_raw")]
     #[node_component(rename = "PixelSnapMode", group = crate::camera2d_serde::PixelSnapModeKey)]
     pub(crate) pixel_snap_mode: u8,
-    #[serde(default)]
+    #[serde(default = "default_unset_raw")]
     #[node_component(rename = "UpscaleFilter", group = crate::camera2d_serde::UpscaleFilterKey)]
     pub(crate) upscale_filter: u8,
     #[serde(default)]
@@ -114,8 +116,8 @@ impl Default for Camera2D {
             scaling_mode: scaling_mode_to_raw(PixelScalingMode::Free),
             reference_resolution: default_reference_resolution(),
             framing_mode: framing_mode_to_raw(PixelFramingMode::Letterbox),
-            pixel_snap_mode: pixel_snap_mode_to_raw(PixelSnapMode::None),
-            upscale_filter: upscale_filter_to_raw(PixelUpscaleFilter::Nearest),
+            pixel_snap_mode: UNSET_RAW,
+            upscale_filter: UNSET_RAW,
             smooth_camera: false,
         }
     }
@@ -264,17 +266,17 @@ impl Camera2D {
 
     /// Zoom that fits the complete requested world extent in this viewport.
     /// Call again after the viewport, window size or pixel density changes.
-    pub(crate) fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Option<f32> {
+    pub(crate) fn fit_zoom(&self, world_size: Vec2, screen: &ScreenSize, settings: &Render2DSettings) -> Option<f32> {
         if !world_size.is_finite()
             || world_size.min_element() <= 0.0
-            || !ppu.0.is_finite()
-            || ppu.0 <= 0.0
+            || !settings.ppu.0.is_finite()
+            || settings.ppu.0 <= 0.0
             || screen.width() == 0
             || screen.height() == 0
         {
             return None;
         }
-        let proj = resolve_camera_2d_projection(self, Vec2::ZERO, screen, ppu);
+        let proj = resolve_camera_2d_projection(self, Vec2::ZERO, screen, settings);
         let (unit_half_w, unit_half_h) = proj.unit_half_extents;
         let zoom = ((2.0 * unit_half_w) / world_size.x).min((2.0 * unit_half_h) / world_size.y);
         (zoom.is_finite() && zoom > 0.0).then_some(zoom)
@@ -338,30 +340,52 @@ impl Camera2D {
         self
     }
 
-    pub const fn pixel_snap_mode(&self) -> PixelSnapMode {
+    /// Per-camera texel-grid snapping override.
+    ///
+    /// `None` uses the project's 2D renderer setting; `Some(PixelSnapMode::None)`
+    /// turns snapping off for this camera.
+    pub const fn pixel_snap_mode(&self) -> Option<PixelSnapMode> {
         pixel_snap_mode_from_raw(self.pixel_snap_mode)
     }
 
-    pub fn set_pixel_snap_mode(&mut self, mode: PixelSnapMode) {
+    /// Set the per-camera texel-grid snapping override.
+    ///
+    /// Pass `None` to inherit the project's 2D renderer setting, or
+    /// `Some(PixelSnapMode::None)` to turn snapping off for this camera.
+    pub fn set_pixel_snap_mode(&mut self, mode: Option<PixelSnapMode>) {
         self.pixel_snap_mode = pixel_snap_mode_to_raw(mode);
     }
 
+    /// Builder setting [`Self::pixel_snap_mode`]: `None` inherits the project's
+    /// 2D renderer setting, while `Some(PixelSnapMode::None)` turns snapping off
+    /// for this camera.
     #[must_use]
-    pub const fn with_pixel_snap_mode(mut self, mode: PixelSnapMode) -> Self {
+    pub const fn with_pixel_snap_mode(mut self, mode: Option<PixelSnapMode>) -> Self {
         self.pixel_snap_mode = pixel_snap_mode_to_raw(mode);
         self
     }
 
-    pub const fn upscale_filter(&self) -> PixelUpscaleFilter {
+    /// Per-camera virtual-target upscale filter override.
+    ///
+    /// `None` uses the project's 2D renderer setting; `Some(PixelUpscaleFilter::Nearest)`
+    /// forces nearest-neighbour upscaling for this camera.
+    pub const fn upscale_filter(&self) -> Option<PixelUpscaleFilter> {
         upscale_filter_from_raw(self.upscale_filter)
     }
 
-    pub fn set_upscale_filter(&mut self, filter: PixelUpscaleFilter) {
+    /// Set the per-camera virtual-target upscale filter override.
+    ///
+    /// Pass `None` to inherit the project's 2D renderer setting, or an explicit
+    /// filter such as `Some(PixelUpscaleFilter::Nearest)` to override it for this
+    /// camera.
+    pub fn set_upscale_filter(&mut self, filter: Option<PixelUpscaleFilter>) {
         self.upscale_filter = upscale_filter_to_raw(filter);
     }
 
+    /// Builder setting [`Self::upscale_filter`]: `None` inherits the project's
+    /// 2D renderer setting, while `Some(filter)` overrides it for this camera.
     #[must_use]
-    pub const fn with_upscale_filter(mut self, filter: PixelUpscaleFilter) -> Self {
+    pub const fn with_upscale_filter(mut self, filter: Option<PixelUpscaleFilter>) -> Self {
         self.upscale_filter = upscale_filter_to_raw(filter);
         self
     }
@@ -446,10 +470,11 @@ pub(crate) fn target_size(
 ///
 /// Formula:
 /// `[p.x - w/(2z), p.x + w/(2z)] x [p.y - h/(2z), p.y + h/(2z)]`
-/// where `p` is the camera world position (snapped when [`PixelSnapMode`] is enabled), `z` is
-/// the effective zoom, and `w/h` are the active dimensions in world units.
-pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, ppu: &PixelsPerUnit) -> Rect {
-    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+/// where `p` is the camera world position (snapped when the effective
+/// [`PixelSnapMode`] is enabled), `z` is the effective zoom, and `w/h` are the
+/// active dimensions in world units.
+pub fn viewport_rect(cam2d: &Camera2D, cam_position: Vec2, screen: &ScreenSize, settings: &Render2DSettings) -> Rect {
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, settings);
     let (half_w, half_h) = proj.visible_half_extents;
     Rect::from_center_size(proj.visible_center, Vec2::new(2.0 * half_w, 2.0 * half_h))
 }
@@ -461,14 +486,14 @@ pub(crate) fn render_viewport_rect_for_output(
     cam2d: &Camera2D,
     cam_position: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
     capture: bool,
 ) -> Rect {
     let proj = crate::camera2d::pixel_perfect::resolve_camera_2d_projection_for_output(
         cam2d,
         cam_position,
         screen,
-        ppu,
+        settings,
         capture,
     );
     let (half_w, half_h) = proj.half_extents;
@@ -482,9 +507,9 @@ pub fn screen_to_world(
     cam_position: Vec2,
     screen_point: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Vec2 {
-    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, settings);
     let (half_w, half_h) = proj.visible_half_extents;
     let viewport = proj.active_pixels;
     let w = viewport.width as f32;
@@ -502,9 +527,9 @@ pub fn world_to_screen(
     cam_position: Vec2,
     world_point: Vec2,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Vec2 {
-    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, ppu);
+    let proj = resolve_camera_2d_projection(cam2d, cam_position, screen, settings);
     let (half_w, half_h) = proj.visible_half_extents;
     let viewport = proj.active_pixels;
     let w = viewport.width as f32;
@@ -525,9 +550,9 @@ pub fn viewport_rect_from_transform(
     cam2d: &Camera2D,
     transform: &WorldTransform2D,
     screen: &ScreenSize,
-    ppu: &PixelsPerUnit,
+    settings: &Render2DSettings,
 ) -> Rect {
-    viewport_rect(cam2d, transform.position(), screen, ppu)
+    viewport_rect(cam2d, transform.position(), screen, settings)
 }
 
 /// Return the active `Camera2D`'s `background_color`, picking the entity with

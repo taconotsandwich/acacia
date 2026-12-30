@@ -4,7 +4,8 @@
 use acacia_core::Entity;
 use acacia_ecs::{Transform2D, WorldTransform2D};
 use acacia_render::ScreenSize;
-use acacia_render2d::{Camera2D, PixelsPerUnit};
+use acacia_render2d::engine::PixelPerfectDefaults;
+use acacia_render2d::{Camera2D, PixelsPerUnit, Render2DSettings};
 use acacia_script_host::ctx::ScriptCtx;
 use glam::Vec2;
 
@@ -42,10 +43,17 @@ pub trait Camera2DScriptExt: crate::engine::Sealed {
     fn screen_to_world_point(ctx: &ScriptCtx<'_>, entity: Entity, screen_point: Vec2) -> Result<Vec2, Camera2DError>;
 }
 
+fn read_render_settings(ctx: &ScriptCtx<'_>) -> Render2DSettings {
+    Render2DSettings::from_resources(
+        ctx.resource::<PixelsPerUnit>().as_deref(),
+        ctx.resource::<PixelPerfectDefaults>().as_deref(),
+    )
+}
+
 fn read_camera_context(
     ctx: &ScriptCtx<'_>,
     entity: Entity,
-) -> Result<(Camera2D, Vec2, ScreenSize, PixelsPerUnit), Camera2DError> {
+) -> Result<(Camera2D, Vec2, ScreenSize, Render2DSettings), Camera2DError> {
     if !ctx.is_alive(entity) {
         return Err(Camera2DError::EntityDead);
     }
@@ -59,8 +67,8 @@ fn read_camera_context(
         })
         .unwrap_or(Vec2::ZERO);
     let screen = ctx.resource::<ScreenSize>().map(|screen| *screen).unwrap_or_default();
-    let ppu = ctx.resource::<PixelsPerUnit>().map(|ppu| *ppu).unwrap_or_default();
-    Ok((camera, position, screen, ppu))
+    let settings = read_render_settings(ctx);
+    Ok((camera, position, screen, settings))
 }
 
 impl Camera2DScriptExt for Camera2D {
@@ -72,9 +80,9 @@ impl Camera2DScriptExt for Camera2D {
             return Err(Camera2DError::EntityDead);
         }
         let screen = ctx.resource::<ScreenSize>().map(|screen| *screen).unwrap_or_default();
-        let ppu = ctx.resource::<PixelsPerUnit>().map(|ppu| *ppu).unwrap_or_default();
+        let settings = read_render_settings(ctx);
         let camera = ctx.get_on_mut::<Camera2D>(entity).ok_or(Camera2DError::MissingCamera)?;
-        let zoom = acacia_render2d::engine::camera_2d_fit_zoom(camera, world_size, &screen, &ppu)
+        let zoom = acacia_render2d::engine::camera_2d_fit_zoom(camera, world_size, &screen, &settings)
             .ok_or(Camera2DError::InvalidViewportFit)?;
         camera.set_zoom(zoom);
         Ok(())
@@ -84,13 +92,13 @@ impl Camera2DScriptExt for Camera2D {
         if !world_point.is_finite() {
             return Err(Camera2DError::NonFiniteInput);
         }
-        let (camera, position, screen, ppu) = read_camera_context(ctx, entity)?;
+        let (camera, position, screen, settings) = read_camera_context(ctx, entity)?;
         Ok(acacia_render2d::world_to_screen(
             &camera,
             position,
             world_point,
             &screen,
-            &ppu,
+            &settings,
         ))
     }
 
@@ -98,13 +106,13 @@ impl Camera2DScriptExt for Camera2D {
         if !screen_point.is_finite() {
             return Err(Camera2DError::NonFiniteInput);
         }
-        let (camera, position, screen, ppu) = read_camera_context(ctx, entity)?;
+        let (camera, position, screen, settings) = read_camera_context(ctx, entity)?;
         Ok(acacia_render2d::screen_to_world(
             &camera,
             position,
             screen_point,
             &screen,
-            &ppu,
+            &settings,
         ))
     }
 }

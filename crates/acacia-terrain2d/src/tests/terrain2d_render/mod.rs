@@ -2,7 +2,7 @@ use super::*;
 use acacia_app::{RenderLayerMask, SortLayer, SortOrder};
 use acacia_core::{Asset, AssetId};
 use acacia_loader::Handle;
-use acacia_render2d::{Camera2D, ScreenSize, Sprite};
+use acacia_render2d::{Camera2D, PixelsPerUnit, ScreenSize};
 
 use crate::{
     ShapeAngleRange, ShapeFill, ShapePointStyle, ShapeProfile, TerrainPlugin2D, rebuild_terrain_2d_mesh_system,

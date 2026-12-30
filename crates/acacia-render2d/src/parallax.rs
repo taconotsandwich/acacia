@@ -24,7 +24,7 @@ use glam::Vec2;
 
 use crate::camera_selection::{RenderCamera2D, active_render_camera_2d};
 use crate::camera2d::pixel_perfect::output_is_capture;
-use crate::camera2d::{PixelsPerUnit, camera_2d_target_size, render_viewport_rect_for_output};
+use crate::camera2d::{Render2DSettings, camera_2d_target_size, render_viewport_rect_for_output};
 use crate::effective_sprite::{EffectiveSpriteContributor, resolve_effective_sprite, snapshot_into};
 use crate::render_feature::{compose_affine, effective_pivot, quad_bounds, resolve_atlas_asset, resolve_sprite_asset};
 use crate::renderer::SpriteRenderer;
@@ -396,13 +396,10 @@ fn prepare_parallax_for_camera_2d_inner(world: &mut World, camera: &RenderCamera
         remove_stale_parallax_state(world);
     }
     let screen = camera_2d_target_size(world, &camera.camera);
-    let ppu = world
-        .get_resource::<PixelsPerUnit>()
-        .map(|ppu| *ppu)
-        .unwrap_or_default();
+    let settings = Render2DSettings::from_world(world);
     let cam_center = camera.transform.position();
     let capture = output_is_capture(world);
-    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center, &screen, &ppu, capture);
+    let viewport = render_viewport_rect_for_output(&camera.camera, cam_center, &screen, &settings, capture);
     prepare_parallax_at_viewport(world, cam_center, viewport);
 }
 
