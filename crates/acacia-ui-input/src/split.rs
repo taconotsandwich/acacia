@@ -108,7 +108,15 @@ pub(super) fn pointer(
                 let first = state.layout_tree.layout(first_taffy);
                 let (width, height) = state.layout_tree.content_box(owner_taffy);
                 let axis = split::axis(view, owner);
-                let length = ([width, height][axis] - split::THICKNESS).max(0.0);
+                let total = [width, height][axis];
+                let style = view.style(owner);
+                let gap = if axis == 0 { style.column_gap } else { style.row_gap }.resolve(total);
+                let thickness = if gap.is_finite() && gap > 0.0 {
+                    gap
+                } else {
+                    split::THICKNESS
+                };
+                let length = (total - thickness).max(0.0);
                 if length <= 0.0 {
                     return None;
                 }
