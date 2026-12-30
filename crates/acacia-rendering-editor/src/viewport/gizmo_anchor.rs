@@ -3,15 +3,17 @@
 //! drags its point, reporting each move to that extension and never to a
 //! node.
 
+use std::cell::Cell;
+
 use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor_host::world_view::extensions::{
     WorldViewExtension, WorldViewGizmoAnchor, WorldViewGizmoPhase, WorldViewPointerOutcome,
 };
 use acacia_gizmos::TransformGizmoPart;
-use glam::{BVec3, Quat, Vec3};
+use acacia_gizmos::handles::TransformDrag;
+use glam::{BVec3, Quat, Vec2, Vec3};
 
 use super::ViewportRenderer;
-use super::gizmo_drag::GizmoDrag;
 
 /// A drag of the gizmo at an extension's anchor.
 pub(super) struct AnchorDrag {
@@ -99,21 +101,27 @@ impl ViewportRenderer {
         let part = self.gizmo_part_at(x, y);
         let start = NodePose3D::new(anchor.position, Quat::IDENTITY, Vec3::ONE);
         let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
-        let Some(drag) = GizmoDrag::begin(
+        let camera = self.gizmo_camera();
+        let view_proj_3d = self
+            .view_3d
+            .as_ref()
+            .map(|view| view.view_projection(self.editor_view_pose()));
+        let cam_view = camera.to_camera_view(view_proj_3d);
+        let Some(drag) = TransformDrag::begin(
             GizmoTool::Move,
             part,
             TransformSpace::Global,
             snap,
-            x,
-            y,
+            pixel_grid_snap_2d,
+            Vec2::new(x as f32, y as f32),
             start,
             anchor.position,
-            &self.gizmo_camera(),
+            &cam_view,
         )
-        .map(|drag| drag.with_pixel_grid_snap_2d(pixel_grid_snap_2d)) else {
+        .map(|drag| drag.with_gizmo_scale(camera.screen_scale(anchor.position))) else {
             return false;
         };
-        self.gizmo_drag = Some(drag);
+        self.gizmo_drag = Some((drag, Cell::new(0.0)));
         self.gizmo_active = part;
         self.gizmo_hovered = part;
         self.anchor_drag = Some(AnchorDrag {
@@ -134,7 +142,11 @@ impl ViewportRenderer {
         let moved = self
             .gizmo_drag
             .as_ref()
-            .and_then(|gizmo| gizmo.transform_at(x, y, &self.gizmo_camera()))
+            .and_then(|(gizmo, delta_angle)| {
+                let (pose, angle) = gizmo.evaluate(Vec2::new(x as f32, y as f32), &self.gizmo_camera_view())?;
+                delta_angle.set(angle);
+                Some(pose)
+            })
             .map_or(drag.at, |pose| {
                 Vec3::select(BVec3::from_array(drag.locked), drag.start, pose.position)
             });

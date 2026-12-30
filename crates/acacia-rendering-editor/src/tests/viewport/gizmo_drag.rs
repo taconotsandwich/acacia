@@ -11,7 +11,9 @@ fn flat_project_onto_axis_projects_cursor_relative_to_origin() {
         height: 100,
         scale_factor: 1.0,
     };
-    let projected = flat.project_onto_axis(25.0, 50.0, Vec3::new(10.0, 5.0, 0.0), Vec3::X);
+    let projected =
+        flat.to_camera_view(None)
+            .project_onto_axis(Vec2::new(25.0, 50.0), Vec3::new(10.0, 5.0, 0.0), Vec3::X);
     assert!(
         (projected - Vec3::new(-10.0, 5.0, 0.0)).length() < 1e-4,
         "{projected:?}"
@@ -46,8 +48,8 @@ fn gizmo_sizes_follow_the_window_scale_factor() {
 
 #[test]
 fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
-    use super::GizmoDrag;
     use acacia_core::{GizmoTool, NodePose3D, TransformSpace};
+    use acacia_gizmos::handles::TransformDrag;
     use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
     use glam::Quat;
 
@@ -58,6 +60,7 @@ fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
         height: 200,
         scale_factor: 1.0,
     };
+    let flat_view = flat.to_camera_view(None);
     let ppu = 16.0_f32;
     let step = 1.0 / ppu;
     let snap = GizmoSnapSpec {
@@ -69,21 +72,21 @@ fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
     let start_pos = Vec3::new(0.03, 0.07, 0.0);
     let start = NodePose3D::new(start_pos, Quat::IDENTITY, Vec3::ONE);
 
-    let axis_drag = GizmoDrag::begin(
+    let axis_drag = TransformDrag::begin(
         GizmoTool::Move,
         TransformGizmoPart::AxisX,
         TransformSpace::Global,
         snap,
-        103.0,
-        93.0,
+        true,
+        Vec2::new(103.0, 93.0),
         start,
         start_pos,
-        &flat,
+        &flat_view,
     )
     .unwrap()
-    .with_pixel_grid_snap_2d(true);
+    .with_gizmo_scale(flat.screen_scale(start_pos));
     // Drag to screen x = 114 => world x = 0.14 => snaps to 2/16 = 0.125.
-    let moved_axis = axis_drag.transform_at(114.0, 93.0, &flat).unwrap();
+    let (moved_axis, _) = axis_drag.evaluate(Vec2::new(114.0, 93.0), &flat_view).unwrap();
     assert!(
         (moved_axis.position.x - 0.125).abs() < 1e-5,
         "{:?}",
@@ -91,21 +94,21 @@ fn pixel_grid_snap_lands_off_grid_2d_nodes_on_exact_one_over_ppu_boundaries() {
     );
     assert!((moved_axis.position.y - 0.07).abs() < 1e-5, "{:?}", moved_axis.position);
 
-    let plane_drag = GizmoDrag::begin(
+    let plane_drag = TransformDrag::begin(
         GizmoTool::Move,
         TransformGizmoPart::PlaneXY,
         TransformSpace::Global,
         snap,
-        103.0,
-        93.0,
+        true,
+        Vec2::new(103.0, 93.0),
         start,
         start_pos,
-        &flat,
+        &flat_view,
     )
     .unwrap()
-    .with_pixel_grid_snap_2d(true);
+    .with_gizmo_scale(flat.screen_scale(start_pos));
     // Drag to screen (114, 80) => world (0.14, 0.20) => snaps to (2/16, 3/16) = (0.125, 0.1875).
-    let moved_plane = plane_drag.transform_at(114.0, 80.0, &flat).unwrap();
+    let (moved_plane, _) = plane_drag.evaluate(Vec2::new(114.0, 80.0), &flat_view).unwrap();
     assert!(
         (moved_plane.position.x - 0.125).abs() < 1e-5,
         "{:?}",

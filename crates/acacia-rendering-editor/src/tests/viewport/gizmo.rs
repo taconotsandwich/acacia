@@ -34,6 +34,7 @@ fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
 fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
     use acacia_core::{GizmoTool, Rect, TransformSpace};
     use acacia_editor_host::world_view::WorldView;
+    use acacia_gizmos::handles::TransformDrag;
     use acacia_gizmos::{GizmoAxis, GizmoSnapSpec, TransformGizmoPart};
     use glam::Vec2;
 
@@ -43,55 +44,60 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         height: 100,
         scale_factor: 1.0,
     };
-    let flat_miss = crate::viewport::gizmo_drag::GizmoDrag::begin(
+    let flat_view = flat.to_camera_view(None);
+    let flat_miss = TransformDrag::begin(
         GizmoTool::Rotate,
         TransformGizmoPart::AxisY,
         TransformSpace::Global,
         GizmoSnapSpec::default(),
-        50.0,
-        50.0,
+        false,
+        Vec2::new(50.0, 50.0),
         NodePose3D::IDENTITY,
         Vec3::ZERO,
-        &flat,
+        &flat_view,
     )
-    .unwrap();
-    assert_eq!(flat_miss.transform_at(50.0, 50.0, &flat), None);
+    .unwrap()
+    .with_gizmo_scale(flat.screen_scale(Vec3::ZERO));
+    assert_eq!(flat_miss.evaluate(Vec2::new(50.0, 50.0), &flat_view), None);
 
     // Zero drag delta at an off-origin point keeps uniform scale at 1.0
     // (`cur - start_pt == 0`, not `2 * start_pt`).
     let off_origin = Vec3::new(10.0, 10.0, 0.0);
-    let uniform = crate::viewport::gizmo_drag::GizmoDrag::begin(
+    let uniform = TransformDrag::begin(
         GizmoTool::Scale,
         TransformGizmoPart::Uniform,
         TransformSpace::Global,
         GizmoSnapSpec::default(),
-        75.0,
-        25.0,
+        false,
+        Vec2::new(75.0, 25.0),
         NodePose3D {
             position: off_origin,
             ..NodePose3D::IDENTITY
         },
         off_origin,
-        &flat,
+        &flat_view,
     )
-    .unwrap();
-    let unchanged = uniform.transform_at(75.0, 25.0, &flat).unwrap();
+    .unwrap()
+    .with_gizmo_scale(flat.screen_scale(off_origin));
+    let (unchanged, _) = uniform.evaluate(Vec2::new(75.0, 25.0), &flat_view).unwrap();
     assert!((unchanged.scale - Vec3::ONE).length() < 1e-4, "{unchanged:?}");
 
     // Axis scale divides by gizmo_scale (> 4.0 here) rather than taking remainder `%`.
-    let scale_x = crate::viewport::gizmo_drag::GizmoDrag::begin(
+    let scale_x = TransformDrag::begin(
         GizmoTool::Scale,
         TransformGizmoPart::AxisX,
         TransformSpace::Global,
         GizmoSnapSpec::default(),
-        50.0,
-        50.0,
+        false,
+        Vec2::new(50.0, 50.0),
         NodePose3D::IDENTITY,
         Vec3::ZERO,
-        &flat,
+        &flat_view,
     )
-    .unwrap();
-    let x_scaled = scale_x.transform_at(55.0, 50.0, &flat).unwrap().scale.x;
+    .unwrap()
+    .with_gizmo_scale(flat.screen_scale(Vec3::ZERO));
+    let (scaled_pose, _) = scale_x.evaluate(Vec2::new(55.0, 50.0), &flat_view).unwrap();
+    let x_scaled = scaled_pose.scale.x;
     assert!(x_scaled > 1.01 && x_scaled < 2.0, "x_scaled={x_scaled}");
 
     // Rotating around Y triggers `axis.x.abs() < 0.9` in `angle_in_plane`.
@@ -103,19 +109,22 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         height: 100,
         scale_factor: 1.0,
     };
-    let rotate_y = crate::viewport::gizmo_drag::GizmoDrag::begin(
+    let persp_view = persp.to_camera_view(None);
+    let rotate_y = TransformDrag::begin(
         GizmoTool::Rotate,
         TransformGizmoPart::AxisY,
         TransformSpace::Global,
         GizmoSnapSpec::default(),
-        60.0,
-        50.0,
+        false,
+        Vec2::new(60.0, 50.0),
         NodePose3D::IDENTITY,
         Vec3::ZERO,
-        &persp,
+        &persp_view,
     )
-    .unwrap();
-    let rotated = rotate_y.transform_at(50.0, 60.0, &persp).unwrap().rotation;
+    .unwrap()
+    .with_gizmo_scale(persp.screen_scale(Vec3::ZERO));
+    let (rotated_pose, _) = rotate_y.evaluate(Vec2::new(50.0, 60.0), &persp_view).unwrap();
+    let rotated = rotated_pose.rotation;
     assert!((rotated * Vec3::X - Vec3::X).length() > 0.1, "rotated={rotated:?}");
 
     let mut renderer = ViewportRenderer::new_without_gpu(64, 64);

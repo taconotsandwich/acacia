@@ -1,4 +1,4 @@
-use acacia_core::{Aabb3D, Color, Rect};
+use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
 use glam::{Quat, Vec2, Vec3};
 
 use crate::handles::{
@@ -492,5 +492,25 @@ fn declarative_drag_sessions_and_draw_helpers_cover_all_handle_kinds_with_snap()
     g2.collect_into(&GizmoConfigStore::new(), &mut batch2);
     assert!(!batch2.segments.is_empty());
     assert!(!batch2.markers.is_empty());
-    let _ = TransformDrag::begin;
+
+    // Custom gizmo_scale overrides the scale-factor denominator directly.
+    let origin = Vec3::ZERO;
+    let start = NodePose3D::IDENTITY;
+    let start_px = cam2.world_to_screen(origin).unwrap();
+    let end_px = cam2.world_to_screen(Vec3::new(1.0, 0.0, 0.0)).unwrap();
+    let scale_drag = TransformDrag::begin(
+        GizmoTool::Scale,
+        TransformGizmoPart::AxisX,
+        TransformSpace::Global,
+        GizmoSnapSpec::default(),
+        false,
+        start_px,
+        start,
+        origin,
+        &cam2,
+    )
+    .unwrap()
+    .with_gizmo_scale(2.0);
+    let (scaled, _) = scale_drag.evaluate(end_px, &cam2).unwrap();
+    assert!((scaled.scale.x - 1.5).abs() < 1e-4, "scaled={:?}", scaled.scale);
 }

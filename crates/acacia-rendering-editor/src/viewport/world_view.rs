@@ -362,16 +362,7 @@ impl WorldView for ViewportRenderer {
     }
 
     fn pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
-        if !enabled || self.editor_2d_view_rect().is_none() {
-            return None;
-        }
-        let ppu = self
-            .view_2d
-            .as_ref()
-            .and_then(|view| view.pixels_per_unit(&self.app.world))
-            .unwrap_or(100.0)
-            .max(f32::EPSILON);
-        Some(1.0 / ppu)
+        ViewportRenderer::pixel_snap_2d_step_if(self, enabled)
     }
 
     fn set_ui_selection_highlight(&mut self, acacia_id: Option<String>) {

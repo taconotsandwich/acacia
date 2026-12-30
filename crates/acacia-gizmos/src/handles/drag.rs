@@ -86,6 +86,14 @@ impl TransformDrag {
         })
     }
 
+    /// Override the world-space scale reference used to convert linear drag
+    /// distance into a scale factor (defaults to `camera.dp_scale_at(origin, 96.0)`).
+    #[must_use]
+    pub fn with_gizmo_scale(mut self, gizmo_scale: f32) -> Self {
+        self.gizmo_scale = gizmo_scale;
+        self
+    }
+
     /// Return the pre-drag pose captured when this drag began.
     #[must_use]
     pub fn start_pose(&self) -> NodePose3D {
