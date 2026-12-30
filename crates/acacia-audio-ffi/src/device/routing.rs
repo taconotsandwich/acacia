@@ -21,21 +21,6 @@ pub fn tap(value: u8) -> Result<AudioSendTap, AudioError> {
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_send(voice: u32, target: u32, level: f32, pre_fader: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|state| {
-            state.set_send(
-                acacia_audio_core::AudioVoiceId(voice),
-                AudioBusId(target),
-                level,
-                tap(pre_fader)?,
-            )
-        })
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader: u8) -> f32 {
     acacia_ffi_abi::guard(|| {
         let result = crate::read_audio_optional(|state| {
@@ -56,20 +41,6 @@ pub extern "C" fn acacia_audio_voice_get_send(voice: u32, target: u32, pre_fader
                 f32::NAN
             }
         }
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_remove_send(voice: u32, target: u32, pre_fader: u8) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        super::voice::with_audio_state_mut(|state| {
-            state.remove_send(
-                acacia_audio_core::AudioVoiceId(voice),
-                AudioBusId(target),
-                tap(pre_fader)?,
-            )
-        })
     })
 }
 

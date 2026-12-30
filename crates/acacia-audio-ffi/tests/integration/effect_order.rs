@@ -3,7 +3,7 @@ use super::*;
 #[test]
 fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
     let config = AudioMixerSettings::default();
-    let (tx, rx) = crossbeam_channel::bounded(32);
+    let (tx, _rx) = crossbeam_channel::bounded(32);
     let mut audio = AudioState::new(tx, &config);
     let clip = acacia_audio::AudioClip::buffered(std::sync::Arc::from([1.0; 4]), 48_000, 1, 4, 4.0 / 48_000.0);
     let voice = audio.play(&clip, &acacia_audio::AudioPlayOptions::default()).unwrap();
@@ -32,36 +32,16 @@ fn effect_order_dispatches_both_owners_and_reports_stale_handles() {
             let first = add();
             let second = add();
             assert_eq!(acacia_audio_effect_get_position(first), 0);
-            assert_eq!(acacia_audio_effect_move(first, 1), StatusCode::Ok);
-            assert_eq!(acacia_audio_effect_get_position(first), 1);
-            assert_eq!(acacia_audio_effect_get_position(second), 0);
-            assert_eq!(acacia_audio_effect_move(second, u32::MAX), StatusCode::InvalidArgument);
-            assert_eq!(acacia_audio_effect_get_position(second), 0);
+            assert_eq!(acacia_audio_effect_get_position(second), 1);
             assert_eq!(acacia_audio_effect_remove(first), StatusCode::Ok);
             assert_eq!(acacia_audio_effect_get_position(first), -1);
-            assert_eq!(acacia_audio_effect_move(first, 0), StatusCode::InvalidArgument);
             assert_eq!(acacia_audio_effect_get_position(second), 0);
             let malformed = FfiAudioEffectHandle {
                 target_kind: 2,
                 ..second
             };
             assert_eq!(acacia_audio_effect_get_position(malformed), -1);
-            assert_eq!(acacia_audio_effect_move(malformed, 0), StatusCode::InvalidArgument);
         }
     })
     .expect("no world is bound");
-    let moves: Vec<_> = rx
-        .try_iter()
-        .filter_map(|command| match command {
-            AudioCommand::MoveEffect { target, slot, position } => Some((target, slot, position)),
-            _ => None,
-        })
-        .collect();
-    assert_eq!(
-        moves,
-        vec![
-            (acacia_audio::AudioEffectTargetKind::Bus(AudioBusId(0)), 0, 1),
-            (acacia_audio::AudioEffectTargetKind::Voice(voice), 0, 1),
-        ]
-    );
 }

@@ -30,33 +30,6 @@ fn change<T>(operation: impl FnOnce(&mut AudioState) -> Result<T, AudioError>) -
         .map_err(status_from_audio_error)
 }
 
-/// Replaces the voice modulator in `slot`; a null `modulator` clears it.
-/// Writes the new installation handle to `out`, id zero when cleared. A null
-/// `out` or any failure preserves the slot and output.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_voice_set_modulator(
-    voice: u32,
-    slot: u32,
-    modulator: In<'_, FfiAudioModulator>,
-    out: Out<'_, FfiAudioModulatorHandle>,
-) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let out = match value::output(out) {
-            Ok(out) => out,
-            Err(status) => return status,
-        };
-        let modulator = match modulation::resolve_optional(modulator) {
-            Ok(value) => value,
-            Err(error) => return error,
-        };
-        value::write(
-            out,
-            change(|audio| audio.set_modulator(AudioVoiceId(voice), slot as usize, modulator)).map(encode),
-        )
-    })
-}
-
 /// Writes the installation handle in `slot` to `out`. Id zero means an empty
 /// slot.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
@@ -137,25 +110,6 @@ pub extern "C" fn acacia_audio_modulator_get(
             ModulatorOwner::Bus(_) => crate::device::mixer::read(|mixer| mixer.modulator(handle)),
         };
         value::write(out, result.map(|value| modulation::encode(Some(value))))
-    })
-}
-
-/// Removes the installation behind a live handle. Stale handles leave the
-/// current slot intact.
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_modulator_remove(handle: In<'_, FfiAudioModulatorHandle>) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        let handle = match resolve(handle) {
-            Ok(handle) => handle,
-            Err(error) => return error,
-        };
-        match handle.owner {
-            ModulatorOwner::Voice(_) => change(|audio| audio.remove_modulator(handle)),
-            ModulatorOwner::Event(_) => super::event::change(|events| events.remove_modulator(handle)),
-            ModulatorOwner::Bus(_) => crate::device::mixer::change(|mixer| mixer.remove_modulator(handle)),
-        }
-        .map_or_else(|error| error, |()| StatusCode::Ok)
     })
 }
 

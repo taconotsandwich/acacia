@@ -37,7 +37,7 @@ pub use effects::{
 pub use listeners::{
     acacia_audio_event_get_effective_listeners, acacia_audio_event_get_listeners, acacia_audio_event_set_listeners,
 };
-pub use modulation::{acacia_audio_event_get_modulator, acacia_audio_event_set_modulator};
+pub use modulation::acacia_audio_event_get_modulator;
 pub use nested::{
     acacia_audio_event_get_asset_reference, acacia_audio_event_get_bus, acacia_audio_event_get_child,
     acacia_audio_event_get_inherit_bus, acacia_audio_event_get_inherit_parameters, acacia_audio_event_get_parent,
@@ -48,7 +48,7 @@ pub use parameters::{
     acacia_audio_get_global_parameter, acacia_audio_set_global_parameter,
 };
 pub use placement::acacia_audio_event_set_placement;
-pub use routing::{acacia_audio_event_get_send, acacia_audio_event_remove_send, acacia_audio_event_set_send};
+pub use routing::acacia_audio_event_get_send;
 pub use time_stretch::{
     acacia_audio_event_get_time_stretch, acacia_audio_event_set_tempo, acacia_audio_event_set_time_stretch,
     acacia_audio_event_set_transpose_semitones,

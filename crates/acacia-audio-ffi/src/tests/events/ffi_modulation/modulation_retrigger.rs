@@ -20,14 +20,11 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
         ..modulator(2)
     };
     enter_world(&mut world, |_| {
-        let (status, installed) = set(voice.0, 0, Some(&input));
+        let (status, installed) = set(voice.0, Some(&input));
         assert_eq!(status, StatusCode::Ok);
         assert_ne!(acacia_audio_modulator_restart(Some(&installed)), StatusCode::Ok);
         assert_ne!(acacia_audio_modulator_release(Some(&installed)), StatusCode::Ok);
-        assert!(matches!(
-            receiver.recv().unwrap(),
-            AudioCommand::SetVoiceModulator { .. }
-        ));
+        assert!(matches!(receiver.recv().unwrap(), AudioCommand::SetVoicePreset { .. }));
         assert_eq!(acacia_audio_modulator_release(Some(&installed)), StatusCode::Ok);
         assert!(matches!(
             receiver.recv().unwrap(),
@@ -50,7 +47,7 @@ fn modulator_ffi_controls_preserve_identity_and_queue_order() {
             max: 0.5,
             ..modulator(3)
         };
-        let (status, current) = set(voice.0, 0, Some(&random));
+        let (status, current) = set(voice.0, Some(&random));
         assert_eq!(status, StatusCode::Ok);
         receiver.recv().unwrap();
         assert_eq!(

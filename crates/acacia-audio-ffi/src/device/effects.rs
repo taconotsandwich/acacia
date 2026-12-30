@@ -77,15 +77,6 @@ pub extern "C" fn acacia_audio_effect_get_position(effect: FfiAudioEffectHandle)
 
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_audio_effect_move(effect: FfiAudioEffectHandle, position: u32) -> StatusCode {
-    acacia_ffi_abi::guard(|| {
-        with_effect!(effect, mutate, |owner| owner
-            .move_effect(AudioEffect::from_ffi(effect)?, position as usize))
-    })
-}
-
-#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
-#[unsafe(no_mangle)]
 pub extern "C" fn acacia_audio_effect_remove(effect: FfiAudioEffectHandle) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         with_effect!(effect, mutate, |mixer| mixer

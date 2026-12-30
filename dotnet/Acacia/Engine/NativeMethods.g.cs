@@ -11320,29 +11320,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_move")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_effect_move_native(FfiAudioEffectHandle effect, uint position);
-
-    internal static StatusCode acacia_audio_effect_move(FfiAudioEffectHandle effect, uint position)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_effect_move_native(effect, position);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_effect_move_native(effect, position);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_effect_move", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_effect_remove")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial StatusCode acacia_audio_effect_remove_native(FfiAudioEffectHandle effect);
@@ -14887,29 +14864,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_send")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_set_send_native(uint voice, uint target, float level, byte pre_fader);
-
-    internal static StatusCode acacia_audio_voice_set_send(uint voice, uint target, float level, byte pre_fader)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_voice_set_send_native(voice, target, level, pre_fader);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_voice_set_send_native(voice, target, level, pre_fader);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_send", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_send")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
     private static partial float acacia_audio_voice_get_send_native(uint voice, uint target, byte pre_fader);
@@ -14928,29 +14882,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_get_send", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_remove_send")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_remove_send_native(uint voice, uint target, byte pre_fader);
-
-    internal static StatusCode acacia_audio_voice_remove_send(uint voice, uint target, byte pre_fader)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_voice_remove_send_native(voice, target, pre_fader);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_voice_remove_send_native(voice, target, pre_fader);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_remove_send", __ffiStart);
         }
     }
 
@@ -16316,54 +16247,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Remove this installation and invalidate its handle. A stale handle cannot remove a replacement. Full voice command queues preserve the accepted installation.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_modulator_remove")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_modulator_remove_native(IntPtr handle);
-
-    internal static StatusCode acacia_audio_modulator_remove(IntPtr handle)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_modulator_remove_native(handle);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_modulator_remove_native(handle);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_modulator_remove", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Replace a voice modulator in slot 0..7. Null or kind 0 clears; kinds 1/2/3/4 are LFO/AHDSR/random/sidechain. Sidechain uses source_bus, floor_db, ceiling_db, attack/release seconds, and source_inverted (0/1). Target 0 is volume, 1 is playback rate, and 2 is send level (target_bus and target_pre_fader: 0 post, 1 pre). Target 3 scales the source by amount for an effect parameter selected by target_slot/effect/parameter; limiter lookahead is excluded. Target 4 is stereo pan or spatial balance, clamped to -1..1. Target 5 scales the source by amount in semitones for independent transposition, clamped to -24..24 after all slots; it requires a clip or PCM stream and retains the pitch processor analysis window/lookahead. Combination 0/1/2 is multiply/add/replace, applied in ascending slot order after clock automation, saturating to finite float range per operation and the target range after all slots. Replacement restarts phase. Returns a new installation handle, or id zero when cleared; replacement invalidates prior handles. Null output is rejected without mutation.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_set_modulator")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_voice_set_modulator_native(uint voice, uint slot, IntPtr modulator, IntPtr @out);
-
-    internal static StatusCode acacia_audio_voice_set_modulator(uint voice, uint slot, IntPtr modulator, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_voice_set_modulator_native(voice, slot, modulator, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_voice_set_modulator_native(voice, slot, modulator, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_voice_set_modulator", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_voice_get_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16436,30 +16319,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Configure a modulator for current and future event voices. Updates retry on queue pressure; null or kind 0 clears. Returns a new installation handle, or id zero when cleared; replacement invalidates prior handles. Null output is rejected without mutation.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_modulator")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_modulator_native(uint @event, uint slot, IntPtr modulator, IntPtr @out);
-
-    internal static StatusCode acacia_audio_event_set_modulator(uint @event, uint slot, IntPtr modulator, IntPtr @out)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_event_set_modulator_native(@event, slot, modulator, @out);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_event_set_modulator_native(@event, slot, modulator, @out);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_modulator", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the current installation handle; id zero means an empty slot. Use acacia_audio_modulator_get to read its definition.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_modulator")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16484,30 +16343,6 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Set a voice send for current and future event voices; zero removes it. Queue pressure is retried per voice during event updates.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_set_send")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_set_send_native(uint @event, uint target, float level, byte pre_fader);
-
-    internal static StatusCode acacia_audio_event_set_send(uint @event, uint target, float level, byte pre_fader)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_event_set_send_native(@event, target, level, pre_fader);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_event_set_send_native(@event, target, level, pre_fader);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_set_send", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
     /// <summary>Read the desired event voice-send level, zero when absent, or NaN on error.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_get_send")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -16527,30 +16362,6 @@ internal static partial class NativeMethods
         finally
         {
             FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_get_send", __ffiStart);
-        }
-    }
-
-#endif
-#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_AUDIO
-    /// <summary>Remove a route from current and future event voices.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_audio_event_remove_send")]
-    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_audio_event_remove_send_native(uint @event, uint target, byte pre_fader);
-
-    internal static StatusCode acacia_audio_event_remove_send(uint @event, uint target, byte pre_fader)
-    {
-        if (!FfiCallProfiler.Enabled)
-        {
-            return acacia_audio_event_remove_send_native(@event, target, pre_fader);
-        }
-        var __ffiStart = FfiCallProfiler.GetTimestamp();
-        try
-        {
-            return acacia_audio_event_remove_send_native(@event, target, pre_fader);
-        }
-        finally
-        {
-            FfiCallProfiler.Record("Audio", FfiCallMode.Direct, "acacia_audio_event_remove_send", __ffiStart);
         }
     }
 
