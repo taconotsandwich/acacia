@@ -322,6 +322,15 @@ impl DockState {
             .collect()
     }
 
+    /// Every mounted non-builtin panel (docked or floating), including dormant
+    /// tabs of extensions that have not loaded yet.
+    pub fn mounted_non_builtin_panels(&self) -> Vec<String> {
+        let mut ids = self.tree.mounted_panels();
+        ids.extend(self.floating.iter().cloned());
+        ids.retain(|id| crate::panels::descriptor(id).is_none());
+        ids
+    }
+
     pub fn is_panel_mounted(&self, panel: &str) -> bool {
         self.tree.is_mounted(panel) || self.is_floating(panel)
     }

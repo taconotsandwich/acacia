@@ -63,11 +63,15 @@ impl DockState {
             .collect();
     }
 
-    /// The panels currently torn out into their own floating OS windows, in
-    /// restore order. The startup path iterates this to recreate a window per
-    /// restored float through the same wiring runtime floating uses.
+    /// The loaded panels currently torn out into their own floating OS windows,
+    /// in restore order. Dormant unloaded extension panels remain in `floating`
+    /// for persistence without requesting OS windows until their extension loads.
     pub fn floating_panels(&self) -> Vec<String> {
-        self.floating.clone()
+        self.floating
+            .iter()
+            .filter(|panel| self.is_known_panel(panel))
+            .cloned()
+            .collect()
     }
 
     /// The global user state paths the editor keeps per-project view state

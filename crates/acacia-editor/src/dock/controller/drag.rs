@@ -29,7 +29,7 @@ impl DockState {
     }
 
     pub fn begin_panel_drag(&mut self, source: DockWindow, panel: &str) -> bool {
-        if self.drag.is_some() || !self.is_panel_mounted(panel) {
+        if self.drag.is_some() || !self.is_panel_mounted(panel) || !self.is_known_panel(panel) {
             return false;
         }
         match &source {

@@ -127,8 +127,8 @@ impl EditorServices {
             ),
             None => load_builtin_editor_declarations(&linked),
         });
-        let declarations = match loaded {
-            Ok(declarations) => declarations,
+        let (declarations, preserve_unloaded_tabs) = match loaded {
+            Ok(declarations) => (declarations, false),
             Err(error) if strict => return Err(error.into()),
             Err(error) => {
                 self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
@@ -136,7 +136,7 @@ impl EditorServices {
                     "scripting",
                 ));
                 match load_builtin_editor_declarations(&Default::default()) {
-                    Ok(declarations) => declarations,
+                    Ok(declarations) => (declarations, true),
                     Err(error) => {
                         self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
                             format!("Built-in editor declarations are unavailable: {error}. Repair the editor installation to restore its authoring menus."),
@@ -151,7 +151,7 @@ impl EditorServices {
             }
         };
         phase(1, "editor extensions");
-        self.install_extensions(declarations)?;
+        self.install_extensions_inner(declarations, preserve_unloaded_tabs)?;
         progress(layout_step());
         // The managed startup has restored its extra instances. Register all
         // their panel ids before the saved layout validates its panel set.
@@ -159,6 +159,9 @@ impl EditorServices {
         crate::startup::initialize_dock(&mut self.session.borrow_mut(), &mut self.dock.borrow_mut());
         // A missing layout still reopens the saved instances in their homes.
         self.refresh_managed_windows()?;
+        if !preserve_unloaded_tabs {
+            self.prune_undeclared_extension_tabs();
+        }
         Ok(())
     }
 
@@ -256,7 +259,7 @@ impl EditorServices {
             });
         if let Err(fallback_error) = load_builtin_editor_declarations(&Default::default())
             .map_err(super::ExtensionServiceError::from)
-            .and_then(|declarations| self.install_extensions(declarations))
+            .and_then(|declarations| self.install_extensions_inner(declarations, true))
         {
             self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
                 format!("Built-in editor declarations are unavailable: {fallback_error}"),
@@ -290,7 +293,15 @@ impl EditorServices {
         self.pending_extension_reload.borrow_mut().take()
     }
 
-    pub fn install_extensions(&self, mut loaded: LoadedEditorDeclarations) -> Result<(), super::ExtensionServiceError> {
+    pub fn install_extensions(&self, loaded: LoadedEditorDeclarations) -> Result<(), super::ExtensionServiceError> {
+        self.install_extensions_inner(loaded, false)
+    }
+
+    fn install_extensions_inner(
+        &self,
+        mut loaded: LoadedEditorDeclarations,
+        preserve_unloaded_tabs: bool,
+    ) -> Result<(), super::ExtensionServiceError> {
         if self.agentic_pumping.get() || self.agentic_jobs.borrow().handlers_pending() {
             return Err(super::ExtensionServiceError::AgenticPending);
         }
@@ -317,20 +328,14 @@ impl EditorServices {
         {
             let mut dock = self.dock.borrow_mut();
             let mut panels = crate::managed_editor::presentation::managed_window_panels(&declarations);
-            for id in dock.mounted_extension_panels() {
-                let declaration_id = self
-                    .extension_window_content(&id)
-                    .map(|content| content.declaration_id)
-                    .filter(|id| !id.is_empty())
-                    .unwrap_or_else(|| id.clone());
-                let declaration = declarations.windows.iter().find(|window| window.id == declaration_id);
-                let permitted = declaration.is_some_and(|window| {
-                    id == declaration_id
-                        || window.instances == acacia_script_manifest::editor::EditorWindowInstances::Multiple
-                });
+            for id in dock.mounted_non_builtin_panels() {
+                let (declaration_id, permitted) = self.extension_panel_permission(&id, &declarations);
                 if !permitted {
-                    dock.toggle_panel(&id);
+                    if !preserve_unloaded_tabs {
+                        dock.toggle_panel(&id);
+                    }
                 } else if id != declaration_id
+                    && !panels.iter().any(|panel| panel.id == id)
                     && let Some(template) = panels.iter().find(|panel| panel.id == declaration_id).cloned()
                 {
                     panels.push(acacia_editor::dock::controller::ManagedPanelDescriptor { id, ..template });
@@ -362,6 +367,46 @@ impl EditorServices {
         self.extensions_active.set(true);
         self.session.borrow_mut().publish_snapshot();
         Ok(())
+    }
+
+    fn extension_panel_permission(
+        &self,
+        id: &str,
+        declarations: &crate::managed_editor::ManagedEditorDeclarations,
+    ) -> (String, bool) {
+        let declaration_id = self
+            .extension_window_content(id)
+            .map(|content| content.declaration_id)
+            .filter(|id| !id.is_empty())
+            .unwrap_or_else(|| {
+                if declarations.windows.iter().any(|window| window.id == id) {
+                    id.to_owned()
+                } else {
+                    id.split_once(':')
+                        .map_or_else(|| id.to_owned(), |(declaration, _)| declaration.to_owned())
+                }
+            });
+        let declaration = declarations.windows.iter().find(|window| window.id == declaration_id);
+        let permitted = declaration.is_some_and(|window| {
+            id == declaration_id || window.instances == acacia_script_manifest::editor::EditorWindowInstances::Multiple
+        });
+        (declaration_id, permitted)
+    }
+
+    fn prune_undeclared_extension_tabs(&self) {
+        let declarations = self.managed_editor.borrow();
+        let mut dock = self.dock.borrow_mut();
+        let mut changed = false;
+        for id in dock.mounted_non_builtin_panels() {
+            let (_, permitted) = self.extension_panel_permission(&id, &declarations);
+            if !permitted {
+                dock.toggle_panel(&id);
+                changed = true;
+            }
+        }
+        if changed {
+            dock.resolve();
+        }
     }
 
     pub(super) fn apply_declared_tools_for(
