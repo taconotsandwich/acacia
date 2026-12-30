@@ -72,7 +72,12 @@ Package: `acacia-tilemap`. Zone: tooling.
    fragments, so an unchanged reimport keeps every id and hash.
 5. Tiled tile collision objects become tile collision, and objects of class
    `navigation` become navigation polygons; an unsupported shape is
-   skipped with a warning. Object properties are not emitted.
+   skipped with a warning. Object properties are not emitted. Tiled
+   `wangsets` (`corner`, `edge`, `mixed`), `<transformations>`, and tile
+   `probability` emit into `StoredTileset2D.auto_tile_sets` and per-tile
+   `StoredAutoTile` (boundary sets in Acacia peering order); a tile listed in
+   multiple Wang sets keeps the first and logs a warning naming the tile id
+   and both set names.
 6. Explicit slicing needs `cell_size`, since sprite rectangles may be
    larger than the cell.
 

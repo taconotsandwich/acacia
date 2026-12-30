@@ -583,6 +583,8 @@ fn tiled_tileset_emit_preserves_filter_alpha_and_linear_premultiply() {
         },
         tiles: Vec::new(),
         properties: std::collections::BTreeMap::new(),
+        transformations: acacia_tilemap_core::AutoTileTransforms::default(),
+        wang_sets: Vec::new(),
     };
     let scope = crate::tiled_tileset_emit::TiledTilesetAssetScope::standalone();
     let ctx = acacia_import_test_support::requests::execute_request(

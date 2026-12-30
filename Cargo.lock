@@ -6413,6 +6413,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-tilemap",
  "acacia-tilemap-core",
+ "acacia-tracing-test-support",
  "base64 0.23.1",
  "flate2",
  "glam 0.34.2",

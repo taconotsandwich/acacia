@@ -13,6 +13,7 @@ use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
 pub use crate::tiled_object::{ObjectShape, PropertyValue, TiledObject};
 use crate::tiled_tileset::TiledTileset;
+pub(crate) use common::parse_tiled_color;
 
 // ─── Public AST types ────────────────────────────────────────────────────────
 
