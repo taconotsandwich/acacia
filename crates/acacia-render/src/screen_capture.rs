@@ -135,7 +135,7 @@ fn copy_source<'a>(target: &FrameTarget, textures: &'a TextureStore) -> Option<(
 /// Release readbacks whose script owners or finalizers dropped without calling
 /// `release`, and prune any cancelled or already-released waiting screen
 /// capture entries without touching resource change ticks when idle.
-pub(crate) fn drain_dropped_readbacks_system(world: &mut World) {
+pub fn drain_dropped_readbacks_system(world: &mut World) {
     let has_dropped = world
         .get_resource::<ReadbackRegistry>()
         .is_some_and(|readbacks| !readbacks.dropped_handles().is_empty());

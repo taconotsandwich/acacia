@@ -9,7 +9,7 @@ namespace Acacia.Engine.Compute;
 public sealed class ComputeBuffer : IDisposable
 {
     private ulong _handle;
-    private bool _disposed;
+    private int _disposed;
     private readonly bool _ownsHandle;
     private readonly int _count;
     private readonly int _stride;
@@ -176,31 +176,33 @@ public sealed class ComputeBuffer : IDisposable
     /// <summary>Release the compute buffer resources.</summary>
     public void Dispose()
     {
-        if (!_disposed)
-        {
-            if (_ownsHandle && _handle != 0)
-            {
-                NativeMethods.acacia_compute_buffer_destroy(_handle);
-            }
-            _handle = 0;
-            _disposed = true;
-        }
+        ReleaseHandle();
         GC.SuppressFinalize(this);
     }
 
     ~ComputeBuffer()
     {
-        if (!_disposed)
+        try
         {
-            if (_ownsHandle && _handle != 0)
-                NativeMethods.acacia_compute_buffer_destroy(_handle);
-            _disposed = true;
+            ReleaseHandle();
+        }
+        catch { }
+    }
+
+    private void ReleaseHandle()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            ulong handle = _handle;
+            _handle = 0;
+            if (_ownsHandle && handle != 0)
+                NativeMethods.acacia_compute_buffer_destroy(handle);
         }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(ComputeBuffer));
     }
 

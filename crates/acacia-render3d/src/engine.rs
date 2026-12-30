@@ -94,6 +94,15 @@ pub fn queue_finalized_runtime_mesh(handle: RuntimeMeshHandle) -> bool {
     )
 }
 
+/// Drain every dropped runtime mesh queued on `world`'s
+/// [`RuntimeMeshRegistry`], freeing its CPU and cached GPU buffers.
+pub fn drain_dropped_runtime_meshes(world: &mut acacia_ecs::World) {
+    use acacia_ecs::{IntoSystem, System};
+    let mut system = crate::plugin::destroy_dropped_runtime_meshes_system.into_system();
+    system.initialize(world);
+    system.run(world);
+}
+
 /// Resolve the loaded CPU mesh of `filter`, consulting `runtime_meshes` when a
 /// runtime handle is assigned or the asset handle otherwise.
 pub fn mesh_filter_resolve_mesh(

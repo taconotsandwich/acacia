@@ -348,6 +348,10 @@ fn directly_retained_exports(root: &Path, errors: &mut Vec<String>) -> BTreeSet<
             "retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);",
         ),
         (
+            Some("acacia_test_world_drain_dropped_handles"),
+            "retain_ffi_symbol(crate::test_world::acacia_test_world_drain_dropped_handles as *const () as usize);",
+        ),
+        (
             Some("acacia_test_world_load_float_curve"),
             "retain_ffi_symbol(crate::test_world::acacia_test_world_load_float_curve as *const () as usize);",
         ),

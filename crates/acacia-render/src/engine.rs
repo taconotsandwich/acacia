@@ -60,6 +60,7 @@ pub use crate::render_graph::{
     RenderGraphMaterialExecutorBackend, RenderGraphRendererListInvocation,
 };
 pub use crate::resource::{ResourceSizing, VirtualResourceDesc, VirtualResourceId};
+pub use crate::screen_capture::drain_dropped_readbacks_system;
 pub use crate::script_feature::{HostRenderFeatureDesc, register_host_render_feature_with_desc};
 pub use crate::timestamp_frame::{GpuPassRecorder, profile_gpu_submission};
 

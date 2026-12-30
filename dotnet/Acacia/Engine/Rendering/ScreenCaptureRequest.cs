@@ -9,7 +9,7 @@ namespace Acacia.Engine.Rendering;
 public sealed class ScreenCaptureRequest : IDisposable
 {
     private ulong _handle;
-    private bool _released;
+    private int _released;
     private readonly bool _ownsHandle;
 
     internal ScreenCaptureRequest(ulong handle, bool ownsHandle = false)
@@ -21,13 +21,13 @@ public sealed class ScreenCaptureRequest : IDisposable
     }
 
     /// <summary>Whether the capture has finished and its pixels can be read.</summary>
-    public bool Done => !_released && PollStatus() == 1; // ReadbackStatus::Done
+    public bool Done => Volatile.Read(ref _released) == 0 && PollStatus() == 1; // ReadbackStatus::Done
 
     /// <summary>
     /// Whether the capture failed, as it does when the screen's frames cannot
     /// be copied.
     /// </summary>
-    public bool HasError => !_released && PollStatus() == 2; // ReadbackStatus::Error
+    public bool HasError => Volatile.Read(ref _released) == 0 && PollStatus() == 2; // ReadbackStatus::Error
 
     /// <summary>The width of the captured frame in pixels, known once a frame has taken the capture.</summary>
     public int Width => (int)Size().Width;
@@ -76,12 +76,12 @@ public sealed class ScreenCaptureRequest : IDisposable
     /// <summary>Release the capture, freeing its pixels.</summary>
     public void Release()
     {
-        if (!_released)
+        if (Interlocked.Exchange(ref _released, 1) == 0)
         {
-            if (_ownsHandle)
-                NativeMethods.acacia_screen_capture_release(_handle);
+            ulong handle = _handle;
             _handle = 0;
-            _released = true;
+            if (_ownsHandle && handle != 0)
+                NativeMethods.acacia_screen_capture_release(handle);
         }
     }
 
@@ -93,7 +93,11 @@ public sealed class ScreenCaptureRequest : IDisposable
 
     ~ScreenCaptureRequest()
     {
-        Release();
+        try
+        {
+            Release();
+        }
+        catch { }
     }
 
     private byte[] ReadPixels(uint width, uint height)
@@ -145,7 +149,7 @@ public sealed class ScreenCaptureRequest : IDisposable
 
     private void ThrowIfReleased()
     {
-        if (_released)
+        if (Volatile.Read(ref _released) != 0)
             throw new ObjectDisposedException(nameof(ScreenCaptureRequest));
     }
 

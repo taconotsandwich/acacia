@@ -286,7 +286,7 @@ fn update_camera_aspect_system(
     }
 }
 
-fn destroy_dropped_runtime_meshes_system(
+pub(crate) fn destroy_dropped_runtime_meshes_system(
     runtime_meshes: Option<ResMut<RuntimeMeshRegistry>>,
     mesh_gpu_store: Option<ResMut<MeshGpuStore>>,
     buffers: Option<ResMut<BufferStore>>,

@@ -62,6 +62,14 @@ internal static partial class NativeTestFixtures
     internal static partial StatusCode acacia_test_world_assemble_renderers(uint quality_levels);
 
     /// <summary>
+    /// Drain every dropped GPU, readback, compute and runtime-mesh handle queued on the world
+    /// <see cref="acacia_test_world_install"/> pinned, running the frame release systems.
+    /// </summary>
+    [LibraryImport("acacia_ffi")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    internal static partial StatusCode acacia_test_world_drain_dropped_handles();
+
+    /// <summary>
     /// Clear the script world pointer pinned by
     /// <see cref="acacia_test_world_install"/> and free the underlying world.
     /// Returns zero, and frees nothing, for any handle other than the world
