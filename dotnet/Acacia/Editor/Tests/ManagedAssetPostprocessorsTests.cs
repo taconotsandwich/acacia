@@ -75,6 +75,24 @@ public sealed class ManagedAssetPostprocessorsTests
         );
     }
 
+    [Fact]
+    public void Run_WithProcessorSelector_RunsOnlyThatPostprocessor()
+    {
+        var postprocessors = Postprocessors();
+        var thumbnails = typeof(ThumbnailsPostprocessor).FullName!;
+        Log.Clear();
+
+        var failures = postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":"{{thumbnails}}"}""");
+
+        Assert.Empty(failures);
+        Assert.Equal(new[] { "thumbnails" }, Log);
+
+        var missing = postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":"Missing.Postprocessor"}""");
+        Assert.Single(missing);
+        Assert.Contains("Missing.Postprocessor", missing[0]);
+        Assert.Throws<ArgumentException>(() => postprocessors.Run($$"""{"changes":{{ChangesJson}},"processor":42}"""));
+    }
+
     // Listed out of order: the order, not the listing, decides.
     private static ManagedAssetPostprocessors Postprocessors() =>
         new(

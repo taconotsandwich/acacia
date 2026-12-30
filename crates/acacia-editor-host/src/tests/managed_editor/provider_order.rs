@@ -209,7 +209,8 @@ fn coreclr_and_linked_providers_follow_one_start_order_and_exact_reverse_stop_or
             "cs:second:init:Reload",
             "linked:init:Reload",
         ],
-        "reload must stop providers in exact reverse of start order (Linked then CoreClr) before starting CoreClr then Linked"
+        "reload must stop providers in exact reverse of start order (Linked then CoreClr) \
+         before starting CoreClr then Linked"
     );
 
     // 3. Candidate validation failure must stop neither Linked nor CoreClr.

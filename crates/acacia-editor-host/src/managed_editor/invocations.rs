@@ -24,6 +24,15 @@ impl ExtensionProvider {
     /// shutdown.
     pub(crate) const CODE_STOP_ORDER: [Self; 2] = [Self::Linked, Self::CoreClr];
 
+    /// Tie-break rank matching [`Self::CODE_START_ORDER`] when two providers
+    /// declare equal execution order.
+    pub(crate) fn start_order_rank(self) -> usize {
+        Self::CODE_START_ORDER
+            .iter()
+            .position(|provider| *provider == self)
+            .unwrap_or(Self::CODE_START_ORDER.len())
+    }
+
     /// The provider name the window state file records.
     pub(crate) fn state_name(self) -> &'static str {
         match self {
@@ -43,6 +52,13 @@ pub enum ExtensionLookupError {
     NotRegistered { kind: &'static str, id: String },
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct ProcessorInvocation {
+    pub(crate) provider: ExtensionProvider,
+    pub(crate) type_name: String,
+    pub(crate) order: i32,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ExtensionInvocations {
     coreclr: bool,
@@ -55,6 +71,8 @@ pub struct ExtensionInvocations {
     overlays: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     settings_pages: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     field_drawers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
+    build_processors: Vec<ProcessorInvocation>,
+    asset_postprocessors: Vec<ProcessorInvocation>,
     graph_schemas: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     graph_live_adapters: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
     graph_node_preview_providers: BTreeMap<String, Result<ExtensionProvider, ExtensionLookupError>>,
@@ -104,6 +122,24 @@ impl LoadedEditorDeclarations {
         for drawer in &document.field_drawers {
             insert(&mut invocations.field_drawers, &drawer.attribute, Ok(provider));
         }
+        invocations.build_processors = document
+            .build_processors
+            .iter()
+            .map(|processor| ProcessorInvocation {
+                provider,
+                type_name: processor.type_name.clone(),
+                order: processor.order,
+            })
+            .collect();
+        invocations.asset_postprocessors = document
+            .asset_postprocessors
+            .iter()
+            .map(|processor| ProcessorInvocation {
+                provider,
+                type_name: processor.type_name.clone(),
+                order: processor.order,
+            })
+            .collect();
         for schema in &document.graph_schemas {
             insert(&mut invocations.graph_schemas, &schema.domain, Ok(provider));
         }
@@ -166,6 +202,12 @@ impl LoadedEditorDeclarations {
         for (id, provider) in other.invocations.tools {
             insert(&mut self.invocations.tools, &id, provider);
         }
+        self.invocations
+            .build_processors
+            .extend(other.invocations.build_processors);
+        self.invocations
+            .asset_postprocessors
+            .extend(other.invocations.asset_postprocessors);
         for (domain, provider) in other.invocations.graph_schemas {
             insert(&mut self.invocations.graph_schemas, &domain, provider);
         }
@@ -250,6 +292,18 @@ impl ExtensionInvocations {
     /// The provider of each of the document's gizmo drawers, in its order.
     pub fn gizmos(&self) -> &[ExtensionProvider] {
         &self.gizmos
+    }
+
+    /// Build processors ordered by `(order, provider start rank)`, keeping each
+    /// provider's declaration order for equal keys.
+    pub(crate) fn ordered_build_processors(&self) -> Vec<&ProcessorInvocation> {
+        ordered_processors(&self.build_processors)
+    }
+
+    /// Asset postprocessors ordered by `(order, provider start rank)`, keeping
+    /// each provider's declaration order for equal keys.
+    pub(crate) fn ordered_asset_postprocessors(&self) -> Vec<&ProcessorInvocation> {
+        ordered_processors(&self.asset_postprocessors)
     }
 
     pub fn tool(&self, id: &str) -> Result<ExtensionProvider, ExtensionLookupError> {
@@ -344,6 +398,12 @@ impl ExtensionInvocations {
             .filter(move |(_, provider)| runs(provider, executable))
             .map(|(attribute, _)| attribute.as_str())
     }
+}
+
+fn ordered_processors(processors: &[ProcessorInvocation]) -> Vec<&ProcessorInvocation> {
+    let mut ordered: Vec<&ProcessorInvocation> = processors.iter().collect();
+    ordered.sort_by_key(|processor| (processor.order, processor.provider.start_order_rank()));
+    ordered
 }
 
 fn runs(provider: &Result<ExtensionProvider, ExtensionLookupError>, executable: &[ExtensionProvider]) -> bool {

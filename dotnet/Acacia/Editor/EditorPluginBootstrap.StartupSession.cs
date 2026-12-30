@@ -99,8 +99,8 @@ internal static partial class EditorPluginBootstrap
                 _gizmos,
                 _settingsPages,
                 ComponentEditors,
-                _buildProcessors.Types,
-                _assetPostprocessors.Types,
+                _buildProcessors.Entries,
+                _assetPostprocessors.Entries,
                 _graphs,
                 Routes.Declarations
             );
@@ -245,8 +245,8 @@ internal static partial class EditorPluginBootstrap
                         session._gizmos,
                         session._settingsPages,
                         session.ComponentEditors,
-                        session._buildProcessors.Types,
-                        session._assetPostprocessors.Types,
+                        session._buildProcessors.Entries,
+                        session._assetPostprocessors.Entries,
                         session._graphs,
                         session.Routes.Declarations
                     );

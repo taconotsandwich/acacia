@@ -139,6 +139,7 @@ static PROCESSOR: EditorDeclaration = EditorDeclaration {
     plugin: env!("CARGO_CRATE_NAME"),
     kind: EditorDeclarationKind::BuildProcessor(EditorBuildProcessor {
         type_name: "fixture.processor",
+        order: 0,
     }),
 };
 
@@ -408,4 +409,55 @@ fn typed_processors_are_fresh_ordered_and_use_the_stage_failure_policy() {
         calls.borrow().as_slice(),
         ["typed.stamp.assets", "typed.refuse.assets", "typed.archive.assets"]
     );
+
+    // Selecting a single processor runs only that processor across stages and asset changes.
+    calls.borrow_mut().clear();
+    fail.set(false);
+    let archive_name = concat!(module_path!(), "::Archive");
+    assert_eq!(
+        session
+            .call(
+                "buildProcessors",
+                &json!({"stage": "preprocess", "build": build, "processor": archive_name}),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session
+            .call(
+                "buildProcessors",
+                &json!({"stage": "postprocess", "report": failed_report, "processor": archive_name}),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        session
+            .call(
+                "assetPostprocessors",
+                &json!({
+                    "changes": [{
+                        "kind": "imported", "asset": "00000000-0000-0000-0000-000000000001",
+                        "path": "assets/a.png", "oldPath": null
+                    }],
+                    "processor": archive_name,
+                }),
+            )
+            .unwrap(),
+        json!([])
+    );
+    assert_eq!(
+        calls.borrow().as_slice(),
+        ["typed.archive.pre", "typed.archive.post", "typed.archive.assets"]
+    );
+
+    let missing = session
+        .call(
+            "buildProcessors",
+            &json!({"stage": "preprocess", "build": build, "processor": "missing::Processor"}),
+        )
+        .unwrap();
+    assert_eq!(missing.as_array().unwrap().len(), 1);
+    assert!(missing[0].as_str().unwrap().contains("missing::Processor"));
 }

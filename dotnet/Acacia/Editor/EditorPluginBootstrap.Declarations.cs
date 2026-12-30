@@ -1,5 +1,6 @@
 using System.Reflection;
 using System.Text.Json;
+using Acacia.Editor.Assets;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Graphs;
 using Acacia.Editor.Inspection;
@@ -19,8 +20,8 @@ internal static partial class EditorPluginBootstrap
         IReadOnlyList<GizmoDrawerEntry> gizmos,
         IReadOnlyList<SettingsPageEntry> settingsPages,
         ComponentEditorRegistry inspectors,
-        IReadOnlyList<Type> buildProcessors,
-        IReadOnlyList<Type> assetPostprocessors,
+        IReadOnlyList<EditorBuildProcessorEntry> buildProcessors,
+        IReadOnlyList<EditorAssetPostprocessorEntry> assetPostprocessors,
         ManagedGraphExtensionHost graphs,
         IReadOnlyList<RouteDeclaration> routes
     ) =>
@@ -115,7 +116,11 @@ internal static partial class EditorPluginBootstrap
     private static ComponentTypeDeclaration ToDto(ComponentTypeRef component) =>
         new(component.StableId, component.DisplayName);
 
-    private static ManagedTypeDeclaration ToTypeDto(Type type) => new(type.FullName ?? type.Name);
+    private static ManagedTypeDeclaration ToTypeDto(EditorBuildProcessorEntry entry) =>
+        new(entry.ProcessorType.FullName ?? entry.ProcessorType.Name, entry.Order);
+
+    private static ManagedTypeDeclaration ToTypeDto(EditorAssetPostprocessorEntry entry) =>
+        new(entry.PostprocessorType.FullName ?? entry.PostprocessorType.Name, entry.Order);
 
     private static EditorHookDeclaration ToDto(EditorHookEntry hook) =>
         new(JsonNamingPolicy.CamelCase.ConvertName(hook.Hook.ToString()), hook.TypeName, hook.MethodName, hook.Order);

@@ -33,7 +33,7 @@ Package: none. Zone: tooling.
 | `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`, `EditorElementImage`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
 | `tool`, `viewport`, `gizmos` | Viewport tools (`EditorTool`, `ToolDrawContext`, declarative `ToolHandle` / `ToolHandleEvent`), `SnapSettings`, and gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`) |
-| `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
+| `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors (supporting single-processor `processor` selection alongside batch execution) and tools |
 | `linked`, `linked_editors`, `plugins` | In-process sessions (`CodeLoadReason`, `CodeUnloadReason`, `LinkedEditors`, `LinkedEditorSession`) and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `PresentationOperation`: what a linked session asks of the editor; `EditorDomOp`, `SavedWindow` |
 | `routes`, `assets`, `build`, `context`, `lighting`, `persistence` | `#[route]`, `RouteSchema` and the running invocations, `AssetPostprocessor`, `BuildProcessor` and `BuildPipeline`, `EditorContext` and events, `EditorJobStart` and `EditorLighting`, `OptionsSection`/`SaveBrowserEntry`/`OptionsProjectSettings`/`SaveBrowser` |

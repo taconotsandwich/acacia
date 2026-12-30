@@ -344,10 +344,14 @@ pub fn processor(trait_name: &str, attr: TokenStream, item: TokenStream) -> Toke
             })
             .collect();
         let data = declaration(if trait_name == "BuildProcessor" {
-            quote!(BuildProcessor(#SCRIPT_API::EditorBuildProcessor { type_name: #type_name }))
+            quote!(BuildProcessor(#SCRIPT_API::EditorBuildProcessor {
+                type_name: #type_name,
+                order: #order,
+            }))
         } else {
             quote!(AssetPostprocessor(#SCRIPT_API::EditorAssetPostprocessor {
-                type_name: #type_name
+                type_name: #type_name,
+                order: #order,
             }))
         });
         Ok(quote!(#item #data #(#callbacks)*))

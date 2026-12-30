@@ -97,18 +97,18 @@ fn link_order_cannot_change_the_emitted_document() {
 
 #[test]
 fn asset_postprocessor_declarations_are_emitted_and_sorted_like_build_processors() {
-    let entry = |type_name| EditorDeclaration {
+    let entry = |type_name, order| EditorDeclaration {
         plugin: "asset_rules",
-        kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor { type_name }),
+        kind: EditorDeclarationKind::AssetPostprocessor(EditorAssetPostprocessor { type_name, order }),
     };
-    let entries = [entry("rules::Z"), entry("rules::A")];
+    let entries = [entry("rules::Z", -5), entry("rules::A", 0), entry("rules::B", 0)];
     let document = declarations_from(&entries);
-    let names: Vec<_> = document
+    let ordered: Vec<_> = document
         .asset_postprocessors
         .iter()
-        .map(|entry| entry.type_name.as_str())
+        .map(|entry| (entry.type_name.as_str(), entry.order))
         .collect();
-    assert_eq!(names, ["rules::A", "rules::Z"]);
+    assert_eq!(ordered, [("rules::Z", -5), ("rules::A", 0), ("rules::B", 0)]);
     let json = declarations_json(&entries).unwrap();
     assert_eq!(
         acacia_script_manifest::editor::parse_declarations(&json).unwrap(),

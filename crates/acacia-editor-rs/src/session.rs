@@ -277,7 +277,7 @@ impl EditorPluginSession {
             "toolKey" => self.tools.key(arguments),
             "drawTool" => self.tools.draw(arguments),
             "buildProcessors" => self.build_processors(arguments),
-            "assetPostprocessors" => Ok(self.asset_postprocessors(arguments)),
+            "assetPostprocessors" => self.asset_postprocessors(arguments),
             operation if operation.starts_with("assetPreview") => {
                 self.previews.call(self.context.plugins(), operation, arguments)
             }

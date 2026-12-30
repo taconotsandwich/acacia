@@ -201,6 +201,27 @@ public sealed class ManagedBuildProcessorsTests
     }
 
     [Fact]
+    public void Run_WithProcessorSelector_RunsOnlyThatProcessor()
+    {
+        var processors = Processors();
+        var archive = typeof(ArchiveProcessor).FullName!;
+        Log.Clear();
+
+        Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"{{archive}}"}"""));
+        Assert.Empty(
+            processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}},"processor":"{{archive}}"}""")
+        );
+        Assert.Equal(new[] { "archive pre", "archive post" }, Log);
+
+        var missing = processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"Missing.Processor"}""");
+        Assert.Single(missing);
+        Assert.Contains("Missing.Processor", missing[0]);
+        Assert.Throws<ArgumentException>(() =>
+            processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":42}""")
+        );
+    }
+
+    [Fact]
     public void PlayerBuildJson_ReadsHostProfileIdVerbatim_AndRejectsInvalidValues()
     {
         using var customId = JsonDocument.Parse(

@@ -303,6 +303,8 @@ pub struct AssetPreviewProviderDeclaration {
 #[serde(rename_all = "camelCase")]
 pub struct ManagedTypeDeclaration {
     pub type_name: String,
+    #[serde(default)]
+    pub order: i32,
 }
 
 /// The editor hook kinds, in the order the editor runs them.

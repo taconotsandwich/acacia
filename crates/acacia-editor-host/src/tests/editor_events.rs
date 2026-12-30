@@ -547,13 +547,13 @@ fn log_entry_to_console_preserves_frame_and_stack_trace() {
 fn utc_rfc3339_formats_epoch_leap_day_and_subsecond_ticks() {
     use std::time::{Duration, UNIX_EPOCH};
 
-    assert_eq!(format_utc_rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
+    assert_eq!(wire::format_utc_rfc3339(UNIX_EPOCH), "1970-01-01T00:00:00Z");
     assert_eq!(
-        format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_709_210_096, 500_000_000)),
+        wire::format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_709_210_096, 500_000_000)),
         "2024-02-29T12:34:56.5000000Z"
     );
     assert_eq!(
-        format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_792_454_400, 0)),
+        wire::format_utc_rfc3339(UNIX_EPOCH + Duration::new(1_792_454_400, 0)),
         "2026-10-20T00:00:00Z"
     );
 }
