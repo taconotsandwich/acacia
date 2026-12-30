@@ -61,6 +61,7 @@ pub struct LoadedEditorDeclarations {
     pub linked_plugins: BTreeSet<String>,
     pub(crate) linked_document: Option<ManagedEditorDeclarations>,
     pub(crate) window_state: Option<super::WindowStateRead>,
+    pub(crate) window_state_warnings: Vec<String>,
 }
 
 impl LoadedEditorDeclarations {
@@ -117,6 +118,7 @@ impl LoadedEditorDeclarations {
             linked_plugins: BTreeSet::new(),
             linked_document,
             window_state: None,
+            window_state_warnings: Vec::new(),
         }
     }
 
@@ -137,6 +139,7 @@ impl LoadedEditorDeclarations {
         if other.window_state.is_some() {
             self.window_state = other.window_state;
         }
+        self.window_state_warnings.extend(other.window_state_warnings);
         self.invocations.coreclr |= other.invocations.coreclr;
         for (id, provider) in other.invocations.commands {
             insert(&mut self.invocations.commands, &id, provider);

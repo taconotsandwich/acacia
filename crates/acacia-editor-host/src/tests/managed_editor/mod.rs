@@ -140,7 +140,7 @@ impl DeclarationProducer for FixedJsonProducer {
     fn reload_declarations(
         &self,
         _extra_plugin_assembly: Option<&Path>,
-        _window_state: Option<&super::EditorWindowStateLocation>,
+        _window_state: Option<&super::ManagedWindowStateInput>,
         _engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         _before_stop: &dyn Fn(),

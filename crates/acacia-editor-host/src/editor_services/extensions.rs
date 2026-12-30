@@ -355,6 +355,12 @@ impl EditorServices {
         *self.linked_declarations.borrow_mut() = linked_document;
         self.managed_declaration_revision.set(0);
         self.managed_declarations_rejected.set(false);
+        for warning in loaded.window_state_warnings {
+            self.session.borrow_mut().push_console_entry(ConsoleEntry::warn(
+                format!("Acacia editor window state could not be loaded: {warning}"),
+                "editor extensions",
+            ));
+        }
         self.replace_rust_editor(&loaded.linked_plugins, loaded.window_state);
         self.install_extension_hooks();
         self.install_asset_preview_providers();

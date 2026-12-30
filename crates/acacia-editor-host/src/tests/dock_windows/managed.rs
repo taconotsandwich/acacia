@@ -549,7 +549,7 @@ fn failed_extension_reload_keeps_extension_tabs_in_dock_layout() {
         fn reload_declarations(
             &self,
             _: Option<&std::path::Path>,
-            _: Option<&crate::managed_editor::EditorWindowStateLocation>,
+            _: Option<&crate::managed_editor::ManagedWindowStateInput>,
             _: &[String],
             validate: &dyn Fn(
                 &crate::managed_editor::ManagedEditorDeclarations,
@@ -842,4 +842,156 @@ public sealed class StartupKeptWindow : EditorWindow { }
         );
     }
     clean.shutdown_with_host();
+}
+
+#[test]
+fn managed_window_state_persists_through_host_store_with_linked_entries_and_post_construction_properties() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let fixture = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let project = fixture.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let paths = acacia_paths::AcaciaPaths::from_root(user.path());
+    let location = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, &project).unwrap();
+
+    let empty_fields = acacia_binary::binary_value::encode_table(&acacia_binary::Table::new()).unwrap();
+    let linked_capture = serde_json::json!({
+        "windows": [{
+            "id": "linked.panel",
+            "declarationId": "linked.panel",
+            "fields": empty_fields,
+            "title": "Linked Saved",
+            "minSize": [280.0, 140.0],
+            "maxSize": [null, null],
+            "unsaved": false,
+            "updateInterval": {"secs": 0, "nanos": 100_000_000}
+        }]
+    });
+    crate::managed_editor::write_rust_window_state(&location, "Linked", &linked_capture).unwrap();
+
+    let source = |title: &str, min_w: f32, min_h: f32| {
+        format!(
+            r#"
+using System.Numerics;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("dirty", Title = "Declared Title", Dock = DockArea.Right)]
+public sealed class UnifiedStateWindow : EditorWindow
+{{
+    public int Count = 1;
+    public UnifiedStateWindow()
+    {{
+        Title = "{title}";
+        MinSize = new Vector2({min_w}f, {min_h}f);
+    }}
+
+    [MenuItem("Tests/Mutate Unified")]
+    public static void Mutate()
+    {{
+        var window = EditorWindows.Open<UnifiedStateWindow>();
+        window.Count = 99;
+        window.Title = "Runtime Unified Title";
+    }}
+}}
+"#
+        )
+    };
+
+    let make_services = || {
+        crate::initialize_editor_registry();
+        let (_, logs) = acacia_console::LogCollector::channel();
+        let renderer = || TestWorldView::new(1, 1);
+        Rc::new(
+            EditorServices::new(EditorServiceInputs {
+                session: Rc::new(RefCell::new(acacia_editor::session::EditorSession::new())),
+                managed_editor: Default::default(),
+                dock: acacia_editor::dock::controller::DockState::with_paths(paths.clone()),
+                world_views: Some(crate::world_view::WorldViews {
+                    viewport: Box::new(renderer()),
+                    asset_preview: Box::new(renderer()),
+                    game_view: Box::new(renderer()),
+                    thumbnails: Box::new(renderer()),
+                }),
+                logs,
+            })
+            .unwrap(),
+        )
+    };
+
+    let v1_assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        fixture.path(),
+        &[("DirtyWindow.cs", &source("V1 Title", 300.0, 200.0))],
+    );
+    let first = make_services();
+    {
+        let _host = first.extension_scope();
+        let state = crate::managed_editor::ManagedWindowStateInput::load(location.clone());
+        let declarations = CoreClrDeclarationProducer
+            .startup_declarations(Some(&v1_assembly), Some(&state), &[], &|_| Ok(()))
+            .unwrap();
+        first
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                declarations,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+    }
+    first.dock().borrow_mut().open_or_select_panel("dirty");
+    first.sync_extension_windows();
+    first.execute_extension_command("menu:Tests/Mutate Unified").unwrap();
+    assert_eq!(first.dock().borrow().title_for("dirty"), "Runtime Unified Title");
+    first.shutdown_with_host();
+    drop(first);
+
+    let persisted = std::fs::read(&location.file).unwrap();
+    assert!(
+        !persisted.windows(4).any(|window| window == b"ACWS"),
+        "CoreClr window state must persist through the unified host store, not C# ACWS"
+    );
+    assert_eq!(
+        persisted.windows(4).filter(|window| *window == b"AEWE").count(),
+        2,
+        "both Linked and CoreClr entries must share the unified AEWE entry payload"
+    );
+    assert_eq!(
+        crate::managed_editor::read_rust_window_state(&location, "Linked").unwrap(),
+        (linked_capture.clone(), vec![])
+    );
+
+    let v2_assembly = build_fixture_assembly(
+        &managed_editor_dir(),
+        fixture.path(),
+        &[("DirtyWindow.cs", &source("V2 Title", 420.0, 260.0))],
+    );
+    let second = make_services();
+    {
+        let _host = second.extension_scope();
+        let state = crate::managed_editor::ManagedWindowStateInput::load(location.clone());
+        let declarations = CoreClrDeclarationProducer
+            .startup_declarations(Some(&v2_assembly), Some(&state), &[], &|_| Ok(()))
+            .unwrap();
+        second
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                declarations,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+    }
+    second.sync_extension_windows();
+    assert_eq!(
+        second.dock().borrow().title_for("dirty"),
+        "Runtime Unified Title",
+        "post-construction Title edit must survive restart through the host store"
+    );
+    assert_eq!(
+        second.dock().borrow().panel_min_size("dirty"),
+        Some([420.0, 260.0]),
+        "unchanged constructor MinSize must follow the recompiled assembly on restart"
+    );
+    assert_eq!(
+        crate::managed_editor::read_rust_window_state(&location, "Linked").unwrap(),
+        (linked_capture, vec![])
+    );
+    second.shutdown_with_host();
 }

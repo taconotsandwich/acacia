@@ -26,6 +26,69 @@ pub(super) type StartupTickFn = extern "C" fn() -> i32;
 
 pub(super) const BOOTSTRAP_TYPE: &str = "Acacia.Editor.EditorPluginBootstrap, Acacia.Editor";
 pub(super) static STARTUP_LOAD_GATE: Mutex<()> = Mutex::new(());
+static ACTIVE_STATE_LOCATION: Mutex<Option<super::EditorWindowStateLocation>> = Mutex::new(None);
+
+pub(super) fn persist_captured_window_state(
+    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
+    editor_dll: &Path,
+) {
+    let previous_location = ACTIVE_STATE_LOCATION
+        .lock()
+        .unwrap_or_else(|error| error.into_inner())
+        .take();
+    let captured = read_captured_window_state(runtime, editor_dll);
+    if let (Some(location), Some(states)) = (previous_location, captured)
+        && let Err(error) = super::window_state::write_managed_window_state(&location, &states)
+    {
+        tracing::warn!(
+            target: "editor extensions",
+            "Acacia editor window state could not be saved: {error}"
+        );
+    }
+}
+
+fn read_captured_window_state(
+    runtime: &acacia_script_cs::hosting::runtime::CoreClrRuntime,
+    assembly: &Path,
+) -> Option<Vec<super::window_state::ManagedWindowState>> {
+    // SAFETY: `EditorPluginBootstrap.ReadCapturedWindowState` follows the
+    // two-phase `(out, cap) -> i32` reader ABI.
+    let read: unsafe extern "C" fn(*mut u8, i32) -> i32 =
+        match unsafe { runtime.get_function_pointer(assembly, BOOTSTRAP_TYPE, "ReadCapturedWindowState") } {
+            Ok(read) => read,
+            Err(error) => {
+                tracing::warn!(
+                    target: "editor extensions",
+                    "Acacia editor window state could not be read: {error}"
+                );
+                return None;
+            }
+        };
+    // SAFETY: `ReadCapturedWindowState` follows the two-phase reader ABI and
+    // returns 0 when nothing was captured.
+    let bytes = match unsafe { acacia_editor_protocol::callback::read_bytes(|buffer, capacity| read(buffer, capacity)) }
+    {
+        Ok(bytes) => bytes,
+        Err(acacia_editor_protocol::callback::ExchangeError::InvalidSize(0)) => return None,
+        Err(error) => {
+            tracing::warn!(
+                target: "editor extensions",
+                "Acacia editor window state could not be read: {error:?}"
+            );
+            return None;
+        }
+    };
+    match serde_json::from_slice::<Vec<super::window_state::ManagedWindowState>>(&bytes) {
+        Ok(states) => Some(states),
+        Err(error) => {
+            tracing::warn!(
+                target: "editor extensions",
+                "Acacia editor window state could not be decoded: {error}"
+            );
+            None
+        }
+    }
+}
 
 /// Load (or reload) the editor's startup declarations through the host's default
 /// declaration producer (see [`super::producer`]), which is the CoreCLR one.
@@ -49,33 +112,44 @@ pub fn load_startup_declarations(
 /// session, so a failed candidate leaves its declarations and callbacks intact.
 /// The reload then runs in its fixed order. Stop runs the old code's
 /// `[OnCodeDeinitializing]`, window OnDisable and field capture,
-/// `[OnCodeUnloading]` and unload. `replace_native_plugins` runs next, while no
-/// editor code is running, and says which libraries the new code can import.
-/// Commit runs the new code's `[OnCodeLoaded]`, field restore,
+/// `[OnCodeUnloading]` and unload; the host persists the captured C# window
+/// states through `window_state/store.rs`. `replace_native_plugins` runs next,
+/// while no editor code is running, and says which libraries the new code can
+/// import. Commit runs the new code's `[OnCodeLoaded]`, field restore,
 /// `[OnCodeInitializing]` and window OnEnable, and returns the full document,
 /// which is decoded and validated again.
 pub(super) fn coreclr_startup_declarations(
     extra_plugin_assembly: Option<&Path>,
-    window_state: Option<&super::EditorWindowStateLocation>,
+    window_state: Option<&super::ManagedWindowStateInput>,
     engine_packages: &[String],
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     before_stop: &dyn Fn(),
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(extra_plugin_assembly);
-    paths.state = window_state.cloned();
+    if let Some(state) = window_state {
+        paths.project_identity = Some(state.location.project_identity.clone());
+        paths.saved_windows = Some(state.saved_windows.clone());
+    }
     paths.engine_packages = engine_packages.to_vec();
-    coreclr_declarations(&paths, validate, before_stop, after_stop)
+    coreclr_declarations(
+        &paths,
+        window_state.map(|state| &state.location),
+        validate,
+        before_stop,
+        after_stop,
+    )
 }
 
 pub(super) fn coreclr_builtin_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&EditorPluginPaths::default(), &|_| Ok(()), &|| {}, &|| {
+    coreclr_declarations(&EditorPluginPaths::default(), None, &|_| Ok(()), &|| {}, &|| {
         Ok(NativeLibraries::new())
     })
 }
 
 pub(super) fn coreclr_declarations(
     plugin_paths: &EditorPluginPaths,
+    window_state: Option<&super::EditorWindowStateLocation>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     before_stop: &dyn Fn(),
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
@@ -125,6 +199,7 @@ pub(super) fn coreclr_declarations(
         validate(&candidate)?;
         before_stop();
         let code = stop();
+        persist_captured_window_state(runtime, &editor_dll);
         if code != 0 {
             return Err(ManagedEditorLoadError::BootstrapFailed {
                 code,
@@ -154,6 +229,7 @@ pub(super) fn coreclr_declarations(
                 detail: read_error(host.runtime(), &editor_dll),
             });
         }
+        *ACTIVE_STATE_LOCATION.lock().unwrap_or_else(|error| error.into_inner()) = window_state.cloned();
         // The committed document adds what the new session's hooks
         // registered. The new session is already running, so a conflict here
         // is reported but cannot bring the old one back.

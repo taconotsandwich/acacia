@@ -15,62 +15,60 @@ public sealed class EditorWindowTreeStateTests
     private const string Defaults = "grid:2|default|ignore-case||Edit|default|none|transient=0";
 
     [Fact]
-    public void Window_state_survives_the_store_and_a_bad_value_drops_it_with_one_warning()
+    public void Window_state_survives_capture_and_restore_and_a_bad_value_drops_it_with_one_warning()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-tree-state-" + Guid.NewGuid().ToString("N"));
-        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
         var paths = new[] { typeof(StateWindow).Assembly.Location };
+        IReadOnlyList<EditorPluginBootstrap.EditorWindowState> captured;
+        using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, projectIdentity: "project"))
+        {
+            first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+            Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Fill));
+            captured = first.Stop(EditorReports.Warn);
+        }
+
+        using (
+            var second = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                paths,
+                projectIdentity: "project",
+                savedWindows: captured
+            )
+        )
+            Assert.Equal(Filled, Call(second.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Describe)));
+
+        // The Columns integer becomes a float: the same 8 bytes, the wrong value type.
+        var mutated = captured.ToArray();
+        int index = Array.FindIndex(mutated, state => state.Id == StateWindow.Id);
+        mutated[index] = mutated[index] with { Payload = Retag(mutated[index].Payload, "columns", from: 1, to: 2) };
+
+        var errors = new StringWriter();
+        TextWriter previous = Console.Error;
+        Console.SetError(errors);
         try
         {
-            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
-            {
-                first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
-                Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Fill));
-            }
-
-            using (var second = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
-                Assert.Equal(Filled, Call(second.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Describe)));
-
-            // The Columns integer becomes a float: the same 8 bytes, the wrong value type.
-            var store = new EditorWindowStateStore(location);
-            var states = store.Read().ToArray();
-            int index = Array.FindIndex(states, state => state.Id == StateWindow.Id);
-            states[index] = states[index] with { Payload = Retag(states[index].Payload, "columns", from: 1, to: 2) };
-            store.Write(states);
-
-            var errors = new StringWriter();
-            TextWriter previous = Console.Error;
-            Console.SetError(errors);
-            try
-            {
-                using var third = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location);
-                Assert.Equal(Defaults, Call(third.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Describe)));
-            }
-            finally
-            {
-                Console.SetError(previous);
-            }
-
-            string warning = Assert.Single(errors.ToString().Split(Environment.NewLine), line =>
-                line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal)
+            using var third = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                paths,
+                projectIdentity: "project",
+                savedWindows: mutated
             );
-            Assert.Contains("'layout.columns'", warning, StringComparison.Ordinal);
+            Assert.Equal(Defaults, Call(third.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.Describe)));
         }
         finally
         {
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
+            Console.SetError(previous);
         }
+
+        string warning = Assert.Single(errors.ToString().Split(Environment.NewLine), line =>
+            line.Contains(typeof(StateWindow).FullName!, StringComparison.Ordinal)
+        );
+        Assert.Contains("'layout.columns'", warning, StringComparison.Ordinal);
     }
 
     [Fact]
-    public void A_shutdown_that_cuts_off_pending_work_still_saves_the_window_state()
+    public void A_shutdown_that_cuts_off_pending_work_still_captures_the_window_state()
     {
-        string directory = Path.Combine(Path.GetTempPath(), "acacia-window-tree-state-" + Guid.NewGuid().ToString("N"));
-        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
         var paths = new[] { typeof(StateWindow).Assembly.Location };
         var gate = new TaskCompletionSource();
-        var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location);
+        var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, projectIdentity: "project");
         try
         {
             first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
@@ -79,10 +77,14 @@ public sealed class EditorWindowTreeStateTests
             // shutdown goes on.
             first.Invoke(AwaitGate);
 
-            first.Dispose();
+            var captured = first.Stop(EditorReports.Warn);
             Assert.NotNull(first.UnloadedContext);
 
-            using var second = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location);
+            using var second = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                paths,
+                projectIdentity: "project",
+                savedWindows: captured
+            );
             EditorWindow? restored = second.Windows.OpenWindow(StateWindow.Id);
             Assert.NotNull(restored);
             Assert.Equal(Filled, Call(restored, nameof(StateWindow.Describe)));
@@ -91,8 +93,6 @@ public sealed class EditorWindowTreeStateTests
         {
             gate.TrySetResult();
             first.Dispose();
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
         }
 
         async void AwaitGate() => await gate.Task;
@@ -119,43 +119,39 @@ public sealed class EditorWindowTreeStateTests
     public void Window_base_properties_survive_reload_and_restart()
     {
         const string expected = "Custom Runtime Title|420|260|640|inf|True|25";
-        string directory = Path.Combine(
-            Path.GetTempPath(),
-            "acacia-window-props-state-" + Guid.NewGuid().ToString("N")
-        );
-        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
         var paths = new[] { typeof(StateWindow).Assembly.Location };
-        try
+
+        using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths))
         {
-            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths))
-            {
-                first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
-                Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
-                using var reloaded = EditorPluginBootstrap.ReloadForTesting(first, paths);
-                Assert.Equal(
-                    expected,
-                    Call(reloaded.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
-                );
-            }
-
-            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
-            {
-                first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
-                Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
-            }
-
-            using (var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
-            {
-                Assert.Equal(
-                    expected,
-                    Call(restarted.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
-                );
-            }
+            first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+            Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
+            using var reloaded = EditorPluginBootstrap.ReloadForTesting(first, paths);
+            Assert.Equal(
+                expected,
+                Call(reloaded.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
+            );
         }
-        finally
+
+        IReadOnlyList<EditorPluginBootstrap.EditorWindowState> captured;
+        using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, projectIdentity: "project"))
         {
-            if (Directory.Exists(directory))
-                Directory.Delete(directory, recursive: true);
+            first.Invoke(() => first.Windows.OpenById(StateWindow.Id));
+            Call(first.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.ConfigureProperties));
+            captured = first.Stop(EditorReports.Warn);
+        }
+
+        using (
+            var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                paths,
+                projectIdentity: "project",
+                savedWindows: captured
+            )
+        )
+        {
+            Assert.Equal(
+                expected,
+                Call(restarted.Windows.OpenWindow(StateWindow.Id)!, nameof(StateWindow.DescribeProperties))
+            );
         }
     }
 
@@ -211,7 +207,6 @@ public sealed class EditorWindowTreeStateTests
             "acacia-window-ctor-partial-" + Guid.NewGuid().ToString("N")
         );
         string configFile = Path.Combine(directory, "ctor.txt");
-        var location = new EditorWindowStateLocation("project", Path.Combine(directory, "window-state.bin"));
         var paths = new[] { typeof(ConstructorPropsWindow).Assembly.Location };
         string? previousEnv = Environment.GetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv);
         try
@@ -220,7 +215,8 @@ public sealed class EditorWindowTreeStateTests
             File.WriteAllText(configFile, "V1 Title|300|200");
             Environment.SetEnvironmentVariable(ConstructorPropsWindow.ConfigEnv, configFile);
 
-            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            IReadOnlyList<EditorPluginBootstrap.EditorWindowState> captured;
+            using (var first = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, projectIdentity: "project"))
             {
                 first.Invoke(() => first.Windows.OpenById(ConstructorPropsWindow.Id));
                 EditorWindow initial = first.Windows.OpenWindow(ConstructorPropsWindow.Id)!;
@@ -230,7 +226,7 @@ public sealed class EditorWindowTreeStateTests
                     .Invoke(initial, new object[] { "Runtime Title" });
 
                 File.WriteAllText(configFile, "V2 Title|400|300");
-                using var reloadOne = EditorPluginBootstrap.ReloadForTesting(first, paths, state: location);
+                using var reloadOne = EditorPluginBootstrap.ReloadForTesting(first, paths, projectIdentity: "project");
                 Assert.Equal(
                     "Runtime Title|400|300",
                     Call(
@@ -240,7 +236,11 @@ public sealed class EditorWindowTreeStateTests
                 );
 
                 File.WriteAllText(configFile, "V3 Title|450|320");
-                using var reloadTwo = EditorPluginBootstrap.ReloadForTesting(reloadOne, paths, state: location);
+                using var reloadTwo = EditorPluginBootstrap.ReloadForTesting(
+                    reloadOne,
+                    paths,
+                    projectIdentity: "project"
+                );
                 Assert.Equal(
                     "Runtime Title|450|320",
                     Call(
@@ -248,11 +248,10 @@ public sealed class EditorWindowTreeStateTests
                         nameof(ConstructorPropsWindow.DescribeProperties)
                     )
                 );
+                captured = reloadTwo.Stop(EditorReports.Warn);
             }
 
-            var saved = Assert.Single(new EditorWindowStateStore(location).Read(), state =>
-                state.Id == ConstructorPropsWindow.Id
-            );
+            var saved = Assert.Single(captured, state => state.Id == ConstructorPropsWindow.Id);
             Assert.NotNull(saved.Properties);
             Assert.Equal("Runtime Title", saved.Properties!.Title);
             Assert.Null(saved.Properties.MinSize);
@@ -261,7 +260,13 @@ public sealed class EditorWindowTreeStateTests
             Assert.Null(saved.Properties.UpdateIntervalTicks);
 
             File.WriteAllText(configFile, "V4 Title|480|360");
-            using (var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(paths, state: location))
+            using (
+                var restarted = EditorPluginBootstrap.CreateStartupSessionForTesting(
+                    paths,
+                    projectIdentity: "project",
+                    savedWindows: captured
+                )
+            )
             {
                 Assert.Equal(
                     "Runtime Title|480|360",

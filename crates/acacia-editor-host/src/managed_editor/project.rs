@@ -76,14 +76,35 @@ pub fn load_project_startup_declarations(
     hooks: ReloadHooks<'_>,
 ) -> Result<LoadedEditorDeclarations, ManagedEditorLoadError> {
     let linked = linked_editor_declarations(linked);
-    let mut window_state = user_paths
+    let enabled_packages = if managed.is_some() {
+        crate::project_packages::enabled_packages_for_project(project_root)
+            .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?
+    } else {
+        Vec::new()
+    };
+    let window_state = user_paths
         .map(|paths| super::EditorWindowStateLocation::for_project(paths, project_root))
         .transpose()?;
-    let saved_state = window_state.as_mut().map(|location| {
-        let state = super::read_rust_window_state(location, ExtensionProvider::Linked.state_name());
-        location.ignore_saved_state = state.is_err();
-        state
-    });
+    let mut window_state_warnings = Vec::new();
+    let (saved_state, managed_window_state) = match window_state {
+        Some(location) => {
+            let state = super::read_project_window_state(&location, ExtensionProvider::Linked.state_name());
+            if let Some(error) = state.envelope_error {
+                window_state_warnings.push(error);
+            }
+            if managed.is_some() {
+                window_state_warnings.extend(state.managed_warnings);
+            }
+            (
+                Some(Ok((state.rust_windows, state.rust_warnings))),
+                Some(super::ManagedWindowStateInput {
+                    location,
+                    saved_windows: state.managed_windows,
+                }),
+            )
+        }
+        None => (None, None),
+    };
     let retired = std::cell::Cell::new(false);
     let replaced = std::cell::Cell::new(false);
     let retire_and_replace = || -> Result<super::producer::NativeLibraries, ManagedEditorLoadError> {
@@ -96,13 +117,12 @@ pub fn load_project_startup_declarations(
             Ok((hooks.replace_native_plugins)())
         }
     };
-    let mut declarations = match managed {
-        Some(producer) => LoadedEditorDeclarations::from_provider(
-            producer.reload_declarations(
+    let loaded_managed = match managed {
+        Some(producer) => {
+            let result = producer.reload_declarations(
                 extra_plugin_assembly,
-                window_state.as_ref(),
-                &crate::project_packages::enabled_packages_for_project(project_root)
-                    .map_err(|error| ManagedEditorLoadError::Project(error.to_string()))?,
+                managed_window_state.as_ref(),
+                &enabled_packages,
                 &|candidate| {
                     let mut composed = candidate.clone();
                     composed.append(linked.document.clone(), "managed editor", "package editors")?;
@@ -110,13 +130,26 @@ pub fn load_project_startup_declarations(
                 },
                 hooks.before_stop,
                 &retire_and_replace,
-            )?,
-            ExtensionProvider::CoreClr,
-        ),
+            );
+            match result {
+                Ok(document) => LoadedEditorDeclarations::from_provider(document, ExtensionProvider::CoreClr),
+                Err(error) => {
+                    for warning in window_state_warnings {
+                        tracing::warn!(
+                            target: "editor extensions",
+                            "Acacia editor window state could not be loaded: {warning}"
+                        );
+                    }
+                    return Err(error);
+                }
+            }
+        }
         None => LoadedEditorDeclarations::default(),
     };
+    let mut declarations = loaded_managed;
     declarations.append(linked, "managed editor", "package editors")?;
     declarations.window_state = saved_state;
+    declarations.window_state_warnings = window_state_warnings;
     if !retired.get() {
         (hooks.before_stop)();
     }

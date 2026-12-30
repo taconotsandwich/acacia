@@ -29,9 +29,9 @@ internal static partial class EditorPluginBootstrap
     internal sealed partial class EditorPluginStartupSession : IDisposable
     {
         private readonly NativeEditorHost _host;
-        private readonly EditorWindowStateStore? _stateStore;
+        private readonly bool _hasStatePersistence;
+        private readonly IReadOnlyList<EditorWindowState> _savedWindows;
         private readonly string? _projectIdentity;
-        private readonly bool _ignoreSavedState;
         private EditorHostBridge? _bridge;
         private EditorPluginLoadContext? _loadContext;
         private EditorHookEntry[] _hooks = Array.Empty<EditorHookEntry>();
@@ -56,9 +56,9 @@ internal static partial class EditorPluginBootstrap
             _cancelGrace = TimeSpan.FromMilliseconds(paths.CancelGraceMilliseconds);
             _refresh = _startupRefresh;
             _session = _startupSessionToken;
-            _stateStore = paths.State is null ? null : new EditorWindowStateStore(paths.State);
-            _ignoreSavedState = paths.State?.IgnoreSavedState ?? false;
-            _projectIdentity = paths.State?.ProjectIdentity
+            _hasStatePersistence = paths.ProjectIdentity is not null;
+            _savedWindows = paths.SavedWindows ?? Array.Empty<EditorWindowState>();
+            _projectIdentity = paths.ProjectIdentity
                 ?? (paths.Project is null ? null : Path.GetFullPath(paths.Project));
             _host = new NativeEditorHost(
                 new CallbackEditorHostTransport(StartupHostCallback),
@@ -101,14 +101,14 @@ internal static partial class EditorPluginBootstrap
         internal bool HasProject => _projectIdentity is not null;
 
         internal bool SharesProjectWith(EditorPluginStartupSession previous) =>
-            SharesProject(previous._stateStore is null, previous._projectIdentity);
+            SharesProject(previous._hasStatePersistence, previous._projectIdentity);
 
-        internal bool SharesProject(bool noStateStore, string? projectIdentity) =>
-            (_stateStore is null) == noStateStore
+        internal bool SharesProject(bool hasStatePersistence, string? projectIdentity) =>
+            _hasStatePersistence == hasStatePersistence
             && string.Equals(_projectIdentity, projectIdentity, StringComparison.Ordinal);
 
         internal StoppedWindows CaptureStoppedWindows(IReadOnlyList<EditorWindowState> windows) =>
-            new(_stateStore is null, _projectIdentity, windows);
+            new(_hasStatePersistence, _projectIdentity, windows);
 
         /// <summary>The overlays this session registered and the instances its open viewports hold.</summary>
         internal ManagedEditorOverlayHost Overlays => _host.Overlays;
@@ -256,7 +256,7 @@ internal static partial class EditorPluginBootstrap
                 _started = true;
                 _host.Windows.BeginInitialization();
                 RunHooks(EditorHook.CodeLoaded);
-                previous ??= ReadWindowState();
+                previous ??= _savedWindows;
                 var restored = previous
                     .Select(state => (state.Id, state.DeclarationId, Window: Restore(state)))
                     .ToArray();
@@ -303,30 +303,22 @@ internal static partial class EditorPluginBootstrap
         /// still pending, reporting it to <paramref name="warn"/>, and unload
         /// the assemblies. Returns the captured windows for the next session.
         /// </summary>
-        public IReadOnlyList<EditorWindowState> Stop(Action<string> warn) => Retire(capture: true, warn);
+        public IReadOnlyList<EditorWindowState> Stop(
+            Action<string> warn,
+            Action<IReadOnlyList<EditorWindowState>>? onCaptured = null
+        ) => Retire(capture: true, warn, onCaptured);
 
-        /// <summary>Stop for good, persisting open windows when storage was supplied.</summary>
-        public void Dispose() => Retire(capture: _stateStore is not null, EditorReports.Warn);
+        /// <summary>Stop for good without persisting captured window state.</summary>
+        public void Dispose() => Retire(capture: false, EditorReports.Warn, onCaptured: null);
 
         /// <summary>Unload a session whose start failed without overwriting saved window state.</summary>
-        internal void Abort() => Retire(capture: false, EditorReports.Warn);
+        internal void Abort() => Retire(capture: false, EditorReports.Warn, onCaptured: null);
 
-        private IReadOnlyList<EditorWindowState> ReadWindowState()
-        {
-            try
-            {
-                return _ignoreSavedState
-                    ? Array.Empty<EditorWindowState>()
-                    : _stateStore?.Read() ?? Array.Empty<EditorWindowState>();
-            }
-            catch (Exception error)
-            {
-                EditorReports.Warn($"Acacia editor window state could not be loaded: {error.Message}");
-                return Array.Empty<EditorWindowState>();
-            }
-        }
-
-        private IReadOnlyList<EditorWindowState> Retire(bool capture, Action<string> warn)
+        private IReadOnlyList<EditorWindowState> Retire(
+            bool capture,
+            Action<string> warn,
+            Action<IReadOnlyList<EditorWindowState>>? onCaptured
+        )
         {
             _notifyWrites = false;
             if (_bridge is null)
@@ -380,7 +372,7 @@ internal static partial class EditorPluginBootstrap
                             captured = closed
                                 .Select(entry => Capture(entry.Id, entry.DeclarationId, entry.Window))
                                 .ToArray();
-                            WriteWindowState(captured);
+                            onCaptured?.Invoke(captured);
                         }
                     });
                 }
@@ -719,18 +711,6 @@ internal static partial class EditorPluginBootstrap
                 updateIntervalTicks
             );
             return properties.HasAny ? properties : null;
-        }
-
-        private void WriteWindowState(EditorWindowState[] states)
-        {
-            try
-            {
-                _stateStore?.Write(states);
-            }
-            catch (Exception error)
-            {
-                EditorReports.Warn($"Acacia editor window state could not be saved: {error.Message}");
-            }
         }
 
         private static string WindowTypeKey(Type type) =>

@@ -99,7 +99,7 @@ internal static partial class EditorPluginBootstrap
     private static System.Runtime.InteropServices.GCHandle _assetPreviewHandle;
 
     internal sealed record StoppedWindows(
-        bool NoStateStore,
+        bool HasStatePersistence,
         string? ProjectIdentity,
         IReadOnlyList<EditorWindowState> Windows
     );
@@ -107,6 +107,7 @@ internal static partial class EditorPluginBootstrap
     private static EditorPluginStartupSession? _startupSession;
     private static EditorPluginStartupSession? _pendingSession;
     private static StoppedWindows? _stoppedWindows;
+    private static byte[]? _capturedWindowState;
     private static readonly List<string> NativePlugins = new();
 
     [UnmanagedCallersOnly(EntryPoint = nameof(LoadStartupDeclarations))]
@@ -177,6 +178,7 @@ internal static partial class EditorPluginBootstrap
                 }
 
                 FreeResultHandle();
+                _capturedWindowState = null;
                 var previous = _startupSession;
                 if (previous is not null)
                 {
@@ -189,11 +191,14 @@ internal static partial class EditorPluginBootstrap
                     {
                         // Stop waits out the grace period for work still ending,
                         // then cuts off and reports what is left.
-                        var captured = previous.Stop(EditorReports.Warn);
-                        if (!keepStopped)
+                        previous.Stop(EditorReports.Warn, captured =>
                         {
-                            _stoppedWindows = previous.CaptureStoppedWindows(captured);
-                        }
+                            if (!keepStopped)
+                            {
+                                _stoppedWindows = previous.CaptureStoppedWindows(captured);
+                                _capturedWindowState = JsonSerializer.SerializeToUtf8Bytes(captured, JsonOptions);
+                            }
+                        });
                     }
                     finally
                     {
@@ -277,7 +282,7 @@ internal static partial class EditorPluginBootstrap
                 PublishNativePlugins(librariesJson);
                 _startupSession = next;
                 next.Start(
-                    stopped is not null && next.SharesProject(stopped.NoStateStore, stopped.ProjectIdentity)
+                    stopped is not null && next.SharesProject(stopped.HasStatePersistence, stopped.ProjectIdentity)
                         ? stopped.Windows
                         : null
                 );
@@ -433,6 +438,29 @@ internal static partial class EditorPluginBootstrap
     [UnmanagedCallersOnly(EntryPoint = nameof(ShutdownStartupSession))]
     public static int ShutdownStartupSession() => ShutdownSessions();
 
+    /// <summary>
+    /// Read the window states captured when the previous startup session stopped
+    /// or shut down, as UTF-8 JSON. Returns 0 when nothing was captured; follows
+    /// the two-phase size-query/copy protocol.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(ReadCapturedWindowState))]
+    public static unsafe int ReadCapturedWindowState(byte* output, int capacity)
+    {
+        lock (StartupGate)
+        {
+            var bytes = _capturedWindowState;
+            if (bytes is null)
+                return 0;
+            if (output is null && capacity == 0)
+                return bytes.Length;
+            if (output is null || capacity < bytes.Length)
+                return -1;
+            bytes.CopyTo(new Span<byte>(output, capacity));
+            _capturedWindowState = null;
+            return bytes.Length;
+        }
+    }
+
     internal static int ShutdownSessions()
     {
         try
@@ -445,13 +473,19 @@ internal static partial class EditorPluginBootstrap
                 _pendingSession = null;
                 _startupSession = null;
                 _stoppedWindows = null;
+                _capturedWindowState = null;
                 try
                 {
                     pending?.Dispose();
                 }
                 finally
                 {
-                    running?.Dispose();
+                    if (running is not null)
+                    {
+                        running.Stop(EditorReports.Warn, captured =>
+                            _capturedWindowState = JsonSerializer.SerializeToUtf8Bytes(captured, JsonOptions)
+                        );
+                    }
                 }
             }
             return 0;
@@ -495,7 +529,8 @@ internal static partial class EditorPluginBootstrap
     internal static EditorPluginStartupSession CreateStartupSessionForTesting(
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
-        EditorWindowStateLocation? state = null,
+        string? projectIdentity = null,
+        IReadOnlyList<EditorWindowState>? savedWindows = null,
         IReadOnlyList<string>? enginePackages = null,
         TimeSpan cancelGrace = default
     )
@@ -506,7 +541,8 @@ internal static partial class EditorPluginBootstrap
                 projectPath,
                 enginePackages ?? Array.Empty<string>(),
                 (int)cancelGrace.TotalMilliseconds,
-                state
+                projectIdentity,
+                savedWindows
             )
         );
         session.Start(null);
@@ -522,11 +558,12 @@ internal static partial class EditorPluginBootstrap
         IReadOnlyList<string> pluginPaths,
         string? projectPath = null,
         Action<string>? warn = null,
-        EditorWindowStateLocation? state = null
+        string? projectIdentity = null,
+        IReadOnlyList<EditorWindowState>? savedWindows = null
     )
     {
         var next = EditorPluginStartupSession.Create(
-            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0, state)
+            new EditorPluginPaths(pluginPaths, projectPath, Array.Empty<string>(), 0, projectIdentity, savedWindows)
         );
         var windows = current.Stop(warn ?? EditorReports.Warn);
         next.Start(next.SharesProjectWith(current) ? windows : null);

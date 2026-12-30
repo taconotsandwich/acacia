@@ -103,8 +103,6 @@
     <Compile Include="StartupSnapshotExportsCollection.cs" />
     <Compile Include="EditorStartupSnapshotTests.cs" />
     <Compile Include="EditorUndoTests.cs" />
-    <Compile Include="EditorWindowStateProvidersTests.cs" />
-    <Compile Include="EditorWindowStateStoreTests.cs" />
     <Compile Include="EditorWindowTreeStateTests.cs" />
     <Compile Include="IStateWindowShape.cs" />
     <Compile Include="SplitWindow.cs" />

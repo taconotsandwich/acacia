@@ -1,4 +1,6 @@
-use super::EditorWindowStateLocation;
+use super::{
+    EditorWindowStateLocation, ManagedWindowState, SavedWindowMaxSize, SavedWindowProperties, SavedWindowSize,
+};
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -6,13 +8,17 @@ use std::{
     ffi::OsString,
     io::Write,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WINDOWS: usize = 4096;
 const VERSION: u16 = 0;
+const ENTRY_MAGIC: &[u8; 4] = b"AEWE";
 const ENTRY_VERSION: u16 = 0;
 const CODEC_VERSION: u16 = 0;
+const PROVIDER_CORECLR: &str = "CoreClr";
+const NANOS_PER_TICK: u128 = 100;
 
 #[derive(Clone, Debug, PartialEq)]
 struct Entry {
@@ -50,46 +56,123 @@ impl ReadEntriesError {
     }
 }
 
+/// Both providers' saved window state decoded in one pass over `window-state.bin`.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct ProjectWindowState {
+    pub(crate) envelope_error: Option<String>,
+    pub(crate) rust_windows: Value,
+    pub(crate) rust_warnings: Vec<String>,
+    pub(crate) managed_windows: Vec<ManagedWindowState>,
+    pub(crate) managed_warnings: Vec<String>,
+}
+
+/// Read `window-state.bin` once for both the Rust (`Linked`) and managed
+/// (`CoreClr`) providers, quarantining corrupt envelopes once.
+pub(crate) fn read_project(location: &EditorWindowStateLocation, rust_provider: &str) -> ProjectWindowState {
+    match read_decoded(location) {
+        Ok(decoded) => {
+            let (rust_windows, rust_warnings) = decode_rust_entries(&decoded, rust_provider);
+            let (managed_windows, managed_warnings) = decode_managed_entries(&decoded);
+            ProjectWindowState {
+                envelope_error: None,
+                rust_windows,
+                rust_warnings,
+                managed_windows,
+                managed_warnings,
+            }
+        }
+        Err(error) => ProjectWindowState {
+            envelope_error: Some(error.into_message()),
+            rust_windows: json!({"windows": []}),
+            rust_warnings: Vec::new(),
+            managed_windows: Vec::new(),
+            managed_warnings: Vec::new(),
+        },
+    }
+}
+
 /// The saved windows of the Rust `provider`, `Linked`.
 pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Result<(Value, Vec<String>), String> {
     let decoded = read_decoded(location).map_err(ReadEntriesError::into_message)?;
+    Ok(decode_rust_entries(&decoded, provider))
+}
+
+/// The saved windows of the managed C# (`CoreClr`) provider.
+#[cfg(test)]
+pub(crate) fn read_managed(
+    location: &EditorWindowStateLocation,
+) -> Result<(Vec<ManagedWindowState>, Vec<String>), String> {
+    let decoded = read_decoded(location).map_err(ReadEntriesError::into_message)?;
+    Ok(decode_managed_entries(&decoded))
+}
+
+fn decode_rust_entries(decoded: &DecodedEntries, provider: &str) -> (Value, Vec<String>) {
     let mut windows = vec![];
     let mut failures: Vec<String> = decoded
         .issues
-        .into_iter()
+        .iter()
         .filter(|issue| issue.provider == provider)
         .map(|issue| format!("Rust window '{}' state was ignored: {}", issue.id, issue.reason))
         .collect();
-    for entry in decoded.entries.into_iter().filter(|entry| entry.provider == provider) {
+    for entry in decoded.entries.iter().filter(|entry| entry.provider == provider) {
         let result: Result<Value, String> = (|| {
-            let mut reader = Reader(&entry.payload);
-            if reader.take(4)? != b"ARWS" {
-                return Err("Unsupported Rust window entry format".into());
-            }
-            let version = reader.u16()?;
-            if version != ENTRY_VERSION {
-                return Err(format!(
-                    "Rust window entry: unsupported version {version}; expected {ENTRY_VERSION}"
-                ));
-            }
-            let fields = reader.blob()?.to_vec();
-            let mut metadata: Value = serde_json::from_slice(reader.blob()?).map_err(|error| error.to_string())?;
-            reader.finish()?;
-            if metadata["id"] != entry.id || metadata["declarationId"] != entry.declaration {
-                return Err("Rust window entry identity mismatch".into());
-            }
-            metadata["fields"] = json!(fields);
-            let saved: acacia_editor_rs::native::SavedWindow =
-                serde_json::from_value(metadata.clone()).map_err(|error| error.to_string())?;
+            let (fields, properties) = decode_entry_payload(&entry.payload)?;
+            let title = properties.title.ok_or("Missing Rust window title")?;
+            let min = properties.min_size.ok_or("Missing Rust window minimum size")?;
+            let max = properties.max_size.ok_or("Missing Rust window maximum size")?;
+            let unsaved = properties
+                .has_unsaved_changes
+                .ok_or("Missing Rust window unsaved flag")?;
+            let ticks = properties
+                .update_interval_ticks
+                .ok_or("Missing Rust window update interval")?;
+            let update_interval = ticks_to_duration(ticks)?;
+            let saved = acacia_editor_rs::native::SavedWindow {
+                id: entry.id.clone(),
+                declaration_id: entry.declaration.clone(),
+                fields,
+                title,
+                min_size: [min.width, min.height],
+                max_size: [max.width, max.height],
+                unsaved,
+                update_interval,
+            };
             saved.validate().map_err(|error| error.to_string())?;
-            Ok(metadata)
+            serde_json::to_value(&saved).map_err(|error| error.to_string())
         })();
         match result {
             Ok(window) => windows.push(window),
             Err(error) => failures.push(format!("Rust window '{}' state was ignored: {error}", entry.id)),
         }
     }
-    Ok((json!({"windows": windows}), failures))
+    (json!({"windows": windows}), failures)
+}
+
+fn decode_managed_entries(decoded: &DecodedEntries) -> (Vec<ManagedWindowState>, Vec<String>) {
+    let mut windows = Vec::new();
+    let mut failures: Vec<String> = decoded
+        .issues
+        .iter()
+        .filter(|issue| issue.provider == PROVIDER_CORECLR)
+        .map(|issue| format!("Managed window '{}' state was ignored: {}", issue.id, issue.reason))
+        .collect();
+    for entry in decoded
+        .entries
+        .iter()
+        .filter(|entry| entry.provider == PROVIDER_CORECLR)
+    {
+        match decode_entry_payload(&entry.payload) {
+            Ok((fields, properties)) => windows.push(ManagedWindowState {
+                id: entry.id.clone(),
+                declaration_id: entry.declaration.clone(),
+                type_name: entry.type_name.clone(),
+                payload: fields,
+                properties: (!properties.is_empty()).then_some(properties),
+            }),
+            Err(error) => failures.push(format!("Managed window '{}' state was ignored: {error}", entry.id)),
+        }
+    }
+    (windows, failures)
 }
 
 /// Replace the saved windows of one Rust `provider` with `capture`, keeping
@@ -98,26 +181,28 @@ pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, captur
     let mut incoming = Vec::new();
     let mut incoming_ids = BTreeSet::new();
     for window in capture["windows"].as_array().ok_or("Invalid Rust window capture")? {
-        let id = window["id"].as_str().ok_or("Missing Rust window id")?;
-        let declaration = window["declarationId"]
-            .as_str()
-            .ok_or("Missing Rust window declaration")?;
-        let fields: Vec<u8> = serde_json::from_value(window["fields"].clone()).map_err(|error| error.to_string())?;
-        let mut metadata = window.clone();
-        metadata
-            .as_object_mut()
-            .ok_or("Invalid Rust window metadata")?
-            .remove("fields");
-        let metadata = serde_json::to_vec(&metadata).map_err(|error| error.to_string())?;
-        let mut payload = b"ARWS".to_vec();
-        payload.extend(ENTRY_VERSION.to_le_bytes());
-        blob(&mut payload, &fields)?;
-        blob(&mut payload, &metadata)?;
+        let saved: acacia_editor_rs::native::SavedWindow =
+            serde_json::from_value(window.clone()).map_err(|error| error.to_string())?;
+        saved.validate().map_err(|error| error.to_string())?;
+        let properties = SavedWindowProperties {
+            title: Some(saved.title),
+            min_size: Some(SavedWindowSize {
+                width: saved.min_size[0],
+                height: saved.min_size[1],
+            }),
+            max_size: Some(SavedWindowMaxSize {
+                width: saved.max_size[0],
+                height: saved.max_size[1],
+            }),
+            has_unsaved_changes: Some(saved.unsaved),
+            update_interval_ticks: Some(duration_to_ticks(saved.update_interval)?),
+        };
+        let payload = encode_entry_payload(&saved.fields, Some(&properties))?;
         let entry = Entry {
             provider: provider.into(),
-            id: id.into(),
-            declaration: declaration.into(),
-            type_name: declaration.into(),
+            id: saved.id,
+            declaration: saved.declaration_id.clone(),
+            type_name: saved.declaration_id,
             payload,
         };
         validate(&entry)?;
@@ -126,6 +211,37 @@ pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, captur
         }
         incoming.push(entry);
     }
+    write_provider_entries(location, provider, incoming)
+}
+
+/// Replace the saved windows of the managed C# (`CoreClr`) provider with
+/// `states`, keeping every other provider's.
+pub(crate) fn write_managed(location: &EditorWindowStateLocation, states: &[ManagedWindowState]) -> Result<(), String> {
+    let mut incoming = Vec::with_capacity(states.len());
+    let mut incoming_ids = BTreeSet::new();
+    for state in states {
+        let payload = encode_entry_payload(&state.payload, state.properties.as_ref())?;
+        let entry = Entry {
+            provider: PROVIDER_CORECLR.into(),
+            id: state.id.clone(),
+            declaration: state.declaration_id.clone(),
+            type_name: state.type_name.clone(),
+            payload,
+        };
+        validate(&entry)?;
+        if !incoming_ids.insert(entry.id.clone()) {
+            return Err("Duplicate window state instance id".into());
+        }
+        incoming.push(entry);
+    }
+    write_provider_entries(location, PROVIDER_CORECLR, incoming)
+}
+
+fn write_provider_entries(
+    location: &EditorWindowStateLocation,
+    provider: &str,
+    incoming: Vec<Entry>,
+) -> Result<(), String> {
     let previous = match read_decoded(location) {
         Ok(decoded) => decoded.entries,
         Err(ReadEntriesError::Corrupt(error)) => {
@@ -143,6 +259,61 @@ pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, captur
         .collect();
     entries.extend(incoming);
     write_entries(location, &entries)
+}
+
+fn encode_entry_payload(fields: &[u8], properties: Option<&SavedWindowProperties>) -> Result<Vec<u8>, String> {
+    if let Some(properties) = properties {
+        properties.validate()?;
+    }
+    let properties_bytes = match properties.filter(|props| !props.is_empty()) {
+        Some(props) => serde_json::to_vec(props).map_err(|error| error.to_string())?,
+        None => b"{}".to_vec(),
+    };
+    let mut payload = ENTRY_MAGIC.to_vec();
+    payload.extend(ENTRY_VERSION.to_le_bytes());
+    blob(&mut payload, fields)?;
+    blob(&mut payload, &properties_bytes)?;
+    Ok(payload)
+}
+
+fn decode_entry_payload(payload: &[u8]) -> Result<(Vec<u8>, SavedWindowProperties), String> {
+    let mut reader = Reader(payload);
+    if reader.take(4)? != ENTRY_MAGIC {
+        return Err("Unsupported window entry format".into());
+    }
+    let version = reader.u16()?;
+    if version != ENTRY_VERSION {
+        return Err(format!(
+            "Window entry: unsupported version {version}; expected {ENTRY_VERSION}"
+        ));
+    }
+    let fields = reader.blob()?.to_vec();
+    let properties: SavedWindowProperties =
+        serde_json::from_slice(reader.blob()?).map_err(|error| error.to_string())?;
+    reader.finish()?;
+    properties.validate()?;
+    Ok((fields, properties))
+}
+
+fn duration_to_ticks(duration: Duration) -> Result<i64, String> {
+    if duration.is_zero() {
+        return Err("Invalid window update interval".into());
+    }
+    let ticks = (duration.as_nanos() / NANOS_PER_TICK).max(1);
+    i64::try_from(ticks).map_err(|_| "Invalid window update interval".into())
+}
+
+fn ticks_to_duration(ticks: i64) -> Result<Duration, String> {
+    let ticks = u64::try_from(ticks)
+        .ok()
+        .filter(|ticks| *ticks > 0)
+        .ok_or("Invalid window update interval")?;
+    let nanos = u128::from(ticks)
+        .checked_mul(NANOS_PER_TICK)
+        .ok_or("Invalid window update interval")?;
+    let secs = u64::try_from(nanos / 1_000_000_000).map_err(|_| "Invalid window update interval")?;
+    let subsec_nanos = (nanos % 1_000_000_000) as u32;
+    Ok(Duration::new(secs, subsec_nanos))
 }
 
 #[cfg(test)]
