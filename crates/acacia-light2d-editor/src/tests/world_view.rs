@@ -107,6 +107,20 @@ impl Scene {
             .add_component(entity, PointLight2D::default().with_radius(radius).unwrap());
     }
 
+    fn spot(&mut self, id: &str, transform: WorldTransform2D, radius: f32, inner: f32, outer: f32) {
+        let entity = self.world.spawn();
+        self.world.add_component(entity, transform);
+        self.nodes.insert(entity, id.to_owned());
+        self.world.add_component(
+            entity,
+            SpotLight2D::default()
+                .with_radius(radius)
+                .and_then(|l| l.with_outer_angle(outer))
+                .and_then(|l| l.with_inner_angle(inner))
+                .unwrap(),
+        );
+    }
+
     fn directional(&mut self, id: &str, position: Vec2, direction: Vec2) {
         let entity = self.node(id, position);
         self.world
@@ -203,10 +217,64 @@ fn a_directional_light_draws_three_parallel_rays_the_way_it_shines() {
 fn hiding_the_lighting_gizmos_or_leaving_the_2d_view_hides_the_shapes() {
     let mut scene = Scene::new();
     scene.point("lamp", Vec2::ZERO, 4.0);
+    scene.spot("spot", WorldTransform2D::identity(), 5.0, 0.3, 0.6);
     scene.directional("sun", Vec2::ZERO, Vec2::X);
     assert!(!scene.draw(&[], ViewportViewMode::D2, true).is_empty());
     assert!(scene.draw(&[], ViewportViewMode::D2, false).is_empty());
     assert!(scene.draw(&[], ViewportViewMode::D3, true).is_empty());
+}
+
+#[test]
+fn a_spot_light_draws_its_outer_and_inner_cone_guides_along_rotation() {
+    let mut scene = Scene::new();
+    let origin = Vec2::new(4.0, -3.0);
+    let rotation = std::f32::consts::FRAC_PI_2;
+    let radius = 8.0;
+    let inner = 0.25;
+    let outer = 0.6;
+    scene.spot(
+        "beam",
+        acacia_ecs::engine::world_transform_2d(origin, rotation, Vec2::new(-2.0, 1.0)),
+        radius,
+        inner,
+        outer,
+    );
+
+    let lines = scene.draw(&["beam"], ViewportViewMode::D2, true);
+    assert!(!lines.is_empty(), "SpotLight2D must draw its cone guide");
+    assert!(lines.iter().all(|line| line.width == SCALE as f32), "one logical pixel");
+    assert!(
+        lines.iter().all(|line| line.color == guide(true)),
+        "selected uses accent"
+    );
+
+    let has_ray = |angle: f32| {
+        let tip = origin + Vec2::from_angle(angle) * radius;
+        lines
+            .iter()
+            .any(|line| line.from.abs_diff_eq(origin, 1e-3) && line.to.abs_diff_eq(tip, 1e-3))
+    };
+    assert!(has_ray(rotation - outer), "missing outer -angle ray");
+    assert!(has_ray(rotation + outer), "missing outer +angle ray");
+    assert!(has_ray(rotation - inner), "missing inner -angle ray");
+    assert!(has_ray(rotation + inner), "missing inner +angle ray");
+    assert!(
+        arcs(&lines, guide(true), origin, radius) >= 2,
+        "SpotLight2D must draw arc segments along its radius"
+    );
+
+    // Full-circle outer_angle = PI draws a full circle without stray rays.
+    let mut wide = Scene::new();
+    wide.spot(
+        "wide",
+        acacia_ecs::engine::world_transform_2d(origin, 0.0, Vec2::ONE),
+        radius,
+        PI,
+        PI,
+    );
+    let wide_lines = wide.draw(&[], ViewportViewMode::D2, true);
+    assert_eq!(wide_lines.len(), CIRCLE_SEGMENTS);
+    assert_eq!(arcs(&wide_lines, guide(false), origin, radius), CIRCLE_SEGMENTS);
 }
 
 #[test]
@@ -222,6 +290,7 @@ fn every_2d_light_is_marked_with_the_light_icon() {
         lights,
         [
             "acacia.render2d.PointLight2D",
+            "acacia.render2d.SpotLight2D",
             "acacia.render2d.DirectionalLight2D",
             "acacia.render2d.AmbientLight",
         ]
@@ -244,7 +313,7 @@ fn view_with(component: &str, fields: Table) -> (ViewportRenderer, String, [f32;
 
 #[test]
 fn a_loaded_2d_light_shows_an_icon_a_click_selects_until_the_lighting_gizmos_hide() {
-    for component in ["PointLight2D", "DirectionalLight2D", "AmbientLight"] {
+    for component in ["PointLight2D", "SpotLight2D", "DirectionalLight2D", "AmbientLight"] {
         let (mut renderer, id, [x, y]) = view_with(component, Table::new());
         assert_eq!(renderer.pick_node_at(x, y), Some(id), "{component}'s icon picks it");
         renderer
@@ -288,4 +357,27 @@ fn a_loaded_point_light_keeps_its_authored_shadow_settings() {
     assert!(!light.casts_shadows());
     assert_eq!(light.shadow_strength(), 0.45);
     assert_eq!(light.shadow_softness(), 0.7);
+}
+
+#[test]
+fn a_loaded_spot_light_keeps_its_authored_cone_and_shadow_settings() {
+    let mut fields = Table::new();
+    fields.insert("Radius".to_owned(), Value::Float(9.5));
+    fields.insert("InnerAngle".to_owned(), Value::Float(0.25));
+    fields.insert("OuterAngle".to_owned(), Value::Float(0.8));
+    fields.insert("CastsShadows".to_owned(), Value::Boolean(false));
+    fields.insert("ShadowStrength".to_owned(), Value::Float(0.55));
+    fields.insert("ShadowSoftness".to_owned(), Value::Float(0.65));
+    let (renderer, id, _) = view_with("SpotLight2D", fields);
+    let entity = renderer.node_entity(&id).expect("the node loaded");
+    let world = renderer.world().expect("the view holds a world");
+    let light = world
+        .get_component::<acacia_light2d::SpotLight2D>(entity)
+        .expect("the spot light loaded");
+    assert_eq!(light.radius(), 9.5);
+    assert_eq!(light.inner_angle(), 0.25);
+    assert_eq!(light.outer_angle(), 0.8);
+    assert!(!light.casts_shadows());
+    assert_eq!(light.shadow_strength(), 0.55);
+    assert_eq!(light.shadow_softness(), 0.65);
 }

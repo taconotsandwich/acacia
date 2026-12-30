@@ -2,10 +2,14 @@
 //! view loads keep them, a light icon on each, and the guides of their
 //! shapes in the 2D view while the lighting gizmos show.
 //!
-//! A point light draws the circle its radius reaches. A directional light
+//! A point light draws the circle its radius reaches. A spot light draws
+//! its outer cone rays and radius arc along its world rotation (`+X`), plus
+//! inner cone rays when `0 < inner_angle < outer_angle`. A directional light
 //! has no reach, so it draws three parallel rays the way it shines, a fixed
 //! size on screen. An ambient light has no shape; its icon marks it. Guides
 //! take the palette's guide color, and the accent for every selected light.
+
+use std::f32::consts::{PI, TAU};
 
 use acacia_app::App;
 use acacia_ecs::{Active, WorldTransform2D};
@@ -13,11 +17,11 @@ use acacia_editor_host::viewport_contract::ViewportViewMode;
 use acacia_editor_host::world_view::extensions::{
     WorldViewContext, WorldViewExtension, WorldViewExtensionProvider, WorldViewGuidePainter, WorldViewSurface,
 };
-use acacia_editor_host::world_view::geometry::wire_disc;
+use acacia_editor_host::world_view::geometry::{CIRCLE_SEGMENTS, wire_disc};
 use acacia_editor_host::world_view::stages::{WorldViewAppStage, WorldViewStage};
 use acacia_editor_protocol::viewport::{GizmoIconComponent, GizmoKind};
 use acacia_editor_theme::viewport::rgba_u8;
-use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLight2D};
 use acacia_node::{NodeComponent, NodeComponentRegistry};
 use glam::{Vec2, Vec3};
 
@@ -60,6 +64,57 @@ impl WorldViewExtension for LightShapes2D {
             });
         });
 
+        world.for_each_instance::<SpotLight2D>(Active, |entity, light| {
+            let Some(transform) = world.get_component::<WorldTransform2D>(entity) else {
+                return;
+            };
+            let origin = transform.position();
+            let rotation = transform.rotation();
+            let radius = light.radius();
+            let outer = light.outer_angle();
+            let inner = light.inner_angle();
+            let color = color(entity);
+            let mut draw_world = |from: Vec2, to: Vec2| {
+                if let (Some(from), Some(to)) = (
+                    projection.screen_point(from.extend(0.0)),
+                    projection.screen_point(to.extend(0.0)),
+                ) {
+                    painter.screen_line(from, to, scale, color);
+                }
+            };
+
+            if outer >= PI - 1e-4 {
+                wire_disc(origin.extend(0.0), Vec3::Z, radius, &mut |from, to| {
+                    if let (Some(from), Some(to)) = (projection.screen_point(from), projection.screen_point(to)) {
+                        painter.screen_line(from, to, scale, color);
+                    }
+                });
+                return;
+            }
+
+            if outer <= 1e-4 {
+                draw_world(origin, origin + Vec2::from_angle(rotation) * radius);
+                return;
+            }
+
+            draw_world(origin, origin + Vec2::from_angle(rotation - outer) * radius);
+            draw_world(origin, origin + Vec2::from_angle(rotation + outer) * radius);
+            let segments = ((CIRCLE_SEGMENTS as f32 * (2.0 * outer / TAU)).ceil() as usize).max(2);
+            let mut previous = origin + Vec2::from_angle(rotation - outer) * radius;
+            for step in 1..=segments {
+                let t = step as f32 / segments as f32;
+                let angle = rotation - outer + 2.0 * outer * t;
+                let next = origin + Vec2::from_angle(angle) * radius;
+                draw_world(previous, next);
+                previous = next;
+            }
+
+            if inner > 1e-4 && inner < outer - 1e-4 {
+                draw_world(origin, origin + Vec2::from_angle(rotation - inner) * radius);
+                draw_world(origin, origin + Vec2::from_angle(rotation + inner) * radius);
+            }
+        });
+
         world.for_each_instance::<DirectionalLight2D>(Active, |entity, light| {
             let Some(origin) = position(entity) else {
                 return;
@@ -89,10 +144,12 @@ impl WorldViewExtension for LightShapes2D {
 /// View's app, so the nodes it loads keep their lights.
 pub(crate) fn register_lights(app: &mut App) {
     app.world.register_component::<PointLight2D>("PointLight2D");
+    app.world.register_component::<SpotLight2D>("SpotLight2D");
     app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     app.world.register_component::<AmbientLight>("AmbientLight");
     let mut registry = app.world.resource_mut::<NodeComponentRegistry>();
     acacia_light2d::register_point_light_2d_descriptor(&mut registry);
+    acacia_light2d::register_spot_light_2d_descriptor(&mut registry);
     acacia_light2d::register_directional_light_2d_descriptor(&mut registry);
     acacia_light2d::register_ambient_light_descriptor(&mut registry);
 }
@@ -111,9 +168,13 @@ const LIGHT_SHAPES: WorldViewExtensionProvider = WorldViewExtensionProvider {
 
 /// The scene view marks every 2D light with the light icon, so a light with
 /// nothing else to see can be seen and clicked.
-const LIGHT_ICONS: [GizmoIconComponent; 3] = [
+const LIGHT_ICONS: [GizmoIconComponent; 4] = [
     GizmoIconComponent {
         component: <PointLight2D as NodeComponent>::DESCRIPTOR_KEY,
+        kind: GizmoKind::Light,
+    },
+    GizmoIconComponent {
+        component: <SpotLight2D as NodeComponent>::DESCRIPTOR_KEY,
         kind: GizmoKind::Light,
     },
     GizmoIconComponent {
