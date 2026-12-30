@@ -60,19 +60,17 @@ impl PlaySessionExtension for Input {
         })
     }
 
-    fn before_script_reload(&self, session: &mut PlaySession) {
-        if let Some(mut input) = session.world_mut().get_resource_mut::<InputRes>()
+    fn before_script_reload(&self, world: &mut World) {
+        if let Some(mut input) = world.get_resource_mut::<InputRes>()
             && InputState::of(&input).script_cursor_request(GAME_WINDOW).is_some()
         {
             InputState::of_mut(&mut input).set_script_cursor_request(GAME_WINDOW, None);
         }
-        if session
-            .world()
+        if world
             .get_resource::<acacia_input::CursorState>()
             .is_some_and(|cursor| !cursor.texture.is_nil() || cursor.is_picture_pending())
         {
-            session
-                .world_mut()
+            world
                 .resource_mut::<acacia_input::CursorState>()
                 .withdraw_picture(GAME_WINDOW);
         }

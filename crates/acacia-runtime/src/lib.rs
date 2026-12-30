@@ -327,7 +327,7 @@ pub use managed_scripts::{
     InputHandlerInfo, ManagedInputHandlersError, ManagedPlayError, ManagedPlayOwnerError, ManagedPlayReloadError,
     ManagedPlayScriptReloadReport, ManagedPlayShutdownError, ManagedScriptDetachError, abort_managed_play,
     attach_managed_play, load_managed_play, managed_input_handlers, managed_play_is_loaded, reload_managed_play,
-    teardown_managed_play,
+    reload_managed_play_with, teardown_managed_play,
 };
 #[cfg(any(
     all(not(target_arch = "wasm32"), feature = "scripting-rs"),

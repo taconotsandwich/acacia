@@ -88,12 +88,10 @@ impl PlaySession {
     }
 
     /// Reload the session's scripts through `managed_reload` in place of the
-    /// managed runtime, for a test whose scripts were never built.
+    /// managed runtime, for a test whose scripts were never built. The second
+    /// argument resets package session state once the reload commits.
     #[cfg(any(test, feature = "test-support"))]
-    pub fn set_managed_reload_for_tests(
-        &mut self,
-        managed_reload: fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>,
-    ) {
+    pub fn set_managed_reload_for_tests(&mut self, managed_reload: ManagedReload) {
         self.app.set_managed_reload_for_tests(managed_reload);
     }
 
@@ -113,7 +111,9 @@ pub(super) struct ScriptingState {
 }
 
 type ManagedCleanup = fn(&mut acacia_ecs::World) -> Result<(), String>;
-type ManagedReload = fn(&mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>;
+/// Function pointer replacing `acacia_runtime::reload_managed_play_with` in tests.
+pub type ManagedReload =
+    fn(&mut App, &mut dyn FnMut(&mut World)) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String>;
 
 #[derive(Clone, Debug, Eq, PartialEq, thiserror::Error)]
 pub(super) enum OwnedAppFinishError {
@@ -134,8 +134,11 @@ fn teardown_managed_play(world: &mut acacia_ecs::World) -> Result<(), String> {
         .map_err(|error| error.to_string())
 }
 
-fn reload_managed_play(app: &mut App) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
-    acacia_runtime::reload_managed_play(app).map_err(|error| error.to_string())
+fn reload_managed_play(
+    app: &mut App,
+    before_reattach: &mut dyn FnMut(&mut World),
+) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+    acacia_runtime::reload_managed_play_with(app, before_reattach).map_err(|error| error.to_string())
 }
 
 pub(super) struct OwnedApp {
@@ -218,9 +221,12 @@ impl OwnedApp {
     }
 
     /// Reload the managed scripts of the live session in place.
-    pub(super) fn reload_managed(&mut self) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
+    pub(super) fn reload_managed(
+        &mut self,
+        before_reattach: &mut dyn FnMut(&mut World),
+    ) -> Result<acacia_runtime::ManagedPlayScriptReloadReport, String> {
         let managed_reload = self.managed_reload;
-        managed_reload(self.app_mut())
+        managed_reload(self.app_mut(), before_reattach)
     }
 
     #[cfg(test)]

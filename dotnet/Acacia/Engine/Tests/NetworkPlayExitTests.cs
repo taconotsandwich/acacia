@@ -1,8 +1,10 @@
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Networking;
 using Xunit;
 
 namespace Acacia.Engine.Tests;
 
+[Collection("Acacia HTTP")]
 public sealed class NetworkPlayExitTests
 {
     [Fact]
@@ -49,16 +51,59 @@ public sealed class NetworkPlayExitTests
         }
     }
 
+    [Fact]
+    public void RefusedReloadResume_ReopensNetworkSessionAfterQuiesceFailure()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        var backend = new FailingAdministrativeBackend();
+        try
+        {
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            var session = new NetSession(backend);
+            NetPump.Register(session);
+            SessionManager.ResetDefault(session);
+
+            using NetworkCredentials credentials = NetworkCredentials.JoinTicket(new byte[93]);
+            var options = new NetworkClientOptions
+            {
+                Endpoint = NetworkEndpoint.WebSocket("127.0.0.1", 7777),
+                Credentials = credentials,
+                CredentialTransportPolicy = NetworkCredentialTransportPolicy.AllowUnencryptedLocalDevelopment,
+            };
+            session.StartClient(options);
+
+            Assert.Equal(-1, PlayModeRuntime.InvokeBeginExit());
+            Assert.True(ManagedServiceStartGate.IsBlockedForTests);
+            session.Tick();
+            Assert.Equal(0, backend.TickCalls);
+            Assert.Throws<InvalidOperationException>(() => session.StartClient(options));
+
+            Assert.Equal(0, PlayModeRuntime.InvokeResumeGeneration());
+            Assert.True(ManagedServiceStartGate.IsActive);
+            Assert.False(ManagedServiceStartGate.IsBlockedForTests);
+            session.Tick();
+            Assert.Equal(1, backend.TickCalls);
+        }
+        finally
+        {
+            // FailingAdministrativeBackend throws on its first Dispose call; reset twice so cleanup drains it.
+            SessionManager.ResetForPlayExit();
+            SessionManager.ResetForPlayExit();
+            PlayModeRuntime.ResetManagedPlayForTests();
+        }
+    }
+
     private sealed class FailingAdministrativeBackend : INetBackend
     {
         public int StopCalls { get; private set; }
         public int DisposeCalls { get; private set; }
+        public int TickCalls { get; private set; }
 
         public NetworkTransportKind Kind => NetworkTransportKind.WebSocket;
         public ConnectionId LocalClientId => ConnectionId.None;
         public ulong DroppedEventCount => 0;
 
-        public void Tick() { }
+        public void Tick() => TickCalls++;
 
         public void Listen(NetworkServerOptions options) { }
 

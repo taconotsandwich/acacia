@@ -607,17 +607,23 @@ impl PlayInstance {
             .map_err(|error| SessionPlayError::Backend(Box::new(error)));
         self.hear_stderr();
         self.unlink_ring();
-        // A reload may restart the session, which then holds neither the
-        // Game View's size nor a record of the world it sent, and the game
-        // asks for its cursor and its text input again.
-        self.viewport_sent = None;
-        self.game_window = Default::default();
-        self.reset_world();
-        self.key_labels_sent = false;
+        if result.is_ok() || !self.has_active_backend() {
+            // A reload may restart the session, which then holds neither the
+            // Game View's size nor a record of the world it sent, and the game
+            // asks for its cursor and its text input again.
+            self.viewport_sent = None;
+            self.game_window = Default::default();
+            self.reset_world();
+            self.key_labels_sent = false;
+        }
         if result.is_ok() {
             self.send_key_labels(game_view)
                 .and_then(|()| self.sync_loop())
                 .map_err(|error| SessionPlayError::Backend(Box::new(error)))?;
+        } else if self.has_active_backend() {
+            // Restore the game's own loop if we paused it for the reload, so
+            // the live game runs on without waiting for the next step.
+            let _ = self.sync_loop();
         }
         result
     }

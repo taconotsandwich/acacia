@@ -18,7 +18,7 @@ pub use error::ManagedPlayReloadError;
 pub use error::{ManagedPlayError, ManagedPlayOwnerError, ManagedPlayShutdownError, ManagedScriptDetachError};
 
 #[cfg(not(target_arch = "wasm32"))]
-pub use reload::{ManagedPlayScriptReloadReport, reload_managed_play};
+pub use reload::{ManagedPlayScriptReloadReport, reload_managed_play, reload_managed_play_with};
 pub use shutdown::teardown_managed_play;
 
 #[cfg(any(not(target_arch = "wasm32"), feature = "project-tests"))]

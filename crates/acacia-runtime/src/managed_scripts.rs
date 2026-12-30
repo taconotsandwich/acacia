@@ -42,7 +42,7 @@ pub use play::teardown_managed_play;
 pub use play::{
     ManagedPlayError, ManagedPlayReloadError, ManagedPlayScriptReloadReport, ManagedPlayShutdownError,
     ManagedScriptDetachError, abort_managed_play, attach_managed_play, load_managed_play, managed_play_is_loaded,
-    reload_managed_play,
+    reload_managed_play, reload_managed_play_with,
 };
 
 #[cfg(feature = "scripting")]

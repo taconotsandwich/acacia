@@ -131,6 +131,59 @@ internal static class ManagedServiceStartGate
         }
     }
 
+    internal static void ResumeGeneration(Action resumeSubsystems)
+    {
+        ArgumentNullException.ThrowIfNull(resumeSubsystems);
+        ulong transition;
+        lock (Gate)
+        {
+            if (_state != GateState.Closing)
+                return;
+            checked
+            {
+                transition = ++_transitionEpoch;
+            }
+            _state = GateState.Opening;
+#if ACACIA_BROWSER
+            if (_activeAdmissions != 0)
+            {
+                _state = GateState.Closing;
+                throw new InvalidOperationException(
+                    "Managed service admission remained active during browser play resume."
+                );
+            }
+#else
+            while (_activeAdmissions != 0)
+                Monitor.Wait(Gate);
+#endif
+        }
+
+        try
+        {
+            resumeSubsystems();
+        }
+        catch
+        {
+            lock (Gate)
+            {
+                if (_transitionEpoch == transition && _state == GateState.Opening)
+                    _state = GateState.Closing;
+                Monitor.PulseAll(Gate);
+            }
+            throw;
+        }
+
+        lock (Gate)
+        {
+            if (_transitionEpoch != transition || _state != GateState.Opening)
+            {
+                throw new InvalidOperationException("Managed play generation resume was superseded by shutdown.");
+            }
+            _state = GateState.Active;
+            Monitor.PulseAll(Gate);
+        }
+    }
+
     internal static bool IsActive
     {
         get

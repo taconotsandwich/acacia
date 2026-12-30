@@ -207,7 +207,7 @@ impl PlayModeBackend for RuntimePlayBackend {
     fn reload_scripts(&mut self, _project_root: &Path) -> Result<ScriptReloadResult, PlayError> {
         self.ensure_drivable()?;
         let session = self.session.as_mut().ok_or(PlayError::NotActive)?;
-        let had_managed_runtime = session.scripting.is_some();
+        let had_managed_runtime = acacia_runtime::managed_play_is_loaded(&session.app.world);
         let result = script_reload::reload_scripts(session);
         let managed_runtime_was_terminated =
             result.is_err() && had_managed_runtime && !acacia_runtime::managed_play_is_loaded(&session.app.world);

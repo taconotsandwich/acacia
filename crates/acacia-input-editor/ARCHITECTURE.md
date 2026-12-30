@@ -12,8 +12,9 @@ Package: `acacia-input`. Zone: tooling.
   production input provider, one frame at a time.
 - Reports a session's input state (devices, users, schemes, actions,
   contexts, managed handlers) to the play input debugger.
-- Drops the cursor a session's scripts ask for before they reload, and a
-  request that hides it when the editor frees the game's cursor.
+- Drops the cursor a session's scripts ask for once a reload commits
+  (leaving it alone when a reload is refused), and a request that hides
+  it when the editor frees the game's cursor.
 - Edits the control schemes in the input project settings.
 - Reads the machine's gamepads and the keyboard's labels for Play.
 

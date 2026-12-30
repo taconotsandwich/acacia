@@ -42,7 +42,7 @@ Package: `acacia-core`. Zone: runtime.
 - `ManagedHostKind`: `Editor` or `Player`; decides the capability bits the
   host asks of the managed build.
 - `ReloadCallbacks`: the `ReloadBridge` calls behind a full reload
-  (prepare, serialize, complete, deserialize) and a method-body patch.
+  (prepare, cancel, serialize, complete, deserialize) and a method-body patch.
 - `ScriptingError`: every hosting failure.
 
 ## Flow

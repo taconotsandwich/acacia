@@ -32,7 +32,8 @@ const LIVE: &str = "Game.Enabled";
 const LIVE_ID: u64 = 0x0643_63f9_7c5e_80f0;
 const WITHOUT_FACTORY: &str = "Game.WithoutFactory";
 
-type ManagedReload = fn(&mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String>;
+type ManagedReload =
+    fn(&mut acacia_app::App, &mut dyn FnMut(&mut World)) -> Result<ManagedPlayScriptReloadReport, String>;
 
 thread_local! {
     static ENTER_RESPONSE: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) };
@@ -181,13 +182,16 @@ fn reload(backend: &mut RuntimePlayBackend, managed_reload: ManagedReload) -> Re
     reload_scripts(session)
 }
 
-fn refuse(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+fn refuse(_: &mut acacia_app::App, _: &mut dyn FnMut(&mut World)) -> Result<ManagedPlayScriptReloadReport, String> {
     Err("a service does not stop".to_owned())
 }
 
 /// Fails as the managed runtime does once it detached the scripts: each waits
 /// with its fields by name.
-fn fail_after_the_detach(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+fn fail_after_the_detach(
+    app: &mut acacia_app::App,
+    _: &mut dyn FnMut(&mut World),
+) -> Result<ManagedPlayScriptReloadReport, String> {
     let live = ScriptTypeId::from_raw_unchecked(LIVE_ID);
     let entity = app
         .world
@@ -335,10 +339,10 @@ fn a_reload_brings_back_the_live_scripts_and_leaves_a_waiting_one() {
     author(game_mut(&mut backend), entity, WITHOUT_FACTORY, 5);
     let waiting = records(game(&backend), entity);
 
-    let error = reload(&mut backend, |_| reattach(0)).unwrap_err();
+    let error = reload(&mut backend, |_, _| reattach(0)).unwrap_err();
     assert!(error.to_string().contains("reattached 0/1"), "{error}");
 
-    reload(&mut backend, |_| reattach(1)).expect("the live script is back and the other one waits");
+    reload(&mut backend, |_, _| reattach(1)).expect("the live script is back and the other one waits");
     assert_eq!(records(game(&backend), entity), waiting);
     backend.step(1).expect("the game runs on");
     assert_eq!(records(game(&backend), entity), waiting);
@@ -406,7 +410,7 @@ fn a_reload_runs_while_a_waiting_script_holds_references() {
     author(game_mut(&mut backend), entity, WITHOUT_FACTORY, 5);
     game_mut(&mut backend).add_component(entity, references(entity));
 
-    reload(&mut backend, |_| reattach(1)).expect("the live script is back and the other one waits");
+    reload(&mut backend, |_, _| reattach(1)).expect("the live script is back and the other one waits");
 
     backend.exit().expect("the game stops");
 }
@@ -416,7 +420,7 @@ fn a_reload_may_bring_a_script_the_game_did_not_have() {
     let project = TestProjectDir::new();
     let (mut backend, _) = play(&project);
 
-    reload(&mut backend, |_| reattach(2)).expect("a script now requires another one");
+    reload(&mut backend, |_, _| reattach(2)).expect("a script now requires another one");
     backend.exit().expect("the game stops");
 }
 
@@ -425,9 +429,9 @@ fn a_reload_brings_back_as_many_scripts_as_the_game_had() {
     let project = TestProjectDir::new();
     let (mut backend, _) = play(&project);
 
-    let error = reload(&mut backend, |_| reattach(0)).unwrap_err();
+    let error = reload(&mut backend, |_, _| reattach(0)).unwrap_err();
     assert!(error.to_string().contains("reattached 0/1"), "{error}");
 
-    reload(&mut backend, |_| reattach(1)).expect("the script is back");
+    reload(&mut backend, |_, _| reattach(1)).expect("the script is back");
     backend.exit().expect("the game stops");
 }

@@ -11,6 +11,7 @@ public static partial class AcaciaHttp
     private static HttpClientState _state = InitialState;
     private static readonly object PlayOperationGate = new();
     private static CancellationTokenSource? _playLifetime;
+    private static readonly List<CancellationTokenSource> RetiredPlayLifetimes = new();
     private static int _activeOperations;
     private static int _activePublications;
     private static long _operationEpoch = 0;
@@ -30,6 +31,8 @@ public static partial class AcaciaHttp
 
     internal static void BeginPlayGeneration()
     {
+        CancellationTokenSource? previousLifetime;
+        CancellationTokenSource[]? retired;
         lock (PlayOperationGate)
         {
             if (_playGenerationActive || _activeOperations != 0 || _activePublications != 0)
@@ -38,9 +41,32 @@ public static partial class AcaciaHttp
                     "Outbound HTTP operations must be idle before managed play begins."
                 );
             }
-            _playLifetime?.Dispose();
+            previousLifetime = _playLifetime;
+            retired = RetiredPlayLifetimes.Count > 0 ? RetiredPlayLifetimes.ToArray() : null;
+            RetiredPlayLifetimes.Clear();
             _playLifetime = new CancellationTokenSource();
             _playGenerationActive = true;
+            _playClosing = false;
+        }
+        previousLifetime?.Dispose();
+        if (retired is not null)
+        {
+            foreach (CancellationTokenSource old in retired)
+                old.Dispose();
+        }
+    }
+
+    internal static void ResumePlayGeneration()
+    {
+        lock (PlayOperationGate)
+        {
+            if (!_playGenerationActive)
+                return;
+            if (_playLifetime is { IsCancellationRequested: true })
+            {
+                RetiredPlayLifetimes.Add(_playLifetime);
+                _playLifetime = new CancellationTokenSource();
+            }
             _playClosing = false;
         }
     }
@@ -94,16 +120,24 @@ public static partial class AcaciaHttp
     internal static bool ResetForPlayExit()
     {
         CancellationTokenSource? lifetime;
+        CancellationTokenSource[]? retired;
         lock (PlayOperationGate)
         {
             if (_activeOperations != 0 || _activePublications != 0)
                 return false;
             lifetime = _playLifetime;
             _playLifetime = null;
+            retired = RetiredPlayLifetimes.Count > 0 ? RetiredPlayLifetimes.ToArray() : null;
+            RetiredPlayLifetimes.Clear();
             _playGenerationActive = false;
             _playClosing = false;
         }
         lifetime?.Dispose();
+        if (retired is not null)
+        {
+            foreach (CancellationTokenSource old in retired)
+                old.Dispose();
+        }
         return true;
     }
 

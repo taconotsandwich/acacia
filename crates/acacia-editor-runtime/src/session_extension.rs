@@ -4,6 +4,7 @@
 //! them.
 
 use acacia_app::App;
+use acacia_ecs::World;
 use acacia_editor_play::{PlayCursor, PlayError, PlayInput, PlayInputState, PlayTextInput};
 
 use super::session::PlaySession;
@@ -49,9 +50,9 @@ pub trait PlaySessionExtension: Sync {
         None
     }
 
-    /// Forget what the session's scripts asked of the package, before they
-    /// reload and start over.
-    fn before_script_reload(&self, _session: &mut PlaySession) {}
+    /// Forget what the session's scripts asked of the package once the old
+    /// scripts have exited and before the reloaded ones start over.
+    fn before_script_reload(&self, _world: &mut World) {}
 
     /// Queue a project test's input for the session's game, or `None` when
     /// the package takes no input of its kind.
@@ -125,9 +126,9 @@ pub(super) fn text_input(session: &PlaySession) -> PlayTextInput {
         .unwrap_or_default()
 }
 
-pub(super) fn before_script_reload(session: &mut PlaySession) {
+pub(super) fn before_script_reload(world: &mut World) {
     for extension in linked() {
-        extension.before_script_reload(session);
+        extension.before_script_reload(world);
     }
 }
 

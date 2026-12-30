@@ -180,6 +180,9 @@ fn hot_reload_non_serializable() {
     extern "C" fn mock_prepare() -> i32 {
         0
     }
+    extern "C" fn mock_cancel() -> i32 {
+        0
+    }
     unsafe extern "C" fn mock_serialize(buf: *mut *mut u8, len: *mut i32) -> i32 {
         // SAFETY: `full_reload` calls this mock with `&mut buffer_ptr` and `&mut buffer_len`, live
         // `*mut u8` and `i32` locals on its frame, so both writes are aligned and in bounds.
@@ -204,6 +207,7 @@ fn hot_reload_non_serializable() {
 
     let callbacks = ReloadCallbacks {
         prepare_for_reload: mock_prepare,
+        cancel_reload: mock_cancel,
         serialize_all: mock_serialize,
         complete_reload: mock_complete,
         deserialize_all: mock_deserialize,

@@ -165,7 +165,11 @@ fn the_cursor_icon_the_game_asks_for_reaches_the_editor() {
 
 /// A managed reload that reattaches no script, as one whose scripts ask
 /// the game's window for nothing as they start.
-fn reload_quietly(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+fn reload_quietly(
+    app: &mut acacia_app::App,
+    before_reattach: &mut dyn FnMut(&mut acacia_ecs::World),
+) -> Result<ManagedPlayScriptReloadReport, String> {
+    before_reattach(&mut app.world);
     Ok(ManagedPlayScriptReloadReport {
         mode: ScriptReloadMode::Full,
         patch_requested_without_deltas: false,
@@ -175,14 +179,19 @@ fn reload_quietly(_: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadRepo
 }
 
 /// A managed reload whose scripts lock the cursor as they start.
-fn reload_locking(app: &mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String> {
+fn reload_locking(
+    app: &mut acacia_app::App,
+    before_reattach: &mut dyn FnMut(&mut acacia_ecs::World),
+) -> Result<ManagedPlayScriptReloadReport, String> {
+    let report = reload_quietly(app, before_reattach)?;
     app.world
         .resource_mut::<WindowCommands>()
         .set_cursor_grab(CursorLockMode::Locked);
-    reload_quietly(app)
+    Ok(report)
 }
 
-type ManagedReload = fn(&mut acacia_app::App) -> Result<ManagedPlayScriptReloadReport, String>;
+type ManagedReload =
+    fn(&mut acacia_app::App, &mut dyn FnMut(&mut acacia_ecs::World)) -> Result<ManagedPlayScriptReloadReport, String>;
 
 /// Reload the session's scripts through `managed_reload`, and the cursor
 /// the game then asks for.
@@ -247,6 +256,62 @@ fn a_script_reload_starts_the_game_cursor_over() {
         },
         "scripts that lock the cursor as they start have it"
     );
+    backend.exit().unwrap();
+}
+
+fn reload_refused(
+    _: &mut acacia_app::App,
+    _: &mut dyn FnMut(&mut acacia_ecs::World),
+) -> Result<ManagedPlayScriptReloadReport, String> {
+    Err("the rebuilt scripts cannot be loaded".to_owned())
+}
+
+/// A refused reload leaves the running scripts and their cursor alone.
+#[test]
+fn a_refused_script_reload_keeps_the_game_cursor() {
+    let locked_crosshair = PlayCursor {
+        visible: false,
+        lock: CursorLockMode::Locked,
+        icon: CursorIcon::Crosshair,
+    };
+    let project = acacia_editor_runtime::test_support::TestProjectDir::new();
+    let mut backend = backend();
+    backend
+        .enter(PlaySessionStart::new(&two_root_world(), project.path()))
+        .unwrap();
+    backend.play_session_mut().unwrap().mark_scripts_running_for_tests();
+    lock(&mut backend);
+    backend
+        .play_session_mut()
+        .unwrap()
+        .world_mut()
+        .resource_mut::<WindowCommands>()
+        .set_cursor_icon(CursorIcon::Crosshair);
+    backend.step(1).unwrap();
+    assert_eq!(backend.cursor(), locked_crosshair);
+
+    backend
+        .play_session_mut()
+        .unwrap()
+        .set_managed_reload_for_tests(reload_refused);
+    assert!(backend.reload_scripts(Path::new(".")).is_err());
+
+    assert_eq!(
+        backend.cursor(),
+        locked_crosshair,
+        "a refused reload leaves the game's cursor as it was"
+    );
+    {
+        let world = backend.play_session().unwrap().world();
+        let state = world.resource::<WindowState>();
+        assert_eq!(
+            (state.cursor_grab, state.cursor_visible, state.cursor_icon),
+            (CursorLockMode::Locked, false, CursorIcon::Crosshair),
+            "the game still reads its window's cursor as locked and hidden"
+        );
+    }
+    backend.step(1).unwrap();
+    assert_eq!(backend.cursor(), locked_crosshair);
     backend.exit().unwrap();
 }
 
