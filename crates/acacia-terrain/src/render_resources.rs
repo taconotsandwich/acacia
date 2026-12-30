@@ -135,7 +135,7 @@ impl TerrainRenderResources {
             label: Some("acacia.terrain.linear_sampler".into()),
             mag_filter: acacia_core::FilterMode::Linear,
             min_filter: acacia_core::FilterMode::Linear,
-            mipmap_filter: acacia_core::FilterMode::Linear,
+            mipmap_filter: acacia_core::FilterMode::Nearest,
             ..Default::default()
         })?;
         let view = StreamedBuffer::new("acacia.terrain.view_uniform", BufferUsages::UNIFORM);

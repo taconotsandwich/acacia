@@ -120,32 +120,37 @@ fn gbuffer_fragment_resolves_splatmap_slot_per_fragment() {
     );
 }
 
-/// The `lookup_tile_slot` / `sample_height_multitile` helpers must be
-/// visible to both the vertex and the fragment stage of the gbuffer
-/// pipeline so the per-fragment normal central-difference and the
-/// per-fragment splat sampling agree on the tile slot lookup. The
-/// shadow / debug pipelines do not bind the slot map and must not pull
-/// in these helpers — guarding against accidentally widening the
-/// shared common module to reference `tile_slot_map`.
+/// Every terrain shader module (GBuffer, shadow, debug) must bind
+/// `tile_slot_map` and sample heights through `sample_height_multitile`, so
+/// multi-tile terrains and streamed mip levels read the right tile slot and
+/// resident mip across every pass rather than passing `ring.lod_level` as a
+/// texture-array slot.
 #[test]
-fn slot_map_helpers_live_in_gbuffer_only() {
-    assert!(
-        TERRAIN_GBUFFER_WGSL.contains("fn lookup_tile_slot(world_xz: vec2<f32>) -> u32"),
-        "gbuffer module must declare lookup_tile_slot (shared by vertex and fragment)"
-    );
-    assert!(
-        TERRAIN_GBUFFER_WGSL.contains("fn sample_height_multitile(world_xz: vec2<f32>) -> f32"),
-        "gbuffer module must declare sample_height_multitile"
-    );
-    // Shadow / debug do not bind tile_slot_map. If the helpers were
-    // pulled into terrain_common.wgsl they would reference the
-    // missing binding and break those pipelines.
-    assert!(
-        !TERRAIN_SHADOW_WGSL.contains("fn lookup_tile_slot"),
-        "shadow pipeline must not pull in lookup_tile_slot — it doesn't bind tile_slot_map"
-    );
-    assert!(
-        !TERRAIN_DEBUG_WGSL.contains("fn lookup_tile_slot"),
-        "debug pipeline must not pull in lookup_tile_slot — it doesn't bind tile_slot_map"
-    );
+fn every_terrain_shader_uses_slot_map_height_lookup() {
+    for (name, source) in [
+        ("gbuffer", TERRAIN_GBUFFER_WGSL),
+        ("shadow", TERRAIN_SHADOW_WGSL),
+        ("debug", TERRAIN_DEBUG_WGSL),
+    ] {
+        assert!(
+            source.contains("var<storage, read> tile_slot_map: array<u32>"),
+            "{name} module must bind tile_slot_map"
+        );
+        assert!(
+            source.contains("fn lookup_tile_slot(world_xz: vec2<f32>) -> u32"),
+            "{name} module must declare lookup_tile_slot"
+        );
+        assert!(
+            source.contains("fn sample_height_multitile(world_xz: vec2<f32>) -> f32"),
+            "{name} module must declare sample_height_multitile"
+        );
+        assert!(
+            source.contains("textureSampleLevel(tex, samp, uv, i32(slot), f32(mip))"),
+            "{name} module must sample the tile's resident mip level"
+        );
+        assert!(
+            !source.contains("sample_height(uv, ring.lod_level"),
+            "{name} module must not pass ring.lod_level as a tile slot"
+        );
+    }
 }

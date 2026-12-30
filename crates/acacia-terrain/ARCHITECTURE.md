@@ -85,6 +85,11 @@ Package: `acacia-terrain3d`. Zone: runtime.
 8. `authoring` and `shader-authoring` are tooling features no game edge turns
    on (`edge-feature-purity`). `terrain3d` selects only `dimension-3d`
    (`dependency_contract`).
+9. Each loaded entry of `TerrainGpuStorage`'s tile slot map packs
+   `(uploaded_mip << 24) | slot`, with `SLOT_MAP_UNLOADED` (`u32::MAX`) for
+   absent tiles. G-buffer, forward, shadow and debug shaders share
+   `lookup_tile_slot` and `sample_height_multitile` in `terrain_common.wgsl`
+   so every pass reads each tile's own slot and resident heightmap mip.
 
 ## Dependencies
 

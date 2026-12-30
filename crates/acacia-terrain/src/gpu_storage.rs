@@ -125,10 +125,27 @@ pub struct TerrainGpuStorage {
     last_alloc: Option<TerrainGpuAllocation>,
 }
 
+/// Bit shift for the uploaded heightmap mip level packed into each loaded
+/// entry of the GPU tile slot map.
+///
+/// Loaded entry layout: `(mip << SLOT_MAP_MIP_SHIFT) | slot`.
+/// `SLOT_MAP_UNLOADED` (`u32::MAX`) keeps all upper bits set and never
+/// collides with a valid heightmap mip level.
+pub(crate) const SLOT_MAP_MIP_SHIFT: u32 = 24;
+
+/// Bit mask selecting the texture-array layer slot from a packed slot-map entry.
+pub(crate) const SLOT_MAP_SLOT_MASK: u32 = (1 << SLOT_MAP_MIP_SHIFT) - 1;
+
 /// Sentinel value in the slot map indicating "no tile loaded at
 /// this grid coordinate". The vertex shader checks for this to
 /// avoid sampling a stale heightmap slot.
 pub const SLOT_MAP_UNLOADED: u32 = u32::MAX;
+
+/// Pack a tile's texture-array `slot` and its currently uploaded heightmap
+/// `mip` level into one `tile_slot_map` storage entry.
+pub(crate) const fn pack_slot_map_entry(slot: u32, mip: u32) -> u32 {
+    ((mip & 0xFF) << SLOT_MAP_MIP_SHIFT) | (slot & SLOT_MAP_SLOT_MASK)
+}
 
 impl TerrainGpuStorage {
     /// Construct an empty storage. Textures are allocated by
@@ -324,13 +341,15 @@ impl TerrainGpuStorage {
             return Ok(false);
         }
 
-        // Build the new CPU-side map from the current slot
-        // assignments. `SLOT_MAP_UNLOADED` for missing tiles.
+        // Build the new CPU-side map from the current slot assignments and
+        // each slot's resident heightmap mip. `SLOT_MAP_UNLOADED` marks
+        // missing tiles.
         let mut new_cpu = vec![SLOT_MAP_UNLOADED; needed_entries];
-        for (coord, slot) in &self.tile_slots {
+        for (coord, &slot) in &self.tile_slots {
             if coord.x < grid_size.x && coord.y < grid_size.y {
                 let idx = (coord.y as usize) * (grid_size.x as usize) + (coord.x as usize);
-                new_cpu[idx] = *slot;
+                let mip = self.uploaded_heightmap_mip.get(&slot).copied().unwrap_or(0);
+                new_cpu[idx] = pack_slot_map_entry(slot, mip);
             }
         }
 
@@ -364,6 +383,11 @@ impl TerrainGpuStorage {
     /// buffer's layout matches the terrain's current configuration.
     pub fn slot_map_grid_size(&self) -> UVec2 {
         self.slot_map_grid_size
+    }
+
+    #[cfg(test)]
+    pub(crate) fn slot_map_entries(&self) -> &[u32] {
+        &self.slot_map_cpu
     }
 
     /// Returns the GPU hole-mask storage buffer the fragment shader
