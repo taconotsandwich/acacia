@@ -1,6 +1,8 @@
 //! The editor's tool set: the built-in transform tools and the tools editor
 //! plugins declare, each known by its id.
 
+use acacia_script_manifest::editor::EDITOR_BUILTIN_TOOL_IDS;
+
 impl super::EditorPanelSnapshot {
     pub fn tool_dimension(&self, view: i32) -> &'static str {
         self.nodes
@@ -12,28 +14,35 @@ impl super::EditorPanelSnapshot {
 }
 
 /// A tool the editor always has. Its id is also its built-in icon id.
+#[repr(usize)]
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum BuiltinTool {
-    Select,
-    Move,
-    Rotate,
-    Scale,
+    Select = 0,
+    Move = 1,
+    Rotate = 2,
+    Scale = 3,
+    Universal = 4,
+    Rect = 5,
 }
 
+const _: () = assert!(BuiltinTool::ALL.len() == EDITOR_BUILTIN_TOOL_IDS.len());
+
 impl BuiltinTool {
-    pub const ALL: [Self; 4] = [Self::Select, Self::Move, Self::Rotate, Self::Scale];
+    pub const ALL: [Self; 6] = [
+        Self::Select,
+        Self::Move,
+        Self::Rotate,
+        Self::Scale,
+        Self::Universal,
+        Self::Rect,
+    ];
 
     pub fn from_id(id: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|tool| tool.id() == id)
     }
 
     pub const fn id(self) -> &'static str {
-        match self {
-            Self::Select => "select",
-            Self::Move => "move",
-            Self::Rotate => "rotate",
-            Self::Scale => "scale",
-        }
+        EDITOR_BUILTIN_TOOL_IDS[self as usize]
     }
 
     pub const fn display_name(self) -> &'static str {
@@ -42,6 +51,8 @@ impl BuiltinTool {
             Self::Move => "Move",
             Self::Rotate => "Rotate",
             Self::Scale => "Scale",
+            Self::Universal => "Universal",
+            Self::Rect => "Rect",
         }
     }
 
@@ -51,6 +62,8 @@ impl BuiltinTool {
             Self::Move => 10,
             Self::Rotate => 20,
             Self::Scale => 30,
+            Self::Universal => 40,
+            Self::Rect => 50,
         }
     }
 }

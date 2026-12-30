@@ -18,12 +18,9 @@ pub fn apply_active_tool(renderer: &mut dyn WorldView, tool: &ToolId) {
         Some(BuiltinTool::Move) => Some(GizmoTool::Move),
         Some(BuiltinTool::Rotate) => Some(GizmoTool::Rotate),
         Some(BuiltinTool::Scale) => Some(GizmoTool::Scale),
-        Some(BuiltinTool::Select) => None,
-        None => match tool.as_str() {
-            "universal" => Some(GizmoTool::Universal),
-            "rect" => Some(GizmoTool::Rect),
-            _ => None,
-        },
+        Some(BuiltinTool::Universal) => Some(GizmoTool::Universal),
+        Some(BuiltinTool::Rect) => Some(GizmoTool::Rect),
+        Some(BuiltinTool::Select) | None => None,
     };
     renderer.set_gizmo_visible(gizmo.is_some());
     if let Some(gizmo) = gizmo {

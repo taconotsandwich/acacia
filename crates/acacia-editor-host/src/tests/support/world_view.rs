@@ -133,6 +133,8 @@ pub struct TestWorldView {
     pub(crate) tool_handle_visual: ToolHandleOverlayVisual,
     pub(crate) camera_view: Option<GizmoCameraView>,
     camera_override: Option<TestCameraOverride>,
+    pub(crate) gizmo_tool: GizmoTool,
+    pub(crate) gizmo_visible: bool,
 }
 
 impl TestWorldView {
@@ -163,6 +165,8 @@ impl TestWorldView {
             pointer_script: None,
             anchor_script: None,
             gizmo_pivot: Rc::default(),
+            gizmo_tool: GizmoTool::Move,
+            gizmo_visible: false,
             framed_origin: Rc::default(),
             project_root: None,
             fail_import_store_mount: false,
@@ -517,9 +521,13 @@ impl WorldView for TestWorldView {
         self.gizmo_pivot.set(Some(pivot));
     }
 
-    fn set_gizmo_tool(&mut self, _tool: GizmoTool) {}
+    fn set_gizmo_tool(&mut self, tool: GizmoTool) {
+        self.gizmo_tool = tool;
+    }
 
-    fn set_gizmo_visible(&mut self, _visible: bool) {}
+    fn set_gizmo_visible(&mut self, visible: bool) {
+        self.gizmo_visible = visible;
+    }
 
     fn set_snap_settings(&mut self, _snap: SnapSettings) {}
 

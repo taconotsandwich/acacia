@@ -121,9 +121,9 @@ Package: `acacia-editor`. Zone: tooling.
 - `acacia-editor-protocol`, `acacia-editor-play`, `acacia-editor-theme`, `acacia-api-desc`,
   `acacia-api-manifest`, `acacia-app`, `acacia-asset`, `acacia-node` (packed references),
   `acacia-ecs`, `acacia-import` (`acacia-rendering`, `acacia-ui`, `shader-compiler`),
-  `acacia-project`, `acacia-engine-packages`, `acacia-scripting-build`, `acacia-script-fields`,
-  `acacia-inspection`, `acacia-profiler`, `acacia-render`, `acacia-ui-controls`, `acacia-pkg`,
-  `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
+  `acacia-project`, `acacia-engine-packages`, `acacia-script-manifest`, `acacia-scripting-build`,
+  `acacia-script-fields`, `acacia-inspection`, `acacia-profiler`, `acacia-render`,
+  `acacia-ui-controls`, `acacia-pkg`, `acacia-fs`, `acacia-paths`, `toml_edit`, `image`.
 - Dependents: `acacia-editor-ffi`, `acacia-editor-host`, `acacia-editor-app`,
   `acacia-editor-cli`, `acacia-editor-runtime` and the package editor crates.
 

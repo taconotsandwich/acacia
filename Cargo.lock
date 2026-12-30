@@ -2147,6 +2147,7 @@ dependencies = [
  "acacia-project",
  "acacia-render",
  "acacia-script-fields",
+ "acacia-script-manifest",
  "acacia-scripting-build",
  "acacia-scripting-core",
  "acacia-ui-controls",

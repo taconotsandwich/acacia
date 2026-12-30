@@ -235,6 +235,8 @@ public sealed partial class EditorApiSurfaceTests
                 var (id, icon) in new[]
                 {
                     ("move", "assets/icons/move.png"),
+                    ("universal", "assets/icons/universal.png"),
+                    ("rect", "assets/icons/rect.png"),
                     ("acacia.tests.tool.heroicon", "move"),
                     ("acacia.tests.tool.capitalised", "Assets/Icons/Paint.png"),
                     ("acacia.tests.tool.backslash", "assets\\icons\\paint.png"),

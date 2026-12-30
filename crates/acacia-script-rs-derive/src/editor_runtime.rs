@@ -34,7 +34,7 @@ fn tool_registration(attr: TokenStream, item: &TokenStream) -> syn::Result<Token
             ));
         }
     };
-    if matches!(id.value().as_str(), "select" | "move" | "rotate" | "scale") {
+    if acacia_script_manifest::editor::is_builtin_tool_id(&id.value()) {
         return Err(syn::Error::new_spanned(id, "Built-in tool ids cannot be redeclared"));
     }
     let (mut name, mut icon, mut order, mut component, mut dimensions) = (None, None, None, None, None);

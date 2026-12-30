@@ -647,3 +647,50 @@ fn asset_actions_and_preview_providers_validate_extensions_with_optional_leading
         );
     }
 }
+
+#[test]
+fn plugin_tools_cannot_redeclare_builtin_tool_ids() {
+    for id in ["select", "move", "rotate", "scale", "universal", "rect"] {
+        let document = json!({"tools":[{
+            "id": id,
+            "displayName": "Custom",
+            "icon": "assets/icons/custom.png",
+            "order": 0
+        }]})
+        .to_string();
+        let error = parse_declarations(&document).unwrap_err();
+        assert!(
+            matches!(&error, DeclarationError::BuiltinToolId { id: actual } if actual == id),
+            "{id}: {error}"
+        );
+    }
+    for id in ["Select", "universal.custom", "rect-tool"] {
+        let document = json!({"tools":[{
+            "id": id,
+            "displayName": "Custom",
+            "icon": "assets/icons/custom.png",
+            "order": 0
+        }]})
+        .to_string();
+        parse_declarations(&document).unwrap_or_else(|error| panic!("{id} should be accepted: {error}"));
+    }
+}
+
+#[test]
+fn csharp_builtin_tool_ids_match_rust_definition() {
+    let cs_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../dotnet/Acacia/Shared/EditorDeclarationValidation.cs");
+    let source = std::fs::read_to_string(&cs_path).unwrap();
+    let line = source
+        .lines()
+        .find(|line| line.contains("BuiltinToolIds"))
+        .expect("EditorDeclarationValidation.cs must declare BuiltinToolIds");
+    let start = line.find('{').expect("BuiltinToolIds initializer start");
+    let end = line.rfind('}').expect("BuiltinToolIds initializer end");
+    let cs_ids: Vec<&str> = line[start + 1..end]
+        .split(',')
+        .map(|part| part.trim().trim_matches('"'))
+        .filter(|part| !part.is_empty())
+        .collect();
+    assert_eq!(cs_ids, EDITOR_BUILTIN_TOOL_IDS);
+}

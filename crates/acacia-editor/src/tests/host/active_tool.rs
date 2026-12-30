@@ -26,15 +26,23 @@ fn viewport_active_tool_gets_sets_and_refuses_unknown_or_inactive_tools() {
     assert_eq!(active(&mut host), "select");
     assert!(set(&mut host, "move").is_success());
     assert_eq!(active(&mut host), "move");
+    assert!(set(&mut host, "universal").is_success());
+    assert_eq!(active(&mut host), "universal");
+    assert!(set(&mut host, "rect").is_success());
+    assert_eq!(active(&mut host), "rect");
     assert!(!set(&mut host, "unknown").is_success());
-    assert_eq!(active(&mut host), "move");
+    assert_eq!(active(&mut host), "rect");
     assert!(!set(&mut host, "health").is_success());
-    assert_eq!(active(&mut host), "move");
+    assert_eq!(active(&mut host), "rect");
     assert!(
         !host
             .dispatch(request().with_argument("value", EditorHostValue::U64(1)))
             .is_success()
     );
+    assert_eq!(active(&mut host), "rect");
+    assert!(host.session.undo().is_success());
+    assert_eq!(active(&mut host), "universal");
+    assert!(host.session.undo().is_success());
     assert_eq!(active(&mut host), "move");
     assert!(host.session.undo().is_success());
     assert_eq!(active(&mut host), "select");

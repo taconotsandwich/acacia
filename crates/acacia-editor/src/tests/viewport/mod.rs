@@ -125,7 +125,16 @@ fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
     let listed: Vec<&str> = snapshot.tools.entries().iter().map(|entry| entry.id.as_str()).collect();
     assert_eq!(
         listed,
-        ["select", "move", "acme.paint", "rotate", "scale", "acme.erase"],
+        [
+            "select",
+            "move",
+            "acme.paint",
+            "rotate",
+            "scale",
+            "acme.erase",
+            "universal",
+            "rect",
+        ],
         "declared tools join the built-ins by order; one reusing a built-in id is refused"
     );
     let paint = snapshot.tools.get("acme.paint").unwrap();
@@ -177,5 +186,43 @@ fn builtin_tool_ids_round_trip_and_declared_tools_are_listed() {
         state.snapshot().active_tool,
         ToolId::from(BuiltinTool::Select),
         "history never reactivates a tool the set no longer has"
+    );
+}
+
+#[test]
+fn universal_and_rect_are_builtin_tools_and_cannot_be_redeclared() {
+    use crate::state::{BuiltinTool, EditorState, ToolEntry};
+
+    let mut state = EditorState::default();
+    state.replace_declared_tools(vec![
+        ToolEntry::declared("universal", "Fake Universal", "assets/icons/u.png", 1),
+        ToolEntry::declared("rect", "Fake Rect", "assets/icons/r.png", 2),
+    ]);
+    assert_eq!(BuiltinTool::ALL.len(), 6);
+    assert_eq!(BuiltinTool::from_id("universal"), Some(BuiltinTool::Universal));
+    assert_eq!(BuiltinTool::from_id("rect"), Some(BuiltinTool::Rect));
+    state.activate_tool("universal").unwrap();
+    assert_eq!(state.snapshot().active_tool.as_str(), "universal");
+    assert_eq!(state.snapshot().active_tool.builtin(), Some(BuiltinTool::Universal));
+    state.activate_tool("rect").unwrap();
+    assert_eq!(state.snapshot().active_tool.as_str(), "rect");
+    assert_eq!(state.snapshot().active_tool.builtin(), Some(BuiltinTool::Rect));
+    let snapshot = state.snapshot();
+    let warnings: Vec<&str> = snapshot
+        .console_entries
+        .iter()
+        .map(|entry| entry.message.as_str())
+        .collect();
+    assert!(
+        warnings
+            .iter()
+            .any(|msg| msg.contains("'universal'") && msg.contains("built-in tool")),
+        "{warnings:?}"
+    );
+    assert!(
+        warnings
+            .iter()
+            .any(|msg| msg.contains("'rect'") && msg.contains("built-in tool")),
+        "{warnings:?}"
     );
 }

@@ -84,6 +84,8 @@ public partial class SourceGeneratorTests
             using Acacia.Engine;
 
             [EditorTool("select", Icon = "assets/icons/a.png")] public sealed class Builtin : EditorTool { }
+            [EditorTool("universal", Icon = "assets/icons/a.png")] public sealed class BuiltinUniversal : EditorTool { }
+            [EditorTool("rect", Icon = "assets/icons/a.png")] public sealed class BuiltinRect : EditorTool { }
             [EditorTool(" ", Icon = "assets/icons/a.png")] public sealed class Blank : EditorTool { }
             [EditorTool("studio.abstract", Icon = "assets/icons/a.png")] public abstract class Abstract : EditorTool { }
             [EditorTool("studio.plain", Icon = "assets/icons/a.png")] public sealed class NotATool { }
@@ -108,9 +110,15 @@ public partial class SourceGeneratorTests
             .Errors.Where(diagnostic => diagnostic.Id == "ACACIA701")
             .Select(diagnostic => diagnostic.GetMessage())
             .ToArray();
-        Assert.Equal(12, messages.Length);
+        Assert.Equal(14, messages.Length);
         Assert.Contains(messages, message =>
             message.Contains("[EditorTool] on 'Builtin': tool id 'select' is a built-in tool id.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'BuiltinUniversal': tool id 'universal' is a built-in tool id.")
+        );
+        Assert.Contains(messages, message =>
+            message.Contains("[EditorTool] on 'BuiltinRect': tool id 'rect' is a built-in tool id.")
         );
         Assert.Contains(messages, message =>
             message.Contains("[EditorTool] on 'Blank': the tool id must not be empty.")

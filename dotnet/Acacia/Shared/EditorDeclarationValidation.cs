@@ -11,7 +11,7 @@ namespace Acacia.Shared
     /// </summary>
     internal static class EditorDeclarationValidation
     {
-        internal static readonly string[] BuiltinToolIds = { "select", "move", "rotate", "scale" };
+        internal static readonly string[] BuiltinToolIds = { "select", "move", "rotate", "scale", "universal", "rect" };
 
         internal static bool IsBuiltinToolId(string? id) => id != null && Array.IndexOf(BuiltinToolIds, id) >= 0;
 
