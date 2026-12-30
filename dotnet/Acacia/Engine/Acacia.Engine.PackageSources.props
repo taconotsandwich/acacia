@@ -1983,6 +1983,7 @@
     <Compile Include="Tilemap2D/TilemapAnimationClipAsset.cs" />
     <Compile Include="Tilemap2D/Tileset2DAsset.cs" />
     <Compile Include="Tilemap2D/TileData2D.cs" />
+    <Compile Include="Tilemap2D/ITileData2D.cs" />
     <Compile Include="Tilemap2D/TileCell2D.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">

@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Text.Json;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
+using Acacia.Editor.Tilemap;
 using Acacia.Editor.Tilemap3D;
 using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
@@ -14,8 +15,31 @@ using Xunit;
 
 namespace Acacia.Editor.Tests;
 
+[Collection(TilemapBrushCollection.Name)]
 public sealed class Tilemap3DToolTests
 {
+    [Fact]
+    public void SetTileGrid256x256BatchesIntoOneHostQueryAndRoundTrips()
+    {
+        using var fixture = new Fixture();
+        fixture.TileDataQueries = 0;
+        using var grid = new TileData3D();
+        for (int z = 0; z < 256; z++)
+        for (int x = 0; x < 256; x++)
+            grid.SetTile(new(x, 0, z), (x + z) & 3, CellOrientation.Identity);
+        Assert.Equal(1, fixture.TileDataQueries);
+        byte[] gridBytes = grid.ToBytes();
+        Assert.Equal(2, fixture.TileDataQueries);
+        Assert.Equal(new BoundsInt(Vector3Int.Zero, new(256, 1, 256)), grid.CellBounds);
+        Assert.Equal(65536, grid.UsedCellCount);
+        Assert.Equal(new TileCell3D(2, CellOrientation.Identity), grid.GetTile(new(255, 0, 255)));
+        using var decoded = TileData3D.FromBytes(gridBytes);
+        Assert.Equal(new BoundsInt(Vector3Int.Zero, new(256, 1, 256)), decoded.CellBounds);
+        Assert.Equal(65536, decoded.UsedCellCount);
+        Assert.Equal(new TileCell3D(0, CellOrientation.Identity), decoded.GetTile(Vector3Int.Zero));
+        Assert.Equal(new TileCell3D(2, CellOrientation.Identity), decoded.GetTile(new(255, 0, 255)));
+    }
+
     [Fact]
     public void EditorCodecUsesRustCellsBoundsOrientationsAndRaycast()
     {
@@ -47,23 +71,24 @@ public sealed class Tilemap3DToolTests
         using var fixture = new Fixture();
         Assert.Equal(ToolResponse.Ignored, fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None)));
         fixture.Activate();
-        var brush = Tilemap3DBrush.Current;
+        var brush = TilemapBrush.Current;
+        var transform = Tilemap3DTransform.Current;
         fixture.Tool.Key(new(Key.KeyA, true, ToolModifiers.None));
         fixture.Tool.Key(new(Key.KeyS, true, ToolModifiers.Shift));
         fixture.Tool.Key(new(Key.KeyD, true, ToolModifiers.None));
-        Assert.Equal(CellOrientation.Identity.RotateX().RotateY(-1).RotateZ(), brush.Orientation);
+        Assert.Equal(CellOrientation.Identity.RotateX().RotateY(-1).RotateZ(), transform.Orientation);
         fixture.Tool.Key(new(Key.KeyW, true, ToolModifiers.None));
-        Assert.Equal(CellOrientation.Identity, brush.Orientation);
+        Assert.Equal(CellOrientation.Identity, transform.Orientation);
         fixture.Tool.Key(new(Key.KeyZ, true, ToolModifiers.None));
         fixture.Tool.Key(new(Key.KeyE, true, ToolModifiers.None));
-        Assert.Equal(CellAxis.PositiveX, brush.FloorAxis);
-        Assert.Equal(1, brush.FloorLevel);
+        Assert.Equal(CellAxis.PositiveX, transform.FloorAxis);
+        Assert.Equal(1, transform.FloorLevel);
         fixture.Tool.Key(new(Key.Digit2, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.Erase, brush.Mode);
+        Assert.Equal(TilemapPaintMode.Erase, brush.Mode);
         fixture.Tool.Key(new(Key.Digit4, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.BoxFill, brush.Mode);
+        Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
         fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
-        Assert.Equal(Tilemap3DPaintMode.BoxErase, brush.Mode);
+        Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
     }
 
     [Fact]
@@ -71,12 +96,12 @@ public sealed class Tilemap3DToolTests
     {
         using var fixture = new Fixture();
         fixture.Activate();
-        Assert.Equal("Ramp", Assert.Single(Tilemap3DPaletteOverlay.Filter(fixture.Tool.Tiles, "rAm")).Name);
-        var overlay = new Tilemap3DPaletteOverlay();
+        Assert.Equal("Ramp", Assert.Single(TilemapPaletteOverlay.Filter(fixture.Tool.PaletteTiles, "rAm")).Name);
+        var overlay = new TilemapPaletteOverlay();
         var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
-        Assert.Equal("package://acacia-tilemap3d/Palette.html", gui.DocumentPath);
+        Assert.Equal("package://acacia-tilemap-editor/Palette.html", gui.DocumentPath);
         gui.Dispatch(
             new UIEvent(
                 new UIEventInit(
@@ -98,9 +123,9 @@ public sealed class Tilemap3DToolTests
                     Subject: 0
                 )
             ),
-            nameof(Tilemap3DPaletteOverlay)
+            nameof(TilemapPaletteOverlay)
         );
-        Assert.Equal(8, Tilemap3DBrush.Current.TileId);
+        Assert.Equal(8, TilemapBrush.Current.TileId);
         Assert.Equal(1, fixture.Activations);
         overlay.Destroy();
     }
@@ -108,12 +133,12 @@ public sealed class Tilemap3DToolTests
     [Fact]
     public void PaletteOverlayKeepsMountedStateOnPresentAndClearsOnDestroy()
     {
-        var overlay = new Tilemap3DPaletteOverlay();
+        var overlay = new TilemapPaletteOverlay();
         var gui = new EditorGui(() => { }, () => { });
         overlay.Create(new Viewport(new("world")));
         overlay.BuildPanelContent(gui);
         Assert.False(overlay.IsMounted);
-        gui.Present(default, new UIDocumentInstanceId(1), nameof(Tilemap3DPaletteOverlay));
+        gui.Present(default, new UIDocumentInstanceId(1), nameof(TilemapPaletteOverlay));
         Assert.True(overlay.IsMounted);
         overlay.Destroy();
         Assert.False(overlay.IsMounted);
@@ -153,6 +178,38 @@ public sealed class Tilemap3DToolTests
         Assert.Equal(expected.M11, matrix[0], 4);
     }
 
+    [Fact]
+    public void HugeBoxFillWarnsWithoutWriting()
+    {
+        using var fixture = new Fixture();
+        using var reports = new EditorReportCapture();
+        fixture.Activate();
+
+        TilemapBrush.Current.Mode = TilemapPaintMode.BoxFill;
+        Assert.Equal(
+            ToolResponse.Captured,
+            fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Down, ToolPointerButton.Primary, 0.5f, 0.5f))
+        );
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Drag, ToolPointerButton.Primary, 100000.5f, 100000.5f));
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Up, ToolPointerButton.Primary, 100000.5f, 100000.5f));
+
+        Assert.Equal(0, fixture.Writes);
+        Assert.Empty(reports.Errors);
+        string warning = Assert.Single(reports.Warnings);
+        Assert.Contains("4194304", warning, StringComparison.Ordinal);
+    }
+
+    private static ToolPointerEvent PointerAt(ToolPointerPhase phase, ToolPointerButton button, float x, float z) =>
+        new(
+            phase,
+            button,
+            ToolModifiers.None,
+            Vector2.Zero,
+            new Ray(new(x, 10f, z), -Vector3.UnitY),
+            Matrix4x4.Identity,
+            new(256)
+        );
+
     private sealed class Fixture : IEditorHostTransport, IDisposable
     {
         private readonly IDisposable _registration;
@@ -161,6 +218,8 @@ public sealed class Tilemap3DToolTests
         internal readonly Tilemap3DPaintTool Tool = new();
         internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
+        internal int TileDataQueries;
+        internal int Writes;
 
         internal Fixture()
         {
@@ -173,12 +232,13 @@ public sealed class Tilemap3DToolTests
             );
             _native = new NativeEditorHostTransport();
             _scope = EditorApi.InstallNativeHost(this);
-            var brush = Tilemap3DBrush.Current;
+            var brush = TilemapBrush.Current;
             brush.TileId = 7;
-            brush.Orientation = CellOrientation.Identity;
-            brush.Mode = Tilemap3DPaintMode.Paint;
-            brush.FloorAxis = CellAxis.PositiveY;
-            brush.FloorLevel = 0;
+            brush.Mode = TilemapPaintMode.Paint;
+            var transform = Tilemap3DTransform.Current;
+            transform.Orientation = CellOrientation.Identity;
+            transform.FloorAxis = CellAxis.PositiveY;
+            transform.FloorLevel = 0;
             Tool.Enable();
         }
 
@@ -224,13 +284,21 @@ public sealed class Tilemap3DToolTests
                         : name is "TileData" ? Value(new { asset = Guid.Empty })
                         : Value(new { @float = name.StartsWith("CellSize", StringComparison.Ordinal) ? 1 : 0.5 })
                     );
-                case RouteIds.EDITOR_SESSION_TILESET3D_GET_TILES:
-                    return Success(JsonSerializer.Serialize(new[] { Tile(7, "Floor"), Tile(8, "Ramp") }));
-                case RouteIds.EDITOR_SESSION_TILEMAP3D_BRUSH_CHANGED:
+                case RouteIds.EDITOR_SESSION_TILESET_GET_TILES:
+                    return Success(
+                        JsonSerializer.Serialize(new { tiles = new[] { Tile(7, "Floor"), Tile(8, "Ramp") } })
+                    );
+                case RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_CHANGED:
                     return Success(null);
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
+                case RouteIds.EDITOR_SESSION_ASSETS_WRITE_BYTES:
+                    Writes++;
+                    return Success(AssetId.New().ToString());
+                case RouteIds.EDITOR_SESSION_TILE_DATA_QUERY:
+                    TileDataQueries++;
+                    return _native.Dispatch(requestJson);
                 default:
                     return _native.Dispatch(requestJson);
             }

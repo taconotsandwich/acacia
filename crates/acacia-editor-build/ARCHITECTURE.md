@@ -52,7 +52,7 @@ Package: `acacia-editor`. Zone: tooling.
 - Build-dependency of the package editor crates that embed assets
   (`acacia-ui-editor`, `acacia-animation3d-editor`,
   `acacia-behavior-editor`, `acacia-terrain2d-editor`,
-  `acacia-tilemap3d-editor`, `acacia-zone-editor`, the audio editors) and
+  `acacia-tilemap-editor`, `acacia-zone-editor`, the audio editors) and
   of `acacia-package-editor-fixture`.
 
 ## Testing

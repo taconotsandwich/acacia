@@ -10,7 +10,11 @@ namespace Acacia.Editor.Tilemap3D;
 internal static class Tilemap3DValues
 {
     internal static readonly ComponentTypeRef Component = ComponentTypes.Tilemap3D;
-    private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        PropertyNameCaseInsensitive = true,
+    };
 
     internal static PropertyValue Get(NodeRef node, string name) => Inspector.GetValue(node, Component, new(name));
 
@@ -25,10 +29,16 @@ internal static class Tilemap3DValues
         );
 
     internal static Tilemap3DTile[] Tiles(AssetId id) =>
-        JsonSerializer.Deserialize<Tilemap3DTile[]>(
-            EditorApi.Invoke<string>(RouteIds.EDITOR_SESSION_TILESET3D_GET_TILES, EditorApi.Arg("id", id)),
-            Json
-        )!;
+        JsonSerializer
+            .Deserialize<Tilemap3DTileset>(
+                EditorApi.Invoke<string>(
+                    RouteIds.EDITOR_SESSION_TILESET_GET_TILES,
+                    EditorApi.Arg("dimension", "3d"),
+                    EditorApi.Arg("id", id)
+                ),
+                Json
+            )!
+            .Tiles;
 
     internal static Matrix4x4 WorldMatrix(NodeRef node)
     {
@@ -45,35 +55,28 @@ internal static class Tilemap3DValues
     internal static TileData3D DecodeSource(byte[] source) =>
         TileData3D.FromBytes(
             Convert.FromBase64String(
-                SourceQuery(null, new { kind = "fromSource", source = System.Text.Encoding.UTF8.GetString(source) })
+                SourceQuery(null, new FromSourceOperation("fromSource", System.Text.Encoding.UTF8.GetString(source)))
             )
         );
 
     internal static byte[] EncodeSource(TileData3D data) =>
         System.Text.Encoding.UTF8.GetBytes(
-            SourceQuery(Convert.ToBase64String(data.ToBytes()), new { kind = "toSource" })
+            SourceQuery(Convert.ToBase64String(data.ToBytes()), new KindOperation("toSource"))
         );
 
     private static string SourceQuery(string? bytes, object operation) =>
         JsonSerializer.Deserialize<string>(
             EditorApi.Invoke<string>(
-                RouteIds.EDITOR_SESSION_TILE_DATA3D_QUERY,
-                EditorApi.Arg("request", JsonSerializer.Serialize(new { bytes, operation }))
+                RouteIds.EDITOR_SESSION_TILE_DATA_QUERY,
+                EditorApi.Arg("dimension", "3d"),
+                EditorApi.Arg("request", JsonSerializer.Serialize(new TileData3DRequest(bytes, operation), Json))
             ),
             Json
         )!;
 
-    internal static string NewDataPath(string name)
-    {
-        string stem = string.Concat(
-                name.Select(character => char.IsLetterOrDigit(character) || character is '-' or '_' ? character : '-')
-            )
-            .Trim('-');
-        if (stem.Length == 0)
-            stem = "Tilemap";
-        return EditorApi.Invoke<string>(
-            RouteIds.EDITOR_SESSION_TILEMAP3D_RESOLVE_TILE_DATA_PATH,
-            EditorApi.Arg("stem", stem)
-        );
-    }
+    private sealed record TileData3DRequest(string? Bytes, object Operation);
+
+    private sealed record KindOperation(string Kind);
+
+    private sealed record FromSourceOperation(string Kind, string Source);
 }

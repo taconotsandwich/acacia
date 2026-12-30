@@ -74,8 +74,8 @@ pub enum EditorEvent {
     UndoChanged,
     /// The active terrain tool changed its point selection.
     Terrain2DPointSelectionChanged,
-    /// The shared Tilemap3D brush changed.
-    Tilemap3DBrushChanged,
+    /// The shared tilemap brush changed.
+    TilemapBrushChanged,
     /// A player build passed its build preprocessors.
     BuildStarted(PlayerBuild),
     /// A player build ended, and its build postprocessors ran.
@@ -97,7 +97,7 @@ impl EditorEvent {
             Self::SelectionChanged { .. } => EditorEventKind::SelectionChanged,
             Self::UndoChanged => EditorEventKind::UndoChanged,
             Self::Terrain2DPointSelectionChanged => EditorEventKind::Terrain2DPointSelectionChanged,
-            Self::Tilemap3DBrushChanged => EditorEventKind::Tilemap3DBrushChanged,
+            Self::TilemapBrushChanged => EditorEventKind::TilemapBrushChanged,
             Self::BuildStarted(_) => EditorEventKind::BuildStarted,
             Self::BuildFinished(_) => EditorEventKind::BuildFinished,
             Self::AssetsChanged(_) => EditorEventKind::AssetsChanged,
@@ -128,7 +128,7 @@ impl EditorEvent {
             Self::HierarchyChanged
             | Self::UndoChanged
             | Self::Terrain2DPointSelectionChanged
-            | Self::Tilemap3DBrushChanged => serde_json::json!({ "kind": kind }),
+            | Self::TilemapBrushChanged => serde_json::json!({ "kind": kind }),
             Self::SelectionChanged { previous, current } => serde_json::json!({
                 "kind": kind,
                 "previous": previous,
@@ -748,7 +748,7 @@ impl EditorEvents {
     pub(crate) fn raise_package_event(&self, kind: &str) -> bool {
         let event = match kind {
             "terrain2dPointSelectionChanged" => EditorEvent::Terrain2DPointSelectionChanged,
-            "tilemap3dBrushChanged" => EditorEvent::Tilemap3DBrushChanged,
+            "tilemapBrushChanged" => EditorEvent::TilemapBrushChanged,
             _ => return false,
         };
         self.raise_later(event);

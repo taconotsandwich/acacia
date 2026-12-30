@@ -9,7 +9,7 @@ use acacia_editor_host::managed_editor::fixture::{MANAGED_TEST_LOCK, managed_edi
 use acacia_editor_host::thumbnails::ThumbnailCache;
 use serde_json::json;
 
-const OVERLAY: &str = "acacia.tilemap3d.palette";
+const OVERLAY: &str = "acacia.tilemap.palette";
 const TOOL: &str = "acacia.tilemap3d.paint";
 
 fn set_enabled(session: &mut EditorSession, enabled: &[&str]) {

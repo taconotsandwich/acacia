@@ -97,7 +97,7 @@ use acacia_paths::EDITOR_SCRIPTS_NATIVE_DIR;
 #[cfg(test)]
 use acacia_scripting_build::msbuild_property_arg;
 pub use asset_bytes::{project_asset_source_revision, read_project_asset_bytes, write_project_asset_bytes_journaled};
-pub(crate) use asset_bytes::{resolve_tilemap3d_data_path, unique_project_asset_path};
+pub(crate) use asset_bytes::{resolve_tilemap_data_path, unique_project_asset_path};
 pub use asset_create::{
     create_data_asset, create_material_asset, create_project_asset, create_unimported_project_asset,
 };

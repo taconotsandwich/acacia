@@ -75,6 +75,12 @@ pub trait LiveRouteServices {
     /// Tell the editor code about a change by its event's wire kind. `false`
     /// for a kind no package raises.
     fn raise_event(&self, kind: &str) -> bool;
+    /// Inspect the live Viewport's ECS world, returning `true` when one is
+    /// loaded and visited. A bare session or host without a loaded viewport
+    /// returns `false`.
+    fn with_viewport_world(&self, _visit: &mut dyn FnMut(&acacia_ecs::World)) -> bool {
+        false
+    }
 }
 
 impl dyn LiveRouteServices + '_ {

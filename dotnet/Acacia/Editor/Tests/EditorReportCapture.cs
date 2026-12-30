@@ -10,14 +10,28 @@ namespace Acacia.Editor.Tests;
 /// </summary>
 internal sealed unsafe class EditorReportCapture : IDisposable
 {
+    private const int WarningLevel = 1;
     private const int ErrorLevel = 2;
+    private static readonly List<string> ReportedWarnings = new();
     private static readonly List<string> Reported = new();
 
     public EditorReportCapture()
     {
         lock (Reported)
+        {
+            ReportedWarnings.Clear();
             Reported.Clear();
+        }
         EditorReports.Bind(&Receive);
+    }
+
+    public IReadOnlyList<string> Warnings
+    {
+        get
+        {
+            lock (Reported)
+                return ReportedWarnings.ToArray();
+        }
     }
 
     public IReadOnlyList<string> Errors
@@ -34,10 +48,15 @@ internal sealed unsafe class EditorReportCapture : IDisposable
     [UnmanagedCallersOnly(CallConvs = [typeof(CallConvCdecl)])]
     private static void Receive(int level, byte* text, int length)
     {
-        if (level != ErrorLevel)
+        if (level is not (WarningLevel or ErrorLevel))
             return;
         string message = Encoding.UTF8.GetString(text, length);
         lock (Reported)
-            Reported.Add(message);
+        {
+            if (level == WarningLevel)
+                ReportedWarnings.Add(message);
+            else
+                Reported.Add(message);
+        }
     }
 }

@@ -27,6 +27,8 @@ acacia-input-editor = { path = "../acacia-input-editor", default-features = fals
 acacia-navigation-core-editor = { path = "../acacia-navigation-core-editor", optional = true }
 acacia-net-editor = { path = "../acacia-net-editor", default-features = false, optional = true }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", default-features = false, optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", default-features = false, optional = true }
 acacia-tilemap3d-editor = { path = "../acacia-tilemap3d-editor", default-features = false, optional = true }
 acacia-timeline-editor = { path = "../acacia-timeline-editor", optional = true }
 acacia-tweening-editor = { path = "../acacia-tweening-editor", optional = true }
@@ -162,6 +164,10 @@ editor-package-acacia-tilemap = [
     "acacia-editor-manifest/editor-package-acacia-tilemap",
     "acacia-import/acacia-tilemap",
     "acacia-editor-shaders/acacia-tilemap",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
+    "dep:acacia-tilemap2d-editor",
+    "acacia-tilemap2d-editor/host",
 ]
 editor-package-acacia-lighting2d = [
     "editor-package-acacia-rendering2d",
@@ -204,6 +210,8 @@ editor-package-acacia-tilemap3d = [
     "acacia-editor-manifest/editor-package-acacia-tilemap3d",
     "acacia-import/acacia-tilemap3d",
     "acacia-editor-shaders/acacia-tilemap3d",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
     "dep:acacia-tilemap3d-editor",
     "acacia-tilemap3d-editor/host",
 ]

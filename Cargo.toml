@@ -271,6 +271,7 @@ members = [
     "crates/acacia-physics2d-rapier",
     "crates/acacia-physics2d-ffi",
     "crates/acacia-tilemap-core",
+    "crates/acacia-tilemap-editor",
     "crates/acacia-tilemap",
     "crates/acacia-tilemap2d-ffi",
     "crates/acacia-tilemap2d-import",

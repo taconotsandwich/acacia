@@ -68,6 +68,7 @@ acacia-navigation2d-editor = { path = "../acacia-navigation2d-editor", optional 
 acacia-navigation3d-editor = { path = "../acacia-navigation3d-editor", optional = true }
 acacia-physics2d-editor = { path = "../acacia-physics2d-editor", optional = true }
 acacia-light2d-editor = { path = "../acacia-light2d-editor", optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", optional = true }
 acacia-tilemap2d-editor = { path = "../acacia-tilemap2d-editor", optional = true }
 acacia-terrain2d-editor = { path = "../acacia-terrain2d-editor", optional = true }
 # Its 3D panels follow the 3D packages, which forward them below.
@@ -471,7 +472,10 @@ editor-package-acacia-tilemap = [
     "acacia-editor-manifest/editor-package-acacia-tilemap",
     "acacia-import/acacia-tilemap",
     "acacia-editor-shaders/acacia-tilemap",
+    "acacia-tilemap-editor/host",
+    "acacia-tilemap2d-editor/host",
     "acacia-tilemap2d-editor/world-view",
+    "dep:acacia-tilemap-editor",
     "dep:acacia-tilemap2d-editor",
 ]
 editor-package-acacia-compute = [
@@ -599,8 +603,10 @@ editor-package-acacia-tilemap3d = [
     "acacia-editor-manifest/editor-package-acacia-tilemap3d",
     "acacia-import/acacia-tilemap3d",
     "acacia-editor-shaders/acacia-tilemap3d",
+    "acacia-tilemap-editor/host",
     "acacia-tilemap3d-editor/host",
     "acacia-tilemap3d-editor/world-view",
+    "dep:acacia-tilemap-editor",
     "dep:acacia-tilemap3d-editor",
 ]
 editor-package-acacia-navigation = [

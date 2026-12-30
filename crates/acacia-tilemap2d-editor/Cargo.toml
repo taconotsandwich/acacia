@@ -5,10 +5,41 @@ edition = "2024"
 license = "MPL-2.0"
 publish = false
 
-# The acacia-tilemap package's editor: what 2D tilemaps add to the World
-# View, linked into the editor for projects that enable the package.
+# The acacia-tilemap package's editor: 2D tilemap paint-tool transform,
+# dimension host handlers, and World View integration, linked into the editor
+# for projects that enable the package.
 
 [features]
+default = ["plugin"]
+# The 2D brush transform facade paired with acacia-tilemap-editor::brush::TilemapBrush
+# in the editor's script runtime.
+plugin = [
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/plugin",
+    "dep:serde",
+    "dep:serde_json",
+    "dep:thiserror",
+]
+# The 2D tilemap dimension handler for shared TileData.Query, Tileset.GetTiles,
+# and Tilemap.ResolveTileDataPath routes.
+host = [
+    "dep:acacia-asset",
+    "dep:acacia-core",
+    "dep:acacia-ecs",
+    "dep:acacia-editor",
+    "dep:acacia-loader",
+    "dep:acacia-render2d",
+    "acacia-render2d/asset-data",
+    "dep:acacia-tilemap",
+    "acacia-tilemap/tilemap2d",
+    "dep:acacia-tilemap-core",
+    "dep:acacia-tilemap-editor",
+    "acacia-tilemap-editor/host",
+    "dep:base64",
+    "dep:glam",
+    "dep:serde",
+    "dep:serde_json",
+]
 # What the package adds to the World View: its plugins, the tilesets and
 # cell data a capture waits for, tile picking, the 2D surface tilemaps draw
 # on, the grid overlay, and the tile counters of the debug and startup
@@ -17,30 +48,64 @@ world-view = [
     "dep:acacia-app",
     "dep:acacia-core",
     "dep:acacia-ecs",
+    "acacia-ecs/dimension-2d",
     "dep:acacia-editor-host",
     "dep:acacia-editor-theme",
     "dep:acacia-gpu",
     "dep:acacia-loader",
     "dep:acacia-render2d",
+    "acacia-render2d/render",
     "dep:acacia-tilemap",
+    "acacia-tilemap/render",
     "dep:glam",
 ]
 
 [dependencies]
 acacia-editor-protocol = { path = "../acacia-editor-protocol" }
 acacia-app = { path = "../acacia-app", optional = true }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"], optional = true }
 acacia-core = { path = "../acacia-core", optional = true }
-acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"], optional = true }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std"], optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
 acacia-editor-host = { path = "../acacia-editor-host", default-features = false, optional = true }
 acacia-editor-theme = { path = "../acacia-editor-theme", optional = true }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"], optional = true }
-acacia-render2d = { path = "../acacia-render2d", optional = true }
-acacia-tilemap = { path = "../acacia-tilemap", optional = true }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, optional = true }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, optional = true }
+acacia-tilemap-core = { path = "../acacia-tilemap-core", optional = true }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor", default-features = false, optional = true }
+base64 = { workspace = true, optional = true }
 glam = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+serde_json = { workspace = true, optional = true }
+thiserror = { workspace = true, optional = true }
 
 [dev-dependencies]
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-binary = { path = "../acacia-binary", features = ["authoring"] }
+acacia-console = { path = "../acacia-console" }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-2d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-editor-host = { path = "../acacia-editor-host", default-features = false, features = ["test-support"] }
+acacia-editor-manifest = { path = "../acacia-editor-manifest", default-features = false, features = ["editor-package-acacia-tilemap"] }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-2d"] }
+acacia-render2d = { path = "../acacia-render2d", default-features = false, features = ["asset-data"] }
+acacia-tilemap = { path = "../acacia-tilemap", default-features = false, features = ["tilemap2d", "authoring"] }
 acacia-tilemap-core = { path = "../acacia-tilemap-core" }
+acacia-tilemap-editor = { path = "../acacia-tilemap-editor" }
+base64.workspace = true
+glam.workspace = true
+image.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host", "world-view"]
 
 [lints]
 workspace = true

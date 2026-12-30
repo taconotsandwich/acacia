@@ -15,12 +15,26 @@ namespace Acacia.Engine.Tilemap2D;
 /// </remarks>
 public sealed class TileData2D : IDisposable
 {
+    internal static readonly AsyncLocal<Func<byte[]?, ITileData2D>?> Query = new();
+    private ITileData2D? _editorData;
+    private bool _disposed;
     private ulong _handle;
 
     /// <summary>Creates empty tile data: empty cell bounds at the origin.</summary>
     /// <exception cref="InvalidOperationException">The native allocator returned no handle.</exception>
     public TileData2D()
-        : this(NativeMethods.acacia_tilemap2d_tile_data_new()) { }
+    {
+        if (Query.Value is { } factory)
+            _editorData = factory(null);
+        else
+        {
+            _handle = NativeMethods.acacia_tilemap2d_tile_data_new();
+            if (_handle == 0)
+                throw new InvalidOperationException("Failed to allocate native TileData2D.");
+        }
+    }
+
+    private TileData2D(ITileData2D data) => _editorData = data;
 
     private TileData2D(ulong handle)
     {
@@ -33,6 +47,8 @@ public sealed class TileData2D : IDisposable
     /// <exception cref="InvalidDataException">The bytes are not a TileData2D payload.</exception>
     internal static unsafe TileData2D FromBytes(ReadOnlySpan<byte> bytes)
     {
+        if (Query.Value is { } factory)
+            return new TileData2D(factory(bytes.ToArray()));
         ulong handle;
         fixed (byte* ptr = bytes)
             handle = NativeMethods.acacia_tilemap2d_tile_data_decode((IntPtr)ptr, bytes.Length);
@@ -45,6 +61,8 @@ public sealed class TileData2D : IDisposable
     internal unsafe byte[] ToBytes()
     {
         ThrowIfDisposed();
+        if (_editorData is { } data)
+            return data.ToBytes();
         int length;
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_encode(_handle, IntPtr.Zero, 0, (IntPtr)(&length)));
         byte[] bytes = new byte[length];
@@ -65,6 +83,8 @@ public sealed class TileData2D : IDisposable
         get
         {
             ThrowIfDisposed();
+            if (_editorData is { } data)
+                return data.CellBounds;
             int* bounds = stackalloc int[4];
             ThrowIfFailed(
                 NativeMethods.acacia_tilemap2d_tile_data_get_cell_bounds(
@@ -84,6 +104,11 @@ public sealed class TileData2D : IDisposable
     public void ResizeBounds(RectInt bounds)
     {
         ThrowIfDisposed();
+        if (_editorData is { } data)
+        {
+            data.ResizeBounds(bounds);
+            return;
+        }
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_tile_data_resize_bounds(
                 _handle,
@@ -101,6 +126,11 @@ public sealed class TileData2D : IDisposable
     public void CompressBounds()
     {
         ThrowIfDisposed();
+        if (_editorData is { } data)
+        {
+            data.CompressBounds();
+            return;
+        }
         ThrowIfFailed(NativeMethods.acacia_tilemap2d_tile_data_compress_bounds(_handle));
     }
 
@@ -109,6 +139,8 @@ public sealed class TileData2D : IDisposable
     public unsafe TileCell2D GetTile(Vector2Int cell)
     {
         ThrowIfDisposed();
+        if (_editorData is { } data)
+            return data.GetTile(cell);
         int tile;
         byte flips;
         byte tint;
@@ -134,6 +166,11 @@ public sealed class TileData2D : IDisposable
     public void SetTile(Vector2Int cell, TileCell2D tile)
     {
         ThrowIfDisposed();
+        if (_editorData is { } data)
+        {
+            data.SetTile(cell, tile);
+            return;
+        }
         ThrowIfFailed(
             NativeMethods.acacia_tilemap2d_tile_data_set_tile(
                 _handle,
@@ -149,6 +186,8 @@ public sealed class TileData2D : IDisposable
     /// <summary>Releases the native handle.</summary>
     public void Dispose()
     {
+        _disposed = true;
+        _editorData = null;
         if (_handle != 0)
         {
             NativeMethods.acacia_tilemap2d_tile_data_dispose(_handle);
@@ -168,7 +207,7 @@ public sealed class TileData2D : IDisposable
 
     private void ThrowIfDisposed()
     {
-        if (_handle == 0)
+        if (_disposed || (_handle == 0 && _editorData is null))
             throw new ObjectDisposedException(nameof(TileData2D));
     }
 

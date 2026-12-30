@@ -18,6 +18,10 @@ body {
   color: var(--text);
 }
 
+.hidden {
+  display: none;
+}
+
 .palette-body {
   display: flex;
   flex-direction: column;
@@ -34,19 +38,26 @@ body {
 }
 
 .palette-modes .segmented-item {
-  padding: 0 4px;
-  font-size: 10px;
+  padding: 0 3px;
+  font-size: 9px;
 }
 
+.palette-transform2d,
 .palette-floor {
   height: 20px;
   flex-shrink: 0;
   gap: 4px;
 }
 
+.palette-flips,
 .palette-axes {
   height: 20px;
   flex-shrink: 0;
+}
+
+.palette-flips .segmented-item {
+  padding: 0 5px;
+  font-size: 10px;
 }
 
 .palette-axes .segmented-item {
@@ -59,6 +70,19 @@ body {
   color: var(--text);
   font-weight: 600;
   box-shadow: var(--shadow-1);
+}
+
+.palette-tint-input {
+  width: 44px;
+  height: 20px;
+  flex-shrink: 0;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  padding: 0 4px;
+  text-align: center;
+  font-size: var(--fs-caption);
 }
 
 .palette-floor-input {

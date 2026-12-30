@@ -1,4 +1,5 @@
 use acacia_core::BoundsInt;
+use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::host::route_args::string_arg;
 use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_tilemap3d::{CellOrientation, TileCell3D, TileData3D};
@@ -6,11 +7,18 @@ use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+/// Maximum cell volume allowed for a single editor 3D box fill (`2048 x 2048`
+/// cells). Checked before allocating or iterating chunks.
+const MAX_EDITOR_FILL_CELLS: u64 = 4_194_304;
+
 #[derive(Deserialize)]
 struct Request {
     bytes: Option<String>,
     operation: Operation,
 }
+
+#[derive(Deserialize)]
+struct CellEdit3D(i32, i32, i32, i32, u8);
 
 #[derive(Deserialize)]
 #[serde(
@@ -36,6 +44,9 @@ enum Operation {
         tile: i32,
         orientation: u8,
     },
+    SetBatch {
+        edits: Vec<CellEdit3D>,
+    },
     Fill {
         position: [i32; 3],
         size: [i32; 3],
@@ -56,7 +67,7 @@ enum Operation {
     },
 }
 
-pub(crate) fn answer(request: &EditorHostRequest) -> EditorHostResponse {
+pub(crate) fn answer(_services: Option<&dyn LiveRouteServices>, request: &EditorHostRequest) -> EditorHostResponse {
     let result = string_arg(request, "request").and_then(|text| {
         execute(&text).map_err(|error| EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, error))
     });
@@ -97,14 +108,31 @@ fn execute(text: &str) -> Result<Value, String> {
                 .map_err(|error| error.to_string())?;
             None
         }
+        Operation::SetBatch { edits } => {
+            let mut decoded = Vec::with_capacity(edits.len());
+            for CellEdit3D(x, y, z, tile, orientation) in edits {
+                decoded.push(([x, y, z], tile_value(tile, orientation)?));
+            }
+            for (cell, value) in decoded {
+                data.set_tile(cell.into(), value).map_err(|error| error.to_string())?;
+            }
+            None
+        }
         Operation::Fill {
             position,
             size,
             tile,
             orientation,
         } => {
-            data.box_fill(bounds(position, size)?, tile_value(tile, orientation)?)
-                .map_err(|error| error.to_string())?;
+            let area = bounds(position, size)?;
+            let value = tile_value(tile, orientation)?;
+            let affected = if value.is_empty() {
+                area.intersect(data.cell_bounds())
+            } else {
+                area
+            };
+            ensure_fill_within_limit(affected)?;
+            data.box_fill(area, value).map_err(|error| error.to_string())?;
             None
         }
         Operation::Cells => Some(json!(
@@ -162,6 +190,26 @@ fn execute(text: &str) -> Result<Value, String> {
 
 fn bounds(position: [i32; 3], size: [i32; 3]) -> Result<BoundsInt, String> {
     BoundsInt::try_new(position.into(), size.into()).ok_or_else(|| "Cell bounds are not representable".into())
+}
+
+fn ensure_fill_within_limit(area: BoundsInt) -> Result<(), String> {
+    let size = area.size();
+    let cells = u128::try_from(size.x).ok().and_then(|x| {
+        u128::try_from(size.y)
+            .ok()
+            .and_then(|y| u128::try_from(size.z).ok().map(|z| x * y * z))
+    });
+    match cells {
+        Some(count) if count <= u128::from(MAX_EDITOR_FILL_CELLS) => Ok(()),
+        Some(count) => Err(format!(
+            "Box fill of {}x{}x{} ({count} cells) exceeds the {MAX_EDITOR_FILL_CELLS}-cell editor limit",
+            size.x, size.y, size.z
+        )),
+        None => Err(format!(
+            "Box fill bounds {}x{}x{} exceed the {MAX_EDITOR_FILL_CELLS}-cell editor limit",
+            size.x, size.y, size.z
+        )),
+    }
 }
 
 fn tile_value(tile: i32, orientation: u8) -> Result<TileCell3D, String> {

@@ -41,7 +41,7 @@ Package: none. Zone: dev.
 | `tests/integration/shell_inspector.rs` | Editor shell inspector component picker and Y Sort folding |
 | `tests/integration/terrain_point_overlay` | Terrain 2D point overlay in the editor shell |
 | `tests/integration/terrain_shape_tool` | Terrain 2D shape tool and outline editing in World View |
-| `tests/integration/tilemap_palette.rs` | Tilemap 3D palette overlay scrolling and brush activation |
+| `tests/integration/tilemap_palette.rs` | Shared tilemap palette overlay scrolling and brush activation |
 | `tests/integration/timeline_animation3d` | Timeline selection exclusion and scrub preview rules with 3D clips |
 | `tests/integration/ui_ux_snapshots` | UI document route, structure, and style UX `insta` snapshots |
 | `tests/integration/ui_video_source.rs` | UI authoring markup, component expansion, and `<video>` element compilation |

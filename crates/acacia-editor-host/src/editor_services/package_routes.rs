@@ -28,4 +28,17 @@ impl LiveRouteServices for EditorServices {
     fn raise_event(&self, kind: &str) -> bool {
         self.editor_events.raise_package_event(kind)
     }
+
+    fn with_viewport_world(&self, visit: &mut dyn FnMut(&acacia_ecs::World)) -> bool {
+        self.render
+            .with_viewport_ref(|view| {
+                if let Some(world) = view.world() {
+                    visit(world);
+                    true
+                } else {
+                    false
+                }
+            })
+            .unwrap_or(false)
+    }
 }

@@ -186,6 +186,12 @@ impl RenderCoordinator {
         self.state_mut().views.as_mut().map(|views| f(&mut *views.viewport))
     }
 
+    /// What `f` answers from a shared reference to the Viewport's World View,
+    /// or `None` when the editor links no World View.
+    pub fn with_viewport_ref<R>(&self, f: impl FnOnce(&dyn WorldView) -> R) -> Option<R> {
+        self.state().views.as_ref().map(|views| f(&*views.viewport))
+    }
+
     /// Keep the Viewport drawing while a background job captures with it,
     /// though nothing shows the frames.
     pub fn request_background_capture(&self) {

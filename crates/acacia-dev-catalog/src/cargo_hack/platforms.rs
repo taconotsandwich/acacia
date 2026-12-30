@@ -118,6 +118,7 @@ pub(crate) fn supports_windows(package: &str) -> Result<bool, CargoHackMatrixErr
         | "acacia-terrain3d-import"
         | "acacia-terrain3d-shader-aot"
         | "acacia-test-runner"
+        | "acacia-tilemap-editor"
         | "acacia-tilemap3d-editor"
         | "acacia-tilemap2d-import"
         | "acacia-tilemap3d-import"

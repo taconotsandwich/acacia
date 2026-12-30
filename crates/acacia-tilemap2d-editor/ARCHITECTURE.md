@@ -1,92 +1,112 @@
 # acacia-tilemap2d-editor
 
-The editor side of 2D tilemaps: what the `acacia-tilemap` package adds to
-the World View, registered with the editor host so the host itself knows
-nothing of tilemaps.
+The editor side of 2D tilemaps: the 2D brush transform facade, 2D tile-data
+and tileset handlers registered with `acacia-tilemap-editor`, and World View
+integration for the `acacia-tilemap` package.
 
 Package: `acacia-tilemap`. Zone: tooling.
 
 ## Responsibilities
 
-- Adds the tilemap plugins to the World View's app.
-- Preloads the tilesets and cell data the world's `Tilemap2D`s name and
-  counts them until they load.
-- Picks tilemaps in the World View's 2D layer and asks for a 2D surface
-  while the world holds any `Tilemap2D`.
-- Draws the grid overlay: the cell outlines of every selected `Tilemap2D`
-  in the 2D view.
-- Fills the tile counters of the viewport's debug and startup stats.
-- Holds no tilemap logic: cells, projection and sort keys are
-  `acacia-tilemap`'s.
+- Defines `Tilemap2DTransform` (`flip_horizontal`, `flip_vertical`,
+  `flip_diagonal`, `tint`) implementing `TilemapBrushTransform` for
+  `TilemapDimension::D2`.
+- Registers the 2D `TilemapDimensionHandler` with `acacia-tilemap-editor` so
+  shared routes answer `TileData2D` codec and `GridLayout` queries, resolve
+  `.tile-data` paths, and list imported `Tileset2D` tiles with atlas sprite
+  thumbnail ids.
+- Adds 2D tilemap plugins, asset preloading, cell-precise picking, the grid
+  overlay and tile stats to the World View.
+- Holds no tilemap runtime math: cells, projections, outlines and sort keys
+  belong to `acacia-tilemap` and `acacia-tilemap-core`.
 
 ## Layout
 
 | Module | Responsibility |
 |---|---|
-| `src/lib.rs` | `register` |
-| `src/world_view/` | `stages` (the app plugins), `assets` (preload and load status), `picking` and `geometry` (the 2D hit test and the cell outlines), `grid` (the grid overlay), `stats` (tile counters) |
+| `src/lib.rs` | `register` and feature-gated module exports |
+| `src/brush.rs` | `Tilemap2DTransform`, `Tilemap2DTransformError` |
+| `src/host.rs` | `TilemapDimensionHandler` registration for `D2` |
+| `src/tile_data.rs` | `TileData2D` codec and `GridLayout` targeting/preview queries |
+| `src/tileset_tiles.rs` | Imported `Tileset2D` tile list paired with atlas `Sprite` previews |
+| `src/world_view/` | `stages`, `assets`, `picking`, `geometry`, `grid`, `stats` |
 
 ## Key types
 
-- The crate's types are private `WorldViewExtension` implementations,
-  each registered for the `acacia-tilemap` package through a
-  `WorldViewExtensionProvider` or `WorldViewAppStage`.
+- `Tilemap2DTransform`: 2D flip flags and tint palette index paired with
+  `acacia_tilemap_editor::brush::TilemapBrush`.
+- Private `TilemapDimensionHandler` and `WorldViewExtension` implementations
+  registered into `EditorRegistry`.
 
 ## Invariants and decisions
 
-1. Picking places a tilemap at its transform position only, ignoring
-   rotation and scale, and hits only an occupied cell, so an empty cell
-   of a higher layer falls through to what draws beneath it.
-2. `world_to_cell` maps a point to a cell through
-   `Tilemap2D::local_to_tile`, the inverse the renderer and collider
-   placement use, for every projection and stagger. It lives in
-   `geometry`, apart from the picker.
-3. Hits order by `encode_tilemap_sort_key` with atlas index 0, since
-   picking has no frame's atlas table.
-4. Output counters sample `TilemapPreparedFrame` after the render plugins
-   prepare it, and only for a `Camera2D` view. The prepared frame holds
-   each layer's visible range, not its cells, so the occupied count reads
-   each prepared entity's `Tilemap2D` through
-   `CollectedTilemap::occupied_cell_count`.
-5. Every World View hook is behind `world-view`; without it `register`
-   adds nothing.
-6. The grid overlay outlines, in the guide color, the cells of a selected
-   tilemap's bounds around the 2D view's corners, through
-   `engine::tilemap2d::tilemap_2d_tile_outline`. A view holding more than
-   `MAX_GRID_CELLS` of them draws no grid, since the lines would crowd
-   closer than the cells' pixels.
+1. Picking and paint targeting place a tilemap at its transform position
+   only, ignoring rotation and scale, map local points through
+   `GridLayout::cell_at` / `Tilemap2D::local_to_tile` for every projection
+   (Orthogonal, Isometric, Staggered, Hexagonal), and read `PixelsPerUnit`
+   from the live Viewport's ECS world (falling back to
+   `DEFAULT_PIXELS_PER_UNIT` when headless or unset).
+2. Box and stroke preview queries return individual cell outlines up to 64
+   cells and switch to a single O(1) bounding polygon past 64 cells without
+   enumerating cells.
+3. Box erase intersects with existing `TileData2D` bounds before clearing
+   cells; `set`, `setBatch`, box fill and `resize` share one growth check
+   that refuses bounds exceeding `MAX_EDITOR_TILE_DATA_CELLS` (4,194,304
+   cells) only when they also exceed the map's existing cell count, before
+   allocating, and `Tilemap2DPaintTool` reports that error as a Console
+   warning without leaving the tool. The managed `EditorTileData2D` adapter
+   buffers `SetTile` edits and flushes them in one `setBatch` query before
+   any read, mutation or `ToBytes`.
+4. `tileset_tiles` resolves each tile's palette thumbnail and name from the
+   imported `StoredTextureAtlas`'s matching `StoredAtlasEntry` sprite id,
+   falling back to `Tile {id}` and `AssetId::NIL` when absent. Undecodable
+   tileset or atlas outputs report a `FailedLoad` for reimport and fail
+   with an asset error.
+5. `host` depends only on `acacia-tilemap/tilemap2d`, `acacia-ecs/std` and
+   `acacia-render2d/asset-data` (no GPU or renderer crates).
+6. Picking hits order by `encode_tilemap_sort_key` with atlas index 0; the
+   grid overlay skips views holding more than `MAX_GRID_CELLS` cells.
 
 ## Dependencies
 
-- `acacia-editor-protocol` always; `acacia-editor-host`,
-  `acacia-editor-theme` (the guide color), `acacia-tilemap`, `acacia-app`,
-  `acacia-core`, `acacia-ecs`, `acacia-gpu`, `acacia-loader`,
-  `acacia-render2d` and `glam` with `world-view`.
-- Dependents: `acacia-editor-app` (`world-view`).
+- `acacia-editor-protocol` always; `acacia-tilemap-editor` (`plugin` or
+  `host`), `acacia-tilemap`, `acacia-tilemap-core`, `acacia-render2d`,
+  `acacia-asset`, `acacia-core`, `acacia-ecs`, `acacia-editor`,
+  `acacia-loader`, `base64`, `glam`, `serde`, `serde_json`, `thiserror`
+  behind `plugin`/`host`; plus `acacia-app`, `acacia-ecs/dimension-2d`,
+  `acacia-editor-host`, `acacia-editor-theme`, `acacia-gpu` behind
+  `world-view`.
+- Dependents: `acacia-editor-app` (`host`, `world-view`), `acacia-editor-cli`
+  (`host`), `acacia-editor-cdylib` (`host`), `acacia-editor-integration`,
+  `acacia-world-view-integration`.
 
 ## Features
 
-- `world-view`: the plugins, asset preloading, picking, the 2D surface,
-  the grid overlay and the tile stats.
+- `default = ["plugin"]`.
+- `plugin`: `Tilemap2DTransform` facade for Rust editor scripts.
+- `host`: 2D `TilemapDimensionHandler` (`tile_data`, `tileset_tiles`).
+- `world-view`: World View plugins, asset preloading, picking, grid overlay
+  and tile stats.
 
 ## Testing
 
-- `src/tests/world_view/geometry.rs`: `world_to_cell` round trips every
-  cell centre for every projection and stagger, resolves isometric diamond
-  and hexagon edges and signed cells, and rejects out-of-bounds and
-  degenerate input; `grid_edges` outlines the cells a view reaches and
-  none past `MAX_GRID_CELLS`.
-- `src/tests/world_view/grid.rs`: the overlay draws a selected tilemap's
-  hexagons in the 2D view and nothing for an unselected one or the 3D
-  view.
-- `src/tests/world_view/stats.rs`: the output counters count each
-  prepared tilemap's visible cells and the occupied cells of its range,
-  and no occupied cells for an entity without a `Tilemap2D`.
-- `acacia-world-view-integration` holds `world_view_rendering_tilemap`
-  and `world_view_tilemap_rendering3d`.
-- Steps: `breadth.acacia-tilemap2d-editor` (`world-view`),
+- `src/tests/brush.rs`: `Tilemap2DTransform` JSON round-trip and validation.
+- `src/tests/tile_data.rs`: `TileData2D` codec, flips/tint, all four
+  projections and bounded >64-cell box previews.
+- `src/tests/host.rs`: 2D handler dispatch, path guards and atlas sprite
+  preview resolution.
+- `src/tests/world_view/{geometry,grid,stats}.rs`: picking, grid overlay and
+  prepared-frame tile counts.
+- `tests/integration/`: live managed `Tilemap2DPaintTool`, palette brush
+  routes, projections, undo/redo, `Create/2D/Tilemap 2D` and dynamic package
+  surface reload.
+- `dotnet/Acacia/Editor/Tests/Tilemap2DToolTests.cs` and
+  `EditorAssetsTests.Tilemap2D.cs`: managed codec, keys, palette and hex
+  preview.
+- Steps: `breadth.acacia-tilemap2d-editor`, `fast.dotnet-editor-tests`,
   `gpu.world-view`.
 
 ## Entry points
 
-- `register`, called from `crates/acacia-editor-app/src/package_editors.rs`.
+- `register`, called from `acacia-editor-app`, `acacia-editor-cli` and
+  `acacia-editor-cdylib`.

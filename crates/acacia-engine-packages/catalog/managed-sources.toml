@@ -2126,6 +2126,7 @@ files = [
   "Tilemap2D/TilemapAnimationClipAsset.cs",
   "Tilemap2D/Tileset2DAsset.cs",
   "Tilemap2D/TileData2D.cs",
+  "Tilemap2D/ITileData2D.cs",
   "Tilemap2D/TileCell2D.cs",
 ]
 
@@ -2939,9 +2940,40 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-tilemap", "acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
+files = [
+  "EditorPluginBootstrap.Tilemap.cs",
+  "Tilemap/TilemapPaintMode.cs",
+  "Tilemap/ITilemapBrushTransformAdapter.cs",
+  "Tilemap/TilemapBrush.cs",
+  "Tilemap/TilemapStroke.cs",
+  "Tilemap/TilemapPaletteTile.cs",
+  "Tilemap/ITilemapPaletteSource.cs",
+  "Tilemap/ITilemapPaletteTransformSection.cs",
+  "Tilemap/TilemapPaintToolHost.cs",
+  "Tilemap/TilemapPaintTool.cs",
+  "Tilemap/TilemapPaletteOverlay.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap"]]
+files = [
+  "Tilemap2D/EditorTileData2D.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-tilemap"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Assets/EditorAssets.Tilemap2D.cs",
+  "Tilemap2D/Tilemap2DTransformState.cs",
+  "Tilemap2D/Tilemap2DTransform.cs",
+  "Tilemap2D/Tilemap2DPaletteSection.cs",
+  "Tilemap2D/Tilemap2DGridSettings.cs",
+  "Tilemap2D/Tilemap2DTile.cs",
+  "Tilemap2D/Tilemap2DTileset.cs",
+  "Tilemap2D/Tilemap2DValues.cs",
+  "Tilemap2D/Tilemap2DPaintTool.cs",
+  "Tilemap2D/Tilemap2DCreation.cs",
 ]
 
 [[projects.groups]]
@@ -2954,16 +2986,16 @@ files = [
 requirements = [["acacia-tilemap3d"], ["acacia-rendering"], ["acacia-ui"]]
 files = [
   "Assets/EditorAssets.Tilemap3D.cs",
-  "Tilemap3D/Tilemap3DPaintMode.cs",
-  "Tilemap3D/Tilemap3DBrush.cs",
-  "EditorPluginBootstrap.Tilemap3D.cs",
+  "Tilemap3D/Tilemap3DTransformState.cs",
+  "Tilemap3D/Tilemap3DTransform.cs",
+  "Tilemap3D/Tilemap3DPaletteSection.cs",
   "Tilemap3D/Tilemap3DValues.cs",
+  "Tilemap3D/Tilemap3DTileset.cs",
   "Tilemap3D/Tilemap3DTile.cs",
   "Tilemap3D/Tilemap3DPart.cs",
   "Tilemap3D/Tilemap3DCreation.cs",
   "Tilemap3D/Tilemap3DModelSource.cs",
   "Tilemap3D/Tilemap3DPaintTool.cs",
-  "Tilemap3D/Tilemap3DPaletteOverlay.cs",
 ]
 
 [[projects.groups]]
@@ -4161,6 +4193,20 @@ files = [
 requirements = [["acacia-terrain3d"]]
 files = [
   "TerrainEditorTests.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap", "acacia-tilemap3d"], ["acacia-ui"]]
+files = [
+  "TilemapBrushCollection.cs",
+]
+
+[[projects.groups]]
+requirements = [["acacia-tilemap"], ["acacia-ui"]]
+files = [
+  "Tilemap2DToolTests.cs",
+  "EditorAssetsTests.Tilemap2D.cs",
+  "EditorApiSurfaceTests.Tilemap2DSurfaces.cs",
 ]
 
 [[projects.groups]]

@@ -481,24 +481,49 @@
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TERRAIN3D;'))))">
     <Compile Include="Terrain3D/TerrainEditor.cs" AcaciaEnginePackages="acacia-terrain3d" />
   </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;')) Or $([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
+    <Compile Include="EditorPluginBootstrap.Tilemap.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapPaintMode.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/ITilemapBrushTransformAdapter.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapBrush.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapStroke.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapPaletteTile.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/ITilemapPaletteSource.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/ITilemapPaletteTransformSection.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapPaintToolHost.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapPaintTool.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapPaletteOverlay.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;'))))">
+    <Compile Include="Tilemap2D/EditorTileData2D.cs" AcaciaEnginePackages="acacia-tilemap" />
+  </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Assets/EditorAssets.Tilemap2D.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DTransformState.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DTransform.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DPaletteSection.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DGridSettings.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DTile.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DTileset.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DValues.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap" />
+    <Compile Include="Tilemap2D/Tilemap2DCreation.cs" AcaciaEnginePackages="acacia-tilemap" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))))">
     <Compile Include="Tilemap3D/EditorTileData3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING;'))) And ($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_UI;'))))">
     <Compile Include="Assets/EditorAssets.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/Tilemap3DPaintMode.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/Tilemap3DBrush.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="EditorPluginBootstrap.Tilemap3D.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DTransformState.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DTransform.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DPaletteSection.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DValues.cs" AcaciaEnginePackages="acacia-tilemap3d" />
+    <Compile Include="Tilemap3D/Tilemap3DTileset.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DTile.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPart.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DCreation.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DModelSource.cs" AcaciaEnginePackages="acacia-tilemap3d" />
     <Compile Include="Tilemap3D/Tilemap3DPaintTool.cs" AcaciaEnginePackages="acacia-tilemap3d" />
-    <Compile Include="Tilemap3D/Tilemap3DPaletteOverlay.cs" AcaciaEnginePackages="acacia-tilemap3d" />
   </ItemGroup>
   <ItemGroup Condition="'$(AcaciaEnginePackageDefines)' == '' Or (($([System.String]::Concat(';', '$(AcaciaEnginePackageDefines)', ';').Contains(';ACACIA_ENGINE_PACKAGE_ACACIA_GRAPH;'))))">
     <Compile Include="Graphs/GraphEditor.cs" AcaciaEnginePackages="acacia-graph" />

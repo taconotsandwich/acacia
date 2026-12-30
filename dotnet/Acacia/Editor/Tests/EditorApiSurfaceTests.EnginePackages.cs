@@ -7,7 +7,9 @@ public sealed partial class EditorApiSurfaceTests
     private const string TerrainOverlay = "acacia.terrain2d.point";
     private const string TerrainTool = "acacia.terrain2d.shape";
     private const string TerrainCreation = "Create/2D/Terrain 2D (Closed)";
-    private const string TilemapOverlay = "acacia.tilemap3d.palette";
+    private const string TilemapOverlay = "acacia.tilemap.palette";
+    private const string Tilemap2DTool = "acacia.tilemap2d.paint";
+    private const string Tilemap2DCreation = "Create/2D/Tilemap 2D";
     private const string TilemapTool = "acacia.tilemap3d.paint";
     private const string TilemapCreation = "Create/3D/Tilemap 3D";
     private const string TilesetAction = "Assets/Create Tileset 3D From Model";
@@ -19,9 +21,9 @@ public sealed partial class EditorApiSurfaceTests
         var declarations = EditorPluginBootstrap.LoadStartupDeclarationsForTesting(Array.Empty<string>());
 
         Assert.DoesNotContain(declarations.Overlays, overlay => overlay.Id is TerrainOverlay or TilemapOverlay);
-        Assert.DoesNotContain(declarations.Tools, tool => tool.Id is TerrainTool or TilemapTool);
+        Assert.DoesNotContain(declarations.Tools, tool => tool.Id is TerrainTool or Tilemap2DTool or TilemapTool);
         Assert.DoesNotContain(declarations.NodeCreations, creation =>
-            creation.MenuPath is TerrainCreation or TilemapCreation
+            creation.MenuPath is TerrainCreation or Tilemap2DCreation or TilemapCreation
         );
         Assert.DoesNotContain(declarations.AssetActions, action => action.MenuPath == TilesetAction);
         AssertCoreSurfaces(declarations);

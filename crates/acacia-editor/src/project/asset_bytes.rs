@@ -20,7 +20,12 @@ use super::{
     load_project_world_file,
 };
 
-pub(crate) fn resolve_tilemap3d_data_path(state: &EditorState, stem: &str) -> Result<String, EditorProjectError> {
+pub(crate) fn resolve_tilemap_data_path(
+    state: &EditorState,
+    stem: &str,
+    component_key: &str,
+    extension: &str,
+) -> Result<String, EditorProjectError> {
     if stem.is_empty()
         || !stem
             .chars()
@@ -48,12 +53,12 @@ pub(crate) fn resolve_tilemap3d_data_path(state: &EditorState, stem: &str) -> Re
         manifest
             .components
             .iter()
-            .any(|descriptor| component_descriptor_matches_name(descriptor, "acacia.tilemap.Tilemap3D"))
+            .any(|descriptor| component_descriptor_matches_name(descriptor, component_key))
     }) {
-        return Err(EditorStateError::UnknownComponent("acacia.tilemap.Tilemap3D".into()).into());
+        return Err(EditorStateError::UnknownComponent(component_key.into()).into());
     }
     let folder = world.rsplit_once('/').expect("assets world has a folder").0;
-    unique_project_asset_path(state, &format!("{folder}/{stem}.acaciadata"))
+    unique_project_asset_path(state, &format!("{folder}/{stem}.{extension}"))
 }
 
 pub(crate) fn unique_project_asset_path(state: &EditorState, path: &str) -> Result<String, EditorProjectError> {
