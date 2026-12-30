@@ -51,7 +51,8 @@ public readonly struct Frustum : IEquatable<Frustum>
 
     /// <summary>
     /// Extracts normalized inward-facing frustum planes from a row-vector view-projection matrix
-    /// (<see cref="Matrix4x4"/> in <c>System.Numerics</c> convention, <c>v * vp</c>).
+    /// (<see cref="Matrix4x4"/> in <c>System.Numerics</c> convention, <c>v * vp</c>), assuming
+    /// the engine's <c>[0, 1]</c> clip-space depth convention (<c>0 &lt;= z &lt;= w</c>).
     /// </summary>
     public static Frustum FromViewProj(Matrix4x4 viewProj)
     {
@@ -65,7 +66,7 @@ public readonly struct Frustum : IEquatable<Frustum>
             PlaneFromClipRow(col3 - col0),
             PlaneFromClipRow(col3 + col1),
             PlaneFromClipRow(col3 - col1),
-            PlaneFromClipRow(col3 + col2),
+            PlaneFromClipRow(col2),
             PlaneFromClipRow(col3 - col2)
         );
     }

@@ -215,6 +215,55 @@ fn frustum_rejects_sphere_beyond_far() {
 }
 
 #[test]
+fn camera3d_frustum_clips_at_exact_near_and_far_planes_for_both_projections() {
+    let orthographic = ProjectionType::Orthographic {
+        left: -4.0,
+        right: 4.0,
+        bottom: -4.0,
+        top: 4.0,
+    };
+    for projection in [ProjectionType::Perspective { aspect: 1.0 }, orthographic] {
+        let cam = Camera3D {
+            projection_type: projection,
+            lens: CameraLens {
+                field_of_view: std::f32::consts::FRAC_PI_2,
+                near_clip: 2.0,
+                far_clip: 20.0,
+                ..CameraLens::default()
+            },
+            ..Default::default()
+        };
+        let frustum = cam.frustum(&identity_transform());
+        let near_dist = frustum.planes[4].signed_distance(Vec3::new(0.0, 0.0, 2.0));
+        assert!(
+            near_dist.abs() < 1.0e-5,
+            "{projection:?}: point on near plane had distance {near_dist}"
+        );
+        let far_dist = frustum.planes[5].signed_distance(Vec3::new(0.0, 0.0, 20.0));
+        assert!(
+            far_dist.abs() < 1.0e-5,
+            "{projection:?}: point on far plane had distance {far_dist}"
+        );
+        assert!(
+            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 1.5), 0.1),
+            "{projection:?}: point between camera and near plane must be culled"
+        );
+        assert!(
+            frustum.contains_sphere(Vec3::new(0.0, 0.0, 2.1), 0.05),
+            "{projection:?}: point just inside near plane must be kept"
+        );
+        assert!(
+            frustum.contains_sphere(Vec3::new(0.0, 0.0, 19.9), 0.05),
+            "{projection:?}: point just inside far plane must be kept"
+        );
+        assert!(
+            !frustum.contains_sphere(Vec3::new(0.0, 0.0, 20.2), 0.1),
+            "{projection:?}: point beyond far plane must be culled"
+        );
+    }
+}
+
+#[test]
 fn projection_matches_glam_reference() {
     let fov_y = std::f32::consts::FRAC_PI_4;
     let aspect = 16.0 / 9.0;
