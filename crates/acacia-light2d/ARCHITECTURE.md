@@ -39,10 +39,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Key types
 
 - `LightPlugin2D`: registers the components and descriptors, inserts the
-  resources, schedules `prepare_shadow_frame` in `PreRender`, creates the
-  GPU resources when a `GpuDevice` exists, adds the light pass to
-  `AcaciaRenderer` and `CameraSourceKind::Camera2D`, and registers a
-  baseline hook on `CameraRenderers` to reconcile its target at assembly.
+  resources, schedules `prepare_shadow_frame` in `PreRender` after
+  `PropagateTransforms`, creates the GPU resources when a `GpuDevice`
+  exists, adds the light pass to `AcaciaRenderer` and
+  `CameraSourceKind::Camera2D`, and registers a baseline hook on
+  `CameraRenderers` to reconcile its target at assembly.
 - `LightViewport2D`: the camera's world rectangle, normalized viewport,
   exact active pixel rectangle, and `pixel_grid` (`[origin_x, origin_y,
   snap_step, dither_step]`), used to cull point lights, rebuild and
@@ -63,8 +64,9 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Flow
 
-1. `PreRender`: `prepare_shadow_frame` turns every caster into world
-   edges and assigns shadow slots.
+1. `PreRender`, after `PropagateTransforms`: `prepare_shadow_frame` turns
+   every caster into world edges and assigns shadow slots from this frame's
+   `WorldTransform2D`.
 2. Per output, `acacia-render2d` writes `LightViewport2D` and calls
    `prepare_lights_2d`, which uploads ambient, directional and visible
    point lights into `LightBuffer2D`.
@@ -125,8 +127,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Testing
 
 - `src/tests/` mirrors the modules; `engine` holds the rule of each
-  checked setter. `tests/integration/`: `plugin`
-  (registration, round trips, GPU bootstrap) and `shader_compile`
+  checked setter. `tests/integration/`: `plugin` (registration, round
+  trips, `PreRender` shadow order, GPU bootstrap) and `shader_compile`
   (`shader-authoring`).
 - Bench: `light2d_frame_prep` (`light2d-frame-prep` in `benchmarks.toml`)
   counts the shadow frame. `light2d_pass_costs` in

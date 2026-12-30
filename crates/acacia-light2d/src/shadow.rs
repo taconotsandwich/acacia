@@ -346,13 +346,21 @@ pub fn prepare_shadow_frame(
     }
 }
 
+const PREPARE_SHADOW_2D_FRAME_SET: &str = "PrepareShadow2DFrame";
+
 /// Register [`prepare_shadow_frame`] into `PreRender` under the label
-/// `"PrepareShadow2DFrame"`.
+/// `"PrepareShadow2DFrame"`, ordered after `"PropagateTransforms"` so shadow
+/// slots and occluder edges use the current frame's world transforms.
 pub(crate) fn register_shadow_prep_system(app: &mut acacia_app::App) {
     app.schedule.add_system_to_set(
         acacia_ecs::Phase::PreRender,
-        "PrepareShadow2DFrame",
+        PREPARE_SHADOW_2D_FRAME_SET,
         prepare_shadow_frame,
+    );
+    app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        "PropagateTransforms",
+        PREPARE_SHADOW_2D_FRAME_SET,
     );
 }
 

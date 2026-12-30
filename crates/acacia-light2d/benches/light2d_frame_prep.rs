@@ -138,9 +138,7 @@ impl Game {
         );
     }
 
-    /// Assert that the shadows stand where their lights do. Only true of
-    /// lights that rested for a frame: no order between the systems says
-    /// that a frame places its lights before it gathers their shadows.
+    /// Assert that the shadows stand where their lights do on the same frame.
     fn assert_shadows_in_place(&self) {
         let prepared = self.app.world.resource::<ShadowPreparedFrame>();
         for (&light, slot) in prepared.light_entities.iter().zip(&prepared.light_slots) {
@@ -181,7 +179,6 @@ fn frame_cases(c: &mut Criterion<Instructions>) {
             game.forget_shadows();
             b.iter(|| game.frame());
             game.assert_prepared(&game.lights[..SHADOW_LIGHT_SOFT_CAP]);
-            game.frame();
             game.assert_shadows_in_place();
         },
     );
