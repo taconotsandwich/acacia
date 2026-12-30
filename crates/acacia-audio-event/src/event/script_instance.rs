@@ -47,6 +47,11 @@ fn resolve_loaded_asset<T: acacia_core::Asset>(asset: &AssetHandle<T>, label: &s
 /// Mirrors C#'s `Audio.CreateEvent`, `Audio.PlayEvent`,
 /// `Audio.SetGlobalParameter`, and `Audio.GetGlobalParameter`, plus marker name
 /// lookup for [`AudioMarker`] notices.
+///
+/// Declared-access scripts declare `call_read(AudioEventInstance)` for reads
+/// (`get_global_parameter`, `marker_name`) and `call_write(AudioEventInstance)`
+/// for creation and writes (`create_event`, `play_event`,
+/// `set_global_parameter`).
 pub trait AudioEventScriptExt: crate::engine::Sealed {
     /// Create a stopped [`AudioEventInstance`] from a loaded `AudioEvent` asset.
     fn create_event(ctx: &mut ScriptCtx<'_>, asset: &AssetHandle<AudioEvent>)
@@ -68,8 +73,8 @@ pub trait AudioEventScriptExt: crate::engine::Sealed {
 
     /// Look up the authored name of an [`AudioMarker`] notice.
     ///
-    /// Works while the event instance is alive and while its definition is
-    /// retained for pending marker notices after release.
+    /// Works while the event instance is unreleased, and for auto-released
+    /// nested or command children while their pending marker notices remain.
     fn marker_name(ctx: &ScriptCtx<'_>, marker: AudioMarker) -> Result<String, AudioError>;
 }
 
