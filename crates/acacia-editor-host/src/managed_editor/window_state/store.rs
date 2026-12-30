@@ -1,7 +1,12 @@
 use super::EditorWindowStateLocation;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
-use std::{collections::BTreeSet, io::Write, path::Path};
+use std::{
+    collections::BTreeSet,
+    ffi::OsString,
+    io::Write,
+    path::{Path, PathBuf},
+};
 
 const MAX_BYTES: usize = 16 * 1024 * 1024;
 const MAX_WINDOWS: usize = 4096;
@@ -18,14 +23,44 @@ struct Entry {
     payload: Vec<u8>,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct EntryIssue {
+    provider: String,
+    id: String,
+    reason: String,
+}
+
+#[derive(Debug, Default, PartialEq)]
+struct DecodedEntries {
+    entries: Vec<Entry>,
+    issues: Vec<EntryIssue>,
+}
+
+enum ReadEntriesError {
+    Io(String),
+    Corrupt(String),
+    QuarantineFailed(String),
+}
+
+impl ReadEntriesError {
+    fn into_message(self) -> String {
+        match self {
+            Self::Io(message) | Self::Corrupt(message) | Self::QuarantineFailed(message) => message,
+        }
+    }
+}
+
 /// The saved windows of the Rust `provider`, `Linked`.
 pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Result<(Value, Vec<String>), String> {
+    let decoded = read_decoded(location).map_err(ReadEntriesError::into_message)?;
     let mut windows = vec![];
-    let mut failures = vec![];
-    for entry in read_entries(location)?
+    let mut failures: Vec<String> = decoded
+        .issues
         .into_iter()
-        .filter(|entry| entry.provider == provider)
-    {
+        .filter(|issue| issue.provider == provider)
+        .map(|issue| format!("Rust window '{}' state was ignored: {}", issue.id, issue.reason))
+        .collect();
+    for entry in decoded.entries.into_iter().filter(|entry| entry.provider == provider) {
         let result: Result<Value, String> = (|| {
             let mut reader = Reader(&entry.payload);
             if reader.take(4)? != b"ARWS" {
@@ -60,15 +95,8 @@ pub(crate) fn read(location: &EditorWindowStateLocation, provider: &str) -> Resu
 /// Replace the saved windows of one Rust `provider` with `capture`, keeping
 /// every other provider's.
 pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, capture: &Value) -> Result<(), String> {
-    let previous = match std::fs::read(&location.file) {
-        Ok(bytes) => decode_entries(location, &bytes).unwrap_or_default(),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => vec![],
-        Err(error) => return Err(error.to_string()),
-    };
-    let mut entries: Vec<_> = previous
-        .into_iter()
-        .filter(|entry| entry.provider != provider)
-        .collect();
+    let mut incoming = Vec::new();
+    let mut incoming_ids = BTreeSet::new();
     for window in capture["windows"].as_array().ok_or("Invalid Rust window capture")? {
         let id = window["id"].as_str().ok_or("Missing Rust window id")?;
         let declaration = window["declarationId"]
@@ -85,27 +113,80 @@ pub(crate) fn write(location: &EditorWindowStateLocation, provider: &str, captur
         payload.extend(ENTRY_VERSION.to_le_bytes());
         blob(&mut payload, &fields)?;
         blob(&mut payload, &metadata)?;
-        entries.push(Entry {
+        let entry = Entry {
             provider: provider.into(),
             id: id.into(),
             declaration: declaration.into(),
             type_name: declaration.into(),
             payload,
-        });
+        };
+        validate(&entry)?;
+        if !incoming_ids.insert(entry.id.clone()) {
+            return Err("Duplicate window state instance id".into());
+        }
+        incoming.push(entry);
     }
+    let previous = match read_decoded(location) {
+        Ok(decoded) => decoded.entries,
+        Err(ReadEntriesError::Corrupt(error)) => {
+            tracing::warn!(
+                target: "editor extensions",
+                "Quarantined corrupt window state file before writing: {error}"
+            );
+            vec![]
+        }
+        Err(ReadEntriesError::Io(error) | ReadEntriesError::QuarantineFailed(error)) => return Err(error),
+    };
+    let mut entries: Vec<_> = previous
+        .into_iter()
+        .filter(|entry| entry.provider != provider)
+        .collect();
+    entries.extend(incoming);
     write_entries(location, &entries)
 }
 
+#[cfg(test)]
 fn read_entries(location: &EditorWindowStateLocation) -> Result<Vec<Entry>, String> {
-    let bytes = match std::fs::read(&location.file) {
-        Ok(bytes) => bytes,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
-        Err(error) => return Err(error.to_string()),
-    };
-    decode_entries(location, &bytes)
+    read_decoded(location)
+        .map(|decoded| decoded.entries)
+        .map_err(ReadEntriesError::into_message)
 }
 
-fn decode_entries(location: &EditorWindowStateLocation, bytes: &[u8]) -> Result<Vec<Entry>, String> {
+fn read_decoded(location: &EditorWindowStateLocation) -> Result<DecodedEntries, ReadEntriesError> {
+    let bytes = match std::fs::read(&location.file) {
+        Ok(bytes) => bytes,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(DecodedEntries::default()),
+        Err(error) => return Err(ReadEntriesError::Io(error.to_string())),
+    };
+    match decode_entries(location, &bytes) {
+        Ok(decoded) => Ok(decoded),
+        Err(error) => match quarantine_corrupt_file(Path::new(&location.file)) {
+            Ok(_) => Err(ReadEntriesError::Corrupt(error)),
+            Err(quarantine_error) => Err(ReadEntriesError::QuarantineFailed(format!(
+                "{error}; could not quarantine corrupt window state file: {quarantine_error}"
+            ))),
+        },
+    }
+}
+
+fn quarantine_corrupt_file(path: &Path) -> Result<PathBuf, String> {
+    for attempt in 0..=10_000u32 {
+        let mut candidate = OsString::from(path.as_os_str());
+        candidate.push(".corrupt");
+        if attempt > 0 {
+            candidate.push(format!(".{attempt}"));
+        }
+        let target = PathBuf::from(candidate);
+        if target.exists() {
+            continue;
+        }
+        std::fs::rename(path, &target).map_err(|error| error.to_string())?;
+        return Ok(target);
+    }
+    Err("Could not allocate quarantine path for corrupt window state".into())
+}
+
+fn decode_entries(location: &EditorWindowStateLocation, bytes: &[u8]) -> Result<DecodedEntries, String> {
     if !(44..=MAX_BYTES).contains(&bytes.len()) {
         return Err("Invalid window state file size".into());
     }
@@ -139,24 +220,40 @@ fn decode_entries(location: &EditorWindowStateLocation, bytes: &[u8]) -> Result<
     if count > MAX_WINDOWS {
         return Err("Invalid window state instance count".into());
     }
-    let mut entries = Vec::with_capacity(count);
-    let mut ids = BTreeSet::new();
+    let mut raw = Vec::with_capacity(count);
     for _ in 0..count {
-        let entry = Entry {
+        raw.push(Entry {
             provider: reader.string()?,
             id: reader.string()?,
             declaration: reader.string()?,
             type_name: reader.string()?,
             payload: reader.blob()?.to_vec(),
-        };
-        validate(&entry)?;
+        });
+    }
+    reader.finish()?;
+    let mut entries = Vec::with_capacity(raw.len());
+    let mut issues = Vec::new();
+    let mut ids = BTreeSet::new();
+    for entry in raw {
+        if let Err(reason) = validate(&entry) {
+            issues.push(EntryIssue {
+                provider: entry.provider,
+                id: entry.id,
+                reason,
+            });
+            continue;
+        }
         if !ids.insert((entry.provider.clone(), entry.id.clone())) {
-            return Err("Duplicate window state instance id".into());
+            issues.push(EntryIssue {
+                provider: entry.provider,
+                id: entry.id,
+                reason: "Duplicate window state instance id".into(),
+            });
+            continue;
         }
         entries.push(entry);
     }
-    reader.finish()?;
-    Ok(entries)
+    Ok(DecodedEntries { entries, issues })
 }
 
 fn write_entries(location: &EditorWindowStateLocation, entries: &[Entry]) -> Result<(), String> {
