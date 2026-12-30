@@ -268,10 +268,7 @@ fn commit_inspector_value(
 fn active_node() -> Result<Option<(EditorContext, String)>, EditorContextError> {
     let context = EditorContext::current()?;
     let selection = context.invoke(EDITOR_SESSION_SELECTION_ACTIVE, json!({}))?;
-    let Some(node) = selection
-        .as_str()
-        .or_else(|| selection.get("selectedNode").and_then(Value::as_str))
-    else {
+    let Some(node) = selection.as_str() else {
         return Ok(None);
     };
     if node.is_empty() {

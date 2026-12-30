@@ -95,11 +95,13 @@ fn shell_zone_tools_declare_handles_and_commit_live() {
     };
     use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json, native::HostRequest};
 
+    let selection_reply = Rc::new(RefCell::new(json!("zone-node")));
+    let selection_reply_ref = Rc::clone(&selection_reply);
     let writes = Rc::new(RefCell::new(Vec::<serde_json::Value>::new()));
     let writes_ref = Rc::clone(&writes);
     let host = Box::new(move |request| match request {
         HostRequest::Editor { api, arguments } => match api.as_str() {
-            EDITOR_SESSION_SELECTION_ACTIVE => Ok(json!({ "selectedNode": "zone-node" })),
+            EDITOR_SESSION_SELECTION_ACTIVE => Ok(selection_reply_ref.borrow().clone()),
             EDITOR_SESSION_INSPECTOR_INSPECT => Ok(json!({
                 "components": [
                     {
@@ -212,6 +214,11 @@ fn shell_zone_tools_declare_handles_and_commit_live() {
     assert_eq!(writes.borrow().len(), 1, "Changed must write Zone3D.Radius live");
     assert_eq!(writes.borrow()[0]["componentType"], "Zone3D");
     assert_eq!(writes.borrow()[0]["path"], "Radius");
+
+    // Only the route's string NodeId | null response selects a node; objects are ignored.
+    *selection_reply.borrow_mut() = json!({ "selectedNode": "zone-node" });
+    let empty: ToolDrawOutput = serde_json::from_value(session.call("drawTool", &view).unwrap()).unwrap();
+    assert!(empty.handles.is_empty(), "non-string selection reply must be ignored");
 }
 
 #[test]
