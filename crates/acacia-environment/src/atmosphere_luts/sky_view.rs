@@ -39,13 +39,13 @@ impl GpuSkyLight {
         }
     }
 
-    /// This light with a disc `angular_diameter` degrees across, or none
-    /// when that is not an angle between 0 and 360 degrees.
+    /// This light with a disc `angular_diameter` radians across, or none
+    /// when that is not an angle between 0 and 2*PI radians.
     pub(crate) fn with_disc(self, angular_diameter: f32) -> Self {
-        if !(angular_diameter > 0.0 && angular_diameter < 360.0) {
+        if !(angular_diameter > 0.0 && angular_diameter < std::f32::consts::TAU) {
             return self;
         }
-        let radius = 0.5 * angular_diameter.to_radians();
+        let radius = 0.5 * angular_diameter;
         let half_sine = (0.5 * radius).sin();
         Self {
             disc_cosine: radius.cos(),
@@ -161,7 +161,12 @@ pub(crate) fn atmosphere_light_slots(world: &World, pre_exposure: f32) -> [Optio
         };
         // The light travels along its +Z.
         let direction = -(transform.rotation() * Vec3::Z).normalize();
-        let color = light.color().to_linear().truncate().max(Vec3::ZERO);
+        let color = acacia_light3d::engine::linear_light_color(
+            light.color(),
+            light.use_color_temperature(),
+            light.color_temperature(),
+        )
+        .max(Vec3::ZERO);
         let illuminance = color * light.intensity().max(0.0) * pre_exposure;
         if !direction.is_finite() || !illuminance.is_finite() {
             return;

@@ -10,18 +10,27 @@ pub(super) fn uses_area_shadow_pipeline(kind: LocalShadowKind) -> bool {
     kind == LocalShadowKind::Area
 }
 
-pub(super) fn classify_spot_windows(local_shadows: &[LocalShadowData]) -> Vec<Option<LocalShadowKind>> {
+fn depth_slope_bias_key(bias: Option<ShadowBias>) -> Option<(u32, u32)> {
+    bias.map(|b| (b.depth.to_bits(), b.slope.to_bits()))
+}
+
+pub(super) fn classify_spot_windows(
+    local_shadows: &[LocalShadowData],
+) -> Vec<Option<(LocalShadowKind, Option<ShadowBias>)>> {
     (0..SPOT_MULTIVIEW_WINDOWS)
         .map(|window| {
-            let mut kinds = local_shadows
+            let mut entries = local_shadows
                 .iter()
                 .filter(|shadow| {
                     matches!(shadow.kind, LocalShadowKind::Spot | LocalShadowKind::Area)
                         && shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS == window
                 })
-                .map(|shadow| shadow.kind);
-            let first = kinds.next()?;
-            kinds.all(|kind| kind == first).then_some(first)
+                .map(|shadow| (shadow.kind, shadow.bias));
+            let first = entries.next()?;
+            let first_bias_key = depth_slope_bias_key(first.1);
+            entries
+                .all(|(kind, bias)| kind == first.0 && depth_slope_bias_key(bias) == first_bias_key)
+                .then_some(first)
         })
         .collect()
 }
@@ -100,15 +109,16 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
     let mut point_cube_indices = Vec::new();
     let mut spot_windows = Vec::new();
     // Classify complete windows before emitting any pass. A mixed window
-    // uses layers only, so no later multiview clear can overwrite its maps.
-    let projected_kinds = classify_spot_windows(&state.local_shadows);
+    // (kind or depth-pass bias) uses layers only, so no later multiview clear
+    // can overwrite its maps.
+    let projected_windows = classify_spot_windows(&state.local_shadows);
     for shadow in &state.local_shadows {
         match shadow.kind {
             LocalShadowKind::PointFace if point_multiview => point_cube_indices.push(shadow.point_cube_index),
             LocalShadowKind::Spot | LocalShadowKind::Area
                 if uses_multiview_spot_window(
                     shadow.kind,
-                    projected_kinds[(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize],
+                    projected_windows[(shadow.spot_array_index / SPOT_MULTIVIEW_VIEWS) as usize].map(|(kind, _)| kind),
                     spot_multiview,
                     area_spot_multiview,
                 ) =>
@@ -129,6 +139,11 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
     // the shared `shadow_point_cubes` depth cube-array).
     for &cube_index in &point_cube_indices {
         let base_layer = cube_index * POINT_SHADOW_FACE_COUNT;
+        let cube_bias = state
+            .local_shadows
+            .iter()
+            .find(|shadow| shadow.kind == LocalShadowKind::PointFace && shadow.point_cube_index == cube_index)
+            .and_then(|shadow| shadow.bias);
         let views = point_cube_views(&state.local_shadows, cube_index);
         let cull = caster_plan.as_ref().filter(|_| !views.is_empty()).map(|plan| {
             let slot = next_cull_slot;
@@ -170,7 +185,12 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
-                let Some(cube_pipeline) = shadow_pipeline.point_cube_pipeline.as_ref() else {
+                let Some(cube_pipeline) = shadow_pipeline.pipeline_for(
+                    res.gpu,
+                    pipeline::ShadowPipelineVariant::PointCubeMultiview,
+                    cube_bias,
+                    false,
+                ) else {
                     return;
                 };
 
@@ -208,7 +228,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
-                draw_culled_shadow_casters(pass, res, cube_pipeline, &shadow_pipeline, plan, *cull_ids);
+                draw_culled_shadow_casters(pass, res, &cube_pipeline, &shadow_pipeline, plan, *cull_ids);
             });
         });
     }
@@ -216,7 +236,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
     // Multiview spot passes: one per present spot window, each broadcasting its
     // casters across the window's `SPOT_MULTIVIEW_VIEWS` spot layers.
     for &window_index in &spot_windows {
-        let Some(kind) = projected_kinds[window_index as usize] else {
+        let Some((kind, window_bias)) = projected_windows[window_index as usize] else {
             continue;
         };
         let base_layer = window_index * SPOT_MULTIVIEW_VIEWS;
@@ -261,12 +281,12 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
-                let spot_pipeline = if uses_area_shadow_pipeline(kind) {
-                    shadow_pipeline.area_spot_pipeline.as_ref()
-                } else {
-                    shadow_pipeline.spot_pipeline.as_ref()
-                };
-                let Some(spot_pipeline) = spot_pipeline else {
+                let Some(spot_pipeline) = shadow_pipeline.pipeline_for(
+                    res.gpu,
+                    pipeline::ShadowPipelineVariant::SpotMultiview,
+                    window_bias,
+                    uses_area_shadow_pipeline(kind),
+                ) else {
                     return;
                 };
 
@@ -305,7 +325,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
-                draw_culled_shadow_casters(pass, res, spot_pipeline, &shadow_pipeline, plan, *cull_ids);
+                draw_culled_shadow_casters(pass, res, &spot_pipeline, &shadow_pipeline, plan, *cull_ids);
             });
         });
     }
@@ -374,15 +394,18 @@ fn build_layer(
                 return;
             };
             let pass = ctx.pass();
-            let depth_pipeline = if uses_area_shadow_pipeline(shadow.kind) {
-                &pipeline.area_pipeline
-            } else {
-                &pipeline.pipeline
+            let Some(depth_pipeline) = pipeline.pipeline_for(
+                res.gpu,
+                pipeline::ShadowPipelineVariant::Single,
+                shadow.bias,
+                uses_area_shadow_pipeline(shadow.kind),
+            ) else {
+                return;
             };
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_culled_shadow_casters(pass, res, depth_pipeline, &pipeline, plan, *cull_ids);
+            draw_culled_shadow_casters(pass, res, &depth_pipeline, &pipeline, plan, *cull_ids);
         });
     });
 }

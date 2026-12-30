@@ -39,10 +39,13 @@ fn area_fields(shape: desc::FieldDescriptor) -> Vec<desc::FieldDescriptor> {
     vec![
         field("color", "Color", desc::FieldType::Color),
         field("intensity", "Intensity (lm)", desc::FieldType::F32),
+        field("use_color_temperature", "Use Color Temperature", desc::FieldType::Bool),
+        field("color_temperature", "Color Temperature (K)", desc::FieldType::F32),
         shape,
         field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
         field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
         field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+        shadow_bias_field(),
         layer_mask_field(),
     ]
 }
@@ -62,11 +65,15 @@ pub fn register_directional_light_descriptor(registry: &mut NodeComponentRegistr
                 ),
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lx)", desc::FieldType::F32),
+                field("use_color_temperature", "Use Color Temperature", desc::FieldType::Bool),
+                field("color_temperature", "Color Temperature (K)", desc::FieldType::F32),
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
-                field("angular_diameter", "Angular Diameter (deg)", desc::FieldType::F32),
+                field("angular_diameter", "Angular Diameter (rad)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                shadow_bias_field(),
                 layer_mask_field(),
+                field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
     );
@@ -82,12 +89,16 @@ pub fn register_point_light_descriptor(registry: &mut NodeComponentRegistry) {
             vec![
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lm)", desc::FieldType::F32),
+                field("use_color_temperature", "Use Color Temperature", desc::FieldType::Bool),
+                field("color_temperature", "Color Temperature (K)", desc::FieldType::F32),
                 field("range", "Range", desc::FieldType::F32),
                 field("casts_shadows", "Casts Shadows", desc::FieldType::Bool),
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                shadow_bias_field(),
                 layer_mask_field(),
+                field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
     );
@@ -103,6 +114,8 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
             vec![
                 field("color", "Color", desc::FieldType::Color),
                 field("intensity", "Intensity (lm)", desc::FieldType::F32),
+                field("use_color_temperature", "Use Color Temperature", desc::FieldType::Bool),
+                field("color_temperature", "Color Temperature (K)", desc::FieldType::F32),
                 field("range", "Range", desc::FieldType::F32),
                 field("inner_angle", "Inner Angle", desc::FieldType::F32),
                 field("outer_angle", "Outer Angle", desc::FieldType::F32),
@@ -110,7 +123,9 @@ pub fn register_spot_light_descriptor(registry: &mut NodeComponentRegistry) {
                 field("contact_shadows", "Contact Shadows", desc::FieldType::Bool),
                 field("source_radius", "Source Radius (m)", desc::FieldType::F32),
                 field("shadow_resolution", "Shadow Resolution", desc::FieldType::U32),
+                shadow_bias_field(),
                 layer_mask_field(),
+                field("volumetric_intensity", "Volumetric Intensity", desc::FieldType::F32),
             ],
         ),
     );
@@ -160,6 +175,31 @@ fn layer_mask_field() -> desc::FieldDescriptor {
         field
     };
     field
+}
+
+fn defaulted_f32_field(name: &'static str, display_name: &'static str, _default: f64) -> desc::FieldDescriptor {
+    let field = field(name, display_name, desc::FieldType::F32);
+    #[cfg(feature = "authoring")]
+    let field = {
+        let mut field = field;
+        field.default_value = Some(desc::DescriptorValue::new(_default));
+        field
+    };
+    field
+}
+
+fn shadow_bias_field() -> desc::FieldDescriptor {
+    field(
+        "shadow_bias",
+        "Shadow Bias",
+        desc::FieldType::Table {
+            fields: vec![
+                defaulted_f32_field("depth", "Depth Bias", 0.005),
+                defaulted_f32_field("slope", "Slope Bias", 1.5),
+                defaulted_f32_field("normal", "Normal Bias", 0.02),
+            ],
+        },
+    )
 }
 
 #[cfg(test)]

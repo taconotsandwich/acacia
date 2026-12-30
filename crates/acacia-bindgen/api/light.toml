@@ -33,6 +33,9 @@ variants = [
     "NotRealtimeProbe",
     "MissingReflectionProbe",
     "MissingReflectionProbeRequests",
+    "ColorTemperatureOutOfRange",
+    "VolumetricIntensityOutOfRange",
+    "ShadowBiasOutOfRange",
 ]
 
 [[types]]
@@ -48,11 +51,18 @@ fields = [
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
     { name = "angular_diameter", type = "f32" },
+    { name = "color_temperature", type = "f32" },
+    { name = "volumetric_intensity", type = "f32" },
+    { name = "shadow_bias_depth", type = "f32" },
+    { name = "shadow_bias_slope", type = "f32" },
+    { name = "shadow_bias_normal", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
     { name = "atmosphere_light", type = "AtmosphereLight" },
+    { name = "use_color_temperature", type = "u8" },
+    { name = "has_shadow_bias", type = "u8" },
 ]
 
 [[types]]
@@ -69,10 +79,17 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "range", type = "f32" },
     { name = "source_radius", type = "f32" },
+    { name = "color_temperature", type = "f32" },
+    { name = "volumetric_intensity", type = "f32" },
+    { name = "shadow_bias_depth", type = "f32" },
+    { name = "shadow_bias_slope", type = "f32" },
+    { name = "shadow_bias_normal", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
+    { name = "use_color_temperature", type = "u8" },
+    { name = "has_shadow_bias", type = "u8" },
 ]
 
 [[types]]
@@ -91,10 +108,17 @@ fields = [
     { name = "inner_angle", type = "f32" },
     { name = "outer_angle", type = "f32" },
     { name = "source_radius", type = "f32" },
+    { name = "color_temperature", type = "f32" },
+    { name = "volumetric_intensity", type = "f32" },
+    { name = "shadow_bias_depth", type = "f32" },
+    { name = "shadow_bias_slope", type = "f32" },
+    { name = "shadow_bias_normal", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
+    { name = "use_color_temperature", type = "u8" },
+    { name = "has_shadow_bias", type = "u8" },
 ]
 
 [[types]]
@@ -111,10 +135,16 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "size_x", type = "f32" },
     { name = "size_y", type = "f32" },
+    { name = "color_temperature", type = "f32" },
+    { name = "shadow_bias_depth", type = "f32" },
+    { name = "shadow_bias_slope", type = "f32" },
+    { name = "shadow_bias_normal", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
+    { name = "use_color_temperature", type = "u8" },
+    { name = "has_shadow_bias", type = "u8" },
 ]
 
 [[types]]
@@ -130,10 +160,16 @@ fields = [
     { name = "color_b", type = "f32" },
     { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
+    { name = "color_temperature", type = "f32" },
+    { name = "shadow_bias_depth", type = "f32" },
+    { name = "shadow_bias_slope", type = "f32" },
+    { name = "shadow_bias_normal", type = "f32" },
     { name = "shadow_resolution", type = "u32" },
     { name = "layer_mask", type = "u32" },
     { name = "casts_shadows", type = "u8" },
     { name = "contact_shadows", type = "u8" },
+    { name = "use_color_temperature", type = "u8" },
+    { name = "has_shadow_bias", type = "u8" },
 ]
 
 [[functions]]

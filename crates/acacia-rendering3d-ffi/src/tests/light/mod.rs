@@ -65,11 +65,18 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             color_b: 0.8,
             intensity: 2.5,
             angular_diameter: 1.5,
+            color_temperature: 3200.0,
+            volumetric_intensity: 2.0,
+            shadow_bias_depth: 0.01,
+            shadow_bias_slope: 2.0,
+            shadow_bias_normal: 0.04,
             shadow_resolution: 512,
             layer_mask: 0b0101,
             casts_shadows: 0,
             contact_shadows: 1,
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::PRIMARY,
+            use_color_temperature: 1,
+            has_shadow_bias: 1,
         };
         let point_data = FfiPointLight3D {
             color_r: 1.0,
@@ -78,10 +85,17 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             intensity: 800.0,
             range: 25.0,
             source_radius: 0.15,
+            color_temperature: 4500.0,
+            volumetric_intensity: 0.5,
+            shadow_bias_depth: 0.0,
+            shadow_bias_slope: 0.0,
+            shadow_bias_normal: 0.0,
             shadow_resolution: 256,
             layer_mask: 0b1010,
             casts_shadows: 0,
             contact_shadows: 1,
+            use_color_temperature: 1,
+            has_shadow_bias: 0,
         };
         let spot_data = FfiSpotLight3D {
             color_r: 0.8,
@@ -92,10 +106,17 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             inner_angle: 0.2,
             outer_angle: 0.5,
             source_radius: 0.25,
+            color_temperature: 9000.0,
+            volumetric_intensity: 0.0,
+            shadow_bias_depth: 0.002,
+            shadow_bias_slope: 0.5,
+            shadow_bias_normal: 0.01,
             shadow_resolution: 128,
             layer_mask: 0x8000_0001,
             casts_shadows: 1,
             contact_shadows: 0,
+            use_color_temperature: 0,
+            has_shadow_bias: 1,
         };
         assert_eq!(
             acacia_directional_light3d_set(entity.into(), Some(&directional_data)),
@@ -113,17 +134,31 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             let live = world.get_component::<DirectionalLight3D>(entity).unwrap();
             assert_eq!(live.atmosphere_light(), acacia_light3d::AtmosphereLight::Primary);
             assert_eq!(live.angular_diameter(), 1.5);
+            assert!(live.use_color_temperature());
+            assert_eq!(live.color_temperature(), 3200.0);
+            assert_eq!(live.volumetric_intensity(), 2.0);
+            let bias = live.shadow_bias().unwrap();
+            assert_eq!((bias.depth, bias.slope, bias.normal), (0.01, 2.0, 0.04));
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0101));
             assert!(!live.casts_shadows());
             assert!(live.contact_shadows());
             let live = world.get_component::<PointLight3D>(entity).unwrap();
             assert_eq!(live.range(), 25.0);
             assert_eq!(live.source_radius(), 0.15);
+            assert!(live.use_color_temperature());
+            assert_eq!(live.color_temperature(), 4500.0);
+            assert_eq!(live.volumetric_intensity(), 0.5);
+            assert_eq!(live.shadow_bias(), None);
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b1010));
             let live = world.get_component::<SpotLight3D>(entity).unwrap();
             assert_eq!(live.inner_angle(), 0.2);
             assert_eq!(live.outer_angle(), 0.5);
             assert_eq!(live.shadow_resolution(), 128);
+            assert!(!live.use_color_temperature());
+            assert_eq!(live.color_temperature(), 9000.0);
+            assert_eq!(live.volumetric_intensity(), 0.0);
+            let bias = live.shadow_bias().unwrap();
+            assert_eq!((bias.depth, bias.slope, bias.normal), (0.002, 0.5, 0.01));
             assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0x8000_0001));
         });
     })
@@ -149,17 +184,53 @@ fn punctual_light_sets_reject_invalid_values_and_keep_the_component() {
             ),
             (
                 FfiDirectionalLight3D {
-                    angular_diameter: 181.0,
+                    angular_diameter: std::f32::consts::PI + 0.1,
                     ..directional_data
                 },
-                "light angular diameter must be finite and in 0..=180 degrees",
+                "light angular diameter must be finite and in 0..=PI radians",
             ),
             (
                 FfiDirectionalLight3D {
                     angular_diameter: f32::NAN,
                     ..directional_data
                 },
-                "light angular diameter must be finite and in 0..=180 degrees",
+                "light angular diameter must be finite and in 0..=PI radians",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    color_temperature: 500.0,
+                    ..directional_data
+                },
+                "light color temperature must be finite and in 1000..=20000 K",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    volumetric_intensity: -1.0,
+                    ..directional_data
+                },
+                "light volumetric intensity must be finite and non-negative",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    has_shadow_bias: 1,
+                    shadow_bias_normal: -0.01,
+                    ..directional_data
+                },
+                "light shadow bias values must be finite and non-negative",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    use_color_temperature: 2,
+                    ..directional_data
+                },
+                "light boolean flags must be 0 or 1",
+            ),
+            (
+                FfiDirectionalLight3D {
+                    has_shadow_bias: 2,
+                    ..directional_data
+                },
+                "light boolean flags must be 0 or 1",
             ),
             (
                 FfiDirectionalLight3D {

@@ -78,7 +78,7 @@ color = [1.0, 1.0, 1.0]
 intensity = 1000.0
 casts_shadows = true
 contact_shadows = false
-angular_diameter = 0.53
+angular_diameter = 0.00925
 shadow_resolution = 1024
 "#,
         node_format = acacia_node::NODE_FILE_FORMAT
@@ -276,7 +276,7 @@ fn lights_gather_in_the_renderers_units() {
                 direction: down * Vec3::Z,
                 color: Color::new(1.0, 0.9, 0.8, 1.0).to_linear().truncate(),
                 illuminance: 1000.0,
-                angular_diameter: 0.5_f32.to_radians(),
+                angular_diameter: 0.5,
             },
             BakeLight::Point {
                 position: Vec3::new(1.0, 2.0, 3.0),
@@ -338,6 +338,35 @@ fn every_kind_of_light_bakes_the_linear_light_of_its_srgb_color() {
             color.abs_diff_eq(Vec3::new(1.0, 0.214_041_14, 0.050_876_09), 1e-6),
             "{light:?}"
         );
+    }
+}
+
+#[test]
+fn every_kind_of_light_bakes_with_color_temperature_when_enabled() {
+    let mut app = bake_app();
+    let expected = acacia_light3d::engine::linear_light_color(Color::WHITE, true, 2_000.0);
+    macro_rules! spawn {
+        ($($light:ty),*) => {$(
+            let entity = spawn_at(&mut app, Vec3::ZERO, Quat::IDENTITY, 1.0);
+            app.world.add_component(
+                entity,
+                <$light>::default()
+                    .with_use_color_temperature(true)
+                    .with_color_temperature(2_000.0)
+                    .unwrap(),
+            );
+        )*};
+    }
+    spawn!(DirectionalLight3D, PointLight3D, SpotLight3D, RectLight, DiscLight);
+    let lights = gather_lights(&app.world);
+    assert_eq!(lights.len(), 5);
+    for light in lights {
+        let (BakeLight::Directional { color, .. }
+        | BakeLight::Point { color, .. }
+        | BakeLight::Spot { color, .. }
+        | BakeLight::Rect { color, .. }
+        | BakeLight::Disc { color, .. }) = light;
+        assert!(color.abs_diff_eq(expected, 1e-6), "{light:?}");
     }
 }
 

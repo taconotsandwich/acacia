@@ -437,7 +437,10 @@ fn prepare_lights_uploads_source_sizes() {
         return;
     };
     let sun = world.spawn();
-    world.add_component(sun, DirectionalLight3D::default().with_angular_diameter(0.53).unwrap());
+    world.add_component(
+        sun,
+        DirectionalLight3D::default().with_angular_diameter(0.00925).unwrap(),
+    );
     world.add_component(sun, WorldTransform3D::identity());
     let point = world.spawn();
     world.add_component(point, PointLight3D::default().with_source_radius(0.25).unwrap());
@@ -450,9 +453,92 @@ fn prepare_lights_uploads_source_sizes() {
 
     assert_eq!(lights.len(), 3);
     assert_eq!(&lights[0].shape[..3], &[0.0; 3]);
-    assert_close(lights[0].shape[3], (0.53_f32 * 0.5).to_radians(), "sun angular radius");
+    assert_close(lights[0].shape[3], 0.00925_f32 * 0.5, "sun angular radius");
     assert_eq!(lights[1].shape, [0.0, 0.0, 0.0, 0.25]);
     assert_eq!(lights[2].shape, [0.0, 0.0, 0.0, 0.1]);
+}
+
+#[test]
+fn prepare_lights_applies_color_temperature_and_volumetric_intensity() {
+    let Some(mut world) = light_upload_world() else {
+        return;
+    };
+    let warm_expected = acacia_light3d::engine::linear_light_color(Color::WHITE, true, 2_000.0);
+    let sun_off = world.spawn();
+    world.add_component(
+        sun_off,
+        DirectionalLight3D::default()
+            .with_use_color_temperature(false)
+            .with_color_temperature(2_000.0)
+            .unwrap()
+            .with_volumetric_intensity(0.0)
+            .unwrap(),
+    );
+    world.add_component(sun_off, WorldTransform3D::identity());
+    let sun_on = world.spawn();
+    world.add_component(
+        sun_on,
+        DirectionalLight3D::default()
+            .with_use_color_temperature(true)
+            .with_color_temperature(2_000.0)
+            .unwrap()
+            .with_volumetric_intensity(2.5)
+            .unwrap(),
+    );
+    world.add_component(sun_on, WorldTransform3D::identity());
+    let point = world.spawn();
+    world.add_component(
+        point,
+        PointLight3D::default()
+            .with_use_color_temperature(true)
+            .with_color_temperature(2_000.0)
+            .unwrap()
+            .with_volumetric_intensity(3.0)
+            .unwrap(),
+    );
+    world.add_component(point, WorldTransform3D::identity());
+    let spot = world.spawn();
+    world.add_component(
+        spot,
+        SpotLight3D::default()
+            .with_use_color_temperature(true)
+            .with_color_temperature(2_000.0)
+            .unwrap()
+            .with_volumetric_intensity(0.25)
+            .unwrap(),
+    );
+    world.add_component(spot, WorldTransform3D::identity());
+    let rect = world.spawn();
+    world.add_component(
+        rect,
+        RectLight::default()
+            .with_use_color_temperature(true)
+            .with_color_temperature(2_000.0)
+            .unwrap(),
+    );
+    world.add_component(rect, WorldTransform3D::identity());
+    let disc = world.spawn();
+    world.add_component(
+        disc,
+        DiscLight::default()
+            .with_use_color_temperature(true)
+            .with_color_temperature(2_000.0)
+            .unwrap(),
+    );
+    world.add_component(disc, WorldTransform3D::identity());
+
+    let lights = read_uploaded_lights(&mut world);
+    assert_eq!(lights.len(), 6);
+    assert_vec_close(&lights[0].color_intensity[..3], Vec3::ONE, "disabled color temp");
+    assert_eq!(lights[0].extra[3], 0.0_f32.to_bits());
+    for (idx, expected_vol) in [(1, 2.5_f32), (2, 3.0), (3, 0.25), (4, 1.0), (5, 1.0)] {
+        assert_vec_close(
+            &lights[idx].color_intensity[..3],
+            warm_expected,
+            &format!("light {idx}"),
+        );
+        assert_eq!(lights[idx].extra[3], expected_vol.to_bits(), "light {idx} vol");
+    }
 }
 
 #[test]

@@ -730,7 +730,6 @@ shaders/light/contact_shadows.wgsl	-	1
 shaders/light/shadow_depth.wgsl	-	1
 shaders/pbr/gbuffer_encode.wgsl	-	2
 shaders/pbr/lighting.wgsl	-	1
-shaders/pbr/lighting_shadows.wgsl	-	2
 shaders/pbr/shading/direct.wgsl	-	1
 shaders/pbr/shading/indirect.wgsl	-	4
 shaders/pbr/shading/lightmaps.wgsl	-	1
@@ -738,6 +737,5 @@ shaders/pbr/shading/probes.wgsl	-	3
 shaders/pbr/shading/punctual.wgsl	-	2
 shaders/pbr/shading/reflections.wgsl	-	4
 shaders/post/ssao.wgsl	-	1
-shaders/post/volumetric_scatter.wgsl	-	1
 shaders/skybox/skybox.wgsl	-	1
 shaders/water/surface.wgsl	-	2

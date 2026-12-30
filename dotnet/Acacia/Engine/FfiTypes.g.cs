@@ -1953,11 +1953,18 @@ internal struct FfiDirectionalLight3D
     public float ColorB;
     public float Intensity;
     public float AngularDiameter;
+    public float ColorTemperature;
+    public float VolumetricIntensity;
+    public float ShadowBiasDepth;
+    public float ShadowBiasSlope;
+    public float ShadowBiasNormal;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
     public AtmosphereLight AtmosphereLight;
+    public byte UseColorTemperature;
+    public byte HasShadowBias;
 }
 
 #endif
@@ -1971,10 +1978,17 @@ internal struct FfiPointLight3D
     public float Intensity;
     public float Range;
     public float SourceRadius;
+    public float ColorTemperature;
+    public float VolumetricIntensity;
+    public float ShadowBiasDepth;
+    public float ShadowBiasSlope;
+    public float ShadowBiasNormal;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
+    public byte UseColorTemperature;
+    public byte HasShadowBias;
 }
 
 #endif
@@ -1990,10 +2004,17 @@ internal struct FfiSpotLight3D
     public float InnerAngle;
     public float OuterAngle;
     public float SourceRadius;
+    public float ColorTemperature;
+    public float VolumetricIntensity;
+    public float ShadowBiasDepth;
+    public float ShadowBiasSlope;
+    public float ShadowBiasNormal;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
+    public byte UseColorTemperature;
+    public byte HasShadowBias;
 }
 
 #endif
@@ -2007,10 +2028,16 @@ internal struct FfiRectLight
     public float Intensity;
     public float SizeX;
     public float SizeY;
+    public float ColorTemperature;
+    public float ShadowBiasDepth;
+    public float ShadowBiasSlope;
+    public float ShadowBiasNormal;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
+    public byte UseColorTemperature;
+    public byte HasShadowBias;
 }
 
 #endif
@@ -2023,10 +2050,16 @@ internal struct FfiDiscLight
     public float ColorB;
     public float Intensity;
     public float Radius;
+    public float ColorTemperature;
+    public float ShadowBiasDepth;
+    public float ShadowBiasSlope;
+    public float ShadowBiasNormal;
     public uint ShadowResolution;
     public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
+    public byte UseColorTemperature;
+    public byte HasShadowBias;
 }
 
 #endif

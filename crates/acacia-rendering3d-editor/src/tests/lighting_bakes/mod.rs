@@ -37,7 +37,7 @@ color = [1.0, 1.0, 1.0]
 atmosphere_light = "None"
 casts_shadows = true
 contact_shadows = false
-angular_diameter = 0.53
+angular_diameter = 0.00925
 shadow_resolution = 1024
 "#
     );

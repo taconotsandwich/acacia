@@ -5,6 +5,7 @@ use glam::Vec3;
 
 use crate::engine;
 use crate::error::Light3DError;
+use crate::shadow::ShadowBias;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AtmosphereLight {
@@ -24,14 +25,22 @@ pub struct DirectionalLight3D {
     pub(crate) color: Vec3,
     /// Illuminance in lux.
     pub(crate) intensity: f32,
+    pub(crate) use_color_temperature: bool,
+    /// Black-body color temperature in kelvin (`1000..=20000`).
+    pub(crate) color_temperature: f32,
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
-    /// Apparent source diameter in degrees.
+    /// Apparent source diameter in radians.
     pub(crate) angular_diameter: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Optional per-light shadow bias overrides replacing the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// Scale applied to this light in volumetric fog scattering.
+    pub(crate) volumetric_intensity: f32,
 }
 
 impl Default for DirectionalLight3D {
@@ -40,11 +49,15 @@ impl Default for DirectionalLight3D {
             atmosphere_light: AtmosphereLight::None,
             color: Vec3::ONE,
             intensity: 100_000.0,
+            use_color_temperature: false,
+            color_temperature: 6500.0,
             casts_shadows: true,
             contact_shadows: false,
-            angular_diameter: 0.53,
+            angular_diameter: 0.00925,
             shadow_resolution: 1024,
+            shadow_bias: None,
             layer_mask: u32::MAX,
+            volumetric_intensity: 1.0,
         }
     }
 }
@@ -131,7 +144,7 @@ impl DirectionalLight3D {
         self.angular_diameter
     }
 
-    /// Set the apparent source diameter in degrees. Refuses a value outside 0 to 180.
+    /// Set the apparent source diameter in radians. Refuses a value outside 0 to PI.
     pub fn set_angular_diameter(&mut self, angular_diameter: f32) -> Result<(), Light3DError> {
         let angular_diameter = engine::check_set_directional_light_3d_angular_diameter(self, angular_diameter)?;
         engine::apply_set_directional_light_3d_angular_diameter(self, angular_diameter);
@@ -161,6 +174,72 @@ impl DirectionalLight3D {
         Ok(self)
     }
 
+    pub fn use_color_temperature(&self) -> bool {
+        self.use_color_temperature
+    }
+
+    pub fn set_use_color_temperature(&mut self, use_color_temperature: bool) {
+        self.use_color_temperature = use_color_temperature;
+    }
+
+    #[must_use]
+    pub fn with_use_color_temperature(mut self, use_color_temperature: bool) -> Self {
+        self.use_color_temperature = use_color_temperature;
+        self
+    }
+
+    pub fn color_temperature(&self) -> f32 {
+        self.color_temperature
+    }
+
+    /// Set the black-body color temperature in kelvin. Refuses a value outside 1000 to 20000.
+    pub fn set_color_temperature(&mut self, color_temperature: f32) -> Result<(), Light3DError> {
+        let color_temperature = engine::check_set_directional_light_3d_color_temperature(self, color_temperature)?;
+        engine::apply_set_directional_light_3d_color_temperature(self, color_temperature);
+        Ok(())
+    }
+
+    /// This light with the given color temperature.
+    pub fn with_color_temperature(mut self, color_temperature: f32) -> Result<Self, Light3DError> {
+        self.set_color_temperature(color_temperature)?;
+        Ok(self)
+    }
+
+    pub fn shadow_bias(&self) -> Option<ShadowBias> {
+        self.shadow_bias
+    }
+
+    /// Set optional per-light shadow bias overrides. Refuses negative or non-finite values.
+    pub fn set_shadow_bias(&mut self, shadow_bias: Option<ShadowBias>) -> Result<(), Light3DError> {
+        let shadow_bias = engine::check_set_directional_light_3d_shadow_bias(self, shadow_bias)?;
+        engine::apply_set_directional_light_3d_shadow_bias(self, shadow_bias);
+        Ok(())
+    }
+
+    /// This light with the given shadow bias override.
+    pub fn with_shadow_bias(mut self, shadow_bias: Option<ShadowBias>) -> Result<Self, Light3DError> {
+        self.set_shadow_bias(shadow_bias)?;
+        Ok(self)
+    }
+
+    pub fn volumetric_intensity(&self) -> f32 {
+        self.volumetric_intensity
+    }
+
+    /// Set the volumetric fog scattering multiplier. Refuses negative or non-finite values.
+    pub fn set_volumetric_intensity(&mut self, volumetric_intensity: f32) -> Result<(), Light3DError> {
+        let volumetric_intensity =
+            engine::check_set_directional_light_3d_volumetric_intensity(self, volumetric_intensity)?;
+        engine::apply_set_directional_light_3d_volumetric_intensity(self, volumetric_intensity);
+        Ok(())
+    }
+
+    /// This light with the given volumetric fog scattering multiplier.
+    pub fn with_volumetric_intensity(mut self, volumetric_intensity: f32) -> Result<Self, Light3DError> {
+        self.set_volumetric_intensity(volumetric_intensity)?;
+        Ok(self)
+    }
+
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -187,6 +266,9 @@ pub struct PointLight3D {
     pub(crate) color: Vec3,
     /// Luminous power in lumens.
     pub(crate) intensity: f32,
+    pub(crate) use_color_temperature: bool,
+    /// Black-body color temperature in kelvin (`1000..=20000`).
+    pub(crate) color_temperature: f32,
     /// Attenuation cutoff distance.
     pub(crate) range: f32,
     pub(crate) casts_shadows: bool,
@@ -195,8 +277,13 @@ pub struct PointLight3D {
     pub(crate) source_radius: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Optional per-light shadow bias overrides replacing the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// Scale applied to this light in volumetric fog scattering.
+    pub(crate) volumetric_intensity: f32,
 }
 
 impl Default for PointLight3D {
@@ -204,12 +291,16 @@ impl Default for PointLight3D {
         Self {
             color: Vec3::ONE,
             intensity: 800.0,
+            use_color_temperature: false,
+            color_temperature: 6500.0,
             range: 20.0,
             casts_shadows: true,
             contact_shadows: false,
             source_radius: 0.0,
             shadow_resolution: 1024,
+            shadow_bias: None,
             layer_mask: u32::MAX,
+            volumetric_intensity: 1.0,
         }
     }
 }
@@ -329,6 +420,71 @@ impl PointLight3D {
         Ok(self)
     }
 
+    pub fn use_color_temperature(&self) -> bool {
+        self.use_color_temperature
+    }
+
+    pub fn set_use_color_temperature(&mut self, use_color_temperature: bool) {
+        self.use_color_temperature = use_color_temperature;
+    }
+
+    #[must_use]
+    pub fn with_use_color_temperature(mut self, use_color_temperature: bool) -> Self {
+        self.use_color_temperature = use_color_temperature;
+        self
+    }
+
+    pub fn color_temperature(&self) -> f32 {
+        self.color_temperature
+    }
+
+    /// Set the black-body color temperature in kelvin. Refuses a value outside 1000 to 20000.
+    pub fn set_color_temperature(&mut self, color_temperature: f32) -> Result<(), Light3DError> {
+        let color_temperature = engine::check_set_point_light_3d_color_temperature(self, color_temperature)?;
+        engine::apply_set_point_light_3d_color_temperature(self, color_temperature);
+        Ok(())
+    }
+
+    /// This light with the given color temperature.
+    pub fn with_color_temperature(mut self, color_temperature: f32) -> Result<Self, Light3DError> {
+        self.set_color_temperature(color_temperature)?;
+        Ok(self)
+    }
+
+    pub fn shadow_bias(&self) -> Option<ShadowBias> {
+        self.shadow_bias
+    }
+
+    /// Set optional per-light shadow bias overrides. Refuses negative or non-finite values.
+    pub fn set_shadow_bias(&mut self, shadow_bias: Option<ShadowBias>) -> Result<(), Light3DError> {
+        let shadow_bias = engine::check_set_point_light_3d_shadow_bias(self, shadow_bias)?;
+        engine::apply_set_point_light_3d_shadow_bias(self, shadow_bias);
+        Ok(())
+    }
+
+    /// This light with the given shadow bias override.
+    pub fn with_shadow_bias(mut self, shadow_bias: Option<ShadowBias>) -> Result<Self, Light3DError> {
+        self.set_shadow_bias(shadow_bias)?;
+        Ok(self)
+    }
+
+    pub fn volumetric_intensity(&self) -> f32 {
+        self.volumetric_intensity
+    }
+
+    /// Set the volumetric fog scattering multiplier. Refuses negative or non-finite values.
+    pub fn set_volumetric_intensity(&mut self, volumetric_intensity: f32) -> Result<(), Light3DError> {
+        let volumetric_intensity = engine::check_set_point_light_3d_volumetric_intensity(self, volumetric_intensity)?;
+        engine::apply_set_point_light_3d_volumetric_intensity(self, volumetric_intensity);
+        Ok(())
+    }
+
+    /// This light with the given volumetric fog scattering multiplier.
+    pub fn with_volumetric_intensity(mut self, volumetric_intensity: f32) -> Result<Self, Light3DError> {
+        self.set_volumetric_intensity(volumetric_intensity)?;
+        Ok(self)
+    }
+
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -355,6 +511,9 @@ pub struct SpotLight3D {
     pub(crate) color: Vec3,
     /// Luminous power in lumens.
     pub(crate) intensity: f32,
+    pub(crate) use_color_temperature: bool,
+    /// Black-body color temperature in kelvin (`1000..=20000`).
+    pub(crate) color_temperature: f32,
     /// Attenuation cutoff distance.
     pub(crate) range: f32,
     /// Inner cone angle in radians (full intensity within this cone).
@@ -367,8 +526,13 @@ pub struct SpotLight3D {
     pub(crate) source_radius: f32,
     /// Requested shadow map edge length in pixels, within the renderer budget.
     pub(crate) shadow_resolution: u32,
+    /// Optional per-light shadow bias overrides replacing the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// Scale applied to this light in volumetric fog scattering.
+    pub(crate) volumetric_intensity: f32,
 }
 
 impl Default for SpotLight3D {
@@ -376,6 +540,8 @@ impl Default for SpotLight3D {
         Self {
             color: Vec3::ONE,
             intensity: 800.0,
+            use_color_temperature: false,
+            color_temperature: 6500.0,
             range: 30.0,
             inner_angle: 0.3491,
             outer_angle: std::f32::consts::FRAC_PI_6,
@@ -383,7 +549,9 @@ impl Default for SpotLight3D {
             contact_shadows: false,
             source_radius: 0.0,
             shadow_resolution: 1024,
+            shadow_bias: None,
             layer_mask: u32::MAX,
+            volumetric_intensity: 1.0,
         }
     }
 }
@@ -536,6 +704,71 @@ impl SpotLight3D {
     /// This light with the given shadow map edge length.
     pub fn with_shadow_resolution(mut self, shadow_resolution: u32) -> Result<Self, Light3DError> {
         self.set_shadow_resolution(shadow_resolution)?;
+        Ok(self)
+    }
+
+    pub fn use_color_temperature(&self) -> bool {
+        self.use_color_temperature
+    }
+
+    pub fn set_use_color_temperature(&mut self, use_color_temperature: bool) {
+        self.use_color_temperature = use_color_temperature;
+    }
+
+    #[must_use]
+    pub fn with_use_color_temperature(mut self, use_color_temperature: bool) -> Self {
+        self.use_color_temperature = use_color_temperature;
+        self
+    }
+
+    pub fn color_temperature(&self) -> f32 {
+        self.color_temperature
+    }
+
+    /// Set the black-body color temperature in kelvin. Refuses a value outside 1000 to 20000.
+    pub fn set_color_temperature(&mut self, color_temperature: f32) -> Result<(), Light3DError> {
+        let color_temperature = engine::check_set_spot_light_3d_color_temperature(self, color_temperature)?;
+        engine::apply_set_spot_light_3d_color_temperature(self, color_temperature);
+        Ok(())
+    }
+
+    /// This light with the given color temperature.
+    pub fn with_color_temperature(mut self, color_temperature: f32) -> Result<Self, Light3DError> {
+        self.set_color_temperature(color_temperature)?;
+        Ok(self)
+    }
+
+    pub fn shadow_bias(&self) -> Option<ShadowBias> {
+        self.shadow_bias
+    }
+
+    /// Set optional per-light shadow bias overrides. Refuses negative or non-finite values.
+    pub fn set_shadow_bias(&mut self, shadow_bias: Option<ShadowBias>) -> Result<(), Light3DError> {
+        let shadow_bias = engine::check_set_spot_light_3d_shadow_bias(self, shadow_bias)?;
+        engine::apply_set_spot_light_3d_shadow_bias(self, shadow_bias);
+        Ok(())
+    }
+
+    /// This light with the given shadow bias override.
+    pub fn with_shadow_bias(mut self, shadow_bias: Option<ShadowBias>) -> Result<Self, Light3DError> {
+        self.set_shadow_bias(shadow_bias)?;
+        Ok(self)
+    }
+
+    pub fn volumetric_intensity(&self) -> f32 {
+        self.volumetric_intensity
+    }
+
+    /// Set the volumetric fog scattering multiplier. Refuses negative or non-finite values.
+    pub fn set_volumetric_intensity(&mut self, volumetric_intensity: f32) -> Result<(), Light3DError> {
+        let volumetric_intensity = engine::check_set_spot_light_3d_volumetric_intensity(self, volumetric_intensity)?;
+        engine::apply_set_spot_light_3d_volumetric_intensity(self, volumetric_intensity);
+        Ok(())
+    }
+
+    /// This light with the given volumetric fog scattering multiplier.
+    pub fn with_volumetric_intensity(mut self, volumetric_intensity: f32) -> Result<Self, Light3DError> {
+        self.set_volumetric_intensity(volumetric_intensity)?;
         Ok(self)
     }
 

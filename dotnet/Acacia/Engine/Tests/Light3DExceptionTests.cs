@@ -17,10 +17,18 @@ public sealed class Light3DExceptionTests
     {
         WithComponent<DirectionalLight3D>(light =>
         {
+            Assert.Equal(0.00925f, light.AngularDiameter);
             Refuses(Light3DError.IntensityOutOfRange, () => light.Intensity = float.NaN);
-            Refuses(Light3DError.AngularDiameterOutOfRange, () => light.AngularDiameter = 181f);
+            Refuses(Light3DError.AngularDiameterOutOfRange, () => light.AngularDiameter = MathF.PI + 0.1f);
             Refuses(Light3DError.ShadowResolutionOutOfRange, () => light.ShadowResolution = 0);
+            Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 999f);
+            Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 20001f);
+            Refuses(Light3DError.VolumetricIntensityOutOfRange, () => light.VolumetricIntensity = -0.1f);
+            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
             Assert.Equal(1024u, light.ShadowResolution);
+            Assert.Equal(6500f, light.ColorTemperature);
+            Assert.Equal(1f, light.VolumetricIntensity);
+            Assert.Null(light.ShadowBias);
         });
         WithComponent<PointLight3D>(light =>
         {
@@ -132,6 +140,80 @@ public sealed class Light3DExceptionTests
             Assert.Equal(RenderLayerMask.All, light.LayerMask);
             light.LayerMask = mask;
             Assert.Equal(mask, light.LayerMask);
+        });
+    }
+
+    [Fact]
+    public void LightsRoundTripTemperatureVolumetricAndShadowBias()
+    {
+        var defaultBias = new ShadowBias();
+        Assert.Equal((0.005f, 1.5f, 0.02f), (defaultBias.Depth, defaultBias.Slope, defaultBias.Normal));
+        var customBias = new ShadowBias(0.01f, 2.5f, 0.04f);
+
+        WithComponent<DirectionalLight3D>(light =>
+        {
+            Assert.False(light.UseColorTemperature);
+            Assert.Equal(6500f, light.ColorTemperature);
+            Assert.Equal(1f, light.VolumetricIntensity);
+            Assert.Null(light.ShadowBias);
+            light.UseColorTemperature = true;
+            light.ColorTemperature = 3200f;
+            light.VolumetricIntensity = 2.5f;
+            light.ShadowBias = customBias;
+            Assert.True(light.UseColorTemperature);
+            Assert.Equal(3200f, light.ColorTemperature);
+            Assert.Equal(2.5f, light.VolumetricIntensity);
+            Assert.Equal(customBias, light.ShadowBias);
+            light.ShadowBias = null;
+            Assert.Null(light.ShadowBias);
+        });
+        WithComponent<PointLight3D>(light =>
+        {
+            light.UseColorTemperature = true;
+            light.ColorTemperature = 2700f;
+            light.VolumetricIntensity = 0f;
+            light.ShadowBias = customBias;
+            Assert.True(light.UseColorTemperature);
+            Assert.Equal(2700f, light.ColorTemperature);
+            Assert.Equal(0f, light.VolumetricIntensity);
+            Assert.Equal(customBias, light.ShadowBias);
+            Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = float.NaN);
+            Refuses(Light3DError.VolumetricIntensityOutOfRange, () =>
+                light.VolumetricIntensity = float.PositiveInfinity
+            );
+            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(0f, -1f, 0f));
+        });
+        WithComponent<SpotLight3D>(light =>
+        {
+            light.UseColorTemperature = true;
+            light.ColorTemperature = 12000f;
+            light.VolumetricIntensity = 0.5f;
+            light.ShadowBias = customBias;
+            Assert.True(light.UseColorTemperature);
+            Assert.Equal(12000f, light.ColorTemperature);
+            Assert.Equal(0.5f, light.VolumetricIntensity);
+            Assert.Equal(customBias, light.ShadowBias);
+            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(0f, 0f, float.NaN));
+        });
+        WithComponent<RectLight>(light =>
+        {
+            light.UseColorTemperature = true;
+            light.ColorTemperature = 4000f;
+            light.ShadowBias = customBias;
+            Assert.True(light.UseColorTemperature);
+            Assert.Equal(4000f, light.ColorTemperature);
+            Assert.Equal(customBias, light.ShadowBias);
+            Refuses(Light3DError.ShadowBiasOutOfRange, () => light.ShadowBias = new ShadowBias(-0.01f, 1.5f, 0.02f));
+        });
+        WithComponent<DiscLight>(light =>
+        {
+            light.UseColorTemperature = true;
+            light.ColorTemperature = 5500f;
+            light.ShadowBias = customBias;
+            Assert.True(light.UseColorTemperature);
+            Assert.Equal(5500f, light.ColorTemperature);
+            Assert.Equal(customBias, light.ShadowBias);
+            Refuses(Light3DError.ColorTemperatureOutOfRange, () => light.ColorTemperature = 500f);
         });
     }
 

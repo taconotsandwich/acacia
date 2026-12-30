@@ -632,6 +632,32 @@ fn directional_light_intensity_default_is_harvested() {
         field(light, "intensity").default_value,
         Some(DescriptorValue::new(100_000.0_f64))
     );
+    assert_eq!(
+        field(light, "angular_diameter")
+            .default_value
+            .as_ref()
+            .and_then(|value| value.0.as_f64())
+            .map(|value| value as f32),
+        Some(0.00925)
+    );
+    let shadow_bias = field(light, "shadow_bias");
+    assert_eq!(
+        shadow_bias.default_value, None,
+        "optional shadow_bias must harvest unset (None)"
+    );
+    match &shadow_bias.ty {
+        FieldType::Table { fields } => {
+            let defaults: Vec<(&str, Option<f64>)> = fields
+                .iter()
+                .map(|sub| (sub.name.as_str(), sub.default_value.as_ref().and_then(|v| v.0.as_f64())))
+                .collect();
+            assert_eq!(
+                defaults,
+                vec![("depth", Some(0.005)), ("slope", Some(1.5)), ("normal", Some(0.02))]
+            );
+        }
+        other => panic!("DirectionalLight3D.shadow_bias should be Table, got {other:?}"),
+    }
 }
 
 /// The harvested defaults must round-trip back through the editor's

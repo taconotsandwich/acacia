@@ -197,6 +197,69 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
+    public bool UseColorTemperature
+    {
+        get => ReadData().UseColorTemperature != 0;
+        set
+        {
+            var data = ReadData();
+            data.UseColorTemperature = value ? (byte)1 : (byte)0;
+            WriteData(data);
+        }
+    }
+
+    public float ColorTemperature
+    {
+        get => ReadData().ColorTemperature;
+        set
+        {
+            var data = ReadData();
+            data.ColorTemperature = value;
+            WriteData(data);
+        }
+    }
+
+    public ShadowBias? ShadowBias
+    {
+        get
+        {
+            var data = ReadData();
+            return data.HasShadowBias != 0
+                ? new ShadowBias(data.ShadowBiasDepth, data.ShadowBiasSlope, data.ShadowBiasNormal)
+                : null;
+        }
+        set
+        {
+            var data = ReadData();
+            if (value is { } bias)
+            {
+                data.HasShadowBias = 1;
+                data.ShadowBiasDepth = bias.Depth;
+                data.ShadowBiasSlope = bias.Slope;
+                data.ShadowBiasNormal = bias.Normal;
+            }
+            else
+            {
+                data.HasShadowBias = 0;
+                data.ShadowBiasDepth = 0f;
+                data.ShadowBiasSlope = 0f;
+                data.ShadowBiasNormal = 0f;
+            }
+            WriteData(data);
+        }
+    }
+
+    public float VolumetricIntensity
+    {
+        get => ReadData().VolumetricIntensity;
+        set
+        {
+            var data = ReadData();
+            data.VolumetricIntensity = value;
+            WriteData(data);
+        }
+    }
+
     public RenderLayerMask LayerMask
     {
         get => new(ReadData().LayerMask);

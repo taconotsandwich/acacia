@@ -35,19 +35,85 @@ macro_rules! assert_shared_light_rules {
         refuses(&start, Light3DError::ShadowResolutionOutOfRange, |light| {
             light.set_shadow_resolution(0)
         });
+        for bad in [999.9, 20_000.1, -100.0, f32::NAN, f32::INFINITY] {
+            refuses(&start, Light3DError::ColorTemperatureOutOfRange, |light| {
+                light.set_color_temperature(bad)
+            });
+        }
+        for bad in [
+            ShadowBias {
+                depth: -0.001,
+                ..Default::default()
+            },
+            ShadowBias {
+                slope: -0.1,
+                ..Default::default()
+            },
+            ShadowBias {
+                normal: -0.01,
+                ..Default::default()
+            },
+            ShadowBias {
+                depth: f32::NAN,
+                ..Default::default()
+            },
+            ShadowBias {
+                slope: f32::INFINITY,
+                ..Default::default()
+            },
+            ShadowBias {
+                normal: f32::NEG_INFINITY,
+                ..Default::default()
+            },
+        ] {
+            refuses(&start, Light3DError::ShadowBiasOutOfRange, |light| {
+                light.set_shadow_bias(Some(bad))
+            });
+        }
 
+        let zero_bias = ShadowBias {
+            depth: 0.0,
+            slope: 0.0,
+            normal: 0.0,
+            ..Default::default()
+        };
         let mut light = start;
         light.set_color(Color::new(1.0, 0.5, 0.0, 7.0)).unwrap();
         light.set_intensity(0.0).unwrap();
         light.set_shadow_resolution(1).unwrap();
+        light.set_use_color_temperature(true);
+        light.set_color_temperature(1_000.0).unwrap();
+        light.set_color_temperature(20_000.0).unwrap();
+        light.set_shadow_bias(Some(zero_bias)).unwrap();
         assert_eq!(light.color(), Color::new(1.0, 0.5, 0.0, 1.0));
         assert_eq!(light.intensity(), 0.0);
         assert_eq!(light.shadow_resolution(), 1);
+        assert!(light.use_color_temperature());
+        assert_eq!(light.color_temperature(), 20_000.0);
+        assert_eq!(light.shadow_bias(), Some(zero_bias));
         let built = <$light>::default()
             .with_color(Color::new(1.0, 0.5, 0.0, 1.0))
             .and_then(|light| light.with_intensity(0.0))
-            .and_then(|light| light.with_shadow_resolution(1));
+            .and_then(|light| light.with_shadow_resolution(1))
+            .map(|light| light.with_use_color_temperature(true))
+            .and_then(|light| light.with_color_temperature(20_000.0))
+            .and_then(|light| light.with_shadow_bias(Some(zero_bias)));
         assert_eq!(built, Ok(light));
+    }};
+}
+
+macro_rules! assert_volumetric_light_rules {
+    ($light:ty) => {{
+        let start = <$light>::default();
+        for bad in [-0.01, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            refuses(&start, Light3DError::VolumetricIntensityOutOfRange, |light| {
+                light.set_volumetric_intensity(bad)
+            });
+        }
+        let mut light = start;
+        light.set_volumetric_intensity(0.0).unwrap();
+        assert_eq!(light.volumetric_intensity(), 0.0);
+        assert_eq!(<$light>::default().with_volumetric_intensity(0.0), Ok(light));
     }};
 }
 
@@ -58,20 +124,58 @@ fn every_light_refuses_a_bad_color_intensity_or_shadow_resolution() {
     assert_shared_light_rules!(SpotLight3D);
     assert_shared_light_rules!(RectLight);
     assert_shared_light_rules!(DiscLight);
+    assert_volumetric_light_rules!(DirectionalLight3D);
+    assert_volumetric_light_rules!(PointLight3D);
+    assert_volumetric_light_rules!(SpotLight3D);
 }
 
 #[test]
 fn a_directional_light_is_at_most_half_a_turn_wide() {
     let start = DirectionalLight3D::default();
-    for bad in [-0.1, 180.1, f32::NAN] {
+    for bad in [-0.1, PI + 0.01, f32::NAN, f32::INFINITY] {
         refuses(&start, Light3DError::AngularDiameterOutOfRange, |light| {
             light.set_angular_diameter(bad)
         });
     }
-    for diameter in [0.0, 180.0] {
+    for diameter in [0.0, PI] {
         let light = start.clone().with_angular_diameter(diameter).unwrap();
         assert_eq!(light.angular_diameter(), diameter);
     }
+}
+
+#[test]
+fn color_temperature_follows_planckian_warm_to_cool_ordering() {
+    let warm = color_temperature_to_linear_rgb(2_000.0);
+    let neutral = color_temperature_to_linear_rgb(6_500.0);
+    let cool = color_temperature_to_linear_rgb(15_000.0);
+
+    for rgb in [warm, neutral, cool] {
+        assert!(rgb.is_finite() && rgb.min_element() >= 0.0 && (rgb.max_element() - 1.0).abs() < 1e-5);
+    }
+    assert!(warm.x > warm.y && warm.y > warm.z, "2000 K must be warm: {warm:?}");
+    assert!(
+        (neutral.x - neutral.z).abs() < 0.05 && neutral.y > 0.9,
+        "6500 K must be near-neutral: {neutral:?}"
+    );
+    assert!(cool.z > cool.y && cool.y > cool.x, "15000 K must be cool: {cool:?}");
+
+    // Out-of-range values clamp cleanly and non-finite falls back to 6500 K.
+    assert_eq!(
+        color_temperature_to_linear_rgb(500.0),
+        color_temperature_to_linear_rgb(1_000.0)
+    );
+    assert_eq!(
+        color_temperature_to_linear_rgb(50_000.0),
+        color_temperature_to_linear_rgb(20_000.0)
+    );
+    assert_eq!(color_temperature_to_linear_rgb(f32::NAN), neutral);
+    assert_eq!(color_temperature_to_linear_rgb(f32::INFINITY), neutral);
+
+    // linear_light_color leaves color unchanged when use_color_temperature is false.
+    let tint = Color::new(0.8, 0.5, 0.25, 1.0);
+    let base = tint.to_linear().truncate();
+    assert_eq!(linear_light_color(tint, false, 2_000.0), base);
+    assert_eq!(linear_light_color(tint, true, 2_000.0), base * warm);
 }
 
 #[test]

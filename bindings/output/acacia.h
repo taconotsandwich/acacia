@@ -458,6 +458,9 @@ typedef uint8_t acacia_light3_d_error;
 #define ACACIA_LIGHT3_D_ERROR_NOT_REALTIME_PROBE 13
 #define ACACIA_LIGHT3_D_ERROR_MISSING_REFLECTION_PROBE 14
 #define ACACIA_LIGHT3_D_ERROR_MISSING_REFLECTION_PROBE_REQUESTS 15
+#define ACACIA_LIGHT3_D_ERROR_COLOR_TEMPERATURE_OUT_OF_RANGE 16
+#define ACACIA_LIGHT3_D_ERROR_VOLUMETRIC_INTENSITY_OUT_OF_RANGE 17
+#define ACACIA_LIGHT3_D_ERROR_SHADOW_BIAS_OUT_OF_RANGE 18
 
 typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_COLOR_OUT_OF_RANGE 0
@@ -1063,11 +1066,18 @@ struct acacia_directional_light3_d {
     float color_b;
     float intensity;
     float angular_diameter;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
     uint32_t shadow_resolution;
     uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
     acacia_atmosphere_light atmosphere_light;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
 };
 
 struct acacia_point_light3_d {
@@ -1077,10 +1087,17 @@ struct acacia_point_light3_d {
     float intensity;
     float range;
     float source_radius;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
     uint32_t shadow_resolution;
     uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
 };
 
 struct acacia_spot_light3_d {
@@ -1092,10 +1109,17 @@ struct acacia_spot_light3_d {
     float inner_angle;
     float outer_angle;
     float source_radius;
+    float color_temperature;
+    float volumetric_intensity;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
     uint32_t shadow_resolution;
     uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
 };
 
 struct acacia_rect_light {
@@ -1105,10 +1129,16 @@ struct acacia_rect_light {
     float intensity;
     float size_x;
     float size_y;
+    float color_temperature;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
     uint32_t shadow_resolution;
     uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
 };
 
 struct acacia_disc_light {
@@ -1117,10 +1147,16 @@ struct acacia_disc_light {
     float color_b;
     float intensity;
     float radius;
+    float color_temperature;
+    float shadow_bias_depth;
+    float shadow_bias_slope;
+    float shadow_bias_normal;
     uint32_t shadow_resolution;
     uint32_t layer_mask;
     uint8_t casts_shadows;
     uint8_t contact_shadows;
+    uint8_t use_color_temperature;
+    uint8_t has_shadow_bias;
 };
 
 struct acacia_point_light2_d {

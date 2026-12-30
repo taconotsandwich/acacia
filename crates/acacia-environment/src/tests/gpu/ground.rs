@@ -68,4 +68,35 @@ pub(super) fn check_sunlight(gpu: &GpuDevice) {
             "a sun of color {color} lights the ground as the sky"
         );
     }
+
+    // Color temperature tints both the sky and the ground identically when enabled.
+    for (enabled, kelvin) in [(false, 2_000.0), (true, 2_000.0), (true, 15_000.0)] {
+        let mut app = App::new();
+        app.world.register_component::<WorldTransform3D>("WorldTransform3D");
+        app.world.register_component::<DirectionalLight3D>("DirectionalLight3D");
+        app.world.register_component::<PointLight3D>("PointLight3D");
+        app.world.register_component::<SpotLight3D>("SpotLight3D");
+        app.world.register_component::<RectLight>("RectLight");
+        app.world.register_component::<DiscLight>("DiscLight");
+        spawn_light(
+            &mut app,
+            sun(AtmosphereLight::Primary, Vec3::ONE, INTENSITY)
+                .with_use_color_temperature(enabled)
+                .with_color_temperature(kelvin)
+                .unwrap(),
+            towards(20.0, 30.0),
+        );
+        let expected =
+            acacia_light3d::engine::linear_light_color(acacia_core::Color::WHITE, enabled, kelvin) * INTENSITY;
+        let sky = atmosphere_lights(&app.world, 1.0)[0].illuminance();
+        assert!(
+            sky.abs_diff_eq(expected, 1e-2),
+            "sun temp enabled={enabled} kelvin={kelvin}: sky={sky}, expected={expected}"
+        );
+        assert_eq!(
+            ground_light(&mut app.world, gpu),
+            sky,
+            "sun temp enabled={enabled} kelvin={kelvin}: ground must match sky"
+        );
+    }
 }

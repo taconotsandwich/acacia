@@ -79,6 +79,37 @@ pub enum ShadowFilter {
     Pcss = 2,
 }
 
+/// Per-light shadow bias overrides.
+///
+/// Leaving `shadow_bias` as `None` on a light uses the renderer's shadow
+/// bias settings, including any active camera override.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct ShadowBias {
+    /// Constant depth bias in normalized shadow-map depth units (fraction of
+    /// the shadow map's `[0, 1]` depth range). Subtracted during shadow
+    /// comparison and scaled by `1000` (rounded) for the shadow depth pass's
+    /// hardware constant bias.
+    pub depth: f32,
+    /// Hardware slope-scaled depth bias multiplier (`DepthBiasState::slope_scale`)
+    /// applied during the shadow depth pass.
+    pub slope: f32,
+    /// Receiver surface-normal offset in world metres applied when sampling
+    /// shadows.
+    pub normal: f32,
+}
+
+impl Default for ShadowBias {
+    fn default() -> Self {
+        Self {
+            depth: 0.005,
+            slope: 1.5,
+            normal: 0.02,
+        }
+    }
+}
+
 /// Configuration for cascaded shadow mapping.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShadowConfig {
@@ -186,6 +217,8 @@ pub struct LocalShadowData {
     /// `shadow_spot_array` depth `Texture2dArray`. Spots batch into multiview
     /// windows of `SPOT_MULTIVIEW_VIEWS` layers. Unused (`0`) by point-face slots.
     pub spot_array_index: u32,
+    /// Optional per-light shadow bias overrides; `None` uses the renderer's `ShadowConfig`.
+    pub bias: Option<ShadowBias>,
 }
 
 /// The run of shadow slots the shadow pass reserved for one light this frame.
@@ -205,6 +238,9 @@ pub struct ShadowState {
     pub cascades: Vec<CascadeData>,
     pub local_shadows: Vec<LocalShadowData>,
     pub light_direction: Vec3,
+    /// Optional per-light shadow bias overrides for the primary shadow-casting
+    /// directional light; `None` uses the renderer's `ShadowConfig`.
+    pub directional_bias: Option<ShadowBias>,
     /// The lights that cast a shadow this frame and the slots each one owns.
     pub light_slots: Vec<LightShadowSlots>,
 }
@@ -225,6 +261,7 @@ impl Default for ShadowState {
             cascades: Vec::new(),
             local_shadows: Vec::new(),
             light_direction: Vec3::NEG_Y,
+            directional_bias: None,
             light_slots: Vec::new(),
         }
     }
@@ -242,24 +279,29 @@ pub struct ShadowBuffer {
     pub split_depths: [f32; MAX_CASCADES],
     pub cascade_count: u32,
     pub local_shadow_count: u32,
-    pub bias: f32,
-    pub normal_bias: f32,
     pub filter_mode: u32,
     /// When `1`, directional cascades live in the `shadow_cascades`
     /// `texture_depth_2d_array` (one cascade per array layer, multiview path).
     /// When `0`, cascades are tiled into the `shadow_atlas` `texture_depth_2d`
     /// (fallback path) and `cascade_uv_rects` selects each cascade's tile.
     pub use_cascade_array: u32,
-    pub _padding: [u32; 2],
     /// Per slot: a spot's view-projection, or a point face's.
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
+    /// Per-cascade resolved shadow bias `[depth, slope, normal, 0.0]`.
+    pub cascade_bias: [[f32; 4]; MAX_CASCADES],
+    /// Per-local-slot resolved shadow bias `[depth, slope, normal, 0.0]`.
+    pub local_bias: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ShadowBuffer>() == 5488,
-    "ShadowBuffer must be exactly 5488 bytes for GPU upload"
+    std::mem::size_of::<ShadowBuffer>() == 6560,
+    "ShadowBuffer must be exactly 6560 bytes for GPU upload"
 );
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_light_vp) == 352);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_uv_rects) == 4448);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, cascade_bias) == 5472);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_bias) == 5536);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShadowAtlasLayout {

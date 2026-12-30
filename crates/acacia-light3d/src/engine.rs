@@ -20,8 +20,53 @@ use crate::probe_volume::{ProbeVolume, ProbeVolumeMode};
 use crate::probe_volume_data::{ProbeVolumeData, ProbeVolumeSample};
 use crate::reflection::{ReflectionProbe, ReflectionProbeMode, ReflectionProbeRequests};
 use crate::reflection_data::ReflectionProbeData;
-use crate::shadow::{ShadowFilter, ShadowQuality};
+use crate::shadow::{ShadowBias, ShadowFilter, ShadowQuality};
 use crate::shadows::{Shadows, ShadowsError};
+
+const MIN_COLOR_TEMPERATURE: f32 = 1_000.0;
+const MAX_COLOR_TEMPERATURE: f32 = 20_000.0;
+const DEFAULT_COLOR_TEMPERATURE: f32 = 6_500.0;
+
+/// Linear sRGB tint of a black-body radiator at `kelvin`, normalized so its
+/// peak channel is 1. Uses Krystek's (1985) CIE 1960 UCS Planckian locus fit.
+/// Out-of-range values clamp to `1000..=20000` K; non-finite values fall back
+/// to `6500` K.
+pub fn color_temperature_to_linear_rgb(kelvin: f32) -> Vec3 {
+    let t = if kelvin.is_finite() {
+        f64::from(kelvin.clamp(MIN_COLOR_TEMPERATURE, MAX_COLOR_TEMPERATURE))
+    } else {
+        f64::from(DEFAULT_COLOR_TEMPERATURE)
+    };
+    let t2 = t * t;
+    let u = (0.860_117_757 + 1.541_182_54e-4 * t + 1.286_412_12e-7 * t2)
+        / (1.0 + 8.424_202_35e-4 * t + 7.081_451_63e-7 * t2);
+    let v = (0.317_398_726 + 4.228_062_45e-5 * t + 4.204_816_91e-8 * t2)
+        / (1.0 - 2.897_418_16e-5 * t + 1.614_560_53e-7 * t2);
+    let denom = 2.0 * u - 8.0 * v + 4.0;
+    let x = 3.0 * u / denom;
+    let y = 2.0 * v / denom;
+    let big_x = x / y;
+    let big_z = (1.0 - x - y) / y;
+
+    // CIE XYZ (D65) to linear sRGB (IEC 61966-2-1).
+    let r = (3.240_454_2 * big_x - 1.537_138_5 - 0.498_531_4 * big_z).max(0.0);
+    let g = (-0.969_266_0 * big_x + 1.876_010_8 + 0.041_556_0 * big_z).max(0.0);
+    let b = (0.055_643_4 * big_x - 0.204_025_9 + 1.057_225_2 * big_z).max(0.0);
+    let peak = r.max(g).max(b).max(1e-6);
+    Vec3::new((r / peak) as f32, (g / peak) as f32, (b / peak) as f32)
+}
+
+/// Linear RGB light color from a light's authored sRGB `color`, multiplied by
+/// the black-body tint of `color_temperature` when `use_color_temperature` is
+/// enabled.
+pub fn linear_light_color(color: Color, use_color_temperature: bool, color_temperature: f32) -> Vec3 {
+    let base = color.to_linear().truncate();
+    if use_color_temperature {
+        base * color_temperature_to_linear_rgb(color_temperature)
+    } else {
+        base
+    }
+}
 
 /// The `type` an `.acaciadata` file names to hold a [`LightingBakeProfile`].
 pub const LIGHTING_BAKE_PROFILE_DATA_TYPE: &str = LightingBakeProfile::DATA_TYPE;
@@ -173,6 +218,29 @@ fn check_shadow_resolution(shadow_resolution: u32) -> Result<u32, Light3DError> 
     }
 }
 
+fn check_color_temperature(color_temperature: f32) -> Result<f32, Light3DError> {
+    if (MIN_COLOR_TEMPERATURE..=MAX_COLOR_TEMPERATURE).contains(&color_temperature) {
+        Ok(color_temperature)
+    } else {
+        Err(Light3DError::ColorTemperatureOutOfRange)
+    }
+}
+
+fn check_volumetric_intensity(volumetric_intensity: f32) -> Result<f32, Light3DError> {
+    check_non_negative(volumetric_intensity, Light3DError::VolumetricIntensityOutOfRange)
+}
+
+fn check_shadow_bias(shadow_bias: Option<ShadowBias>) -> Result<Option<ShadowBias>, Light3DError> {
+    if let Some(bias) = shadow_bias
+        && ![bias.depth, bias.slope, bias.normal]
+            .iter()
+            .all(|value| value.is_finite() && *value >= 0.0)
+    {
+        return Err(Light3DError::ShadowBiasOutOfRange);
+    }
+    Ok(shadow_bias)
+}
+
 pub fn check_set_directional_light_3d_color(
     _current: &DirectionalLight3D,
     color: Color,
@@ -199,7 +267,7 @@ pub fn check_set_directional_light_3d_angular_diameter(
     _current: &DirectionalLight3D,
     angular_diameter: f32,
 ) -> Result<f32, Light3DError> {
-    if (0.0..=180.0).contains(&angular_diameter) {
+    if (0.0..=std::f32::consts::PI).contains(&angular_diameter) {
         Ok(angular_diameter)
     } else {
         Err(Light3DError::AngularDiameterOutOfRange)
@@ -219,6 +287,39 @@ pub fn check_set_directional_light_3d_shadow_resolution(
 
 pub fn apply_set_directional_light_3d_shadow_resolution(target: &mut DirectionalLight3D, shadow_resolution: u32) {
     target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_directional_light_3d_color_temperature(
+    _current: &DirectionalLight3D,
+    color_temperature: f32,
+) -> Result<f32, Light3DError> {
+    check_color_temperature(color_temperature)
+}
+
+pub fn apply_set_directional_light_3d_color_temperature(target: &mut DirectionalLight3D, color_temperature: f32) {
+    target.color_temperature = color_temperature;
+}
+
+pub fn check_set_directional_light_3d_volumetric_intensity(
+    _current: &DirectionalLight3D,
+    volumetric_intensity: f32,
+) -> Result<f32, Light3DError> {
+    check_volumetric_intensity(volumetric_intensity)
+}
+
+pub fn apply_set_directional_light_3d_volumetric_intensity(target: &mut DirectionalLight3D, volumetric_intensity: f32) {
+    target.volumetric_intensity = volumetric_intensity;
+}
+
+pub fn check_set_directional_light_3d_shadow_bias(
+    _current: &DirectionalLight3D,
+    shadow_bias: Option<ShadowBias>,
+) -> Result<Option<ShadowBias>, Light3DError> {
+    check_shadow_bias(shadow_bias)
+}
+
+pub fn apply_set_directional_light_3d_shadow_bias(target: &mut DirectionalLight3D, shadow_bias: Option<ShadowBias>) {
+    target.shadow_bias = shadow_bias;
 }
 
 pub fn check_set_point_light_3d_color(_current: &PointLight3D, color: Color) -> Result<Color, Light3DError> {
@@ -265,6 +366,39 @@ pub fn check_set_point_light_3d_shadow_resolution(
 
 pub fn apply_set_point_light_3d_shadow_resolution(target: &mut PointLight3D, shadow_resolution: u32) {
     target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_point_light_3d_color_temperature(
+    _current: &PointLight3D,
+    color_temperature: f32,
+) -> Result<f32, Light3DError> {
+    check_color_temperature(color_temperature)
+}
+
+pub fn apply_set_point_light_3d_color_temperature(target: &mut PointLight3D, color_temperature: f32) {
+    target.color_temperature = color_temperature;
+}
+
+pub fn check_set_point_light_3d_volumetric_intensity(
+    _current: &PointLight3D,
+    volumetric_intensity: f32,
+) -> Result<f32, Light3DError> {
+    check_volumetric_intensity(volumetric_intensity)
+}
+
+pub fn apply_set_point_light_3d_volumetric_intensity(target: &mut PointLight3D, volumetric_intensity: f32) {
+    target.volumetric_intensity = volumetric_intensity;
+}
+
+pub fn check_set_point_light_3d_shadow_bias(
+    _current: &PointLight3D,
+    shadow_bias: Option<ShadowBias>,
+) -> Result<Option<ShadowBias>, Light3DError> {
+    check_shadow_bias(shadow_bias)
+}
+
+pub fn apply_set_point_light_3d_shadow_bias(target: &mut PointLight3D, shadow_bias: Option<ShadowBias>) {
+    target.shadow_bias = shadow_bias;
 }
 
 pub fn check_set_spot_light_3d_color(_current: &SpotLight3D, color: Color) -> Result<Color, Light3DError> {
@@ -334,6 +468,39 @@ pub fn apply_set_spot_light_3d_shadow_resolution(target: &mut SpotLight3D, shado
     target.shadow_resolution = shadow_resolution;
 }
 
+pub fn check_set_spot_light_3d_color_temperature(
+    _current: &SpotLight3D,
+    color_temperature: f32,
+) -> Result<f32, Light3DError> {
+    check_color_temperature(color_temperature)
+}
+
+pub fn apply_set_spot_light_3d_color_temperature(target: &mut SpotLight3D, color_temperature: f32) {
+    target.color_temperature = color_temperature;
+}
+
+pub fn check_set_spot_light_3d_volumetric_intensity(
+    _current: &SpotLight3D,
+    volumetric_intensity: f32,
+) -> Result<f32, Light3DError> {
+    check_volumetric_intensity(volumetric_intensity)
+}
+
+pub fn apply_set_spot_light_3d_volumetric_intensity(target: &mut SpotLight3D, volumetric_intensity: f32) {
+    target.volumetric_intensity = volumetric_intensity;
+}
+
+pub fn check_set_spot_light_3d_shadow_bias(
+    _current: &SpotLight3D,
+    shadow_bias: Option<ShadowBias>,
+) -> Result<Option<ShadowBias>, Light3DError> {
+    check_shadow_bias(shadow_bias)
+}
+
+pub fn apply_set_spot_light_3d_shadow_bias(target: &mut SpotLight3D, shadow_bias: Option<ShadowBias>) {
+    target.shadow_bias = shadow_bias;
+}
+
 pub fn check_set_rect_light_color(_current: &RectLight, color: Color) -> Result<Color, Light3DError> {
     check_color(color)
 }
@@ -372,6 +539,28 @@ pub fn apply_set_rect_light_shadow_resolution(target: &mut RectLight, shadow_res
     target.shadow_resolution = shadow_resolution;
 }
 
+pub fn check_set_rect_light_color_temperature(
+    _current: &RectLight,
+    color_temperature: f32,
+) -> Result<f32, Light3DError> {
+    check_color_temperature(color_temperature)
+}
+
+pub fn apply_set_rect_light_color_temperature(target: &mut RectLight, color_temperature: f32) {
+    target.color_temperature = color_temperature;
+}
+
+pub fn check_set_rect_light_shadow_bias(
+    _current: &RectLight,
+    shadow_bias: Option<ShadowBias>,
+) -> Result<Option<ShadowBias>, Light3DError> {
+    check_shadow_bias(shadow_bias)
+}
+
+pub fn apply_set_rect_light_shadow_bias(target: &mut RectLight, shadow_bias: Option<ShadowBias>) {
+    target.shadow_bias = shadow_bias;
+}
+
 pub fn check_set_disc_light_color(_current: &DiscLight, color: Color) -> Result<Color, Light3DError> {
     check_color(color)
 }
@@ -405,6 +594,28 @@ pub fn check_set_disc_light_shadow_resolution(
 
 pub fn apply_set_disc_light_shadow_resolution(target: &mut DiscLight, shadow_resolution: u32) {
     target.shadow_resolution = shadow_resolution;
+}
+
+pub fn check_set_disc_light_color_temperature(
+    _current: &DiscLight,
+    color_temperature: f32,
+) -> Result<f32, Light3DError> {
+    check_color_temperature(color_temperature)
+}
+
+pub fn apply_set_disc_light_color_temperature(target: &mut DiscLight, color_temperature: f32) {
+    target.color_temperature = color_temperature;
+}
+
+pub fn check_set_disc_light_shadow_bias(
+    _current: &DiscLight,
+    shadow_bias: Option<ShadowBias>,
+) -> Result<Option<ShadowBias>, Light3DError> {
+    check_shadow_bias(shadow_bias)
+}
+
+pub fn apply_set_disc_light_shadow_bias(target: &mut DiscLight, shadow_bias: Option<ShadowBias>) {
+    target.shadow_bias = shadow_bias;
 }
 
 pub fn check_set_reflection_probe_center(_current: &ReflectionProbe, center: Vec3) -> Result<Vec3, Light3DError> {

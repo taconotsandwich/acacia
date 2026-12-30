@@ -77,9 +77,9 @@ Package: `acacia-rendering3d`. Zone: tooling.
    zero, and a separate geometry-only pass stores sky visibility, so the
    renderer lights with the live sky.
 4. Lights use the renderer's units and falloff
-   (`shaders/pbr/shading/punctual.wgsl`) and its linear light of an sRGB
-   light color, so baked bounce light agrees with the direct light the
-   renderer shades.
+   (`shaders/pbr/shading/punctual.wgsl`) and `acacia_light3d::engine::linear_light_color`
+   (sRGB color with optional black-body color temperature), so baked bounce
+   light agrees with the direct light the renderer shades.
 5. Single-sided back faces are black. A probe that sees too many moves out
    through the nearest back face within half a grid step, or takes the
    light of its neighbours (`MIN_VALIDITY`); two-sided surfaces never

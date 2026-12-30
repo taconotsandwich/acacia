@@ -6,6 +6,7 @@ use std::f32::consts::PI;
 
 use crate::engine;
 use crate::error::Light3DError;
+use crate::shadow::ShadowBias;
 
 /// The illuminance, in lux, an area light's range ends at: past it the
 /// light leaves no surface more. A default point light, 800 lm with a 20 m
@@ -19,11 +20,17 @@ pub struct RectLight {
     pub(crate) color: Vec3,
     /// Luminous power in lumens, emitted from the front face.
     pub(crate) intensity: f32,
+    pub(crate) use_color_temperature: bool,
+    /// Black-body color temperature in kelvin (`1000..=20000`).
+    pub(crate) color_temperature: f32,
     /// Width and height in metres.
     pub(crate) size: Vec2,
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
     pub(crate) shadow_resolution: u32,
+    /// Optional per-light shadow bias overrides replacing the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
 }
@@ -127,6 +134,54 @@ impl RectLight {
         Ok(self)
     }
 
+    pub fn use_color_temperature(&self) -> bool {
+        self.use_color_temperature
+    }
+
+    pub fn set_use_color_temperature(&mut self, use_color_temperature: bool) {
+        self.use_color_temperature = use_color_temperature;
+    }
+
+    #[must_use]
+    pub fn with_use_color_temperature(mut self, use_color_temperature: bool) -> Self {
+        self.use_color_temperature = use_color_temperature;
+        self
+    }
+
+    pub fn color_temperature(&self) -> f32 {
+        self.color_temperature
+    }
+
+    /// Set the black-body color temperature in kelvin. Refuses a value outside 1000 to 20000.
+    pub fn set_color_temperature(&mut self, color_temperature: f32) -> Result<(), Light3DError> {
+        let color_temperature = engine::check_set_rect_light_color_temperature(self, color_temperature)?;
+        engine::apply_set_rect_light_color_temperature(self, color_temperature);
+        Ok(())
+    }
+
+    /// This light with the given color temperature.
+    pub fn with_color_temperature(mut self, color_temperature: f32) -> Result<Self, Light3DError> {
+        self.set_color_temperature(color_temperature)?;
+        Ok(self)
+    }
+
+    pub fn shadow_bias(&self) -> Option<ShadowBias> {
+        self.shadow_bias
+    }
+
+    /// Set optional per-light shadow bias overrides. Refuses negative or non-finite values.
+    pub fn set_shadow_bias(&mut self, shadow_bias: Option<ShadowBias>) -> Result<(), Light3DError> {
+        let shadow_bias = engine::check_set_rect_light_shadow_bias(self, shadow_bias)?;
+        engine::apply_set_rect_light_shadow_bias(self, shadow_bias);
+        Ok(())
+    }
+
+    /// This light with the given shadow bias override.
+    pub fn with_shadow_bias(mut self, shadow_bias: Option<ShadowBias>) -> Result<Self, Light3DError> {
+        self.set_shadow_bias(shadow_bias)?;
+        Ok(self)
+    }
+
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -168,10 +223,13 @@ impl Default for RectLight {
         Self {
             color: Vec3::ONE,
             intensity: 800.0,
+            use_color_temperature: false,
+            color_temperature: 6500.0,
             size: Vec2::ONE,
             casts_shadows: true,
             contact_shadows: false,
             shadow_resolution: 1024,
+            shadow_bias: None,
             layer_mask: u32::MAX,
         }
     }
@@ -184,11 +242,17 @@ pub struct DiscLight {
     pub(crate) color: Vec3,
     /// Luminous power in lumens, emitted from the front face.
     pub(crate) intensity: f32,
+    pub(crate) use_color_temperature: bool,
+    /// Black-body color temperature in kelvin (`1000..=20000`).
+    pub(crate) color_temperature: f32,
     /// Radius in metres.
     pub(crate) radius: f32,
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
     pub(crate) shadow_resolution: u32,
+    /// Optional per-light shadow bias overrides replacing the renderer's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
 }
@@ -291,6 +355,54 @@ impl DiscLight {
         Ok(self)
     }
 
+    pub fn use_color_temperature(&self) -> bool {
+        self.use_color_temperature
+    }
+
+    pub fn set_use_color_temperature(&mut self, use_color_temperature: bool) {
+        self.use_color_temperature = use_color_temperature;
+    }
+
+    #[must_use]
+    pub fn with_use_color_temperature(mut self, use_color_temperature: bool) -> Self {
+        self.use_color_temperature = use_color_temperature;
+        self
+    }
+
+    pub fn color_temperature(&self) -> f32 {
+        self.color_temperature
+    }
+
+    /// Set the black-body color temperature in kelvin. Refuses a value outside 1000 to 20000.
+    pub fn set_color_temperature(&mut self, color_temperature: f32) -> Result<(), Light3DError> {
+        let color_temperature = engine::check_set_disc_light_color_temperature(self, color_temperature)?;
+        engine::apply_set_disc_light_color_temperature(self, color_temperature);
+        Ok(())
+    }
+
+    /// This light with the given color temperature.
+    pub fn with_color_temperature(mut self, color_temperature: f32) -> Result<Self, Light3DError> {
+        self.set_color_temperature(color_temperature)?;
+        Ok(self)
+    }
+
+    pub fn shadow_bias(&self) -> Option<ShadowBias> {
+        self.shadow_bias
+    }
+
+    /// Set optional per-light shadow bias overrides. Refuses negative or non-finite values.
+    pub fn set_shadow_bias(&mut self, shadow_bias: Option<ShadowBias>) -> Result<(), Light3DError> {
+        let shadow_bias = engine::check_set_disc_light_shadow_bias(self, shadow_bias)?;
+        engine::apply_set_disc_light_shadow_bias(self, shadow_bias);
+        Ok(())
+    }
+
+    /// This light with the given shadow bias override.
+    pub fn with_shadow_bias(mut self, shadow_bias: Option<ShadowBias>) -> Result<Self, Light3DError> {
+        self.set_shadow_bias(shadow_bias)?;
+        Ok(self)
+    }
+
     /// Render layers lit by this light.
     pub fn layer_mask(&self) -> RenderLayerMask {
         RenderLayerMask::new(self.layer_mask)
@@ -332,10 +444,13 @@ impl Default for DiscLight {
         Self {
             color: Vec3::ONE,
             intensity: 800.0,
+            use_color_temperature: false,
+            color_temperature: 6500.0,
             radius: 0.5,
             casts_shadows: true,
             contact_shadows: false,
             shadow_resolution: 1024,
+            shadow_bias: None,
             layer_mask: u32::MAX,
         }
     }

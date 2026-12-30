@@ -125,7 +125,12 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         let Some((plan, cull_ids)) = cascade_cull_ids.as_ref() else {
                             return;
                         };
-                        let Some(cascade_pipeline) = shadow_pipeline.cascade_pipeline.as_ref() else {
+                        let Some(cascade_pipeline) = shadow_pipeline.pipeline_for(
+                            res.gpu,
+                            pipeline::ShadowPipelineVariant::CascadeMultiview,
+                            shadow_state.directional_bias,
+                            false,
+                        ) else {
                             return;
                         };
                         if shadow_state.cascades.is_empty() {
@@ -154,7 +159,7 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                         pass.set_scissor_rect(0, 0, cascade_resolution, cascade_resolution);
                         pass.set_bind_group(0, &cascade_vp_bg, &[]);
-                        draw_culled_shadow_casters(pass, res, cascade_pipeline, &shadow_pipeline, plan, *cull_ids);
+                        draw_culled_shadow_casters(pass, res, &cascade_pipeline, &shadow_pipeline, plan, *cull_ids);
                     });
                 });
             }
@@ -220,6 +225,15 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         return;
                     }
 
+                    let Some(depth_pipeline) = shadow_pipeline.pipeline_for(
+                        res.gpu,
+                        pipeline::ShadowPipelineVariant::Single,
+                        shadow_state.directional_bias,
+                        false,
+                    ) else {
+                        return;
+                    };
+
                     let pass = ctx.pass();
 
                     let shadow_views = cascade_tiles
@@ -260,14 +274,7 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         };
 
                         pass.set_bind_group(0, &light_vp_bg, &[]);
-                        draw_culled_shadow_casters(
-                            pass,
-                            res,
-                            &shadow_pipeline.pipeline,
-                            &shadow_pipeline,
-                            plan,
-                            cull_ids,
-                        );
+                        draw_culled_shadow_casters(pass, res, &depth_pipeline, &shadow_pipeline, plan, cull_ids);
                     }
                 });
             });

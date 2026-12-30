@@ -43,10 +43,15 @@ fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32
     [flags, LIGHT_PARAM_NONE, atmosphere_role, 0]
 }
 
-/// `GpuLight3D::extra` for a light's render-layer mask and optional cookie
-/// slot. IES slot and volumetric intensity carry their defaults.
-fn light_extra(layer_mask: u32, cookie: u32) -> [u32; 4] {
-    [layer_mask, cookie, LIGHT_PARAM_NONE, 1.0_f32.to_bits()]
+/// `GpuLight3D::extra` for a light's render-layer mask, optional cookie slot,
+/// IES slot placeholder, and volumetric fog intensity multiplier.
+fn light_extra(layer_mask: u32, cookie: u32, volumetric_intensity: f32) -> [u32; 4] {
+    let volumetric = if volumetric_intensity.is_finite() {
+        volumetric_intensity.max(0.0)
+    } else {
+        0.0
+    };
+    [layer_mask, cookie, LIGHT_PARAM_NONE, volumetric.to_bits()]
 }
 
 fn atmosphere_role(role: AtmosphereLight) -> u32 {
@@ -57,10 +62,12 @@ fn atmosphere_role(role: AtmosphereLight) -> u32 {
     }
 }
 
-/// A light's sRGB `color` as the linear light the shaders sum, with its
-/// intensity.
-fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
-    color.to_linear().truncate().extend(intensity).to_array()
+/// A light's sRGB `color` as the linear light the shaders sum (tinted by its
+/// black-body temperature when enabled), with its intensity.
+fn color_intensity(color: Color, use_color_temperature: bool, color_temperature: f32, intensity: f32) -> [f32; 4] {
+    acacia_light3d::engine::linear_light_color(color, use_color_temperature, color_temperature)
+        .extend(intensity)
+        .to_array()
 }
 
 /// An area light facing the transform's +Z, with `half_extents.x` spanning
@@ -70,8 +77,7 @@ fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
 fn area_light(
     light_type: f32,
     transform: &WorldTransform3D,
-    color: Color,
-    luminance: f32,
+    color_intensity: [f32; 4],
     half_extents: Vec2,
     range: f32,
     params: [u32; 4],
@@ -83,7 +89,7 @@ fn area_light(
     GpuLight3D {
         position_range: [pos.x, pos.y, pos.z, range],
         direction_type: [normal.x, normal.y, normal.z, light_type],
-        color_intensity: color_intensity(color, luminance),
+        color_intensity,
         spot_angles: [0.0; 4],
         shape: [axis_x.x, axis_x.y, axis_x.z, half_extents.y],
         params,
@@ -137,9 +143,14 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [0.0, 0.0, 0.0, 0.0],
                 direction_type: [direction.x, direction.y, direction.z, 0.0],
-                color_intensity: color_intensity(light.color(), light.intensity()),
+                color_intensity: color_intensity(
+                    light.color(),
+                    light.use_color_temperature(),
+                    light.color_temperature(),
+                    light.intensity(),
+                ),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
-                shape: [0.0, 0.0, 0.0, (light.angular_diameter() * 0.5).to_radians()],
+                shape: [0.0, 0.0, 0.0, light.angular_diameter() * 0.5],
                 params: light_params(
                     light.casts_shadows(),
                     light.contact_shadows(),
@@ -152,6 +163,7 @@ pub fn prepare_lights(
                     } else {
                         LIGHT_PARAM_NONE
                     },
+                    light.volumetric_intensity(),
                 ),
             },
         ));
@@ -169,11 +181,20 @@ pub fn prepare_lights(
             GpuLight3D {
                 position_range: [pos.x, pos.y, pos.z, light.range()],
                 direction_type: [0.0, 0.0, 0.0, 1.0],
-                color_intensity: color_intensity(light.color(), luminous_intensity(light.intensity(), -1.0)),
+                color_intensity: color_intensity(
+                    light.color(),
+                    light.use_color_temperature(),
+                    light.color_temperature(),
+                    luminous_intensity(light.intensity(), -1.0),
+                ),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                extra: light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
+                extra: light_extra(
+                    light.layer_mask().value(),
+                    LIGHT_PARAM_NONE,
+                    light.volumetric_intensity(),
+                ),
             },
         ));
     }
@@ -193,12 +214,18 @@ pub fn prepare_lights(
                 direction_type: [direction.x, direction.y, direction.z, 2.0],
                 color_intensity: color_intensity(
                     light.color(),
+                    light.use_color_temperature(),
+                    light.color_temperature(),
                     luminous_intensity(light.intensity(), light.outer_angle().cos()),
                 ),
                 spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                extra: light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
+                extra: light_extra(
+                    light.layer_mask().value(),
+                    LIGHT_PARAM_NONE,
+                    light.volumetric_intensity(),
+                ),
             },
         ));
     }
@@ -214,12 +241,16 @@ pub fn prepare_lights(
             area_light(
                 3.0,
                 transform,
-                light.color(),
-                light.luminance(),
+                color_intensity(
+                    light.color(),
+                    light.use_color_temperature(),
+                    light.color_temperature(),
+                    light.luminance(),
+                ),
                 light.size() * 0.5,
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }
@@ -233,12 +264,16 @@ pub fn prepare_lights(
             area_light(
                 4.0,
                 transform,
-                light.color(),
-                light.luminance(),
+                color_intensity(
+                    light.color(),
+                    light.use_color_temperature(),
+                    light.color_temperature(),
+                    light.luminance(),
+                ),
                 Vec2::splat(light.radius()),
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
-                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE, 1.0),
             ),
         ));
     }

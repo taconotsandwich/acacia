@@ -422,7 +422,7 @@ color = [1.0, 1.0, 1.0]
 intensity = 100000.0
 casts_shadows = "yes"
 contact_shadows = false
-angular_diameter = 0.53
+angular_diameter = 0.00925
 shadow_resolution = 1024
 "#,
             format = acacia_node::NODE_FILE_FORMAT
@@ -468,7 +468,7 @@ color = [1.0, 1.0, 1.0]
 intensity = 100000.0
 casts_shadows = true
 contact_shadows = false
-angular_diameter = 0.53
+angular_diameter = 0.00925
 shadow_resolution = 1024
 __acacia = {{ enabled = true }}
 "#,

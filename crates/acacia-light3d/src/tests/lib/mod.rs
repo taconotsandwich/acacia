@@ -29,7 +29,7 @@ fn atmosphere_roles_round_trip_through_scene_serialization() {
         (descriptor.deserialize_fn)(&mut app.world, target, &data).unwrap();
         let light = app.world.get_component::<DirectionalLight3D>(target).unwrap();
         assert_eq!(light.atmosphere_light, role);
-        assert_eq!(light.angular_diameter, 0.53);
+        assert_eq!(light.angular_diameter, 0.00925);
     }
 }
 
