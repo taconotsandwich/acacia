@@ -1,7 +1,7 @@
 use acacia_physics2d::ColliderShape2D;
 use glam::{IVec2, UVec2, Vec2};
 
-use crate::tilemap::{TILEMAP_COLLISION_CHUNK_SIZE, Tilemap2D, TilemapCollisionChunk};
+use crate::tilemap::{Tilemap2D, TilemapCollisionChunk};
 use crate::tileset::{TileCollision2D, Tileset2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout};
 
@@ -15,15 +15,7 @@ pub(super) struct GeneratedCollider {
 }
 
 pub(super) fn chunks_for_size(size: UVec2) -> Vec<TilemapCollisionChunk> {
-    let width = size.x.div_ceil(TILEMAP_COLLISION_CHUNK_SIZE);
-    let height = size.y.div_ceil(TILEMAP_COLLISION_CHUNK_SIZE);
-    let mut chunks = Vec::with_capacity((width as usize).saturating_mul(height as usize));
-    for y in 0..height {
-        for x in 0..width {
-            chunks.push(TilemapCollisionChunk { x, y });
-        }
-    }
-    chunks
+    TilemapCollisionChunk::chunks_for_size(size)
 }
 
 pub(super) fn generate_colliders(
@@ -42,7 +34,7 @@ pub(super) fn generate_colliders(
     let mut generated = Vec::new();
 
     for &chunk in chunks {
-        let Some((origin, chunk_size)) = chunk_region(chunk, map_size) else {
+        let Some((origin, chunk_size)) = chunk.region(map_size) else {
             continue;
         };
         let solid_mask = build_solid_mask(tilemap.tiles(), tileset, map_size, origin, chunk_size);
@@ -99,19 +91,6 @@ pub(super) fn generate_colliders(
     }
 
     generated
-}
-
-fn chunk_region(chunk: TilemapCollisionChunk, map_size: UVec2) -> Option<(UVec2, UVec2)> {
-    let (min_x, min_y) = chunk.min_tile();
-    if min_x >= map_size.x || min_y >= map_size.y {
-        return None;
-    }
-    let origin = UVec2::new(min_x, min_y);
-    let size = UVec2::new(
-        (map_size.x - min_x).min(TILEMAP_COLLISION_CHUNK_SIZE),
-        (map_size.y - min_y).min(TILEMAP_COLLISION_CHUNK_SIZE),
-    );
-    Some((origin, size))
 }
 
 /// The merged shape of the run of `width` by `height` cells from local cell

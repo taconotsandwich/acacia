@@ -43,6 +43,7 @@ shader-authoring = ["render", "acacia-shader/authoring"]
 # `acacia-render2d` crate's own `lighting-2d = ["dep:acacia-light2d"]` gate.
 physics-2d = ["tilemap2d", "dep:acacia-physics2d"]
 navigation-2d = ["tilemap2d", "dep:acacia-navigation", "dep:acacia-navigation2d"]
+lighting-2d = ["tilemap2d", "dep:acacia-light2d", "dep:tracing"]
 
 [dependencies]
 acacia-tilemap-core = { path = "../acacia-tilemap-core" }
@@ -55,6 +56,7 @@ acacia-api-desc = { path = "../acacia-api-desc" }
 acacia-gpu = { path = "../acacia-gpu", default-features = false, optional = true }
 acacia-rhi = { path = "../acacia-rhi", optional = true }
 acacia-image = { path = "../acacia-image", default-features = false, optional = true }
+acacia-light2d = { path = "../acacia-light2d", optional = true }
 acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std"] }
 acacia-navigation = { path = "../acacia-navigation", optional = true }
 acacia-navigation2d = { path = "../acacia-navigation2d", optional = true }
@@ -79,6 +81,7 @@ acacia-gpu-test-support = { path = "../acacia-gpu-test-support" }
 acacia-loader = { path = "../acacia-loader", features = ["authoring"] }
 acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring"] }
 acacia-shader-aot = { path = "../acacia-shader-aot" }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 toml = { workspace = true, features = ["parse", "display"] }
 acacia-benchmark-support = { path = "../acacia-benchmark-support" }
 criterion.workspace = true

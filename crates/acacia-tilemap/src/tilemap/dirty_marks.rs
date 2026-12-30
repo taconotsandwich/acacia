@@ -1,7 +1,7 @@
 //! Revision-stamped dirty marks over a tilemap's cells, keyed by the region a
 //! consumer rebuilds as a unit: a collision chunk or a GPU grid row.
 
-#[cfg(feature = "render")]
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
 use std::sync::atomic::{AtomicU64, Ordering};
 
 /// What changed since an observed tilemap revision.
@@ -69,11 +69,11 @@ fn revision_is_newer(candidate: u64, observed: u64) -> bool {
 /// cloning a tilemap starts a new one: a clone's later edits are not the
 /// original's, and a tilemap that replaces another reuses its revision
 /// numbers, so marks answer only for revisions of their own history.
-#[cfg(feature = "render")]
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
 #[derive(Debug)]
 pub(crate) struct DirtyHistory(u64);
 
-#[cfg(feature = "render")]
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
 impl DirtyHistory {
     pub(crate) fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(1);
@@ -85,7 +85,7 @@ impl DirtyHistory {
     }
 }
 
-#[cfg(feature = "render")]
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
 impl Clone for DirtyHistory {
     fn clone(&self) -> Self {
         Self::new()

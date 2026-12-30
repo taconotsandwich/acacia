@@ -1,19 +1,22 @@
-#![cfg(any(feature = "physics-2d", feature = "navigation-2d", test))]
+#![cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d", test))]
 
 use glam::UVec2;
 
-#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
 use crate::tile_data::TileCell2D;
 #[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
-use crate::tileset::{TileCollision2D, Tileset2D};
+use crate::tileset::TileCollision2D;
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
+use crate::tileset::{TileDef2D, Tileset2D};
 
-#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
-pub(crate) fn build_solid_mask(
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d", feature = "lighting-2d"))]
+pub(crate) fn build_solid_mask_where(
     tiles: &[TileCell2D],
     tileset: &Tileset2D,
     map_size: UVec2,
     origin: UVec2,
     size: UVec2,
+    mut is_solid: impl FnMut(&TileDef2D) -> bool,
 ) -> Vec<bool> {
     let mut mask = vec![false; (size.x as usize).saturating_mul(size.y as usize)];
     for y in 0..size.y {
@@ -25,12 +28,25 @@ pub(crate) fn build_solid_mask(
             let Some(def) = tileset.tiles.get(id as usize) else {
                 continue;
             };
-            if matches!(def.collision, Some(TileCollision2D::Full)) {
+            if is_solid(def) {
                 mask[(y as usize) * size.x as usize + x as usize] = true;
             }
         }
     }
     mask
+}
+
+#[cfg(any(feature = "physics-2d", feature = "navigation-2d"))]
+pub(crate) fn build_solid_mask(
+    tiles: &[TileCell2D],
+    tileset: &Tileset2D,
+    map_size: UVec2,
+    origin: UVec2,
+    size: UVec2,
+) -> Vec<bool> {
+    build_solid_mask_where(tiles, tileset, map_size, origin, size, |def| {
+        matches!(def.collision, Some(TileCollision2D::Full))
+    })
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

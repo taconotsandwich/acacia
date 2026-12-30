@@ -84,7 +84,7 @@ fn set_tint_redraws_only_its_row() {
     assert_eq!(map.render_rows_since(observed), DirtyInvalidation::Keys(vec![2]));
 }
 
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 #[test]
 fn set_tint_leaves_the_colliders_clean() {
     use crate::tilemap::dirty_marks::DirtyInvalidation;

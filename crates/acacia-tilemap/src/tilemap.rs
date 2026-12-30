@@ -24,27 +24,27 @@ use crate::tileset::Tileset2D;
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 mod collision_dirty;
-#[cfg(any(feature = "render", feature = "physics-2d"))]
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
 pub(crate) mod dirty_marks;
 mod tint;
 
 pub use tint::TilemapTintError;
 
-#[cfg(all(test, feature = "physics-2d"))]
+#[cfg(all(test, any(feature = "physics-2d", feature = "lighting-2d")))]
 #[path = "tests/tilemap/collision_tracking_tests/mod.rs"]
 mod collision_tracking_tests;
 #[cfg(all(test, feature = "render"))]
 #[path = "tests/tilemap/render_rows_tests/mod.rs"]
 mod render_rows_tests;
 
-#[cfg(feature = "physics-2d")]
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
+pub(crate) use collision_dirty::TilemapChunkDependencies;
+#[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
 pub use collision_dirty::{TILEMAP_COLLISION_CHUNK_SIZE, TilemapCollisionChunk};
-#[cfg(feature = "render")]
-use dirty_marks::DirtyHistory;
-#[cfg(any(feature = "render", feature = "physics-2d"))]
-use dirty_marks::{DirtyInvalidation, DirtyMarks};
+#[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
+use dirty_marks::{DirtyHistory, DirtyInvalidation, DirtyMarks};
 
 /// World-space projection mode for a tilemap layer.
 ///
@@ -111,15 +111,15 @@ pub struct Tilemap2D {
     /// tilemap metadata through Tilemap2D methods increments this so render
     /// upload code can skip unchanged buffers without scanning tile payloads.
     revision: u64,
-    #[cfg(feature = "physics-2d")]
+    #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
     collision_dirty: DirtyMarks<TilemapCollisionChunk>,
     /// Local rows whose cells changed, so the renderer rewrites only those
     /// rows of its resident cell grid.
     #[cfg(feature = "render")]
     render_rows: DirtyMarks<u32>,
-    /// The history `render_rows` describes; a clone starts its own.
-    #[cfg(feature = "render")]
-    render_history: DirtyHistory,
+    /// The history dirty marks describe; a clone starts its own.
+    #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
+    dirty_history: DirtyHistory,
 }
 
 impl Tilemap2D {
@@ -147,12 +147,12 @@ impl Tilemap2D {
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0,
             revision: 1,
-            #[cfg(feature = "physics-2d")]
+            #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
             collision_dirty: DirtyMarks::all(1),
             #[cfg(feature = "render")]
             render_rows: DirtyMarks::all(1),
-            #[cfg(feature = "render")]
-            render_history: DirtyHistory::new(),
+            #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
+            dirty_history: DirtyHistory::new(),
         }
     }
 
@@ -179,12 +179,12 @@ impl Tilemap2D {
             stagger_index: TilemapStaggerIndex::default(),
             hex_side_length: 0,
             revision: 1,
-            #[cfg(feature = "physics-2d")]
+            #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
             collision_dirty: DirtyMarks::all(1),
             #[cfg(feature = "render")]
             render_rows: DirtyMarks::all(1),
-            #[cfg(feature = "render")]
-            render_history: DirtyHistory::new(),
+            #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
+            dirty_history: DirtyHistory::new(),
         })
     }
 
@@ -373,21 +373,21 @@ impl Tilemap2D {
     /// Bookkeeping after the projection or stagger moved every cell.
     fn layout_changed(&mut self) {
         self.bump_revision();
-        #[cfg(feature = "physics-2d")]
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty.mark_all(self.revision);
     }
 
     pub fn set_tileset(&mut self, tileset: Handle<Tileset2D>) {
         self.tileset = tileset;
         self.bump_revision();
-        #[cfg(feature = "physics-2d")]
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty.mark_all(self.revision);
     }
 
     pub fn set_tile_data(&mut self, tile_data: Handle<TileData2D>) {
         self.tile_data = tile_data;
         self.bump_revision();
-        #[cfg(feature = "physics-2d")]
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty.mark_all(self.revision);
     }
 
@@ -441,20 +441,20 @@ impl Tilemap2D {
     /// it; clearing a cell outside them changes nothing. Fails only when the
     /// grown bounds cannot be held, see [`TilemapBoundsError2D`].
     pub fn set_tile(&mut self, cell: IVec2, tile: TileCell2D) -> Result<(), TilemapBoundsError2D> {
-        #[cfg(any(feature = "render", feature = "physics-2d"))]
+        #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
         let before = self.cell_bounds();
         if !self.cells.set_tile(cell, tile)? {
             return Ok(());
         }
-        #[cfg(any(feature = "render", feature = "physics-2d"))]
+        #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
         if self.cell_bounds() != before {
             self.bounds_changed();
             return Ok(());
         }
         self.bump_revision();
-        #[cfg(any(feature = "render", feature = "physics-2d"))]
+        #[cfg(any(feature = "render", feature = "physics-2d", feature = "lighting-2d"))]
         let local = (cell - before.min()).as_uvec2();
-        #[cfg(feature = "physics-2d")]
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty
             .mark(TilemapCollisionChunk::from_tile(local.x, local.y), self.revision);
         #[cfg(feature = "render")]
@@ -491,9 +491,14 @@ impl Tilemap2D {
         }
     }
 
-    #[cfg(feature = "physics-2d")]
+    #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
     pub(crate) fn collision_invalidation_since(&self, revision: u64) -> DirtyInvalidation<TilemapCollisionChunk> {
         self.collision_dirty.since(revision)
+    }
+
+    #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
+    pub(crate) fn chunk_history(&self) -> u64 {
+        self.dirty_history.id()
     }
 
     /// Local rows whose cells changed after `revision`. `None` means no cell
@@ -508,13 +513,13 @@ impl Tilemap2D {
     /// observed on another history say nothing about this tilemap's cells.
     #[cfg(feature = "render")]
     pub(crate) fn render_history(&self) -> u64 {
-        self.render_history.id()
+        self.dirty_history.id()
     }
 
     /// Bookkeeping after the bounds or every cell may have changed.
     fn bounds_changed(&mut self) {
         self.bump_revision();
-        #[cfg(feature = "physics-2d")]
+        #[cfg(any(feature = "physics-2d", feature = "lighting-2d"))]
         self.collision_dirty.mark_all(self.revision);
         #[cfg(feature = "render")]
         self.render_rows.mark_all(self.revision);

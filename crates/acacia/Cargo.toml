@@ -350,6 +350,7 @@ acacia-lighting2d = [
     "dep:acacia-light2d",
     "acacia-render2d/lighting-2d",
     "acacia-animation2d?/lighting-2d",
+    "acacia-tilemap?/lighting-2d",
 ]
 acacia-terrain3d = [
     "acacia-rendering3d",
