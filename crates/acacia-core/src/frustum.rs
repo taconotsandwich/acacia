@@ -66,21 +66,16 @@ impl Frustum {
 
     /// Extract normalized inward-facing frustum planes from a view-projection matrix.
     ///
-    /// Clip-space rows yield `n.dot(p) + w >= 0`, which maps to [`Plane`] with
-    /// `normal = n / |n|` and `d = w / |n|` so `normal.dot(p) + d >= 0`.
+    /// Assumes the engine's `[0, 1]` clip-space depth convention (`-w <= x <= w`,
+    /// `-w <= y <= w`, `0 <= z <= w`). Clip-space rows yield `n.dot(p) + w >= 0`,
+    /// which maps to [`Plane`] with `normal = n / |n|` and `d = w / |n|` so
+    /// `normal.dot(p) + d >= 0`.
     pub fn from_view_proj(vp: Mat4) -> Self {
         let row0 = vp.row(0);
         let row1 = vp.row(1);
         let row2 = vp.row(2);
         let row3 = vp.row(3);
-        let raw = [
-            row3 + row0,
-            row3 - row0,
-            row3 + row1,
-            row3 - row1,
-            row3 + row2,
-            row3 - row2,
-        ];
+        let raw = [row3 + row0, row3 - row0, row3 + row1, row3 - row1, row2, row3 - row2];
         Self {
             planes: raw.map(plane_from_clip_row),
         }
