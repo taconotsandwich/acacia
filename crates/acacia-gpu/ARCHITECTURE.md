@@ -57,8 +57,8 @@ Package: `acacia-rendering`. Zone: runtime.
 2. Submitting: a `CommandEncoder` records; `finish` gives a `CommandBuffer`. `submit` sends one packet,
    `submit_ordered` several in one `OrderedSubmission`. A frame marked by
    `schedule_present_with_submission` presents in the first submission that references its texture.
-3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts pooled objects idle for three frames;
-   `flush_frame_uploads_system` submits the `FrameUploadBatch` in `Phase::Render`; `TextureReadback` submits queued texture readbacks and `TextureRelease` destroys dropped runtime and render textures in `Phase::PostRender`.
+3. Each frame under `GpuPlugin`: `Phase::PreRender` evicts idle pooled objects (3 frames); `Phase::Render` submits
+   `FrameUploadBatch`; `Phase::PostRender` runs `TextureReadback` and `TextureRelease`; idle frames skip mutable writes.
 4. Completion: `poll`, `wait_for` and `poll_wait` record progress; texture
    exchange sampling starts one lazy `gpu-submission-completions` waiter.
 

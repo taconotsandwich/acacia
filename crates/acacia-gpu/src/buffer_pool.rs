@@ -123,19 +123,26 @@ impl BufferPool {
     }
 
     pub fn evict_stale(&mut self, buffers: &mut BufferStore, max_idle_frames: u32) {
+        for handle in self.collect_stale(max_idle_frames) {
+            let _ = buffers.destroy(handle);
+        }
+    }
+
+    pub(crate) fn collect_stale(&mut self, max_idle_frames: u32) -> Vec<GpuBufferId> {
+        let mut evicted = Vec::new();
         for entries in self.available.values_mut() {
             let mut i = 0;
             while i < entries.len() {
                 entries[i].idle_frames += 1;
                 if entries[i].idle_frames > max_idle_frames {
-                    let entry = entries.swap_remove(i);
-                    let _ = buffers.destroy(entry.handle);
+                    evicted.push(entries.swap_remove(i).handle);
                 } else {
                     i += 1;
                 }
             }
         }
         self.available.retain(|_, entries| !entries.is_empty());
+        evicted
     }
 
     pub fn available_count(&self) -> usize {

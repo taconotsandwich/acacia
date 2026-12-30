@@ -140,14 +140,41 @@ impl Plugin for GpuPlugin {
 }
 
 fn texture_pool_evict_system(mut pool: ResMut<TexturePool>, mut textures: ResMut<TextureStore>) {
-    pool.evict_stale(&mut textures, 3);
+    // Avoid dereferencing `ResMut` on idle or aging-only frames so change
+    // detection only triggers when a pool ages or a texture is evicted.
+    if pool.available_count() == 0 {
+        return;
+    }
+    let evicted = pool.collect_stale(3);
+    if evicted.is_empty() {
+        return;
+    }
+    for handle in evicted {
+        let _ = textures.destroy(handle);
+    }
 }
 
 fn buffer_pool_evict_system(mut pool: ResMut<BufferPool>, mut buffers: ResMut<BufferStore>) {
-    pool.evict_stale(&mut buffers, 3);
+    // Avoid dereferencing `ResMut` on idle or aging-only frames so change
+    // detection only triggers when a pool ages or a buffer is evicted.
+    if pool.available_count() == 0 {
+        return;
+    }
+    let evicted = pool.collect_stale(3);
+    if evicted.is_empty() {
+        return;
+    }
+    for handle in evicted {
+        let _ = buffers.destroy(handle);
+    }
 }
 
 fn flush_frame_uploads_system(gpu: Res<GpuDevice>, mut uploads: ResMut<FrameUploadBatch>) {
+    // Avoid dereferencing `ResMut` when nothing is queued so idle frames do
+    // not mark `FrameUploadBatch` changed.
+    if uploads.is_empty() {
+        return;
+    }
     uploads.submit(&gpu).expect("validated frame buffer uploads");
 }
 
@@ -175,10 +202,22 @@ fn destroy_dropped_textures_system(
     mut textures: ResMut<TextureStore>,
 ) {
     for handle in runtime_textures.dropped_handles().take() {
-        runtime_textures.destroy_with_gpu_texture(handle, &mut textures);
+        if runtime_textures.get(handle).is_none() {
+            continue;
+        }
+        if let Some(Some(gpu_texture)) = runtime_textures.remove_entry(handle) {
+            let _ = textures.destroy(gpu_texture);
+        }
     }
     for handle in render_textures.dropped_handles().take() {
-        render_textures.destroy_with_gpu_textures(handle, &mut textures);
+        if render_textures.get(handle).is_none() {
+            continue;
+        }
+        if let Some(gpu_textures) = render_textures.remove_entry(handle) {
+            for gpu_texture in gpu_textures.into_iter().flatten() {
+                let _ = textures.destroy(gpu_texture);
+            }
+        }
     }
 }
 

@@ -188,16 +188,18 @@ impl RenderTextureRegistry {
         handle: Handle<RenderTextureEntry>,
         textures: &mut TextureStore,
     ) -> bool {
-        let Ok(rt) = self.targets.remove(handle) else {
+        let Some(gpu_textures) = self.remove_entry(handle) else {
             return false;
         };
-        if let Some(color_texture) = rt.state.color_texture {
-            let _ = textures.destroy(color_texture);
-        }
-        if let Some(depth_texture) = rt.state.depth_texture {
-            let _ = textures.destroy(depth_texture);
+        for gpu_texture in gpu_textures.into_iter().flatten() {
+            let _ = textures.destroy(gpu_texture);
         }
         true
+    }
+
+    pub(crate) fn remove_entry(&mut self, handle: Handle<RenderTextureEntry>) -> Option<[Option<GpuTextureId>; 2]> {
+        let rt = self.targets.remove(handle).ok()?;
+        Some([rt.state.color_texture, rt.state.depth_texture])
     }
 
     /// Ensure this render texture has a GPU color attachment. `None` when
