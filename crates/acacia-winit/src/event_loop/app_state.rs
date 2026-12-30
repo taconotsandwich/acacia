@@ -58,6 +58,8 @@ impl AcaciaApp {
             scene_state: ios_scene::SceneState::default(),
             #[cfg(target_os = "ios")]
             scene_key_window: None,
+            #[cfg(target_os = "ios")]
+            ios_lifecycle: ios_scene::IosLifecycleGate::default(),
             #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             clipboard: None,
             windows: BTreeMap::new(),
@@ -522,6 +524,59 @@ pub(super) fn report_application_lifecycle(world: &mut World, change: impl FnOnc
     if let Some(demand) = world.get_resource::<FrameDemand>() {
         demand.request_update();
     }
+}
+
+/// Consume pending update demand for an unrendered lifecycle step without
+/// discarding render demand: any pending global render request moves onto the
+/// open windows (or stays armed when no window exists yet).
+#[cfg(any(target_os = "ios", test))]
+pub(super) fn consume_lifecycle_update_demand(
+    world: &World,
+    event_reported: bool,
+    surface_work: &mut BTreeMap<AcaciaWindowId, SurfaceWork>,
+) {
+    let Some(demand) = world.get_resource::<FrameDemand>() else {
+        return;
+    };
+    let work = demand.take_work();
+    let preserve_render = work.render || surface_work::redraws_scene(work, event_reported, world);
+    if preserve_render {
+        if surface_work.is_empty() {
+            demand.request_render();
+        } else {
+            for state in surface_work.values_mut() {
+                state.request();
+            }
+        }
+    }
+}
+
+/// Run one update-only step and end the unrendered frame so lifecycle signals
+/// reach observers without touching any GPU surface or render phase.
+#[cfg(any(target_os = "ios", test))]
+pub(super) fn run_unrendered_lifecycle_step(
+    app: &mut acacia_app::App,
+    event_reported: bool,
+    surface_work: &mut BTreeMap<AcaciaWindowId, SurfaceWork>,
+) {
+    consume_lifecycle_update_demand(&app.world, event_reported, surface_work);
+    let frame_delta = app.world.get_resource_mut::<acacia_app::Time>().map(|mut time| {
+        acacia_app::engine::TimeState::of_mut(&mut time).update_before_schedule();
+        time.delta_secs()
+    });
+    if let (Some(dt), Some(mut fs)) = (frame_delta, app.world.get_resource_mut::<acacia_ecs::FixedTimestep>()) {
+        fs.delta_secs = dt;
+    }
+    app.run_frame(FrameExecution::UpdateOnly);
+    if let Some(mut state) = app.world.get_resource_mut::<WindowState>() {
+        state.resized = false;
+    }
+    if let Some(mut windows) = app.world.get_resource_mut::<Windows>() {
+        for state in windows.states.values_mut() {
+            state.resized = false;
+        }
+    }
+    app.end_unrendered_frame();
 }
 
 pub(super) fn window_text_input_enabled_in_world(world: &World, id: AcaciaWindowId) -> bool {

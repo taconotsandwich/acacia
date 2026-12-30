@@ -217,6 +217,8 @@ struct AcaciaApp {
     scene_state: ios_scene::SceneState,
     #[cfg(target_os = "ios")]
     scene_key_window: Option<AcaciaWindowId>,
+    #[cfg(target_os = "ios")]
+    ios_lifecycle: ios_scene::IosLifecycleGate,
     #[cfg(target_os = "macos")]
     native_menu: menu::NativeMenu,
     #[cfg(target_os = "macos")]
