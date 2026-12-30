@@ -237,3 +237,116 @@ fn assembling_at_a_quality_level_keeps_the_options() {
     assert_eq!(target(&world).render_scale, 0.5, "the level's own scale is 0.25");
     assert_eq!(target(&world).sample_count, 2);
 }
+
+#[test]
+fn graphics_device_limits_from_rhi_copies_every_curated_field() {
+    let raw = acacia_rhi::GraphicsLimits {
+        max_texture_dimension_1d: 101,
+        max_texture_dimension_2d: 102,
+        max_texture_dimension_3d: 103,
+        max_texture_array_layers: 104,
+        max_bind_groups: 105,
+        max_bindings_per_bind_group: 106,
+        max_sampled_textures_per_shader_stage: 107,
+        max_samplers_per_shader_stage: 108,
+        max_storage_buffers_per_shader_stage: 109,
+        max_storage_textures_per_shader_stage: 110,
+        max_uniform_buffers_per_shader_stage: 111,
+        max_uniform_buffer_binding_size: 112,
+        max_storage_buffer_binding_size: 113,
+        min_uniform_buffer_offset_alignment: 114,
+        min_storage_buffer_offset_alignment: 115,
+        max_buffer_size: 116,
+        max_vertex_buffers: 117,
+        max_vertex_attributes: 118,
+        max_vertex_buffer_array_stride: 119,
+        max_color_attachments: 120,
+        max_compute_workgroup_storage_size: 121,
+        max_compute_workgroup_size: [122, 123, 124],
+        max_compute_invocations_per_workgroup: 125,
+        max_compute_workgroups_per_dimension: 126,
+        ..acacia_rhi::GraphicsLimits::default()
+    };
+    assert_eq!(
+        graphics_device_limits_from_rhi(&raw),
+        GraphicsDeviceLimits {
+            max_texture_dimension_1d: 101,
+            max_texture_dimension_2d: 102,
+            max_texture_dimension_3d: 103,
+            max_texture_array_layers: 104,
+            max_bind_groups: 105,
+            max_bindings_per_bind_group: 106,
+            max_sampled_textures_per_shader_stage: 107,
+            max_samplers_per_shader_stage: 108,
+            max_storage_buffers_per_shader_stage: 109,
+            max_storage_textures_per_shader_stage: 110,
+            max_uniform_buffers_per_shader_stage: 111,
+            max_uniform_buffer_binding_size: 112,
+            max_storage_buffer_binding_size: 113,
+            min_uniform_buffer_offset_alignment: 114,
+            min_storage_buffer_offset_alignment: 115,
+            max_buffer_size: 116,
+            max_vertex_buffers: 117,
+            max_vertex_attributes: 118,
+            max_vertex_buffer_array_stride: 119,
+            max_color_attachments: 120,
+            max_compute_workgroup_storage_size: 121,
+            max_compute_workgroup_size_x: 122,
+            max_compute_workgroup_size_y: 123,
+            max_compute_workgroup_size_z: 124,
+            max_compute_invocations_per_workgroup: 125,
+            max_compute_workgroups_per_dimension: 126,
+        }
+    );
+}
+
+#[test]
+fn msaa_sample_count_from_u32_maps_only_valid_counts() {
+    assert_eq!(msaa_sample_count_from_u32(1), Some(MsaaSampleCount::One));
+    assert_eq!(msaa_sample_count_from_u32(2), Some(MsaaSampleCount::Two));
+    assert_eq!(msaa_sample_count_from_u32(4), Some(MsaaSampleCount::Four));
+    assert_eq!(msaa_sample_count_from_u32(8), Some(MsaaSampleCount::Eight));
+    for invalid in [0, 3, 5, 16, u32::MAX] {
+        assert_eq!(msaa_sample_count_from_u32(invalid), None, "{invalid}");
+    }
+}
+
+#[test]
+fn lowered_sample_count_updates_active_target_while_graphics_keeps_request() {
+    use acacia_rhi::{GraphicsCapabilities, TextureFormatCapabilities, TextureFormatFeatures, TextureUsages};
+
+    let mut world = World::new();
+    let mut graphics = Graphics::default();
+    graphics.set_msaa_sample_count(Some(MsaaSampleCount::Eight));
+    world.insert_resource(graphics);
+    apply_graphics_options(&mut world);
+    assert_eq!(target(&world).sample_count, 8);
+
+    let formats = [
+        target(&world).hdr_format,
+        target(&world).ldr_format,
+        target(&world).depth_format,
+    ];
+    let capabilities = GraphicsCapabilities {
+        formats: formats
+            .into_iter()
+            .map(|format| TextureFormatCapabilities {
+                format,
+                allowed_usages: TextureUsages::RENDER_ATTACHMENT,
+                features: TextureFormatFeatures::MULTISAMPLE_X2 | TextureFormatFeatures::MULTISAMPLE_X4,
+            })
+            .collect(),
+        ..GraphicsCapabilities::webgpu()
+    };
+    let fitted = target(&world).supported_by(&capabilities);
+    world.insert_resource(fitted);
+
+    assert_eq!(
+        msaa_sample_count_from_u32(target(&world).sample_count),
+        Some(MsaaSampleCount::Four)
+    );
+    assert_eq!(
+        world.resource::<Graphics>().msaa_sample_count(),
+        Some(MsaaSampleCount::Eight)
+    );
+}

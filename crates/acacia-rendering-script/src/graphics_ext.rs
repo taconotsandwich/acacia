@@ -1,17 +1,24 @@
 use acacia_core::engine::{TextureRefParts, texture_ref_parts};
 use acacia_core::{AssetRef, TextureRef};
-use acacia_gpu::{RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry};
-use acacia_render::engine::{GraphicsBlitQueue, ImageTexture};
+use acacia_gpu::{GpuDevice, RenderTextureEntry, RenderTextureRegistry, RuntimeTextureEntry, RuntimeTextureRegistry};
+use acacia_render::engine::{
+    GraphicsBlitQueue, ImageTexture, graphics_device_limits_from_rhi, msaa_sample_count_from_u32,
+};
 use acacia_render::render_texture_asset::RenderTextureAsset;
-use acacia_render::{CameraRenderers, Graphics, GraphicsError, RenderConfigError};
+use acacia_render::{
+    CameraRenderers, Graphics, GraphicsDeviceLimits, GraphicsError, MsaaSampleCount, RenderConfigError,
+    RenderTargetSettings,
+};
 use acacia_rhi::Handle;
 use acacia_script_host::ctx::{Assets, ScriptCtx};
 
 use crate::RenderTexture;
 use crate::engine::render_texture_handle;
 
-/// Script-facing GPU blit and quality-level methods for [`Graphics`], matching
-/// C# `Graphics.Blit` and `Graphics.QualityLevel`.
+/// Script-facing GPU blit, quality-level, active MSAA sample count, and device
+/// limit queries for [`Graphics`], matching C# `Graphics.Blit`,
+/// `Graphics.QualityLevel`, `Graphics.ActiveMsaaSampleCount`, and
+/// `Graphics.DeviceLimits`.
 pub trait GraphicsScriptExt: crate::engine::Sealed {
     /// Queue a GPU blit of `source` into `dest`, run in call order by the host
     /// in `Phase::PreRender` before the frame's compute dispatches.
@@ -35,6 +42,15 @@ pub trait GraphicsScriptExt: crate::engine::Sealed {
     /// at the one automatic selection picks for `None`, from the start of the
     /// next frame. Refuses an unknown level or unassembled camera renderers.
     fn set_quality_level(ctx: &mut ScriptCtx<'_>, level: Option<usize>) -> Result<(), GraphicsError>;
+
+    /// The multisample count the cameras actually draw with (after the engine
+    /// lowers any count the active device lacks for the render target formats),
+    /// or `None` when no render target settings exist in the world.
+    fn active_msaa_sample_count(ctx: &ScriptCtx<'_>) -> Option<MsaaSampleCount>;
+
+    /// The curated GPU resource and compute dispatch limits reported by the
+    /// active graphics device, or `None` when no device exists in the world.
+    fn device_limits(ctx: &ScriptCtx<'_>) -> Option<GraphicsDeviceLimits>;
 }
 
 impl GraphicsScriptExt for Graphics {
@@ -112,6 +128,16 @@ impl GraphicsScriptExt for Graphics {
             }
             _ => GraphicsError::RenderersNotAssembled,
         })
+    }
+
+    fn active_msaa_sample_count(ctx: &ScriptCtx<'_>) -> Option<MsaaSampleCount> {
+        ctx.resource::<RenderTargetSettings>()
+            .and_then(|settings| msaa_sample_count_from_u32(settings.sample_count))
+    }
+
+    fn device_limits(ctx: &ScriptCtx<'_>) -> Option<GraphicsDeviceLimits> {
+        ctx.resource::<GpuDevice>()
+            .map(|gpu| graphics_device_limits_from_rhi(gpu.limits()))
     }
 }
 

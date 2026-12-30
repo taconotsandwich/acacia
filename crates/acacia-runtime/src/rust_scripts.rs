@@ -488,7 +488,6 @@ mod wiring {
             resources.register::<acacia_gpu::ComputeBufferRegistry>();
             resources.register::<acacia_gpu::ComputeDispatchQueue>();
             resources.register::<acacia_gpu::TextureReadbackQueue>();
-            resources.register::<acacia_gpu::GpuDevice>();
             resources.register::<acacia_gpu::BufferStore>();
             resources.register::<acacia_gpu::ShaderModuleStore>();
             resources.register::<acacia_shader::ShaderVariantCache>();
@@ -504,7 +503,9 @@ mod wiring {
         // shadow settings.
         #[cfg(feature = "acacia-rendering")]
         {
+            resources.register::<acacia_gpu::GpuDevice>();
             resources.register::<acacia_render::Graphics>();
+            resources.register::<acacia_render::RenderTargetSettings>();
             resources.register::<acacia_render::CameraRenderers>();
             resources.register::<acacia_render::ViewHistoryStore>();
             resources.register::<acacia_render::settings::AcaciaRenderPipelineAsset>();
