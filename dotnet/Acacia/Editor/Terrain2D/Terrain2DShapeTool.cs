@@ -2,6 +2,7 @@ using System.Numerics;
 using Acacia.Editor.Authoring;
 using Acacia.Editor.Inspection;
 using Acacia.Editor.Undo;
+using Acacia.Editor.Viewports;
 using Acacia.Editor.World;
 using Acacia.Engine;
 using Acacia.Engine.Curves;
@@ -648,6 +649,15 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
         {
             Write(next);
             return;
+        }
+        var snap = new Viewport(new ViewportId("world")).SnapSettings;
+        if (snap.Enabled && float.IsFinite(snap.MoveStep) && snap.MoveStep > 0)
+        {
+            var anchor = original[_handle].Position;
+            var world = World(anchor + delta);
+            world =
+                new Vector2(MathF.Round(world.X / snap.MoveStep), MathF.Round(world.Y / snap.MoveStep)) * snap.MoveStep;
+            delta = Vector2.Transform(world, _worldToLocal) - anchor;
         }
         foreach (int index in _selected)
             next[index] = original[index] with { Position = original[index].Position + delta };
