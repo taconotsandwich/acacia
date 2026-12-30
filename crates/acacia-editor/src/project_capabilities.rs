@@ -34,6 +34,7 @@ pub struct EditorPackageCapabilities {
     pub can_create_tween: bool,
     pub can_create_ui_document: bool,
     pub can_create_primitive_mesh: bool,
+    pub can_create_terrain3d: bool,
 }
 
 pub fn editor_package_capabilities_for_project(project_root: &Path) -> EditorPackageCapabilities {
@@ -49,6 +50,7 @@ pub fn editor_package_capabilities_for_project(project_root: &Path) -> EditorPac
         can_create_tween: packages.contains("acacia-tweening"),
         can_create_ui_document: packages.contains("acacia-ui"),
         can_create_primitive_mesh: packages.contains("acacia-rendering3d"),
+        can_create_terrain3d: packages.contains("acacia-terrain3d"),
     }
 }
 

@@ -178,6 +178,7 @@ const DENY_WARNINGS: &[&str] = &[
     "acacia-audio-import",
     "acacia-rendering2d-import",
     "acacia-rendering3d-import",
+    "acacia-terrain3d-editor",
     "acacia-terrain3d-import",
     "acacia-tilemap2d-import",
     "acacia-tilemap3d-import",

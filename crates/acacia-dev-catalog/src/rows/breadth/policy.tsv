@@ -155,6 +155,7 @@ default	-	-	acacia-scripting-ffi	-	-	1200	none	none
 default	-	-	acacia-shader	-	-	1200	none	gpu-adapter
 default	-	-	acacia-storage	-	-	300	none	none
 default	-	-	acacia-terrain2d-editor	test|-p|acacia-terrain2d-editor|--features|host,world-view	-	600	none	none
+default	-	-	acacia-terrain3d-editor	test|-p|acacia-terrain3d-editor|--features|host,shell	-	1200	import-worker	dotnet-toolchain
 default	-	-	acacia-terrain3d-ffi	test|-p|acacia-terrain3d-ffi|--features|authoring	-	1800	none	dotnet-toolchain
 default	-	-	acacia-tilemap	test|-p|acacia-tilemap|--no-default-features|--features|navigation-2d	-	600	none	none
 default	-	-	acacia-tilemap3d	test|-p|acacia-tilemap3d|--features|authoring	-	600	none	none

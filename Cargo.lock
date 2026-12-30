@@ -2241,6 +2241,7 @@ dependencies = [
  "acacia-scripting-core",
  "acacia-shader",
  "acacia-terrain2d-editor",
+ "acacia-terrain3d-editor",
  "acacia-test",
  "acacia-test-host",
  "acacia-tilemap-editor",
@@ -2332,6 +2333,7 @@ dependencies = [
  "acacia-rendering2d-editor",
  "acacia-rendering3d-editor",
  "acacia-terrain2d-editor",
+ "acacia-terrain3d-editor",
  "acacia-tilemap-editor",
  "acacia-tilemap2d-editor",
  "acacia-tilemap3d-editor",
@@ -6107,6 +6109,30 @@ dependencies = [
  "glam 0.34.2",
  "half",
  "pollster 1.0.1",
+]
+
+[[package]]
+name = "acacia-terrain3d-editor"
+version = "0.1.0"
+dependencies = [
+ "acacia-app",
+ "acacia-asset",
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-editor",
+ "acacia-editor-protocol",
+ "acacia-editor-ui",
+ "acacia-engine-packages",
+ "acacia-loader",
+ "acacia-node",
+ "acacia-script-cs",
+ "acacia-scripting-build",
+ "acacia-scripting-core",
+ "acacia-terrain",
+ "acacia-terrain3d-ffi",
+ "glam 0.34.2",
+ "linkme",
+ "tempfile",
 ]
 
 [[package]]

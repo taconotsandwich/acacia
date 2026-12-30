@@ -1,0 +1,58 @@
+[package]
+name = "acacia-terrain3d-editor"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+publish = false
+
+[features]
+default = []
+# Asset creation and host providers linked by both the windowed editor and the
+# headless editor CLI.
+host = [
+    "dep:acacia-core",
+    "dep:acacia-editor",
+    "dep:acacia-terrain",
+    "acacia-terrain/terrain3d",
+    "acacia-terrain/authoring",
+    "dep:glam",
+]
+# Asset Browser Create menu entry for the windowed editor shell.
+shell = [
+    "host",
+    "dep:acacia-editor-ui",
+    "dep:linkme",
+]
+
+[dependencies]
+acacia-core = { path = "../acacia-core", optional = true }
+acacia-editor = { path = "../acacia-editor", default-features = false, optional = true }
+acacia-editor-protocol = { path = "../acacia-editor-protocol" }
+acacia-editor-ui = { path = "../acacia-editor-app/assets/scripts/rust", default-features = false, optional = true }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, optional = true }
+glam = { workspace = true, optional = true }
+linkme = { workspace = true, optional = true }
+
+[dev-dependencies]
+acacia-app = { path = "../acacia-app" }
+acacia-asset = { path = "../acacia-asset", features = ["authoring"] }
+acacia-core = { path = "../acacia-core" }
+acacia-ecs = { path = "../acacia-ecs", default-features = false, features = ["std", "dimension-3d"] }
+acacia-editor = { path = "../acacia-editor", default-features = false, features = ["test-support", "import-worker-fixtures"] }
+acacia-engine-packages = { path = "../acacia-engine-packages" }
+acacia-loader = { path = "../acacia-loader", default-features = false, features = ["std", "lz4", "authoring", "development"] }
+acacia-node = { path = "../acacia-node", default-features = false, features = ["std", "authoring", "dimension-3d"] }
+acacia-script-cs = { path = "../acacia-script-cs", features = ["test-harness", "dimension-3d"] }
+acacia-scripting-build = { path = "../acacia-scripting-build" }
+acacia-scripting-core = { path = "../acacia-scripting-core", default-features = false, features = ["std", "managed"] }
+acacia-terrain = { path = "../acacia-terrain", default-features = false, features = ["terrain3d", "authoring"] }
+acacia-terrain3d-ffi = { path = "../acacia-terrain3d-ffi", default-features = false }
+tempfile.workspace = true
+
+[[test]]
+name = "integration"
+path = "tests/integration/main.rs"
+required-features = ["host"]
+
+[lints]
+workspace = true

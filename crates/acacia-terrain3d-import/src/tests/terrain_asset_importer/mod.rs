@@ -166,7 +166,14 @@ tile = "{tile_10_id}"
     assert_eq!(te::terrain_data_tile_id(&loaded, UVec2::new(0, 0)), Some(tile_00_id));
     assert_eq!(te::terrain_data_tile_id(&loaded, UVec2::new(1, 0)), Some(tile_10_id));
     assert_eq!(te::terrain_data_tile_id(&loaded, UVec2::new(1, 1)), None);
-    assert_eq!(ctx.dependencies, vec![albedo_id, normal_id]);
+    let layers = te::terrain_data_layers(&loaded);
+    assert_eq!(layers.len(), 1);
+    assert_eq!(layers[0].albedo.id(), albedo_id);
+    assert_eq!(layers[0].normal.as_ref().map(|h| h.id()), Some(normal_id));
+    // Layer texture dependencies travel via role-filtered output.dependencies
+    // (CatalogEntry::dependencies), leaving LoadContext::dependencies empty so
+    // dedicated servers drop acacia.image.texture cleanly.
+    assert!(ctx.dependencies.is_empty());
 }
 
 #[test]

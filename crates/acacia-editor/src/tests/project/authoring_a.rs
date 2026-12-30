@@ -295,6 +295,7 @@ fn create_project_asset_leaves_nothing_behind_when_it_fails() {
     assert!(!project_dir.join(path).exists());
     assert!(read_test_registry(&project_dir).lookup_by_path(path).is_none());
 
+    std::fs::create_dir_all(project_dir.join(path).parent().unwrap()).unwrap();
     std::fs::write(project_dir.join(path), "authored").unwrap();
     let error = create_project_asset(&service, &mut state, path, b"player").unwrap_err();
 

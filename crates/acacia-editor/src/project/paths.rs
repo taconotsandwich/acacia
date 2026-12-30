@@ -43,7 +43,7 @@ pub(super) fn apply_asset_file_moves(moves: impl IntoIterator<Item = AssetFileMo
     let mut completed = Vec::new();
     for file_move in moves {
         if let Err(error) = apply_asset_file_move(&file_move) {
-            return Err(take_back_files(error, &[], &completed));
+            return Err(take_back_files(error, None, &[], &completed));
         }
         completed.push(file_move);
     }

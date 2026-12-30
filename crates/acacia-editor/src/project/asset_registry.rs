@@ -273,6 +273,27 @@ pub fn move_project_asset_journaled(
     )
 }
 
+fn dependent_asset_paths(write: &ProjectImportWrite, target: &acacia_asset::ImportTarget, id: AssetId) -> Vec<String> {
+    let Some(manifest) = write.manifest(target) else {
+        return Vec::new();
+    };
+    let mut paths: Vec<String> = manifest
+        .dependents_of(id)
+        .into_iter()
+        .filter(|dependent| *dependent != id)
+        .map(|dependent| {
+            write
+                .registry()
+                .lookup(dependent)
+                .map(|entry| entry.path().to_owned())
+                .unwrap_or_else(|| dependent.to_string())
+        })
+        .collect();
+    paths.sort();
+    paths.dedup();
+    paths
+}
+
 fn move_project_asset_journaled_with_write(
     service: &ProjectImportService,
     state: &mut EditorState,
@@ -282,6 +303,7 @@ fn move_project_asset_journaled_with_write(
     id: AssetId,
     target_path: &str,
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
+    let referencers = dependent_asset_paths(&write, service.target(), id);
     let registry = write.registry_mut();
     let source_path = registry
         .lookup(id)
@@ -328,13 +350,22 @@ fn move_project_asset_journaled_with_write(
                 .map(|rewrite| (rewrite.file.clone(), rewrite.before_bytes.as_deref()))
                 .into_iter()
                 .collect();
-            return Err(take_back_files(error, &written, &moves));
+            return Err(take_back_files(error, Some(project_dir), &written, &moves));
         }
     };
     let after_generation_sha256 = committed_generation(&store)?;
     let assets = asset_entries_after_edit(service, state, project_dir, &store);
     let transaction_id = state.record_asset_filesystem_edit(format!("Move asset {source_file_path}"), assets);
     state.report_info(format!("Moved asset to {target_path}"), "assets");
+    if !referencers.is_empty() {
+        state.report_warn(
+            format!(
+                "Moved asset {source_file_path} to {target_path}; referenced by: {}",
+                referencers.join(", ")
+            ),
+            "assets",
+        );
+    }
     report_script_rename_outcome(state, &script_rename);
     if is_csharp_source_move(&source_file_path, target_path) {
         state.mark_scripts_dirty();
@@ -430,8 +461,9 @@ pub fn delete_project_asset_journaled(
 ) -> Result<AssetFilesystemOperation, EditorProjectError> {
     let project_dir = open_project_dir_from_state(state)?;
     let (mut write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
-    let registry = write.registry_mut();
     let id = parse_asset_id(asset_id)?;
+    let referencers = dependent_asset_paths(&write, service.target(), id);
+    let registry = write.registry_mut();
     let removed_entry = registry
         .remove_source_or_subasset(id)
         .ok_or_else(|| EditorProjectError::AssetNotFound(asset_id.to_string()))?;
@@ -449,11 +481,22 @@ pub fn delete_project_asset_journaled(
     }
     apply_asset_file_moves(moves.iter().cloned())?;
 
-    let store = commit_project_asset_write(service, write).map_err(|error| take_back_files(error, &[], &moves))?;
+    let store = commit_project_asset_write(service, write)
+        .map_err(|error| take_back_files(error, Some(&project_dir), &[], &moves))?;
     let after_generation_sha256 = committed_generation(&store)?;
     let assets = asset_entries_after_edit(service, state, &project_dir, &store);
     let transaction_id = state.record_asset_filesystem_edit(format!("Delete asset {asset_id}"), assets);
     state.report_info(format!("Removed asset {asset_id}"), "assets");
+    if !referencers.is_empty() {
+        state.report_warn(
+            format!(
+                "Removed asset {} is still referenced by: {}",
+                removed_entry.path(),
+                referencers.join(", ")
+            ),
+            "assets",
+        );
+    }
 
     Ok(AssetFilesystemOperation {
         transaction_id,

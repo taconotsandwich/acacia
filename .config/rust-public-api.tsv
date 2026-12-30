@@ -8136,7 +8136,7 @@ acacia-terrain	Acacia.Engine	method	Terrain3D	with_terrain_data	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	with_world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	Terrain3D	world_origin_xz	self	script
 acacia-terrain	Acacia.Engine	method	TerrainStreamingSource	of	ctx|fallible	script
-acacia-terrain	Acacia.Engine	struct	StreamingConfig			script
+acacia-terrain	Acacia.Engine	struct	StreamingConfig		pub_fields=load_distance,hysteresis_margin,memory_budget_mb,max_concurrent_loads,mip_streaming	script
 acacia-terrain	Acacia.Engine	struct	Terrain3D			script
 acacia-terrain	Acacia.Engine	struct	TerrainData			script
 acacia-terrain	Acacia.Engine	struct	TerrainStreamingSource			script

@@ -1,21 +1,122 @@
 use std::path::{Path, PathBuf};
 
+use acacia_asset::ProjectImportStore;
 use acacia_core::AssetId;
-use acacia_import::ProjectImportService;
+use acacia_import::{ImportOptions, ProjectImportService};
 use acacia_paths::project_relative::writable_project_relative_file;
 
 use crate::data_fields::{DataTypeSchema, builtin_engine_data_schema};
 use crate::state::EditorState;
 
 use super::asset_import::show_imported_asset;
-use super::asset_lifecycle::canonical_source_asset_type;
+use super::asset_lifecycle::{
+    asset_entries_after_edit, begin_journaled_asset_write, canonical_source_asset_type, committed_generation,
+};
 use super::asset_registry::{publish_registered_asset, show_registered_asset};
 use super::data_types::package_editor_of_data_type;
-use super::journal::take_back_files;
+use super::journal::{AssetFileRewrite, AssetFilesystemOperation, take_back_files};
 use super::paths::{open_project_dir_from_state, write_project_file_atomically};
 use super::{
     EditorProjectError, ProjectImportOptions, import_project_file, load_data_asset_manifest, normalize_asset_stem,
 };
+
+/// A new project-relative asset file and its exact bytes to write and import.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct NewProjectAssetFile {
+    pub path: String,
+    pub bytes: Vec<u8>,
+}
+
+/// Create and import a batch of new project asset files in one `ImportTransaction`
+/// and one journaled [`AssetFilesystemOperation`].
+///
+/// `initial_files` are written and imported first so their assigned [`AssetId`]s
+/// are available to `build_dependent_files` (for example, terrain tiles created
+/// before the terrain data asset that references their IDs). Undo removes every
+/// created file and restores the prior import generation; redo recreates every
+/// file byte-for-byte and restores the post-create import generation with the
+/// exact same asset IDs.
+pub fn create_project_assets_journaled(
+    service: &ProjectImportService,
+    state: &mut EditorState,
+    label: &str,
+    initial_files: Vec<NewProjectAssetFile>,
+    build_dependent_files: impl FnOnce(&[(String, AssetId)]) -> Result<Vec<NewProjectAssetFile>, EditorProjectError>,
+) -> Result<(AssetFilesystemOperation, Vec<(String, AssetId)>), EditorProjectError> {
+    let project_dir = open_project_dir_from_state(state)?;
+    let (write, before_generation_sha256) = begin_journaled_asset_write(&project_dir)?;
+    drop(write);
+
+    let mut written: Vec<(PathBuf, Option<&[u8]>)> = Vec::new();
+    let mut created_records: Vec<(PathBuf, String, Vec<u8>, AssetId)> = Vec::new();
+
+    let result: Result<Vec<(String, AssetId)>, EditorProjectError> = (|| {
+        let mut initial_written: Vec<(String, PathBuf, Vec<u8>)> = Vec::with_capacity(initial_files.len());
+        for item in initial_files {
+            let (rel_path, abs_file) = write_new_source(&project_dir, &item.path, &item.bytes)?;
+            written.push((abs_file.clone(), None));
+            initial_written.push((rel_path, abs_file, item.bytes));
+        }
+
+        let mut transaction = service.begin()?;
+        let mut initial_ids: Vec<(String, AssetId)> = Vec::with_capacity(initial_written.len());
+        for (rel_path, abs_file, bytes) in initial_written {
+            let outcome = transaction.import_file_with_options(&abs_file, ImportOptions { force: false })?;
+            initial_ids.push((rel_path.clone(), outcome.asset_id));
+            created_records.push((abs_file, rel_path, bytes, outcome.asset_id));
+        }
+
+        let dependent_files = build_dependent_files(&initial_ids)?;
+        let mut dependent_written: Vec<(String, PathBuf, Vec<u8>)> = Vec::with_capacity(dependent_files.len());
+        for item in dependent_files {
+            let (rel_path, abs_file) = write_new_source(&project_dir, &item.path, &item.bytes)?;
+            written.push((abs_file.clone(), None));
+            dependent_written.push((rel_path, abs_file, item.bytes));
+        }
+
+        let mut all_ids = initial_ids;
+        for (rel_path, abs_file, bytes) in dependent_written {
+            let outcome = transaction.import_file_with_options(&abs_file, ImportOptions { force: false })?;
+            all_ids.push((rel_path.clone(), outcome.asset_id));
+            created_records.push((abs_file, rel_path, bytes, outcome.asset_id));
+        }
+
+        transaction.commit()?;
+        Ok(all_ids)
+    })();
+
+    let all_ids = match result {
+        Ok(ids) => ids,
+        Err(error) => return Err(take_back_files(error, Some(&project_dir), &written, &[])),
+    };
+
+    let store = ProjectImportStore::open(&project_dir)?;
+    let after_generation_sha256 = committed_generation(&store)?;
+    let rewrites = created_records
+        .into_iter()
+        .map(|(file, _, bytes, asset_id)| AssetFileRewrite {
+            reimport_file: file.clone(),
+            file,
+            asset_id,
+            before_bytes: None,
+            after_bytes: bytes,
+        })
+        .collect();
+    let assets = asset_entries_after_edit(service, state, &project_dir, &store);
+    let transaction_id = state.record_asset_filesystem_edit(label.to_owned(), assets);
+    state.report_info(format!("{label}."), "assets");
+
+    let operation = AssetFilesystemOperation {
+        transaction_id,
+        label: label.to_owned(),
+        project_dir,
+        before_generation_sha256,
+        after_generation_sha256,
+        moves: Vec::new(),
+        rewrites,
+    };
+    Ok((operation, all_ids))
+}
 
 /// Write `bytes` to the new project file `path` and import it. An import
 /// that fails takes the file away again. Once the registry holds the asset
@@ -29,7 +130,7 @@ pub fn create_project_asset(
     let project_dir = open_project_dir_from_state(state)?;
     let (path, file) = write_new_source(&project_dir, path, bytes)?;
     let outcome = import_project_file(service, &file, ProjectImportOptions::new(false))
-        .map_err(|error| take_back_files(error.into(), &[(file, None)], &[]))?;
+        .map_err(|error| take_back_files(error.into(), Some(&project_dir), &[(file, None)], &[]))?;
     show_imported_asset(service, state, &project_dir, &path, &outcome)?;
     Ok(outcome.asset_id)
 }
@@ -47,7 +148,7 @@ pub fn create_unimported_project_asset(
     let (path, file) = write_new_source(&project_dir, path, bytes)?;
     let store = canonical_source_asset_type(&file, &path)
         .and_then(|type_name| publish_registered_asset(service, &project_dir, &path, &type_name))
-        .map_err(|error| take_back_files(error, &[(file, None)], &[]))?;
+        .map_err(|error| take_back_files(error, Some(&project_dir), &[(file, None)], &[]))?;
     show_registered_asset(service, state, &project_dir, &store, &path);
     Ok(())
 }
