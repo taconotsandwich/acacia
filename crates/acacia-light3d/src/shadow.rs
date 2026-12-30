@@ -87,10 +87,14 @@ pub enum ShadowFilter {
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(default)]
 pub struct ShadowBias {
-    /// Constant depth bias in normalized shadow-map depth units (fraction of
-    /// the shadow map's `[0, 1]` depth range). Subtracted during shadow
-    /// comparison and scaled by `1000` (rounded) for the shadow depth pass's
-    /// hardware constant bias.
+    /// Constant depth bias to reduce shadow acne.
+    ///
+    /// For spot and point lights, this is a distance in world metres along
+    /// the map's forward axis, subtracted from the receiver's distance before
+    /// projection. For directional cascades (the sun) and area lights, this is
+    /// a fraction of the map's normalized `[0, 1]` depth range subtracted
+    /// after projection. Also scaled by `1000` (rounded) for the shadow depth
+    /// pass's hardware constant bias.
     pub depth: f32,
     /// Hardware slope-scaled depth bias multiplier (`DepthBiasState::slope_scale`)
     /// applied during the shadow depth pass.
@@ -122,6 +126,11 @@ pub struct ShadowConfig {
     /// Maximum camera-space distance covered by shadows.
     pub max_distance: f32,
     /// Constant depth bias to reduce shadow acne.
+    ///
+    /// For spot and point lights, this is a distance in metres along the map's
+    /// forward axis, subtracted from the receiver's distance before projection.
+    /// For directional cascades (the sun) and area lights, this is a fraction
+    /// of the map's normalized depth range subtracted after projection.
     pub depth_bias: f32,
     /// Slope-scaled depth bias.
     pub slope_bias: f32,

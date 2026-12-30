@@ -46,7 +46,6 @@ fn device_without_multiview() -> GpuDevice {
 fn scene(gpu: &GpuDevice, map: Map, terrain: Extra) -> (App, FrameTarget, acacia_core::Entity) {
     let (mut app, target, camera, _) = world_space_app(gpu, 1, white(), terrain);
     face_view(&mut app, camera, 120.0);
-    app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0001;
     let light = match map {
         Map::Directional { array } => {
             assert_eq!(

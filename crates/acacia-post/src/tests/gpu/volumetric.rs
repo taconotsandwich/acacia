@@ -2,7 +2,10 @@ use acacia_ecs::{World, WorldTransform3D};
 use acacia_gpu::api::{CommandEncoderDescriptor, RenderPassDepthStencilAttachment, RenderPassDescriptor};
 use acacia_gpu::{GpuBufferId, GpuDevice};
 use acacia_light3d::SceneLightBuffer;
-use acacia_light3d::shadow::{MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer, ShadowUniformBuffer};
+use acacia_light3d::shadow::{
+    LOCAL_SHADOW_NEAR_PLANE, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS, ShadowBuffer, ShadowConfig, ShadowUniformBuffer,
+    compute_spot_light_view_proj,
+};
 use acacia_render::camera::{CameraClearMode, CurrentRenderCameraOutput};
 use acacia_render::feature::RenderingPath;
 use acacia_render::{
@@ -243,9 +246,10 @@ enum ShadowTextureKind {
     Atlas,
     Cascades,
     PointCubes,
+    SpotArray,
 }
 
-fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layers: u32) {
+fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layers: u32, clear_depth: f32) {
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("post.gpu_test.clear_shadow_depth"),
     });
@@ -266,7 +270,7 @@ fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layer
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
                 depth_ops: Some(AttachmentOps {
-                    load: LoadOp::Clear(0.0),
+                    load: LoadOp::Clear(clear_depth),
                     store: StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -282,6 +286,18 @@ fn scatter_inscatter_r(
     light: PackedLight,
     shadow_uniforms: &ShadowBuffer,
     shadow_kind: ShadowTextureKind,
+) -> f32 {
+    scatter_inscatter_r_at(gpu, light, shadow_uniforms, shadow_kind, 0.0, 1.0, 10.0)
+}
+
+fn scatter_inscatter_r_at(
+    gpu: &GpuDevice,
+    light: PackedLight,
+    shadow_uniforms: &ShadowBuffer,
+    shadow_kind: ShadowTextureKind,
+    clear_depth: f32,
+    near_clip: f32,
+    far_clip: f32,
 ) -> f32 {
     let mut ctx = GpuGraphContext::new();
     let light_bytes = encode_light_buffer(light);
@@ -315,8 +331,8 @@ fn scatter_inscatter_r(
             .with_projection_type(ProjectionType::Perspective { aspect: 1.0 })
             .with_lens(CameraLens {
                 field_of_view: std::f32::consts::FRAC_PI_2,
-                near_clip: 1.0,
-                far_clip: 10.0,
+                near_clip,
+                far_clip,
                 ..CameraLens::default()
             }),
     );
@@ -388,7 +404,7 @@ fn scatter_inscatter_r(
                 )
                 .with_label("post.gpu_test.shadow_atlas"),
             );
-            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("atlas texture"), 1);
+            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("atlas texture"), 1, clear_depth);
             graph.import_texture("shadow_atlas", tex);
         }
         ShadowTextureKind::Cascades => {
@@ -406,7 +422,12 @@ fn scatter_inscatter_r(
                 )
                 .with_label("post.gpu_test.shadow_cascades"),
             );
-            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("cascades texture"), 2);
+            clear_depth_layers(
+                gpu,
+                ctx.textures.texture(tex).expect("cascades texture"),
+                2,
+                clear_depth,
+            );
             graph.import_texture("shadow_cascades", tex);
         }
         ShadowTextureKind::PointCubes => {
@@ -424,8 +445,36 @@ fn scatter_inscatter_r(
                 )
                 .with_label("post.gpu_test.shadow_point_cubes"),
             );
-            clear_depth_layers(gpu, ctx.textures.texture(tex).expect("point cubes texture"), 6);
+            clear_depth_layers(
+                gpu,
+                ctx.textures.texture(tex).expect("point cubes texture"),
+                6,
+                clear_depth,
+            );
             graph.import_texture("shadow_point_cubes", tex);
+        }
+        ShadowTextureKind::SpotArray => {
+            let tex = ctx.textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 1,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Depth32Float,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label("post.gpu_test.shadow_spot_array"),
+            );
+            clear_depth_layers(
+                gpu,
+                ctx.textures.texture(tex).expect("spot array texture"),
+                1,
+                clear_depth,
+            );
+            graph.import_texture("shadow_spot_array", tex);
         }
     }
 
@@ -624,4 +673,138 @@ fn volumetric_scatter_reads_per_slot_shadow_bias() {
         slot1_shadowed < 0.01,
         "cascade 1 with depth bias 0.0 must stay shadowed (got {slot1_shadowed})"
     );
+}
+
+#[test]
+fn volumetric_local_shadow_bias_is_in_metres_for_spot_and_point() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let range = 30.0_f32;
+    let default_bias = ShadowConfig::default().depth_bias;
+    let project_depth = |distance: f32| {
+        let near = LOCAL_SHADOW_NEAR_PLANE;
+        range * (1.0 - near / distance.max(near)) / (range - near)
+    };
+
+    // Single froxel cell center lies at sqrt(near * far) along -Z:
+    // (4.0, 9.0) -> 6.0 m; (9.0, 16.0) -> 12.0 m.
+    for (distance, near_clip, far_clip) in [(6.0_f32, 4.0_f32, 9.0_f32), (12.0_f32, 9.0_f32, 16.0_f32)] {
+        let occluder_in_front = project_depth(distance - 0.05);
+        let occluder_within_bias = project_depth(distance - 0.002);
+
+        // Spot light at the origin pointing along +Z (where the identity Camera3D looks).
+        let spot = PackedLight {
+            position_range: [0.0, 0.0, 0.0, range],
+            direction_type: [0.0, 0.0, 1.0, 2.0],
+            color_intensity: [1.0, 1.0, 1.0, 5000.0],
+            spot_angles: [0.5, 0.8, 0.0, 1.0],
+            shape: [0.0; 4],
+            params: [1, u32::MAX, 0, 0],
+            extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
+        };
+        let mut spot_shadows = base_shadow_buffer(0, default_bias, 1);
+        spot_shadows.local_light_vp[0] =
+            compute_spot_light_view_proj(Vec3::ZERO, Vec3::Z, std::f32::consts::FRAC_PI_4, range).to_cols_array_2d();
+        spot_shadows.local_uv_rects[0] = [0.0, 0.0, 0.0, 0.0];
+
+        let spot_shadowed = scatter_inscatter_r_at(
+            &gpu,
+            spot,
+            &spot_shadows,
+            ShadowTextureKind::SpotArray,
+            occluder_in_front,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            spot_shadowed < 0.01,
+            "spot volumetric at {distance} m with default bias {default_bias} m must shadow behind an occluder \
+             5 cm closer (got {spot_shadowed})"
+        );
+        let spot_lit = scatter_inscatter_r_at(
+            &gpu,
+            spot,
+            &spot_shadows,
+            ShadowTextureKind::SpotArray,
+            occluder_within_bias,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            spot_lit > 0.5,
+            "spot volumetric at {distance} m with default bias {default_bias} m must stay lit for a depth only \
+             2 mm closer (got {spot_lit})"
+        );
+        spot_shadows.local_bias[0][0] = 0.1;
+        let spot_slot_override_lit = scatter_inscatter_r_at(
+            &gpu,
+            spot,
+            &spot_shadows,
+            ShadowTextureKind::SpotArray,
+            occluder_in_front,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            spot_slot_override_lit > 0.5,
+            "spot volumetric at {distance} m with per-slot 10 cm bias must unshadow behind a 5 cm blocker \
+             (got {spot_slot_override_lit})"
+        );
+
+        // Point light at the origin.
+        let point = PackedLight {
+            position_range: [0.0, 0.0, 0.0, range],
+            direction_type: [0.0, 0.0, -1.0, 1.0],
+            color_intensity: [1.0, 1.0, 1.0, 5000.0],
+            spot_angles: [0.0, 0.0, 0.0, 6.0],
+            shape: [0.0; 4],
+            params: [1, u32::MAX, 0, 0],
+            extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
+        };
+        let mut point_shadows = base_shadow_buffer(0, default_bias, 6);
+        let point_shadowed = scatter_inscatter_r_at(
+            &gpu,
+            point,
+            &point_shadows,
+            ShadowTextureKind::PointCubes,
+            occluder_in_front,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            point_shadowed < 0.01,
+            "point volumetric at {distance} m with default bias {default_bias} m must shadow behind an occluder \
+             5 cm closer (got {point_shadowed})"
+        );
+        let point_lit = scatter_inscatter_r_at(
+            &gpu,
+            point,
+            &point_shadows,
+            ShadowTextureKind::PointCubes,
+            occluder_within_bias,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            point_lit > 0.5,
+            "point volumetric at {distance} m with default bias {default_bias} m must stay lit for a depth only \
+             2 mm closer (got {point_lit})"
+        );
+        point_shadows.local_bias[0][0] = 0.1;
+        let point_slot_override_lit = scatter_inscatter_r_at(
+            &gpu,
+            point,
+            &point_shadows,
+            ShadowTextureKind::PointCubes,
+            occluder_in_front,
+            near_clip,
+            far_clip,
+        );
+        assert!(
+            point_slot_override_lit > 0.5,
+            "point volumetric at {distance} m with per-slot 10 cm bias must unshadow behind a 5 cm blocker \
+             (got {point_slot_override_lit})"
+        );
+    }
 }

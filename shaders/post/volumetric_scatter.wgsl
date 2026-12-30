@@ -48,7 +48,7 @@ fn henyey_greenstein(cos_theta: f32, g: f32) -> f32 {
     return (1.0 - g2) / (4.0 * PI * pow(denom, 1.5));
 }
 
-// Project into a cascade atlas tile or a full cascade/spot array layer. The
+// Project into a cascade atlas tile or a full cascade array layer. The
 // volumetric pass omits PCF filtering — froxel cells are larger than a screen
 // pixel so the cheap 1-tap comparison is sufficient to produce a god-ray
 // silhouette.
@@ -67,9 +67,6 @@ fn sample_projected_shadow_volumetric(
     let compare_depth = projected.depth - depth_bias;
     if array_kind == 1u {
         return textureSampleCompareLevel(shadow_cascades, shadow_sampler, local_uv, layer, compare_depth);
-    }
-    if array_kind == 2u {
-        return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, local_uv, layer, compare_depth);
     }
     let atlas_uv = uv_rect.xy + local_uv * uv_rect.zw;
     return textureSampleCompareLevel(shadow_atlas, shadow_sampler, atlas_uv, compare_depth);
@@ -92,14 +89,19 @@ fn sample_directional_shadow(world_pos: vec3<f32>, view_depth: f32) -> f32 {
     );
 }
 
-fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, slot: u32) -> f32 {
+fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: u32) -> f32 {
     if slot >= shadow_uniforms.local_shadow_count {
         return 1.0;
     }
     let light_clip = shadow_uniforms.local_light_vp[slot] * vec4<f32>(world_pos, 1.0);
+    let projected = shadow_project_clip(light_clip);
+    if !projected.valid {
+        return 1.0;
+    }
     let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
     let depth_bias = shadow_uniforms.local_bias[slot].x;
-    return sample_projected_shadow_volumetric(light_clip, vec4<f32>(0.0), 2u, layer, depth_bias);
+    let compare_depth = local_project_biased_depth(light_clip.w, light.position_range.w, depth_bias);
+    return textureSampleCompareLevel(shadow_spot_array, shadow_sampler, projected.uv, layer, compare_depth);
 }
 
 fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: u32) -> f32 {
@@ -112,7 +114,7 @@ fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot:
         return 1.0;
     }
     let depth_bias = shadow_uniforms.local_bias[slot].x;
-    let compare_depth = local_project_depth(distance, light.position_range.w) - depth_bias;
+    let compare_depth = local_project_biased_depth(distance, light.position_range.w, depth_bias);
     return textureSampleCompareLevel(shadow_point_cubes, shadow_sampler, dir, i32(slot / 6u), compare_depth);
 }
 
@@ -155,7 +157,7 @@ fn scatter_light(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, shado
             if light_type > 1.5 {
                 // Spot: one slot.
                 if slot_count >= 1u {
-                    visibility = sample_spot_shadow_volumetric(world_pos, slot_start);
+                    visibility = sample_spot_shadow_volumetric(world_pos, light, slot_start);
                 }
             } else {
                 // Point: six contiguous layers selected as one cube.

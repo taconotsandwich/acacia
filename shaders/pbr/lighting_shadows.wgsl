@@ -153,7 +153,7 @@ fn point_blocker_fraction(
         return 0.0;
     }
     let depth = textureSampleLevel(shadow_point_cubes, shadow_depth_sampler, ray, i32(layer), 0);
-    if depth < local_project_depth(receiver, range) - depth_bias {
+    if depth < local_project_biased_depth(receiver, range, depth_bias) {
         return local_linear_depth(depth, range) / receiver;
     }
     return 0.0;
@@ -178,7 +178,7 @@ fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3
     let range = light.position_range.w;
     let layer = slot / 6u;
     let source_radius = max(light.shape.w, 0.0);
-    let center_depth = local_project_depth(cube_axis_distance(dir), range) - depth_bias;
+    let center_depth = local_project_biased_depth(cube_axis_distance(dir), range, depth_bias);
     if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_radius == 0.0) {
         let depth = textureSampleLevel(shadow_point_cubes, shadow_depth_sampler, dir, i32(layer), 0);
         return select(0.0, 1.0, center_depth <= depth);
@@ -225,7 +225,7 @@ fn sample_point_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3
             visibility = visibility + 1.0;
         } else {
             visibility = visibility + textureSampleCompareLevel(shadow_point_cubes,
-                shadow_sampler, ray, i32(layer), local_project_depth(receiver, range) - depth_bias);
+                shadow_sampler, ray, i32(layer), local_project_biased_depth(receiver, range, depth_bias));
         }
     }
     return visibility / 16.0;
@@ -282,7 +282,7 @@ fn spot_blocker_fraction(
         return 0.0;
     }
     let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, tap, i32(layer), 0);
-    if depth < local_project_depth(receiver, range) - depth_bias {
+    if depth < local_compare_depth(receiver, range, depth_bias, area) {
         return local_linear_depth(depth, range) / receiver;
     }
     return 0.0;
@@ -353,7 +353,7 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
     if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && source_extent == 0.0) {
         if !projected_shadow_uv_mapped(uv, area, false) { return 1.0; }
         let depth = textureSampleLevel(shadow_spot_array, shadow_depth_sampler, spot_uv(uv), i32(layer), 0);
-        return select(0.0, 1.0, ndc.z - depth_bias <= depth);
+        return select(0.0, 1.0, local_compare_depth(clip.w, range, depth_bias, area) <= depth);
     }
 
     let plane = dot(sample_pos - light.position_range.xyz, normal);
@@ -398,7 +398,7 @@ fn sample_spot_shadow(world_pos: vec3<f32>, normal: vec3<f32>, light: GpuLight3D
             visibility = visibility + 1.0;
         } else {
             visibility = visibility + textureSampleCompareLevel(shadow_spot_array, shadow_sampler,
-                tap, i32(layer), local_project_depth(receiver, range) - depth_bias);
+                tap, i32(layer), local_compare_depth(receiver, range, depth_bias, area));
         }
     }
     return visibility / 16.0;
