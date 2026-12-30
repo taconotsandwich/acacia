@@ -156,13 +156,18 @@ impl RuntimeTextureRegistry {
         handle: Handle<RuntimeTextureEntry>,
         textures: &mut TextureStore,
     ) -> bool {
-        let Ok(texture) = self.textures.remove(handle) else {
+        let Some(gpu_texture) = self.remove_entry(handle) else {
             return false;
         };
-        if let Some(gpu_texture) = texture.state.gpu_texture {
+        if let Some(gpu_texture) = gpu_texture {
             let _ = textures.destroy(gpu_texture);
         }
         true
+    }
+
+    pub(crate) fn remove_entry(&mut self, handle: Handle<RuntimeTextureEntry>) -> Option<Option<GpuTextureId>> {
+        let texture = self.textures.remove(handle).ok()?;
+        Some(texture.state.gpu_texture)
     }
 
     /// Get an immutable reference to a runtime texture.

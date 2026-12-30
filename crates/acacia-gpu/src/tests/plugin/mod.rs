@@ -440,6 +440,422 @@ fn empty_texture_readback_queue_leaves_change_stamps_alone() {
 }
 
 #[test]
+fn idle_frames_leave_gpu_pool_store_and_upload_change_stamps_alone() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+
+    struct Written([bool; 7]);
+    impl Resource for Written {}
+
+    #[allow(clippy::too_many_arguments)]
+    fn read_written(
+        texture_pool: Res<'_, TexturePool>,
+        texture_store: Res<'_, TextureStore>,
+        buffer_pool: Res<'_, BufferPool>,
+        buffer_store: Res<'_, BufferStore>,
+        uploads: Res<'_, FrameUploadBatch>,
+        runtime_textures: Res<'_, RuntimeTextureRegistry>,
+        render_textures: Res<'_, RenderTextureRegistry>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [
+            texture_pool.is_changed(),
+            texture_store.is_changed(),
+            buffer_pool.is_changed(),
+            buffer_store.is_changed(),
+            uploads.is_changed(),
+            runtime_textures.is_changed(),
+            render_textures.is_changed(),
+        ];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    app.world.insert_resource(Written([false; 7]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true; 7]);
+    for frame in 1..=2 {
+        app.update();
+        assert_eq!(
+            written(&mut app.world),
+            [false; 7],
+            "idle frame {frame} must not mark pools, stores, uploads, or texture registries changed"
+        );
+    }
+}
+
+#[test]
+fn aging_pooled_textures_and_buffers_only_mark_stores_changed_on_eviction() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+    use acacia_rhi::{
+        BufferDescriptor, BufferUsages, Extent3d, TextureDescriptor, TextureDimension, TextureFormat, TextureUsages,
+    };
+
+    struct Written([bool; 4]);
+    impl Resource for Written {}
+
+    fn read_written(
+        texture_pool: Res<'_, TexturePool>,
+        texture_store: Res<'_, TextureStore>,
+        buffer_pool: Res<'_, BufferPool>,
+        buffer_store: Res<'_, BufferStore>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [
+            texture_pool.is_changed(),
+            texture_store.is_changed(),
+            buffer_pool.is_changed(),
+            buffer_store.is_changed(),
+        ];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let gpu = fixture.gpu.clone();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+
+    let tex_desc = TextureDescriptor::new(
+        Extent3d {
+            width: 16,
+            height: 16,
+            depth_or_array_layers: 1,
+        },
+        TextureDimension::D2,
+        TextureFormat::Rgba8Unorm,
+        TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+    );
+    let buf_desc = BufferDescriptor::labeled("pooled_idle_check", 64, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+
+    let tex_handle = app
+        .world
+        .resource_scope::<TexturePool, _>(|world, mut pool| {
+            let mut textures = world.resource_mut::<TextureStore>();
+            let handle = pool.acquire(&mut textures, &gpu, &tex_desc);
+            pool.release(handle);
+            handle
+        })
+        .unwrap();
+    let buf_handle = app
+        .world
+        .resource_scope::<BufferPool, _>(|world, mut pool| {
+            let mut buffers = world.resource_mut::<BufferStore>();
+            let handle = pool.acquire(&mut buffers, &gpu, &buf_desc);
+            pool.release(handle);
+            handle
+        })
+        .unwrap();
+
+    app.world.insert_resource(Written([false; 4]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true, true, true, true]);
+
+    // Frames 1..=3 age idle_frames (1, 2, 3 <= 3): pools age, stores stay unchanged.
+    for frame in 1..=3 {
+        app.update();
+        assert_eq!(
+            written(&mut app.world),
+            [true, false, true, false],
+            "aging frame {frame} must not mark TextureStore or BufferStore changed"
+        );
+        assert_eq!(app.world.resource::<TexturePool>().available_count(), 1);
+        assert_eq!(app.world.resource::<BufferPool>().available_count(), 1);
+        assert!(app.world.resource::<TextureStore>().view(tex_handle).is_ok());
+        assert!(app.world.resource::<BufferStore>().get(buf_handle).is_ok());
+    }
+
+    // Frame 4 exceeds max_idle_frames (4 > 3): both handles are evicted and destroyed.
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [true, true, true, true],
+        "eviction frame must mark both pools and stores changed"
+    );
+    assert_eq!(app.world.resource::<TexturePool>().available_count(), 0);
+    assert_eq!(app.world.resource::<BufferPool>().available_count(), 0);
+    assert!(app.world.resource::<TextureStore>().view(tex_handle).is_err());
+    assert!(app.world.resource::<BufferStore>().get(buf_handle).is_err());
+
+    // Frame 5 is idle again: nothing is marked changed.
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false, false, false],
+        "post-eviction idle frame must leave pools and stores unchanged"
+    );
+}
+
+#[test]
+fn dropped_cpu_only_or_stale_textures_leave_texture_store_unchanged() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+
+    use crate::TextureFormat;
+
+    struct Written([bool; 3]);
+    impl Resource for Written {}
+
+    fn read_written(
+        runtime_textures: Res<'_, RuntimeTextureRegistry>,
+        render_textures: Res<'_, RenderTextureRegistry>,
+        textures: Res<'_, TextureStore>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [
+            runtime_textures.is_changed(),
+            render_textures.is_changed(),
+            textures.is_changed(),
+        ];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let gpu = fixture.gpu.clone();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+
+    let cpu_rt = {
+        let mut reg = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let limits = reg.limits().clone();
+        reg.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap()
+    };
+    let (gpu_rt, rt_backing_id) = app
+        .world
+        .resource_scope::<RuntimeTextureRegistry, _>(|world, mut reg| {
+            let limits = reg.limits().clone();
+            let handle = reg.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+            let mut textures = world.resource_mut::<TextureStore>();
+            let backing = reg.ensure_gpu_texture(handle, &gpu, &mut textures).unwrap();
+            (handle, backing)
+        })
+        .unwrap();
+    let cpu_target = app
+        .world
+        .resource_mut::<RenderTextureRegistry>()
+        .create(4, 4, TextureFormat::Rgba8UnormSrgb)
+        .unwrap();
+    let (gpu_target, backing_id) = app
+        .world
+        .resource_scope::<RenderTextureRegistry, _>(|world, mut reg| {
+            let mut textures = world.resource_mut::<TextureStore>();
+            let handle = reg
+                .create_with_gpu(4, 4, TextureFormat::Rgba8UnormSrgb, &gpu, &mut textures)
+                .unwrap();
+            let backing = reg.get(handle).unwrap().state.color_texture.unwrap();
+            (handle, backing)
+        })
+        .unwrap();
+
+    app.world.insert_resource(Written([false; 3]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true, true, true]);
+
+    app.world
+        .resource::<RuntimeTextureRegistry>()
+        .dropped_handles()
+        .push(cpu_rt);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [true, false, false],
+        "dropping a CPU-only runtime texture must not mark TextureStore changed"
+    );
+
+    app.world
+        .resource::<RuntimeTextureRegistry>()
+        .dropped_handles()
+        .push(cpu_rt);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false, false],
+        "dropping an already-destroyed runtime texture must mark nothing changed"
+    );
+
+    app.world
+        .resource::<RuntimeTextureRegistry>()
+        .dropped_handles()
+        .push(gpu_rt);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [true, false, true],
+        "dropping a GPU-backed runtime texture must destroy its backing texture"
+    );
+    assert!(app.world.resource::<TextureStore>().view(rt_backing_id).is_err());
+
+    app.world
+        .resource::<RenderTextureRegistry>()
+        .dropped_handles()
+        .push(cpu_target);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, true, false],
+        "dropping a CPU-only render texture must not mark TextureStore changed"
+    );
+
+    app.world
+        .resource::<RenderTextureRegistry>()
+        .dropped_handles()
+        .push(cpu_target);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false, false],
+        "dropping an already-destroyed render texture must mark nothing changed"
+    );
+
+    app.world
+        .resource::<RenderTextureRegistry>()
+        .dropped_handles()
+        .push(gpu_target);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, true, true],
+        "dropping a GPU-backed render texture must destroy its backing texture"
+    );
+    assert!(app.world.resource::<TextureStore>().view(backing_id).is_err());
+}
+
+#[test]
+fn flush_frame_uploads_marks_batch_changed_only_when_non_empty() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+    use acacia_rhi::{BufferDescriptor, BufferUsages};
+
+    struct Written([bool; 2]);
+    impl Resource for Written {}
+
+    fn read_written(
+        uploads: Res<'_, FrameUploadBatch>,
+        buffers: Res<'_, BufferStore>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [uploads.is_changed(), buffers.is_changed()];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let gpu = fixture.gpu.clone();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, gpu.clone());
+
+    let desc = BufferDescriptor::labeled("upload_idle_check", 16, BufferUsages::UNIFORM | BufferUsages::COPY_DST);
+    let handle = app.world.resource_mut::<BufferStore>().create(&gpu, &desc);
+
+    app.world.insert_resource(Written([false; 2]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true, true]);
+
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false],
+        "empty FrameUploadBatch must not be marked changed on idle frames"
+    );
+
+    app.world.resource_scope::<FrameUploadBatch, _>(|world, mut uploads| {
+        let buffers = world.resource::<BufferStore>();
+        uploads.write(&buffers, handle, 0, &[1u8; 16]).unwrap();
+    });
+    assert_eq!(written(&mut app.world), [true, false]);
+
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [true, false],
+        "non-empty FrameUploadBatch must submit and mark only the batch changed"
+    );
+    assert!(app.world.resource::<FrameUploadBatch>().is_empty());
+
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false, false],
+        "subsequent idle frame after flush must leave FrameUploadBatch unchanged"
+    );
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn idle_compute_plugin_frames_leave_compute_and_store_change_stamps_alone() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System, World};
+
+    struct Written([bool; 8]);
+    impl Resource for Written {}
+
+    #[allow(clippy::too_many_arguments)]
+    fn read_written(
+        queue: Res<'_, ComputeDispatchQueue>,
+        shaders: Res<'_, ComputeShaderRegistry>,
+        compute_buffers: Res<'_, ComputeBufferRegistry>,
+        shader_modules: Res<'_, ShaderModuleStore>,
+        bind_groups: Res<'_, BindGroupStore>,
+        buffers: Res<'_, BufferStore>,
+        textures: Res<'_, TextureStore>,
+        pipelines: Res<'_, PipelineCache>,
+        mut written: ResMut<'_, Written>,
+    ) {
+        written.0 = [
+            queue.is_changed(),
+            shaders.is_changed(),
+            compute_buffers.is_changed(),
+            shader_modules.is_changed(),
+            bind_groups.is_changed(),
+            buffers.is_changed(),
+            textures.is_changed(),
+            pipelines.is_changed(),
+        ];
+    }
+
+    let fixture = crate::test_helpers::backend::Fixture::with_resources();
+    let mut app = App::new();
+    GpuPlugin::insert_device(&mut app, fixture.gpu.clone());
+    app.add_plugin(GpuComputePlugin);
+    app.world.insert_resource(Written([false; 8]));
+    let mut reader = read_written.into_system();
+    reader.initialize(&mut app.world);
+    let mut written = |world: &mut World| {
+        reader.run(world);
+        world.resource::<Written>().0
+    };
+
+    assert_eq!(written(&mut app.world), [true; 8]);
+    app.update();
+    assert_eq!(
+        written(&mut app.world),
+        [false; 8],
+        "idle compute frame must leave compute registries and GPU stores unchanged"
+    );
+}
+
+#[test]
 fn evict_system_runs_without_panic() {
     let Some(gpu) = try_init_gpu() else {
         return;
