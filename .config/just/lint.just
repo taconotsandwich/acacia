@@ -658,6 +658,9 @@ _lint-dotnet-naming: (local-ready "dotnet")
     set -euo pipefail
     . {{ quote(justfile_directory() / ".config/just/local-env") }}
     acacia_local_env {{ quote(justfile_directory()) }}
+    # Naming lint checks the full managed API against the full Rust catalog;
+    # never inherit a package filter from the caller's environment.
+    unset AcaciaEnginePackageDefines
     out_root="{{ justfile_directory() }}/target/acacia-dev/dotnet-lint"
     # Build dependencies before linting their consumers so errors in a generator
     # or the engine cannot hide diagnostics in downstream assemblies.

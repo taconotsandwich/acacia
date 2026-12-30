@@ -13,6 +13,7 @@ namespace Acacia.Analyzers
     public sealed partial class TwinCheckAnalyzer : DiagnosticAnalyzer
     {
         private const string RustApiFileName = "rust-public-api.tsv";
+        private const string PackageFilteredSymbol = "ACACIA_ENGINE_PACKAGE_FILTERED";
 
         /// <summary>
         /// C# types that pair with a Rust derive helper attribute instead of a Rust type: the
@@ -449,6 +450,57 @@ namespace Acacia.Analyzers
                 }
             }
 
+            // Direction 2 compares against the complete checked-in Rust catalog; a
+            // package-filtered C# compilation intentionally omits disabled packages'
+            // files and conditional members, so only an unfiltered assembly can
+            // judge missing C# twins or pair unmatched Rust items for ACAAPI010.
+            if (!IsPackageFiltered(compilation))
+            {
+                CollectUnmatchedRustItems(
+                    compilation,
+                    assetBaseType,
+                    exceptionBaseType,
+                    catalog,
+                    matchedRustTypes,
+                    rustMatchedMembers,
+                    rustMatchedVariants,
+                    matchedFreeItems,
+                    matchedAttributes,
+                    staticScopeByHome,
+                    report
+                );
+            }
+
+            report.Flush(context, assemblyName!);
+        }
+
+        private static bool IsPackageFiltered(Compilation compilation)
+        {
+            foreach (SyntaxTree tree in compilation.SyntaxTrees)
+            {
+                if (tree.Options.PreprocessorSymbolNames.Contains(PackageFilteredSymbol))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static void CollectUnmatchedRustItems(
+            Compilation compilation,
+            INamedTypeSymbol? assetBaseType,
+            INamedTypeSymbol? exceptionBaseType,
+            RustApiCatalog catalog,
+            HashSet<string> matchedRustTypes,
+            Dictionary<string, HashSet<RustApiCatalog.RustMember>> rustMatchedMembers,
+            Dictionary<string, HashSet<string>> rustMatchedVariants,
+            HashSet<RustApiCatalog.RustMember> matchedFreeItems,
+            HashSet<string> matchedAttributes,
+            Dictionary<string, string> staticScopeByHome,
+            TwinReport report
+        )
+        {
             HashSet<string> referencedTwinnedRustTypes = CollectReferencedTwinnedRustTypes(
                 compilation,
                 assetBaseType,
@@ -456,7 +508,6 @@ namespace Acacia.Analyzers
                 catalog
             );
 
-            // Direction 2: Rust -> C# mismatches
             foreach (KeyValuePair<string, RustApiCatalog.RustTypeInfo> kvp in catalog.TypesByName)
             {
                 RustApiCatalog.RustTypeInfo rustType = kvp.Value;
@@ -561,8 +612,6 @@ namespace Acacia.Analyzers
                 RustApiCatalog.RustMember attr = kvp.Value;
                 report.RustMissing(TwinReport.AttributeScope, "attribute", attr.Name, attr.CrateName, attr.Name);
             }
-
-            report.Flush(context, assemblyName!);
         }
 
         private static bool IsUnpairedRustErrorType(RustApiCatalog.RustTypeInfo rustType)

@@ -31,10 +31,16 @@ internal static class AnalyzerTestHarness
         string assemblyName = "Acacia.Engine",
         string? rustPublicApiTsv = null,
         IReadOnlyDictionary<string, string>? globalOptions = null,
-        IEnumerable<MetadataReference>? extraReferences = null
+        IEnumerable<MetadataReference>? extraReferences = null,
+        IEnumerable<string>? preprocessorSymbols = null
     )
     {
         var parseOptions = CSharpParseOptions.Default.WithLanguageVersion(LanguageVersion.Preview);
+        if (preprocessorSymbols != null)
+        {
+            parseOptions = parseOptions.WithPreprocessorSymbols(preprocessorSymbols);
+        }
+
         SyntaxTree[] trees = files.Select(f => CSharpSyntaxTree.ParseText(f.Source, parseOptions, f.Path)).ToArray();
 
         List<MetadataReference> refs = BaseReferences();
