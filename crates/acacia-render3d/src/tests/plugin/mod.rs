@@ -99,7 +99,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
             material: MaterialId(material),
             sort_layer: SortLayer::new(2),
             sort_order: SortOrder::new(7),
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
+            receive_shadows: false,
             global_illumination: crate::GlobalIllumination::ProbeVolumes,
             lightmap_scale: 1.0,
         },
@@ -202,7 +203,8 @@ fn plugin_node_components_save_and_load_with_stable_fields() {
     );
     assert_eq!(loaded_renderer.sort_layer, SortLayer::new(2));
     assert_eq!(loaded_renderer.sort_order, SortOrder::new(7));
-    assert!(!loaded_renderer.casts_shadows);
+    assert_eq!(loaded_renderer.shadow_casting_mode, acacia_core::ShadowCastingMode::Off);
+    assert!(!loaded_renderer.receive_shadows);
     assert!(loaded_app.world.get_component::<BillboardRenderer>(loaded).is_some());
     assert!(loaded_app.world.get_component::<DirectionalLight3D>(loaded).is_some());
     assert!(loaded_app.world.get_component::<PointLight3D>(loaded).is_some());

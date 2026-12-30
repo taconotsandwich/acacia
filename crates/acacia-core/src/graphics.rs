@@ -290,6 +290,82 @@ pub enum MaterialPipelineKind {
     Stylized,
 }
 
+/// Controls how a 3D mesh or tilemap participates in shadow-map and scene passes.
+#[repr(u8)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ShadowCastingMode {
+    /// Draws in scene passes only and casts no shadows.
+    Off = 0,
+    /// Draws in scene passes and casts shadows with front-face culling on
+    /// single-sided materials, so back faces write shadow depth. A
+    /// single-sided surface with a single-sided material whose front faces
+    /// the light casts nothing in this mode; use
+    /// [`ShadowCastingMode::TwoSided`] for open or single-sided casters. A
+    /// double-sided material disables shadow culling and casts from both
+    /// sides, as [`ShadowCastingMode::TwoSided`] does.
+    #[default]
+    On = 1,
+    /// Draws in scene passes and casts shadows with face culling disabled so
+    /// both front and back faces write shadow depth. Single-sided geometry
+    /// casts shadows regardless of which side faces the light.
+    TwoSided = 2,
+    /// Draws in shadow passes only (with front-face culling on single-sided
+    /// materials and both sides on double-sided materials, matching
+    /// [`ShadowCastingMode::On`]) and is omitted from scene passes, culling,
+    /// depth, motion vectors, picking, and draw statistics.
+    ShadowsOnly = 3,
+}
+
+impl ShadowCastingMode {
+    /// All modes in wire-discriminant order.
+    pub const ALL: [Self; 4] = [Self::Off, Self::On, Self::TwoSided, Self::ShadowsOnly];
+
+    /// Authored string name matching the descriptor enum variant.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Off => "Off",
+            Self::On => "On",
+            Self::TwoSided => "TwoSided",
+            Self::ShadowsOnly => "ShadowsOnly",
+        }
+    }
+
+    /// Parse a mode from its authored string name.
+    #[must_use]
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "Off" => Some(Self::Off),
+            "On" => Some(Self::On),
+            "TwoSided" => Some(Self::TwoSided),
+            "ShadowsOnly" => Some(Self::ShadowsOnly),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn from_u8(value: u8) -> Option<Self> {
+        match value {
+            0 => Some(Self::Off),
+            1 => Some(Self::On),
+            2 => Some(Self::TwoSided),
+            3 => Some(Self::ShadowsOnly),
+            _ => None,
+        }
+    }
+
+    pub(crate) const fn casts_shadows(self) -> bool {
+        !matches!(self, Self::Off)
+    }
+
+    pub(crate) const fn draws_in_scene(self) -> bool {
+        !matches!(self, Self::ShadowsOnly)
+    }
+
+    pub(crate) const fn is_two_sided(self) -> bool {
+        matches!(self, Self::TwoSided)
+    }
+}
+
 #[cfg(test)]
 #[path = "tests/graphics.rs"]
 mod tests;

@@ -10,7 +10,8 @@
 //! TileAnchorX = 0.5
 //! TileAnchorY = 0.5
 //! TileAnchorZ = 0.5
-//! CastsShadows = true
+//! ShadowCastingMode = "On" # Off | On | TwoSided | ShadowsOnly
+//! ReceiveShadows = true
 //! CellLayout = "Square"  # or "Hexagonal"
 //! StaggerAxis = "Y"      # or "X"
 //! StaggerIndex = "Odd"   # or "Even"
@@ -25,10 +26,10 @@ use std::sync::Arc;
 
 use acacia_api_desc as desc;
 use acacia_binary::{Table, Value};
-use acacia_core::{Asset, AssetId, ComponentTypeId};
+use acacia_core::{Asset, AssetId, ComponentTypeId, ShadowCastingMode};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle};
-use acacia_node::node_component::{expect_table, field_error};
+use acacia_node::node_component::{expect_table, field_error, reject_legacy_casts_shadows};
 use acacia_node::{DescriptorField, NodeComponentDescriptor, NodeComponentRegistry, NodeError};
 use glam::Vec3;
 
@@ -47,13 +48,15 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
     }
 
     let deserialize_fn: acacia_node::DeserializeFn = Arc::new(|world, entity, value| {
+        reject_legacy_casts_shadows(SCHEMA_NAME, value)?;
         let table = expect_table(value, SCHEMA_NAME)?;
         let defaults = Tilemap3D::new();
         let tileset_id = field(table, "Tileset", AssetId::NIL)?;
         let tile_data_id = field(table, "TileData", AssetId::NIL)?;
         let cell_size = vec3_field(table, "CellSize", defaults.cell_size())?;
         let tile_anchor = vec3_field(table, "TileAnchor", defaults.tile_anchor())?;
-        let casts_shadows = field(table, "CastsShadows", defaults.casts_shadows())?;
+        let shadow_casting_mode = field(table, "ShadowCastingMode", defaults.shadow_casting_mode())?;
+        let receive_shadows = field(table, "ReceiveShadows", defaults.receive_shadows())?;
         let cell_layout = field(table, "CellLayout", defaults.cell_layout())?;
         let stagger_axis = field(table, "StaggerAxis", defaults.stagger_axis())?;
         let stagger_index = field(table, "StaggerIndex", defaults.stagger_index())?;
@@ -66,7 +69,8 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         tilemap
             .set_tile_anchor(tile_anchor)
             .map_err(|error| field_error(SCHEMA_NAME, "TileAnchor", error.to_string()))?;
-        tilemap.set_casts_shadows(casts_shadows);
+        tilemap.set_shadow_casting_mode(shadow_casting_mode);
+        tilemap.set_receive_shadows(receive_shadows);
         tilemap.set_cell_layout(cell_layout);
         tilemap.set_stagger_axis(stagger_axis);
         tilemap.set_stagger_index(stagger_index);
@@ -116,8 +120,13 @@ pub fn register_tilemap_3d_descriptor(registry: &mut NodeComponentRegistry) {
         ));
     }
     cd.fields.push(desc::field_descriptor!(
-        "CastsShadows",
-        "Casts Shadows",
+        "ShadowCastingMode",
+        "Shadow Casting Mode",
+        ShadowCastingMode::descriptor_field_type(),
+    ));
+    cd.fields.push(desc::field_descriptor!(
+        "ReceiveShadows",
+        "Receive Shadows",
         desc::FieldType::Bool,
     ));
     cd.fields.push(desc::field_descriptor!(
@@ -172,7 +181,8 @@ fn encode(tilemap: &Tilemap3D) -> Table {
             table.insert(format!("{name}{axis}"), component.encode_field());
         }
     }
-    table.insert("CastsShadows".into(), tilemap.casts_shadows().encode_field());
+    table.insert("ShadowCastingMode".into(), tilemap.shadow_casting_mode().encode_field());
+    table.insert("ReceiveShadows".into(), tilemap.receive_shadows().encode_field());
     table.insert("CellLayout".into(), tilemap.cell_layout().encode_field());
     table.insert("StaggerAxis".into(), tilemap.stagger_axis().encode_field());
     table.insert("StaggerIndex".into(), tilemap.stagger_index().encode_field());

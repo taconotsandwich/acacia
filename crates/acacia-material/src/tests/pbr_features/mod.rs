@@ -76,7 +76,7 @@ fn gbuffer_command() -> DrawCommand {
         alpha_mode: crate::AlphaMode::Opaque,
         pipeline_kind: acacia_core::MaterialPipelineKind::Pbr,
         material_passes: MaterialPassMask::GBUFFER,
-        casts_shadows: true,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: crate::sort_key::SortKey::default(),
         crossfade: false,
         double_sided: false,

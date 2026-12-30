@@ -15,7 +15,7 @@
 //! collision_mesh = "<mesh id>"    # optional, for "mesh"
 //! navigation = "collision"        # none | collision | mesh (default collision)
 //! navigation_area = 0             # optional
-//! casts_shadows = true
+//! shadow_casting_mode = "On"      # Off | On | TwoSided | ShadowsOnly (default On)
 //!
 //! [[tiles.parts]]                 # one draw per part
 //! mesh = "<mesh id>"
@@ -34,7 +34,7 @@
 
 use std::collections::HashMap;
 
-use acacia_core::{Asset, AssetId, Resource};
+use acacia_core::{Asset, AssetId, Resource, ShadowCastingMode};
 use glam::{Affine3A, Vec3};
 use serde::Deserialize;
 #[cfg(any(feature = "authoring", test))]
@@ -95,7 +95,7 @@ pub struct TileDef3D {
     pub navigation: TileNavigationSource3D,
     /// The navigation area the tile's surface takes, overriding the default.
     pub navigation_area: Option<u8>,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: ShadowCastingMode,
     /// Free-form per-tile values, as on 2D tiles.
     pub properties: HashMap<String, acacia_binary::Value>,
 }
@@ -204,8 +204,8 @@ pub struct StoredTileDef3D {
     pub navigation: TileNavigationSource3D,
     #[serde(default)]
     pub navigation_area: Option<u8>,
-    #[serde(default = "enabled")]
-    pub casts_shadows: bool,
+    #[serde(default)]
+    pub shadow_casting_mode: ShadowCastingMode,
     #[serde(default)]
     pub parts: Vec<StoredTilePart3D>,
     #[serde(default)]
@@ -242,8 +242,4 @@ fn identity_rotation() -> [f32; 4] {
 
 fn unit_scale() -> [f32; 3] {
     [1.0; 3]
-}
-
-fn enabled() -> bool {
-    true
 }

@@ -6,8 +6,8 @@
 
 use crate::playback::{PlaybackOwner, PlaybackStop};
 use crate::{
-    Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, Task, TaskHandle, TextureKind,
-    TextureRef, TextureWrapMode,
+    Asset, AssetId, AssetState, BodyType, CombineMode, CursorLockMode, FilterMode, ShadowCastingMode, Task, TaskHandle,
+    TextureKind, TextureRef, TextureWrapMode,
 };
 
 /// Half-depth around the z = 0 plane covered by 2D orthographic views, so
@@ -183,6 +183,30 @@ pub const fn body_type_from_u8(value: u8) -> Option<BodyType> {
 #[inline]
 pub const fn combine_mode_from_u8(value: u8) -> Option<CombineMode> {
     CombineMode::from_u8(value)
+}
+
+/// Decode a raw `u8` ABI/wire tag into a [`ShadowCastingMode`].
+#[inline]
+pub const fn shadow_casting_mode_from_u8(value: u8) -> Option<ShadowCastingMode> {
+    ShadowCastingMode::from_u8(value)
+}
+
+/// Whether `mode` participates in shadow-map passes (`Off` returns `false`).
+#[inline]
+pub const fn shadow_casting_mode_casts_shadows(mode: ShadowCastingMode) -> bool {
+    mode.casts_shadows()
+}
+
+/// Whether `mode` draws in camera/scene passes (`ShadowsOnly` returns `false`).
+#[inline]
+pub const fn shadow_casting_mode_draws_in_scene(mode: ShadowCastingMode) -> bool {
+    mode.draws_in_scene()
+}
+
+/// Whether `mode` disables face culling in shadow passes (`TwoSided` only).
+#[inline]
+pub const fn shadow_casting_mode_is_two_sided(mode: ShadowCastingMode) -> bool {
+    mode.is_two_sided()
 }
 
 /// Reconstruct a [`PlaybackOwner`] from its raw numeric identifier.

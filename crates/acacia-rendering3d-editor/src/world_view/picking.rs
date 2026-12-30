@@ -1,9 +1,10 @@
 //! Ray picking against the bounds of the meshes the view draws, and the
 //! triangles of a mesh the selection outline draws.
 
+use acacia_core::ShadowCastingMode;
 use acacia_core::{Aabb3D, Entity, Ray};
 use acacia_ecs::{Active, World, WorldTransform3D};
-use acacia_render3d::components::MeshFilter;
+use acacia_render3d::{MeshFilter, MeshRenderer};
 use glam::Vec3;
 
 use super::EditorOverlays3D;
@@ -36,6 +37,12 @@ pub(super) fn nearest_mesh(
 
     let mut nearest: Option<(f32, Entity)> = None;
     for (entity, local_min, local_max) in candidates {
+        if world
+            .get_component::<MeshRenderer>(entity)
+            .is_some_and(|renderer| renderer.shadow_casting_mode() == ShadowCastingMode::ShadowsOnly)
+        {
+            continue;
+        }
         let Some(transform) = world.get_component::<WorldTransform3D>(entity) else {
             continue;
         };

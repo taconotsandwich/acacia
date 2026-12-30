@@ -2,8 +2,9 @@
 //! coordinates the cell size and the global transform drive.
 
 use acacia_tilemap3d_ffi::{
-    acacia_tilemap3d_get_casts_shadows, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_tile_anchor,
-    acacia_tilemap3d_local_to_tile, acacia_tilemap3d_set_tile_anchor, acacia_tilemap3d_tile_to_local,
+    acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_receive_shadows, acacia_tilemap3d_get_shadow_casting_mode,
+    acacia_tilemap3d_get_tile_anchor, acacia_tilemap3d_local_to_tile, acacia_tilemap3d_set_receive_shadows,
+    acacia_tilemap3d_set_shadow_casting_mode, acacia_tilemap3d_set_tile_anchor, acacia_tilemap3d_tile_to_local,
     acacia_tilemap3d_tile_to_world, acacia_tilemap3d_world_to_tile,
 };
 
@@ -21,15 +22,24 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
             assert_eq!(get(entity, out.out()), StatusCode::Ok);
             vec3(out.get())
         };
-        let shadows = || {
+        let shadow_mode = || {
             let mut out = Slot::new(u8::MAX);
-            assert_eq!(acacia_tilemap3d_get_casts_shadows(entity, out.out()), StatusCode::Ok);
+            assert_eq!(
+                acacia_tilemap3d_get_shadow_casting_mode(entity, out.out()),
+                StatusCode::Ok
+            );
+            out.get()
+        };
+        let receive_shadows = || {
+            let mut out = Slot::new(u8::MAX);
+            assert_eq!(acacia_tilemap3d_get_receive_shadows(entity, out.out()), StatusCode::Ok);
             out.get()
         };
 
         assert_eq!(read(acacia_tilemap3d_get_cell_size), Vec3::ONE);
         assert_eq!(read(acacia_tilemap3d_get_tile_anchor), Vec3::splat(0.5));
-        assert_eq!(shadows(), 1);
+        assert_eq!(shadow_mode(), 1);
+        assert_eq!(receive_shadows(), 1);
 
         let size = Vec3::new(2.0, 1.0, 0.5);
         assert_eq!(acacia_tilemap3d_set_cell_size(entity, ffi(size)), StatusCode::Ok);
@@ -59,11 +69,28 @@ fn ffi_settings_round_trip_and_reject_invalid_values() {
             StatusCode::InvalidArgument
         );
 
-        assert_eq!(acacia_tilemap3d_set_casts_shadows(entity, 0), StatusCode::Ok);
-        assert_eq!(shadows(), 0);
-        assert_eq!(acacia_tilemap3d_set_casts_shadows(entity, 7), StatusCode::Ok);
-        assert_eq!(shadows(), 1);
-        scope.with_mut(|world| assert!(live(world, entity, Tilemap3D::casts_shadows)));
+        for (code, expected) in [
+            (0u8, acacia_core::ShadowCastingMode::Off),
+            (1, acacia_core::ShadowCastingMode::On),
+            (2, acacia_core::ShadowCastingMode::TwoSided),
+            (3, acacia_core::ShadowCastingMode::ShadowsOnly),
+        ] {
+            assert_eq!(acacia_tilemap3d_set_shadow_casting_mode(entity, code), StatusCode::Ok);
+            assert_eq!(shadow_mode(), code);
+            scope.with_mut(|world| assert_eq!(live(world, entity, Tilemap3D::shadow_casting_mode), expected));
+        }
+        assert_eq!(
+            acacia_tilemap3d_set_shadow_casting_mode(entity, 4),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(shadow_mode(), 3);
+
+        assert_eq!(acacia_tilemap3d_set_receive_shadows(entity, 0), StatusCode::Ok);
+        assert_eq!(receive_shadows(), 0);
+        scope.with_mut(|world| assert!(!live(world, entity, Tilemap3D::receive_shadows)));
+        assert_eq!(acacia_tilemap3d_set_receive_shadows(entity, 7), StatusCode::Ok);
+        assert_eq!(receive_shadows(), 1);
+        scope.with_mut(|world| assert!(live(world, entity, Tilemap3D::receive_shadows)));
 
         assert_eq!(
             acacia_tilemap3d_get_cell_size(entity, Out::null()),

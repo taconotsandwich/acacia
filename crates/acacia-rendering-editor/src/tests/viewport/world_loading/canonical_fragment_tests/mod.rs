@@ -144,7 +144,8 @@ pub fn canonical_mesh_components(mesh_id: AssetId, material_id: AssetId) -> acac
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
-            ("CastsShadows", acacia_binary::Value::Boolean(true)),
+            ("ShadowCastingMode", acacia_binary::Value::String("On".into())),
+            ("ReceiveShadows", acacia_binary::Value::Boolean(true)),
         ],
     );
     components.insert(renderer_key, renderer_payload);

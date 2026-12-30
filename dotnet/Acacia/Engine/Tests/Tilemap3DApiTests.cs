@@ -1,6 +1,7 @@
 using System.Numerics;
 using System.Reflection;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tilemap;
 using Acacia.Engine.Tilemap3D;
 using Xunit;
@@ -68,7 +69,8 @@ public class Tilemap3DApiTests
             {
                 (nameof(TilemapComponent.CellSize), typeof(Vector3)),
                 (nameof(TilemapComponent.TileAnchor), typeof(Vector3)),
-                (nameof(TilemapComponent.CastsShadows), typeof(bool)),
+                (nameof(TilemapComponent.ShadowCastingMode), typeof(ShadowCastingMode)),
+                (nameof(TilemapComponent.ReceiveShadows), typeof(bool)),
                 (nameof(TilemapComponent.CellLayout), typeof(TilemapCellLayout)),
                 (nameof(TilemapComponent.StaggerAxis), typeof(TilemapStaggerAxis)),
                 (nameof(TilemapComponent.StaggerIndex), typeof(TilemapStaggerIndex)),
@@ -102,6 +104,7 @@ public class Tilemap3DApiTests
         var cell = new Vector3Int(0, 0, 0);
         var box = new BoundsInt(cell, Vector3Int.One);
 
+        Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.ShadowCastingMode = (ShadowCastingMode)99);
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.SetTile(cell, -2));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.BoxFill(box, -2));
         Assert.Throws<ArgumentOutOfRangeException>(() => tilemap.TileHasCollision(-1));

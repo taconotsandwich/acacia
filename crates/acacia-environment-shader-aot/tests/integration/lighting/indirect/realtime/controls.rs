@@ -165,7 +165,7 @@ fn check_default_restoration(gpu: &GpuDevice, check_indirect: bool) {
             .world_mut()
             .get_component_mut::<MeshRenderer>(emitters[0])
             .unwrap()
-            .set_casts_shadows(false);
+            .set_shadow_casting_mode(acacia_core::ShadowCastingMode::Off);
         let entity = probe(&mut scene, ReflectionProbeUpdate::OnDemand, false);
         assert!(acacia_light3d::engine::request_reflection_probe_capture(
             scene.world_mut(),

@@ -166,9 +166,6 @@ pub(super) fn local_shadow_scene(
             .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
             .to_world(),
     );
-    app.world
-        .resource_mut::<acacia_light3d::shadow::ShadowConfig>()
-        .depth_bias = 0.0001;
     if layered {
         let mut pipeline = app
             .world
@@ -468,13 +465,14 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
         bias
     };
     for extra in [NO_EXTRA, FORWARD] {
-        // Two shadowed spot lights in one frame behind the same occluder:
-        // red spot overrides depth bias (unshadowed), green spot keeps None (stays shadowed).
-        let two_spots = |red_bias: Option<acacia_light3d::ShadowBias>,
+        // Two shadowed local lights (spot or point) behind the same tilted occluder:
+        // red overrides depth bias in metres (0.9 m stays shadowed behind the blocker
+        // gap; 6.0 m unshadows only red), green keeps None.
+        let two_local = |spot: bool,
+                         red_bias: Option<acacia_light3d::ShadowBias>,
                          green_bias: Option<acacia_light3d::ShadowBias>| {
             super::face_pixel(&gpu, 1, extra, white(), |app| {
                 let mut config = app.world.resource_mut::<acacia_light3d::ShadowConfig>();
-                config.depth_bias = 0.0001;
                 config.slope_bias = 0.0;
                 config.normal_bias = 0.0;
                 config.filter = acacia_light3d::ShadowFilter::Hard;
@@ -488,48 +486,80 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
                     (acacia_core::Color::new(0.0, 1.0, 0.0, 1.0), green_bias),
                 ] {
                     let light = app.world.spawn();
-                    app.world.add_component(
-                        light,
-                        acacia_light3d::SpotLight3D::default()
-                            .with_color(color)
-                            .unwrap()
-                            .with_intensity(4000.0)
-                            .unwrap()
-                            .with_range(40.0)
-                            .unwrap()
-                            .with_casts_shadows(true)
-                            .with_shadow_bias(bias)
-                            .unwrap(),
-                    );
+                    if spot {
+                        app.world.add_component(
+                            light,
+                            acacia_light3d::SpotLight3D::default()
+                                .with_color(color)
+                                .unwrap()
+                                .with_intensity(4000.0)
+                                .unwrap()
+                                .with_range(40.0)
+                                .unwrap()
+                                .with_casts_shadows(true)
+                                .with_shadow_bias(bias)
+                                .unwrap(),
+                        );
+                    } else {
+                        app.world.add_component(
+                            light,
+                            acacia_light3d::PointLight3D::default()
+                                .with_color(color)
+                                .unwrap()
+                                .with_intensity(4000.0)
+                                .unwrap()
+                                .with_range(40.0)
+                                .unwrap()
+                                .with_casts_shadows(true)
+                                .with_shadow_bias(bias)
+                                .unwrap(),
+                        );
+                    }
                     app.world.add_component(light, transform);
                 }
-                super::shadow_occluder(app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+                let occluder = super::shadow_occluder(app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+                // Tilt the occluder so its faces are oblique to both the 45-degree spot
+                // view and the axis-aligned point-cube faces for slope-bias testing.
+                *app.world.get_component_mut::<WorldTransform3D>(occluder).unwrap() =
+                    acacia_ecs::Transform3D::identity()
+                        .with_local_position(FACE + Vec3::new(-4.0, 0.0, 4.0))
+                        .with_local_rotation(Quat::from_rotation_y(0.4))
+                        .with_local_scale(Vec3::splat(4.0))
+                        .to_world();
             })
         };
 
-        let baseline = two_spots(None, None);
-        assert!(
-            baseline[0] <= 25 && baseline[1] <= 25,
-            "baseline both spots must be shadowed: {baseline:?}"
-        );
+        for spot in [true, false] {
+            let baseline = two_local(spot, None, None);
+            assert!(
+                baseline[0] <= 25 && baseline[1] <= 25,
+                "spot={spot}: baseline both lights must be shadowed: {baseline:?}"
+            );
 
-        let depth_override = two_spots(Some(make_bias(0.9, 0.0, 0.0)), None);
-        assert!(
-            depth_override[0] >= 100 && depth_override[1] <= 25,
-            "per-light depth bias must unshadow only the red spot: {depth_override:?}"
-        );
+            let sub_gap_metres = two_local(spot, Some(make_bias(0.9, 0.0, 0.0)), None);
+            assert!(
+                sub_gap_metres[0] <= 25 && sub_gap_metres[1] <= 25,
+                "spot={spot}: 0.9 m bias stays shorter than the blocker gap and remains shadowed: {sub_gap_metres:?}"
+            );
 
-        let normal_override = two_spots(Some(make_bias(0.0001, 0.0, 8.0)), None);
-        assert!(
-            normal_override[0] >= 100 && normal_override[1] <= 25,
-            "per-light normal bias must unshadow only the red spot: {normal_override:?}"
-        );
+            let depth_override = two_local(spot, Some(make_bias(6.0, 0.0, 0.0)), None);
+            assert!(
+                depth_override[0] >= 100 && depth_override[1] <= 25,
+                "spot={spot}: per-light 6.0 m depth bias must unshadow only the red light: {depth_override:?}"
+            );
 
-        let slope_override = two_spots(Some(make_bias(0.0001, 1_000_000.0, 0.0)), None);
-        assert!(
-            slope_override[0] >= 100 && slope_override[1] <= 25,
-            "per-light slope bias must unshadow only the red spot in the depth pass: {slope_override:?}"
-        );
+            let normal_override = two_local(spot, Some(make_bias(0.005, 0.0, 8.0)), None);
+            assert!(
+                normal_override[0] >= 100 && normal_override[1] <= 25,
+                "spot={spot}: per-light normal bias must unshadow only the red light: {normal_override:?}"
+            );
+
+            let slope_override = two_local(spot, Some(make_bias(0.005, 1_000_000.0, 0.0)), None);
+            assert!(
+                slope_override[0] >= 100 && slope_override[1] <= 25,
+                "spot={spot}: per-light slope bias must unshadow only the red light: {slope_override:?}"
+            );
+        }
 
         // Per-light zero/small bias must also override a large renderer ShadowConfig bias.
         let dir_pixel = |light_bias: Option<acacia_light3d::ShadowBias>| {

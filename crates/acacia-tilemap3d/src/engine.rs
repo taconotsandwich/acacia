@@ -95,15 +95,29 @@ pub fn apply_tilemap_3d_tile_anchor(tilemap: &mut Tilemap3D, tile_anchor: Vec3) 
         .expect("validated tile_anchor must apply");
 }
 
-pub fn check_tilemap_3d_casts_shadows(
+pub fn check_tilemap_3d_shadow_casting_mode(
     _tilemap: &Tilemap3D,
-    casts_shadows: bool,
-) -> Result<bool, Tilemap3DSettingError> {
-    Ok(casts_shadows)
+    shadow_casting_mode: acacia_core::ShadowCastingMode,
+) -> Result<acacia_core::ShadowCastingMode, Tilemap3DSettingError> {
+    Ok(shadow_casting_mode)
 }
 
-pub fn apply_tilemap_3d_casts_shadows(tilemap: &mut Tilemap3D, casts_shadows: bool) {
-    tilemap.set_casts_shadows(casts_shadows);
+pub fn apply_tilemap_3d_shadow_casting_mode(
+    tilemap: &mut Tilemap3D,
+    shadow_casting_mode: acacia_core::ShadowCastingMode,
+) {
+    tilemap.set_shadow_casting_mode(shadow_casting_mode);
+}
+
+pub fn check_tilemap_3d_receive_shadows(
+    _tilemap: &Tilemap3D,
+    receive_shadows: bool,
+) -> Result<bool, Tilemap3DSettingError> {
+    Ok(receive_shadows)
+}
+
+pub fn apply_tilemap_3d_receive_shadows(tilemap: &mut Tilemap3D, receive_shadows: bool) {
+    tilemap.set_receive_shadows(receive_shadows);
 }
 
 pub fn check_tilemap_3d_cell_layout(

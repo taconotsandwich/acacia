@@ -23,7 +23,9 @@ use super::{Extra, NO_EXTRA, Pixel, SIZE, glowing_blue, loaded, pixel, render, w
 mod area_shadows;
 mod contact_shadows;
 mod lobes;
+mod local_shadow_bias;
 mod occlusion;
+mod shadow_casting_mode;
 mod shadow_clearing;
 #[cfg(feature = "acacia-terrain3d")]
 mod terrain_shadows;

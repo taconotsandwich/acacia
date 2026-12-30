@@ -439,3 +439,43 @@ fn script_cull_3d_entities_filters_by_frustum_layers_and_activity() {
     assert!(layer0_only.is_visible(visible_mesh));
     assert!(!layer0_only.is_visible(masked_billboard));
 }
+
+#[test]
+fn shadows_only_mesh_is_excluded_from_frustum_cull_and_script_cull() {
+    use crate::components::MeshRenderer;
+    use acacia_core::ShadowCastingMode;
+    use acacia_render::{CameraRenderers, CameraSourceKind, CullingParams};
+
+    let (mut world, camera, renderable) = cull_world();
+    world.register_component::<MeshRenderer>("MeshRenderer");
+    world.add_component(
+        renderable,
+        MeshRenderer::default().with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly),
+    );
+
+    run_cull(&mut world);
+    assert!(
+        !world.resource::<VisibilityBitset3D>().test(renderable.index()),
+        "ShadowsOnly entity must not be marked visible by frustum_cull_system"
+    );
+
+    let cam = world.get_component::<Camera3D>(camera).unwrap().clone();
+    let cam_tx = *world.get_component::<WorldTransform3D>(camera).unwrap();
+    let params =
+        CullingParams::new(cam.view_matrix(&cam_tx), cam.projection_matrix()).with_kind(CameraSourceKind::Camera3D);
+    let mut renderers = CameraRenderers::default();
+    renderers.register_kind_culler(CameraSourceKind::Camera3D, crate::systems::cull_3d_entities);
+    assert!(
+        !renderers.cull(&world, &params).is_visible(renderable),
+        "ShadowsOnly entity must not appear in cull_3d_entities"
+    );
+
+    // Switching back to On restores visibility in both paths.
+    world
+        .get_component_mut::<MeshRenderer>(renderable)
+        .unwrap()
+        .set_shadow_casting_mode(ShadowCastingMode::On);
+    run_cull(&mut world);
+    assert!(world.resource::<VisibilityBitset3D>().test(renderable.index()));
+    assert!(renderers.cull(&world, &params).is_visible(renderable));
+}

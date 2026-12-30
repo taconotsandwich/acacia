@@ -32,8 +32,16 @@ pub(super) fn spawn(app: &mut App, material: PbrMaterial, position: Vec3, scale:
         e,
         acacia_render3d::engine::mesh_filter_from_handle(loaded(acacia_mesh::primitives::cube_mesh())),
     );
-    app.world
-        .add_component(e, MeshRenderer::default().with_material(id).with_casts_shadows(casts));
+    app.world.add_component(
+        e,
+        MeshRenderer::default()
+            .with_material(id)
+            .with_shadow_casting_mode(if casts {
+                acacia_core::ShadowCastingMode::On
+            } else {
+                acacia_core::ShadowCastingMode::Off
+            }),
+    );
     app.world.add_component(
         e,
         acacia_ecs::Transform3D::identity()

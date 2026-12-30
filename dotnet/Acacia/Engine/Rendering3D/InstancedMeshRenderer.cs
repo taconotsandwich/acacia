@@ -50,14 +50,34 @@ public sealed partial class InstancedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Whether this instanced batch participates in shadow-map passes.</summary>
-    public bool CastsShadows
+    /// <summary>
+    /// How this instanced batch participates in shadow-map and scene passes.
+    /// <see cref="Rendering3D.ShadowCastingMode.On"/> uses front-face culling; use
+    /// <see cref="Rendering3D.ShadowCastingMode.TwoSided"/> for single-sided shadow casters.
+    /// </summary>
+    public ShadowCastingMode ShadowCastingMode
     {
-        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastsShadows));
+        get => ReadData().ShadowCastingMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            FfiInstancedMeshRenderer data = ReadData();
+            data.ShadowCastingMode = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Whether this instanced batch receives direct shadow maps and screen-space contact shadows.
+    /// Cloud shadows, baked lightmaps, reflection and light probes, and ambient light are unaffected.
+    /// </summary>
+    public bool ReceiveShadows
+    {
+        get => ReadBoolByte(ReadData().ReceiveShadows, nameof(ReceiveShadows));
         set
         {
             FfiInstancedMeshRenderer data = ReadData();
-            data.CastsShadows = value ? (byte)1 : (byte)0;
+            data.ReceiveShadows = value ? (byte)1 : (byte)0;
             WriteData(data);
         }
     }

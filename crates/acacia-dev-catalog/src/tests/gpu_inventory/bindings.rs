@@ -259,6 +259,13 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
     (
         concat!(
             "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/local_shadow_bias.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
             "shader_scenes/mixed_camera_jobs/rendering_path/occlusion.rs",
         ),
         &["gpu.render-integration"],
@@ -267,6 +274,27 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         concat!(
             "crates/acacia-render-integration/tests/integration/",
             "shader_scenes/mixed_camera_jobs/rendering_path/occlusion/casters.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode/point_winding.rs",
+        ),
+        &["gpu.render-integration"],
+    ),
+    (
+        concat!(
+            "crates/acacia-render-integration/tests/integration/",
+            "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode/receive.rs",
         ),
         &["gpu.render-integration"],
     ),

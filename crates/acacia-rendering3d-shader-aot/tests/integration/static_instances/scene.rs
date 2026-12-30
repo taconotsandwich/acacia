@@ -111,7 +111,7 @@ impl Scene {
                 material: self.material,
                 range: InstanceRange { first: 1, count: 3 },
                 bounds: Aabb3D::new(Vec3::new(offset - 2.5, -0.5, -0.5), Vec3::new(offset + 2.5, 0.5, 0.5)),
-                casts_shadows: true,
+                shadow_casting_mode: acacia_core::ShadowCastingMode::On,
                 sort_layer: Default::default(),
                 sort_order: Default::default(),
                 moving: false,

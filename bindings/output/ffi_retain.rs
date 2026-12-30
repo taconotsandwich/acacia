@@ -4165,8 +4165,6 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_compress_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
-        fn acacia_tilemap3d_get_casts_shadows();
-        #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_cell_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_cell_layout();
@@ -4174,6 +4172,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_tilemap3d_get_cell_size();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_hex_side_length();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_get_receive_shadows();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_get_shadow_casting_mode();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_get_stagger_axis();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -4197,13 +4199,15 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_resize_bounds();
         #[cfg(feature = "acacia-tilemap3d")]
-        fn acacia_tilemap3d_set_casts_shadows();
-        #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_set_cell_layout();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_set_cell_size();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_set_hex_side_length();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_set_receive_shadows();
+        #[cfg(feature = "acacia-tilemap3d")]
+        fn acacia_tilemap3d_set_shadow_casting_mode();
         #[cfg(feature = "acacia-tilemap3d")]
         fn acacia_tilemap3d_set_stagger_axis();
         #[cfg(feature = "acacia-tilemap3d")]
@@ -9097,8 +9101,6 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_compress_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
-    black_box(acacia_tilemap3d_get_casts_shadows as *const () as usize);
-    #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_cell_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_cell_layout as *const () as usize);
@@ -9106,6 +9108,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_tilemap3d_get_cell_size as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_hex_side_length as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_get_receive_shadows as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_get_shadow_casting_mode as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_get_stagger_axis as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
@@ -9129,13 +9135,15 @@ pub fn retain_generated_ffi_exports() {
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_resize_bounds as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
-    black_box(acacia_tilemap3d_set_casts_shadows as *const () as usize);
-    #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_set_cell_layout as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_set_cell_size as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_set_hex_side_length as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_set_receive_shadows as *const () as usize);
+    #[cfg(feature = "acacia-tilemap3d")]
+    black_box(acacia_tilemap3d_set_shadow_casting_mode as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]
     black_box(acacia_tilemap3d_set_stagger_axis as *const () as usize);
     #[cfg(feature = "acacia-tilemap3d")]

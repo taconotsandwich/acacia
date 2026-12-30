@@ -588,7 +588,7 @@ fn push_buckets_and_batch_keys_filter_invalid_and_order_distinct_meshes() {
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Lit,
         material_passes: passes,
-        casts_shadows: false,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
         sort_key: SortKey::default(),
         crossfade,
         double_sided: false,

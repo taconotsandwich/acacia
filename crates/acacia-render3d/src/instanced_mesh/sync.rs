@@ -14,7 +14,7 @@ use glam::{Mat4, Vec3};
 
 use super::{InstanceSpace, InstancedMeshRenderer};
 use crate::gpu_mesh::stale_asset;
-use crate::instance_buffer::{InstanceData, hash_material_id};
+use crate::instance_buffer::{INSTANCE_FLAG_NO_RECEIVE_SHADOWS, InstanceData, hash_material_id};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
 use crate::static_instances::{
     InstanceRange, StaticInstanceBatch, StaticInstanceBatches, StaticInstanceOwner, world_bounds_for_matrix,
@@ -310,6 +310,11 @@ fn sync_one(
     let mesh_bounds = mesh.bounds();
     let material_hash = hash_material_id(&renderer.material);
     let entity_index = entity.index();
+    let instance_flags = if renderer.receive_shadows {
+        0
+    } else {
+        INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+    };
 
     let mut instances = Vec::with_capacity(visible_count);
     let mut current_matrices = Vec::with_capacity(visible_count);
@@ -347,7 +352,7 @@ fn sync_one(
             crossfade_factor: 0.0,
             gi_index: 0,
             layer_mask: 0,
-            flags: 0,
+            flags: instance_flags,
             previous_model_matrix: prev_cols,
         });
     }
@@ -367,7 +372,7 @@ fn sync_one(
             count: visible_count as u32,
         },
         bounds: batch_bounds,
-        casts_shadows: renderer.casts_shadows,
+        shadow_casting_mode: renderer.shadow_casting_mode,
         sort_layer: renderer.sort_layer,
         sort_order: renderer.sort_order,
         moving: any_moved,

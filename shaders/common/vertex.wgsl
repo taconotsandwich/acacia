@@ -28,6 +28,7 @@ struct VertexOutput {
     @location(10) @interpolate(flat) gi_index: u32,
     @location(11) @interpolate(flat) layer_mask: u32,
     @location(12) @interpolate(flat) receiver_slot: u32,
+    @location(13) @interpolate(flat) instance_flags: u32,
 #ifdef BINDLESS
     // Per-instance material slot into the bindless `binding_array` of albedo
     // textures. Flat-interpolated (an integer index, never blended across the
@@ -106,6 +107,7 @@ fn transform_vertex(
     out.crossfade_factor = instance.crossfade_factor;
     out.gi_index = instance.gi_index;
     out.layer_mask = instance.layer_mask;
+    out.instance_flags = instance.flags;
     // 1-based InstanceTable slot for deferred lighting. Under GPU_DRIVEN_INSTANCING
     // `mesh_id` is a batch index, so the slot comes from `visible_indices`.
     // Otherwise compacted draws carry `table_slot + 1u` in `mesh_id`, while

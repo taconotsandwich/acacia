@@ -70,7 +70,9 @@ fn shade_light(
     let back_cosine = max(-dot(surface.normal, light_dir), 0.0);
     var bias_normal = normal;
     if thin_mask > 0.0 && back_cosine > 0.0 { bias_normal = -normal; }
-    attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, bias_normal);
+    if (surface.receive_shadows != 0u) {
+        attenuation = attenuation * shadow_visibility(light, world_pos, view_depth, bias_normal);
+    }
     var transmitted = vec3<f32>(0.0);
     if thin_mask > 0.0 && back_cosine > 0.0 {
         transmitted = thin_transmittance(profile, surface.thickness, thin_interface(back_cosine, profile.transmission.w),

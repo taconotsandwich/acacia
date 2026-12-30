@@ -164,8 +164,11 @@ pub fn collect_draw_lists(
         if skinned_renderer.is_some() {
             continue;
         }
-        let visible = visibility.test(entity.index());
-        if !visible && !renderer.casts_shadows() {
+        let mode = renderer.shadow_casting_mode();
+        let draws_in_scene = acacia_core::engine::shadow_casting_mode_draws_in_scene(mode);
+        let casts_shadows = acacia_core::engine::shadow_casting_mode_casts_shadows(mode);
+        let visible = draws_in_scene && visibility.test(entity.index());
+        if !visible && !casts_shadows {
             continue;
         }
         let lod_level = resolved_entity_lod(lod_index, &table, entity);
@@ -191,8 +194,11 @@ pub fn collect_draw_lists(
     if let Some(mut skinned_gpu_store) = skinned_gpu_store {
         skinned_gpu_store.begin_frame();
         for (entity, transform, mesh_filter, renderer, skinned_renderer, lod_index) in skinned_renderables.iter() {
-            let visible = visibility.test(entity.index());
-            if !visible && !renderer.casts_shadows() {
+            let mode = renderer.shadow_casting_mode();
+            let draws_in_scene = acacia_core::engine::shadow_casting_mode_draws_in_scene(mode);
+            let casts_shadows = acacia_core::engine::shadow_casting_mode_casts_shadows(mode);
+            let visible = draws_in_scene && visibility.test(entity.index());
+            if !visible && !casts_shadows {
                 continue;
             }
             let lod_level = resolved_entity_lod(lod_index, &table, entity);

@@ -425,3 +425,46 @@ fn cascade_view_proj_covers_the_bounding_sphere_plus_one_texel() {
         "{one_world_unit_up}"
     );
 }
+
+#[test]
+fn point_cube_face_matrices_mirror_while_spot_and_cascade_preserve_winding() {
+    let corners = [
+        Vec3::new(-5.0, -5.0, -5.0),
+        Vec3::new(5.0, -5.0, -5.0),
+        Vec3::new(-5.0, 5.0, -5.0),
+        Vec3::new(5.0, 5.0, -5.0),
+        Vec3::new(-5.0, -5.0, 5.0),
+        Vec3::new(5.0, -5.0, 5.0),
+        Vec3::new(-5.0, 5.0, 5.0),
+        Vec3::new(5.0, 5.0, 5.0),
+    ];
+    let spot = compute_spot_light_view_proj(Vec3::ZERO, Vec3::NEG_Z, 0.5, 25.0);
+    let cascade = compute_cascade_view_proj(Vec3::NEG_Y, &corners, CASCADE_RESOLUTION);
+    // Right-handed DirectX perspective maps -Z to +Z (det < 0), so a normal
+    // right-handed view (spot, det +1) has negative view-proj determinant while
+    // every mirrored point-cube face (view det -1) has positive determinant.
+    assert!(
+        spot.determinant() < 0.0,
+        "spot view-proj (RH view * RH->LH perspective) must have negative determinant: {}",
+        spot.determinant()
+    );
+    assert!(
+        cascade.determinant() < 0.0,
+        "cascade view-proj (RH view * RH->LH ortho) must have negative determinant: {}",
+        cascade.determinant()
+    );
+    for face in 0..POINT_SHADOW_FACE_COUNT {
+        let point = compute_point_cube_face_view_proj(Vec3::new(1.0, 2.0, 3.0), face, 25.0);
+        assert!(
+            point.determinant() > 0.0,
+            "point cube face {face} (mirrored view * RH->LH perspective) must have positive determinant: {}",
+            point.determinant()
+        );
+        let (forward, right, up) = point_cube_face_basis(face);
+        let basis_det = right.cross(up).dot(-forward);
+        assert!(
+            (basis_det + 1.0).abs() < 1e-6,
+            "point cube face {face} view basis determinant must be -1, got {basis_det}"
+        );
+    }
+}

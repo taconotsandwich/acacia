@@ -43,7 +43,8 @@ pub extern "C" fn acacia_mesh_renderer_set(entity: FfiEntity, data: In<'_, FfiMe
                     ffi_mr.material,
                     ffi_mr.sort_order,
                     ffi_mr.sort_layer,
-                    ffi_mr.casts_shadows,
+                    ffi_mr.shadow_casting_mode.0,
+                    ffi_mr.receive_shadows,
                 );
                 acacia_scripting_ffi::domain_commands::push_domain_command(
                     crate::commands::Render3dCommand::SetMeshRenderer {

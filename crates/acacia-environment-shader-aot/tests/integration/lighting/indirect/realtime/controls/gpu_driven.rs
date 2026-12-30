@@ -86,7 +86,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let visible = scene.spawn(
             MeshRenderer::default()
                 .with_material(material)
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
             acacia_ecs::engine::world_transform_3d(
                 Vec3::new(-0.75, 0.0, 0.25),
                 glam::Quat::IDENTITY,
@@ -102,7 +102,7 @@ fn check_gpu_driven_default(gpu: &GpuDevice) {
         let generic = scene.spawn(
             MeshRenderer::default()
                 .with_material(generic_material)
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
             acacia_ecs::engine::world_transform_3d(
                 Vec3::new(0.75, 0.0, 0.5),
                 glam::Quat::IDENTITY,

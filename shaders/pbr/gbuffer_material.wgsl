@@ -394,6 +394,7 @@ fn sample_pbr_surface(in: VertexOutput, mat: PbrMaterialUniforms) -> PbrSurface 
         in.gi_index,
         in.lightmap_uv,
         in.layer_mask,
+        select(1u, 0u, (in.instance_flags & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0u),
     );
 }
 

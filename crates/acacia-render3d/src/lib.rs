@@ -75,9 +75,10 @@ pub use indirect::{
     dispatch_indirect_draws, should_use_multi_draw, supports_indirect_first_instance,
 };
 pub use instance_buffer::{
-    INSTANCE_FLAG_BILLBOARD, INSTANCE_FLAGS_MASK, INSTANCE_MAX_OVERRIDE_SLOT, INSTANCE_OVERRIDE_SLOT_SHIFT,
-    InstanceBuffer, InstanceData, billboard_bounding_radius, billboard_extents, billboard_instance_matrix,
-    hash_material_id, instance_low_flags, instance_override_slot, pack_instance_flags, sanitize_billboard_size,
+    INSTANCE_FLAG_BILLBOARD, INSTANCE_FLAG_NO_RECEIVE_SHADOWS, INSTANCE_FLAGS_MASK, INSTANCE_MAX_OVERRIDE_SLOT,
+    INSTANCE_OVERRIDE_SLOT_SHIFT, InstanceBuffer, InstanceData, billboard_bounding_radius, billboard_extents,
+    billboard_instance_matrix, hash_material_id, instance_low_flags, instance_override_slot, pack_instance_flags,
+    sanitize_billboard_size,
 };
 pub use instance_table::{
     INSTANCE_TABLE_LAYOUT_ENTRIES, InstanceTable, InstanceTableRemovals, create_instance_records_binding,

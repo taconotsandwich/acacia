@@ -179,7 +179,7 @@ fn growing_a_static_buffer_rebinds_the_new_instance_records() {
             material: scene.material,
             range: InstanceRange { first: 1, count: 3 },
             bounds: Aabb3D::new(Vec3::new(-1.5, -0.5, -0.5), Vec3::new(1.5, 0.5, 0.5)),
-            casts_shadows: true,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,
@@ -385,7 +385,7 @@ fn static_batch_casts_a_shadow() {
         floor,
         MeshRenderer::default()
             .with_material(floor_material)
-            .with_casts_shadows(false),
+            .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
     );
     scene.app.world.add_component(
         floor,
@@ -414,24 +414,25 @@ fn static_batch_casts_a_shadow() {
         entity_index: scene.owner.entity.index(),
         ..InstanceData::zeroed()
     });
-    let [unshadowed, shadowed] = [false, true].map(|casts_shadows| {
-        scene.app.world.resource_mut::<StaticInstanceBatches>().insert(
-            scene.owner,
-            instances.to_vec(),
-            vec![StaticInstanceBatch {
-                mesh: scene.mesh.clone(),
-                runtime_mesh: None,
-                material: scene.material,
-                range: InstanceRange { first: 1, count: 1 },
-                bounds: Aabb3D::new(Vec3::new(-2.5, -0.5, -0.5), Vec3::new(-1.5, 0.5, 0.5)),
-                casts_shadows,
-                sort_layer: Default::default(),
-                sort_order: Default::default(),
-                moving: false,
-            }],
-        );
-        scene.render(&gpu)
-    });
+    let [unshadowed, shadowed] =
+        [acacia_core::ShadowCastingMode::Off, acacia_core::ShadowCastingMode::On].map(|shadow_casting_mode| {
+            scene.app.world.resource_mut::<StaticInstanceBatches>().insert(
+                scene.owner,
+                instances.to_vec(),
+                vec![StaticInstanceBatch {
+                    mesh: scene.mesh.clone(),
+                    runtime_mesh: None,
+                    material: scene.material,
+                    range: InstanceRange { first: 1, count: 1 },
+                    bounds: Aabb3D::new(Vec3::new(-2.5, -0.5, -0.5), Vec3::new(-1.5, 0.5, 0.5)),
+                    shadow_casting_mode,
+                    sort_layer: Default::default(),
+                    sort_order: Default::default(),
+                    moving: false,
+                }],
+            );
+            scene.render(&gpu)
+        });
     assert_colored_pixels(&unshadowed, &[16], 0);
     assert_colored_pixels(&shadowed, &[16], 0);
     let floor_pixel = pixel(&unshadowed, 80);
@@ -445,7 +446,10 @@ fn static_batch_casts_a_shadow() {
         .resource::<DrawLists>()
         .unlit
         .iter()
-        .filter(|cmd| cmd.casts_shadows && cmd.material_passes.contains(acacia_material::MaterialPassMask::SHADOW))
+        .filter(|cmd| {
+            acacia_core::engine::shadow_casting_mode_casts_shadows(cmd.shadow_casting_mode)
+                && cmd.material_passes.contains(acacia_material::MaterialPassMask::SHADOW)
+        })
         .count();
     assert_eq!(static_casters, 1);
     scene
@@ -462,7 +466,7 @@ fn static_batch_casts_a_shadow() {
         ordinary,
         MeshRenderer::default()
             .with_material(scene.material)
-            .with_casts_shadows(true),
+            .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On),
     );
     scene.app.world.add_component(
         ordinary,

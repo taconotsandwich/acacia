@@ -35,3 +35,36 @@ fn texture_sampling_modes_decode_their_tags() {
     assert_eq!(TextureWrapMode::from_u8(2), Some(TextureWrapMode::Mirror));
     assert_eq!(TextureWrapMode::from_u8(3), None);
 }
+
+#[test]
+fn shadow_casting_mode_wire_tags_names_and_predicates_match() {
+    assert_eq!(ShadowCastingMode::default(), ShadowCastingMode::On);
+    assert_eq!(
+        ShadowCastingMode::ALL,
+        [
+            ShadowCastingMode::Off,
+            ShadowCastingMode::On,
+            ShadowCastingMode::TwoSided,
+            ShadowCastingMode::ShadowsOnly,
+        ]
+    );
+    for (tag, mode) in ShadowCastingMode::ALL.into_iter().enumerate() {
+        assert_eq!(mode as u8, tag as u8);
+        assert_eq!(ShadowCastingMode::from_u8(tag as u8), Some(mode));
+        assert_eq!(ShadowCastingMode::from_name(mode.name()), Some(mode));
+    }
+    assert_eq!(ShadowCastingMode::from_u8(4), None);
+    assert_eq!(ShadowCastingMode::from_name("Unknown"), None);
+    assert!(!ShadowCastingMode::Off.casts_shadows());
+    assert!(ShadowCastingMode::Off.draws_in_scene());
+    assert!(!ShadowCastingMode::Off.is_two_sided());
+    assert!(ShadowCastingMode::On.casts_shadows());
+    assert!(ShadowCastingMode::On.draws_in_scene());
+    assert!(!ShadowCastingMode::On.is_two_sided());
+    assert!(ShadowCastingMode::TwoSided.casts_shadows());
+    assert!(ShadowCastingMode::TwoSided.draws_in_scene());
+    assert!(ShadowCastingMode::TwoSided.is_two_sided());
+    assert!(ShadowCastingMode::ShadowsOnly.casts_shadows());
+    assert!(!ShadowCastingMode::ShadowsOnly.draws_in_scene());
+    assert!(!ShadowCastingMode::ShadowsOnly.is_two_sided());
+}

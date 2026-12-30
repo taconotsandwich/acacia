@@ -10,9 +10,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 ## Responsibilities
 
 - Owns `Camera3D`, `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`,
-  `SkinnedMeshRenderer`, `BillboardRenderer`, `Decal`, `Skybox`, LOD
-  components, `RuntimeMesh` (`RuntimeMeshRegistry`, `MeshRef`, `MeshData`)
-  and `acacia.render3d.*` descriptors.
+  `SkinnedMeshRenderer`, `BillboardRenderer`, `Decal`, `Skybox`,
+  LOD components, `RuntimeMesh` (`RuntimeMeshRegistry`,
+  `MeshRef`, `MeshData`) and `acacia.render3d.*` descriptors.
 - Picks the camera a frame draws, culls renderers against its frustum,
   selects LOD levels and syncs instance records for the draw passes.
 - Uploads meshes as `acacia-mesh`'s `SurfaceVertex` stream and evicts
@@ -32,7 +32,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 | `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` (`aspect`, `orthographic_size`, `renderer`, screen/ray math, `native-scripts` `script_world` calls, `Camera3DError`), `ProjectionType`, `CameraOverlayStack`, `CameraLens`, camera descriptor |
 | `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `window_main_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
-| `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
+| `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and descriptors (using `acacia_core::ShadowCastingMode`, rejecting legacy `CastsShadows`) |
 | `navigation` | `GENERATE_RENDER3D_NAVIGATION_SET`, `mesh_filter_navigation_sources_system`: extracts `NavMeshSource3D` from active `MeshFilter`s under `NavMeshSurface3D` (`navigation-3d`) |
 | `material_overrides`, `src/engine/material_overrides.rs` | `MaterialOverrides`, `MaterialPropertyKey`, the generated `*_material_keys` and built-in layout rows, `MaterialOverrideError`, the `ScriptCtx` calls (`native-scripts`); the `check_*`/`apply_*` writes, `MaterialBindingLayouts`, `MaterialOverrideIndex`, `bind_material_overrides` |
 | `systems`, `visibility` | `sync_referenced_mesh_assets`, `frustum_cull_system`, `cull_3d_entities` (`Camera3D` script culler), `VisibilityBitset3D`, `render_bounding_sphere` |
@@ -48,16 +48,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Key types
 
-- `Camera3D`: projection, viewport, `TextureRef` target, priority, lens (FOV, clip
-  planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
-- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset
-  or runtime), LODs on `MeshFilter`; material, sort, shadows, GI;
-  `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms
-  into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned
-  in-memory geometry (never `AssetServer`), freed on `PostRender`.
-- `InstanceTable`: resident `InstanceData` records (per-entity, crossfade,
-  static batch). `MeshGpuStore`: uploaded GPU meshes; `MeshPool`: persistent
-  vertex/index buffers fed on the GPU via `SpanAllocator`.
+- `Camera3D`: projection, viewport, `TextureRef` target, priority, lens (FOV, clip planes, optics), shutter, ISO, exposure and `EnvironmentEffects`.
+- `MeshFilter`, `MeshRenderer`, `InstancedMeshRenderer`: `MeshRef` (asset or runtime), LODs on `MeshFilter`; material, sort, `ShadowCastingMode` (`Off`, `On`, `TwoSided`, `ShadowsOnly`), `receive_shadows`, GI; `InstancedMeshRenderer` syncs up to 1,000,000 `Local`/`World` transforms into `StaticInstanceBatches`. `RuntimeMesh`/`RuntimeMeshRegistry`: owned in-memory geometry (never `AssetServer`), freed on `PostRender`.
+- `InstanceTable`: resident `InstanceData` records (per-entity, crossfade, static batch). `MeshGpuStore`: uploaded GPU meshes; `MeshPool`: persistent vertex/index buffers fed on the GPU via `SpanAllocator`.
 - `MorphTargetSet`: morph targets behind `MorphTargetSource`, per-target
   delta extents; a renderer names only its active `MorphWeight`s.
 - `SkinnedMeshGpuStore`: persistent GPU output of skinned renderers
@@ -101,8 +94,9 @@ Package: `acacia-rendering3d`. Zone: runtime.
    multi-draw when supported and fall back to per-batch
    `draw_indexed_indirect`. Static batches allocate coalesced `InstanceTable` ranges capped at
    the device storage binding limit (skipping an overflowing batch with one error while others
-   draw), billboards store center, extents and `INSTANCE_FLAG_BILLBOARD`, and 3D material
-   pipelines bind `ObjectUniformTable` at group 2 binding 0 and the table at binding 1.
+   draw), billboards set `INSTANCE_FLAG_BILLBOARD`, `receive_shadows == false` sets
+   `INSTANCE_FLAG_NO_RECEIVE_SHADOWS` (copied to crossfade slots), and 3D pipelines bind
+   `ObjectUniformTable` at group 2 binding 0 and the table at binding 1. `FrustumCull` skips `ShadowsOnly`.
 4. Passes reading skinned vertices depend on `SKINNED_DEFORMATION_READY`
    (`depend_on_skinned_deformation`). Deformation outputs persist across
    frames and dispatch only on input changes; a skinned LOD switch has no

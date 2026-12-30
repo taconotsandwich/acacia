@@ -490,6 +490,12 @@ typedef uint8_t acacia_instance_space;
 #define ACACIA_INSTANCE_SPACE_LOCAL 0
 #define ACACIA_INSTANCE_SPACE_WORLD 1
 
+typedef uint8_t acacia_shadow_casting_mode;
+#define ACACIA_SHADOW_CASTING_MODE_OFF 0
+#define ACACIA_SHADOW_CASTING_MODE_ON 1
+#define ACACIA_SHADOW_CASTING_MODE_TWO_SIDED 2
+#define ACACIA_SHADOW_CASTING_MODE_SHADOWS_ONLY 3
+
 typedef uint8_t acacia_probe_volume_mode;
 #define ACACIA_PROBE_VOLUME_MODE_BAKED 0
 
@@ -749,10 +755,11 @@ struct acacia_skin_influence {
 
 struct acacia_mesh_renderer {
     acacia_asset_ref_t material;
+    float lightmap_scale;
     int16_t sort_order;
     uint8_t sort_layer;
-    uint8_t casts_shadows;
-    float lightmap_scale;
+    acacia_shadow_casting_mode shadow_casting_mode;
+    uint8_t receive_shadows;
     acacia_global_illumination global_illumination;
 };
 
@@ -1982,7 +1989,8 @@ struct acacia_instanced_mesh_renderer {
     acacia_asset_ref_t material;
     int16_t sort_order;
     uint8_t sort_layer;
-    uint8_t casts_shadows;
+    acacia_shadow_casting_mode shadow_casting_mode;
+    uint8_t receive_shadows;
     acacia_instance_space space;
 };
 
@@ -5580,8 +5588,10 @@ acacia_status_code acacia_tilemap3d_get_cell_size(acacia_entity entity, acacia_v
 acacia_status_code acacia_tilemap3d_set_cell_size(acacia_entity entity, acacia_vec3 cell_size);
 acacia_status_code acacia_tilemap3d_get_tile_anchor(acacia_entity entity, acacia_vec3* out_tile_anchor);
 acacia_status_code acacia_tilemap3d_set_tile_anchor(acacia_entity entity, acacia_vec3 tile_anchor);
-acacia_status_code acacia_tilemap3d_get_casts_shadows(acacia_entity entity, uint8_t* out_casts_shadows);
-acacia_status_code acacia_tilemap3d_set_casts_shadows(acacia_entity entity, uint8_t casts_shadows);
+acacia_status_code acacia_tilemap3d_get_shadow_casting_mode(acacia_entity entity, uint8_t* out_shadow_casting_mode);
+acacia_status_code acacia_tilemap3d_set_shadow_casting_mode(acacia_entity entity, uint8_t shadow_casting_mode);
+acacia_status_code acacia_tilemap3d_get_receive_shadows(acacia_entity entity, uint8_t* out_receive_shadows);
+acacia_status_code acacia_tilemap3d_set_receive_shadows(acacia_entity entity, uint8_t receive_shadows);
 acacia_status_code acacia_tilemap3d_get_cell_layout(acacia_entity entity, uint8_t* out_cell_layout);
 acacia_status_code acacia_tilemap3d_set_cell_layout(acacia_entity entity, uint8_t cell_layout);
 acacia_status_code acacia_tilemap3d_get_stagger_axis(acacia_entity entity, uint8_t* out_stagger_axis);

@@ -68,9 +68,10 @@ fn mesh_data(material: MaterialId) -> FfiMeshRenderer {
         material: *asset_id_as_bytes(&material.0),
         sort_order: 0,
         sort_layer: 0,
-        casts_shadows: 1,
+        shadow_casting_mode: crate::mesh_renderer::FfiShadowCastingMode::ON,
+        receive_shadows: 1,
         lightmap_scale: 1.0,
-        global_illumination: 0,
+        global_illumination: crate::mesh_renderer::FfiGlobalIllumination::PROBE_VOLUMES,
     }
 }
 

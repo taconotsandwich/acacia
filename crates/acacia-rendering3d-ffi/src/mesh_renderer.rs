@@ -1,6 +1,8 @@
 mod common;
-pub use common::{FfiMeshFilter, FfiMeshRef, FfiMeshRenderer};
-pub(crate) use common::{write_mesh_filter, write_mesh_renderer};
+pub use common::{FfiGlobalIllumination, FfiMeshFilter, FfiMeshRef, FfiMeshRenderer, FfiShadowCastingMode};
+pub(crate) use common::{
+    decode_shadow_casting_mode, encode_shadow_casting_mode, write_mesh_filter, write_mesh_renderer,
+};
 
 mod decal;
 pub(crate) use decal::write_decal;

@@ -103,6 +103,9 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
             let Some(renderer) = world.get_component::<MeshRenderer>(entity) else {
                 continue;
             };
+            if !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode()) {
+                continue;
+            }
             if let Some(vis) = visibility.as_deref()
                 && !vis.test(entity.index())
             {
@@ -143,6 +146,9 @@ pub(super) fn collect_draw_lists_for_camera(world: &mut acacia_ecs::World, job: 
                 let Some(skinned_renderer) = world.get_component::<SkinnedMeshRenderer>(entity) else {
                     continue;
                 };
+                if !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode()) {
+                    continue;
+                }
                 if let Some(vis) = visibility.as_deref()
                     && !vis.test(entity.index())
                 {

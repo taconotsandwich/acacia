@@ -11,11 +11,12 @@ use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
 use acacia_tilemap3d::engine::{
-    apply_tilemap_3d_casts_shadows, apply_tilemap_3d_cell_layout, apply_tilemap_3d_cell_size,
-    apply_tilemap_3d_hex_side_length, apply_tilemap_3d_stagger_axis, apply_tilemap_3d_stagger_index,
-    apply_tilemap_3d_tile_anchor, check_tilemap_3d_casts_shadows, check_tilemap_3d_cell_layout,
-    check_tilemap_3d_cell_size, check_tilemap_3d_hex_side_length, check_tilemap_3d_stagger_axis,
-    check_tilemap_3d_stagger_index, check_tilemap_3d_tile_anchor,
+    apply_tilemap_3d_cell_layout, apply_tilemap_3d_cell_size, apply_tilemap_3d_hex_side_length,
+    apply_tilemap_3d_receive_shadows, apply_tilemap_3d_shadow_casting_mode, apply_tilemap_3d_stagger_axis,
+    apply_tilemap_3d_stagger_index, apply_tilemap_3d_tile_anchor, check_tilemap_3d_cell_layout,
+    check_tilemap_3d_cell_size, check_tilemap_3d_hex_side_length, check_tilemap_3d_receive_shadows,
+    check_tilemap_3d_shadow_casting_mode, check_tilemap_3d_stagger_axis, check_tilemap_3d_stagger_index,
+    check_tilemap_3d_tile_anchor,
 };
 use acacia_tilemap3d::{Tilemap3D, TilemapCellLayout};
 use glam::Vec3;
@@ -94,35 +95,66 @@ pub extern "C" fn acacia_tilemap3d_set_tile_anchor(entity: FfiEntity, tile_ancho
     })
 }
 
-/// Read whether the tiles cast shadows: 1 or 0.
+/// Read the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided,
+/// 3 = ShadowsOnly.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_get_casts_shadows(entity: FfiEntity, out_casts_shadows: Out<'_, u8>) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_get_shadow_casting_mode(
+    entity: FfiEntity,
+    out_shadow_casting_mode: Out<'_, u8>,
+) -> StatusCode {
     acacia_ffi_abi::guard(|| {
-        if out_casts_shadows.is_null() {
-            return report("out_casts_shadows", ArgError::Null { len: None });
-        }
-        match read_component::<Tilemap3D>(Entity::from(entity), OVERLAY_KEY, MISSING) {
-            Ok(tilemap) => {
-                out_casts_shadows.write(u8::from(tilemap.casts_shadows()));
-                StatusCode::Ok
-            }
-            Err(status) => status,
-        }
+        read_code(entity, "out_shadow_casting_mode", out_shadow_casting_mode, |tilemap| {
+            tilemap.shadow_casting_mode() as u8
+        })
     })
 }
 
-/// Set whether the tiles cast shadows: any non-zero value turns them on.
+/// Set the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided,
+/// 3 = ShadowsOnly.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
-pub extern "C" fn acacia_tilemap3d_set_casts_shadows(entity: FfiEntity, casts_shadows: u8) -> StatusCode {
+pub extern "C" fn acacia_tilemap3d_set_shadow_casting_mode(entity: FfiEntity, shadow_casting_mode: u8) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        let Some(mode) = acacia_core::engine::shadow_casting_mode_from_u8(shadow_casting_mode) else {
+            set_last_error(&format!("shadow casting mode {shadow_casting_mode} is not below 4"));
+            return StatusCode::InvalidArgument;
+        };
+        write_component::<Tilemap3D, _, _>(
+            Entity::from(entity),
+            OVERLAY_KEY,
+            MISSING,
+            |tilemap| check_tilemap_3d_shadow_casting_mode(tilemap, mode),
+            apply_tilemap_3d_shadow_casting_mode,
+        )
+    })
+}
+
+/// Read whether the tilemap receives shadows: 1 or 0.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_get_receive_shadows(
+    entity: FfiEntity,
+    out_receive_shadows: Out<'_, u8>,
+) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        read_code(entity, "out_receive_shadows", out_receive_shadows, |tilemap| {
+            u8::from(tilemap.receive_shadows())
+        })
+    })
+}
+
+/// Set whether the tilemap receives shadows: any non-zero value turns them on.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_tilemap3d_set_receive_shadows(entity: FfiEntity, receive_shadows: u8) -> StatusCode {
     acacia_ffi_abi::guard(|| {
         write_component::<Tilemap3D, _, _>(
             Entity::from(entity),
             OVERLAY_KEY,
             MISSING,
-            |tilemap| check_tilemap_3d_casts_shadows(tilemap, casts_shadows != 0),
-            apply_tilemap_3d_casts_shadows,
+            |tilemap| check_tilemap_3d_receive_shadows(tilemap, receive_shadows != 0),
+            apply_tilemap_3d_receive_shadows,
         )
     })
 }

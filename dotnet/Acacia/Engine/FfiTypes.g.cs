@@ -2173,7 +2173,8 @@ internal struct FfiInstancedMeshRenderer
     public FfiAssetRef Material;
     public short SortOrder;
     public byte SortLayer;
-    public byte CastsShadows;
+    public ShadowCastingMode ShadowCastingMode;
+    public byte ReceiveShadows;
     public InstanceSpace Space;
 }
 
@@ -2183,10 +2184,11 @@ internal struct FfiInstancedMeshRenderer
 internal struct FfiMeshRenderer
 {
     public FfiAssetRef Material;
+    public float LightmapScale;
     public short SortOrder;
     public byte SortLayer;
-    public byte CastsShadows;
-    public float LightmapScale;
+    public ShadowCastingMode ShadowCastingMode;
+    public byte ReceiveShadows;
     public GlobalIllumination GlobalIllumination;
 }
 

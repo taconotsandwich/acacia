@@ -82,7 +82,8 @@ pub struct Tilemap3D {
     cells: TileData3D,
     cell_size: Vec3,
     tile_anchor: Vec3,
-    casts_shadows: bool,
+    shadow_casting_mode: acacia_core::ShadowCastingMode,
+    receive_shadows: bool,
     cell_layout: TilemapCellLayout,
     stagger_axis: TilemapStaggerAxis,
     stagger_index: TilemapStaggerIndex,
@@ -105,7 +106,8 @@ impl Tilemap3D {
             cells: TileData3D::new(),
             cell_size: Vec3::ONE,
             tile_anchor: Vec3::splat(0.5),
-            casts_shadows: true,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::On,
+            receive_shadows: true,
             cell_layout: TilemapCellLayout::Square,
             stagger_axis: TilemapStaggerAxis::default(),
             stagger_index: TilemapStaggerIndex::default(),
@@ -178,13 +180,31 @@ impl Tilemap3D {
         Ok(())
     }
 
-    pub fn casts_shadows(&self) -> bool {
-        self.casts_shadows
+    /// How tiles cast shadows, combined with each tile's own
+    /// [`ShadowCastingMode`](acacia_core::ShadowCastingMode): if either the
+    /// map or the tile is `Off`, the tile casts nothing; else the map's mode
+    /// counts if it is not `On`; else the tile's.
+    pub fn shadow_casting_mode(&self) -> acacia_core::ShadowCastingMode {
+        self.shadow_casting_mode
     }
 
-    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
-        if casts_shadows != self.casts_shadows {
-            self.casts_shadows = casts_shadows;
+    pub fn set_shadow_casting_mode(&mut self, shadow_casting_mode: acacia_core::ShadowCastingMode) {
+        if shadow_casting_mode != self.shadow_casting_mode {
+            self.shadow_casting_mode = shadow_casting_mode;
+            self.cells.touch_all();
+        }
+    }
+
+    /// Whether the tilemap receives shadows from shadow maps and screen-space
+    /// contact shadows. Cloud shadows, lightmaps, probes, and ambient light
+    /// are unaffected.
+    pub fn receive_shadows(&self) -> bool {
+        self.receive_shadows
+    }
+
+    pub fn set_receive_shadows(&mut self, receive_shadows: bool) {
+        if receive_shadows != self.receive_shadows {
+            self.receive_shadows = receive_shadows;
             self.cells.touch_all();
         }
     }

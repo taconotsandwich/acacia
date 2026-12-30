@@ -26,6 +26,7 @@ use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Mat4;
 
 use crate::ffi_types::{FfiInstanceSpace, FfiInstancedMeshRenderer, FfiMeshRef};
+use crate::mesh_renderer::{decode_shadow_casting_mode, encode_shadow_casting_mode};
 
 const OVERLAY_KEY: &str = "acacia.render3d.InstancedMeshRenderer";
 const MISSING: &str = "entity has no InstancedMeshRenderer";
@@ -62,7 +63,8 @@ fn encode_header(header: InstancedMeshHeader) -> FfiInstancedMeshRenderer {
         material: *header.material.0.value().as_bytes(),
         sort_order: header.sort_order.value(),
         sort_layer: header.sort_layer.index(),
-        casts_shadows: u8::from(header.casts_shadows),
+        shadow_casting_mode: encode_shadow_casting_mode(header.shadow_casting_mode),
+        receive_shadows: u8::from(header.receive_shadows),
         space: match header.space {
             InstanceSpace::Local => FfiInstanceSpace::LOCAL,
             InstanceSpace::World => FfiInstanceSpace::WORLD,
@@ -76,7 +78,8 @@ fn decode_header(ffi: &FfiInstancedMeshRenderer) -> Result<InstancedMeshHeader, 
         set_last_error(&format!("mesh: {err}"));
         StatusCode::InvalidArgument
     })?;
-    let casts_shadows = bool_from_u8(ffi.casts_shadows, "casts_shadows")?;
+    let shadow_casting_mode = decode_shadow_casting_mode(ffi.shadow_casting_mode)?;
+    let receive_shadows = bool_from_u8(ffi.receive_shadows, "receive_shadows")?;
     let space = match ffi.space {
         FfiInstanceSpace::LOCAL => InstanceSpace::Local,
         FfiInstanceSpace::WORLD => InstanceSpace::World,
@@ -88,7 +91,8 @@ fn decode_header(ffi: &FfiInstancedMeshRenderer) -> Result<InstancedMeshHeader, 
     Ok(InstancedMeshHeader {
         mesh,
         material: MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.material))),
-        casts_shadows,
+        shadow_casting_mode,
+        receive_shadows,
         sort_layer: SortLayer::new(ffi.sort_layer),
         sort_order: SortOrder::new(ffi.sort_order),
         space,

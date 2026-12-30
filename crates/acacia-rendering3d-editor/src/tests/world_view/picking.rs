@@ -61,3 +61,48 @@ fn mesh_triangles_follow_indices_and_skip_missing_corners() {
         vec![[Vec3::ZERO, Vec3::X, Vec3::Y]]
     );
 }
+
+#[test]
+fn nearest_mesh_skips_shadows_only_renderers() {
+    use std::sync::Arc;
+
+    use acacia_core::{AssetId, ShadowCastingMode};
+    use acacia_ecs::World;
+    use acacia_loader::Handle;
+    use acacia_mesh::primitives::cube_mesh;
+    use acacia_render3d::{MaterialId, MeshFilter, MeshRenderer};
+
+    let mut world = World::new();
+    world.register_component::<WorldTransform3D>("WorldTransform3D");
+    world.register_component::<MeshFilter>("MeshFilter");
+    world.register_component::<MeshRenderer>("MeshRenderer");
+
+    let handle = Handle::from_loaded(AssetId::new(), Arc::new(cube_mesh()));
+    let grid = world.spawn();
+    let shadows_only = world.spawn();
+    world.add_component(shadows_only, at(Vec3::new(0.0, 0.0, 0.0)));
+    world.add_component(
+        shadows_only,
+        acacia_render3d::engine::mesh_filter_from_handle(handle.clone()),
+    );
+    world.add_component(
+        shadows_only,
+        MeshRenderer::default()
+            .with_material(MaterialId(AssetId::new()))
+            .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly),
+    );
+
+    let visible = world.spawn();
+    world.add_component(visible, at(Vec3::new(0.0, 0.0, 2.0)));
+    world.add_component(visible, acacia_render3d::engine::mesh_filter_from_handle(handle));
+    world.add_component(
+        visible,
+        MeshRenderer::default()
+            .with_material(MaterialId(AssetId::new()))
+            .with_shadow_casting_mode(ShadowCastingMode::On),
+    );
+
+    let overlays = super::EditorOverlays3D { grid };
+    let picked = super::nearest_mesh(&world, &overlays, Vec3::new(0.0, 0.0, -5.0), Vec3::Z);
+    assert_eq!(picked.map(|(_, entity)| entity), Some(visible));
+}

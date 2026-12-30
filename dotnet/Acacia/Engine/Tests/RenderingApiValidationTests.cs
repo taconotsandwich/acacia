@@ -91,11 +91,12 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void MeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    public void MeshRenderer3D_RejectsEmptyMaterialAndInvalidShadowModeBeforeNativeCall()
     {
         var renderer = new MeshRenderer(TestEntity(91));
 
         Assert.Throws<ArgumentException>(() => renderer.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.ShadowCastingMode = (ShadowCastingMode)255);
     }
 
     [Fact]
@@ -107,11 +108,12 @@ public class RenderingApiValidationTests
     }
 
     [Fact]
-    public void SkinnedMeshRenderer3D_RejectsEmptyMaterialBeforeNativeCall()
+    public void SkinnedMeshRenderer3D_RejectsEmptyMaterialAndInvalidShadowModeBeforeNativeCall()
     {
         var renderer = new SkinnedMeshRenderer(TestEntity(93));
 
         Assert.Throws<ArgumentException>(() => renderer.Material = AssetRef<MaterialAsset>.Empty);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.ShadowCastingMode = (ShadowCastingMode)255);
     }
 
     [Fact]

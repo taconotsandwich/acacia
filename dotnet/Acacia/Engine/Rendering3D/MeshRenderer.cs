@@ -62,14 +62,34 @@ public sealed partial class MeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Whether this renderer participates in shadow-map passes.</summary>
-    public bool CastsShadows
+    /// <summary>
+    /// How this renderer participates in shadow-map and scene passes.
+    /// <see cref="Rendering3D.ShadowCastingMode.On"/> uses front-face culling; use
+    /// <see cref="Rendering3D.ShadowCastingMode.TwoSided"/> for single-sided shadow casters.
+    /// </summary>
+    public ShadowCastingMode ShadowCastingMode
     {
-        get => ReadBoolByte(ReadData().CastsShadows, nameof(CastsShadows));
+        get => ReadData().ShadowCastingMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            FfiMeshRenderer data = ReadData();
+            data.ShadowCastingMode = value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Whether this surface receives direct shadow maps and screen-space contact shadows.
+    /// Cloud shadows, baked lightmaps, reflection and light probes, and ambient light are unaffected.
+    /// </summary>
+    public bool ReceiveShadows
+    {
+        get => ReadBoolByte(ReadData().ReceiveShadows, nameof(ReceiveShadows));
         set
         {
             FfiMeshRenderer data = ReadData();
-            data.CastsShadows = value ? (byte)1 : (byte)0;
+            data.ReceiveShadows = value ? (byte)1 : (byte)0;
             WriteData(data);
         }
     }
@@ -80,17 +100,20 @@ public sealed partial class MeshRenderer : Renderer3D
         AssetRef<MaterialAsset> material,
         SortLayer sortLayer = default,
         SortOrder sortOrder = default,
-        bool castsShadows = true
+        ShadowCastingMode shadowCastingMode = ShadowCastingMode.On,
+        bool receiveShadows = true
     )
     {
         RuntimeReferenceGuards.RequireAssetId(material.Id, nameof(material));
+        EnumGuards.ThrowIfUndefined(shadowCastingMode, nameof(shadowCastingMode));
 
         var data = new FfiMeshRenderer
         {
             Material = FfiAssetRef.FromGuid(material.Id.Value),
             SortOrder = sortOrder.Value,
             SortLayer = sortLayer.Index,
-            CastsShadows = castsShadows ? (byte)1 : (byte)0,
+            ShadowCastingMode = shadowCastingMode,
+            ReceiveShadows = receiveShadows ? (byte)1 : (byte)0,
             GlobalIllumination = GlobalIllumination.ProbeVolumes,
             LightmapScale = 1.0f,
         };

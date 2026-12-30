@@ -64,14 +64,34 @@ public sealed partial class SkinnedMeshRenderer : Renderer3D
         }
     }
 
-    /// <summary>Whether this renderer participates in shadow-map passes.</summary>
-    public bool CastsShadows
+    /// <summary>
+    /// How this renderer participates in shadow-map and scene passes.
+    /// <see cref="Rendering3D.ShadowCastingMode.On"/> uses front-face culling; use
+    /// <see cref="Rendering3D.ShadowCastingMode.TwoSided"/> for single-sided shadow casters.
+    /// </summary>
+    public ShadowCastingMode ShadowCastingMode
     {
-        get => ReadBoolByte(ReadRendererData().CastsShadows, nameof(CastsShadows));
+        get => ReadRendererData().ShadowCastingMode;
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            FfiMeshRenderer data = ReadRendererData();
+            data.ShadowCastingMode = value;
+            WriteRendererData(data);
+        }
+    }
+
+    /// <summary>
+    /// Whether this surface receives direct shadow maps and screen-space contact shadows.
+    /// Cloud shadows, baked lightmaps, reflection and light probes, and ambient light are unaffected.
+    /// </summary>
+    public bool ReceiveShadows
+    {
+        get => ReadBoolByte(ReadRendererData().ReceiveShadows, nameof(ReceiveShadows));
         set
         {
             FfiMeshRenderer data = ReadRendererData();
-            data.CastsShadows = value ? (byte)1 : (byte)0;
+            data.ReceiveShadows = value ? (byte)1 : (byte)0;
             WriteRendererData(data);
         }
     }

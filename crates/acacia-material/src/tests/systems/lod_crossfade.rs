@@ -40,7 +40,7 @@ fn emit(prepared: PreparedRendererMaterial, draw_lists: &mut DrawLists, visible:
         entity: Entity::new(4, 0),
         meta: DrawMeta {
             material_id: MaterialId(AssetId::NIL),
-            casts_shadows: true,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: 0,
             sort_order: 0,
         },
@@ -237,7 +237,7 @@ fn lod_world() -> Option<LodScene> {
             material: lit,
             range: InstanceRange { first: 1, count: 2 },
             bounds: Aabb3D::new(Vec3::new(-0.5, -0.5, 4.5), Vec3::new(0.5, 0.5, 5.5)),
-            casts_shadows: true,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

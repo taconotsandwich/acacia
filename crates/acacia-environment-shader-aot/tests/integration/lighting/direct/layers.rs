@@ -358,7 +358,7 @@ fn shadow_casters_on_other_layers_still_cast_shadows() {
             caster,
             MeshRenderer::default()
                 .with_material(wall_material)
-                .with_casts_shadows(true),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On),
         );
         scene.world_mut().add_component(
             caster,

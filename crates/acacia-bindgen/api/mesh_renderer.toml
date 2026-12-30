@@ -29,6 +29,17 @@ public = true
 variants = ["Local", "World"]
 
 [[types]]
+name = "ShadowCastingMode"
+namespace = "Acacia.Engine.Rendering3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "rendering3d"
+public = true
+skip_csharp = true
+variants = ["Off", "On", "TwoSided", "ShadowsOnly"]
+
+[[types]]
 name = "InstancedMeshRenderer"
 kind = "struct"
 generate_ffi = true
@@ -39,7 +50,8 @@ fields = [
     { name = "material", type = "AssetRef<Material>" },
     { name = "sort_order", type = "i16" },
     { name = "sort_layer", type = "u8" },
-    { name = "casts_shadows", type = "u8" },
+    { name = "shadow_casting_mode", type = "ShadowCastingMode" },
+    { name = "receive_shadows", type = "u8" },
     { name = "space", type = "InstanceSpace" },
 ]
 
@@ -51,10 +63,11 @@ rust_module = "rendering3d"
 csharp_name = "FfiMeshRenderer"
 fields = [
     { name = "material", type = "AssetRef<Material>" },
+    { name = "lightmap_scale", type = "f32" },
     { name = "sort_order", type = "i16" },
     { name = "sort_layer", type = "u8" },
-    { name = "casts_shadows", type = "u8" },
-    { name = "lightmap_scale", type = "f32" },
+    { name = "shadow_casting_mode", type = "ShadowCastingMode" },
+    { name = "receive_shadows", type = "u8" },
     { name = "global_illumination", type = "GlobalIllumination" },
 ]
 

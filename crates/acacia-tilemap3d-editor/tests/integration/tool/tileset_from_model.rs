@@ -31,7 +31,7 @@ fn read_model_mesh(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &
         mesh: acacia_render3d::engine::mesh_filter_handle(&filter).id(),
         material: renderer.material().0,
         transform: *transform,
-        casts_shadows: renderer.casts_shadows(),
+        shadow_casting_mode: renderer.shadow_casting_mode(),
     }))
 }
 
@@ -129,7 +129,7 @@ fn assert_parts(tools: &TileTools, stored: &StoredTileset3D, collision: StoredTi
             tile.collision_mesh.is_none(),
             "mesh collision must retain the part transform"
         );
-        assert!(tile.casts_shadows);
+        assert_eq!(tile.shadow_casting_mode, acacia_core::ShadowCastingMode::On);
         assert_eq!(tile.parts.len(), 1);
         let part = &tile.parts[0];
         let (mesh_path, material_path) = match tile.name.as_str() {

@@ -10,7 +10,7 @@
 use acacia_api_desc::{FieldType, RoleScope};
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
-use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color};
+use acacia_core::{Asset, AssetId, AssetRef, ClockId, Color, ShadowCastingMode};
 use acacia_loader::Handle;
 
 use crate::error::NodeError;
@@ -399,6 +399,50 @@ impl DescriptorField for SortOrder {
     fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
         i16::decode_field(component, field, value).map(Self::new)
     }
+}
+
+/// Authored as one of `"Off"`, `"On"`, `"TwoSided"`, or `"ShadowsOnly"`.
+impl DescriptorField for ShadowCastingMode {
+    fn descriptor_field_type() -> FieldType {
+        acacia_api_desc::enum_field_type!(alloc::vec![
+            "Off".into(),
+            "On".into(),
+            "TwoSided".into(),
+            "ShadowsOnly".into(),
+        ])
+    }
+
+    fn descriptor_default() -> Self {
+        Self::default()
+    }
+
+    fn encode_field(&self) -> Value {
+        Value::String(self.name().into())
+    }
+
+    fn decode_field(component: &str, field: &str, value: &Value) -> Result<Self, NodeError> {
+        value
+            .as_str()
+            .and_then(Self::from_name)
+            .ok_or_else(|| field_error(component, field, "must be Off, On, TwoSided, or ShadowsOnly"))
+    }
+}
+
+/// Reject the legacy `CastsShadows` field key in authored component tables so
+/// scenes are never loaded silently with default shadow settings.
+pub fn reject_legacy_casts_shadows(component: &str, value: &Value) -> Result<(), NodeError> {
+    let table = expect_table(value, component)?;
+    if table.contains_key("CastsShadows") {
+        return Err(field_error(
+            component,
+            "CastsShadows",
+            concat!(
+                "legacy field `CastsShadows` was removed; use `ShadowCastingMode` ",
+                "(\"Off\", \"On\", \"TwoSided\", or \"ShadowsOnly\") and `ReceiveShadows`",
+            ),
+        ));
+    }
+    Ok(())
 }
 use alloc::format;
 use alloc::string::{String, ToString};

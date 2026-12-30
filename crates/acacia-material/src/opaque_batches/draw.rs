@@ -577,12 +577,14 @@ where
     Some(drive_rigid_motion_buckets(&mut target, &batches, buckets))
 }
 
-/// Draw GPU-culled shadow caster batches from `OpaqueBucket::Shadow` using `pipeline`
-/// and binding compacted instance data at group 1.
+/// Draw GPU-culled shadow caster batches from `OpaqueBucket::Shadow`, selecting
+/// `two_sided_pipeline` for two-sided caster runs and `culled_pipeline` otherwise,
+/// binding compacted instance data at group 1.
 pub(crate) fn draw_shadow_batches(
     pass: &mut RenderPass<'_>,
     res: &RenderResources<'_>,
-    pipeline: &RenderPipeline,
+    culled_pipeline: &RenderPipeline,
+    two_sided_pipeline: &RenderPipeline,
     model_layout: &BindGroupLayout,
     batches: &OpaqueBatches,
     buffers: CompactBufferIds,
@@ -600,7 +602,7 @@ pub(crate) fn draw_shadow_batches(
         compacted_buf,
         model_layout,
         multi_draw: res.gpu.supports_multi_draw_indirect(),
-        resolve_pipeline: |_| Ok(pipeline.clone()),
+        resolve_pipeline: |two_sided| Ok(if two_sided { two_sided_pipeline } else { culled_pipeline }.clone()),
     };
     let _ = drive_rigid_motion_buckets(&mut target, batches, &[super::builder::SHADOW_BATCH_BUCKET]);
 }

@@ -107,7 +107,6 @@ fn light(app: &mut App, gpu: &GpuDevice, camera: Entity, source: Source, control
                     }))
                     .to_world(),
             );
-            app.world.resource_mut::<acacia_light3d::ShadowConfig>().depth_bias = 0.0001;
             if matches!(control, Control::Blocked) {
                 super::super::rendering_path::shadow_occluder(app, Vec3::new(0.0, -40.0, 0.0), 8.0);
             }

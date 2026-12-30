@@ -48,16 +48,19 @@ pub(super) fn collect_static_instance_draws(
 ) {
     for draw in batches.draws() {
         let batch = draw.batch;
-        let shadow_owner = resources
-            .shadows
-            .as_ref()
-            .is_some_and(|shadows| shadows.owners.contains(&draw.owner.entity));
-        if batch.range.count == 0 || (!owners.contains(&draw.owner.entity) && !shadow_owner) {
+        let casts_shadows = acacia_core::engine::shadow_casting_mode_casts_shadows(batch.shadow_casting_mode);
+        let draws_in_scene = acacia_core::engine::shadow_casting_mode_draws_in_scene(batch.shadow_casting_mode);
+        let shadow_owner = casts_shadows
+            && resources
+                .shadows
+                .as_ref()
+                .is_some_and(|shadows| shadows.owners.contains(&draw.owner.entity));
+        if batch.range.count == 0 || ((!draws_in_scene || !owners.contains(&draw.owner.entity)) && !shadow_owner) {
             continue;
         }
         let center = batch.bounds.center();
         let radius = batch.bounds.half_extents().length();
-        let visible = owners.contains(&draw.owner.entity) && cull.admits(center, radius);
+        let visible = draws_in_scene && owners.contains(&draw.owner.entity) && cull.admits(center, radius);
         if !visible && !shadow_owner {
             continue;
         }
@@ -142,7 +145,7 @@ pub(super) fn collect_static_instance_draws(
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
                     material_passes: prepared.material_passes,
-                    casts_shadows: batch.casts_shadows,
+                    shadow_casting_mode: batch.shadow_casting_mode,
                     sort_key,
                     crossfade: false,
                     double_sided: prepared.double_sided,

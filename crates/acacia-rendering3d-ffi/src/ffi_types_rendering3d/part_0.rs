@@ -471,13 +471,25 @@ impl FfiInstanceSpace {
 }
 
 #[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiShadowCastingMode(pub u8);
+
+impl FfiShadowCastingMode {
+    pub const OFF: Self = Self(0);
+    pub const ON: Self = Self(1);
+    pub const TWO_SIDED: Self = Self(2);
+    pub const SHADOWS_ONLY: Self = Self(3);
+}
+
+#[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiInstancedMeshRenderer {
     pub mesh: FfiMeshRef,
     pub material: [u8; 16],
     pub sort_order: i16,
     pub sort_layer: u8,
-    pub casts_shadows: u8,
+    pub shadow_casting_mode: FfiShadowCastingMode,
+    pub receive_shadows: u8,
     pub space: FfiInstanceSpace,
 }
 const _: () = {
@@ -486,28 +498,31 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, material) == 32);
     assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, sort_order) == 48);
     assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, sort_layer) == 50);
-    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, casts_shadows) == 51);
-    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, space) == 52);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, shadow_casting_mode) == 51);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, receive_shadows) == 52);
+    assert!(core::mem::offset_of!(FfiInstancedMeshRenderer, space) == 53);
 };
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FfiMeshRenderer {
     pub material: [u8; 16],
+    pub lightmap_scale: f32,
     pub sort_order: i16,
     pub sort_layer: u8,
-    pub casts_shadows: u8,
-    pub lightmap_scale: f32,
+    pub shadow_casting_mode: FfiShadowCastingMode,
+    pub receive_shadows: u8,
     pub global_illumination: FfiGlobalIllumination,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiMeshRenderer>() == 28);
     assert!(core::mem::offset_of!(FfiMeshRenderer, material) == 0);
-    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_order) == 16);
-    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_layer) == 18);
-    assert!(core::mem::offset_of!(FfiMeshRenderer, casts_shadows) == 19);
-    assert!(core::mem::offset_of!(FfiMeshRenderer, lightmap_scale) == 20);
-    assert!(core::mem::offset_of!(FfiMeshRenderer, global_illumination) == 24);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, lightmap_scale) == 16);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_order) == 20);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, sort_layer) == 22);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, shadow_casting_mode) == 23);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, receive_shadows) == 24);
+    assert!(core::mem::offset_of!(FfiMeshRenderer, global_illumination) == 25);
 };
 
 #[repr(C)]

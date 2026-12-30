@@ -34,6 +34,9 @@ pub(super) fn needed_variants(world: &World, store: &crate::MaterialStore) -> Ne
         &acacia_render3d::MeshRenderer,
         &acacia_render3d::SkinnedMeshRenderer,
     ), acacia_ecs::IncludeInactive, ()>(|(_, (renderer, _))| {
+        if !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode()) {
+            return;
+        }
         let Some(material) = store.material(renderer.material()) else {
             return;
         };

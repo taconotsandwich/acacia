@@ -185,7 +185,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
-                let Some(cube_pipeline) = shadow_pipeline.pipeline_for(
+                let Some((cube_pipeline, cube_two_sided)) = shadow_pipeline.pipelines_for(
                     res.gpu,
                     pipeline::ShadowPipelineVariant::PointCubeMultiview,
                     cube_bias,
@@ -228,7 +228,15 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, point_cube_resolution, point_cube_resolution);
                 pass.set_bind_group(0, &cube_vp_bg, &[]);
-                draw_culled_shadow_casters(pass, res, &cube_pipeline, &shadow_pipeline, plan, *cull_ids);
+                draw_culled_shadow_casters(
+                    pass,
+                    res,
+                    &cube_pipeline,
+                    &cube_two_sided,
+                    &shadow_pipeline,
+                    plan,
+                    *cull_ids,
+                );
             });
         });
     }
@@ -281,7 +289,7 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 let Some((plan, cull_ids)) = cull_ids.as_ref() else {
                     return;
                 };
-                let Some(spot_pipeline) = shadow_pipeline.pipeline_for(
+                let Some((spot_pipeline, spot_two_sided)) = shadow_pipeline.pipelines_for(
                     res.gpu,
                     pipeline::ShadowPipelineVariant::SpotMultiview,
                     window_bias,
@@ -325,7 +333,15 @@ pub(super) fn build_frame(graph: &mut RhiRenderGraph, world: &World) {
                 pass.set_viewport(0.0, 0.0, res_f, res_f, 0.0, 1.0);
                 pass.set_scissor_rect(0, 0, spot_array_resolution, spot_array_resolution);
                 pass.set_bind_group(0, &spot_vp_bg, &[]);
-                draw_culled_shadow_casters(pass, res, &spot_pipeline, &shadow_pipeline, plan, *cull_ids);
+                draw_culled_shadow_casters(
+                    pass,
+                    res,
+                    &spot_pipeline,
+                    &spot_two_sided,
+                    &shadow_pipeline,
+                    plan,
+                    *cull_ids,
+                );
             });
         });
     }
@@ -394,18 +410,27 @@ fn build_layer(
                 return;
             };
             let pass = ctx.pass();
-            let Some(depth_pipeline) = pipeline.pipeline_for(
-                res.gpu,
-                pipeline::ShadowPipelineVariant::Single,
-                shadow.bias,
-                uses_area_shadow_pipeline(shadow.kind),
-            ) else {
+            let variant = match shadow.kind {
+                LocalShadowKind::PointFace => pipeline::ShadowPipelineVariant::PointFace,
+                LocalShadowKind::Area | LocalShadowKind::Spot => pipeline::ShadowPipelineVariant::Single,
+            };
+            let Some((depth_pipeline, two_sided_pipeline)) =
+                pipeline.pipelines_for(res.gpu, variant, shadow.bias, uses_area_shadow_pipeline(shadow.kind))
+            else {
                 return;
             };
             pass.set_viewport(0.0, 0.0, resolution as f32, resolution as f32, 0.0, 1.0);
             pass.set_scissor_rect(0, 0, resolution, resolution);
             pass.set_bind_group(0, &group, &[]);
-            draw_culled_shadow_casters(pass, res, &depth_pipeline, &pipeline, plan, *cull_ids);
+            draw_culled_shadow_casters(
+                pass,
+                res,
+                &depth_pipeline,
+                &two_sided_pipeline,
+                &pipeline,
+                plan,
+                *cull_ids,
+            );
         });
     });
 }

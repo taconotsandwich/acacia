@@ -21,6 +21,7 @@ use crate::components::MaterialId;
 use crate::instance_buffer::InstanceData;
 use crate::instance_table::{InstanceTable, layer_mask, upload_instance_table};
 use crate::runtime_mesh::RuntimeMeshHandle;
+use acacia_core::ShadowCastingMode;
 
 /// Who owns a set of static instances: an entity and a key the owner picks,
 /// such as a tilemap chunk.
@@ -55,7 +56,7 @@ pub struct StaticInstanceBatch {
     pub range: InstanceRange,
     /// World-space bounds of every instance in the range.
     pub bounds: Aabb3D,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: ShadowCastingMode,
     pub sort_layer: SortLayer,
     pub sort_order: SortOrder,
     /// True when at least one instance in this batch changed its world transform
