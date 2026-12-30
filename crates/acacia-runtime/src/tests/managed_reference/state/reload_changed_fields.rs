@@ -121,6 +121,7 @@ fn live_field_conversions_keep_convertible_values_and_warn_once_per_fallback() {
         ("IntToRef", "int", "[Reference]"),
         ("RefToInt", "[Reference]", "int"),
         ("FailingList", "List<int>", "List<short>"),
+        ("FailingStructList[].Score", "int", "string"),
     ];
     assert_eq!(
         warned.len(),
@@ -167,6 +168,35 @@ fn live_field_conversions_keep_convertible_values_and_warn_once_per_fallback() {
                 acacia_binary::f32_to_value(10.0),
                 acacia_binary::f32_to_value(20.0),
             ])
+        );
+        assert_eq!(
+            fields["EvolvingStructList"],
+            Value::Array(vec![Value::Table(acacia_binary::Table::from([
+                ("Name".to_owned(), Value::String("Sword".to_owned())),
+                ("Count".to_owned(), acacia_binary::f32_to_value(3.0)),
+                ("Bonus".to_owned(), acacia_binary::f32_to_value(0.0)),
+            ]))])
+        );
+        assert_eq!(
+            fields["EvolvingStructMap"],
+            Value::Array(vec![Value::Table(acacia_binary::Table::from([
+                ("Key".to_owned(), Value::String("main".to_owned())),
+                (
+                    "Value".to_owned(),
+                    Value::Table(acacia_binary::Table::from([
+                        ("Name".to_owned(), Value::String("Shield".to_owned())),
+                        ("Count".to_owned(), acacia_binary::f32_to_value(5.0)),
+                        ("Bonus".to_owned(), acacia_binary::f32_to_value(0.0)),
+                    ]))
+                ),
+            ]))])
+        );
+        assert_eq!(
+            fields["FailingStructList"],
+            Value::Array(vec![Value::Table(acacia_binary::Table::from([
+                ("Name".to_owned(), Value::String("fallback".to_owned())),
+                ("Score".to_owned(), Value::String("zero".to_owned())),
+            ]))])
         );
     }
     assert!(is_enabled(&game, enabled, PROBE));

@@ -100,8 +100,9 @@ Package: `acacia-core`. Zone: runtime.
 10. A `PendingScriptFields` record of live fields has the form of an
     authored one, keeps each field's old type in memory only (no file,
     packet or route holds it), and may hold infinite or NaN numbers; on
-    attach, convertible values keep their data and incompatible ones keep
-    the initializer.
+    attach, convertible values keep their data (aggregates drop removed
+    leaves and default-initialize added leaves) and incompatible ones keep
+    the initializer, naming the incompatible aggregate leaf when one fails.
 
 ## Dependencies
 
