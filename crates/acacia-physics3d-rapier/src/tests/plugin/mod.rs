@@ -12,6 +12,7 @@ use acacia_physics3d::{
     PhysicsDebugConfig, PhysicsSettings3D, PhysicsWorld3D, Rigidbody3D,
 };
 
+mod character;
 mod enablement;
 mod forces;
 mod kinematic_moves;

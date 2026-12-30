@@ -18,7 +18,8 @@ fn resolve_motion_no_obstacles() {
     let motion = Vec3::new(1.0, 0.0, 0.0);
     let start = Vec3::ZERO;
 
-    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &physics_world);
+    let (new_pos, flags, ground_entity, _ground_normal) =
+        resolve_motion(&controller, start, motion, &physics_world, None);
 
     assert!((new_pos.x - 1.0).abs() < 1e-5, "x should be 1.0, was {}", new_pos.x);
     assert!(!flags.contains(CollisionFlags::BELOW));
@@ -59,7 +60,7 @@ fn slow_rise_is_not_snapped_to_ground() {
     let start = Vec3::new(0.0, rest_y, 0.0);
     let motion = Vec3::new(0.0, rise, 0.0);
 
-    let (new_pos, flags, _ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, _ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
     assert!(
         (new_pos.y - (rest_y + rise)).abs() < 1e-3,
@@ -89,7 +90,7 @@ fn lateral_motion_still_snaps_to_ground() {
     let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
     let motion = Vec3::new(0.1, 0.0, 0.0);
 
-    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
     assert!(
         (new_pos.y - settle_y).abs() < 1e-3,
@@ -158,7 +159,7 @@ fn penetrating_box_escapes_and_walks() {
     let mut total_x = 0.0;
     let mut escaped_frame = None;
     for frame in 0..16 {
-        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world);
+        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world, None);
         total_x += new_pos.x - position.x;
         // Escaped once the bottom face is at/above the floor (within skin).
         if escaped_frame.is_none() && new_pos.y - half.y >= -1e-4 {
@@ -199,7 +200,7 @@ fn penetrating_capsule_escapes_and_walks() {
     let mut total_x = 0.0;
     let mut escaped_frame = None;
     for frame in 0..16 {
-        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world);
+        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world, None);
         total_x += new_pos.x - position.x;
         if escaped_frame.is_none() && new_pos.y >= rest_y - 1e-3 {
             escaped_frame = Some(frame);
@@ -239,7 +240,7 @@ fn resting_contact_does_not_jitter() {
     let mut min_y = f32::MAX;
     let mut max_y = f32::MIN;
     for _ in 0..32 {
-        let (new_pos, flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world);
+        let (new_pos, flags, _ge, _gn) = resolve_motion(&controller, position, walk, &world, None);
         assert!(
             flags.contains(CollisionFlags::BELOW),
             "resting walk should stay grounded"
@@ -275,7 +276,7 @@ fn deep_overlap_resolves_without_overshoot() {
     let mut prev_y = position.y;
     let mut settled = false;
     for _ in 0..32 {
-        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, Vec3::ZERO, &world);
+        let (new_pos, _flags, _ge, _gn) = resolve_motion(&controller, position, Vec3::ZERO, &world, None);
         assert!(
             new_pos.is_finite(),
             "depenetration produced a non-finite position: {new_pos:?}"
@@ -378,7 +379,7 @@ fn descent_still_snaps_to_ground() {
     let start = Vec3::new(0.0, rest_y + 0.05, 0.0);
     let motion = Vec3::new(0.0, -0.02, 0.0);
 
-    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world);
+    let (new_pos, flags, ground_entity, _ground_normal) = resolve_motion(&controller, start, motion, &world, None);
 
     assert!(
         new_pos.y <= start.y + 1e-4 && (new_pos.y - settle_y).abs() < 1e-2,

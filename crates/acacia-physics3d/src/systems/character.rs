@@ -88,8 +88,15 @@ pub fn resolve_motion(
     start_position: Vec3,
     motion: Vec3,
     physics_world: &PhysicsWorld3D,
+    self_entity: Option<Entity>,
 ) -> (Vec3, CollisionFlags, Option<Entity>, Vec3) {
-    resolve_character_motion(controller, start_position, motion, &WorldQuery3D(physics_world), None)
+    resolve_character_motion(
+        controller,
+        start_position,
+        motion,
+        &WorldQuery3D(physics_world),
+        self_entity,
+    )
 }
 
 pub fn character_move_3d(
@@ -101,8 +108,13 @@ pub fn character_move_3d(
 
     for (entity, mut controller, mut transform) in query.iter_mut() {
         let motion = motion_buffer.motion_map.remove(&entity).unwrap_or(Vec3::ZERO);
-        let (new_position, flags, ground_entity, ground_normal) =
-            resolve_motion(&controller, transform.local_position(), motion, &physics_world);
+        let (new_position, flags, ground_entity, ground_normal) = resolve_motion(
+            &controller,
+            transform.local_position(),
+            motion,
+            &physics_world,
+            Some(entity),
+        );
         update_character_controller_state(
             &mut controller,
             transform.local_position(),
