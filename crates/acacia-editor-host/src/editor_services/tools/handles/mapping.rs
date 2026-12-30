@@ -200,7 +200,6 @@ pub(super) fn begin_drag(
     hit: HandleHit,
     camera: &GizmoCameraView,
     snap: GizmoSnapSpec,
-    pixel_grid_snap_2d: bool,
     cursor: Vec2,
 ) -> Option<ActiveHandleDrag> {
     let (start_value, drag, part, face, start_pose) = match (handle.spec.clone(), hit) {
@@ -402,7 +401,6 @@ pub(super) fn begin_drag(
         ),
         _ => return None,
     };
-    let _ = pixel_grid_snap_2d;
     Some(ActiveHandleDrag {
         tool_id: tool_id.to_owned(),
         id: handle.id,

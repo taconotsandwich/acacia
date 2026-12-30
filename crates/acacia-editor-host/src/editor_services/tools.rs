@@ -221,17 +221,16 @@ impl EditorServices {
         };
         match drawn {
             Ok(output) => {
-                let (valid_shapes, errors, valid_handles) = {
+                let (valid_shapes, errors) = {
                     let mut tool = self.extension_tool.borrow_mut();
                     let (valid_shapes, mut errors) = tool.accept_shapes(id, output.shapes);
                     let mut reported = std::mem::take(&mut tool.reported);
-                    let (valid_handles, handle_errors) = tool.handles.accept_handles(id, output.handles, &mut reported);
+                    let handle_errors = tool.handles.accept_handles(id, output.handles, &mut reported);
                     tool.reported = reported;
                     tool.handles.mark_drawn();
                     errors.extend(handle_errors);
-                    (valid_shapes, errors, valid_handles)
+                    (valid_shapes, errors)
                 };
-                let _ = valid_handles;
                 let reported_any = !errors.is_empty();
                 for error in errors {
                     self.report_tool_error(error);

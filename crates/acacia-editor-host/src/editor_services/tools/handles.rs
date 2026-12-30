@@ -136,7 +136,7 @@ impl ToolHandleState {
         tool_id: &str,
         handles: Vec<ToolHandle>,
         reported: &mut HashSet<String>,
-    ) -> (Vec<ToolHandle>, Vec<String>) {
+    ) -> Vec<String> {
         let mut errors = Vec::new();
         if let Err(error) = validate_tool_handles(&handles) {
             let message = format!("Editor tool '{tool_id}' drew an invalid handle: {error}");
@@ -144,15 +144,14 @@ impl ToolHandleState {
                 errors.push(message);
             }
             let mut seen = HashSet::with_capacity(handles.len());
-            let valid: Vec<ToolHandle> = handles
+            self.declared = handles
                 .into_iter()
                 .filter(|handle| handle.validate().is_ok() && seen.insert(handle.id))
                 .collect();
-            self.declared = valid.clone();
-            return (valid, errors);
+            return errors;
         }
-        self.declared = handles.clone();
-        (handles, errors)
+        self.declared = handles;
+        errors
     }
 
     pub(super) fn clear(&mut self) {
@@ -302,8 +301,8 @@ impl EditorServices {
         cursor: Vec2,
         modifiers: ToolModifiers,
     ) {
-        let (snap_spec, pixel_grid_snap_2d) = self.effective_handle_snap(handle.snap);
-        let Some(mut active) = begin_drag(tool_id, handle, hit, camera, snap_spec, pixel_grid_snap_2d, cursor) else {
+        let (snap_spec, _) = self.effective_handle_snap(handle.snap);
+        let Some(mut active) = begin_drag(tool_id, handle, hit, camera, snap_spec, cursor) else {
             return;
         };
         let is_button = active.is_button();
