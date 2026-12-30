@@ -7,7 +7,7 @@ use acacia_input_core::provider::{
     ControlInfo, InputDeviceDescription, InputProvider, QueuedInputEvent, RawInputEvent,
 };
 use acacia_input_core::raw::{KEY_NAMES, TextInputEvent, touch::MAX_FINGERS};
-use acacia_input_core::types::{InputControlBindingKind, InputValue};
+use acacia_input_core::types::{InputControlBindingKind, InputValue, MotionSensorPermission};
 use acacia_window::{PointerButton, PointerId, PointerKind, WindowEventKind, WindowWheelPhase, WindowWheelUnit};
 use winit::event::{MouseScrollDelta, TouchPhase};
 use winit::keyboard::{Key, KeyCode, ModifiersState, NamedKey, PhysicalKey};
@@ -224,6 +224,11 @@ pub(super) struct WinitInputQueue {
     /// Labels the platform backend read from a new keyboard layout, for
     /// the provider's next poll.
     key_labels: Option<KeyLabels>,
+    /// Dynamically registered platform devices (pen, motion sensors) beyond
+    /// the always-present Keyboard (0) and Mouse (1).
+    extra_devices: Vec<InputDeviceDescription>,
+    /// Optional platform motion sensor controller (Web, Android, iOS).
+    motion_sensors: Option<Box<dyn super::pen_and_sensors::MotionSensorBackend>>,
 }
 
 pub(super) type SharedInputQueue = Arc<Mutex<WinitInputQueue>>;
@@ -235,6 +240,29 @@ impl WinitInputQueue {
 
     pub(super) fn push_text(&mut self, event: TextInputEvent) {
         self.text_events.push(event);
+    }
+
+    #[cfg(any(
+        test,
+        target_arch = "wasm32",
+        target_os = "windows",
+        target_os = "android",
+        target_os = "ios"
+    ))]
+    pub(super) fn ensure_device(&mut self, description: InputDeviceDescription) {
+        if !self.extra_devices.iter().any(|device| device.id == description.id) {
+            self.extra_devices.push(description);
+        }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    pub(super) fn remove_device(&mut self, id: InputDeviceId) {
+        self.extra_devices.retain(|device| device.id != id);
+    }
+
+    #[cfg(any(test, target_arch = "wasm32", target_os = "android", target_os = "ios"))]
+    pub(super) fn install_motion_sensors(&mut self, backend: Box<dyn super::pen_and_sensors::MotionSensorBackend>) {
+        self.motion_sensors = Some(backend);
     }
 
     #[cfg(any(
@@ -301,6 +329,20 @@ impl WinitInputProvider {
     }
 }
 
+fn sync_extra_devices(devices: &mut Vec<InputDeviceDescription>, extra: &[InputDeviceDescription]) {
+    const BASE_DEVICE_COUNT: usize = 2;
+    if devices.len() == BASE_DEVICE_COUNT + extra.len()
+        && devices[BASE_DEVICE_COUNT..]
+            .iter()
+            .zip(extra)
+            .all(|(left, right)| left.id == right.id && left.layout == right.layout)
+    {
+        return;
+    }
+    devices.truncate(BASE_DEVICE_COUNT);
+    devices.extend(extra.iter().cloned());
+}
+
 fn keyboard_controls() -> Vec<ControlInfo> {
     KEY_NAMES
         .iter()
@@ -316,9 +358,14 @@ impl InputProvider for WinitInputProvider {
         controls: &mut ControlPathInterner,
     ) {
         let mut queue = self.queue.lock().expect("input queue lock poisoned");
+        let queue = &mut *queue;
+        if let Some(backend) = queue.motion_sensors.as_mut() {
+            backend.poll(&mut queue.control_events, &mut queue.extra_devices);
+        }
         if let Some(labels) = queue.key_labels.take() {
             self.key_labels = labels;
         }
+        sync_extra_devices(&mut self.devices, &queue.extra_devices);
         queue.drain_into(events, text_events, controls);
     }
 
@@ -334,6 +381,30 @@ impl InputProvider for WinitInputProvider {
 
     fn set_haptics(&mut self, _device_id: InputDeviceId, _low: f32, _high: f32, _duration_secs: f32) {}
     fn stop_haptics(&mut self, _device_id: InputDeviceId) {}
+
+    fn set_motion_sensors_enabled(&mut self, enabled: bool) {
+        let mut queue = self.queue.lock().expect("input queue lock poisoned");
+        let queue = &mut *queue;
+        if let Some(backend) = queue.motion_sensors.as_mut() {
+            backend.set_enabled(enabled);
+            if !enabled {
+                queue.extra_devices.retain(|device| {
+                    !matches!(
+                        device.id,
+                        super::pen_and_sensors::GYROSCOPE_DEVICE_ID
+                            | super::pen_and_sensors::ACCELEROMETER_DEVICE_ID
+                            | super::pen_and_sensors::ATTITUDE_SENSOR_DEVICE_ID
+                    )
+                });
+            }
+        }
+        sync_extra_devices(&mut self.devices, &queue.extra_devices);
+    }
+
+    fn motion_sensor_permission(&self) -> Option<MotionSensorPermission> {
+        let queue = self.queue.lock().expect("input queue lock poisoned");
+        queue.motion_sensors.as_ref().map(|backend| backend.permission())
+    }
 }
 
 #[cfg(target_arch = "wasm32")]

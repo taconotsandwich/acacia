@@ -22,6 +22,7 @@ mod monitor;
 mod monitors;
 #[cfg(target_os = "macos")]
 mod open_files;
+mod pen_and_sensors;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
