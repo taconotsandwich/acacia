@@ -66,7 +66,15 @@ impl Plugin for RenderCorePlugin {
         #[cfg(feature = "immediate")]
         {
             #[cfg(not(feature = "server"))]
-            app.add_plugin(acacia_gizmos::GizmosPlugin);
+            {
+                app.add_plugin(acacia_gizmos::GizmosPlugin);
+                if app.world.get_resource::<crate::CameraRenderers>().is_none() {
+                    app.add_resource(crate::CameraRenderers::default());
+                }
+                app.world
+                    .resource_mut::<crate::CameraRenderers>()
+                    .register_kind_initializer(crate::CameraSourceKind::Camera2D, insert_camera2d_immediate_overlay);
+            }
             prepare_immediate_draw_gpu(&mut app.world);
             app.schedule
                 .add_exclusive_system(Phase::EarlyUpdate, prepare_immediate_draw_gpu);
@@ -182,6 +190,13 @@ impl Plugin for RenderCorePlugin {
             // loader they fail to load rather than draw as a stand-in.
             acacia_loader::engine::require_loader::<acacia_image::Texture>(&mut server);
         }
+    }
+}
+
+#[cfg(all(feature = "immediate", not(feature = "server")))]
+fn insert_camera2d_immediate_overlay(pipeline: &mut crate::AcaciaRenderer) {
+    if !pipeline.has_feature(crate::immediate::IMMEDIATE_OVERLAY_FEATURE_ID) {
+        pipeline.add_feature(Box::new(crate::AcaciaImmediateOverlayFeature));
     }
 }
 

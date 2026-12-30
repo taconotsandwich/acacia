@@ -233,11 +233,11 @@ fn a_mixed_player_draws_its_2d_cameras_in_order() {
     for (packages, list) in [
         (
             &mixed[..],
-            "sprites vfx_billboard ui_world_space ui_screen_camera ui_overlay",
+            "sprites immediate_overlay vfx_billboard ui_world_space ui_screen_camera ui_overlay",
         ),
         (
             &mixed_lit[..],
-            "sprites light2d ui_world_space ui_screen_camera ui_overlay",
+            "sprites light2d immediate_overlay ui_world_space ui_screen_camera ui_overlay",
         ),
     ] {
         let app = composed(packages);

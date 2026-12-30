@@ -16,7 +16,8 @@ use crate::reactive::REACTIVE;
 use crate::target_settings::RenderTargetSettings;
 
 use super::feature::{
-    depth_batches_for_camera, overlay_batch_for_camera, overlay_labels_for_camera, world_view_projection,
+    IMMEDIATE_OVERLAY_FEATURE_ID, batch_2d_for_mask, depth_batches_for_camera, labels_2d_for_mask,
+    overlay_batch_for_camera, overlay_labels_for_camera, world_view_projection,
 };
 use super::{AcaciaImmediateDepthFeature, AcaciaImmediateOverlayFeature};
 
@@ -374,5 +375,175 @@ fn gizmo_label_matrix_projects_on_screen_and_rejects_behind_camera() {
     assert!(
         crate::world_text::gizmo_label_matrix(Vec3::new(0.0, 0.0, -100.0), [20.0, 10.0], vp, viewport).is_none(),
         "anchor beyond the far plane must not project"
+    );
+}
+
+#[test]
+fn world3d_overlay_excludes_2d_primitives_and_labels_without_layer_2d_view() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(world_view(RenderViewSpace::World3D));
+    app.world.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: 0b0010,
+    });
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
+        s.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        s.marker(Vec2::ZERO, 8.0, acacia_gizmos::GizmoMarkerShape::Dot, CoreColor::WHITE);
+        s.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::WHITE);
+        s.label(Vec2::ZERO, "2d-depth", CoreColor::WHITE, 12.0);
+        s.with_depth_mode(GizmoDepthMode::Occluded(0.25))
+            .line(Vec2::ZERO, Vec2::Y, CoreColor::WHITE);
+        let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
+        ov.line(Vec2::ZERO, Vec2::X, CoreColor::RED);
+        ov.marker(Vec2::X, 8.0, acacia_gizmos::GizmoMarkerShape::Square, CoreColor::GREEN);
+        ov.triangle(Vec2::ZERO, Vec2::X, Vec2::Y, CoreColor::BLUE);
+        ov.label(Vec2::Y, "2d-overlay", CoreColor::WHITE, 12.0);
+    }
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0001));
+        let mut ov = s.with_depth_mode(GizmoDepthMode::Overlay);
+        ov.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        ov.label(Vec2::ZERO, "2d-masked-overlay", CoreColor::WHITE, 12.0);
+    }
+
+    app.world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
+    crate::world_text::world_text_prepare_system(&mut app.world);
+
+    assert!(
+        depth_batches_for_camera(&app.world).is_none(),
+        "batch_2d primitives must not enter the 3D depth pass"
+    );
+    assert!(
+        overlay_batch_for_camera(&app.world, RenderViewSpace::World3D).is_none(),
+        "World3D overlay must exclude all batch_2d primitives without a composited Camera2D layer"
+    );
+    assert!(
+        overlay_labels_for_camera(&app.world, RenderViewSpace::World3D).is_empty(),
+        "World3D overlay must exclude all 2D labels without a composited Camera2D layer"
+    );
+
+    let mut graph = RhiRenderGraph::new(64, 64);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
+    let pass_count = graph.pass_count();
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &app.world);
+    assert_eq!(
+        graph.pass_count(),
+        pass_count,
+        "World3D output without a composited 2D layer must not schedule immediate_overlay for batch_2d"
+    );
+
+    let overlay2 = overlay_batch_for_camera(&app.world, RenderViewSpace::World2D)
+        .expect("World2D overlay must include all unmasked batch_2d");
+    assert_eq!(overlay2.segments.len(), 3);
+    assert_eq!(overlay2.markers.len(), 2);
+    assert_eq!(overlay2.triangles.len(), 2);
+    assert_eq!(overlay_labels_for_camera(&app.world, RenderViewSpace::World2D).len(), 2);
+}
+
+#[test]
+fn world3d_overlay_uses_composited_layer_2d_view_and_culling_mask() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+    app.world.insert_resource(world_view(RenderViewSpace::World3D));
+    app.world.insert_resource(CurrentRenderCamera {
+        entity: None,
+        is_main: true,
+        target_texture: None,
+        kind: None,
+        culling_mask: 0b0001,
+    });
+
+    let mut g2 = Gizmos2D::new();
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0010));
+        s.line(Vec2::ZERO, Vec2::X, CoreColor::WHITE);
+        s.label(Vec2::ZERO, "2d-default", CoreColor::WHITE, 12.0);
+    }
+    {
+        let mut s = g2.with_layer_mask(RenderLayerMask::new(0b0100));
+        s.line(Vec2::ZERO, Vec2::Y, CoreColor::RED);
+        s.label(Vec2::Y, "2d-other-layer", CoreColor::RED, 12.0);
+    }
+
+    app.world.insert_resource(collect_frame(&g2, &Gizmos3D::new()));
+    crate::world_text::world_text_prepare_system(&mut app.world);
+
+    let matched = batch_2d_for_mask(&app.world, 0b0010).expect("layer mask must match 2D primitive");
+    assert_eq!(matched.segments.len(), 1);
+    assert_eq!(labels_2d_for_mask(&app.world, 0b0010).len(), 1);
+    assert!(batch_2d_for_mask(&app.world, 0b1000).is_none());
+    assert!(labels_2d_for_mask(&app.world, 0b1000).is_empty());
+
+    let mut graph = RhiRenderGraph::new(64, 64);
+    graph.import_texture("swapchain", GpuTextureId::PLACEHOLDER);
+    graph.set_layer_2d_view(Mat4::IDENTITY, crate::CameraViewport::FULL, 0b1000);
+    let pass_count = graph.pass_count();
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &app.world);
+    assert_eq!(
+        graph.pass_count(),
+        pass_count,
+        "composited 2D layer with a non-matching culling mask must not schedule immediate_overlay"
+    );
+
+    graph.set_layer_2d_view(Mat4::IDENTITY, crate::CameraViewport::FULL, 0b0010);
+    crate::engine::run_feature_passes(&AcaciaImmediateOverlayFeature, &mut graph, &app.world);
+    assert_eq!(
+        graph.pass_count(),
+        pass_count + 1,
+        "composited 2D layer with a matching culling mask must schedule immediate_overlay for default-mode batch_2d"
+    );
+
+    graph.clear();
+    assert!(
+        graph.layer_2d_view().is_none(),
+        "clearing the render graph must reset layer_2d_view"
+    );
+}
+
+#[test]
+fn render_core_registers_immediate_overlay_on_camera2d_pipelines() {
+    let mut app = App::new();
+    app.add_plugin(RenderCorePlugin);
+
+    app.world
+        .resource_mut::<crate::CameraRenderers>()
+        .insert_kind(crate::CameraSourceKind::Camera2D, crate::AcaciaRenderer::new());
+    {
+        let renderers = app.world.resource::<crate::CameraRenderers>();
+        let camera2d = renderers
+            .kind_renderer(crate::CameraSourceKind::Camera2D)
+            .expect("Camera2D renderer must exist");
+        let count = camera2d
+            .feature_info()
+            .iter()
+            .filter(|info| info.id == IMMEDIATE_OVERLAY_FEATURE_ID)
+            .count();
+        assert_eq!(count, 1, "Camera2D renderer must include immediate_overlay once");
+    }
+
+    let mut existing = crate::AcaciaRenderer::new();
+    existing.add_feature(Box::new(AcaciaImmediateOverlayFeature));
+    app.world
+        .resource_mut::<crate::CameraRenderers>()
+        .insert_kind(crate::CameraSourceKind::Camera2D, existing);
+    let renderers = app.world.resource::<crate::CameraRenderers>();
+    let camera2d = renderers
+        .kind_renderer(crate::CameraSourceKind::Camera2D)
+        .expect("Camera2D renderer must exist");
+    let count = camera2d
+        .feature_info()
+        .iter()
+        .filter(|info| info.id == IMMEDIATE_OVERLAY_FEATURE_ID)
+        .count();
+    assert_eq!(
+        count, 1,
+        "Camera2D kind initializer must not duplicate an existing immediate_overlay feature"
     );
 }

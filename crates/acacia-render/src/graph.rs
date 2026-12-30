@@ -32,6 +32,16 @@ pub(crate) struct CompiledGraphCache {
     pub(crate) compiled: Arc<CompiledGraph>,
 }
 
+/// The `Camera2D` layer composited into a non-2D output so overlay passes
+/// draw 2D gizmos through that camera's projection, viewport and layer mask.
+#[cfg(feature = "immediate")]
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) struct Layer2DView {
+    pub(crate) view_projection: glam::Mat4,
+    pub(crate) viewport: crate::CameraViewport,
+    pub(crate) culling_mask: u32,
+}
+
 /// How the graph's color attachments start where a pass sets no clear of
 /// its own.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,6 +89,9 @@ pub struct RhiRenderGraph {
     pub(crate) world_ui_interleaved: bool,
     /// Whether a 2D or world-UI pass already drew world-space text entries.
     pub(crate) world_text_interleaved: bool,
+    /// The `Camera2D` layer composited into this output, if any.
+    #[cfg(feature = "immediate")]
+    pub(crate) layer_2d_view: Option<Layer2DView>,
     /// Textures the graph keeps once it has run, by name.
     pub(crate) kept: Vec<String>,
     /// Graph-owned textures kept under explicit history key names.
@@ -116,6 +129,8 @@ impl RhiRenderGraph {
             frame_scoped: false,
             world_ui_interleaved: false,
             world_text_interleaved: false,
+            #[cfg(feature = "immediate")]
+            layer_2d_view: None,
             kept: Vec::new(),
             kept_aliases: Vec::new(),
             kept_textures: Vec::new(),
@@ -158,6 +173,33 @@ impl RhiRenderGraph {
     /// Whether a 2D or world-UI pass already drew world-space text for this graph.
     pub fn is_world_text_interleaved(&self) -> bool {
         self.world_text_interleaved
+    }
+
+    /// Record the 2D camera layer composited into this output so overlay passes
+    /// draw 2D gizmos through its projection, viewport and culling mask.
+    pub fn set_layer_2d_view(
+        &mut self,
+        view_projection: glam::Mat4,
+        viewport: crate::CameraViewport,
+        culling_mask: u32,
+    ) {
+        #[cfg(feature = "immediate")]
+        {
+            self.layer_2d_view = Some(Layer2DView {
+                view_projection,
+                viewport,
+                culling_mask,
+            });
+        }
+        #[cfg(not(feature = "immediate"))]
+        {
+            let _ = (view_projection, viewport, culling_mask);
+        }
+    }
+
+    #[cfg(feature = "immediate")]
+    pub(crate) fn layer_2d_view(&self) -> Option<Layer2DView> {
+        self.layer_2d_view
     }
 
     /// Add a render pass. The callback configures the pass's resource declarations
@@ -296,6 +338,10 @@ impl RhiRenderGraph {
         self.output_upscale = crate::driver::OutputUpscale::FULL_LINEAR;
         self.world_ui_interleaved = false;
         self.world_text_interleaved = false;
+        #[cfg(feature = "immediate")]
+        {
+            self.layer_2d_view = None;
+        }
     }
 
     /// Keep a graph-allocated texture resource under `history_name` once the graph has run.

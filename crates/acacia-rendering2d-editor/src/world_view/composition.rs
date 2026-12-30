@@ -8,10 +8,7 @@ use acacia_app::App;
 use acacia_ecs::{Resource, World};
 use acacia_editor_host::world_view::extensions::{WorldViewExtension, WorldViewExtensionProvider};
 use acacia_project::manifest::ProjectManifest;
-use acacia_render::{
-    AcaciaImmediateOverlayFeature, AcaciaRenderer, AcaciaSelectionOutlineFeature, CameraRenderers, CameraSourceKind,
-    KindCameras,
-};
+use acacia_render::{AcaciaRenderer, AcaciaSelectionOutlineFeature, CameraRenderers, CameraSourceKind, KindCameras};
 use acacia_render2d::{AcaciaSpritesFeature, SPRITES_FEATURE_ID};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -71,7 +68,6 @@ fn configure_project_composition(app: &mut App, root: &Path) {
     };
     let pipeline = renderers.kind_renderer_mut(CameraSourceKind::Camera2D).unwrap();
     pipeline.add_feature(Box::new(AcaciaSelectionOutlineFeature));
-    pipeline.add_feature(Box::new(AcaciaImmediateOverlayFeature));
     for feature in features {
         pipeline.set_feature_enabled(feature.id, feature.enabled);
     }

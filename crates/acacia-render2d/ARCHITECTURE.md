@@ -67,11 +67,11 @@ Package: `acacia-rendering2d`. Zone: runtime.
 2. `Camera2DJobsPlugin` or `InterleavedCamera2DPlugin` registers
    `Camera2D` jobs with `CameraRenderers`; output prep updates the view
    without walking unchanged entities.
-3. `AcaciaSpritesFeature` runs `sprite_cull` (`sprite_world_cull` for 3D)
-   to cull, sort, pack and slice quad sprites on the GPU, attaches
-   `SPRITE_STENCIL_FORMAT` cleared to `0` when any mask or masked draw is
-   active, and interleaves indirect slices with mask ops, masked, custom-material
-   and polygon sprites, contributors, world text and world UI.
+3. `AcaciaSpritesFeature` runs `sprite_cull` (`sprite_world_cull` for 3D) to
+   cull, sort, pack and slice quads on GPU, publishes a composited `Camera2D`
+   layer's view via `RhiRenderGraph::set_layer_2d_view`, attaches cleared
+   `SPRITE_STENCIL_FORMAT` when masks are active, and interleaves indirect
+   slices with mask ops, special sprites, contributors, world text and UI.
 
 ## Invariants and decisions
 
