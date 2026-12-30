@@ -9,6 +9,43 @@ use acacia_script_rs::script::{Events, ScriptCtx, Update, script};
 
 static BEATS: AtomicUsize = AtomicUsize::new(0);
 static STARTS: AtomicUsize = AtomicUsize::new(0);
+static MIXER_BUS_UPDATES: AtomicUsize = AtomicUsize::new(0);
+
+mod script_mixer {
+    use super::MIXER_BUS_UPDATES;
+    use acacia_audio::script::{AudioBusId, AudioFade, AudioMixer};
+    use acacia_script_rs::script::{ScriptCtx, Update, script};
+    use std::sync::atomic::Ordering;
+
+    #[script(access(resource_write(AudioMixer)))]
+    #[derive(Default, Clone)]
+    struct AudioMixerBusProbe {
+        applied: bool,
+    }
+
+    impl Update for AudioMixerBusProbe {
+        fn update(&mut self, cx: &mut ScriptCtx) {
+            if self.applied {
+                return;
+            }
+            let mut mixer = cx.resource_mut::<AudioMixer>().expect("host audio mixer");
+            let music = mixer.find_bus("Music").expect("default Music bus");
+            assert_eq!(music, AudioBusId::MUSIC);
+            mixer
+                .set_bus_volume(music, 0.25, AudioFade::NONE)
+                .expect("set bus volume");
+            assert_eq!(mixer.bus_volume(music), Some(0.25));
+            mixer.set_bus_muted(music, true).expect("mute bus");
+            assert_eq!(mixer.bus_muted(music), Some(true));
+            mixer.set_bus_soloed(music, true).expect("solo bus");
+            assert_eq!(mixer.bus_soloed(music), Some(true));
+            mixer.set_bus_paused(music, true).expect("pause bus");
+            assert_eq!(mixer.bus_paused(music), Some(true));
+            self.applied = true;
+            MIXER_BUS_UPDATES.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
 
 #[script(access(
     resource_write(Audio, AudioMixer, AudioInput),
@@ -71,4 +108,9 @@ pub(crate) fn script_audio_plugin_starts() -> usize {
 pub(crate) fn script_audio_plugin_reset() {
     BEATS.store(0, Ordering::SeqCst);
     STARTS.store(0, Ordering::SeqCst);
+    MIXER_BUS_UPDATES.store(0, Ordering::SeqCst);
+}
+
+pub(crate) fn script_audio_mixer_bus_updates() -> usize {
+    MIXER_BUS_UPDATES.load(Ordering::SeqCst)
 }

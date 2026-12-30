@@ -603,6 +603,11 @@ acacia-app	Acacia.Engine	variant_field	LaunchValueError::InvalidKey	key		script
 acacia-app	Acacia.Engine	variant_field	LaunchValueError::MissingValue	key		script
 acacia-app	Acacia.Engine	variant_field	LaunchValueError::NotUtf8	key		script
 acacia-audio	Acacia.Engine	const	AudioBackend	ALL		script
+acacia-audio	Acacia.Engine	const	AudioBusId	MASTER		script
+acacia-audio	Acacia.Engine	const	AudioBusId	MUSIC		script
+acacia-audio	Acacia.Engine	const	AudioBusId	SFX		script
+acacia-audio	Acacia.Engine	const	AudioBusId	UI		script
+acacia-audio	Acacia.Engine	const	AudioBusId	VOICE		script
 acacia-audio	Acacia.Engine	const	AudioEffectKind	ALL		script
 acacia-audio	Acacia.Engine	const	AudioFade	NONE		script
 acacia-audio	Acacia.Engine	data_enum	AudioClipData			script
@@ -1236,6 +1241,9 @@ acacia-audio	Acacia.Engine	method	AudioMixer	bus	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_effect_latency_frames	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_hdr	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_meter	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	bus_muted	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	bus_paused	self|fallible	script
+acacia-audio	Acacia.Engine	method	AudioMixer	bus_soloed	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	bus_volume	self|fallible	script
 acacia-audio	Acacia.Engine	method	AudioMixer	buses	self	script
 acacia-audio	Acacia.Engine	method	AudioMixer	cancel_automation	self|fallible	script
@@ -1377,9 +1385,7 @@ acacia-audio	Acacia.Engine	method	PreparedDecoder	read_limit	self	script
 acacia-audio	Acacia.Engine	method	StreamSource	open	self|fallible	script
 acacia-audio	Acacia.Engine	struct	AmbisonicOrder			script
 acacia-audio	Acacia.Engine	struct	Audio			script
-acacia-audio	Acacia.Engine	struct	AudioBankLease			script
 acacia-audio	Acacia.Engine	struct	AudioBankLoadOptions		pub_fields=codec,load_type,max_frames	script
-acacia-audio	Acacia.Engine	struct	AudioBanks			script
 acacia-audio	Acacia.Engine	struct	AudioBarEvent		pub_fields=bar,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioBeatEvent		pub_fields=beat,bar,beat_in_bar,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioBusId			script
@@ -1420,7 +1426,6 @@ acacia-audio	Acacia.Engine	struct	AudioListener2D		pub_fields=index,weight,volum
 acacia-audio	Acacia.Engine	struct	AudioListener3D		pub_fields=index,weight,volume,zone_layers	script
 acacia-audio	Acacia.Engine	struct	AudioMarker		pub_fields=event,index,dsp_sample	script
 acacia-audio	Acacia.Engine	struct	AudioMemory			script
-acacia-audio	Acacia.Engine	struct	AudioMixer			script
 acacia-audio	Acacia.Engine	struct	AudioOscillatorOptions		pub_fields=waveform,frequency,noise_seed	script
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceChanged			script
 acacia-audio	Acacia.Engine	struct	AudioOutputDeviceFailed			script
@@ -1473,6 +1478,9 @@ acacia-audio	Acacia.Engine	struct	MidiSampleOptions		pub_fields=root_key,fine_tu
 acacia-audio	Acacia.Engine	struct	MidiSamplerOptions		pub_fields=max_voices,drum_channels,device_id,looping,queue,max_message_bytes	script
 acacia-audio	Acacia.Engine	struct	PreparedDecoder			script
 acacia-audio	Acacia.Engine	trait	AudioDecoder			script
+acacia-audio	Acacia.Engine	type_alias	AudioBankLease		alias_of=acacia-audio-bank::AudioBankLease|alias_kind=struct	script
+acacia-audio	Acacia.Engine	type_alias	AudioBanks		alias_of=acacia-audio-bank::AudioBanks|alias_kind=struct	script
+acacia-audio	Acacia.Engine	type_alias	AudioMixer		alias_of=acacia-audio-mixer-control::AudioMixer|alias_kind=struct	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	AAudio	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Alsa	unit	script
 acacia-audio	Acacia.Engine	variant	AudioBackend	Asio	unit	script

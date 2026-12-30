@@ -17,7 +17,8 @@ Package: `acacia-audio`. Zone: runtime.
   `inspection`, `live_update`, `plugin`, `schema`, `input`, `output`,
   `config`, `spatial` and `voice`).
 - Declares the package's script API in `script`, each item by the path
-  of the sub-crate that defines it, so
+  of the sub-crate that defines it (including `acacia-audio-device`'s
+  concrete `AudioMixer`, `AudioBanks` and `AudioBankLease` aliases), so
   `acacia::audio` is this module and the twin check files the items
   under this crate.
 - Forwards every package feature to `acacia-audio-event` and to the
