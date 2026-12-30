@@ -31,14 +31,15 @@ pub(super) struct GizmoTarget {
     pub(super) tool: GizmoTool,
     pub(super) space: TransformSpace,
     pub(super) locked: [bool; 3],
+    pub(super) rect_bounds: Option<(Vec2, Vec2)>,
 }
 
 /// Whether `part` is the handle of an axis `locked` keeps still.
 fn locked_part(part: TransformGizmoPart, locked: [bool; 3]) -> bool {
     match part {
-        TransformGizmoPart::AxisX => locked[0],
-        TransformGizmoPart::AxisY => locked[1],
-        TransformGizmoPart::AxisZ => locked[2],
+        TransformGizmoPart::AxisX | TransformGizmoPart::RotateX | TransformGizmoPart::ScaleX => locked[0],
+        TransformGizmoPart::AxisY | TransformGizmoPart::RotateY | TransformGizmoPart::ScaleY => locked[1],
+        TransformGizmoPart::AxisZ | TransformGizmoPart::RotateZ | TransformGizmoPart::ScaleZ => locked[2],
         _ => false,
     }
 }
@@ -62,6 +63,7 @@ impl ViewportRenderer {
                 tool: GizmoTool::Move,
                 space: TransformSpace::Global,
                 locked: anchor.locked,
+                rect_bounds: None,
             });
         }
         if !self.gizmo_visible {
@@ -72,6 +74,7 @@ impl ViewportRenderer {
             tool: self.gizmo_tool,
             space: self.gizmo_space,
             locked: [false; 3],
+            rect_bounds: self.selected_rect_bounds(),
         })
     }
 
@@ -82,9 +85,15 @@ impl ViewportRenderer {
             .view_3d
             .as_ref()
             .map(|view| view.view_projection(self.editor_view_pose()));
-        let part = self
-            .gizmo_camera()
-            .hit_test_part(target.pose, target.tool, target.space, view_proj_3d, x, y);
+        let part = self.gizmo_camera().hit_test_part(
+            target.pose,
+            target.tool,
+            target.space,
+            target.rect_bounds,
+            view_proj_3d,
+            x,
+            y,
+        );
         if locked_part(part, target.locked) {
             TransformGizmoPart::None
         } else {

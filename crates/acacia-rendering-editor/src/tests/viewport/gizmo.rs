@@ -22,12 +22,15 @@ fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
     assert_eq!(renderer.selection(), selection);
     assert_eq!(renderer.selected_node_id(), Some("b"));
     assert_eq!(renderer.selected_entities().collect::<Vec<_>>(), vec![first, active]);
-    assert_eq!(renderer.selected_world_position(), Some(Vec3::new(3.0, 1.0, 0.0)));
+    assert_eq!(
+        renderer.selected_world_pose().map(|pose| pose.position),
+        Some(Vec3::new(3.0, 1.0, 0.0))
+    );
 
     renderer.set_selection(&[]);
     assert_eq!(renderer.selected_node_id(), None);
     assert_eq!(renderer.selected_entities().count(), 0);
-    assert_eq!(renderer.selected_world_position(), None);
+    assert_eq!(renderer.selected_world_pose().map(|pose| pose.position), None);
 }
 
 #[test]
@@ -164,4 +167,164 @@ fn gizmo_drag_maps_axes_scales_uniform_off_origin_and_rotates_around_y() {
         32.0,
         NodePose3D::IDENTITY,
     ));
+}
+
+#[test]
+fn rect_and_universal_tools_work_with_bounds_without_bounds_parents_and_multi_selection() {
+    use acacia_core::{GizmoTool, TransformSpace};
+    use acacia_ecs::{Parent, Transform3D};
+    use acacia_gizmos::TransformGizmoPart;
+    use glam::{Quat, Vec2};
+
+    let mut renderer = ViewportRenderer::new_without_gpu(512, 512);
+    renderer.editor_camera.frame(Vec3::ZERO, 3.0);
+    renderer.editor_camera.set_angles(std::f32::consts::PI, 0.0);
+
+    // 1. Object without bounds (plain Transform3D, no mesh/sprite) still resizes with Rect.
+    let plain = node_at(&mut renderer, "plain", Vec3::ZERO);
+    let _ = plain;
+    renderer.set_selection(&["plain".to_string()]);
+    renderer.set_gizmo_tool(GizmoTool::Rect);
+    renderer.set_transform_space(TransformSpace::Local);
+    let cam = renderer.gizmo_camera_view();
+    let half = (cam.dp_scale_at(Vec3::ZERO, 96.0) * 0.85).max(0.25);
+    let right_px = cam.world_to_screen(Vec3::new(half, 0.0, 0.0)).unwrap();
+    let drag_px = cam.world_to_screen(Vec3::new(half * 2.0, 0.0, 0.0)).unwrap();
+    assert_eq!(
+        renderer.gizmo_part_at(f64::from(right_px.x), f64::from(right_px.y)),
+        TransformGizmoPart::RectEdge(1)
+    );
+    assert!(renderer.try_begin_gizmo_drag(f64::from(right_px.x), f64::from(right_px.y), NodePose3D::IDENTITY,));
+    let resized = renderer
+        .gizmo_drag_to(f64::from(drag_px.x), f64::from(drag_px.y))
+        .unwrap();
+    assert!((resized.scale.x - 1.5).abs() < 0.05, "{resized:?}");
+    assert!((resized.position.x - half * 0.5).abs() < 0.05, "{resized:?}");
+    renderer.end_gizmo_drag();
+
+    // 2. Parented + rotated + mirrored node with mesh bounds keeps opposite corner fixed.
+    install_test_view_3d(&mut renderer, Some((Vec3::splat(-0.5), Vec3::splat(0.5))), 0);
+    let parent_ent = renderer.app.world.spawn();
+    let parent_rot = Quat::from_rotation_z(30.0_f32.to_radians());
+    let parent_tr = Transform3D::identity()
+        .with_local_position(Vec3::new(0.5, 0.2, 0.0))
+        .with_local_rotation(parent_rot)
+        .with_local_scale(Vec3::new(2.0, 2.0, 1.0));
+    let parent_wt = parent_tr.to_world();
+    renderer.app.world.add_component(parent_ent, parent_tr);
+    renderer.app.world.add_component(parent_ent, parent_wt);
+    renderer.entity_to_node.insert(parent_ent, "parent".to_string());
+
+    let child_ent = renderer.app.world.spawn();
+    let child_local = Transform3D::identity()
+        .with_local_position(Vec3::new(0.1, -0.1, 0.0))
+        .with_local_rotation(Quat::from_rotation_z(15.0_f32.to_radians()))
+        .with_local_scale(Vec3::new(-1.0, 1.0, 1.0));
+    let child_wt = parent_wt.combined_with_local(&child_local);
+    renderer.app.world.add_component(child_ent, Parent(parent_ent));
+    renderer.app.world.add_component(child_ent, child_local);
+    renderer.app.world.add_component(child_ent, child_wt);
+    renderer.entity_to_node.insert(child_ent, "child".to_string());
+
+    // Multi-selection: active node is last ("child"), so Rect binds to "child".
+    renderer.set_selection(&["plain".to_string(), "child".to_string()]);
+    assert_eq!(renderer.selected_node_id(), Some("child"));
+    let (rect_size, rect_offset) = renderer.selected_rect_bounds().expect("mesh bounds");
+    assert!(rect_size.abs_diff_eq(Vec2::new(2.0, 2.0), 1e-3), "{rect_size:?}");
+    assert!(rect_offset.abs_diff_eq(Vec2::ZERO, 1e-4));
+
+    let u = (child_wt.rotation() * Vec3::X).normalize();
+    let v = (child_wt.rotation() * Vec3::Y).normalize();
+    let child_origin = child_wt.position();
+    let opp_before = child_origin - u - v;
+    let tr_before = child_origin + u + v;
+    let target = tr_before + u * 0.5 + v * 0.4;
+    let start_px = cam.world_to_screen(tr_before).unwrap();
+    let end_px = cam.world_to_screen(target).unwrap();
+    assert_eq!(
+        renderer.gizmo_part_at(f64::from(start_px.x), f64::from(start_px.y)),
+        TransformGizmoPart::RectCorner(2)
+    );
+    let child_local_pose = NodePose3D::new(
+        child_local.local_position(),
+        child_local.local_rotation(),
+        child_local.local_scale(),
+    );
+    assert!(renderer.try_begin_gizmo_drag(f64::from(start_px.x), f64::from(start_px.y), child_local_pose,));
+    let next_local = renderer
+        .gizmo_drag_to(f64::from(end_px.x), f64::from(end_px.y))
+        .unwrap();
+    assert!(next_local.scale.x < 0.0, "mirror preserved: {:?}", next_local.scale);
+    let next_tr = Transform3D::identity()
+        .with_local_position(next_local.position)
+        .with_local_rotation(next_local.rotation)
+        .with_local_scale(next_local.scale);
+    let next_wt = parent_wt.combined_with_local(&next_tr);
+    let next_hx = 0.5 * next_wt.scale().x.abs();
+    let next_hy = 0.5 * next_wt.scale().y.abs();
+    let opp_after = next_wt.position() - u * next_hx - v * next_hy;
+    let tr_after = next_wt.position() + u * next_hx + v * next_hy;
+    assert!(
+        opp_after.abs_diff_eq(opp_before, 2e-2),
+        "opposite corner drifted: before={opp_before:?} after={opp_after:?}"
+    );
+    assert!(
+        tr_after.abs_diff_eq(target, 2e-2),
+        "dragged corner missed target: expected={target:?} got={tr_after:?}"
+    );
+    renderer.end_gizmo_drag();
+
+    // 3. Universal tool in ViewportRenderer: ring rotates, scale cube scales, arrow moves.
+    renderer.set_selection(&["plain".to_string()]);
+    renderer.set_gizmo_tool(GizmoTool::Universal);
+    let cam = renderer.gizmo_camera_view();
+    let g_scale = cam.dp_scale_at(Vec3::ZERO, 96.0);
+    let ring_r = g_scale * 0.78;
+    let r0 = cam
+        .world_to_screen(Vec3::new(0.707_106_77 * ring_r, 0.707_106_77 * ring_r, 0.0))
+        .unwrap();
+    let r1 = cam.world_to_screen(Vec3::new(0.0, ring_r, 0.0)).unwrap();
+    assert_eq!(
+        renderer.gizmo_part_at(f64::from(r0.x), f64::from(r0.y)),
+        TransformGizmoPart::RotateZ
+    );
+    assert!(renderer.try_begin_gizmo_drag(f64::from(r0.x), f64::from(r0.y), NodePose3D::IDENTITY));
+    let rotated = renderer.gizmo_drag_to(f64::from(r1.x), f64::from(r1.y)).unwrap();
+    assert!(
+        rotated
+            .rotation
+            .abs_diff_eq(Quat::from_rotation_z(core::f32::consts::FRAC_PI_4), 0.06),
+        "{rotated:?}"
+    );
+    renderer.end_gizmo_drag();
+
+    let scale_world = Vec3::X * (g_scale * 1.15 * 0.82);
+    let s0 = cam.world_to_screen(scale_world).unwrap();
+    let s1 = cam.world_to_screen(scale_world + Vec3::X * 0.6).unwrap();
+    assert_eq!(
+        renderer.gizmo_part_at(f64::from(s0.x), f64::from(s0.y)),
+        TransformGizmoPart::ScaleX
+    );
+    assert!(renderer.try_begin_gizmo_drag(f64::from(s0.x), f64::from(s0.y), NodePose3D::IDENTITY));
+    let scaled = renderer.gizmo_drag_to(f64::from(s1.x), f64::from(s1.y)).unwrap();
+    assert!(
+        scaled.scale.x > 1.2 && scaled.position.abs_diff_eq(Vec3::ZERO, 1e-4),
+        "{scaled:?}"
+    );
+    renderer.end_gizmo_drag();
+
+    let arrow_world = Vec3::X * (g_scale * 1.15);
+    let a0 = cam.world_to_screen(arrow_world).unwrap();
+    let a1 = cam.world_to_screen(arrow_world + Vec3::X * 1.25).unwrap();
+    assert_eq!(
+        renderer.gizmo_part_at(f64::from(a0.x), f64::from(a0.y)),
+        TransformGizmoPart::AxisX
+    );
+    assert!(renderer.try_begin_gizmo_drag(f64::from(a0.x), f64::from(a0.y), NodePose3D::IDENTITY));
+    let moved = renderer.gizmo_drag_to(f64::from(a1.x), f64::from(a1.y)).unwrap();
+    assert!(
+        (moved.position.x - 1.25).abs() < 0.05 && moved.scale.abs_diff_eq(Vec3::ONE, 1e-4),
+        "{moved:?}"
+    );
+    renderer.end_gizmo_drag();
 }

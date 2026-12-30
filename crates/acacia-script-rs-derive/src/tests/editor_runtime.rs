@@ -21,6 +21,33 @@ fn tool_registration_keeps_order_and_unique_dimensions() {
 }
 
 #[test]
+fn tool_registration_refuses_every_builtin_tool_id_and_allows_distinct_ids() {
+    for id in ["select", "move", "rotate", "scale", "universal", "rect"] {
+        let tokens = tool(
+            quote!(#id, icon = "assets/tool.png"),
+            quote!(
+                impl EditorTool for BuiltinConflict {}
+            ),
+        )
+        .to_string();
+        assert!(
+            tokens.contains("compile_error") && tokens.contains("Built-in tool ids cannot be redeclared"),
+            "{id}: {tokens}"
+        );
+    }
+    for id in ["Select", "universal.custom", "rect-tool"] {
+        let tokens = tool(
+            quote!(#id, icon = "assets/tool.png"),
+            quote!(
+                impl EditorTool for AllowedTool {}
+            ),
+        )
+        .to_string();
+        assert!(!tokens.contains("compile_error"), "{id}: {tokens}");
+    }
+}
+
+#[test]
 fn asset_preview_provider_accepts_order_and_extensions_without_name() {
     let tokens = asset_preview_provider(
         quote!("acme.wav", order = 5, extensions = [".wav"]),

@@ -197,9 +197,17 @@ impl ViewportRenderer {
         if part == TransformGizmoPart::None || self.gizmo_anchor().is_some() {
             return false;
         }
-        let Some(origin) = self.selected_world_position() else {
+        let Some(world_pose) = self.selected_world_pose() else {
             return false;
         };
+        let origin = world_pose.position;
+        let parent_world = self.selected_parent_world_pose();
+        let world_rotation = if parent_world == NodePose3D::IDENTITY {
+            start.rotation
+        } else {
+            world_pose.rotation
+        };
+        let rect_bounds = self.selected_rect_bounds();
         let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
         let camera = self.gizmo_camera();
         let view_proj_3d = self
@@ -207,7 +215,7 @@ impl ViewportRenderer {
             .as_ref()
             .map(|view| view.view_projection(self.editor_view_pose()));
         let cam_view = camera.to_camera_view(view_proj_3d);
-        let Some(drag) = TransformDrag::begin(
+        let Some(drag) = TransformDrag::begin_in_world(
             self.gizmo_tool,
             part,
             self.gizmo_space,
@@ -216,6 +224,10 @@ impl ViewportRenderer {
             Vec2::new(x as f32, y as f32),
             start,
             origin,
+            world_rotation,
+            parent_world,
+            rect_bounds.map(|(size, _)| size),
+            rect_bounds.map_or(Vec2::ZERO, |(_, offset)| offset),
             &cam_view,
         )
         .map(|drag| drag.with_gizmo_scale(camera.screen_scale(origin))) else {
@@ -271,11 +283,14 @@ impl ViewportRenderer {
             drag_delta_angle,
             drag_active,
             locked_axes: target.locked,
+            rect_size: target.rect_bounds.map(|(size, _)| size),
+            rect_offset: target.rect_bounds.map_or(Vec2::ZERO, |(_, offset)| offset),
         };
         let gizmo_palette = transform_gizmo_palette(&self.palette());
         if self.editor_2d_view_rect().is_some() {
             if let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() {
-                draw_transform_gizmo_2d(&mut gizmos, &state, Vec2::ZERO, &cam_view, &gizmo_palette);
+                let size_2d = target.rect_bounds.map_or(Vec2::ZERO, |(size, _)| size);
+                draw_transform_gizmo_2d(&mut gizmos, &state, size_2d, &cam_view, &gizmo_palette);
             }
         } else if let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() {
             draw_transform_gizmo_3d(&mut gizmos, &state, &cam_view, &gizmo_palette);

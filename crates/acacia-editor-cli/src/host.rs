@@ -12,7 +12,7 @@ use std::{
 
 /// Host a session on `project`, whose editor lock it holds for as long as it
 /// has the project open. Fails, naming it, when another editor does.
-fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
+fn start(project: Option<&Path>, strict_extensions: bool) -> Result<SessionThread, EditorCliError> {
     let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_startup").entered();
     let started = Instant::now();
     let manifest = {
@@ -48,7 +48,7 @@ fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
     {
         let _ext_span = tracing::info_span!(target: "acacia::editor_host", "initialize_extensions").entered();
         handle
-            .with_services(|services| services.initialize_extensions(true, &|_| {}))
+            .with_services(move |services| services.initialize_extensions(strict_extensions, &|_| {}))
             .ok_or(EditorCliError::StoppedDuringStartup)??;
     }
     tracing::info!(
@@ -71,10 +71,19 @@ fn start(project: Option<&Path>) -> Result<SessionThread, EditorCliError> {
 /// `idle_timeout` with no client and no work.
 pub fn serve_headless(project: &Path, socket: &Path, idle_timeout: Option<Duration>) -> Result<(), EditorCliError> {
     let _span = tracing::info_span!(target: "acacia::editor_host", "editor_host_serve").entered();
-    let thread = start(Some(project))?;
+    let thread = start(Some(project), true)?;
     let handle = thread.handle();
     let control = handle.start_control(socket.to_owned())?;
     handle.wait_until_stopped(idle_timeout);
     drop(control);
     thread.stop().map_err(EditorCliError::StopSession)
 }
+
+#[cfg(all(
+    test,
+    feature = "editor-package-acacia-rendering",
+    feature = "editor-package-acacia-rendering2d",
+    feature = "editor-package-acacia-rendering3d"
+))]
+#[path = "tests/editor/headless_tools.rs"]
+mod headless_tools_tests;

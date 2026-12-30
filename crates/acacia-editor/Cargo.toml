@@ -43,6 +43,7 @@ acacia-project = { path = "../acacia-project" }
 acacia-render = { path = "../acacia-render" }
 acacia-scripting-core = { path = "../acacia-scripting-core", features = ["authoring"] }
 acacia-script-fields = { path = "../acacia-script-fields", features = ["managed"] }
+acacia-script-manifest = { path = "../acacia-script-manifest", default-features = false }
 acacia-scripting-build = { path = "../acacia-scripting-build" }
 acacia-ui-controls = { path = "../acacia-ui-controls" }
 base64.workspace = true

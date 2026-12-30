@@ -68,19 +68,20 @@ Package: `acacia-core`. Zone: runtime.
   `acacia-scripting-tools`.
 - Dependents: `acacia-script-host` and `acacia-script-rs-derive` (render
   and declare), `acacia-play-child` (writes the manifest),
-  `acacia-editor-manifest` (reads it), `acacia-editor-host`,
-  `acacia-editor-rs`, `acacia-build`, `acacia-project`, `acacia-runtime`
-  and `acacia-zone-editor`.
+  `acacia-editor-manifest` (reads it), `acacia-editor`,
+  `acacia-editor-host`, `acacia-editor-rs`, `acacia-build`,
+  `acacia-project`, `acacia-runtime` and `acacia-zone-editor`.
 
 ## Features
 
 - `json` (default): the documents, their constructors and the editor
   declarations. Without it the crate keeps `FieldKind`,
   `FieldContainer`, the `package://` path helpers (`package_asset_path`,
-  `tool_icon_error`) and the `EDITOR_DOCK_AREAS`, `EDITOR_DIMENSIONS`
-  and `EDITOR_PLACEMENTS` lists (with `node_creation_placement_error`),
-  for builds without `serde_json`; `acacia-script-host` turns it on
-  with its `std` feature.
+  `tool_icon_error`) and the `EDITOR_DOCK_AREAS`, `EDITOR_DIMENSIONS`,
+  `EDITOR_PLACEMENTS` and `EDITOR_BUILTIN_TOOL_IDS` lists (with
+  `node_creation_placement_error` and `is_builtin_tool_id`), for builds
+  without `serde_json`; `acacia-script-host` turns it on with its `std`
+  feature.
 - `std`: the `std` feature of `serde`; implied by `json`.
 
 ## Testing

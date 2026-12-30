@@ -466,6 +466,14 @@ pub const EDITOR_DIMENSIONS: &[&str] = &["general", "2d", "3d"];
 /// Placements supported by node-creation items.
 pub const EDITOR_PLACEMENTS: &[&str] = &["none", "transform2d", "transform3d"];
 
+/// Tool ids reserved for the editor's built-in transform tools.
+pub const EDITOR_BUILTIN_TOOL_IDS: [&str; 6] = ["select", "move", "rotate", "scale", "universal", "rect"];
+
+/// Whether `id` is one of the editor's built-in tool ids.
+pub fn is_builtin_tool_id(id: &str) -> bool {
+    EDITOR_BUILTIN_TOOL_IDS.contains(&id)
+}
+
 /// Why an asset extension is invalid, if it is.
 ///
 /// Matches `acacia_asset::normalize_importer_extension`: non-empty ASCII
@@ -643,6 +651,11 @@ fn validate_declaration_values(declarations: &ManagedEditorDeclarations) -> Resu
         }
     }
     for declaration in &declarations.tools {
+        if is_builtin_tool_id(&declaration.id) {
+            return Err(DeclarationError::BuiltinToolId {
+                id: declaration.id.clone(),
+            });
+        }
         let builtin = declaration.engine
             && declaration.icon.strip_prefix("builtin:").is_some_and(|name| {
                 !name.is_empty()
@@ -719,6 +732,8 @@ pub enum DeclarationError {
         extension: String,
         reason: &'static str,
     },
+    #[error("editor tool '{id}' uses a built-in tool id")]
+    BuiltinToolId { id: String },
     #[error("editor tool '{id}' has icon '{icon}', which is not a project or package asset path: {reason}")]
     UnsupportedToolIcon {
         id: String,

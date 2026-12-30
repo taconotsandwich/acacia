@@ -8,7 +8,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;
-use crate::style::{GizmoDepthMode, GizmoGroup, GizmoLineStyle, GizmoMarkerShape};
+use crate::style::{GizmoDepthMode, GizmoGroup};
+
+pub(crate) mod helpers;
+pub(crate) mod rect;
 
 /// Camera projection and viewport metrics shared by 2D/3D transform gizmos and handles.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -254,6 +257,12 @@ pub enum TransformGizmoPart {
     RectCorner(u8) = 9,
     RectEdge(u8) = 10,
     RectCenter = 11,
+    RotateX = 12,
+    RotateY = 13,
+    RotateZ = 14,
+    ScaleX = 15,
+    ScaleY = 16,
+    ScaleZ = 17,
 }
 
 /// Width of the gizmo's axis lines and rotate rings, in logical pixels.
@@ -325,34 +334,12 @@ impl TransformGizmoPalette {
     #[must_use]
     pub fn hovered(&self, base: Color) -> Color {
         let linear = base.to_linear();
-        let [lightness, a, b] = linear_to_oklab([linear.x, linear.y, linear.z]);
+        let [lightness, a, b] = helpers::linear_to_oklab([linear.x, linear.y, linear.z]);
         let mix = self.hover_white_mix.clamp(0.0, 1.0);
         let [red, green, blue] =
-            oklab_to_linear([lightness + (1.0 - lightness) * mix, a * (1.0 - mix), b * (1.0 - mix)]);
+            helpers::oklab_to_linear([lightness + (1.0 - lightness) * mix, a * (1.0 - mix), b * (1.0 - mix)]);
         Color::from_linear(Vec4::new(red, green, blue, base.a))
     }
-}
-
-fn linear_to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
-    let l = (0.412_221_46 * r + 0.536_332_55 * g + 0.051_445_99 * b).cbrt();
-    let m = (0.211_903_5 * r + 0.680_699_5 * g + 0.107_396_96 * b).cbrt();
-    let s = (0.088_302_46 * r + 0.281_718_85 * g + 0.629_978_7 * b).cbrt();
-    [
-        0.210_454_26 * l + 0.793_617_8 * m - 0.004_072_047 * s,
-        1.977_998_5 * l - 2.428_592_2 * m + 0.450_593_7 * s,
-        0.025_904_037 * l + 0.782_771_77 * m - 0.808_675_77 * s,
-    ]
-}
-
-fn oklab_to_linear([lightness, a, b]: [f32; 3]) -> [f32; 3] {
-    let l = (lightness + 0.396_337_77 * a + 0.215_803_76 * b).powi(3);
-    let m = (lightness - 0.105_561_346 * a - 0.063_854_17 * b).powi(3);
-    let s = (lightness - 0.089_484_18 * a - 1.291_485_5 * b).powi(3);
-    [
-        4.076_741_7 * l - 3.307_711_6 * m + 0.230_969_94 * s,
-        -1.268_438 * l + 2.609_757_4 * m - 0.341_319_38 * s,
-        -0.004_196_086_3 * l - 0.703_418_6 * m + 1.707_614_7 * s,
-    ]
 }
 
 /// Transform snapping specification shared across editor tools and gizmo math.
@@ -389,6 +376,8 @@ pub struct TransformGizmoState {
     pub drag_delta_angle: f32,
     pub drag_active: bool,
     pub locked_axes: [bool; 3],
+    pub rect_size: Option<Vec2>,
+    pub rect_offset: Vec2,
 }
 
 /// Compute local or global unit basis vectors `(x, y, z)`.
@@ -441,6 +430,25 @@ pub fn hit_test_transform_gizmo(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> TransformGizmoPart {
+    hit_test_transform_gizmo_with_rect(pose, tool, space, None, Vec2::ZERO, camera, cursor_px)
+}
+
+/// Hit-test a 3D transform gizmo under `cursor_px`, using optional explicit
+/// world-space `(rect_size, rect_offset)` bounds for [`GizmoTool::Rect`].
+#[must_use]
+pub fn hit_test_transform_gizmo_with_rect(
+    pose: NodePose3D,
+    tool: GizmoTool,
+    space: TransformSpace,
+    rect_size: Option<Vec2>,
+    rect_offset: Vec2,
+    camera: &GizmoCameraView,
+    cursor_px: Vec2,
+) -> TransformGizmoPart {
+    if tool == GizmoTool::Rect {
+        return rect::hit_test_rect_3d(pose.position, pose.rotation, rect_size, rect_offset, camera, cursor_px);
+    }
+
     let origin = pose.position;
     let scale = camera.dp_scale_at(origin, 96.0);
     let (ax, ay, az) = gizmo_basis(pose.rotation, space);
@@ -450,10 +458,7 @@ pub fn hit_test_transform_gizmo(
 
     if let Some(center_px) = camera.world_to_screen(origin)
         && cursor_px.distance(center_px) <= threshold
-        && matches!(
-            tool,
-            GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal | GizmoTool::Rect
-        )
+        && matches!(tool, GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal)
     {
         return TransformGizmoPart::Uniform;
     }
@@ -484,17 +489,41 @@ pub fn hit_test_transform_gizmo(
             scale
         };
         let axes = [
-            (TransformGizmoPart::AxisX, ax),
-            (TransformGizmoPart::AxisY, ay),
-            (TransformGizmoPart::AxisZ, az),
+            (TransformGizmoPart::AxisX, TransformGizmoPart::ScaleX, ax),
+            (TransformGizmoPart::AxisY, TransformGizmoPart::ScaleY, ay),
+            (TransformGizmoPart::AxisZ, TransformGizmoPart::ScaleZ, az),
         ];
+        if tool == GizmoTool::Universal {
+            let box_threshold = camera.px(8.0);
+            let mut best_box: Option<(TransformGizmoPart, f32)> = None;
+            for (_, scale_part, dir) in axes {
+                if grazing_fade(dir, view_dir) < 0.05 {
+                    continue;
+                }
+                if let (Some(box_px), Some(tip_px)) = (
+                    camera.world_to_screen(origin + dir * (stem_scale * 0.82)),
+                    camera.world_to_screen(origin + dir * stem_scale),
+                ) {
+                    let dist = cursor_px.distance(box_px);
+                    if dist <= box_threshold
+                        && dist < cursor_px.distance(tip_px)
+                        && best_box.is_none_or(|(_, best)| dist < best)
+                    {
+                        best_box = Some((scale_part, dist));
+                    }
+                }
+            }
+            if let Some((part, _)) = best_box {
+                return part;
+            }
+        }
         if let Some(s0) = camera.world_to_screen(origin) {
-            for (part, dir) in axes {
+            for (part, _, dir) in axes {
                 if grazing_fade(dir, view_dir) < 0.05 {
                     continue;
                 }
                 if let Some(s1) = camera.world_to_screen(origin + dir * stem_scale) {
-                    let dist = point_segment_distance(cursor_px, s0, s1);
+                    let dist = helpers::point_segment_distance(cursor_px, s0, s1);
                     if dist < best_dist {
                         best_dist = dist;
                         best_part = part;
@@ -510,13 +539,21 @@ pub fn hit_test_transform_gizmo(
         } else {
             scale * 0.92
         };
-        let rings = [
-            (TransformGizmoPart::AxisX, ay, az, ax),
-            (TransformGizmoPart::AxisY, az, ax, ay),
-            (TransformGizmoPart::AxisZ, ax, ay, az),
-        ];
+        let rings = if tool == GizmoTool::Universal {
+            [
+                (TransformGizmoPart::RotateX, ay, az),
+                (TransformGizmoPart::RotateY, az, ax),
+                (TransformGizmoPart::RotateZ, ax, ay),
+            ]
+        } else {
+            [
+                (TransformGizmoPart::AxisX, ay, az),
+                (TransformGizmoPart::AxisY, az, ax),
+                (TransformGizmoPart::AxisZ, ax, ay),
+            ]
+        };
         let segs = 40;
-        for (part, u, v, normal) in rings {
+        for (part, u, v) in rings {
             let mut prev = None;
             for i in 0..=segs {
                 let ang = core::f32::consts::TAU * (i as f32 / segs as f32);
@@ -528,7 +565,7 @@ pub fn hit_test_transform_gizmo(
                 let pt = origin + dir * ring_r;
                 let cur = camera.world_to_screen(pt);
                 if let (Some(a), Some(b)) = (prev, cur) {
-                    let dist = point_segment_distance(cursor_px, a, b);
+                    let dist = helpers::point_segment_distance(cursor_px, a, b);
                     if dist < best_dist {
                         best_dist = dist;
                         best_part = part;
@@ -536,7 +573,6 @@ pub fn hit_test_transform_gizmo(
                 }
                 prev = cur;
             }
-            let _ = normal;
         }
         if let Some(c_px) = camera.world_to_screen(origin)
             && let Some(edge_px) = camera.world_to_screen(origin + camera.right * (scale * 1.08))
@@ -569,7 +605,7 @@ pub fn draw_transform_gizmo_3d(
     let mut gizmos = gizmos.with_depth_mode(GizmoDepthMode::Overlay);
 
     if state.drag_active {
-        draw_drag_guides(&mut gizmos, state, camera, scale, (ax, ay, az), palette);
+        helpers::draw_drag_guides(&mut gizmos, state, camera, scale, (ax, ay, az), palette);
     }
 
     let part_color = |part: TransformGizmoPart, base: Color, locked: bool| -> Color {
@@ -592,18 +628,36 @@ pub fn draw_transform_gizmo_3d(
             scale
         };
         let axes = [
-            (TransformGizmoPart::AxisX, ax, palette.axis_x, state.locked_axes[0]),
-            (TransformGizmoPart::AxisY, ay, palette.axis_y, state.locked_axes[1]),
-            (TransformGizmoPart::AxisZ, az, palette.axis_z, state.locked_axes[2]),
+            (
+                TransformGizmoPart::AxisX,
+                TransformGizmoPart::ScaleX,
+                ax,
+                palette.axis_x,
+                state.locked_axes[0],
+            ),
+            (
+                TransformGizmoPart::AxisY,
+                TransformGizmoPart::ScaleY,
+                ay,
+                palette.axis_y,
+                state.locked_axes[1],
+            ),
+            (
+                TransformGizmoPart::AxisZ,
+                TransformGizmoPart::ScaleZ,
+                az,
+                palette.axis_z,
+                state.locked_axes[2],
+            ),
         ];
-        for (part, dir, base, locked) in axes {
+        for (part, scale_part, dir, base, locked) in axes {
             let fade = grazing_fade(dir, view_dir);
             if fade <= 0.02 {
                 continue;
             }
             let mut color = part_color(part, base, locked);
             color.a *= fade;
-            let width = camera.px(hot_width(state, part));
+            let width = camera.px(helpers::hot_width(state, part));
             let mut gizmos = gizmos.with_line_width(width);
             let start = origin + dir * (len * 0.14);
             let end = origin + dir * len;
@@ -617,10 +671,12 @@ pub fn draw_transform_gizmo_3d(
             } else {
                 gizmos.arrow(start, end, len * 0.16, color);
                 if state.tool == GizmoTool::Universal {
+                    let mut box_color = part_color(scale_part, base, locked);
+                    box_color.a *= fade;
                     gizmos.box_filled(
                         NodePose3D::new(origin + dir * (len * 0.82), state.pose.rotation, Vec3::ONE),
                         Vec3::splat(len * 0.07),
-                        color,
+                        box_color,
                     );
                 }
             }
@@ -655,16 +711,42 @@ pub fn draw_transform_gizmo_3d(
         } else {
             scale * 0.92
         };
-        let rings = [
-            (TransformGizmoPart::AxisX, ax, ay, palette.axis_x, state.locked_axes[0]),
-            (TransformGizmoPart::AxisY, ay, az, palette.axis_y, state.locked_axes[1]),
-            (TransformGizmoPart::AxisZ, az, ax, palette.axis_z, state.locked_axes[2]),
-        ];
+        let rings = if state.tool == GizmoTool::Universal {
+            [
+                (
+                    TransformGizmoPart::RotateX,
+                    ax,
+                    ay,
+                    palette.axis_x,
+                    state.locked_axes[0],
+                ),
+                (
+                    TransformGizmoPart::RotateY,
+                    ay,
+                    az,
+                    palette.axis_y,
+                    state.locked_axes[1],
+                ),
+                (
+                    TransformGizmoPart::RotateZ,
+                    az,
+                    ax,
+                    palette.axis_z,
+                    state.locked_axes[2],
+                ),
+            ]
+        } else {
+            [
+                (TransformGizmoPart::AxisX, ax, ay, palette.axis_x, state.locked_axes[0]),
+                (TransformGizmoPart::AxisY, ay, az, palette.axis_y, state.locked_axes[1]),
+                (TransformGizmoPart::AxisZ, az, ax, palette.axis_z, state.locked_axes[2]),
+            ]
+        };
         for (part, normal, ref_u, base, locked) in rings {
             let color = part_color(part, base, locked);
-            let width = camera.px(hot_width(state, part));
+            let width = camera.px(helpers::hot_width(state, part));
             let mut gizmos = gizmos.with_line_width(width);
-            draw_front_hemisphere_arc(&mut gizmos, origin, normal, ref_u, ring_r, view_dir, color);
+            helpers::draw_front_hemisphere_arc(&mut gizmos, origin, normal, ref_u, ring_r, view_dir, color);
             if state.drag_active && state.active == part && state.drag_delta_angle.abs() > 1e-4 {
                 gizmos.sector(
                     origin,
@@ -691,102 +773,7 @@ pub fn draw_transform_gizmo_3d(
     }
 
     if state.tool == GizmoTool::Rect {
-        draw_rect_tool_3d(&mut gizmos, state, camera, scale, palette);
-    }
-}
-
-fn draw_front_hemisphere_arc(
-    gizmos: &mut Gizmos3D,
-    origin: Vec3,
-    normal: Vec3,
-    u_hint: Vec3,
-    radius: f32,
-    view_dir: Vec3,
-    color: Color,
-) {
-    let n = normal.try_normalize().unwrap_or(Vec3::Z);
-    let ortho = u_hint - n * u_hint.dot(n);
-    let u = ortho.try_normalize().unwrap_or(Vec3::X);
-    let v = n.cross(u).normalize();
-    let segs = 48;
-    let mut span: Vec<Vec3> = Vec::with_capacity(segs + 1);
-    for i in 0..=segs {
-        let ang = core::f32::consts::TAU * (i as f32 / segs as f32);
-        let dir = (u * ang.cos() + v * ang.sin()).normalize();
-        if dir.dot(view_dir) >= -0.05 {
-            span.push(origin + dir * radius);
-        } else if span.len() >= 2 {
-            gizmos.polyline(&span, false, color);
-            span.clear();
-        } else {
-            span.clear();
-        }
-    }
-    if span.len() >= 2 {
-        gizmos.polyline(&span, false, color);
-    }
-}
-
-/// The logical line width of `part`: wider while hovered or dragged.
-fn hot_width(state: &TransformGizmoState, part: TransformGizmoPart) -> f32 {
-    if state.active == part || state.hovered == part {
-        LINE_WIDTH_PX + HOT_WIDTH_GAIN_PX
-    } else {
-        LINE_WIDTH_PX
-    }
-}
-
-fn draw_rect_tool_3d(
-    gizmos: &mut Gizmos3D,
-    state: &TransformGizmoState,
-    camera: &GizmoCameraView,
-    scale: f32,
-    palette: &TransformGizmoPalette,
-) {
-    let half = (scale * 0.85).max(0.25);
-    let p = &state.pose;
-    let right = p.rotation * Vec3::X * half;
-    let up = p.rotation * Vec3::Y * half;
-    let c = p.position;
-    let corners = [c - right - up, c + right - up, c + right + up, c - right + up];
-    let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
-    gizmos.polyline(&corners, true, palette.rect_border);
-    for pt in corners {
-        gizmos.marker(pt, camera.px(8.0), GizmoMarkerShape::Square, palette.rect_border);
-    }
-}
-
-fn draw_drag_guides(
-    gizmos: &mut Gizmos3D,
-    state: &TransformGizmoState,
-    camera: &GizmoCameraView,
-    scale: f32,
-    (ax, ay, az): (Vec3, Vec3, Vec3),
-    palette: &TransformGizmoPalette,
-) {
-    gizmos.marker(
-        state.start_pose.position,
-        camera.px(6.0),
-        GizmoMarkerShape::Ring,
-        palette.ghost,
-    );
-    let mut gizmos = gizmos.with_line_style(GizmoLineStyle::Dashed);
-    let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
-    let mut gizmos = gizmos.with_dash_period(camera.px(2.0 * GUIDE_DASH_PX));
-    gizmos.line(state.start_pose.position, state.pose.position, palette.guide);
-    let guide_axis = match state.active {
-        TransformGizmoPart::AxisX => Some(ax),
-        TransformGizmoPart::AxisY => Some(ay),
-        TransformGizmoPart::AxisZ => Some(az),
-        _ => None,
-    };
-    if let Some(axis) = guide_axis {
-        let ext = scale * 4.0;
-        gizmos.line(
-            state.pose.position - axis * ext,
-            state.pose.position + axis * ext,
-            palette.ghost,
-        );
+        rect::draw_rect_tool_3d(&mut gizmos, state, camera, palette);
     }
 }
 
@@ -828,7 +815,7 @@ pub fn draw_transform_gizmo_2d(
             (TransformGizmoPart::AxisX, ax, x_c),
             (TransformGizmoPart::AxisY, ay, y_c),
         ] {
-            let mut gizmos = gizmos.with_line_width(camera.px(hot_width(state, part)));
+            let mut gizmos = gizmos.with_line_width(camera.px(helpers::hot_width(state, part)));
             gizmos.arrow(origin + dir * (scale * 0.14), origin + dir * scale, scale * 0.16, color);
         }
     }
@@ -843,27 +830,20 @@ pub fn draw_transform_gizmo_2d(
         } else {
             scale * 0.90
         };
-        let z_c = part_color(TransformGizmoPart::AxisZ, palette.axis_z);
-        let mut gizmos = gizmos.with_line_width(camera.px(hot_width(state, TransformGizmoPart::AxisZ)));
+        let ring_part = if state.tool == GizmoTool::Universal {
+            TransformGizmoPart::RotateZ
+        } else {
+            TransformGizmoPart::AxisZ
+        };
+        let z_c = part_color(ring_part, palette.axis_z);
+        let mut gizmos = gizmos.with_line_width(camera.px(helpers::hot_width(state, ring_part)));
         gizmos.circle(origin, r, z_c);
         if state.drag_active && state.drag_delta_angle.abs() > 1e-4 {
             gizmos.sector(origin, r, 0.0, state.drag_delta_angle, palette.delta_fill);
         }
     }
     if state.tool == GizmoTool::Rect {
-        let sz = size_2d.max(Vec2::splat(scale * 1.4));
-        let mut gizmos = gizmos.with_line_width(camera.px(THIN_LINE_WIDTH_PX));
-        gizmos.rect(origin, sz, rot, palette.rect_border);
-        let h = sz * 0.5;
-        for local in [
-            Vec2::new(-h.x, -h.y),
-            Vec2::new(h.x, -h.y),
-            Vec2::new(h.x, h.y),
-            Vec2::new(-h.x, h.y),
-        ] {
-            let world = origin + ax * local.x + ay * local.y;
-            gizmos.marker(world, camera.px(7.0), GizmoMarkerShape::Square, palette.rect_border);
-        }
+        rect::draw_rect_tool_2d(&mut gizmos, state, size_2d, camera, palette);
     }
 }
 
@@ -876,6 +856,25 @@ pub fn hit_test_transform_gizmo_2d(
     camera: &GizmoCameraView,
     cursor_px: Vec2,
 ) -> TransformGizmoPart {
+    hit_test_transform_gizmo_2d_with_rect(pose, tool, space, None, Vec2::ZERO, camera, cursor_px)
+}
+
+/// Hit-test a 2D transform gizmo under `cursor_px`, using optional explicit
+/// world-space `(rect_size, rect_offset)` bounds for [`GizmoTool::Rect`].
+#[must_use]
+pub fn hit_test_transform_gizmo_2d_with_rect(
+    pose: NodePose2D,
+    tool: GizmoTool,
+    space: TransformSpace,
+    rect_size: Option<Vec2>,
+    rect_offset: Vec2,
+    camera: &GizmoCameraView,
+    cursor_px: Vec2,
+) -> TransformGizmoPart {
+    if tool == GizmoTool::Rect {
+        return rect::hit_test_rect_2d(pose, rect_size, rect_offset, camera, cursor_px);
+    }
+
     let origin = pose.position.extend(0.0);
     let scale = camera.dp_scale_at(origin, 84.0);
     let rot = match space {
@@ -888,10 +887,7 @@ pub fn hit_test_transform_gizmo_2d(
 
     if let Some(c_px) = camera.world_to_screen(origin)
         && cursor_px.distance(c_px) <= camera.px(10.0)
-        && matches!(
-            tool,
-            GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal | GizmoTool::Rect
-        )
+        && matches!(tool, GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal)
     {
         return TransformGizmoPart::Uniform;
     }
@@ -907,12 +903,12 @@ pub fn hit_test_transform_gizmo_2d(
         && let Some(s0) = camera.world_to_screen(origin)
     {
         if let Some(sx) = camera.world_to_screen(origin + ax * scale)
-            && point_segment_distance(cursor_px, s0, sx) <= camera.px(10.0)
+            && helpers::point_segment_distance(cursor_px, s0, sx) <= camera.px(10.0)
         {
             return TransformGizmoPart::AxisX;
         }
         if let Some(sy) = camera.world_to_screen(origin + ay * scale)
-            && point_segment_distance(cursor_px, s0, sy) <= camera.px(10.0)
+            && helpers::point_segment_distance(cursor_px, s0, sy) <= camera.px(10.0)
         {
             return TransformGizmoPart::AxisY;
         }
@@ -929,22 +925,16 @@ pub fn hit_test_transform_gizmo_2d(
         if let Some(edge_px) = camera.world_to_screen(origin + ax * r) {
             let radius_px = c_px.distance(edge_px);
             if (cursor_px.distance(c_px) - radius_px).abs() <= camera.px(10.0) {
-                return TransformGizmoPart::AxisZ;
+                return if tool == GizmoTool::Universal {
+                    TransformGizmoPart::RotateZ
+                } else {
+                    TransformGizmoPart::AxisZ
+                };
             }
         }
     }
 
     TransformGizmoPart::None
-}
-
-pub(crate) fn point_segment_distance(p: Vec2, a: Vec2, b: Vec2) -> f32 {
-    let ab = b - a;
-    let len_sq = ab.length_squared();
-    if len_sq < 1e-6 {
-        return p.distance(a);
-    }
-    let t = ((p - a).dot(ab) / len_sq).clamp(0.0, 1.0);
-    p.distance(a + ab * t)
 }
 
 /// Normalize signed delta angle into `[-PI, PI]`.

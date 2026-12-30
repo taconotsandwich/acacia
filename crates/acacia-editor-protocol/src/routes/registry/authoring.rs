@@ -6,7 +6,7 @@ route_group! {
         kind: Command,
         scope: Window,
         agent: true,
-        description: "Make a viewport tool active: a built-in tool (select, move, rotate, scale) or a tool an editor plugin declares. Undo returns to the previous tool.",
+        description: "Make a viewport tool active: a built-in tool (select, move, rotate, scale, universal, rect) or a tool an editor plugin declares. Undo returns to the previous tool.",
         arguments: [
             ("tool", "string", true, "Tool id."),
         ],
