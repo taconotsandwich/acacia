@@ -1,5 +1,13 @@
 use super::*;
 
+/// The render layers a terrain carries: the entity's, or the default layer.
+pub(super) fn terrain_layer_mask(world: &World, entity: Entity) -> u32 {
+    world
+        .get_component::<acacia_ecs::RenderLayers>(entity)
+        .map_or(acacia_ecs::RenderLayers::DEFAULT, |layers| *layers)
+        .0
+}
+
 /// Construct the per-terrain `TerrainFrameUniform` from the runtime
 /// inputs. Pulled out of the draw loop so the resource → uniform
 /// mapping is testable without a GPU adapter: the production path
@@ -10,13 +18,15 @@ use super::*;
 /// `triplanar_sharpness`, `debug_lod_overlay`) come from
 /// [`TerrainRenderSettings`]; everything else (origin, height range,
 /// hole-mask layout, `use_precomputed_normals`) is derived from the
-/// terrain itself. `pre_exposure` is the drawing camera's.
+/// terrain itself. `pre_exposure` is the drawing camera's and
+/// `layer_mask` is the terrain entity's `RenderLayers` bitmask.
 pub(super) fn build_frame_uniform(
     terrain: &Terrain3D,
     terrain_data: &TerrainData,
     storage: &TerrainGpuStorage,
     render_settings: TerrainRenderSettings,
     pre_exposure: f32,
+    layer_mask: u32,
 ) -> TerrainFrameUniform {
     TerrainFrameUniform {
         origin: terrain.world_origin_xz.to_array(),
@@ -54,7 +64,8 @@ pub(super) fn build_frame_uniform(
         // central-difference path before the first tile is resident.
         use_precomputed_normals: u32::from(storage.has_any_normal_map()),
         pre_exposure,
-        _frame_pad_2: [0, 0],
+        layer_mask,
+        _frame_pad_2: 0,
     }
 }
 

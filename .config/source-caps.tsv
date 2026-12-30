@@ -732,7 +732,6 @@ shaders/clouds/history.wgsl	-	3
 shaders/decal/codec.wgsl	-	1
 shaders/light/contact_shadows.wgsl	-	1
 shaders/light/shadow_depth.wgsl	-	1
-shaders/pbr/gbuffer.wgsl	-	1
 shaders/pbr/gbuffer_encode.wgsl	-	2
 shaders/pbr/lighting.wgsl	-	1
 shaders/pbr/lighting_shadows.wgsl	-	2

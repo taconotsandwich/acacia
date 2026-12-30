@@ -24,7 +24,7 @@ use super::{
     GpuGraphContext, add_f32_buffer_readback_pass, create_readback_buffer, post_shader_library, read_vec4_buffer,
 };
 
-const LIGHT_BUFFER_BYTES: usize = 16 + 256 * 96;
+const LIGHT_BUFFER_BYTES: usize = 16 + 256 * 112;
 
 fn camera_output(effects: EnvironmentEffects) -> CurrentRenderCameraOutput {
     CurrentRenderCameraOutput {
@@ -160,6 +160,7 @@ struct PackedLight {
     spot_angles: [f32; 4],
     shape: [f32; 4],
     params: [u32; 4],
+    extra: [u32; 4],
 }
 
 fn encode_light_buffer(light: PackedLight) -> Vec<u8> {
@@ -179,6 +180,10 @@ fn encode_light_buffer(light: PackedLight) -> Vec<u8> {
         }
     }
     for value in light.params {
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+        offset += 4;
+    }
+    for value in light.extra {
         bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
         offset += 4;
     }
@@ -470,7 +475,8 @@ fn volumetric_scatter_shadow_enabled_tracks_each_shadow_source() {
         color_intensity: [1.0, 1.0, 1.0, 100.0],
         spot_angles: [0.0, 0.0, 0.0, 0.0],
         shape: [0.0; 4],
-        params: [1, 0, 0, u32::MAX],
+        params: [1, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
     };
     let point = PackedLight {
         position_range: [0.0, 0.0, 0.0, 50.0],
@@ -478,7 +484,8 @@ fn volumetric_scatter_shadow_enabled_tracks_each_shadow_source() {
         color_intensity: [1.0, 1.0, 1.0, 500.0],
         spot_angles: [0.0, 0.0, 0.0, 6.0],
         shape: [0.0; 4],
-        params: [1, 0, 0, u32::MAX],
+        params: [1, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
     };
 
     // Shadow uniforms without any imported shadow texture must keep shadow_enabled=0.

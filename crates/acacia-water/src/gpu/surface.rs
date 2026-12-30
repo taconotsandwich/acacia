@@ -40,7 +40,8 @@ pub(crate) struct SurfaceUniforms {
     scattering: [f32; 3],
     choppiness: f32,
     half_footprint: [f32; 2],
-    _padding: [f32; 2],
+    layer_mask: u32,
+    _padding: u32,
     previous_origin: [f32; 3],
     _previous_padding: f32,
 }
@@ -70,11 +71,12 @@ impl SurfaceUniforms {
     }
 
     /// These waves on `authored` resting at `origin`, over what it covers.
-    fn placed(mut self, authored: &WaterSurface, origin: Vec3, previous_origin: Vec3) -> Self {
+    fn placed(mut self, authored: &WaterSurface, origin: Vec3, previous_origin: Vec3, layer_mask: u32) -> Self {
         self.origin = origin.to_array();
         self.previous_origin = previous_origin.to_array();
         self.absorption = authored.absorption.to_array();
         self.scattering = authored.scattering.to_array();
+        self.layer_mask = layer_mask;
         // An ocean covers the whole plane.
         self.half_footprint = match authored.kind {
             WaterKind::Ocean => [f32::MAX; 2],
@@ -224,8 +226,13 @@ impl SurfaceBinding {
         authored: &WaterSurface,
         origin: Vec3,
         previous_origin: Vec3,
+        layer_mask: u32,
     ) {
-        let uniforms = self.waves.placed(authored, origin, previous_origin);
+        let uniforms = self.waves.placed(authored, origin, previous_origin, layer_mask);
         encoder.write_buffer(&self.uniforms, 0, bytemuck::bytes_of(&uniforms));
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/gpu/surface/mod.rs"]
+mod tests;

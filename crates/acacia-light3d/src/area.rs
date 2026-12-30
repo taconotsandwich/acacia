@@ -1,3 +1,4 @@
+use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
@@ -23,6 +24,8 @@ pub struct RectLight {
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
     pub(crate) shadow_resolution: u32,
+    /// Render layers lit by this light (`RenderLayerMask` bits).
+    pub(crate) layer_mask: u32,
 }
 
 impl RectLight {
@@ -124,6 +127,23 @@ impl RectLight {
         Ok(self)
     }
 
+    /// Render layers lit by this light.
+    pub fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
+    }
+
+    /// Set the render layers lit by this light.
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
+    }
+
+    /// This light with the given render layers.
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.size.x <= 0.0 || self.size.y <= 0.0 {
@@ -152,6 +172,7 @@ impl Default for RectLight {
             casts_shadows: true,
             contact_shadows: false,
             shadow_resolution: 1024,
+            layer_mask: u32::MAX,
         }
     }
 }
@@ -168,6 +189,8 @@ pub struct DiscLight {
     pub(crate) casts_shadows: bool,
     pub(crate) contact_shadows: bool,
     pub(crate) shadow_resolution: u32,
+    /// Render layers lit by this light (`RenderLayerMask` bits).
+    pub(crate) layer_mask: u32,
 }
 
 impl DiscLight {
@@ -268,6 +291,23 @@ impl DiscLight {
         Ok(self)
     }
 
+    /// Render layers lit by this light.
+    pub fn layer_mask(&self) -> RenderLayerMask {
+        RenderLayerMask::new(self.layer_mask)
+    }
+
+    /// Set the render layers lit by this light.
+    pub fn set_layer_mask(&mut self, layer_mask: RenderLayerMask) {
+        self.layer_mask = layer_mask.value();
+    }
+
+    /// This light with the given render layers.
+    #[must_use]
+    pub fn with_layer_mask(mut self, layer_mask: RenderLayerMask) -> Self {
+        self.layer_mask = layer_mask.value();
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.radius <= 0.0 {
@@ -296,6 +336,7 @@ impl Default for DiscLight {
             casts_shadows: true,
             contact_shadows: false,
             shadow_resolution: 1024,
+            layer_mask: u32::MAX,
         }
     }
 }

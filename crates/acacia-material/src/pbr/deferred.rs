@@ -16,8 +16,12 @@ pub struct DeferredLightingPipelineRes {
     pub split_pipeline: acacia_gpu::api::RenderPipeline,
     /// The lighting group variant the pipeline binds at group 1.
     pub variant: LightingVariant,
-    /// The G-buffer textures, sampler, depth and model target (group 2).
+    /// The G-buffer textures, sampler, depth, model target and receiver table
+    /// (group 2).
     pub gbuffer_bg_layout: acacia_gpu::api::BindGroupLayout,
+    /// Single-element zeroed fallback bound at group 2 binding 7 when no
+    /// [`acacia_render3d::InstanceTable`] GPU buffer exists.
+    pub placeholder_instances: acacia_gpu::api::Buffer,
     /// The layouts the pipeline was built with, kept to rebuild it.
     pub layouts: ForwardPipelineLayouts,
     /// The targets the pipeline draws into.
@@ -88,9 +92,27 @@ impl DeferredLightingPipelineRes {
                     },
                     count: None,
                 },
+                // 7: persistent instance table for receiver GI index and layers
+                acacia_rhi::BindGroupLayoutEntry {
+                    binding: 7,
+                    visibility: acacia_rhi::ShaderStages::FRAGMENT,
+                    ty: acacia_rhi::BindingType::Buffer {
+                        ty: acacia_rhi::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
             ])
             .with_label("gbuffer_textures"),
         )?;
+
+        let placeholder_record: [acacia_render3d::InstanceData; 1] = [bytemuck::Zeroable::zeroed()];
+        let placeholder_instances = gpu.create_buffer_init(&acacia_gpu::api::BufferInitDescriptor {
+            label: Some("deferred_placeholder_instances"),
+            contents: bytemuck::bytes_of(&placeholder_record),
+            usage: acacia_rhi::BufferUsages::STORAGE,
+        })?;
 
         let variant = layouts.lighting.variant(gpu, GBUFFER_TEXTURES, true);
         let mut defines = BTreeSet::new();
@@ -142,6 +164,7 @@ impl DeferredLightingPipelineRes {
             split_pipeline,
             variant,
             gbuffer_bg_layout,
+            placeholder_instances,
             layouts,
             target,
         })

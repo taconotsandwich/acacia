@@ -66,6 +66,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             intensity: 2.5,
             angular_diameter: 1.5,
             shadow_resolution: 512,
+            layer_mask: 0b0101,
             casts_shadows: 0,
             contact_shadows: 1,
             atmosphere_light: crate::ffi_types::FfiAtmosphereLight::PRIMARY,
@@ -78,6 +79,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             range: 25.0,
             source_radius: 0.15,
             shadow_resolution: 256,
+            layer_mask: 0b1010,
             casts_shadows: 0,
             contact_shadows: 1,
         };
@@ -91,6 +93,7 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             outer_angle: 0.5,
             source_radius: 0.25,
             shadow_resolution: 128,
+            layer_mask: 0x8000_0001,
             casts_shadows: 1,
             contact_shadows: 0,
         };
@@ -110,15 +113,18 @@ fn punctual_lights_round_trip_through_their_own_exports() {
             let live = world.get_component::<DirectionalLight3D>(entity).unwrap();
             assert_eq!(live.atmosphere_light(), acacia_light3d::AtmosphereLight::Primary);
             assert_eq!(live.angular_diameter(), 1.5);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b0101));
             assert!(!live.casts_shadows());
             assert!(live.contact_shadows());
             let live = world.get_component::<PointLight3D>(entity).unwrap();
             assert_eq!(live.range(), 25.0);
             assert_eq!(live.source_radius(), 0.15);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b1010));
             let live = world.get_component::<SpotLight3D>(entity).unwrap();
             assert_eq!(live.inner_angle(), 0.2);
             assert_eq!(live.outer_angle(), 0.5);
             assert_eq!(live.shadow_resolution(), 128);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0x8000_0001));
         });
     })
     .expect("no world is bound");
@@ -309,6 +315,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             intensity: 9.0,
             range: 20.0,
             source_radius: 0.3,
+            layer_mask: 0b1100,
             ..encode_point(&PointLight3D::default())
         };
         enter_deferred();
@@ -327,6 +334,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             assert_eq!(live.intensity(), 9.0);
             assert_eq!(live.range(), 20.0);
             assert_eq!(live.source_radius(), 0.3);
+            assert_eq!(live.layer_mask(), acacia_app::RenderLayerMask::new(0b1100));
         });
     })
     .expect("no world is bound");

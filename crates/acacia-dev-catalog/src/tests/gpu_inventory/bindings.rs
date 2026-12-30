@@ -420,6 +420,10 @@ pub(crate) const GPU_SOURCE_BINDINGS: &[(&str, &[&str])] = &[
         &["gpu.lighting-direct"],
     ),
     (
+        "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/layers.rs",
+        &["gpu.lighting-direct"],
+    ),
+    (
         "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/lookup.rs",
         &["gpu.lighting-direct"],
     ),

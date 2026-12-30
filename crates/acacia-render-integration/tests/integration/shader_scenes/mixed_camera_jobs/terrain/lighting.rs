@@ -186,3 +186,104 @@ fn forward_terrain_uses_clusters_and_rect_disc_ltc() {
         }
     }
 }
+
+fn assert_terrain_layer_filtering(gpu: &GpuDevice, path: i64, samples: u32) {
+    use acacia_app::RenderLayerMask;
+    use acacia_ecs::RenderLayers;
+
+    let render_case = |terrain_layers: Option<u32>, light_mask: u32| {
+        lit_below_middle_with(gpu, LIT_TERRAIN, path, samples, |app, camera| {
+            {
+                let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+                let mut exposure = cam.exposure();
+                exposure.ev100 = 0.0;
+                cam.set_exposure(exposure);
+            }
+            if let Some(mask) = terrain_layers {
+                app.world.register_component::<RenderLayers>("RenderLayers");
+                let mut terrain_entity = None;
+                app.world
+                    .query_each::<(Entity, &Terrain3D), acacia_ecs::Active, ()>(|(entity, _)| {
+                        terrain_entity = Some(entity);
+                    });
+                let terrain_entity = terrain_entity.expect("terrain entity exists");
+                app.world.insert(terrain_entity, RenderLayers(mask));
+            }
+            let sun = app.world.spawn();
+            app.world.add_component(
+                sun,
+                DirectionalLight3D::default()
+                    .with_intensity(2.0)
+                    .unwrap()
+                    .with_casts_shadows(false)
+                    .with_layer_mask(RenderLayerMask::new(light_mask)),
+            );
+            app.world.add_component(
+                sun,
+                acacia_ecs::Transform3D::identity()
+                    .with_local_rotation(Quat::from_rotation_x(FRAC_PI_2))
+                    .to_world(),
+            );
+        })
+    };
+
+    let layer_0 = 1u32 << 0;
+    let layer_2 = 1u32 << 2;
+    let layer_31 = 1u32 << 31;
+
+    // Terrain on layer 2: layer-0 light misses, layer-2 light hits.
+    let miss = render_case(Some(layer_2), layer_0);
+    assert!(
+        miss[..3].iter().all(|&c| c <= 3),
+        "path={path} samples={samples}: layer-0 light must miss layer-2 terrain, got {miss:?}"
+    );
+    let hit = render_case(Some(layer_2), layer_2);
+    assert!(
+        hit[1] >= 64,
+        "path={path} samples={samples}: layer-2 light must hit layer-2 terrain, got {hit:?}"
+    );
+
+    // Highest bit (layer 31): proves all 32 RenderLayers bits survive deferred packing.
+    let miss_high = render_case(Some(layer_31), layer_0);
+    assert!(
+        miss_high[..3].iter().all(|&c| c <= 3),
+        "path={path} samples={samples}: layer-0 light must miss layer-31 terrain, got {miss_high:?}"
+    );
+    let hit_high = render_case(Some(layer_31), layer_31);
+    assert!(
+        hit_high[1] >= 64,
+        "path={path} samples={samples}: layer-31 light must hit layer-31 terrain, got {hit_high:?}"
+    );
+
+    // Default terrain (no RenderLayers component -> bit 0): layer-2 misses, layer-0 hits.
+    let miss_default = render_case(None, layer_2);
+    assert!(
+        miss_default[..3].iter().all(|&c| c <= 3),
+        "path={path} samples={samples}: layer-2 light must miss default terrain, got {miss_default:?}"
+    );
+    let hit_default = render_case(None, layer_0);
+    assert!(
+        hit_default[1] >= 64,
+        "path={path} samples={samples}: layer-0 light must hit default terrain, got {hit_default:?}"
+    );
+}
+
+#[test]
+fn forward_terrain_direct_lighting_filters_by_render_layers() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for path in [0, 1] {
+        assert_terrain_layer_filtering(&gpu, path, 1);
+    }
+}
+
+#[test]
+fn deferred_terrain_direct_lighting_filters_by_render_layers() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for samples in [1, 4] {
+        assert_terrain_layer_filtering(&gpu, 2, samples);
+    }
+}

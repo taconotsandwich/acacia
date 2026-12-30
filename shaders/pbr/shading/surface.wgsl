@@ -57,6 +57,7 @@ struct PbrSurface {
     subsurface_mask:     f32,
     gi_index:            u32,
     lightmap_uv:         vec2<f32>,
+    layer_mask:          u32,
 };
 
 // A Standard surface with every extension lobe at rest: no coat (its
@@ -72,6 +73,7 @@ fn pbr_surface_base(
     occlusion: f32,
     emissive: vec3<f32>,
     dielectric_f0: f32,
+    layer_mask: u32,
 ) -> PbrSurface {
     return PbrSurface(
         base_color,
@@ -100,6 +102,7 @@ fn pbr_surface_base(
         0.0,
         0u,
         vec2<f32>(0.0),
+        layer_mask,
     );
 }
 

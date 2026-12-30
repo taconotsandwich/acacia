@@ -75,7 +75,11 @@ Package: `acacia-terrain3d`. Zone: runtime.
    validates every resolution and payload length.
 5. `height_blend` is the CPU twin of `height_blend` in
    `src/shaders/terrain/terrain_fragment.wgsl`; change both. Holes discard in
-   the shaders; the collider writes `HOLE_SENTINEL_HEIGHT` there.
+   the shaders; the collider writes `HOLE_SENTINEL_HEIGHT` there. Each
+   terrain passes its entity's `RenderLayers` mask in `TerrainFrameUniform`
+   to forward shading and packs it inline into G-buffer `albedo.zw` under
+   `SHADING_MODEL_INLINE_LAYERS` so deferred direct lighting filters it
+   without an `InstanceTable` row.
 6. Tile edits reach disk on a background thread, only with `auto_save` on and
    `TerrainData::tile_path_prefix` set. `auto_save` is off by default and
    crate-private: the node file (`AutoSave`) and `engine::terrain3d` set it.

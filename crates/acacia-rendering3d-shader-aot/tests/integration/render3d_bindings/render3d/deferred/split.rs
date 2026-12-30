@@ -108,6 +108,7 @@ pub fn split_diffuse_preserves_specular_and_emission(fixture: &mut Fixture) {
                 spot_angles: [0.0; 4],
                 shape: if area { [0.5, 0.0, 0.0, 0.5] } else { [0.0; 4] },
                 params: [0; 4],
+                extra: acacia_material::GpuLight3D::DEFAULT_EXTRA,
             }
             .without_shadow();
             let mut uploads = acacia_gpu::FrameUploadBatch::new();

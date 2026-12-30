@@ -28,7 +28,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors and `layer_mask`); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
 | `engine`, `error` | Decode, capture request, and the `check_set_*` / `apply_set_*` pair of each field a light, the reflection probe or the probe volume can refuse; `Light3DError`, one variant per rule |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
 | `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |

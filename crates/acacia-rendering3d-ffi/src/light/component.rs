@@ -1,6 +1,7 @@
 use crate::ffi_types::{
     FfiAtmosphereLight, FfiDirectionalLight3D, FfiDiscLight, FfiPointLight3D, FfiRectLight, FfiSpotLight3D,
 };
+use acacia_app::RenderLayerMask;
 use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out};
 use acacia_light3d::{AtmosphereLight, DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
@@ -43,7 +44,8 @@ fn decode_directional(data: &FfiDirectionalLight3D) -> Result<DirectionalLight3D
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
         .with_angular_diameter(data.angular_diameter)?
-        .with_shadow_resolution(data.shadow_resolution)?)
+        .with_shadow_resolution(data.shadow_resolution)?
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
 pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLight3D {
@@ -55,6 +57,7 @@ pub(crate) fn encode_directional(light: &DirectionalLight3D) -> FfiDirectionalLi
         intensity: light.intensity(),
         angular_diameter: light.angular_diameter(),
         shadow_resolution: light.shadow_resolution(),
+        layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
         atmosphere_light: match light.atmosphere_light() {
@@ -74,7 +77,8 @@ fn decode_point(data: &FfiPointLight3D) -> Result<PointLight3D, RecordError> {
         .with_source_radius(data.source_radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution)?)
+        .with_shadow_resolution(data.shadow_resolution)?
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
 pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
@@ -87,6 +91,7 @@ pub(crate) fn encode_point(light: &PointLight3D) -> FfiPointLight3D {
         range: light.range(),
         source_radius: light.source_radius(),
         shadow_resolution: light.shadow_resolution(),
+        layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
     }
@@ -106,7 +111,8 @@ fn decode_spot(data: &FfiSpotLight3D) -> Result<SpotLight3D, RecordError> {
         .with_source_radius(data.source_radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution)?)
+        .with_shadow_resolution(data.shadow_resolution)?
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
 pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
@@ -121,6 +127,7 @@ pub(crate) fn encode_spot(light: &SpotLight3D) -> FfiSpotLight3D {
         outer_angle: light.outer_angle(),
         source_radius: light.source_radius(),
         shadow_resolution: light.shadow_resolution(),
+        layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
     }
@@ -134,7 +141,8 @@ fn decode_rect(data: &FfiRectLight) -> Result<RectLight, RecordError> {
         .with_size(Vec2::new(data.size_x, data.size_y))?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution)?)
+        .with_shadow_resolution(data.shadow_resolution)?
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
 pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
@@ -148,6 +156,7 @@ pub(crate) fn encode_rect(light: &RectLight) -> FfiRectLight {
         size_x: size.x,
         size_y: size.y,
         shadow_resolution: light.shadow_resolution(),
+        layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
     }
@@ -161,7 +170,8 @@ fn decode_disc(data: &FfiDiscLight) -> Result<DiscLight, RecordError> {
         .with_radius(data.radius)?
         .with_casts_shadows(casts_shadows)
         .with_contact_shadows(contact_shadows)
-        .with_shadow_resolution(data.shadow_resolution)?)
+        .with_shadow_resolution(data.shadow_resolution)?
+        .with_layer_mask(RenderLayerMask::new(data.layer_mask)))
 }
 
 pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
@@ -173,6 +183,7 @@ pub(crate) fn encode_disc(light: &DiscLight) -> FfiDiscLight {
         intensity: light.intensity(),
         radius: light.radius(),
         shadow_resolution: light.shadow_resolution(),
+        layer_mask: light.layer_mask().value(),
         casts_shadows: u8::from(light.casts_shadows()),
         contact_shadows: u8::from(light.contact_shadows()),
     }

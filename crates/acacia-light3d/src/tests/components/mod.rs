@@ -199,3 +199,57 @@ fn directional_light_has_an_optional_atmosphere_role() {
     assert_eq!(light.atmosphere_light, crate::AtmosphereLight::Secondary);
     assert_eq!(light.angular_diameter, 0.53);
 }
+
+#[test]
+fn all_five_3d_lights_default_to_all_layers_and_round_trip_layer_mask() {
+    use crate::{DiscLight, RectLight};
+    let mask = RenderLayerMask::new(0b1010_0101);
+    let alt = RenderLayerMask::new(0x8000_0003);
+
+    let mut dir = DirectionalLight3D::default();
+    assert_eq!(dir.layer_mask(), RenderLayerMask::ALL);
+    dir.set_layer_mask(mask);
+    assert_eq!(dir.layer_mask(), mask);
+    assert_eq!(DirectionalLight3D::default().with_layer_mask(alt).layer_mask(), alt);
+
+    let mut point = PointLight3D::default();
+    assert_eq!(point.layer_mask(), RenderLayerMask::ALL);
+    point.set_layer_mask(mask);
+    assert_eq!(point.layer_mask(), mask);
+    assert_eq!(PointLight3D::default().with_layer_mask(alt).layer_mask(), alt);
+
+    let mut spot = SpotLight3D::default();
+    assert_eq!(spot.layer_mask(), RenderLayerMask::ALL);
+    spot.set_layer_mask(mask);
+    assert_eq!(spot.layer_mask(), mask);
+    assert_eq!(SpotLight3D::default().with_layer_mask(alt).layer_mask(), alt);
+
+    let mut rect = RectLight::default();
+    assert_eq!(rect.layer_mask(), RenderLayerMask::ALL);
+    rect.set_layer_mask(mask);
+    assert_eq!(rect.layer_mask(), mask);
+    assert_eq!(RectLight::default().with_layer_mask(alt).layer_mask(), alt);
+
+    let mut disc = DiscLight::default();
+    assert_eq!(disc.layer_mask(), RenderLayerMask::ALL);
+    disc.set_layer_mask(mask);
+    assert_eq!(disc.layer_mask(), mask);
+    assert_eq!(DiscLight::default().with_layer_mask(alt).layer_mask(), alt);
+
+    // Omitting `layer_mask` in saved content falls back to `RenderLayerMask::ALL`.
+    let parsed_dir: DirectionalLight3D = toml::from_str("intensity = 10.0\n").unwrap();
+    assert_eq!(parsed_dir.layer_mask(), RenderLayerMask::ALL);
+    let parsed_point: PointLight3D = toml::from_str("range = 5.0\n").unwrap();
+    assert_eq!(parsed_point.layer_mask(), RenderLayerMask::ALL);
+    let parsed_spot: SpotLight3D = toml::from_str("range = 5.0\n").unwrap();
+    assert_eq!(parsed_spot.layer_mask(), RenderLayerMask::ALL);
+    let parsed_rect: RectLight = toml::from_str("intensity = 10.0\n").unwrap();
+    assert_eq!(parsed_rect.layer_mask(), RenderLayerMask::ALL);
+    let parsed_disc: DiscLight = toml::from_str("intensity = 10.0\n").unwrap();
+    assert_eq!(parsed_disc.layer_mask(), RenderLayerMask::ALL);
+
+    // Explicit `layer_mask` round-trips through TOML serialization.
+    let saved = toml::to_string(&PointLight3D::default().with_layer_mask(mask)).unwrap();
+    let loaded: PointLight3D = toml::from_str(&saved).unwrap();
+    assert_eq!(loaded.layer_mask(), mask);
+}

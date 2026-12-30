@@ -90,7 +90,9 @@ impl AcaciaRenderFeature for AcaciaDeferredLightingFeature {
                         return;
                     };
 
-                    let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout, gbuffer_ids) else {
+                    let instances = receiver_instances(world, res.buffers, &pipeline_res.placeholder_instances);
+                    let Some(gbuffer_bg) = gbuffer::bind(res, &pipeline_res.gbuffer_bg_layout, gbuffer_ids, instances)
+                    else {
                         tracing::warn!("deferred_lighting: G-buffer binding failed");
                         return;
                     };
@@ -136,4 +138,16 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaDeferredLightingFeatur
     fn required_by(&self) -> RenderingPaths {
         RenderingPaths::only(RenderingPath::Deferred)
     }
+}
+
+pub(super) fn receiver_instances<'a>(
+    world: &World,
+    buffers: &'a acacia_gpu::BufferStore,
+    placeholder: &'a acacia_gpu::api::Buffer,
+) -> &'a acacia_gpu::api::Buffer {
+    world
+        .get_resource::<InstanceTable>()
+        .and_then(|table| table.buffer())
+        .and_then(|id| buffers.get(id).ok())
+        .unwrap_or(placeholder)
 }

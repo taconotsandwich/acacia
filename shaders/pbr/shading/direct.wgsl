@@ -44,6 +44,9 @@ fn shade_direct(
     var area_surface_ready = false;
     for (var i = 0u; i < list.count; i = i + 1u) {
         let light = light_buffer.lights[light_list_light(list, i)];
+        if !light_affects_layers(light, surface.layer_mask) {
+            continue;
+        }
         if (light.direction_type.w > 2.5) {
             let area = shade_area_light(surface, light, world_pos, view_dir, profile, &area_surface, &area_surface_ready);
             radiance = add_pbr_lighting(radiance, scale_pbr_lighting(area,
@@ -53,7 +56,7 @@ fn shade_direct(
             if (light.direction_type.w == 0.0) {
                 punctual_light.color_intensity = vec4<f32>(light.color_intensity.rgb
                     * atmosphere_light_transmittance(light.direction_type.w, light.params.z)
-                    * cloud_shadow_visibility(light.params.w, world_pos),
+                    * cloud_shadow_visibility(light.extra.y, world_pos),
                     light.color_intensity.w);
             }
             let punctual = shade_light(surface, punctual_light, world_pos, view_depth, view_dir, profile);

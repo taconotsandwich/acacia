@@ -3,6 +3,7 @@
 // PBR does.
 #import "../common/math.wgsl"
 #import "../common/uniforms.wgsl"
+#import "../common/instance.wgsl"
 #import "../common/screen_uv.wgsl"
 #import "../light/types.wgsl"
 #import "brdf.wgsl"
@@ -21,6 +22,10 @@
 // The shading model header and extension slab, under multisampling the
 // value of each pixel's nearest sample.
 @group(2) @binding(6) var gbuffer_model: texture_2d<u32>;
+// Persistent instance table supplying each pixel's GI row, render layers,
+// and per-receiver flags through the 1-based slot packed in `albedo.zw`
+// (unless `model.r` selects `SHADING_MODEL_INLINE_LAYERS`).
+@group(2) @binding(7) var<storage, read> deferred_instances: array<InstanceData>;
 
 
 #import "shading/direct.wgsl"
@@ -55,6 +60,20 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     if depth >= 1.0 {
         discard;
     }
+    let packed_meta = gbuffer_gi(packed_albedo);
+    var receiver_gi = 0u;
+    var receiver_layers = 1u;
+    if gbuffer_header_model(model.r) == SHADING_MODEL_INLINE_LAYERS {
+        receiver_layers = packed_meta;
+    } else {
+        let receiver_slot = packed_meta & GBUFFER_RECEIVER_SLOT_MASK;
+        if receiver_slot > 0u && (receiver_slot - 1u) < arrayLength(&deferred_instances) {
+            let receiver = deferred_instances[receiver_slot - 1u];
+            let no_lightmap = (packed_meta & GBUFFER_RECEIVER_NO_LIGHTMAP) != 0u;
+            receiver_gi = select(receiver.gi_index, 0u, no_lightmap);
+            receiver_layers = receiver.layer_mask;
+        }
+    }
     let base = pbr_surface_base(
         vec4<f32>(albedo.rgb, 1.0),
         normal_sample,
@@ -63,9 +82,10 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
         mr.z,
         emissive_sample.rgb,
         decode_dielectric_f0(albedo.a),
+        receiver_layers,
     );
     var surface = decode_gbuffer_slab(base, model, emissive_sample.a);
-    surface.gi_index = gbuffer_gi(packed_albedo);
+    surface.gi_index = receiver_gi;
     surface.lightmap_uv = gbuffer_lightmap_uv(packed_normal);
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);

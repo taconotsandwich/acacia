@@ -47,7 +47,16 @@ pub struct InstanceData {
     pub bounds_center: [f32; 3],
     /// Bounding sphere radius.
     pub bounds_radius: f32,
-    /// Mesh ID for vertex/index buffer lookup.
+    /// Context-dependent 32-bit batch or receiver identifier:
+    /// - `0` in resident [`InstanceTable`](crate::InstanceTable) records (direct
+    ///   table draws derive the 1-based receiver slot from `instance_index + 1`).
+    /// - 0-based batch index when staged in [`InstanceBuffer`] for
+    ///   [`AcaciaGpuCullFeature`](crate::AcaciaGpuCullFeature) with
+    ///   [`MultiBatchCull`](crate::MultiBatchCull).
+    /// - 1-based [`InstanceTable`](crate::InstanceTable) receiver slot
+    ///   (`table_slot + 1`) in compacted records written by
+    ///   `shaders/cull/opaque_compact.wgsl`, read by `shaders/common/vertex.wgsl`
+    ///   so deferred lighting can resolve the entity's table row.
     pub mesh_id: u32,
     /// Material ID for bind group lookup.
     pub material_id: u32,

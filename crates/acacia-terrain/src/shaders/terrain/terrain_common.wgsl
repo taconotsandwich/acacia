@@ -134,11 +134,12 @@ struct TerrainFrameUniform {
     // it reaches `hdr`. Only the forward pass reads it; deferred
     // terrain is exposed by the lighting pass.
     pre_exposure: f32,
+    // Render layers the terrain belongs to (`RenderLayers` bits), used by
+    // forward and deferred direct lighting to filter 3D lights.
+    layer_mask: u32,
     // Padding to round the struct to 80 bytes (multiple of 16) for
-    // std140 / WGSL uniform-buffer alignment. Mirrors
-    // `_frame_pad_2: [u32; 2]` in Rust.
-    _frame_pad_2_a: u32,
-    _frame_pad_2_b: u32,
+    // std140 / WGSL uniform-buffer alignment. Mirrors `_frame_pad_2` in Rust.
+    _frame_pad_2: u32,
 };
 
 // Sentinel value in the slot map for "no tile loaded here". The

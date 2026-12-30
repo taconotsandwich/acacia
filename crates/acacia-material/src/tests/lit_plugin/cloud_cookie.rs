@@ -31,7 +31,7 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
         for light in lights {
             let selected = light.direction_type[3] == 0.0 && selected_intensity == Some(light.color_intensity[3]);
             assert_eq!(
-                light.params[3],
+                light.extra[1],
                 if selected {
                     CLOUD_SHADOW_COOKIE_SLOT
                 } else {
@@ -39,6 +39,7 @@ fn prepare_lights_uploads_cloud_cookie_only_for_the_exact_selected_directional_e
                 },
                 "same authored atmosphere role does not confer ownership"
             );
+            assert_eq!(light.params[3], 0, "params[3] is reserved");
             owners += usize::from(selected);
             if light.direction_type[3] == 0.0 {
                 assert_eq!(light.params[2], 1);

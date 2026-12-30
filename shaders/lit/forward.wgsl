@@ -162,12 +162,16 @@ fn blinn_phong_lights(
     world_pos: vec3<f32>,
     frag_xy: vec2<f32>,
     shininess: f32,
+    receiver_layers: u32,
 ) -> vec3<f32> {
     let view_depth = -(camera.view * vec4<f32>(world_pos, 1.0)).z;
     let list = light_list(frag_xy, view_depth);
     var lit = color;
     for (var i = 0u; i < list.count; i = i + 1u) {
         let light = light_buffer.lights[light_list_light(list, i)];
+        if (!light_affects_layers(light, receiver_layers)) {
+            continue;
+        }
         let light_type = light.direction_type.w;
 
         if (light_type < 0.5) {
@@ -218,6 +222,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         in.world_position,
         in.clip_position.xy,
         p.shininess,
+        in.layer_mask,
     );
 
     // Lit light takes the camera's exposure.
@@ -282,6 +287,7 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
         in.world_position,
         in.clip_position.xy,
         mat.shininess,
+        in.layer_mask,
     );
 
     // Lit light takes the camera's exposure.

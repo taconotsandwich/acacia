@@ -188,17 +188,20 @@ fn frame_uniform_reflects_default_render_settings() {
         &TerrainGpuStorage::new(),
         TerrainRenderSettings::default(),
         1.0,
+        acacia_ecs::RenderLayers::DEFAULT.0,
     );
     assert_eq!(frame.enable_triplanar, 0);
     assert_eq!(frame.triplanar_threshold, 0.5);
     assert_eq!(frame.triplanar_sharpness, 4.0);
     assert_eq!(frame.debug_lod_overlay, 0);
+    assert_eq!(frame.layer_mask, acacia_ecs::RenderLayers::DEFAULT.0);
 }
 
 #[test]
 fn terrain_render_settings_propagate_to_frame_uniform() {
     let terrain = synthetic_terrain();
     let terrain_data = terrain.terrain_data.get().expect("data loaded");
+    let custom_mask = (1u32 << 2) | (1u32 << 31);
     let frame = build_frame_uniform(
         &terrain,
         &terrain_data,
@@ -210,11 +213,32 @@ fn terrain_render_settings_propagate_to_frame_uniform() {
             debug_lod_overlay: true,
         },
         1.0,
+        custom_mask,
     );
     assert_eq!(frame.enable_triplanar, 1);
     assert_eq!(frame.triplanar_threshold, 0.25);
     assert_eq!(frame.triplanar_sharpness, 6.0);
     assert_eq!(frame.debug_lod_overlay, 1);
+    assert_eq!(frame.layer_mask, custom_mask);
+}
+
+#[test]
+fn terrain_layer_mask_defaults_and_reads_entity_component() {
+    use acacia_ecs::RenderLayers;
+
+    let mut world = World::new();
+    world.register_component::<RenderLayers>("RenderLayers");
+    let bare = world.spawn();
+    assert_eq!(terrain_layer_mask(&world, bare), RenderLayers::DEFAULT.0);
+
+    let custom = world.spawn();
+    let high_mask = (1u32 << 2) | (1u32 << 31);
+    world.add_component(custom, RenderLayers(high_mask));
+    assert_eq!(terrain_layer_mask(&world, custom), high_mask);
+
+    let empty = world.spawn();
+    world.add_component(empty, RenderLayers(0));
+    assert_eq!(terrain_layer_mask(&world, empty), 0);
 }
 
 #[test]

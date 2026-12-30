@@ -136,16 +136,32 @@ fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
     let view_dir = normalize(camera.camera_position - in.world_position);
     var n_dot_l = 1.0;
     var light_color = vec3<f32>(1.0);
-    if (light_buffer.count > 0u && light_buffer.lights[0u].direction_type.w == 0.0) {
-        let scene_light = light_buffer.lights[0u];
-        let light_dir = normalize(-scene_light.direction_type.xyz);
-        n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
-        light_color = clamp(
-            scene_light.color_intensity.xyz * scene_light.color_intensity.w
-                * atmosphere_light_transmittance(scene_light.direction_type.w, scene_light.params.z),
-            vec3<f32>(0.0),
-            vec3<f32>(1.0),
-        );
+    if (light_buffer.count > 0u) {
+        var saw_directional = false;
+        var matched_directional = false;
+        for (var i = 0u; i < light_buffer.count; i = i + 1u) {
+            let scene_light = light_buffer.lights[i];
+            if (scene_light.direction_type.w != 0.0) {
+                break;
+            }
+            saw_directional = true;
+            if (!light_affects_layers(scene_light, in.layer_mask)) {
+                continue;
+            }
+            let light_dir = normalize(-scene_light.direction_type.xyz);
+            n_dot_l = dot(normal, light_dir) * 0.5 + 0.5;
+            light_color = clamp(
+                scene_light.color_intensity.xyz * scene_light.color_intensity.w
+                    * atmosphere_light_transmittance(scene_light.direction_type.w, scene_light.params.z),
+                vec3<f32>(0.0),
+                vec3<f32>(1.0),
+            );
+            matched_directional = true;
+            break;
+        }
+        if (saw_directional && !matched_directional) {
+            light_color = vec3<f32>(0.0);
+        }
     }
     let toon = smoothstep(
         mat.shadow_threshold - mat.shadow_softness,

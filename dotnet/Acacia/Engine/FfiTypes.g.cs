@@ -1954,6 +1954,7 @@ internal struct FfiDirectionalLight3D
     public float Intensity;
     public float AngularDiameter;
     public uint ShadowResolution;
+    public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
     public AtmosphereLight AtmosphereLight;
@@ -1971,6 +1972,7 @@ internal struct FfiPointLight3D
     public float Range;
     public float SourceRadius;
     public uint ShadowResolution;
+    public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
 }
@@ -1989,6 +1991,7 @@ internal struct FfiSpotLight3D
     public float OuterAngle;
     public float SourceRadius;
     public uint ShadowResolution;
+    public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
 }
@@ -2005,6 +2008,7 @@ internal struct FfiRectLight
     public float SizeX;
     public float SizeY;
     public uint ShadowResolution;
+    public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
 }
@@ -2020,6 +2024,7 @@ internal struct FfiDiscLight
     public float Intensity;
     public float Radius;
     public uint ShadowResolution;
+    public uint LayerMask;
     public byte CastsShadows;
     public byte ContactShadows;
 }

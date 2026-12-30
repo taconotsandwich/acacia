@@ -186,6 +186,7 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
     "crates/acacia-rhi-wgpu/src/tests/timestamps/mod.rs",
     "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/area.rs",
     "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/cloud_shadows.rs",
+    "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/layers.rs",
     "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/lookup.rs",
     "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/clusters.rs",
     "crates/acacia-environment-shader-aot/tests/integration/lighting/direct/sources.rs",

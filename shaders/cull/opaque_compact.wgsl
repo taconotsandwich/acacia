@@ -289,6 +289,9 @@ fn cs_main(@builtin(global_invocation_id) gid: vec3<u32>) {
     if gi_override != KEEP_GI {
         inst.gi_index = gi_override;
     }
+    // Compacted records live at dense batch offsets, so carry the source
+    // 1-based InstanceTable slot in `mesh_id` for vertex.wgsl -> gbuffer.wgsl.
+    inst.mesh_id = table_slot + 1u;
     compacted_instances[batch_compact_offset + local_idx] = inst;
 }
 

@@ -1,4 +1,5 @@
 #import "../common/gbuffer_codec.wgsl"
+#import "../common/gbuffer_header.wgsl"
 #import "../common/gbuffer_output.wgsl"
 // Terrain fragment stage — writes the GBuffer.
 //
@@ -68,8 +69,6 @@ struct TerrainSurface {
 
 // The encoded dielectric F0 of 0.04, which terrain layers do not author.
 const GBUFFER_DIELECTRIC_F0: f32 = 0.2;
-// The Standard model with no extension.
-const GBUFFER_MODEL_STANDARD: vec4<u32> = vec4<u32>(0u);
 
 // Height-weighted blend, in-place mirror of `crate::blend::height_blend`.
 //
@@ -386,7 +385,9 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
     out.normal = vec4<f32>(world_normal, 1.0);
     out.metallic_roughness = vec2<f32>(metallic, roughness);
     out.emissive = vec4<f32>(0.0, 0.0, 0.0, 0.0);
-    out.model = GBUFFER_MODEL_STANDARD;
+    // Terrain has no InstanceTable row, so it carries its 32-bit RenderLayers
+    // mask inline in albedo.zw and flags the model header accordingly.
+    out.model = vec4<u32>(SHADING_MODEL_INLINE_LAYERS, 0u, 0u, 0u);
 
     // No layers configured: render debug grey so the missing material
     // configuration is visible at a glance. Avoids reading the splatmap
@@ -528,7 +529,11 @@ fn terrain_surface(in: VertexOutput) -> TerrainSurface {
 @fragment
 fn fs_main(in: VertexOutput) -> GBufferOutput {
     let surface = terrain_surface(in);
-    return GBufferOutput(gbuffer_pack_albedo(surface.albedo, 0u),
+    return GBufferOutput(
+        gbuffer_pack_albedo(surface.albedo, frame.layer_mask),
         gbuffer_pack_normal(surface.normal.xyz, vec2<f32>(0.0)),
-        gbuffer_pack_mr(surface.metallic_roughness, surface.normal.a), surface.emissive, surface.model);
+        gbuffer_pack_mr(surface.metallic_roughness, surface.normal.a),
+        surface.emissive,
+        surface.model,
+    );
 }

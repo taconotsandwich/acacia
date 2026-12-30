@@ -3,7 +3,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use acacia_core::Entity;
-use acacia_ecs::{Active, Resource, TransformMotionResets, World, WorldTransform3D};
+use acacia_ecs::{Active, RenderLayers, Resource, TransformMotionResets, World, WorldTransform3D};
 use acacia_gpu::api::{BindGroupLayout, CommandEncoderDescriptor, ComputePass, RenderPass};
 use acacia_gpu::{BindGroupStore, GpuDevice, GpuDeviceId, GpuError};
 use acacia_material::{CameraUniformBuffer, LightBuffer3D, LightingGroup, LightingSources, LightingVariant};
@@ -49,7 +49,7 @@ impl WaterGpuFields {
         world: &mut World,
         gpu: &GpuDevice,
         library: &ShaderLibrary,
-        surfaces: Vec<(Entity, WaterSurface, Vec3)>,
+        surfaces: Vec<(Entity, WaterSurface, Vec3, u32)>,
         time: f64,
         resets: &HashMap<Entity, Vec3>,
     ) -> Result<(), ShaderError> {
@@ -79,7 +79,7 @@ impl WaterGpuFields {
         let pipelines = self.pipelines.as_ref().expect("water pipelines built");
         let layout = self.surface_layout.as_ref().expect("water layout built");
         let mut ordered = Vec::with_capacity(surfaces.len());
-        for (entity, authored, origin) in surfaces {
+        for (entity, authored, origin, layer_mask) in surfaces {
             let rebuild = self
                 .fields
                 .get(&entity)
@@ -108,20 +108,20 @@ impl WaterGpuFields {
                 // The same waves: only the optics may have changed.
                 placed.authored = authored;
             }
-            ordered.push((entity, origin));
+            ordered.push((entity, origin, layer_mask));
         }
         acacia_render::engine::profile_gpu_submission(world, gpu, |recorder| {
             let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
                 label: Some("water cascades"),
             });
             recorder.begin_pass(&mut encoder, "water_cascades");
-            for (entity, origin) in ordered {
+            for (entity, origin, layer_mask) in ordered {
                 let placed = self.fields.get_mut(&entity).expect("water field placed");
                 placed.field.encode(&mut encoder, pipelines, time)?;
                 let previous_origin = resets.get(&entity).copied().unwrap_or(placed.origin);
                 placed
                     .binding
-                    .write(&mut encoder, &placed.authored, origin, previous_origin);
+                    .write(&mut encoder, &placed.authored, origin, previous_origin, layer_mask);
                 placed.origin = origin;
             }
             recorder.end_pass(&mut encoder);
@@ -279,14 +279,25 @@ fn view_layouts(world: &World, store: &BindGroupStore) -> Option<[BindGroupLayou
     ])
 }
 
+/// The render layers a water surface carries: the entity's, or the default layer.
+pub(super) fn surface_layer_mask(world: &World, entity: Entity) -> u32 {
+    world
+        .get_component::<RenderLayers>(entity)
+        .map_or(RenderLayers::DEFAULT, |layers| *layers)
+        .0
+}
+
 /// Move the world's water on the GPU to the water's clock, and draw it in
 /// the frame while there is water to draw.
 pub(crate) fn update_gpu_water(world: &mut World) {
     let time = world.get_resource::<Water>().map_or(0.0, |water| water.time());
     let mut surfaces = Vec::new();
     world.query_each::<(Entity, &WaterSurface, &WorldTransform3D), Active, ()>(|(entity, authored, transform)| {
-        surfaces.push((entity, authored.clone(), transform.position()));
+        surfaces.push((entity, authored.clone(), transform.position(), RenderLayers::DEFAULT.0));
     });
+    for (entity, _, _, layer_mask) in &mut surfaces {
+        *layer_mask = surface_layer_mask(world, *entity);
+    }
     let Some(gpu) = world.get_resource::<GpuDevice>().map(|gpu| gpu.clone()) else {
         return;
     };
@@ -323,3 +334,7 @@ pub(crate) fn update_gpu_water(world: &mut World) {
         .expect("WaterGpuFields resource is registered");
     add_water_feature(world, &drawn);
 }
+
+#[cfg(test)]
+#[path = "../tests/gpu/system/mod.rs"]
+mod tests;

@@ -42,8 +42,16 @@ fn fs_main(in: VertexOutput, @builtin(front_facing) front_facing: bool) -> GBuff
     out.coverage = coverage;
 #endif
 
-    // Deferred surfaces have no specular lobe, so their F0 is grey.
-    out.albedo = gbuffer_pack_albedo(vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r)), surface.gi_index);
+    // Deferred surfaces have no specular lobe, so their F0 is grey; the
+    // metadata channels carry the 1-based instance-table receiver slot in
+    // bits 0..30 and GBUFFER_RECEIVER_NO_LIGHTMAP in bit 31 when this draw
+    // has no lightmap UVs (e.g. a non-UV1 LOD crossfading with a UV1 level).
+    let receiver_meta = (in.receiver_slot & GBUFFER_RECEIVER_SLOT_MASK)
+        | select(0u, GBUFFER_RECEIVER_NO_LIGHTMAP, in.gi_index == 0u);
+    out.albedo = gbuffer_pack_albedo(
+        vec4<f32>(surface.base_color.rgb, encode_dielectric_f0(surface.specular_f0.r)),
+        receiver_meta,
+    );
     // A Hair surface keeps its strand where the normal goes.
     let hair = surface.model == SHADING_MODEL_HAIR;
     out.normal = gbuffer_pack_normal(select(surface.normal, surface.aniso_t, hair), surface.lightmap_uv);

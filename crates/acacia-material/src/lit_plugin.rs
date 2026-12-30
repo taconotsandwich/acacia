@@ -31,7 +31,7 @@ impl Plugin for LitPlugin {
 }
 
 /// `GpuLight3D::params` for a light's authored shadow settings and
-/// atmosphere role. The upload assigns the selected sun its cloud cookie.
+/// atmosphere role.
 fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32) -> [u32; 4] {
     let mut flags = 0;
     if casts_shadows {
@@ -40,7 +40,13 @@ fn light_params(casts_shadows: bool, contact_shadows: bool, atmosphere_role: u32
     if contact_shadows {
         flags |= LIGHT_FLAG_CONTACT_SHADOWS;
     }
-    [flags, LIGHT_PARAM_NONE, atmosphere_role, LIGHT_PARAM_NONE]
+    [flags, LIGHT_PARAM_NONE, atmosphere_role, 0]
+}
+
+/// `GpuLight3D::extra` for a light's render-layer mask and optional cookie
+/// slot. IES slot and volumetric intensity carry their defaults.
+fn light_extra(layer_mask: u32, cookie: u32) -> [u32; 4] {
+    [layer_mask, cookie, LIGHT_PARAM_NONE, 1.0_f32.to_bits()]
 }
 
 fn atmosphere_role(role: AtmosphereLight) -> u32 {
@@ -60,6 +66,7 @@ fn color_intensity(color: Color, intensity: f32) -> [f32; 4] {
 /// An area light facing the transform's +Z, with `half_extents.x` spanning
 /// its local +X axis and `half_extents.y` its local +Y axis, lighting
 /// nothing farther than `range` from its centre.
+#[allow(clippy::too_many_arguments)]
 fn area_light(
     light_type: f32,
     transform: &WorldTransform3D,
@@ -68,6 +75,7 @@ fn area_light(
     half_extents: Vec2,
     range: f32,
     params: [u32; 4],
+    extra: [u32; 4],
 ) -> GpuLight3D {
     let pos = transform.position();
     let normal = transform.rotation() * Vec3::Z;
@@ -79,6 +87,7 @@ fn area_light(
         spot_angles: [0.0; 4],
         shape: [axis_x.x, axis_x.y, axis_x.z, half_extents.y],
         params,
+        extra,
     }
 }
 
@@ -131,17 +140,19 @@ pub fn prepare_lights(
                 color_intensity: color_intensity(light.color(), light.intensity()),
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, (light.angular_diameter() * 0.5).to_radians()],
-                params: {
-                    let mut params = light_params(
-                        light.casts_shadows(),
-                        light.contact_shadows(),
-                        atmosphere_role(light.atmosphere_light()),
-                    );
+                params: light_params(
+                    light.casts_shadows(),
+                    light.contact_shadows(),
+                    atmosphere_role(light.atmosphere_light()),
+                ),
+                extra: light_extra(
+                    light.layer_mask().value(),
                     if cloud_sun.as_deref().is_some_and(|sun| sun.entity == entity) {
-                        params[3] = CLOUD_SHADOW_COOKIE_SLOT;
-                    }
-                    params
-                },
+                        CLOUD_SHADOW_COOKIE_SLOT
+                    } else {
+                        LIGHT_PARAM_NONE
+                    },
+                ),
             },
         ));
     }
@@ -162,6 +173,7 @@ pub fn prepare_lights(
                 spot_angles: [0.0, 0.0, 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                extra: light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
             },
         ));
     }
@@ -186,6 +198,7 @@ pub fn prepare_lights(
                 spot_angles: [light.inner_angle().cos(), light.outer_angle().cos(), 0.0, 0.0],
                 shape: [0.0, 0.0, 0.0, light.source_radius()],
                 params: light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                extra: light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
             },
         ));
     }
@@ -206,6 +219,7 @@ pub fn prepare_lights(
                 light.size() * 0.5,
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
             ),
         ));
     }
@@ -224,6 +238,7 @@ pub fn prepare_lights(
                 Vec2::splat(light.radius()),
                 light.range(),
                 light_params(light.casts_shadows(), light.contact_shadows(), 0),
+                light_extra(light.layer_mask().value(), LIGHT_PARAM_NONE),
             ),
         ));
     }

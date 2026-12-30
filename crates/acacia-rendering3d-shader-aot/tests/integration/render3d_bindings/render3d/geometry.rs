@@ -58,6 +58,7 @@ pub fn instance(crossfade: f32) -> InstanceData {
         bounds_center: [0.0, 0.0, 0.5],
         bounds_radius: 0.25,
         crossfade_factor: crossfade,
+        layer_mask: acacia_ecs::RenderLayers::DEFAULT.0,
         ..InstanceData::zeroed()
     }
 }
