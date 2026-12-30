@@ -1,5 +1,5 @@
 acacia	integration	tween_targets	+acacia-tweening
-acacia-animation3d-editor	integration	host	all(+graph,+host)
+acacia-animation3d-editor	integration	host	+host
 acacia-animation3d-editor	integration	shell	all(+animation2d,+shell)
 acacia-animation3d-editor	integration	world_view	+world-view
 acacia-audio-ffi	integration	audio_parameters	+convolution

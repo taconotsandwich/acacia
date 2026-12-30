@@ -163,6 +163,7 @@ impl FieldHandle {
 #[doc(hidden)]
 pub trait InspectorGuiInstance {
     fn create(&mut self) -> Result<(), crate::EditorSessionError>;
+    fn mounted(&mut self) -> Result<(), crate::EditorSessionError>;
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError>;
 }
 
@@ -257,6 +258,9 @@ impl<T: FieldDrawer> InspectorGuiInstance for Drawer<T> {
         self.value
             .create_field_gui(&self.gui, &self.field)
             .map_err(crate::EditorSessionError::Callback)
+    }
+    fn mounted(&mut self) -> Result<(), crate::EditorSessionError> {
+        self.gui.notify_mounted(&mut self.value)
     }
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
         self.gui.dispatch(&mut self.value, event)

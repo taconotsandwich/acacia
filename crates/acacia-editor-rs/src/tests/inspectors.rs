@@ -272,3 +272,80 @@ fn drawer_sections_reopen_when_the_label_arguments_or_attribute_change() {
     assert_eq!(calls.borrow().len(), 4);
     assert!(session.shutdown().is_empty());
 }
+
+#[derive(Default)]
+struct MountedInspector {
+    mounts: Cell<u32>,
+}
+
+#[crate::component_editor("tests.mounted")]
+impl ComponentEditor for MountedInspector {
+    fn create_inspector_gui(&self, gui: &InspectorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        gui.load("editor/Mounted.html")?;
+        gui.on_mounted(|editor, _, doc| {
+            let count = editor.mounts.get() + 1;
+            editor.mounts.set(count);
+            heard(json!(["mounted", count, doc.canvas_bits()]))?;
+            if doc.canvas_bits() == 99 {
+                return Err("mount failure".into());
+            }
+            Ok(())
+        })?;
+        Ok(())
+    }
+}
+
+#[test]
+fn inspector_on_mounted_fires_on_mount_and_remount_only() {
+    use crate::native::{HostRequest, PresentationOperation};
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let heard_calls = calls.clone();
+    let session = EditorPluginSession::with_transport(move |request| match request {
+        HostRequest::ClaimToken => Ok(json!(42)),
+        HostRequest::Editor { api, arguments } => {
+            assert_eq!(api, "inspector.test");
+            heard_calls.borrow_mut().push(arguments);
+            Ok(Value::Null)
+        }
+        HostRequest::Presentation {
+            operation: PresentationOperation::TakeEvents,
+            ..
+        } => Ok(json!([])),
+        _ => panic!("unexpected presentation request"),
+    });
+    let req = json!([section("node", "tests.mounted")]);
+    session.call("inspectorShow", &req).unwrap();
+    assert!(calls.borrow().is_empty());
+
+    session
+        .call("inspectorPresent", &json!({"node:tests.mounted": 7}))
+        .unwrap();
+    session
+        .call("inspectorPresent", &json!({"node:tests.mounted": 7}))
+        .unwrap();
+    assert_eq!(*calls.borrow(), [json!(["mounted", 1, 7])]);
+    assert_eq!(session.call("inspectorFailures", &Value::Null).unwrap(), json!([]));
+
+    session
+        .call("inspectorPresent", &json!({"node:tests.mounted": 9}))
+        .unwrap();
+    assert_eq!(*calls.borrow(), [json!(["mounted", 1, 7]), json!(["mounted", 2, 9])]);
+    assert_eq!(session.call("inspectorFailures", &Value::Null).unwrap(), json!([]));
+
+    session
+        .call("inspectorPresent", &json!({"node:tests.mounted": 99}))
+        .unwrap();
+    assert_eq!(
+        *calls.borrow(),
+        [
+            json!(["mounted", 1, 7]),
+            json!(["mounted", 2, 9]),
+            json!(["mounted", 3, 99]),
+        ]
+    );
+    assert_eq!(
+        session.call("inspectorFailures", &Value::Null).unwrap(),
+        json!(["mount failure"])
+    );
+    assert!(session.shutdown().is_empty());
+}

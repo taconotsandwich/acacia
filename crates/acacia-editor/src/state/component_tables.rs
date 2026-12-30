@@ -155,7 +155,7 @@ pub(super) fn descriptor_value_to_toml(value: &serde_json::Value) -> Option<acac
     descriptor_value_to_toml_inner(value, None, false, false)
 }
 
-fn descriptor_value_to_toml_for_type(
+pub(super) fn descriptor_value_to_toml_for_type(
     value: &serde_json::Value,
     field_type: &FieldType,
 ) -> Option<acacia_binary::Value> {

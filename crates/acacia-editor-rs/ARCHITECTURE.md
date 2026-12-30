@@ -59,7 +59,8 @@ Package: none. Zone: tooling.
    canvas for the GUI (before the first mount, and after a remount clears
    the old one) and `Err` only for a real failure, such as a retired
    owner. Callers treat `None` as not up yet and try again on a later
-   update.
+   update, or register `EditorGui::on_mounted` (`InspectorGui::on_mounted`)
+   to populate the DOM when a new canvas mounts.
 4. Declarative tool handles emitted through `ToolDrawContext::handle`
    are validated for finite coordinates and unique ids per draw; the host
    draws them with the editor theme and delivers `ToolHandleEvent` to

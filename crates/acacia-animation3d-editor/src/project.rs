@@ -34,7 +34,10 @@ pub(crate) use retarget::{
 };
 #[cfg(feature = "graph")]
 pub(crate) use skeleton::read_imported_skeleton;
-pub(crate) use skeleton::{inspect_skeleton, selected_skeleton_view, skeleton_view_for_asset};
+pub(crate) use skeleton::{
+    SkeletonBonesReadError, inspect_skeleton, read_imported_skeleton_from_project, selected_skeleton_view,
+    skeleton_view_for_asset,
+};
 
 /// The `type` header of a sprite clip document.
 const SPRITE_ANIMATION_CLIP_DATA_TYPE: &str = "acacia.animation2d.spriteanimationclip";

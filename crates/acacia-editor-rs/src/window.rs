@@ -230,6 +230,7 @@ impl WindowHandle {
 pub trait WindowInstance {
     fn invoke(&mut self, callback: &str) -> Result<(), crate::EditorSessionError>;
     fn asset_opened(&mut self, asset: &str, path: &str) -> Result<(), crate::EditorSessionError>;
+    fn mounted(&mut self) -> Result<(), crate::EditorSessionError>;
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError>;
     fn capture(&mut self) -> Result<Vec<u8>, crate::EditorSessionError>;
     fn restore(&mut self, value: &[u8]) -> Result<(), crate::EditorSessionError>;
@@ -273,6 +274,9 @@ impl<T: EditorWindow> WindowInstance for Instance<T> {
         self.value
             .on_asset_opened(&self.window, asset, path)
             .map_err(crate::EditorSessionError::Callback)
+    }
+    fn mounted(&mut self) -> Result<(), crate::EditorSessionError> {
+        self.gui.notify_mounted(&mut self.value)
     }
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
         self.gui.dispatch(&mut self.value, event)

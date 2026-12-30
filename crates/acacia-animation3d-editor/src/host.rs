@@ -1,26 +1,60 @@
-use crate::routes::AnimationRoute;
-use acacia_editor::host::package_routes::{PackageRouteHandler, no_query};
+use std::path::Path;
+
+#[cfg(feature = "graph")]
+use acacia_animation_core::{PlayStateOptions, StateTarget};
+#[cfg(feature = "graph")]
+use acacia_animation3d::inspection::AnimationEntryTarget;
+use acacia_asset::{FailedLoad, ImportTarget};
+use acacia_core::AssetId;
+use acacia_editor::host::package_routes::PackageRouteHandler;
+use acacia_editor::host::route_args::string_arg;
+#[cfg(feature = "graph")]
+use acacia_editor::host::route_args::{f32_arg, integer_arg, optional_string_arg};
+use acacia_editor::session::EditorSession;
+use acacia_editor::state::{EditorPanelSnapshot, Node};
+use acacia_editor_protocol::{
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
+};
 #[cfg(feature = "graph")]
 use acacia_graph_editor::session::GraphEditing;
+use serde_json::{Value, json};
+
+use crate::project::{SkeletonBonesReadError, inspect_skeleton, read_imported_skeleton_from_project};
+use crate::routes::AnimationRoute;
+#[cfg(feature = "graph")]
+use crate::session::{AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing};
+
+const SKELETON_REF_COMPONENT_KEY: &str = "acacia.animation.SkeletonRef";
+const SKELETON_REF_COMPONENT_NAME: &str = "SkeletonRef";
+const SKELETON_REF_FIELD: &str = "Skeleton";
 
 const HANDLER: PackageRouteHandler = PackageRouteHandler {
     package: "acacia-animation3d",
     dispatch,
-    query: no_query,
+    query,
 };
 
-use acacia_animation_core::{PlayStateOptions, StateTarget};
-use acacia_animation3d::inspection::AnimationEntryTarget;
-use acacia_core::AssetId;
-use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue, routes::PackageRoute,
-};
-use serde_json::{Value, json};
-
-use acacia_editor::host::route_args::{f32_arg, integer_arg, optional_string_arg, string_arg};
-use acacia_editor::session::EditorSession;
-
-use crate::session::{AnimationInspecting, AnimationInspectionError, AnimationInspectionSource, AnimatorPreviewing};
+fn query(
+    snapshot: &EditorPanelSnapshot,
+    route: PackageRoute,
+    request: &EditorHostRequest,
+) -> Option<EditorHostResponse> {
+    match AnimationRoute::from_operation(route.operation)? {
+        AnimationRoute::SkeletonBones => Some(skeleton_bones_from_snapshot(
+            snapshot,
+            request,
+            &ImportTarget::editor(),
+            &mut |_| {},
+        )),
+        AnimationRoute::Inspect
+        | AnimationRoute::RevealEntry
+        | AnimationRoute::OpenPreview
+        | AnimationRoute::StepPreview
+        | AnimationRoute::PlayPreviewState
+        | AnimationRoute::InterruptPreview
+        | AnimationRoute::ClosePreview => None,
+    }
+}
 
 fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHostRequest) -> EditorHostResponse {
     let Some(route) = AnimationRoute::from_operation(route.operation) else {
@@ -29,6 +63,30 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
             format!("Unknown animation operation '{}'.", route.operation),
         );
     };
+    if route == AnimationRoute::SkeletonBones {
+        let target = session
+            .project_import_service()
+            .ok()
+            .map(|service| service.target().clone())
+            .unwrap_or_else(ImportTarget::editor);
+        let snapshot = session.snapshot();
+        let mut failed_loads = Vec::new();
+        let response =
+            skeleton_bones_from_snapshot(&snapshot, request, &target, &mut |failed| failed_loads.push(failed));
+        for failed in failed_loads {
+            session.editor_state().report_failed_load(failed);
+        }
+        return response;
+    }
+    dispatch_graph_route(session, route, request)
+}
+
+#[cfg(feature = "graph")]
+fn dispatch_graph_route(
+    session: &mut EditorSession,
+    route: AnimationRoute,
+    request: &EditorHostRequest,
+) -> EditorHostResponse {
     match route {
         AnimationRoute::Inspect => answer(inspect(session)),
         AnimationRoute::RevealEntry => match reveal_arguments(request) {
@@ -60,9 +118,163 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
         AnimationRoute::InterruptPreview => {
             answer(session.interrupt_animator_preview().map(|()| json!({ "status": "ok" })))
         }
+        AnimationRoute::SkeletonBones => unreachable!("handled before graph dispatch"),
     }
 }
 
+#[cfg(not(feature = "graph"))]
+fn dispatch_graph_route(
+    _session: &mut EditorSession,
+    _route: AnimationRoute,
+    _request: &EditorHostRequest,
+) -> EditorHostResponse {
+    EditorHostResponse::error(
+        EditorHostErrorKind::State,
+        "Animation inspection and preview routes require acacia-graph.",
+    )
+}
+
+fn skeleton_bones_from_snapshot(
+    snapshot: &EditorPanelSnapshot,
+    request: &EditorHostRequest,
+    target: &ImportTarget,
+    on_failed_load: &mut dyn FnMut(FailedLoad),
+) -> EditorHostResponse {
+    let node_id = match string_arg(request, "node") {
+        Ok(node_id) => node_id,
+        Err(response) => return response,
+    };
+    let Some(node) = snapshot.nodes.iter().find(|node| node.id == node_id) else {
+        return EditorHostResponse::error(EditorHostErrorKind::State, format!("Node '{node_id}' was not found."));
+    };
+    let Some(table) = skeleton_ref_table(snapshot, node) else {
+        return skeleton_bones_reply(json!({
+            "status": "none",
+            "reason": "no_skeleton_ref",
+            "bones": [],
+        }));
+    };
+    let raw_id = table
+        .get(SKELETON_REF_FIELD)
+        .and_then(acacia_binary::Value::as_str)
+        .map(str::trim)
+        .unwrap_or_default();
+    if raw_id.is_empty() {
+        return skeleton_bones_reply(json!({
+            "status": "none",
+            "reason": "unassigned",
+            "bones": [],
+        }));
+    }
+    let id = match raw_id.parse::<AssetId>() {
+        Ok(id) if id == AssetId::NIL => {
+            return skeleton_bones_reply(json!({
+                "status": "none",
+                "reason": "unassigned",
+                "bones": [],
+            }));
+        }
+        Ok(id) => id,
+        Err(error) => {
+            return skeleton_bones_reply(json!({
+                "status": "refused",
+                "reason": "invalid_asset_id",
+                "detail": format!("Invalid skeleton asset id '{raw_id}': {error}."),
+                "bones": [],
+            }));
+        }
+    };
+    if snapshot.project_path.trim().is_empty() {
+        return skeleton_bones_reply(json!({
+            "status": "refused",
+            "reason": "no_project",
+            "detail": "No open project.",
+            "skeleton": id.to_string(),
+            "bones": [],
+        }));
+    }
+    let skeleton =
+        match read_imported_skeleton_from_project(Path::new(&snapshot.project_path), target, id, on_failed_load) {
+            Ok(skeleton) => skeleton,
+            Err(SkeletonBonesReadError::MissingImport(detail)) => {
+                return skeleton_bones_reply(json!({
+                    "status": "refused",
+                    "reason": "missing_import",
+                    "detail": detail,
+                    "skeleton": id.to_string(),
+                    "bones": [],
+                }));
+            }
+            Err(SkeletonBonesReadError::Decode(detail)) => {
+                return skeleton_bones_reply(json!({
+                    "status": "refused",
+                    "reason": "decode",
+                    "detail": detail,
+                    "skeleton": id.to_string(),
+                    "bones": [],
+                }));
+            }
+        };
+    let pose = match inspect_skeleton(&skeleton) {
+        Ok(pose) => pose,
+        Err(detail) => {
+            return skeleton_bones_reply(json!({
+                "status": "refused",
+                "reason": "invalid_skeleton",
+                "detail": detail,
+                "skeleton": id.to_string(),
+                "bones": [],
+            }));
+        }
+    };
+    let bones: Vec<Value> = pose
+        .bones
+        .iter()
+        .map(|bone| {
+            let name = bone.path.last().map(String::as_str).unwrap_or_default();
+            json!({
+                "index": bone.index,
+                "name": name,
+                "parent": bone.parent,
+            })
+        })
+        .collect();
+    skeleton_bones_reply(json!({
+        "status": "ok",
+        "skeleton": id.to_string(),
+        "bones": bones,
+    }))
+}
+
+fn skeleton_ref_table<'a>(snapshot: &EditorPanelSnapshot, node: &'a Node) -> Option<&'a acacia_binary::Table> {
+    if let Some(table) = node
+        .components
+        .get(SKELETON_REF_COMPONENT_NAME)
+        .or_else(|| node.components.get(SKELETON_REF_COMPONENT_KEY))
+        .and_then(acacia_binary::Value::as_table)
+    {
+        return Some(table);
+    }
+    node.components.iter().find_map(|(name, value)| {
+        snapshot
+            .component_descriptors
+            .iter()
+            .find(|descriptor| {
+                descriptor.key.as_str() == SKELETON_REF_COMPONENT_KEY
+                    && (descriptor.name == *name
+                        || descriptor.key.as_str() == *name
+                        || descriptor.id.to_string() == *name
+                        || (!descriptor.display_name.is_empty() && descriptor.display_name == *name))
+            })
+            .and_then(|_| value.as_table())
+    })
+}
+
+fn skeleton_bones_reply(value: Value) -> EditorHostResponse {
+    EditorHostResponse::success(Some(EditorHostValue::from_json(value)))
+}
+
+#[cfg(feature = "graph")]
 fn answer(outcome: Result<Value, AnimationInspectionError>) -> EditorHostResponse {
     let value = outcome.unwrap_or_else(|error| {
         json!({
@@ -74,6 +286,7 @@ fn answer(outcome: Result<Value, AnimationInspectionError>) -> EditorHostRespons
     EditorHostResponse::success(Some(EditorHostValue::from_json(value)))
 }
 
+#[cfg(feature = "graph")]
 fn inspect(session: &mut EditorSession) -> Result<Value, AnimationInspectionError> {
     let Some(source) = session.animation_inspection_source() else {
         return Ok(json!({ "status": "none" }));
@@ -90,6 +303,7 @@ fn inspect(session: &mut EditorSession) -> Result<Value, AnimationInspectionErro
     }))
 }
 
+#[cfg(feature = "graph")]
 fn reveal(
     session: &mut EditorSession,
     source: &str,
@@ -103,6 +317,7 @@ fn reveal(
     Ok(json!({ "status": "ok" }))
 }
 
+#[cfg(feature = "graph")]
 fn open_preview(session: &mut EditorSession, graph: Option<AssetId>) -> Result<Value, AnimationInspectionError> {
     let graph = graph
         .or_else(|| session.graphs().graph_snapshot().map(|graph| graph.asset_id))
@@ -111,6 +326,7 @@ fn open_preview(session: &mut EditorSession, graph: Option<AssetId>) -> Result<V
     Ok(json!({ "status": "ok" }))
 }
 
+#[cfg(feature = "graph")]
 fn reveal_arguments(request: &EditorHostRequest) -> Result<(String, AnimationEntryTarget), EditorHostResponse> {
     let source = string_arg(request, "source")?;
     let target = request
@@ -123,6 +339,7 @@ fn reveal_arguments(request: &EditorHostRequest) -> Result<(String, AnimationEnt
     Ok((source, target))
 }
 
+#[cfg(feature = "graph")]
 fn preview_graph(request: &EditorHostRequest) -> Result<Option<AssetId>, EditorHostResponse> {
     let Some(graph) = optional_string_arg(request, "graph") else {
         return Ok(None);
@@ -135,6 +352,7 @@ fn preview_graph(request: &EditorHostRequest) -> Result<Option<AssetId>, EditorH
     })
 }
 
+#[cfg(feature = "graph")]
 fn state_arguments(request: &EditorHostRequest) -> Result<(StateTarget, PlayStateOptions), EditorHostResponse> {
     let target = StateTarget {
         channel: integer_arg(request, "channel")?,
@@ -153,6 +371,7 @@ fn state_arguments(request: &EditorHostRequest) -> Result<(StateTarget, PlayStat
     ))
 }
 
+#[cfg(feature = "graph")]
 fn reason(error: &AnimationInspectionError) -> &'static str {
     match error {
         AnimationInspectionError::StaleSession => "stale_session",
@@ -170,6 +389,7 @@ fn reason(error: &AnimationInspectionError) -> &'static str {
     }
 }
 
+#[cfg(feature = "graph")]
 fn invalid(message: String) -> EditorHostResponse {
     EditorHostResponse::error(EditorHostErrorKind::InvalidArguments, message)
 }

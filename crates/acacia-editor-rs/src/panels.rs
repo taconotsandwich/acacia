@@ -82,6 +82,7 @@ pub trait PanelInstance {
     fn gui(&mut self, surface: Rc<Surface>, state: Rc<GuiState>) -> Result<(), EditorSessionError>;
     fn visible(&self) -> bool;
     fn leave(&mut self) -> Result<(), EditorSessionError>;
+    fn mounted(&mut self) -> Result<(), EditorSessionError>;
     fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError>;
     fn clear(&mut self);
 }
@@ -112,6 +113,12 @@ impl<T: EditorOverlay> PanelInstance for Overlay<T> {
     fn leave(&mut self) -> Result<(), EditorSessionError> {
         self.value.on_will_be_destroyed().map_err(EditorSessionError::Callback)
     }
+    fn mounted(&mut self) -> Result<(), EditorSessionError> {
+        self.gui
+            .as_ref()
+            .ok_or(EditorSessionError::PanelNoGui { kind: "overlay" })?
+            .notify_mounted(&mut self.value)
+    }
     fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.gui
             .as_ref()
@@ -136,6 +143,12 @@ impl<T: SettingsPage> PanelInstance for Page<T> {
     }
     fn leave(&mut self) -> Result<(), EditorSessionError> {
         self.value.on_deactivate().map_err(EditorSessionError::Callback)
+    }
+    fn mounted(&mut self) -> Result<(), EditorSessionError> {
+        self.gui
+            .as_ref()
+            .ok_or(EditorSessionError::PanelNoGui { kind: "settings page" })?
+            .notify_mounted(&mut self.value)
     }
     fn action(&mut self, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.gui

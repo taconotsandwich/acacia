@@ -176,10 +176,16 @@ impl Windows {
             let Some(entry) = self.get(&id) else {
                 continue;
             };
-            entry.gui.canvas.set(canvas);
+            let previous = entry.gui.canvas.replace(canvas);
             if canvas == 0 {
                 self.record(&entry, Err("The editor UI canvas is not mounted"));
                 continue;
+            }
+            if previous != canvas {
+                let mounted = self.with_code(&entry, |code| code.mounted());
+                if let Err(error) = mounted {
+                    self.record(&entry, Err(error));
+                }
             }
             let failures = crate::gui::take_events(
                 canvas,

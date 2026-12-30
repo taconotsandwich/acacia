@@ -231,6 +231,14 @@ impl DescriptorFieldGroup for RagdollBonesTable {
     type Value = Vec<RagdollBoneBinding>;
 
     fn group_fields(field: &str, _display: &str) -> Vec<desc::FieldDescriptor> {
+        #[cfg(feature = "authoring")]
+        let physics_weight = {
+            let mut field = field_descriptor("PhysicsWeight", "Physics Weight", desc::FieldType::F32);
+            field.default_value = Some(desc::DescriptorValue::new(1.0_f64));
+            field
+        };
+        #[cfg(not(feature = "authoring"))]
+        let physics_weight = field_descriptor("PhysicsWeight", "Physics Weight", desc::FieldType::F32);
         vec![desc::field_descriptor!(
             field.to_string(),
             _display.to_string(),
@@ -239,7 +247,7 @@ impl DescriptorFieldGroup for RagdollBonesTable {
                     fields: vec![
                         field_descriptor("BoneIndex", "Bone", desc::FieldType::U16),
                         field_descriptor("Body", "Body", desc::FieldType::EntityRef),
-                        field_descriptor("PhysicsWeight", "Physics Weight", desc::FieldType::F32),
+                        physics_weight,
                     ],
                 }),
             },

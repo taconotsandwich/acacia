@@ -115,7 +115,10 @@ impl Panels {
                 .push("The editor panel canvas is not mounted".into());
             return;
         }
-        panel.gui.canvas.set(canvas);
+        let mounted = panel.gui.canvas.replace(canvas) != canvas;
+        if mounted && let Err(error) = panel.invoke(|code| code.mounted()) {
+            self.failures.borrow_mut().push(error.to_string());
+        }
         let failures = crate::gui::take_events(
             canvas,
             || {

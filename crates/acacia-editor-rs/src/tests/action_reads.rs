@@ -306,3 +306,60 @@ fn dispatch_preserves_author_error_and_gui_error_typed() {
         ));
     });
 }
+
+#[derive(Default)]
+struct MountedWindow;
+#[editor_window(id = "test.mounted.window")]
+impl EditorWindow for MountedWindow {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        gui.on_mounted(|_, _, _| {
+            HEARD.with(|heard| heard.borrow_mut().push("window.mounted".into()));
+            Ok(())
+        })?;
+        Ok(())
+    }
+}
+
+#[derive(Default)]
+struct MountedPage;
+#[crate::settings_page("Tests/Mounted Page")]
+impl SettingsPage for MountedPage {
+    fn create_gui(&mut self, gui: &EditorGui<Self>) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        gui.on_mounted(|_, _, _| {
+            HEARD.with(|heard| heard.borrow_mut().push("page.mounted".into()));
+            Ok(())
+        })?;
+        Ok(())
+    }
+}
+
+#[test]
+fn on_mounted_fires_once_per_canvas_for_windows_and_settings_pages() {
+    let pending = Rc::new(RefCell::new(Vec::new()));
+    let session = session(&pending);
+    session.call("windowOpen", &json!("test.mounted.window")).unwrap();
+    session
+        .call("windowPresent", &json!({"test.mounted.window": 3}))
+        .unwrap();
+    session
+        .call("windowPresent", &json!({"test.mounted.window": 3}))
+        .unwrap();
+    session
+        .call("windowPresent", &json!({"test.mounted.window": 4}))
+        .unwrap();
+    assert_eq!(heard(), ["window.mounted", "window.mounted"]);
+
+    session.call("settingsShow", &json!("Tests/Mounted Page")).unwrap();
+    let shown = session.call("settingsSnapshot", &Value::Null).unwrap();
+    session
+        .call("settingsPresent", &json!({"instance": shown["instance"], "canvas": 5}))
+        .unwrap();
+    session
+        .call("settingsPresent", &json!({"instance": shown["instance"], "canvas": 5}))
+        .unwrap();
+    session
+        .call("settingsPresent", &json!({"instance": shown["instance"], "canvas": 6}))
+        .unwrap();
+    assert_eq!(heard(), ["page.mounted", "page.mounted"]);
+    assert!(session.shutdown().is_empty());
+}

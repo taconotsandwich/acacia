@@ -12,7 +12,7 @@ use acacia_editor_runtime::RuntimePlayBackend;
 use acacia_inspection::{InspectionRequest, InspectionTransport};
 use acacia_loader::Handle;
 
-#[cfg(all(feature = "host", feature = "graph"))]
+#[cfg(feature = "host")]
 mod host;
 // The Animation panel in the editor shell, which registers with the shell from
 // this crate's `shell` module.
