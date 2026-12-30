@@ -46,11 +46,7 @@ internal sealed partial class Terrain2DShapeTool : EditorTool
     {
         var active = Active;
         return EditorHostResponse.Success(
-            new
-            {
-                active = active is not null,
-                selectedPoints = active?.SelectedPoints ?? Array.Empty<int>(),
-            }
+            new { active = active is not null, selectedPoints = active?.SelectedPoints ?? Array.Empty<int>() }
         );
     }
 

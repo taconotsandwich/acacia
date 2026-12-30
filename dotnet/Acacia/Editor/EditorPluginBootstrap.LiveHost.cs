@@ -198,8 +198,8 @@ internal static partial class EditorPluginBootstrap
             var decoded = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var argument in arguments.EnumerateObject())
             {
-                decoded[argument.Name] =
-                    JsonSerializer.Deserialize<EditorHostWireValue>(argument.Value) ?? EditorHostWireValue.Null();
+                decoded[argument.Name] = JsonSerializer.Deserialize<EditorHostWireValue>(argument.Value)
+                    ?? EditorHostWireValue.Null();
             }
 
             return decoded;

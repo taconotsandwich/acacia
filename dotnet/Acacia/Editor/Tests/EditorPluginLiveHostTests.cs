@@ -380,11 +380,7 @@ public sealed class EditorPluginLiveHostTests
             var routes = EditorApi.NativeHost.Routes;
             routes.Register(routeA, "OwnerAlpha", args =>
                 EditorHostResponse.Success(
-                    new
-                    {
-                        count = args["count"].AsI64(),
-                        nested = args["nested"].AsObject()["flag"].AsBool(),
-                    }
+                    new { count = args["count"].AsI64(), nested = args["nested"].AsObject()["flag"].AsBool() }
                 )
             );
             routes.Register(routeB, "OwnerBeta", _ => EditorHostResponse.Success("beta-ok"));
@@ -419,6 +415,14 @@ public sealed class EditorPluginLiveHostTests
             EditorApi.NativeHost.Routes.Register(routeA, "OwnerDelta", _ => EditorHostResponse.Success("reloaded"))
         );
         Assert.Equal("reloaded", RouteValue(session, routeA).GetString());
+    }
+
+    [Fact]
+    public void Bespoke_package_tool_bootstrap_exports_do_not_exist()
+    {
+        const BindingFlags Flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+        Assert.Null(typeof(EditorPluginBootstrap).GetMethod("InvokeTerrain2DShapeTool", Flags));
+        Assert.Null(typeof(EditorPluginBootstrap).GetMethod("InvokeTilemapBrush", Flags));
     }
 
     private static void SetField(object target, string name, object value) =>

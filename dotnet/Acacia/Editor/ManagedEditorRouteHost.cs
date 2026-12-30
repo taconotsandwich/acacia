@@ -114,7 +114,8 @@ internal sealed class ManagedEditorRouteHost
         {
             return EditorHostResponse.Failure(ex.Kind, ex.Message);
         }
-        catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or OverflowException or FormatException)
+        catch (Exception ex)
+            when (ex is ArgumentException or KeyNotFoundException or OverflowException or FormatException)
         {
             return EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, ex.Message);
         }

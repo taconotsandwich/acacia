@@ -1,9 +1,9 @@
 use acacia_core::RectInt;
 use acacia_ecs::World;
 use acacia_editor::host::NavBakeRequest;
-use acacia_editor::host::package_routes::{LiveRouteServices, ManagedToolQueryError};
+use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::session::EditorJobId;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_render2d::PixelsPerUnit;
 use acacia_tilemap::{TileCell2D, TileData2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
@@ -23,12 +23,8 @@ impl LiveRouteServices for WorldServices {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        _callback: &str,
-        _request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, ManagedToolQueryError> {
-        Err(ManagedToolQueryError::QueryReplyMessage("unused".into()))
+    fn dispatch_managed_route(&self, _request: &EditorHostRequest) -> EditorHostResponse {
+        EditorHostResponse::error(EditorHostErrorKind::State, "unused")
     }
 
     fn request_viewport_frame(&self) {}

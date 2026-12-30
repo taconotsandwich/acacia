@@ -10,6 +10,7 @@ mod graph_extensions;
 mod live_lifecycle;
 mod live_registrations;
 mod managed_reload;
+mod managed_routes;
 mod menu_state;
 mod overlays;
 mod recovery;

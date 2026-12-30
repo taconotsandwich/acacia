@@ -1,7 +1,7 @@
 use acacia_editor::host::NavBakeRequest;
-use acacia_editor::host::package_routes::{LiveRouteServices, ManagedToolQueryError};
+use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::session::EditorJobId;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 use super::EditorServices;
 
@@ -11,13 +11,8 @@ impl LiveRouteServices for EditorServices {
             .request_nav_mesh_bake(&mut self.session.borrow_mut(), bake)
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, ManagedToolQueryError> {
-        crate::managed_editor::tool_query(callback, request)
-            .map_err(|error| ManagedToolQueryError::InvokeTool(Box::new(error)))
+    fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        EditorServices::dispatch_managed_route(self, request)
     }
 
     fn request_viewport_frame(&self) {

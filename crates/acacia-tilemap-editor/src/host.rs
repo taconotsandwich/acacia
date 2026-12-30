@@ -33,9 +33,6 @@ const LIVE_HANDLER: PackageLiveRouteHandler = PackageLiveRouteHandler {
     dispatch: dispatch_live,
 };
 
-/// The managed editor's query callback for the shared tilemap brush.
-const BRUSH: &str = "InvokeTilemapBrush";
-
 /// The wire kind of the event a brush change raises.
 const BRUSH_CHANGED: &str = "tilemapBrushChanged";
 
@@ -134,6 +131,28 @@ fn dispatch(session: &mut EditorSession, route: PackageRoute, request: &EditorHo
     }
 }
 
+fn dispatch_brush(
+    services: &dyn LiveRouteServices,
+    request: &EditorHostRequest,
+    request_frame: bool,
+) -> EditorHostResponse {
+    let response = services.dispatch_managed_route(request);
+    if response.is_success() {
+        if request_frame {
+            services.request_viewport_frame();
+        }
+        return response;
+    }
+    if response
+        .error
+        .as_ref()
+        .is_some_and(|error| error.kind == EditorHostErrorKind::MissingRoute)
+    {
+        return EditorHostResponse::error(EditorHostErrorKind::State, "The tilemap brush handler is not loaded.");
+    }
+    response
+}
+
 /// The brush and tile-data routes reach the live host services; the others
 /// go to the session handler, as in a bare session.
 fn dispatch_live(
@@ -148,9 +167,11 @@ fn dispatch_live(
             Err(response) => response,
         }),
         TilemapRoute::BrushChanged => Some(services.notify_tool_event(BRUSH_CHANGED, true)),
-        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => {
-            Some(services.query_managed_tool(BRUSH, request, operation == TilemapRoute::BrushSetState))
-        }
+        TilemapRoute::BrushGetState | TilemapRoute::BrushSetState => Some(dispatch_brush(
+            services,
+            request,
+            operation == TilemapRoute::BrushSetState,
+        )),
         TilemapRoute::ResolveTileDataPath | TilemapRoute::AssetsTilesetGetTiles => None,
     }
 }

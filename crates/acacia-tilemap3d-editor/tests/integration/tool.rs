@@ -10,7 +10,7 @@ use acacia_editor::host::EditorHost;
 use acacia_editor::package::WorldTransform3DProvider;
 use acacia_editor::session::EditorSession;
 use acacia_editor::state::NodeDimension;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 use acacia_node::TransformData3D;
 use acacia_tilemap3d::{CellAxis, CellOrientation, TileData3D};
 use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
@@ -113,9 +113,13 @@ impl TileTools {
     }
 
     fn configured(existing_data: bool, tilemap_enabled: bool) -> Self {
+        Self::configured_with_source(existing_data, tilemap_enabled, RESET_BRUSH)
+    }
+
+    fn configured_with_source(existing_data: bool, tilemap_enabled: bool, source: &str) -> Self {
         crate::initialize_editor_registry();
         let directory = tempfile::tempdir().unwrap();
-        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), RESET_BRUSH);
+        let assembly = build_fixture_assembly(&managed_editor_dir(), directory.path(), source);
         let project = directory.path().join("project");
         let (mut session, _) = EditorSession::create_project(&project, Some("sample-core".into())).unwrap();
         dispatch(
@@ -577,6 +581,73 @@ fn transformed_rays_target_local_cells_and_the_selected_floor_axis() {
     }
     assert_eq!(tools.data().get_tile(IVec3::new(-2, 0, 2)).tile_id(), Some(7));
     assert_eq!(tools.data().used_cell_count(), 2);
+}
+
+const REENTRANT_BRUSH: &str = r#"
+using Acacia.Editor;
+using Acacia.Editor.Tilemap;
+using Acacia.Editor.Tilemap3D;
+using Acacia.Editor.World;
+using Acacia.Engine.Tilemap3D;
+public static class ReentrantBrushFixture {
+    [OnCodeInitializing] public static void Initialize() {
+        var brush = TilemapBrush.Current;
+        brush.TileId = 7;
+        brush.Mode = TilemapPaintMode.Paint;
+        var transform = Tilemap3DTransform.Current;
+        transform.Orientation = CellOrientation.Identity;
+        transform.FloorAxis = CellAxis.PositiveY;
+        transform.FloorLevel = 0;
+        brush.Changed += OnBrushChanged;
+    }
+    [OnCodeDeinitializing] public static void Deinitialize() {
+        TilemapBrush.Current.Changed -= OnBrushChanged;
+    }
+    private static void OnBrushChanged() {
+        if (TilemapBrush.Current.TileId != 42) return;
+        var selected = Selection.Nodes;
+        if (selected.Count != 1)
+            throw new System.InvalidOperationException($"expected 1 selected node, got {selected.Count}");
+        WorldNodes.Rename(selected[0], "BrushObserved_" + selected[0].Value);
+    }
+}
+"#;
+
+#[test]
+fn brush_managed_route_reads_selection_without_session_borrow_and_fails_with_state_error_when_unloaded() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    {
+        let tools = TileTools::configured_with_source(true, true, REENTRANT_BRUSH);
+        let state = json!({
+            "tileId": 42,
+            "mode": 0,
+            "transform": {"orientation": 0, "floorAxis": 0, "floorLevel": 0}
+        });
+        let updated = tools.brush(Some(state.clone()));
+        assert_eq!(updated, state);
+        let snapshot = tools.services.session().borrow().snapshot();
+        let node = snapshot.nodes.iter().find(|node| node.id == tools.node).unwrap();
+        assert_eq!(node.name, format!("BrushObserved_{}", tools.node));
+    }
+
+    let without = TileTools::without_tilemap();
+    let _scope = without.services.extension_scope();
+    let response = without.services.dispatch(
+        &EditorHost::new(),
+        acacia_editor_host::render_coordinator::tick::EditorSurfaceMetrics {
+            world: None,
+            asset_preview: None,
+            game_view: None,
+        },
+        &request(
+            "Acacia.Editor.Session.TilemapBrush.GetState",
+            json!({"dimension": "3d"}),
+        ),
+    );
+    let error = response.error.expect("disabled tilemap brush handler must fail");
+    assert_eq!(error.kind, EditorHostErrorKind::State);
+    assert!(!error.message.to_ascii_lowercase().contains("unknown route"));
 }
 
 #[path = "tool/boxes.rs"]

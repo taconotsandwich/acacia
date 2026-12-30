@@ -1,8 +1,8 @@
 use crate::host::NavBakeRequest;
-use crate::host::package_routes::{LiveRouteServices, ManagedToolQueryError, PackageLiveRouteHandler, dispatch_live};
+use crate::host::package_routes::{LiveRouteServices, PackageLiveRouteHandler, dispatch_live};
 use crate::session::EditorJobId;
 use acacia_editor_protocol::routes::PackageRoute;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse};
 
 const PACKAGE: &str = "acacia-live-route-test";
 
@@ -13,14 +13,11 @@ impl LiveRouteServices for NoServices {
         None
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        _request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, ManagedToolQueryError> {
-        Err(ManagedToolQueryError::QueryReplyMessage(format!(
-            "no managed tool answers {callback}"
-        )))
+    fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("no managed route serves {}", request.api),
+        )
     }
 
     fn request_viewport_frame(&self) {}

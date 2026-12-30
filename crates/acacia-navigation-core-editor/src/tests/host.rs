@@ -6,7 +6,7 @@ use acacia_editor::host::NavBakeRequest;
 use acacia_editor::host::package_routes::LiveRouteServices;
 use acacia_editor::session::EditorJobId;
 use acacia_editor_protocol::{
-    EditorHostErrorKind, EditorHostRequest, EditorHostValue,
+    EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue,
     routes::{Route, route_spec},
 };
 
@@ -32,15 +32,10 @@ impl LiveRouteServices for Bakes {
         self.running.then(|| EditorJobId::from_u64(7))
     }
 
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        _request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, acacia_editor::host::package_routes::ManagedToolQueryError> {
-        Err(
-            acacia_editor::host::package_routes::ManagedToolQueryError::QueryReplyMessage(format!(
-                "no managed tool answers {callback}"
-            )),
+    fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse {
+        EditorHostResponse::error(
+            EditorHostErrorKind::State,
+            format!("no managed route serves {}", request.api),
         )
     }
 

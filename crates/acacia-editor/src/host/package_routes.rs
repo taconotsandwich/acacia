@@ -2,7 +2,7 @@ use crate::host::values::NavBakeRequest;
 use crate::session::{EditorJobId, EditorSession};
 use crate::state::EditorPanelSnapshot;
 use acacia_editor_protocol::routes::PackageRoute;
-use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostResponse, EditorHostValue};
+use acacia_editor_protocol::{EditorHostRequest, EditorHostResponse};
 
 pub struct PackageRouteHandler {
     pub package: &'static str,
@@ -47,29 +47,16 @@ pub(super) fn query(
         .and_then(|handler| (handler.query)(snapshot, route, request))
 }
 
-/// Failure running a managed editor tool query through [`LiveRouteServices`].
-#[derive(Debug, thiserror::Error)]
-pub enum ManagedToolQueryError {
-    #[error("{0}")]
-    QueryReplyMessage(String),
-    #[error("{0}")]
-    InvokeTool(#[source] Box<dyn std::error::Error + Send + Sync>),
-}
-
 /// What a running editor offers the package routes it answers beyond the
-/// session: background work the host owns. A bare session has none of it,
-/// so there those routes go to their package's session handler.
+/// session: background work and loaded C# editor code the host owns. A bare
+/// session has none of it, so there those routes go to their package's
+/// session handler.
 pub trait LiveRouteServices {
     /// Start a navmesh bake in a play child of its own, or `None` once the
     /// editor's background work has shut down.
     fn start_nav_mesh_bake(&self, bake: NavBakeRequest) -> Option<EditorJobId>;
-    /// Ask the managed editor tool query `callback` with `request`: what the
-    /// tool answered, or why it could not answer.
-    fn managed_tool_query(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-    ) -> Result<EditorHostValue, ManagedToolQueryError>;
+    /// Forward a route to loaded C# editor code.
+    fn dispatch_managed_route(&self, request: &EditorHostRequest) -> EditorHostResponse;
     /// Render one more viewport frame, for a change the viewport shows.
     fn request_viewport_frame(&self);
     /// Tell the editor code about a change by its event's wire kind. `false`
@@ -84,25 +71,6 @@ pub trait LiveRouteServices {
 }
 
 impl dyn LiveRouteServices + '_ {
-    /// Forward a managed-tool query `callback` through `self`, refreshing the
-    /// viewport afterwards when `request_frame` is true.
-    pub fn query_managed_tool(
-        &self,
-        callback: &str,
-        request: &EditorHostRequest,
-        request_frame: bool,
-    ) -> EditorHostResponse {
-        match self.managed_tool_query(callback, request) {
-            Ok(value) => {
-                if request_frame {
-                    self.request_viewport_frame();
-                }
-                EditorHostResponse::success(Some(value))
-            }
-            Err(error) => EditorHostResponse::error(EditorHostErrorKind::State, error.to_string()),
-        }
-    }
-
     /// Raise a package wire event `kind`, optionally requesting a viewport
     /// frame, and acknowledge the notification.
     pub fn notify_tool_event(&self, kind: &str, request_frame: bool) -> EditorHostResponse {

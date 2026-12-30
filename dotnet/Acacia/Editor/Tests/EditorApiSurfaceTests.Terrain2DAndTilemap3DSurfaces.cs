@@ -46,11 +46,7 @@ public sealed partial class EditorApiSurfaceTests
         Assert.False(shape.GetProperty("value").GetProperty("active").GetBoolean());
         Assert.Empty(shape.GetProperty("value").GetProperty("selectedPoints").EnumerateArray());
 
-        var brush = Dispatch(
-            session,
-            RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE,
-            new { dimension = "3d" }
-        );
+        var brush = Dispatch(session, RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE, new { dimension = "3d" });
         Assert.Equal(JsonValueKind.Null, brush.GetProperty("error").ValueKind);
         var brushValue = brush.GetProperty("value");
         Assert.True(brushValue.TryGetProperty("tileId", out _));
