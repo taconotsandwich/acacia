@@ -58,3 +58,76 @@ fn reduced_motion_a_script_sets_reaches_the_cascade() {
         LengthPercentageAuto::Px(20.0)
     );
 }
+
+#[test]
+fn text_scale_grows_mounted_controls_split_view_tooltip_and_picker() {
+    use acacia_ui_api::UIActionModifiers;
+    use acacia_ui_style::LengthPercentage;
+
+    use crate::ecs_dom::UIWorldViews;
+    use crate::systems::controls::{picker, split};
+    use crate::test_support::systems::{settle_documents, with_canvas_mut};
+
+    const DOC: &str = r##"<!DOCTYPE html><html><head><style>
+    html, body { margin: 0; padding: 0; }
+    #split { width: 212px; height: 100px; }
+    </style></head><body>
+    <input id="chk" type="checkbox">
+    <input id="rng" type="range">
+    <input id="clr" type="color" value="#ff0000">
+    <button id="tip" title="Hint">Save</button>
+    <acacia-split-view id="split" value="0.25">
+        <div id="first">one</div>
+        <div id="second">two</div>
+    </acacia-split-view>
+    </body></html>"##;
+
+    let (mut world, entity) = input_canvas(DOC, 600, 400);
+    let [chk, rng, clr, tip, split_node, first, second] =
+        ["#chk", "#rng", "#clr", "#tip", "#split", "#first", "#second"].map(|s| node_index(&world, entity, s));
+    with_canvas_mut(&mut world, entity, |world, state| {
+        assert!(picker::open(
+            world,
+            state,
+            None,
+            entity,
+            clr,
+            UIActionModifiers::default()
+        ));
+    });
+    settle_documents(&mut world);
+
+    world.insert_resource(UIMediaPreferences::default());
+    world.resource_mut::<UIMediaPreferences>().set_text_scale(2.0).unwrap();
+    settle_documents(&mut world);
+
+    let state = canvas(&world, entity);
+    let chk_rect = state.layout_rect(&world, chk).unwrap();
+    assert_eq!((chk_rect.width, chk_rect.height), (26.0, 26.0));
+    let rng_rect = state.layout_rect(&world, rng).unwrap();
+    assert_eq!((rng_rect.width, rng_rect.height), (258.0, 32.0));
+    let clr_rect = state.layout_rect(&world, clr).unwrap();
+    assert_eq!((clr_rect.width, clr_rect.height), (100.0, 54.0));
+
+    let hint = state.tooltip_node(&world, tip).unwrap();
+    let hint_style = state.style(&world, hint);
+    assert_eq!(hint_style.font_size, 24.0);
+    assert_eq!(hint_style.max_width, LengthPercentageAuto::Px(520.0));
+
+    let picker_ref = state.input_picker.as_ref().unwrap();
+    let host_style = state.style(&world, picker_ref.host());
+    assert_eq!(host_style.font_size, 26.0);
+    assert_eq!(host_style.padding.top, LengthPercentage::Px(16.0));
+    let area = picker_ref.section(picker::PickerSection::Color)[1];
+    assert_eq!(state.style(&world, area).height, LengthPercentageAuto::Px(300.0));
+
+    let first_rect = state.layout_rect(&world, first).unwrap();
+    let second_rect = state.layout_rect(&world, second).unwrap();
+    assert_eq!(first_rect.width, 50.0, "a quarter of the 200px left after the 12px gap");
+    assert_eq!(second_rect.width, 150.0);
+    assert_eq!(second_rect.x - first_rect.x - first_rect.width, 12.0);
+    let split_rect = state.layout_rect(&world, split_node).unwrap();
+    let views = UIWorldViews::new(&world);
+    let sep = split::separator(views.tree(&state), &state.layout_tree, split_node, split_rect).unwrap();
+    assert_eq!(sep[2], 12.0, "separator width tracks the scaled gap");
+}

@@ -87,3 +87,28 @@ html, body { width: 100%; height: 100%; margin: 0; padding: 0; }
     settle_documents(&mut world);
     assert_eq!(first_width(&world, entity), 97.0);
 }
+
+#[test]
+fn a_scaled_split_view_separator_drags_by_the_pointer_delta() {
+    let (mut world, entity) = navigation_world(PAGE);
+    world.insert_resource(acacia_ui_mount::UIMediaPreferences::default());
+    world
+        .resource_mut::<acacia_ui_mount::UIMediaPreferences>()
+        .set_text_scale(2.0)
+        .unwrap();
+    settle_documents(&mut world);
+
+    // At 2x text scale the 0.375em separator gap is 12px, leaving 188px split 50/50.
+    assert_eq!(first_width(&world, entity), 94.0);
+    let x = 94.0 + 6.0;
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x, 40.0], &["LeftButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &["LeftButton"]);
+    report_pointer(&mut world, PRIMARY_WINDOW_ID, [x + 10.0, 40.0], &[]);
+    settle_documents(&mut world);
+
+    let width = first_width(&world, entity);
+    assert!(
+        (width - 104.0).abs() < 0.01,
+        "dragging a scaled separator by 10px moves the pane to 104px, got {width}"
+    );
+}

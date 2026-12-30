@@ -80,10 +80,26 @@ fn resolve(length: LengthPercentageAuto, extent: f32, auto: f32) -> f32 {
     length.resolve_definite(extent).unwrap_or(auto)
 }
 
+fn gap_thickness(view: UITreeView<'_, '_>, owner: Entity, axis_size: f32) -> f32 {
+    let style = view.style(owner);
+    let gap = if axis(view, owner) == 0 {
+        style.column_gap
+    } else {
+        style.row_gap
+    };
+    let resolved = gap.resolve(axis_size);
+    if resolved.is_finite() && resolved > 0.0 {
+        resolved
+    } else {
+        THICKNESS
+    }
+}
+
 fn extent(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity) -> Option<f32> {
     let id = view.taffy_node(owner)?;
     let (width, height) = state.layout_tree.content_box(id);
-    Some(([width, height][axis(view, owner)] - THICKNESS).max(0.0))
+    let total = [width, height][axis(view, owner)];
+    Some((total - gap_thickness(view, owner, total)).max(0.0))
 }
 
 pub fn range(world: &World, state: &MountedUIInstance, owner: Entity) -> (f32, f32) {
@@ -98,13 +114,19 @@ fn range_in(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity) 
     if !expanded(view, owner) {
         return (min, max);
     }
-    let Some(length) = extent(view, state, owner).filter(|&length| length > 0.0) else {
+    let Some(id) = view.taffy_node(owner) else {
         return (min, max);
     };
+    let (width, height) = state.layout_tree.content_box(id);
+    let ax = axis(view, owner);
+    let total = [width, height][ax];
+    let length = (total - gap_thickness(view, owner, total)).max(0.0);
+    if length <= 0.0 {
+        return (min, max);
+    }
     let Some([first, second]) = panes(view, owner) else {
         return (min, max);
     };
-    let ax = axis(view, owner);
     let bound = |node: Entity| {
         let s = view.style(node);
         if ax == 0 {
@@ -117,10 +139,10 @@ fn range_in(view: UITreeView<'_, '_>, state: &MountedUIInstance, owner: Entity) 
     let (min_second, max_second) = bound(second);
     let first_extra = box_extra(view, state, owner, first);
     let second_extra = box_extra(view, state, owner, second);
-    let low = ((resolve(min_first, length + THICKNESS, 0.0) + first_extra) / length)
-        .max(1.0 - (resolve(max_second, length + THICKNESS, f32::INFINITY) + second_extra) / length);
-    let high = ((resolve(max_first, length + THICKNESS, f32::INFINITY) + first_extra) / length)
-        .min(1.0 - (resolve(min_second, length + THICKNESS, 0.0) + second_extra) / length);
+    let low = ((resolve(min_first, total, 0.0) + first_extra) / length)
+        .max(1.0 - (resolve(max_second, total, f32::INFINITY) + second_extra) / length);
+    let high = ((resolve(max_first, total, f32::INFINITY) + first_extra) / length)
+        .min(1.0 - (resolve(min_second, total, 0.0) + second_extra) / length);
     min = min.max(low).clamp(0.0, 1.0);
     max = max.min(high).clamp(min, 1.0);
     (min, max)
@@ -255,13 +277,16 @@ pub fn settle(world: &mut World, state: &mut MountedUIInstance) -> bool {
 
 pub fn separator(view: UITreeView<'_, '_>, tree: &LayoutTree, owner: Entity, rect: Rect) -> Option<[f32; 4]> {
     let [first, second] = panes(view, owner)?;
+    let (width, height) = tree.content_box(view.taffy_node(owner)?);
+    let total = [width, height][axis(view, owner)];
+    let thickness = gap_thickness(view, owner, total);
     let first = tree.layout(view.taffy_node(first)?);
     let second = tree.layout(view.taffy_node(second)?);
     Some(if axis(view, owner) == 0 {
         [
             rect.x + first.x + first.width,
             rect.y + second.y,
-            THICKNESS,
+            thickness,
             second.height,
         ]
     } else {
@@ -269,7 +294,7 @@ pub fn separator(view: UITreeView<'_, '_>, tree: &LayoutTree, owner: Entity, rec
             rect.x + second.x,
             rect.y + first.y + first.height,
             second.width,
-            THICKNESS,
+            thickness,
         ]
     })
 }
