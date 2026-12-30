@@ -40,6 +40,7 @@ internal static class EventBus<T>
     private static List<TargetedEvent> _backTargeted = new();
     private static readonly List<TargetedEvent> DispatchTargeted = new();
     private static readonly Dictionary<ulong, List<T>> FrontTargetedByEntity = new();
+    private static readonly List<List<T>> RetiredEntityLists = new();
     private static readonly Stack<List<T>> EntityListPool = new();
 
     internal static int PooledListCountForTests => EntityListPool.Count;
@@ -80,6 +81,17 @@ internal static class EventBus<T>
         _frontRead.Clear();
         _frontRead.AddRange(_frontBroadcast);
 
+        if (RetiredEntityLists.Count > 0)
+        {
+            for (int i = 0; i < RetiredEntityLists.Count; i++)
+            {
+                List<T> retired = RetiredEntityLists[i];
+                retired.Clear();
+                EntityListPool.Push(retired);
+            }
+            RetiredEntityLists.Clear();
+        }
+
         if (FrontTargetedByEntity.Count > 0)
         {
             foreach (var list in FrontTargetedByEntity.Values)
@@ -105,10 +117,7 @@ internal static class EventBus<T>
     internal static void RemoveEntity(ulong entityBits)
     {
         if (FrontTargetedByEntity.Count > 0 && FrontTargetedByEntity.Remove(entityBits, out var removed))
-        {
-            removed.Clear();
-            EntityListPool.Push(removed);
-        }
+            RetiredEntityLists.Add(removed);
         RemoveEntityFrom(_frontTargeted, entityBits);
         RemoveEntityFrom(_backTargeted, entityBits);
     }
@@ -187,6 +196,9 @@ internal static class EventBus<T>
         foreach (var list in FrontTargetedByEntity.Values)
             list.Clear();
         FrontTargetedByEntity.Clear();
+        for (int i = 0; i < RetiredEntityLists.Count; i++)
+            RetiredEntityLists[i].Clear();
+        RetiredEntityLists.Clear();
         EntityListPool.Clear();
     }
 }

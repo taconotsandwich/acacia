@@ -595,6 +595,41 @@ public sealed partial class ScriptHarnessTests
         }
     }
 
+    [Fact]
+    public void ReadFor_DestroyingNodeMidIteration_KeepsClassEventSpanIntact()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        Events.ClearForTests();
+        try
+        {
+            using var harness = new ScriptHarness();
+            Register<ScriptHarnessTargetedReaderScript>(UpdateBit, declaredBits: 0);
+            Node node = harness.Spawn();
+            var reader = new ScriptHarnessTargetedReaderScript();
+            harness.Attach(node, reader);
+
+            var first = new TargetedClassEvent("first");
+            var second = new TargetedClassEvent("second");
+            var third = new TargetedClassEvent("third");
+
+            Events.SendTo(node, first);
+            Events.SendTo(node, second);
+            Events.SendTo(node, third);
+            Events.Swap();
+
+            harness.Update();
+
+            Assert.False(node.IsAlive);
+            Assert.Equal(["first", "second", "third"], reader.SeenLabels);
+            Assert.Equal(0, Events.ReadFor<TargetedClassEvent>(node).Count);
+        }
+        finally
+        {
+            Events.ClearForTests();
+        }
+    }
+
     private static bool AuthoringIsAvailable() =>
         HarnessIsAvailable()
         && NativeFfiFixture.IsAvailable("script harness authoring", "acacia_script_harness_add_component");
@@ -652,6 +687,27 @@ public sealed partial class ScriptHarnessTests
 }
 
 internal readonly record struct TargetedDestroyEvent(int Id);
+
+internal sealed class TargetedClassEvent(string label)
+{
+    internal string Label { get; } = label;
+}
+
+internal sealed partial class ScriptHarnessTargetedReaderScript : AcaciaScript, IUpdate
+{
+    internal List<string> SeenLabels { get; } = new();
+
+    public void Update()
+    {
+        foreach (TargetedClassEvent item in Events.ReadFor<TargetedClassEvent>(Node))
+        {
+            Assert.NotNull(item);
+            SeenLabels.Add(item.Label);
+            if (SeenLabels.Count == 1)
+                Node.Destroy();
+        }
+    }
+}
 
 internal sealed partial class ScriptHarnessTargetedDestroyerScript : AcaciaScript, IHandle<TargetedDestroyEvent>
 {

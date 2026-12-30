@@ -323,10 +323,58 @@ public class EventTests : IDisposable
             Assert.Equal(30, reused[0].Value);
             Assert.Equal(0, Events.ReadFor<TestEvent>(secondNode).Count);
 
-            // Removing an entity recycles its list back to the pool too.
+            // Removing an entity retires its list without clearing active spans until the next swap.
             Events.RemoveEntity(firstEntity.Bits);
-            Assert.Equal(2, EventBus<TestEvent>.PooledListCountForTests);
+            Assert.Equal(1, EventBus<TestEvent>.PooledListCountForTests);
             Assert.Equal(0, Events.ReadFor<TestEvent>(firstNode).Count);
+            Swap();
+            Assert.Equal(2, EventBus<TestEvent>.PooledListCountForTests);
+        }
+        finally
+        {
+            EntityFrameCache.End();
+        }
+    }
+
+    [Fact]
+    public void ReadFor_DestroyingNodeMidIteration_PreservesRemainingClassEventsUntilNextSwap()
+    {
+        Entity targetEntity = new((1UL << 32) | 61UL);
+        var targetNode = new Node(targetEntity);
+        var first = new ReferenceEvent { Name = "first" };
+        var second = new ReferenceEvent { Name = "second" };
+        var third = new ReferenceEvent { Name = "third" };
+
+        EntityFrameCache.Begin();
+        try
+        {
+            EntityFrameCache.StoreAlive(targetEntity, true);
+
+            Events.SendTo(targetNode, first);
+            Events.SendTo(targetNode, second);
+            Events.SendTo(targetNode, third);
+            Swap();
+
+            var seen = new List<ReferenceEvent>();
+            foreach (ReferenceEvent item in Events.ReadFor<ReferenceEvent>(targetNode))
+            {
+                Assert.NotNull(item);
+                seen.Add(item);
+                if (seen.Count == 1)
+                {
+                    ScriptBridge.InvokeEntityDestroyed(targetEntity.Bits);
+                    Assert.Equal(0, Events.ReadFor<ReferenceEvent>(targetNode).Count);
+                }
+            }
+
+            Assert.Equal(3, seen.Count);
+            Assert.Same(first, seen[0]);
+            Assert.Same(second, seen[1]);
+            Assert.Same(third, seen[2]);
+            Assert.Equal(["first", "second", "third"], seen.Select(e => e.Name));
+
+            Swap();
+            Assert.Equal(1, EventBus<ReferenceEvent>.PooledListCountForTests);
         }
         finally
         {
