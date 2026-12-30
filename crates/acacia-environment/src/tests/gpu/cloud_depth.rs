@@ -146,7 +146,7 @@ impl Fixture {
             .unwrap();
         let group = gpu
             .create_bind_group(&BindGroupDescriptor {
-                lifetime: acacia_rhi::BindGroupLifetime::Transient,
+                lifetime: acacia_rhi::BindGroupLifetime::Persistent,
                 label: Some("cloud fixture depth"),
                 layout: &group_layout,
                 entries: &[BindGroupEntry {
