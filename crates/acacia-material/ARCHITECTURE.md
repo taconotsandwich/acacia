@@ -111,10 +111,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
-12. Shadow settings layer renderer < `Shadows` options < camera. A camera changes only what each output fits
-    and uploads alone (max distance, cascade split, depth/normal bias, filter); atlas size, cascade count and
-    slope bias stay the frame's. Per-light `ShadowBias` overrides its `ShadowBuffer` slots (`cascade_bias`,
-    `local_bias`) and depth-pass pipelines (bounded cache). The atlas is no wider than the device limit.
+12. Shadow settings layer renderer < `Shadows` options < camera; a camera changes only per-output settings
+    (max distance, cascade split, depth/normal bias, filter). Per-light `ShadowBias` overrides its
+    `ShadowBuffer` slots (`cascade_bias`, `local_bias`) and depth-pass pipelines (bounded cache). The atlas
+    is no wider than the device limit. Shadow passes cull front faces (`FrontFace::Cw` on mirrored point-cube
+    faces so world-space front faces are culled consistently).
 
 ## Dependencies
 

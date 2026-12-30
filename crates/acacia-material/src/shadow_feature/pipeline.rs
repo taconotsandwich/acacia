@@ -10,7 +10,7 @@ use acacia_shader::{ShaderError, ShaderLibrary};
 #[path = "depth_pipelines.rs"]
 mod depth_pipelines;
 #[cfg(test)]
-pub(super) use depth_pipelines::{depth_bias_state, depth_primitive_state};
+pub(super) use depth_pipelines::{depth_bias_state, depth_primitive_state, depth_primitive_state_for_view};
 use depth_pipelines::{depth_pipeline_from_module, depth_shader_module, effective_depth_bias};
 
 const MAX_CUSTOM_BIAS_PIPELINES: usize = 64;
@@ -18,9 +18,16 @@ const MAX_CUSTOM_BIAS_PIPELINES: usize = 64;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(super) enum ShadowPipelineVariant {
     Single,
+    PointFace,
     CascadeMultiview,
     PointCubeMultiview,
     SpotMultiview,
+}
+
+impl ShadowPipelineVariant {
+    fn mirrored_view(self) -> bool {
+        matches!(self, Self::PointFace | Self::PointCubeMultiview)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -68,6 +75,8 @@ pub struct ShadowDepthPipelineRes {
     /// into a cascade atlas tile or a single local-shadow array layer.
     pub pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) area_pipeline: acacia_gpu::api::RenderPipeline,
+    /// Single-layer depth pipeline for mirrored point-light cube faces (`FrontFace::Cw`).
+    pub(super) point_face_pipeline: acacia_gpu::api::RenderPipeline,
     pub light_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub model_bg_layout: GpuBindGroupLayoutId,
     pub shadow_uniform_buffer: GpuBufferId,
@@ -191,6 +200,7 @@ impl ShadowDepthPipelineRes {
                     Some(&self.pipeline)
                 }
             }
+            ShadowPipelineVariant::PointFace => Some(&self.point_face_pipeline),
             ShadowPipelineVariant::CascadeMultiview => self.cascade_pipeline.as_ref(),
             ShadowPipelineVariant::PointCubeMultiview => self.point_cube_pipeline.as_ref(),
             ShadowPipelineVariant::SpotMultiview => {
@@ -222,7 +232,7 @@ impl ShadowDepthPipelineRes {
         }
 
         let resources = match variant {
-            ShadowPipelineVariant::Single => Some(&self.single_variant),
+            ShadowPipelineVariant::Single | ShadowPipelineVariant::PointFace => Some(&self.single_variant),
             ShadowPipelineVariant::CascadeMultiview => self.cascade_variant.as_ref(),
             ShadowPipelineVariant::PointCubeMultiview => self.point_cube_variant.as_ref(),
             ShadowPipelineVariant::SpotMultiview => self.spot_variant.as_ref(),
@@ -234,6 +244,7 @@ impl ShadowDepthPipelineRes {
             &resources.layout,
             desired_state,
             resources.multiview_mask,
+            variant.mirrored_view(),
         ) {
             Ok(pipeline) => Arc::new(pipeline),
             Err(error) => {
@@ -293,9 +304,26 @@ impl ShadowDepthPipelineRes {
             &pipeline_layout,
             default_bias,
             None,
+            false,
         )?;
-        let area_pipeline =
-            depth_pipeline_from_module(gpu, "shadow_depth", &single_module, &pipeline_layout, area_bias, None)?;
+        let area_pipeline = depth_pipeline_from_module(
+            gpu,
+            "shadow_depth",
+            &single_module,
+            &pipeline_layout,
+            area_bias,
+            None,
+            false,
+        )?;
+        let point_face_pipeline = depth_pipeline_from_module(
+            gpu,
+            "shadow_depth",
+            &single_module,
+            &pipeline_layout,
+            default_bias,
+            None,
+            true,
+        )?;
         let single_variant = DepthVariantResources {
             label: "shadow_depth",
             module: single_module,
@@ -354,8 +382,15 @@ impl ShadowDepthPipelineRes {
             })?;
             let mask = std::num::NonZeroU32::new((1u32 << cascade_count) - 1);
             let module = depth_shader_module(gpu, shaders, "shadow_depth_multiview")?;
-            let built =
-                depth_pipeline_from_module(gpu, "shadow_depth_multiview", &module, &layout, default_bias, mask)?;
+            let built = depth_pipeline_from_module(
+                gpu,
+                "shadow_depth_multiview",
+                &module,
+                &layout,
+                default_bias,
+                mask,
+                false,
+            )?;
             (
                 Some(built),
                 Some(DepthVariantResources {
@@ -404,8 +439,15 @@ impl ShadowDepthPipelineRes {
             })?;
             let mask = std::num::NonZeroU32::new((1u32 << POINT_SHADOW_FACE_COUNT) - 1);
             let module = depth_shader_module(gpu, shaders, "shadow_depth_cube_multiview")?;
-            let built =
-                depth_pipeline_from_module(gpu, "shadow_depth_cube_multiview", &module, &layout, default_bias, mask)?;
+            let built = depth_pipeline_from_module(
+                gpu,
+                "shadow_depth_cube_multiview",
+                &module,
+                &layout,
+                default_bias,
+                mask,
+                true,
+            )?;
             (
                 Some(built),
                 Some(DepthVariantResources {
@@ -454,10 +496,24 @@ impl ShadowDepthPipelineRes {
             })?;
             let mask = std::num::NonZeroU32::new((1u32 << SPOT_MULTIVIEW_VIEWS) - 1);
             let module = depth_shader_module(gpu, shaders, "shadow_depth_spot_multiview")?;
-            let normal =
-                depth_pipeline_from_module(gpu, "shadow_depth_spot_multiview", &module, &layout, default_bias, mask)?;
-            let area =
-                depth_pipeline_from_module(gpu, "shadow_depth_spot_multiview", &module, &layout, area_bias, mask)?;
+            let normal = depth_pipeline_from_module(
+                gpu,
+                "shadow_depth_spot_multiview",
+                &module,
+                &layout,
+                default_bias,
+                mask,
+                false,
+            )?;
+            let area = depth_pipeline_from_module(
+                gpu,
+                "shadow_depth_spot_multiview",
+                &module,
+                &layout,
+                area_bias,
+                mask,
+                false,
+            )?;
             (
                 Some(normal),
                 Some(area),
@@ -476,6 +532,7 @@ impl ShadowDepthPipelineRes {
             prepared_frame: None,
             area_pipeline,
             pipeline,
+            point_face_pipeline,
             light_vp_bg_layout,
             model_bg_layout,
             shadow_uniform_buffer,

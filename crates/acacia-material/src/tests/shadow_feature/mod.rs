@@ -488,6 +488,10 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
     assert_eq!(prim.front_face, acacia_core::FrontFace::Ccw);
     assert_eq!(prim.cull_mode, Some(acacia_rhi::Face::Front));
 
+    let mirrored_prim = pipeline::depth_primitive_state_for_view(true);
+    assert_eq!(mirrored_prim.front_face, acacia_core::FrontFace::Cw);
+    assert_eq!(mirrored_prim.cull_mode, Some(acacia_rhi::Face::Front));
+
     let bias = pipeline::depth_bias_state(&ShadowConfig {
         depth_bias: 0.005,
         slope_bias: 1.5,

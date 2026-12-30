@@ -1,10 +1,20 @@
 use super::*;
 
-pub(in crate::shadow_feature) fn depth_primitive_state() -> acacia_rhi::PrimitiveState {
+pub(in crate::shadow_feature) fn depth_primitive_state_for_view(mirrored_view: bool) -> acacia_rhi::PrimitiveState {
     acacia_rhi::PrimitiveState {
+        front_face: if mirrored_view {
+            acacia_core::FrontFace::Cw
+        } else {
+            acacia_core::FrontFace::Ccw
+        },
         cull_mode: Some(acacia_rhi::Face::Front),
         ..Default::default()
     }
+}
+
+#[cfg(test)]
+pub(in crate::shadow_feature) fn depth_primitive_state() -> acacia_rhi::PrimitiveState {
+    depth_primitive_state_for_view(false)
 }
 
 pub(in crate::shadow_feature) fn depth_bias_state_for(depth_bias: f32, slope_bias: f32) -> acacia_rhi::DepthBiasState {
@@ -57,6 +67,7 @@ pub(in crate::shadow_feature) fn depth_pipeline_from_module(
     layout: &acacia_gpu::api::PipelineLayout,
     bias: acacia_rhi::DepthBiasState,
     multiview_mask: Option<std::num::NonZeroU32>,
+    mirrored_view: bool,
 ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
     let vertex_layout = SurfaceVertex::position_only_layout();
     gpu.create_render_pipeline(&acacia_gpu::api::RenderPipelineDescriptor {
@@ -69,7 +80,7 @@ pub(in crate::shadow_feature) fn depth_pipeline_from_module(
             compilation_options: Default::default(),
         },
         fragment: None,
-        primitive: depth_primitive_state(),
+        primitive: depth_primitive_state_for_view(mirrored_view),
         depth_stencil: Some(acacia_rhi::DepthStencilState {
             format: acacia_rhi::TextureFormat::Depth32Float,
             depth_write_enabled: Some(true),

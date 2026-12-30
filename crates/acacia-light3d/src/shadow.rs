@@ -468,16 +468,22 @@ pub fn compute_spot_light_view_proj(position: Vec3, direction: Vec3, outer_angle
 /// View-projection for one face of a point light's hardware cube shadow.
 ///
 /// Each face matches the **WebGPU cube-map sampling convention** exactly, so
-/// that when the
-/// lit shader samples `texture_depth_cube_array` with a light-space direction,
-/// the hardware fetches the very texel this face stored for that direction.
+/// that when the lit shader samples `texture_depth_cube_array` with a
+/// light-space direction, the hardware fetches the very texel this face stored
+/// for that direction.
 ///
 /// `face_index` is the cube layer order `+X, -X, +Y, -Y, +Z, -Z` (0..6), which
 /// is the order `TextureViewDimension::CubeArray` expects within each light's
 /// six-layer block. The per-face right/up axes below are chosen so that a world
 /// direction `d` on the face projects to framebuffer UV `(sc/|ma|+1)/2,
 /// (tc/|ma|+1)/2` -- the same `(sc, tc, ma)` the GPU derives -- after the
-/// projection's NDC-to-UV flip. The projection is a 90-degree
+/// projection's NDC-to-UV flip. Because the WebGPU cube-face convention is
+/// left-handed, every face's view matrix is a mirror reflection (determinant
+/// `-1`), reversing triangle winding in clip space (`CCW <-> CW`). Shadow
+/// depth pipelines that render into point-light cube faces account for this
+/// reflection with `FrontFace::Cw` while keeping `cull_mode: Some(Face::Front)`
+/// so `On` and `ShadowsOnly` cull world-space front faces consistently with
+/// directional and spot lights. The projection is a 90-degree
 /// `perspective(near, far)`, whose stored NDC depth `local_project_depth`
 /// in `lighting_shadows.wgsl` reconstructs.
 pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range: f32) -> Mat4 {

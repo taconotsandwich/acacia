@@ -394,9 +394,13 @@ fn build_layer(
                 return;
             };
             let pass = ctx.pass();
+            let variant = match shadow.kind {
+                LocalShadowKind::PointFace => pipeline::ShadowPipelineVariant::PointFace,
+                LocalShadowKind::Area | LocalShadowKind::Spot => pipeline::ShadowPipelineVariant::Single,
+            };
             let Some(depth_pipeline) = pipeline.pipeline_for(
                 res.gpu,
-                pipeline::ShadowPipelineVariant::Single,
+                variant,
                 shadow.bias,
                 uses_area_shadow_pipeline(shadow.kind),
             ) else {
