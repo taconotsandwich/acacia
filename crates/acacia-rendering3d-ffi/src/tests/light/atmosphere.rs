@@ -21,7 +21,7 @@ fn directional_atmosphere_roles_round_trip_and_validate() {
             );
             data = directional(entity.into());
             assert_eq!(data.atmosphere_light, role);
-            assert_eq!(data.angular_diameter, 0.53);
+            assert_eq!(data.angular_diameter, 0.00925);
         }
         data.atmosphere_light = FfiAtmosphereLight(255);
         assert_eq!(

@@ -5,7 +5,7 @@ fn lights_expose_shadow_contact_and_physical_source_settings() {
     let sun = DirectionalLight3D::default();
     assert!(sun.casts_shadows);
     assert!(!sun.contact_shadows);
-    assert_eq!(sun.angular_diameter, 0.53);
+    assert_eq!(sun.angular_diameter, 0.00925);
     assert!(sun.shadow_resolution > 0);
 
     let point = PointLight3D::default();
@@ -197,7 +197,7 @@ fn directional_light_has_an_optional_atmosphere_role() {
         ..Default::default()
     };
     assert_eq!(light.atmosphere_light, crate::AtmosphereLight::Secondary);
-    assert_eq!(light.angular_diameter, 0.53);
+    assert_eq!(light.angular_diameter, 0.00925);
 }
 
 #[test]
@@ -252,4 +252,82 @@ fn all_five_3d_lights_default_to_all_layers_and_round_trip_layer_mask() {
     let saved = toml::to_string(&PointLight3D::default().with_layer_mask(mask)).unwrap();
     let loaded: PointLight3D = toml::from_str(&saved).unwrap();
     assert_eq!(loaded.layer_mask(), mask);
+}
+
+#[test]
+fn directional_light_angular_diameter_defaults_and_bounds_are_in_radians() {
+    let mut light = DirectionalLight3D::default();
+    assert_eq!(light.angular_diameter(), 0.00925);
+    assert_eq!(
+        light.set_angular_diameter(std::f32::consts::PI + 0.01),
+        Err(Light3DError::AngularDiameterOutOfRange)
+    );
+    assert_eq!(light.angular_diameter(), 0.00925);
+}
+
+#[test]
+fn all_five_3d_lights_default_and_round_trip_temperature_volumetric_and_shadow_bias() {
+    use crate::{DiscLight, RectLight, ShadowBias};
+
+    let bias = ShadowBias {
+        depth: 0.01,
+        slope: 2.25,
+        normal: 0.05,
+        ..Default::default()
+    };
+    let default_bias = ShadowBias::default();
+    assert_eq!(default_bias.depth, 0.005);
+    assert_eq!(default_bias.slope, 1.5);
+    assert_eq!(default_bias.normal, 0.02);
+
+    macro_rules! check_light {
+        ($light:ty) => {{
+            let mut light = <$light>::default();
+            assert!(!light.use_color_temperature());
+            assert_eq!(light.color_temperature(), 6500.0);
+            assert_eq!(light.volumetric_intensity(), 1.0);
+            assert_eq!(light.shadow_bias(), None);
+
+            light.set_use_color_temperature(true);
+            light.set_color_temperature(3200.0).unwrap();
+            light.set_volumetric_intensity(2.5).unwrap();
+            light.set_shadow_bias(Some(bias)).unwrap();
+            assert!(light.use_color_temperature());
+            assert_eq!(light.color_temperature(), 3200.0);
+            assert_eq!(light.volumetric_intensity(), 2.5);
+            assert_eq!(light.shadow_bias(), Some(bias));
+
+            let built = <$light>::default()
+                .with_use_color_temperature(true)
+                .with_color_temperature(3200.0)
+                .unwrap()
+                .with_volumetric_intensity(2.5)
+                .unwrap()
+                .with_shadow_bias(Some(bias))
+                .unwrap();
+            assert_eq!(built, light);
+
+            // Serializing with shadow_bias = None omits the shadow_bias table.
+            let default_saved = toml::to_string(&<$light>::default()).unwrap();
+            assert!(!default_saved.contains("shadow_bias"), "{default_saved}");
+            let parsed_empty: $light = toml::from_str("").unwrap();
+            assert_eq!(parsed_empty, <$light>::default());
+
+            // Serializing with explicit values round-trips all fields including shadow_bias.
+            let saved = toml::to_string(&light).unwrap();
+            assert!(saved.contains("shadow_bias"), "{saved}");
+            let loaded: $light = toml::from_str(&saved).unwrap();
+            assert_eq!(loaded, light);
+
+            // Clearing shadow_bias returns to None.
+            light.set_shadow_bias(None).unwrap();
+            assert_eq!(light.shadow_bias(), None);
+        }};
+    }
+
+    check_light!(DirectionalLight3D);
+    check_light!(PointLight3D);
+    check_light!(SpotLight3D);
+    check_light!(RectLight);
+    check_light!(DiscLight);
 }

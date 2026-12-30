@@ -57,3 +57,74 @@ fn all_five_3d_lights_declare_layer_mask_descriptor_field_with_all_default() {
         );
     }
 }
+
+#[test]
+fn all_five_3d_lights_declare_color_temperature_volumetric_and_shadow_bias_descriptors() {
+    let mut registry = NodeComponentRegistry::new();
+    register_directional_light_descriptor(&mut registry);
+    register_point_light_descriptor(&mut registry);
+    register_spot_light_descriptor(&mut registry);
+    register_rect_light_descriptor(&mut registry);
+    register_disc_light_descriptor(&mut registry);
+
+    let directional = registry.get_by_name("DirectionalLight3D").unwrap();
+    let angular = directional
+        .component_descriptor
+        .fields
+        .iter()
+        .find(|f| f.name == "angular_diameter")
+        .unwrap();
+    #[cfg(feature = "authoring")]
+    assert_eq!(angular.display_name, "Angular Diameter (rad)");
+    assert_eq!(angular.ty, desc::FieldType::F32);
+
+    for name in [
+        "DirectionalLight3D",
+        "PointLight3D",
+        "SpotLight3D",
+        "RectLight",
+        "DiscLight",
+    ] {
+        let entry = registry.get_by_name(name).unwrap();
+        let fields = &entry.component_descriptor.fields;
+        let find = |field_name: &str| {
+            fields
+                .iter()
+                .find(|f| f.name == field_name)
+                .unwrap_or_else(|| panic!("{name} descriptor missing {field_name} field"))
+        };
+        assert_eq!(find("use_color_temperature").ty, desc::FieldType::Bool);
+        assert_eq!(find("color_temperature").ty, desc::FieldType::F32);
+        assert_eq!(find("volumetric_intensity").ty, desc::FieldType::F32);
+        match &find("shadow_bias").ty {
+            desc::FieldType::Table { fields: subfields } => {
+                let names: Vec<&str> = subfields.iter().map(|f| f.name.as_str()).collect();
+                assert_eq!(names, vec!["depth", "slope", "normal"]);
+                assert!(subfields.iter().all(|f| f.ty == desc::FieldType::F32));
+                #[cfg(feature = "authoring")]
+                {
+                    let expected = crate::ShadowBias::default();
+                    let defaults: Vec<f32> = subfields
+                        .iter()
+                        .map(|f| f.default_value.as_ref().unwrap().0.as_f64().unwrap() as f32)
+                        .collect();
+                    assert_eq!(defaults, vec![expected.depth, expected.slope, expected.normal]);
+                }
+            }
+            other => panic!("{name}.shadow_bias must be a Table, got {other:?}"),
+        }
+
+        let default_table = entry.default_fn.as_ref().unwrap()().unwrap();
+        let table = default_table.as_table().unwrap();
+        assert_eq!(
+            table.get("use_color_temperature").and_then(|v| v.as_bool()),
+            Some(false)
+        );
+        assert_eq!(table.get("color_temperature").and_then(|v| v.as_float()), Some(6500.0));
+        assert_eq!(table.get("volumetric_intensity").and_then(|v| v.as_float()), Some(1.0));
+        assert!(
+            table.get("shadow_bias").is_none(),
+            "{name} default_fn must omit shadow_bias when None"
+        );
+    }
+}

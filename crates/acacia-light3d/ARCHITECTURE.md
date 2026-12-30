@@ -28,10 +28,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 | Module | Responsibility |
 |---|---|
-| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors and `layer_mask`); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
-| `engine`, `error` | Decode, capture request, and the `check_set_*` / `apply_set_*` pair of each field a light, the reflection probe or the probe volume can refuse; `Light3DError`, one variant per rule |
+| `components`, `area`, `units` | Directional, point, spot, rect and disc lights (private fields with accessors, color temperature, volumetric intensity, optional `ShadowBias`, radian `angular_diameter`, `layer_mask`); `AtmosphereLight` roles; `AREA_LIGHT_CUTOFF_LUX` ranges; `luminous_intensity` and `luminous_power` |
+| `engine`, `error` | Decode, capture request, black-body `color_temperature_to_linear_rgb` / `linear_light_color`, and the `check_set_*` / `apply_set_*` pair of each field a light, reflection probe or probe volume can refuse; `Light3DError`, one variant per rule |
 | `node_descriptors` | `acacia.render3d.*` descriptors for the five light kinds |
-| `shadow` | `ShadowConfig`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
+| `shadow` | `ShadowConfig`, `ShadowBias`, `ShadowFilter`, `ShadowAtlas`, `ShadowState`, `LightShadowSlots`, `ShadowBuffer`, slot budgets, cascade splits and light projections |
 | `shadows` | `Shadows` (`ShadowsError`), the runtime shadow quality, atlas size, cascade count and filter a game sets over its renderer's; `acacia-material` lays them over the renderer's shadow settings |
 | `reflection`, `reflection_data` | `ReflectionProbe` (and `request_capture` with `native-scripts`) and its descriptor, `ReflectionProbeRequests`; the baked cube asset and loader |
 | `probe_volume`, `probe_volume_data`, `probe_atlas` | `ProbeVolume` and its descriptor; baked L1 probes (`ProbeVolumeSample`); packing up to `MAX_PROBE_VOLUMES` into one storage buffer (`ProbeVolumeAtlasGpu`) |
@@ -91,8 +91,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
    adding one is authoring.
 9. Light colors are encoded in sRGB: `color()` and `set_color` move the
    channels of a `Color` as they are and leave its alpha out. Whatever
-   turns a light into light decodes them with `Color::to_linear`: the
-   light table, the sky and the lighting bake.
+   turns a light into light decodes them through `engine::linear_light_color`
+   (`Color::to_linear`, multiplied by `color_temperature_to_linear_rgb` when
+   `use_color_temperature` is set): the light table, the sky and the lighting
+   bake.
 
 ## Dependencies
 

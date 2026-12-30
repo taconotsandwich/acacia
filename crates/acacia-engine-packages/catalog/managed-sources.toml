@@ -2016,6 +2016,7 @@ files = [
   "Lighting3D/RectLight.cs",
   "Enablement/RectLight.g.cs",
   "Lighting3D/DiscLight.cs",
+  "Lighting3D/ShadowBias.cs",
   "Lighting3D/Shadows.cs",
   "Enablement/DiscLight.g.cs",
   "Rendering3D/DiffusionProfileAsset.cs",

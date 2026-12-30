@@ -29,6 +29,9 @@ public enum Light3DError : byte
     NotRealtimeProbe = 13,
     MissingReflectionProbe = 14,
     MissingReflectionProbeRequests = 15,
+    ColorTemperatureOutOfRange = 16,
+    VolumetricIntensityOutOfRange = 17,
+    ShadowBiasOutOfRange = 18,
 }
 
 public enum ProbeVolumeMode : byte

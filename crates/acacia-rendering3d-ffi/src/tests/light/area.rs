@@ -31,10 +31,17 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
             intensity: power,
             size_x: 2.0,
             size_y: 3.0,
+            color_temperature: 3000.0,
+            volumetric_intensity: 1.5,
+            shadow_bias_depth: 0.01,
+            shadow_bias_slope: 2.0,
+            shadow_bias_normal: 0.03,
             shadow_resolution: 512,
             layer_mask: 0b0011,
             casts_shadows: 0,
             contact_shadows: 1,
+            use_color_temperature: 1,
+            has_shadow_bias: 1,
         };
         let expected_range = |data: &FfiRectLight| {
             RectLight::default()
@@ -130,10 +137,17 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
             color_b: 0.6,
             intensity: power,
             radius: 2.0,
+            color_temperature: 7500.0,
+            volumetric_intensity: 0.25,
+            shadow_bias_depth: 0.0,
+            shadow_bias_slope: 0.0,
+            shadow_bias_normal: 0.0,
             shadow_resolution: 512,
             layer_mask: 0b1110,
             casts_shadows: 1,
             contact_shadows: 0,
+            use_color_temperature: 0,
+            has_shadow_bias: 0,
         };
         let expected_range = |data: &FfiDiscLight| {
             DiscLight::default()

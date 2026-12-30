@@ -15,7 +15,7 @@ pub enum Light3DError {
     SourceRadiusOutOfRange,
     #[error("light shadow resolution must be greater than zero")]
     ShadowResolutionOutOfRange,
-    #[error("light angular diameter must be finite and in 0..=180 degrees")]
+    #[error("light angular diameter must be finite and in 0..=PI radians")]
     AngularDiameterOutOfRange,
     #[error("spot light angles must be finite and in 0..=PI radians")]
     SpotAngleOutOfRange,
@@ -37,4 +37,10 @@ pub enum Light3DError {
     MissingReflectionProbe,
     #[error("reflection probe requests resource is not in this app")]
     MissingReflectionProbeRequests,
+    #[error("light color temperature must be finite and in 1000..=20000 K")]
+    ColorTemperatureOutOfRange,
+    #[error("light volumetric intensity must be finite and non-negative")]
+    VolumetricIntensityOutOfRange,
+    #[error("light shadow bias values must be finite and non-negative")]
+    ShadowBiasOutOfRange,
 }

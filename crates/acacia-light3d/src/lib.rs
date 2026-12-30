@@ -63,8 +63,8 @@ pub use reflection::{
 pub use reflection_data::ReflectionProbeData;
 pub use scene_light_buffer::SceneLightBuffer;
 pub use shadow::{
-    CascadeData, LightShadowSlots, MAX_CASCADES, ShadowAtlas, ShadowBuffer, ShadowConfig, ShadowFilter, ShadowState,
-    compute_cascade_splits, compute_cascade_view_proj,
+    CascadeData, LightShadowSlots, MAX_CASCADES, ShadowAtlas, ShadowBias, ShadowBuffer, ShadowConfig, ShadowFilter,
+    ShadowState, compute_cascade_splits, compute_cascade_view_proj,
 };
 pub use shadows::{Shadows, ShadowsError};
 pub use units::{luminous_intensity, luminous_power};

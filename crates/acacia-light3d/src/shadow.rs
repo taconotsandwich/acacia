@@ -79,6 +79,30 @@ pub enum ShadowFilter {
     Pcss = 2,
 }
 
+/// Per-light shadow bias overrides replacing the renderer's shadow bias
+/// settings.
+#[non_exhaustive]
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+pub struct ShadowBias {
+    /// Constant depth bias to reduce shadow acne.
+    pub depth: f32,
+    /// Slope-scaled depth bias applied during the shadow depth pass.
+    pub slope: f32,
+    /// World-space receiver normal offset used when sampling shadows.
+    pub normal: f32,
+}
+
+impl Default for ShadowBias {
+    fn default() -> Self {
+        Self {
+            depth: 0.005,
+            slope: 1.5,
+            normal: 0.02,
+        }
+    }
+}
+
 /// Configuration for cascaded shadow mapping.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShadowConfig {

@@ -103,6 +103,18 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
             Light3DError::MissingReflectionProbeRequests,
             FfiLight3DError::MISSING_REFLECTION_PROBE_REQUESTS,
         ),
+        (
+            Light3DError::ColorTemperatureOutOfRange,
+            FfiLight3DError::COLOR_TEMPERATURE_OUT_OF_RANGE,
+        ),
+        (
+            Light3DError::VolumetricIntensityOutOfRange,
+            FfiLight3DError::VOLUMETRIC_INTENSITY_OUT_OF_RANGE,
+        ),
+        (
+            Light3DError::ShadowBiasOutOfRange,
+            FfiLight3DError::SHADOW_BIAS_OUT_OF_RANGE,
+        ),
     ] {
         assert_eq!(error as u8, twin.0, "{error:?}");
     }
