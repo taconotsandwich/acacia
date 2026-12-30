@@ -13,7 +13,7 @@ use std::rc::Rc;
 use acacia_audio_session_editor::document::{AudioPanel, DocumentSession, PanelHost, panels_for};
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
 use acacia_editor_rs::{
-    EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json, menu_item,
+    CodeLoadReason, EditorGui, EditorWindow, LinkedEditorSession, LinkedEditors, Value, editor_window, json, menu_item,
 };
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase, UIEvent, UIEventId,
@@ -206,6 +206,7 @@ impl Editor {
                 &BTreeSet::from([PLUGIN.to_owned()]),
                 Some(project.path()),
                 &Value::Null,
+                CodeLoadReason::Initial,
                 host,
             )
             .unwrap();

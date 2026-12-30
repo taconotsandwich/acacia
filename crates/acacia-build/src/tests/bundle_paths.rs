@@ -37,7 +37,7 @@ pub(crate) fn write_linked_executable(paths: &BuildPaths, contents: impl AsRef<[
 
 /// The manifest of the project at `project`, the default one when it has none.
 pub(crate) fn project_manifest(project: &Path) -> ProjectManifest {
-    if project.join("test-project.acaprj").is_file() {
+    if acacia_project::manifest::find_project_manifest(project).is_ok() {
         ProjectManifest::load(project).unwrap()
     } else {
         ProjectManifest::default()

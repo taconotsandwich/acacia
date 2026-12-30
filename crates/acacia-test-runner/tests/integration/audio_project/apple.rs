@@ -240,7 +240,7 @@ fn qualify(target: TestTarget, runtime: TestRuntime, duplex: bool) {
 fn write_project(project: &Path, target: TestTarget) {
     super::write_project(project);
     super::managed::add_to_project(project);
-    let manifest = project.join("test-project.acaprj");
+    let manifest = acacia_project::manifest::find_project_manifest(project).unwrap();
     let mut text = fs::read_to_string(&manifest).unwrap();
     if target == TestTarget::IosSimulator {
         text = text.replace("\"acacia-audio\"", "\"acacia-audio\", \"acacia-platform-ios-sim\"");

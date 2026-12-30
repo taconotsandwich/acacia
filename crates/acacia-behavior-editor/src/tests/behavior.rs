@@ -2,7 +2,7 @@ use std::collections::BTreeSet;
 
 use super::*;
 use acacia_behavior::authoring::BehaviorGraphDescriptorKeys as Keys;
-use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, Value, json};
+use acacia_editor_rs::{CodeLoadReason, LinkedEditorSession, LinkedEditors, Value, json};
 use acacia_graph::{GraphDiagnostic, GraphElementId, GraphId, NodeId, descriptor};
 use tempfile::TempDir;
 
@@ -54,6 +54,7 @@ impl Editor {
                 &BTreeSet::from([PLUGIN.to_owned()]),
                 Some(project.path()),
                 &Value::Null,
+                CodeLoadReason::Initial,
                 Box::new(|_| {
                     Err(acacia_editor_protocol::EditorHostError {
                         kind: acacia_editor_protocol::EditorHostErrorKind::HostFailure,

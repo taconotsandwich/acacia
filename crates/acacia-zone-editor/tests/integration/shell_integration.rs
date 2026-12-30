@@ -93,7 +93,7 @@ fn shell_zone_tools_declare_handles_and_commit_live() {
     use acacia_editor_protocol::viewport::{
         ToolDrawOutput, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolShape,
     };
-    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json, native::HostRequest};
+    use acacia_editor_rs::{CodeLoadReason, LinkedEditorSession, LinkedEditors, json, native::HostRequest};
 
     let selection_reply = Rc::new(RefCell::new(json!("zone-node")));
     let selection_reply_ref = Rc::clone(&selection_reply);
@@ -137,7 +137,7 @@ fn shell_zone_tools_declare_handles_and_commit_live() {
     let plugins = BTreeSet::from(["acacia_zone_editor".to_owned()]);
     assert_eq!(
         session
-            .initialize(&plugins, None, &serde_json::Value::Null, host)
+            .initialize(&plugins, None, &serde_json::Value::Null, CodeLoadReason::Initial, host)
             .unwrap(),
         json!([])
     );
@@ -304,7 +304,7 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     use std::rc::Rc;
 
     use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
+    use acacia_editor_rs::{CodeLoadReason, LinkedEditorSession, LinkedEditors, json};
     use acacia_ui_api::UICommandError;
 
     fn execute(
@@ -381,7 +381,13 @@ fn debugger_refresh_and_profile_paint_update_elements_and_propagate_errors() {
     let session = LinkedEditorSession::default();
     let plugins = BTreeSet::from(["acacia_zone_editor".to_owned()]);
     let failures = session
-        .initialize(&plugins, Some(project.path()), &serde_json::Value::Null, host)
+        .initialize(
+            &plugins,
+            Some(project.path()),
+            &serde_json::Value::Null,
+            CodeLoadReason::Initial,
+            host,
+        )
         .unwrap();
     assert_eq!(failures, json!([]));
 
