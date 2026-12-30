@@ -306,3 +306,242 @@ fn area_slots_share_the_cube_budget_and_keep_uploaded_light_indices_on_overflow_
     assert!(app.world.resource::<ShadowState>().slots_of(point, 0).is_none());
     assert_eq!(map_handle(&app), handle);
 }
+
+fn spawn_offscreen_point(app: &mut App, offset: f32) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        PointLight3D::default()
+            .with_intensity(0.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
+    app.world.add_component(
+        entity,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
+            .to_world(),
+    );
+    entity
+}
+
+fn spawn_offscreen_spot(app: &mut App, offset: f32) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        SpotLight3D::default()
+            .with_intensity(0.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
+    app.world.add_component(
+        entity,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
+            .to_world(),
+    );
+    entity
+}
+
+fn spawn_offscreen_rect(app: &mut App, offset: f32) -> Entity {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        RectLight::default()
+            .with_intensity(0.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
+    app.world.add_component(
+        entity,
+        acacia_ecs::Transform3D::identity()
+            .with_local_position(Vec3::new(1000.0 + offset, 1000.0, 1000.0))
+            .with_local_rotation(Quat::from_rotation_y(3.0 * std::f32::consts::FRAC_PI_4))
+            .to_world(),
+    );
+    entity
+}
+
+#[test]
+fn eight_casting_point_lights_saturate_the_cube_pool_until_one_stops_casting() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
+    face_view(&mut app, camera, 12.0);
+    app.world.resource_mut::<ShadowConfig>().filter = ShadowFilter::Hard;
+    let points: Vec<Entity> = (0..8)
+        .map(|i| spawn_offscreen_point(&mut app, i as f32 * 5.0))
+        .collect();
+    let area = area_light(
+        &mut app,
+        Scene {
+            shape: Shape::Rect(Vec2::splat(0.4)),
+            casts_shadows: true,
+            blocker: None,
+            filter: ShadowFilter::Hard,
+            layered: false,
+            yaw: 0.0,
+            power: 4000.0,
+        },
+    );
+    shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+
+    // All 8 cubes are occupied by the 8 point lights; the area light stays lit without a shadow.
+    let overflow_lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+    assert!(
+        overflow_lit[1] >= 128,
+        "9th cube-shadow light must stay lit without a shadow: {overflow_lit:?}"
+    );
+    assert!(
+        app.world.resource::<ShadowState>().slots_of(area, 8).is_none(),
+        "area light must have no shadow slot while 8 point lights cast"
+    );
+
+    // Disabling shadows on one point light frees a cube for the area light on the next frame.
+    app.world
+        .get_component_mut::<PointLight3D>(points[0])
+        .unwrap()
+        .set_casts_shadows(false);
+    let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+    assert!(
+        overflow_lit[1] >= shadowed[1].saturating_add(64),
+        "area light must cast a shadow once a point light stops casting: \
+         overflow_lit={overflow_lit:?}, shadowed={shadowed:?}"
+    );
+    assert!(
+        app.world.resource::<ShadowState>().slots_of(area, 8).is_some(),
+        "area light must own a cube after a point light stops casting"
+    );
+}
+
+#[test]
+fn sixteen_spot_lights_and_eight_area_lights_all_cast_shadows_together() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), NO_EXTRA);
+    face_view(&mut app, camera, 12.0);
+    app.world.resource_mut::<ShadowConfig>().filter = ShadowFilter::Hard;
+    for i in 0..15 {
+        spawn_offscreen_spot(&mut app, i as f32 * 5.0);
+    }
+    let spot16 = spawn_light(
+        &mut app,
+        SpotLight3D::default()
+            .with_color(Color::RED)
+            .unwrap()
+            .with_intensity(4000.0)
+            .unwrap()
+            .with_range(30.0)
+            .unwrap()
+            .with_casts_shadows(true),
+    );
+    for i in 0..7 {
+        spawn_offscreen_rect(&mut app, i as f32 * 5.0);
+    }
+    let area8 = area_light(
+        &mut app,
+        Scene {
+            shape: Shape::Disc(0.2),
+            casts_shadows: true,
+            blocker: None,
+            filter: ShadowFilter::Hard,
+            layered: false,
+            yaw: 0.0,
+            power: 4000.0,
+        },
+    );
+    app.world
+        .get_component_mut::<DiscLight>(area8)
+        .unwrap()
+        .set_color(Color::GREEN)
+        .unwrap();
+
+    let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+    assert!(
+        lit[0] >= 128 && lit[1] >= 128,
+        "both 16th spot and 8th area light must draw: {lit:?}"
+    );
+    {
+        let state = app.world.resource::<ShadowState>();
+        let spot_count = state
+            .local_shadows
+            .iter()
+            .filter(|s| s.kind == acacia_light3d::shadow::LocalShadowKind::Spot)
+            .count();
+        let cube_indices: std::collections::HashSet<u32> = state
+            .local_shadows
+            .iter()
+            .filter(|s| s.kind == acacia_light3d::shadow::LocalShadowKind::PointFace)
+            .map(|s| s.point_cube_index)
+            .collect();
+        assert_eq!(spot_count, 16, "all 16 spot lights must hold spot shadow layers");
+        assert_eq!(cube_indices.len(), 8, "all 8 area lights must hold cube shadow slots");
+        assert!(state.slots_of(spot16, 15).is_some());
+        assert!(state.slots_of(area8, 23).is_some());
+    }
+
+    shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+    let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+    assert!(
+        lit[0] >= shadowed[0].saturating_add(64) && lit[1] >= shadowed[1].saturating_add(64),
+        "16th spot and 8th area light must both shadow the receiver simultaneously: \
+         lit={lit:?}, shadowed={shadowed:?}"
+    );
+}
+
+#[test]
+fn packed_four_face_area_emitter_followed_by_second_cube_light_uses_packed_cube_index() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for extra in [FORWARD, NO_EXTRA] {
+        for filter in [ShadowFilter::Hard, ShadowFilter::Pcf, ShadowFilter::Pcss] {
+            let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), extra);
+            face_view(&mut app, camera, 12.0);
+            app.world.resource_mut::<ShadowConfig>().filter = filter;
+            // 45-degree diagonal rect emitter claims cube 0 with 4 packed slots (0..4)
+            // and is surrounded by a blocker so cube 0 stores near depth everywhere.
+            let emitter0 = spawn_offscreen_rect(&mut app, 0.0);
+            shadow_occluder(&mut app, Vec3::new(1000.0, 1000.0, 1000.0), 4.0);
+            // Second cube-shadow light takes cube 1 at packed slot 4 (4 / 6 == 0 != cube 1).
+            let emitter1 = area_light(
+                &mut app,
+                Scene {
+                    shape: Shape::Disc(0.2),
+                    casts_shadows: true,
+                    blocker: None,
+                    filter,
+                    layered: false,
+                    yaw: 0.0,
+                    power: 4000.0,
+                },
+            );
+            let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+            assert!(
+                lit[1] >= 128,
+                "{filter:?}: unblocked cube 1 at packed slot 4 must not sample occluded cube 0: {lit:?}"
+            );
+            {
+                let state = app.world.resource::<ShadowState>();
+                let slots0 = state.slots_of(emitter0, 0).expect("emitter 0 owns cube 0");
+                let slots1 = state.slots_of(emitter1, 1).expect("emitter 1 owns cube 1");
+                assert_eq!((slots0.start, slots0.count), (0, 4));
+                assert_eq!((slots1.start, slots1.count), (4, 4));
+                assert!(
+                    state.local_shadows[4..8]
+                        .iter()
+                        .all(|shadow| shadow.point_cube_index == 1)
+                );
+            }
+            shadow_occluder(&mut app, FACE + Vec3::new(-4.0, 0.0, 4.0), 4.0);
+            let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+            assert!(
+                lit[1] >= shadowed[1].saturating_add(64),
+                "{filter:?}: blocked cube 1 at packed slot 4 must cast shadows from cube 1: \
+                 lit={lit:?}, shadowed={shadowed:?}"
+            );
+        }
+    }
+}
