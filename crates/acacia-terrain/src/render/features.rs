@@ -46,7 +46,6 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                     config.depth_bias,
                     config.slope_bias,
                     state.directional_bias,
-                    false,
                 );
                 let count = state.cascades.len() as u32;
                 let resolution = cascade_array_resolution(&config, count);
@@ -103,7 +102,6 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                         config.depth_bias,
                         config.slope_bias,
                         state.directional_bias,
-                        false,
                     );
                     let center = camera_xz(world);
                     for (index, cascade) in state.cascades.iter().enumerate() {
@@ -143,7 +141,7 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                             shadow.point_cube_index, shadow.face_index
                         ),
                     ),
-                    LocalShadowKind::Spot | LocalShadowKind::Area => (
+                    LocalShadowKind::Spot => (
                         "shadow_spot_array",
                         spot_array_resolution(&config),
                         MAX_SPOT_SHADOWS,
@@ -154,12 +152,8 @@ impl AcaciaRenderFeature for AcaciaTerrainShadowFeature {
                 if !graph.has_resource(resource) {
                     continue;
                 }
-                let bias = acacia_light3d::engine::shadow_depth_bias_state(
-                    config.depth_bias,
-                    config.slope_bias,
-                    shadow.bias,
-                    shadow.kind == LocalShadowKind::Area,
-                );
+                let bias =
+                    acacia_light3d::engine::shadow_depth_bias_state(config.depth_bias, config.slope_bias, shadow.bias);
                 graph.add_pass(&name, move |builder| {
                     builder.read_depth(resource);
                     builder.write_depth_array_layer(resource, TextureFormat::Depth32Float, resolution, layers, layer);

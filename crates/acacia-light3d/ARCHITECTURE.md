@@ -64,16 +64,17 @@ Package: `acacia-rendering3d`. Zone: runtime.
    compile-time assert),
    `GpuProbeVolume` and `shaders/pbr/shading/probes.wgsl`, `GpuCloudShadow`
    and `shaders/light/cloud_shadow_types.wgsl`. A change is made on both.
-2. Shadow slots are one shared budget, `MAX_LOCAL_SHADOW_SLOTS`: point
-   lights take six cube faces each (`MAX_POINT_SHADOWS`), spot lights the
-   rest, in whole `SPOT_MULTIVIEW_VIEWS` windows. Const asserts hold the
-   arithmetic.
+2. Shadow slots share `MAX_LOCAL_SHADOW_SLOTS` (64): point and area lights
+   (`PointLight3D`, `RectLight`, `DiscLight`) share `MAX_POINT_SHADOWS` (8)
+   cubes in `shadow_point_cubes` (6 face slots per point light, 4..=6 active
+   forward-hemisphere face slots per area light, cube index in
+   `local_uv_rects[slot].x`), leaving `MAX_SPOT_SHADOWS` (16) layers in
+   `shadow_spot_array` in whole `SPOT_MULTIVIEW_VIEWS` windows. Lights past
+   their pool limit stay lit unshadowed. Const asserts hold the arithmetic.
 3. Cascades cover each frustum slice's bounding sphere and snap to whole
-   texels (`compute_cascade_view_proj`), so turning or moving the camera
-   neither resizes texels nor makes edges crawl. Directional, spot and point
-   `ShadowBias::depth` values are in metres (`cascade_biased_depth` and
-   `local_project_biased_depth` in `shaders/light/shadow_types.wgsl`); area
-   maps keep a normalized depth fraction. Point faces follow the WebGPU cube
+   texels (`compute_cascade_view_proj`). `ShadowBias::depth` is in metres for
+   all light types (`cascade_biased_depth` and `local_project_biased_depth`
+   in `shaders/light/shadow_types.wgsl`). Cube faces follow the WebGPU cube
    convention so hardware cube sampling reads the face written.
 4. Descriptor keys stay `acacia.render3d.*`: they are authored node-file
    data, so the crate a component lives in never renames them.

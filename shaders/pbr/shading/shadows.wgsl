@@ -16,7 +16,7 @@ fn shadow_visibility(light: GpuLight3D, world_pos: vec3<f32>, view_depth: f32, n
         }
         return 1.0;
     }
-    if (light_type > 1.5) {
+    if (light_type > 1.5 && light_type < 2.5) {
         return sample_spot_shadow(world_pos, normal, light);
     }
     return sample_point_shadow(world_pos, normal, light);

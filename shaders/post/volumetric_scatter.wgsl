@@ -108,7 +108,7 @@ fn sample_spot_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: 
 }
 
 fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot: u32) -> f32 {
-    if slot + 5u >= shadow_uniforms.local_shadow_count {
+    if slot >= shadow_uniforms.local_shadow_count {
         return 1.0;
     }
     let dir = world_pos - light.position_range.xyz;
@@ -116,9 +116,10 @@ fn sample_point_shadow_volumetric(world_pos: vec3<f32>, light: GpuLight3D, slot:
     if distance <= LOCAL_SHADOW_NEAR_PLANE {
         return 1.0;
     }
+    let layer = u32(shadow_uniforms.local_uv_rects[slot].x);
     let depth_bias = shadow_uniforms.local_bias[slot].x;
     let compare_depth = local_project_biased_depth(distance, light.position_range.w, depth_bias);
-    return textureSampleCompareLevel(shadow_point_cubes, shadow_sampler, dir, i32(slot / 6u), compare_depth);
+    return textureSampleCompareLevel(shadow_point_cubes, shadow_sampler, dir, i32(layer), compare_depth);
 }
 
 // Single-light inscatter contribution for one froxel cell. Holds the directional

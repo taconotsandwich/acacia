@@ -9,21 +9,27 @@ pub const MAX_CASCADES: usize = 4;
 pub const MAX_LOCAL_SHADOW_SLOTS: usize = 64;
 pub const POINT_SHADOW_FACE_COUNT: u32 = 6;
 pub const LOCAL_SHADOW_NEAR_PLANE: f32 = 0.05;
-/// The projected area cone encloses 99% of one-sided Lambertian flux.
-pub const AREA_SHADOW_TAN_HALF_ANGLE_SQUARED: f32 = 99.0;
+
+/// View-projection that maps every vertex to clip `(0, 0, 2, 1)` so an inactive
+/// face in a multiview cube pass clips all triangles and leaves its cleared
+/// `1.0` depth untouched.
+pub const CLIPPED_SHADOW_VIEW_PROJ: Mat4 =
+    Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::new(0.0, 0.0, 2.0, 1.0));
 
 /// Cascade radii round up to a multiple of `1 / CASCADE_RADIUS_STEPS` world units.
 const CASCADE_RADIUS_STEPS: f32 = 16.0;
 
-/// Maximum number of point lights that receive a hardware cube-array shadow.
-/// Each point light owns `POINT_SHADOW_FACE_COUNT` (6) contiguous layers of the
-/// `shadow_point_cubes` depth cube-array, so the array has
-/// `6 * MAX_POINT_SHADOWS` layers. Bounded to stay within the local shadow
-/// budget: `6 * MAX_POINT_SHADOWS == 48 <= MAX_LOCAL_SHADOW_SLOTS (64)`, as each
-/// face takes a slot of the shadow uniforms.
+/// Maximum number of point and area lights together that receive a hardware
+/// cube-array shadow (`PointLight3D`, `RectLight`, `DiscLight` share this pool
+/// first-come in packed light order). Each light owns `POINT_SHADOW_FACE_COUNT`
+/// (6) contiguous layers of the `shadow_point_cubes` depth cube-array, so the
+/// array has `6 * MAX_POINT_SHADOWS` layers. Bounded to stay within the local
+/// shadow budget: `6 * MAX_POINT_SHADOWS == 48 <= MAX_LOCAL_SHADOW_SLOTS (64)`,
+/// as each active face takes a slot of the shadow uniforms (6 for a point light,
+/// 4..=6 for an area light).
 pub const MAX_POINT_SHADOWS: u32 = 8;
 
-/// Total layer count of the point-light depth cube-array (`6 * MAX_POINT_SHADOWS`).
+/// Total layer count of the point/area-light depth cube-array (`6 * MAX_POINT_SHADOWS`).
 pub const POINT_CUBE_ARRAY_LAYERS: u32 = POINT_SHADOW_FACE_COUNT * MAX_POINT_SHADOWS;
 
 /// Number of views (array layers) a single spot-shadow multiview pass renders.
@@ -35,9 +41,10 @@ pub const POINT_CUBE_ARRAY_LAYERS: u32 = POINT_SHADOW_FACE_COUNT * MAX_POINT_SHA
 pub const SPOT_MULTIVIEW_VIEWS: u32 = 8;
 
 /// Maximum number of spot lights that receive a 2D-array-layer shadow. Each
-/// spot owns one layer of the `shadow_spot_array` depth `Texture2dArray`.
-/// Chosen so every local light fits the shared slot budget: points can take up
-/// to `POINT_CUBE_ARRAY_LAYERS` (`6 * MAX_POINT_SHADOWS == 48`) slots, leaving
+/// spot owns one layer of the `shadow_spot_array` depth `Texture2dArray`,
+/// reserved for spot lights alone. Chosen so every local light fits the shared
+/// slot budget: point and area cubes take up to `POINT_CUBE_ARRAY_LAYERS`
+/// (`6 * MAX_POINT_SHADOWS == 48`) slots, leaving
 /// `MAX_LOCAL_SHADOW_SLOTS - POINT_CUBE_ARRAY_LAYERS == 64 - 48 == 16` for spots.
 /// A multiple of `SPOT_MULTIVIEW_VIEWS` so the spot layers partition into exactly
 /// `MAX_SPOT_SHADOWS / SPOT_MULTIVIEW_VIEWS` full-width multiview windows.
@@ -89,12 +96,10 @@ pub enum ShadowFilter {
 pub struct ShadowBias {
     /// Constant depth bias to reduce shadow acne.
     ///
-    /// For directional cascades (the sun), spot lights, and point lights, this
-    /// is a distance in world metres along the map's forward axis, subtracted
-    /// before projection (or divided by each cascade's depth range for
-    /// orthographic cascades). For area lights, this is a fraction of the map's
-    /// normalized `[0, 1]` depth range subtracted after projection. Also scaled
-    /// by `1000` (rounded) for the shadow depth pass's hardware constant bias.
+    /// Distance in world metres along the map's forward axis, subtracted before
+    /// projection for local (spot, point, and area) lights or divided by each
+    /// cascade's depth range for directional cascades (the sun). Also scaled by
+    /// `1000` (rounded) for the shadow depth pass's hardware constant bias.
     pub depth: f32,
     /// Hardware slope-scaled depth bias multiplier (`DepthBiasState::slope_scale`)
     /// applied during the shadow depth pass.
@@ -127,10 +132,9 @@ pub struct ShadowConfig {
     pub max_distance: f32,
     /// Constant depth bias to reduce shadow acne.
     ///
-    /// For directional cascades (the sun), spot lights, and point lights, this
-    /// is a distance in metres along the map's forward axis. For area lights,
-    /// this is a fraction of the map's normalized depth range subtracted after
-    /// projection.
+    /// Distance in world metres along the map's forward axis, subtracted before
+    /// projection for local (spot, point, and area) lights or divided by each
+    /// cascade's depth range for directional cascades (the sun).
     pub depth_bias: f32,
     /// Slope-scaled depth bias.
     pub slope_bias: f32,
@@ -200,12 +204,13 @@ pub struct CascadeData {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LocalShadowKind {
     Spot,
-    Area,
     PointFace,
 }
 
-/// Per local-light shadow map data computed each frame. Spot and area lights
-/// use one projected slot; point lights use six consecutive face slots.
+/// Per local-light shadow map data computed each frame. Spot lights use one
+/// projected slot in `shadow_spot_array`; point lights use six cube-face slots
+/// and area lights (`RectLight`, `DiscLight`) use 4..=6 active cube-face slots
+/// in `shadow_point_cubes`.
 #[derive(Debug, Clone, Copy)]
 pub struct LocalShadowData {
     pub view_proj: Mat4,
@@ -213,14 +218,16 @@ pub struct LocalShadowData {
     pub world_position: Vec3,
     /// Region of its layer the shadow draws into: x, y, width, height in pixels.
     pub viewport: [u32; 4],
-    /// For a spot, its layer of `shadow_spot_array` in x. Unused for a face.
+    /// For `Spot`, its layer of `shadow_spot_array` in `x`. For `PointFace`,
+    /// its cube index in `shadow_point_cubes` in `x`.
     pub uv_rect: [f32; 4],
     pub light_index: u32,
     pub face_index: u32,
     pub kind: LocalShadowKind,
-    /// For `PointFace`: the point light's index in `[0, MAX_POINT_SHADOWS)`.
-    /// The six faces of point light `n` render into the `shadow_point_cubes`
-    /// layer window `[6*n, 6*n + 6)`. Unused (`0`) by spot slots.
+    /// For `PointFace`: the light's cube index in `[0, MAX_POINT_SHADOWS)`.
+    /// Cube `n` renders into the `shadow_point_cubes` layer window
+    /// `[6*n, 6*n + 6)`, with face `face_index` at layer `6*n + face_index`.
+    /// Unused (`0`) by spot slots.
     pub point_cube_index: u32,
     /// For `Spot`: the spot light's layer in `[0, MAX_SPOT_SHADOWS)` of the
     /// `shadow_spot_array` depth `Texture2dArray`. Spots batch into multiview
@@ -501,6 +508,27 @@ pub fn compute_point_cube_face_view_proj(position: Vec3, face_index: u32, range:
     let far = range.max(LOCAL_SHADOW_NEAR_PLANE + 0.001);
     let proj = perspective(std::f32::consts::FRAC_PI_2, 1.0, LOCAL_SHADOW_NEAR_PLANE, far);
     proj * view
+}
+
+/// Whether cube face `face_index` (`0..6`) intersects the forward hemisphere
+/// `dot(dir, emitter_normal) > 0` of a one-sided area emitter.
+///
+/// For a 90-degree cube face spanning `forward + u * right + v * up` with
+/// `u, v in [-1, 1]`, the maximum dot product over the face is
+/// `dot(forward, n) + |dot(right, n)| + |dot(up, n)|`. Faces whose maximum dot
+/// is non-positive lie wholly behind the emitter plane and need not be drawn.
+pub fn area_light_cube_face_active(emitter_normal: Vec3, face_index: u32) -> bool {
+    let normal = emitter_normal.normalize_or_zero();
+    let normal = if normal.length_squared() > 0.0 { normal } else { Vec3::Z };
+    let (forward, right, up) = point_cube_face_basis(face_index);
+    forward.dot(normal) + right.dot(normal).abs() + up.dot(normal).abs() > 1e-5
+}
+
+/// Active mask for the six faces (`+X, -X, +Y, -Y, +Z, -Z`) of an area light's
+/// cube shadow map. Axis-aligned emitters activate 5 faces, 45-degree two-axis
+/// diagonals activate 4 faces, and general three-axis diagonals activate all 6.
+pub fn area_light_active_cube_faces(emitter_normal: Vec3) -> [bool; POINT_SHADOW_FACE_COUNT as usize] {
+    std::array::from_fn(|face| area_light_cube_face_active(emitter_normal, face as u32))
 }
 
 /// Per-face `(forward, right, up)` for [`compute_point_cube_face_view_proj`],

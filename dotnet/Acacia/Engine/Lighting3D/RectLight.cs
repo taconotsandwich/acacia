@@ -96,6 +96,11 @@ public sealed partial class RectLight : Component3D
         }
     }
 
+    /// <summary>
+    /// Whether this rect light casts shadows. Point, rect, and disc lights
+    /// share a budget of 8 shadow-casting cubes; lights past the limit stay lit
+    /// without a shadow.
+    /// </summary>
     public bool CastsShadows
     {
         get

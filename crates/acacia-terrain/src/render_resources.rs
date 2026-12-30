@@ -132,7 +132,6 @@ impl TerrainRenderResources {
             shadow_defaults.depth_bias,
             shadow_defaults.slope_bias,
             None,
-            false,
         );
         let shadow_pipeline = create_shadow_pipeline(
             gpu,

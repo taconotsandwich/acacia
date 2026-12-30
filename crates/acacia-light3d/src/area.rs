@@ -89,14 +89,28 @@ impl RectLight {
         Ok(self)
     }
 
+    /// Whether this rect light casts shadows.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes
+    /// (`MAX_POINT_SHADOWS`) allocated in packed light order (`PointLight3D`,
+    /// `RectLight`, `DiscLight`). Lights past the limit stay lit without a
+    /// shadow.
     pub fn casts_shadows(&self) -> bool {
         self.casts_shadows
     }
 
+    /// Enable or disable shadows for this rect light.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
         self.casts_shadows = casts_shadows;
     }
 
+    /// This rect light with shadow casting enabled or disabled.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     #[must_use]
     pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
         self.casts_shadows = casts_shadows;
@@ -310,14 +324,28 @@ impl DiscLight {
         Ok(self)
     }
 
+    /// Whether this disc light casts shadows.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes
+    /// (`MAX_POINT_SHADOWS`) allocated in packed light order (`PointLight3D`,
+    /// `RectLight`, `DiscLight`). Lights past the limit stay lit without a
+    /// shadow.
     pub fn casts_shadows(&self) -> bool {
         self.casts_shadows
     }
 
+    /// Enable or disable shadows for this disc light.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
         self.casts_shadows = casts_shadows;
     }
 
+    /// This disc light with shadow casting enabled or disabled.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     #[must_use]
     pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
         self.casts_shadows = casts_shadows;

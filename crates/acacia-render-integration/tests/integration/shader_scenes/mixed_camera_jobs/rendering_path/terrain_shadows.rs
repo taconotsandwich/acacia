@@ -386,3 +386,76 @@ fn terrain_shadow_pass_applies_per_light_slope_bias_for_sun_and_spot() {
         );
     }
 }
+
+#[test]
+fn terrain_casts_into_four_face_area_emitter_and_following_cube_light() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    for layered in [false, true] {
+        let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), ABOVE);
+        face_view(&mut app, camera, 120.0);
+        if layered {
+            app.world
+                .resource_mut::<acacia_material::ShadowDepthPipelineRes>()
+                .point_cube_pipeline = None;
+        }
+        // First 4-face diagonal rect emitter takes cube 0 (slots 0..4).
+        let dummy = app.world.spawn();
+        app.world.add_component(
+            dummy,
+            acacia_light3d::RectLight::default()
+                .with_intensity(0.0)
+                .unwrap()
+                .with_casts_shadows(true),
+        );
+        app.world.add_component(
+            dummy,
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(Vec3::splat(10000.0))
+                .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                .to_world(),
+        );
+        // Second area light takes cube 1 starting at packed slot 4 (4 / 6 == 0 != cube 1).
+        let area = app.world.spawn();
+        app.world.add_component(
+            area,
+            acacia_light3d::RectLight::default()
+                .with_intensity(60_000.0)
+                .unwrap()
+                .with_size(Vec2::splat(0.4))
+                .unwrap()
+                .with_casts_shadows(true),
+        );
+        app.world.add_component(
+            area,
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(FACE + Vec3::new(-8.0, 12.0, 8.0))
+                .with_local_rotation(Quat::from_rotation_arc(
+                    Vec3::Z,
+                    Vec3::new(8.0, -12.0, -8.0).normalize(),
+                ))
+                .to_world(),
+        );
+
+        terrain_shadows(&mut app, false);
+        let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+        assert!(lit[1] >= 128 && lit[3] == 255, "layered={layered}: lit={lit:?}");
+        {
+            let state = app.world.resource::<ShadowState>();
+            let dummy_slots = state.slots_of(dummy, 0).expect("dummy owns cube 0");
+            let area_slots = state.slots_of(area, 1).expect("second area light owns cube 1");
+            assert_eq!((dummy_slots.start, dummy_slots.count), (0, 4));
+            assert_eq!(area_slots.start, 4);
+            let cube1 = &state.local_shadows[area_slots.start as usize..(area_slots.start + area_slots.count) as usize];
+            assert!(cube1.iter().all(|s| s.point_cube_index == 1));
+        }
+
+        terrain_shadows(&mut app, true);
+        let shadowed = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+        assert!(
+            lit[1] >= shadowed[1].saturating_add(64),
+            "layered={layered}: terrain must shadow packed cube 1 at slot 4: lit={lit:?}, shadowed={shadowed:?}"
+        );
+    }
+}

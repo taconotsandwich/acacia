@@ -22,16 +22,15 @@ pub(in crate::shadow_feature) fn depth_primitive_state() -> acacia_rhi::Primitiv
 
 #[cfg(test)]
 pub(in crate::shadow_feature) fn depth_bias_state(config: &ShadowConfig) -> acacia_rhi::DepthBiasState {
-    acacia_light3d::engine::shadow_depth_bias_state(config.depth_bias, config.slope_bias, None, false)
+    acacia_light3d::engine::shadow_depth_bias_state(config.depth_bias, config.slope_bias, None)
 }
 
 pub(in crate::shadow_feature) fn effective_depth_bias(
     default_depth: f32,
     default_slope: f32,
     override_bias: Option<ShadowBias>,
-    area: bool,
 ) -> acacia_rhi::DepthBiasState {
-    acacia_light3d::engine::shadow_depth_bias_state(default_depth, default_slope, override_bias, area)
+    acacia_light3d::engine::shadow_depth_bias_state(default_depth, default_slope, override_bias)
 }
 
 pub(in crate::shadow_feature) fn depth_shader_module(

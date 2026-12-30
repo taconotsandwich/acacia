@@ -358,14 +358,28 @@ impl PointLight3D {
         Ok(self)
     }
 
+    /// Whether this point light casts shadows.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes
+    /// (`MAX_POINT_SHADOWS`) allocated in packed light order (`PointLight3D`,
+    /// `RectLight`, `DiscLight`). Lights past the limit stay lit without a
+    /// shadow.
     pub fn casts_shadows(&self) -> bool {
         self.casts_shadows
     }
 
+    /// Enable or disable shadows for this point light.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
         self.casts_shadows = casts_shadows;
     }
 
+    /// This point light with shadow casting enabled or disabled.
+    ///
+    /// Point, rect, and disc lights share a budget of 8 shadow-casting cubes;
+    /// lights past the limit stay lit without a shadow.
     #[must_use]
     pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
         self.casts_shadows = casts_shadows;
@@ -645,14 +659,27 @@ impl SpotLight3D {
         Ok(self)
     }
 
+    /// Whether this spot light casts shadows.
+    ///
+    /// Up to 16 spot lights (`MAX_SPOT_SHADOWS`) cast shadows simultaneously
+    /// into `shadow_spot_array`. Spot lights past the limit stay lit without
+    /// a shadow.
     pub fn casts_shadows(&self) -> bool {
         self.casts_shadows
     }
 
+    /// Enable or disable shadows for this spot light.
+    ///
+    /// Up to 16 spot lights cast shadows simultaneously; spot lights past the
+    /// limit stay lit without a shadow.
     pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
         self.casts_shadows = casts_shadows;
     }
 
+    /// This spot light with shadow casting enabled or disabled.
+    ///
+    /// Up to 16 spot lights cast shadows simultaneously; spot lights past the
+    /// limit stay lit without a shadow.
     #[must_use]
     pub fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
         self.casts_shadows = casts_shadows;

@@ -5,11 +5,11 @@ use acacia_gpu::{
     BindGroupStore, BufferStore, FrameUploadBatch, GpuBindGroupLayoutId, GpuBufferId, GpuDevice, StreamedBuffers,
 };
 use acacia_light3d::shadow::{
-    CascadeData, LightShadowSlots, LocalShadowData, LocalShadowKind, MAX_CASCADES, MAX_LOCAL_SHADOW_SLOTS,
-    MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT, SPOT_MULTIVIEW_VIEWS,
-    SPOT_MULTIVIEW_WINDOWS, ShadowBias, ShadowBuffer, ShadowConfig, ShadowState, compute_cascade_splits,
-    compute_cascade_view_proj, compute_point_cube_face_view_proj, compute_shadow_atlas_layout,
-    compute_spot_light_view_proj, shadow_tile_uv_rect, shadow_tile_viewport,
+    CLIPPED_SHADOW_VIEW_PROJ, CascadeData, LightShadowSlots, LocalShadowData, LocalShadowKind, MAX_CASCADES,
+    MAX_LOCAL_SHADOW_SLOTS, MAX_POINT_SHADOWS, MAX_SPOT_SHADOWS, POINT_CUBE_ARRAY_LAYERS, POINT_SHADOW_FACE_COUNT,
+    SPOT_MULTIVIEW_VIEWS, SPOT_MULTIVIEW_WINDOWS, ShadowBias, ShadowBuffer, ShadowConfig, ShadowState,
+    area_light_active_cube_faces, compute_cascade_splits, compute_cascade_view_proj, compute_point_cube_face_view_proj,
+    compute_shadow_atlas_layout, compute_spot_light_view_proj, shadow_tile_uv_rect, shadow_tile_viewport,
 };
 use acacia_light3d::{DirectionalLight3D, DiscLight, PointLight3D, RectLight, SpotLight3D};
 use acacia_mesh::SurfaceVertex;
