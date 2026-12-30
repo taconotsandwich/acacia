@@ -1950,6 +1950,7 @@
     <Compile Include="Rendering3D/TextureMode.cs" />
     <Compile Include="Rendering3D/MeshFilter.cs" />
     <Compile Include="Rendering3D/MeshRenderer.cs" />
+    <Compile Include="Rendering3D/ShadowCastingMode.cs" />
     <Compile Include="Rendering3D/SkinnedMeshRenderer.cs" />
     <Compile Include="Rendering3D/TrailRenderer.cs" />
   </ItemGroup>

@@ -118,6 +118,28 @@ fn qualify(gpu: &GpuDevice) {
             .render_result()
             .expect("shadowed frame must render");
         check_filter(config, &clear, &shadowed);
+
+        // Cloud shadows attenuate sunlight even when receive_shadows is false:
+        // receive_shadows only suppresses shadow maps and screen-space contact shadows.
+        let wall = scene.wall_entity();
+        scene
+            .world_mut()
+            .get_component_mut::<acacia_render3d::MeshRenderer>(wall)
+            .unwrap()
+            .set_receive_shadows(false);
+        let no_receive_shadowed = scene.render();
+        scene
+            .world_mut()
+            .resource::<acacia_render::FrameTarget>()
+            .render_result()
+            .expect("receive_shadows=false cloud-shadow frame must render");
+        check_filter(config, &clear, &no_receive_shadowed);
+        scene
+            .world_mut()
+            .get_component_mut::<acacia_render3d::MeshRenderer>(wall)
+            .unwrap()
+            .set_receive_shadows(true);
+
         scene
             .world_mut()
             .get_component_mut::<VolumetricClouds>(field)

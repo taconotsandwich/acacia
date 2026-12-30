@@ -38,7 +38,7 @@ fn command(entity_index: u32, slot: u32, passes: MaterialPassMask) -> DrawComman
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Unlit,
         material_passes: passes,
-        casts_shadows: true,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: SortKey::encode(0, 0, 0, entity_index),
         crossfade: false,
         double_sided: false,

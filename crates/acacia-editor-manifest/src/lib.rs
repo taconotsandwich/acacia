@@ -178,7 +178,7 @@ pub fn build_builtin_manifest() -> Result<DescriptorManifest, acacia_node::NodeE
             component.enableable = app.world.component_is_enableable(descriptor.type_id);
             // The registry's `default_fn` is the authoritative source of a
             // native component's real defaults (e.g. MeshRenderer's
-            // `CastsShadows = true`). The cloned `ComponentDescriptor` only carries
+            // `ReceiveShadows = true` and `ShadowCastingMode = "On"`). The cloned `ComponentDescriptor` only carries
             // field *types*, so without this its bool fields would seed as
             // `false`. Harvest the default value table and copy each field's
             // value into `FieldDescriptor.default_value` so downstream editor

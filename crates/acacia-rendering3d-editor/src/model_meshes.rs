@@ -16,7 +16,7 @@ fn read(world: &World, entity: Entity) -> Result<Option<ModelMesh>, &'static str
         mesh: acacia_render3d::engine::mesh_filter_handle(&filter).id(),
         material: renderer.material().0,
         transform: *transform,
-        casts_shadows: renderer.casts_shadows(),
+        shadow_casting_mode: renderer.shadow_casting_mode(),
     }))
 }
 

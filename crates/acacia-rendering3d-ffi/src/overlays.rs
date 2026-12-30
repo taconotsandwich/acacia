@@ -51,7 +51,8 @@ pub struct PendingMeshRenderer {
     pub material: Option<[u8; 16]>,
     pub sort_order: Option<i16>,
     pub sort_layer: Option<u8>,
-    pub casts_shadows: Option<u8>,
+    pub shadow_casting_mode: Option<u8>,
+    pub receive_shadows: Option<u8>,
     pub color: Option<[f32; 4]>,
 }
 
@@ -109,13 +110,15 @@ pub fn overlay_record_mesh_renderer(
     material: [u8; 16],
     sort_order: i16,
     sort_layer: u8,
-    casts_shadows: u8,
+    shadow_casting_mode: u8,
+    receive_shadows: u8,
 ) {
     overlay_update_value::<PendingMeshRenderer>(entity, "acacia.mesh_renderer", |pending| {
         pending.material = Some(material);
         pending.sort_order = Some(sort_order);
         pending.sort_layer = Some(sort_layer);
-        pending.casts_shadows = Some(casts_shadows);
+        pending.shadow_casting_mode = Some(shadow_casting_mode);
+        pending.receive_shadows = Some(receive_shadows);
     });
 }
 

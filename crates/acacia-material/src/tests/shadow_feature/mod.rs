@@ -434,12 +434,13 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
     use crate::draw::{DrawCommand, MaterialPassBindGroups};
     use crate::material::AlphaMode;
     use crate::sort_key::SortKey;
+    use acacia_core::ShadowCastingMode;
     use acacia_core::{AssetId, MaterialPipelineKind};
     use acacia_gpu::{GpuBindGroupId, GpuBufferId};
     use acacia_mesh::MeshVertexAttributes;
     use acacia_render3d::{GpuMesh, MaterialId};
 
-    let make_cmd = |casts_shadows, material_passes, alpha_mode| DrawCommand {
+    let make_cmd = |shadow_casting_mode, material_passes, alpha_mode, double_sided| DrawCommand {
         entity_index: 1,
         material_id: MaterialId(AssetId::NIL),
         gpu_mesh: GpuMesh {
@@ -461,22 +462,66 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
         alpha_mode,
         pipeline_kind: MaterialPipelineKind::Lit,
         material_passes,
-        casts_shadows,
+        shadow_casting_mode,
         sort_key: SortKey::encode(0, 0, 0, 1),
         crossfade: false,
-        double_sided: false,
+        double_sided,
         instances: None,
         lod_fade: 0.0,
     };
 
     let mut casters = ShadowCasters::default();
-    casters.capture(&make_cmd(false, MaterialPassMask::SHADOW, AlphaMode::Opaque));
-    casters.capture(&make_cmd(true, MaterialPassMask::FORWARD, AlphaMode::Opaque));
-    casters.capture(&make_cmd(true, MaterialPassMask::SHADOW, AlphaMode::Blend));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::Off,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Opaque,
+        false,
+    ));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::On,
+        MaterialPassMask::FORWARD,
+        AlphaMode::Opaque,
+        false,
+    ));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::On,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Blend,
+        false,
+    ));
     assert!(casters.is_empty());
 
-    casters.capture(&make_cmd(true, MaterialPassMask::SHADOW, AlphaMode::Opaque));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::On,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Opaque,
+        false,
+    ));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::ShadowsOnly,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Opaque,
+        false,
+    ));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::TwoSided,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Opaque,
+        false,
+    ));
+    casters.capture(&make_cmd(
+        ShadowCastingMode::On,
+        MaterialPassMask::SHADOW,
+        AlphaMode::Opaque,
+        true,
+    ));
     assert!(!casters.is_empty());
+    let plan = casters.plan_for(None).expect("shadow plan built");
+    let runs = plan.runs_for(crate::opaque_batches::builder::SHADOW_BATCH_BUCKET);
+    assert_eq!(runs.len(), 2, "culled and two-sided casters form distinct runs");
+    assert!(!runs[0].pipeline.double_sided());
+    assert!(runs[1].pipeline.double_sided());
+    assert_eq!(plan.item_count(), 4);
     casters.clear();
     assert!(casters.is_empty());
 
@@ -488,9 +533,24 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
     assert_eq!(prim.front_face, acacia_core::FrontFace::Ccw);
     assert_eq!(prim.cull_mode, Some(acacia_rhi::Face::Front));
 
-    let mirrored_prim = pipeline::depth_primitive_state_for_view(true);
-    assert_eq!(mirrored_prim.front_face, acacia_core::FrontFace::Cw);
-    assert_eq!(mirrored_prim.cull_mode, Some(acacia_rhi::Face::Front));
+    for mirrored in [false, true] {
+        let expected_front = if mirrored {
+            acacia_core::FrontFace::Cw
+        } else {
+            acacia_core::FrontFace::Ccw
+        };
+        for mode in [
+            acacia_core::ShadowCastingMode::On,
+            acacia_core::ShadowCastingMode::ShadowsOnly,
+        ] {
+            let state = pipeline::depth_primitive_state_for(mode, mirrored);
+            assert_eq!(state.front_face, expected_front);
+            assert_eq!(state.cull_mode, Some(acacia_rhi::Face::Front));
+        }
+        let two_sided_prim = pipeline::depth_primitive_state_for(acacia_core::ShadowCastingMode::TwoSided, mirrored);
+        assert_eq!(two_sided_prim.front_face, expected_front);
+        assert_eq!(two_sided_prim.cull_mode, None);
+    }
 
     let bias = pipeline::depth_bias_state(&ShadowConfig {
         depth_bias: 0.005,

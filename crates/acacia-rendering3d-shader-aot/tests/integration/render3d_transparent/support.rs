@@ -130,7 +130,7 @@ impl TestScene {
                 .with_material(material)
                 .with_sort_layer(acacia_app::SortLayer::new(sort.0))
                 .with_sort_order(acacia_app::SortOrder::new(sort.1))
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         self.app.world.add_component(entity, RenderLayers(layers));
         entity

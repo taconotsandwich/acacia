@@ -1,6 +1,7 @@
 // common/instance.wgsl - GPU instance data layout matching Rust InstanceData
 
 const INSTANCE_FLAG_BILLBOARD: u32 = 1u;
+const INSTANCE_FLAG_NO_RECEIVE_SHADOWS: u32 = 2u;
 const INSTANCE_OVERRIDE_SLOT_SHIFT: u32 = 8u;
 
 struct InstanceData {

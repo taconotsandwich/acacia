@@ -172,7 +172,7 @@ pub(super) fn setup(app: &mut App, state: State, case: Case) {
     app.world
         .get_component_mut::<MeshRenderer>(meshes[0])
         .unwrap()
-        .set_casts_shadows(false);
+        .set_shadow_casting_mode(acacia_core::ShadowCastingMode::Off);
     let lights: Vec<_> = app
         .world
         .entities()

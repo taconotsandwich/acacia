@@ -1,11 +1,34 @@
 use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
+use acacia_core::ShadowCastingMode;
 use acacia_render3d::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
-use acacia_render3d::{MaterialId, MeshFilter, MeshRef, MeshRenderer};
+use acacia_render3d::{GlobalIllumination, MaterialId, MeshFilter, MeshRef, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
-pub use crate::ffi_types::{FfiMeshFilter, FfiMeshRef};
+pub use crate::ffi_types::{FfiGlobalIllumination, FfiMeshFilter, FfiMeshRef, FfiMeshRenderer, FfiShadowCastingMode};
+
+pub(crate) fn encode_shadow_casting_mode(mode: ShadowCastingMode) -> FfiShadowCastingMode {
+    match mode {
+        ShadowCastingMode::Off => FfiShadowCastingMode::OFF,
+        ShadowCastingMode::On => FfiShadowCastingMode::ON,
+        ShadowCastingMode::TwoSided => FfiShadowCastingMode::TWO_SIDED,
+        ShadowCastingMode::ShadowsOnly => FfiShadowCastingMode::SHADOWS_ONLY,
+    }
+}
+
+pub(crate) fn decode_shadow_casting_mode(mode: FfiShadowCastingMode) -> Result<ShadowCastingMode, StatusCode> {
+    match mode {
+        FfiShadowCastingMode::OFF => Ok(ShadowCastingMode::Off),
+        FfiShadowCastingMode::ON => Ok(ShadowCastingMode::On),
+        FfiShadowCastingMode::TWO_SIDED => Ok(ShadowCastingMode::TwoSided),
+        FfiShadowCastingMode::SHADOWS_ONLY => Ok(ShadowCastingMode::ShadowsOnly),
+        other => {
+            set_last_error(&format!("invalid ShadowCastingMode value: {}", other.0));
+            Err(StatusCode::InvalidArgument)
+        }
+    }
+}
 
 impl From<MeshRef> for FfiMeshRef {
     fn from(mesh: MeshRef) -> Self {
@@ -43,26 +66,19 @@ pub(crate) fn write_mesh_filter(world: &mut acacia_ecs::World, entity: acacia_co
     );
 }
 
-/// FFI-safe mesh renderer component.
-#[repr(C)]
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FfiMeshRenderer {
-    pub material: [u8; 16],
-    pub sort_order: i16,
-    pub sort_layer: u8,
-    pub casts_shadows: u8,
-    pub lightmap_scale: f32,
-    pub global_illumination: u8,
-}
-
 impl From<MeshRenderer> for FfiMeshRenderer {
     fn from(mr: MeshRenderer) -> Self {
         FfiMeshRenderer {
             material: *mr.material().0.value().as_bytes(),
             sort_order: mr.sort_order().value(),
             sort_layer: mr.sort_layer().index(),
-            casts_shadows: if mr.casts_shadows() { 1 } else { 0 },
-            global_illumination: mr.global_illumination() as u8,
+            shadow_casting_mode: encode_shadow_casting_mode(mr.shadow_casting_mode()),
+            receive_shadows: u8::from(mr.receive_shadows()),
+            global_illumination: match mr.global_illumination() {
+                GlobalIllumination::ProbeVolumes => FfiGlobalIllumination::PROBE_VOLUMES,
+                GlobalIllumination::Lightmap => FfiGlobalIllumination::LIGHTMAP,
+                _ => FfiGlobalIllumination::PROBE_VOLUMES,
+            },
             lightmap_scale: mr.lightmap_scale(),
         }
     }
@@ -72,12 +88,15 @@ pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_
     let material = MaterialId(AssetId::from_uuid(uuid::Uuid::from_bytes(data.material)));
     let sort_order = SortOrder::new(data.sort_order);
     let sort_layer = SortLayer::new(data.sort_layer);
-    let casts_shadows = data.casts_shadows != 0;
+    let shadow_casting_mode = decode_shadow_casting_mode(data.shadow_casting_mode)
+        .expect("mesh renderer writes validate shadow_casting_mode");
+    let receive_shadows = data.receive_shadows != 0;
     let existing_changed = world.get_component::<MeshRenderer>(entity).map(|existing| {
         existing.material() != material
             || existing.sort_order() != sort_order
             || existing.sort_layer() != sort_layer
-            || existing.casts_shadows() != casts_shadows
+            || existing.shadow_casting_mode() != shadow_casting_mode
+            || existing.receive_shadows() != receive_shadows
     });
     match existing_changed {
         Some(false) => return,
@@ -86,7 +105,8 @@ pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_
                 existing.set_material(material);
                 existing.set_sort_order(sort_order);
                 existing.set_sort_layer(sort_layer);
-                existing.set_casts_shadows(casts_shadows);
+                existing.set_shadow_casting_mode(shadow_casting_mode);
+                existing.set_receive_shadows(receive_shadows);
             }
             return;
         }
@@ -98,14 +118,16 @@ pub(crate) fn write_mesh_renderer(world: &mut acacia_ecs::World, entity: acacia_
             .with_material(material)
             .with_sort_order(sort_order)
             .with_sort_layer(sort_layer)
-            .with_casts_shadows(casts_shadows),
+            .with_shadow_casting_mode(shadow_casting_mode)
+            .with_receive_shadows(receive_shadows),
     );
 }
 
 pub(super) use acacia_scripting_core::ffi::validation::bool_from_u8 as require_bool_byte;
 
 pub(super) fn validate_mesh_renderer(data: &FfiMeshRenderer) -> Result<(), StatusCode> {
-    require_bool_byte(data.casts_shadows, "casts_shadows")?;
+    decode_shadow_casting_mode(data.shadow_casting_mode)?;
+    require_bool_byte(data.receive_shadows, "receive_shadows")?;
     Ok(())
 }
 
@@ -119,8 +141,9 @@ pub(super) fn ffi_from_pending_mesh_renderer(
             material: pending.material?,
             sort_order: pending.sort_order?,
             sort_layer: pending.sort_layer?,
-            casts_shadows: pending.casts_shadows?,
-            global_illumination: acacia_render3d::GlobalIllumination::ProbeVolumes as u8,
+            shadow_casting_mode: FfiShadowCastingMode(pending.shadow_casting_mode?),
+            receive_shadows: pending.receive_shadows?,
+            global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
             lightmap_scale: 1.0,
         },
     };
@@ -133,8 +156,11 @@ pub(super) fn ffi_from_pending_mesh_renderer(
     if let Some(sort_layer) = pending.sort_layer {
         out.sort_layer = sort_layer;
     }
-    if let Some(casts_shadows) = pending.casts_shadows {
-        out.casts_shadows = casts_shadows;
+    if let Some(shadow_casting_mode) = pending.shadow_casting_mode {
+        out.shadow_casting_mode = FfiShadowCastingMode(shadow_casting_mode);
+    }
+    if let Some(receive_shadows) = pending.receive_shadows {
+        out.receive_shadows = receive_shadows;
     }
     Some(out)
 }

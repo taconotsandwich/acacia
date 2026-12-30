@@ -37,13 +37,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 
 ## Key types
 
-- `Material` and `MaterialStore`: type-erased materials by `MaterialId`;
-  `MaterialPassInfo` and `MaterialPassMask` choose their passes.
+- `Material` and `MaterialStore`: type-erased materials by `MaterialId`; `MaterialPassInfo` and `MaterialPassMask` choose their passes.
 - `DrawLists`, `DrawCommand`: per-pass draw commands in entity order.
-- `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`: per-view opaque, shadow and
-  transparent batch plans over `MeshPool`, compacted on the GPU.
-- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and GPU state. Built-in 3D passes draw
-  `OPAQUE`/`TRANSPARENT`; custom `MaterialPassTag` draws route to `DrawLists::authored_custom` for `RenderGraph`.
+- `OpaqueBatches`, `AcaciaOpaqueCompactionFeature`: per-view opaque, shadow and transparent batch plans over `MeshPool`, compacted on the GPU.
+- `AuthoredMaterialStore`, `AuthoredMaterialGpuStore`: authored assets and GPU state. Built-in 3D passes draw `OPAQUE`/`TRANSPARENT`; custom `MaterialPassTag` draws route to `DrawLists::authored_custom` for `RenderGraph`.
 
 ## Flow
 
@@ -111,11 +108,12 @@ Package: `acacia-rendering3d`. Zone: runtime.
 11. A script's `draw_mesh` instances bind as one `InstanceData` storage buffer, so the executor skips a
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
-12. Shadow settings layer renderer < `Shadows` options < camera; a camera changes only per-output settings
-    (max distance, cascade split, depth/normal bias, filter). Per-light `ShadowBias` overrides its
-    `ShadowBuffer` slots (`cascade_bias`, `local_bias`) and depth-pass pipelines (bounded cache). The atlas
-    is no wider than the device limit. Shadow passes cull front faces (`FrontFace::Cw` on mirrored point-cube
-    faces so world-space front faces are culled consistently).
+12. Shadow settings layer renderer < `Shadows` options < camera; a camera overrides per-output settings only.
+    Per-light `ShadowBias` overrides its `ShadowBuffer` slots (`cascade_bias`, `local_bias`) and depth-pass
+    pipelines (bounded cache); atlas width stays within device limits. Shadow passes pair front-face-culled
+    (`On`/`ShadowsOnly`, `FrontFace::Cw` on mirrored point-cube faces) and cull-disabled (`TwoSided`/
+    `double_sided`) pipelines; `ShadowsOnly` skips `DrawLists`; `INSTANCE_FLAG_NO_RECEIVE_SHADOWS` suppresses
+    shadow maps and contact shadows while keeping clouds and indirect light.
 
 ## Dependencies
 

@@ -111,7 +111,7 @@ pub(super) struct IncomingLod {
 
 pub(super) struct DrawMeta {
     pub material_id: MaterialId,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: acacia_core::ShadowCastingMode,
     /// The renderer's sort layer index, the key's layer bits.
     pub sort_layer: u8,
     /// The renderer's sort order biased to `u16`, the key's order bits.
@@ -119,10 +119,15 @@ pub(super) struct DrawMeta {
 }
 
 impl DrawMeta {
-    fn new(material_id: MaterialId, casts_shadows: bool, sort_layer: SortLayer, sort_order: SortOrder) -> Self {
+    fn new(
+        material_id: MaterialId,
+        shadow_casting_mode: acacia_core::ShadowCastingMode,
+        sort_layer: SortLayer,
+        sort_order: SortOrder,
+    ) -> Self {
         Self {
             material_id,
-            casts_shadows,
+            shadow_casting_mode,
             sort_layer: sort_layer.index(),
             sort_order: bias_order(sort_order),
         }
@@ -133,7 +138,7 @@ impl From<&MeshRenderer> for DrawMeta {
     fn from(renderer: &MeshRenderer) -> Self {
         Self::new(
             renderer.material(),
-            renderer.casts_shadows(),
+            renderer.shadow_casting_mode(),
             renderer.sort_layer(),
             renderer.sort_order(),
         )
@@ -211,7 +216,7 @@ pub(super) fn emit_lod_draws_with_slot(emit: PreparedDrawEmit<'_>, incoming: Opt
                     alpha_mode: prepared.alpha_mode,
                     pipeline_kind: prepared.pipeline_kind,
                     material_passes: prepared.material_passes,
-                    casts_shadows: emit.meta.casts_shadows,
+                    shadow_casting_mode: emit.meta.shadow_casting_mode,
                     sort_key,
                     crossfade: emit.crossfade,
                     double_sided: prepared.double_sided,
@@ -568,7 +573,12 @@ pub(super) fn collect_billboard_entity(
 
     emit_prepared_draw(PreparedDrawEmit {
         entity,
-        meta: DrawMeta::new(renderer.material(), false, renderer.sort_layer(), renderer.sort_order()),
+        meta: DrawMeta::new(
+            renderer.material(),
+            acacia_core::ShadowCastingMode::Off,
+            renderer.sort_layer(),
+            renderer.sort_order(),
+        ),
         prepared,
         gpu_mesh,
         vertex_buffer_override: None,

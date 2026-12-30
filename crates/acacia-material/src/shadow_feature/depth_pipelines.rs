@@ -1,20 +1,23 @@
 use super::*;
 
-pub(in crate::shadow_feature) fn depth_primitive_state_for_view(mirrored_view: bool) -> acacia_rhi::PrimitiveState {
+pub(in crate::shadow_feature) fn depth_primitive_state_for(
+    mode: acacia_core::ShadowCastingMode,
+    mirrored_view: bool,
+) -> acacia_rhi::PrimitiveState {
     acacia_rhi::PrimitiveState {
         front_face: if mirrored_view {
             acacia_core::FrontFace::Cw
         } else {
             acacia_core::FrontFace::Ccw
         },
-        cull_mode: Some(acacia_rhi::Face::Front),
+        cull_mode: (!acacia_core::engine::shadow_casting_mode_is_two_sided(mode)).then_some(acacia_rhi::Face::Front),
         ..Default::default()
     }
 }
 
 #[cfg(test)]
 pub(in crate::shadow_feature) fn depth_primitive_state() -> acacia_rhi::PrimitiveState {
-    depth_primitive_state_for_view(false)
+    depth_primitive_state_for(acacia_core::ShadowCastingMode::On, false)
 }
 
 pub(in crate::shadow_feature) fn depth_bias_state_for(depth_bias: f32, slope_bias: f32) -> acacia_rhi::DepthBiasState {
@@ -60,6 +63,7 @@ pub(in crate::shadow_feature) fn depth_shader_module(
     })?)
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(in crate::shadow_feature) fn depth_pipeline_from_module(
     gpu: &GpuDevice,
     label: &str,
@@ -67,6 +71,7 @@ pub(in crate::shadow_feature) fn depth_pipeline_from_module(
     layout: &acacia_gpu::api::PipelineLayout,
     bias: acacia_rhi::DepthBiasState,
     multiview_mask: Option<std::num::NonZeroU32>,
+    mode: acacia_core::ShadowCastingMode,
     mirrored_view: bool,
 ) -> Result<acacia_gpu::api::RenderPipeline, acacia_gpu::GpuError> {
     let vertex_layout = SurfaceVertex::position_only_layout();
@@ -80,7 +85,7 @@ pub(in crate::shadow_feature) fn depth_pipeline_from_module(
             compilation_options: Default::default(),
         },
         fragment: None,
-        primitive: depth_primitive_state_for_view(mirrored_view),
+        primitive: depth_primitive_state_for(mode, mirrored_view),
         depth_stencil: Some(acacia_rhi::DepthStencilState {
             format: acacia_rhi::TextureFormat::Depth32Float,
             depth_write_enabled: Some(true),

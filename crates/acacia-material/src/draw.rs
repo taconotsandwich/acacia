@@ -47,7 +47,7 @@ pub struct DrawCommand {
     pub alpha_mode: AlphaMode,
     pub pipeline_kind: MaterialPipelineKind,
     pub material_passes: MaterialPassMask,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: acacia_core::ShadowCastingMode,
     pub sort_key: SortKey,
     /// True when this entity is in an LOD crossfade transition this frame
     /// (its `LodCrossfade` component is non-zero). When set, the draw loop

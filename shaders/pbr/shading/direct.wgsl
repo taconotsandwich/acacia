@@ -49,8 +49,11 @@ fn shade_direct(
         }
         if (light.direction_type.w > 2.5) {
             let area = shade_area_light(surface, light, world_pos, view_dir, profile, &area_surface, &area_surface_ready);
-            radiance = add_pbr_lighting(radiance, scale_pbr_lighting(area,
-                shadow_visibility(light, world_pos, view_depth, surface.normal)));
+            var shadow = 1.0;
+            if (surface.receive_shadows != 0u) {
+                shadow = shadow_visibility(light, world_pos, view_depth, surface.normal);
+            }
+            radiance = add_pbr_lighting(radiance, scale_pbr_lighting(area, shadow));
         } else {
             var punctual_light = light;
             if (light.direction_type.w == 0.0) {
@@ -60,7 +63,10 @@ fn shade_direct(
                     light.color_intensity.w);
             }
             let punctual = shade_light(surface, punctual_light, world_pos, view_depth, view_dir, profile);
-            let visibility = contact_visibility(light, world_pos);
+            var visibility = vec2<f32>(1.0);
+            if (surface.receive_shadows != 0u) {
+                visibility = contact_visibility(light, world_pos);
+            }
             radiance = add_pbr_lighting(radiance, PbrLighting(
                 punctual.diffuse_irradiance * visibility.x,
                 punctual.specular * visibility.x,

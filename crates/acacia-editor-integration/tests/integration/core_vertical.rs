@@ -1,5 +1,6 @@
 use acacia_app::{App, MinimalPlugins, SortLayer, SortOrder, Time};
 use acacia_audio::{Audio, AudioListener3D, AudioPlugin, AudioSource3D, AudioSourceSettings};
+use acacia_core::ShadowCastingMode;
 use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Transform3D, WorldTransform3D};
 use acacia_input::{Input, InputPlugin};
@@ -43,7 +44,7 @@ fn spawn_vertical_entity(app: &mut App, mesh_id: AssetId, material_id: AssetId) 
             .with_material(MaterialId(material_id))
             .with_sort_layer(SortLayer::new(1))
             .with_sort_order(SortOrder::new(2))
-            .with_casts_shadows(true),
+            .with_shadow_casting_mode(ShadowCastingMode::On),
     );
     app.world.add_component(entity, vertical_collider());
     app.world.add_component(entity, Rigidbody3D::default());

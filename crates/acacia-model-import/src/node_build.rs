@@ -216,7 +216,8 @@ fn add_render_components(
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
-            ("CastsShadows", acacia_binary::Value::Boolean(true)),
+            ("ShadowCastingMode", acacia_binary::Value::String("On".into())),
+            ("ReceiveShadows", acacia_binary::Value::Boolean(true)),
         ],
     )?;
     components.insert(renderer_component, renderer_payload);

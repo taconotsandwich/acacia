@@ -198,14 +198,35 @@ fn billboard_sizing_bounds_and_base_matrix_sanitize_inputs() {
 
 #[test]
 fn instance_flags_pack_low_flags_and_override_slot() {
+    assert_eq!(INSTANCE_FLAG_BILLBOARD, 1);
+    assert_eq!(INSTANCE_FLAG_NO_RECEIVE_SHADOWS, 2);
+    assert_eq!(INSTANCE_FLAG_BILLBOARD & INSTANCE_FLAG_NO_RECEIVE_SHADOWS, 0);
     assert_eq!(pack_instance_flags(0, 0), 0);
     assert_eq!(pack_instance_flags(INSTANCE_FLAG_BILLBOARD, 0), INSTANCE_FLAG_BILLBOARD);
+    assert_eq!(
+        pack_instance_flags(INSTANCE_FLAG_BILLBOARD | INSTANCE_FLAG_NO_RECEIVE_SHADOWS, 0),
+        3
+    );
 
-    for low in [0u32, INSTANCE_FLAG_BILLBOARD, INSTANCE_FLAGS_MASK] {
+    for low in [
+        0u32,
+        INSTANCE_FLAG_BILLBOARD,
+        INSTANCE_FLAG_NO_RECEIVE_SHADOWS,
+        INSTANCE_FLAG_BILLBOARD | INSTANCE_FLAG_NO_RECEIVE_SHADOWS,
+        INSTANCE_FLAGS_MASK,
+    ] {
         for slot in [0u32, 1, 42, INSTANCE_MAX_OVERRIDE_SLOT] {
             let packed = pack_instance_flags(low, slot);
             assert_eq!(instance_low_flags(packed), low);
             assert_eq!(instance_override_slot(packed), slot);
+            assert_eq!(
+                (packed & INSTANCE_FLAG_BILLBOARD) != 0,
+                (low & INSTANCE_FLAG_BILLBOARD) != 0
+            );
+            assert_eq!(
+                (packed & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0,
+                (low & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0
+            );
         }
     }
 }

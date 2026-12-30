@@ -227,7 +227,7 @@ pub mod rendering2d {
 /// trails, decals, skinning and the 3D render settings.
 #[cfg(feature = "acacia-rendering3d")]
 pub mod rendering3d {
-    pub use acacia_core::script::{SkinInfluence, SkinInfluences, SkinInfluencesError};
+    pub use acacia_core::script::{ShadowCastingMode, SkinInfluence, SkinInfluences, SkinInfluencesError};
     pub use acacia_line::script::{LineAlignment, LineRenderer, TextureMode, TrailRenderer};
     pub use acacia_material::script::{ContactShadowOverride, DiffusionProfile};
     pub use acacia_mesh::script::Mesh;

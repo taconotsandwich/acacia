@@ -8,7 +8,7 @@
 
 use std::f32::consts::{FRAC_PI_2, FRAC_PI_4, PI};
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, ShadowCastingMode};
 use acacia_ecs::WorldTransform3D;
 use acacia_light3d::{PointLight3D, ShadowConfig, ShadowFilter, SpotLight3D};
 use acacia_material::MaterialStore;
@@ -144,7 +144,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                     floor,
                     MeshRenderer::default()
                         .with_material(mat)
-                        .with_casts_shadows(false),
+                        .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
                     floor,
@@ -164,7 +164,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                     box_entity,
                     MeshRenderer::default()
                         .with_material(mat)
-                        .with_casts_shadows(false),
+                        .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
                 app.world.add_component(
                     box_entity,
@@ -195,7 +195,7 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world
                     .get_component_mut::<MeshRenderer>(box_entity)
                     .unwrap()
-                    .set_casts_shadows(true);
+                    .set_shadow_casting_mode(ShadowCastingMode::On);
                 let lit_face_on = render(&mut app, &target, &gpu);
                 for dy in -2i32..=2 {
                     for dx in -2i32..=2 {
@@ -220,13 +220,13 @@ fn local_shadow_bias_keeps_contact_edge_tight_and_lit_side_acne_free_across_dist
                 app.world
                     .get_component_mut::<MeshRenderer>(box_entity)
                     .unwrap()
-                    .set_casts_shadows(false);
+                    .set_shadow_casting_mode(ShadowCastingMode::Off);
                 let floor_lit = render(&mut app, &target, &gpu);
 
                 app.world
                     .get_component_mut::<MeshRenderer>(box_entity)
                     .unwrap()
-                    .set_casts_shadows(true);
+                    .set_shadow_casting_mode(ShadowCastingMode::On);
                 let floor_shadowed = render(&mut app, &target, &gpu);
 
                 // Point shadow cube faces are axis-aligned with the box face, so
@@ -332,7 +332,7 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                     floor,
                     MeshRenderer::default()
                         .with_material(mat)
-                        .with_casts_shadows(false),
+                        .with_shadow_casting_mode(ShadowCastingMode::Off),
                 );
 
                 let light_pos = Vec3::new(-distance * elevation.cos(), distance * elevation.sin(), 0.0);
@@ -353,7 +353,7 @@ fn local_shadow_bias_has_no_acne_on_grazing_angle_floor_across_distances_and_fil
                 app.world
                     .get_component_mut::<MeshRenderer>(floor)
                     .unwrap()
-                    .set_casts_shadows(true);
+                    .set_shadow_casting_mode(ShadowCastingMode::On);
                 let shadowed = render(&mut app, &target, &gpu);
 
                 for dy in -4i32..=4 {

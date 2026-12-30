@@ -420,7 +420,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
             e,
             MeshRenderer::default()
                 .with_material(material)
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         world.add_component(
             e,
@@ -467,7 +467,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
             material: unlit_mat,
             range: InstanceRange { first: 0, count: 2 },
             bounds: Aabb3D::new(Vec3::new(-1.0, 2.0, -1.0), Vec3::new(3.0, 4.0, 1.0)),
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,
@@ -508,7 +508,7 @@ fn setup_opaque_scene(gpu: &GpuDevice) -> OpaqueScene {
         crossfade_entity,
         MeshRenderer::default()
             .with_material(pbr_gbuffer_mat)
-            .with_casts_shadows(false),
+            .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
     );
     app.world.add_component(
         crossfade_entity,

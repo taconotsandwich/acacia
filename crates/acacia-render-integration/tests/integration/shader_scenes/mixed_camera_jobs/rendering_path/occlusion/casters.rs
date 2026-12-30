@@ -79,7 +79,7 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
                 material: id,
                 range: InstanceRange { first: 1, count: 1 },
                 bounds: acacia_core::Aabb3D::new(position - Vec3::splat(2.0), position + Vec3::splat(2.0)),
-                casts_shadows: true,
+                shadow_casting_mode: acacia_core::ShadowCastingMode::On,
                 sort_layer: Default::default(),
                 sort_order: Default::default(),
                 moving: false,
@@ -94,7 +94,11 @@ fn add_caster(app: &mut acacia_app::App, kind: Caster) {
             entity,
             MeshRenderer::default()
                 .with_material(id)
-                .with_casts_shadows(!matches!(kind, Caster::Disabled)),
+                .with_shadow_casting_mode(if matches!(kind, Caster::Disabled) {
+                    acacia_core::ShadowCastingMode::Off
+                } else {
+                    acacia_core::ShadowCastingMode::On
+                }),
         );
         app.world.add_component(entity, transform);
     }
@@ -253,7 +257,7 @@ fn directional_shadows_include_casters_behind_the_camera() {
         app.world
             .get_component_mut::<MeshRenderer>(caster)
             .unwrap()
-            .set_casts_shadows(false);
+            .set_shadow_casting_mode(acacia_core::ShadowCastingMode::Off);
         let unshadowed = pixel(&render(&mut app, &target, &gpu), super::super::super::SIZE / 2);
         assert!(
             near(lit, unshadowed, 4),

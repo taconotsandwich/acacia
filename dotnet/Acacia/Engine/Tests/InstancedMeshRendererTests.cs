@@ -18,6 +18,16 @@ public sealed class InstancedMeshRendererTests
     {
         Assert.Equal(new byte[] { 0, 1 }, new[] { InstanceSpace.Local, InstanceSpace.World }.Select(v => (byte)v));
         Assert.Equal(
+            new byte[] { 0, 1, 2, 3 },
+            new[]
+            {
+                ShadowCastingMode.Off,
+                ShadowCastingMode.On,
+                ShadowCastingMode.TwoSided,
+                ShadowCastingMode.ShadowsOnly,
+            }.Select(v => (byte)v)
+        );
+        Assert.Equal(
             new byte[] { 0, 1, 2, 3, 4, 5 },
             new[]
             {
@@ -49,6 +59,7 @@ public sealed class InstancedMeshRendererTests
         Assert.Equal(InstancedMeshError.EmptyMaterial, emptyMat.Error);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.Space = (InstanceSpace)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => renderer.ShadowCastingMode = (ShadowCastingMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.VisibleCount = -1);
         Assert.Throws<ArgumentOutOfRangeException>(() => renderer.SetTransform(-1, Matrix4x4.Identity));
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = renderer.GetTransform(-1));
@@ -122,7 +133,8 @@ public sealed class InstancedMeshRendererTests
         Assert.True(renderer.Enabled);
         Assert.Equal(MeshRef.Empty, renderer.Mesh);
         Assert.Equal(AssetRef<MaterialAsset>.Empty, renderer.Material);
-        Assert.True(renderer.CastsShadows);
+        Assert.Equal(ShadowCastingMode.On, renderer.ShadowCastingMode);
+        Assert.True(renderer.ReceiveShadows);
         Assert.Equal(new SortLayer(0), renderer.SortLayer);
         Assert.Equal(new SortOrder(0), renderer.SortOrder);
         Assert.Equal(InstanceSpace.Local, renderer.Space);
@@ -133,11 +145,13 @@ public sealed class InstancedMeshRendererTests
         renderer.Space = InstanceSpace.World;
         renderer.SortLayer = new SortLayer(3);
         renderer.SortOrder = new SortOrder(-12);
-        renderer.CastsShadows = false;
+        renderer.ShadowCastingMode = ShadowCastingMode.TwoSided;
+        renderer.ReceiveShadows = false;
         Assert.Equal(InstanceSpace.World, renderer.Space);
         Assert.Equal(new SortLayer(3), renderer.SortLayer);
         Assert.Equal(new SortOrder(-12), renderer.SortOrder);
-        Assert.False(renderer.CastsShadows);
+        Assert.Equal(ShadowCastingMode.TwoSided, renderer.ShadowCastingMode);
+        Assert.False(renderer.ReceiveShadows);
 
         AssetRef<MaterialAsset> mat = AssetRef<MaterialAsset>.From(Guid.NewGuid());
         renderer.Material = mat;

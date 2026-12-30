@@ -72,7 +72,7 @@ fn transparent_cmd(
         alpha_mode: AlphaMode::Blend,
         pipeline_kind: MaterialPipelineKind::Unlit,
         material_passes: MaterialPassMask::TRANSPARENT,
-        casts_shadows: false,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
         sort_key: SortKey::encode(sort_layer, sort_order, 0, entity_index),
         crossfade: false,
         double_sided: false,

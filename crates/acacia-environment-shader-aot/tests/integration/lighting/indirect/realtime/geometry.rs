@@ -29,7 +29,7 @@ fn emitter_entity(scene: &mut LitScene, material: MaterialId) -> Entity {
         .world_mut()
         .get_component_mut::<MeshRenderer>(entities[0])
         .unwrap()
-        .set_casts_shadows(false);
+        .set_shadow_casting_mode(acacia_core::ShadowCastingMode::Off);
     entities[0]
 }
 
@@ -53,7 +53,7 @@ fn static_pose(scene: &mut LitScene, entity: Entity, material: MaterialId, posit
             material,
             range: InstanceRange { first: 1, count: 1 },
             bounds: Aabb3D::new(position - scale * 0.5, position + scale * 0.5),
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

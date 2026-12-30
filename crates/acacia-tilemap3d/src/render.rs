@@ -286,7 +286,11 @@ fn build_chunk(
                 count: instances.len() as u32 - first,
             },
             bounds: Aabb3D::new(min, max),
-            casts_shadows: placement.casts_shadows && tile.casts_shadows,
+            shadow_casting_mode: if placement.casts_shadows && tile.casts_shadows {
+                acacia_core::ShadowCastingMode::On
+            } else {
+                acacia_core::ShadowCastingMode::Off
+            },
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

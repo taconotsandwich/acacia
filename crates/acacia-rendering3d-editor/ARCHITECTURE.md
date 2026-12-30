@@ -87,8 +87,8 @@ Package: `acacia-rendering3d`. Zone: tooling.
    become failures, an undecodable input fails the job and is reported
    for import from source, and publication refuses a world source or
    import store generation that changed.
-6. Picking tests rays against the world bounds of loaded meshes and never
-   picks the grid overlay.
+6. Picking tests rays against the world bounds of loaded meshes, skipping
+   `ShadowsOnly` renderers and the grid overlay.
 7. Thumbnail framing stays finite: inverted, zero-size or non-finite
    bounds collapse to a unit box.
 8. The crate forbids `unsafe`.

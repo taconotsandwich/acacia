@@ -11,6 +11,7 @@ use crate::engine::{
     InstancedMeshHeader, check_set_instanced_mesh_header, check_set_instanced_mesh_transforms,
     instanced_mesh_error_code, instanced_mesh_renderer_from_handle, mesh_ref_from_parts,
 };
+use crate::instance_buffer::INSTANCE_FLAG_NO_RECEIVE_SHADOWS;
 use crate::instance_table::{InstanceTable, sync_instance_table};
 use crate::instanced_mesh::sync::{
     INSTANCED_MESH_OWNER_KEY, install_instanced_mesh_sync, sync_instanced_mesh_renderers_system,
@@ -25,6 +26,7 @@ use crate::runtime_mesh::{MeshData, RuntimeMeshRegistry};
 use crate::static_instances::{
     InstanceRange, StaticInstanceBatches, StaticInstanceOwner, upload_static_instance_batches_system,
 };
+use acacia_core::ShadowCastingMode;
 
 fn loaded_cube_handle() -> Handle<Mesh> {
     let handle = Handle::new(AssetId::new());
@@ -53,7 +55,8 @@ fn defaults_builders_and_validation_rules() {
     let mut renderer = InstancedMeshRenderer::default();
     assert!(renderer.mesh().is_nil());
     assert_eq!(renderer.material(), MaterialId(AssetId::NIL));
-    assert!(renderer.casts_shadows());
+    assert_eq!(renderer.shadow_casting_mode(), ShadowCastingMode::On);
+    assert!(renderer.receive_shadows());
     assert_eq!(renderer.sort_layer(), SortLayer::new(0));
     assert_eq!(renderer.sort_order(), SortOrder::new(0));
     assert_eq!(renderer.space(), InstanceSpace::Local);
@@ -78,7 +81,8 @@ fn defaults_builders_and_validation_rules() {
         .with_mesh(mesh_ref)
         .with_material(mat_id)
         .unwrap()
-        .with_casts_shadows(false)
+        .with_shadow_casting_mode(ShadowCastingMode::TwoSided)
+        .with_receive_shadows(false)
         .with_sort_layer(SortLayer::new(4))
         .with_sort_order(SortOrder::new(-12))
         .with_space(InstanceSpace::World);
@@ -86,7 +90,8 @@ fn defaults_builders_and_validation_rules() {
     assert_eq!(renderer.mesh(), mesh_ref);
     assert_eq!(renderer.mesh().kind(), Some(MeshKind::Asset));
     assert_eq!(renderer.material(), mat_id);
-    assert!(!renderer.casts_shadows());
+    assert_eq!(renderer.shadow_casting_mode(), ShadowCastingMode::TwoSided);
+    assert!(!renderer.receive_shadows());
     assert_eq!(renderer.sort_layer(), SortLayer::new(4));
     assert_eq!(renderer.sort_order(), SortOrder::new(-12));
     assert_eq!(renderer.space(), InstanceSpace::World);
@@ -243,7 +248,15 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
     let field_names: Vec<&str> = descriptor.fields.iter().map(|field| field.name.as_str()).collect();
     assert_eq!(
         field_names,
-        ["Mesh", "Material", "CastsShadows", "SortLayer", "SortOrder", "Space"]
+        [
+            "Mesh",
+            "Material",
+            "ShadowCastingMode",
+            "ReceiveShadows",
+            "SortLayer",
+            "SortOrder",
+            "Space"
+        ]
     );
 
     let mat = MaterialId(AssetId::new());
@@ -253,7 +266,8 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
         .with_mesh(MeshRef::from(AssetRef::<Mesh>::new(mesh_id)))
         .with_material(mat)
         .unwrap()
-        .with_casts_shadows(false)
+        .with_shadow_casting_mode(ShadowCastingMode::ShadowsOnly)
+        .with_receive_shadows(false)
         .with_sort_layer(SortLayer::new(2))
         .with_sort_order(SortOrder::new(-5))
         .with_space(InstanceSpace::World);
@@ -270,12 +284,22 @@ fn node_descriptor_serializes_authored_fields_and_skips_runtime_state() {
     let decoded = world.get_component::<InstancedMeshRenderer>(copy).unwrap();
     assert_eq!(decoded.mesh(), MeshRef::from(AssetRef::<Mesh>::new(mesh_id)));
     assert_eq!(decoded.material(), mat);
-    assert!(!decoded.casts_shadows());
+    assert_eq!(decoded.shadow_casting_mode(), ShadowCastingMode::ShadowsOnly);
+    assert!(!decoded.receive_shadows());
     assert_eq!(decoded.sort_layer(), SortLayer::new(2));
     assert_eq!(decoded.sort_order(), SortOrder::new(-5));
     assert_eq!(decoded.space(), InstanceSpace::World);
     assert_eq!(decoded.instance_count(), 0, "transforms are runtime-only");
     assert_eq!(decoded.visible_count(), 0);
+    drop(decoded);
+
+    let legacy_copy = world.spawn();
+    let mut legacy = acacia_binary::Table::new();
+    legacy.insert("CastsShadows".into(), acacia_binary::Value::Boolean(false));
+    let err = (entry.deserialize_fn)(&mut world, legacy_copy, &acacia_binary::Value::Table(legacy))
+        .expect_err("legacy CastsShadows on InstancedMeshRenderer must be rejected");
+    assert!(err.to_string().contains("CastsShadows"));
+    assert!(world.get_component::<InstancedMeshRenderer>(legacy_copy).is_none());
 }
 
 #[test]
@@ -419,6 +443,54 @@ fn sync_uploads_local_and_world_space_handles_motion_and_pooling() {
     sync_and_upload(&mut app.world);
     // Settle after switching space.
     sync_and_upload(&mut app.world);
+    app.world.resource_mut::<InstanceTable>().mark_uploaded();
+
+    // Toggling receive_shadows and shadow_casting_mode at runtime updates
+    // both the InstanceTable flags and the StaticInstanceBatch mode in both directions.
+    assert_eq!(app.world.resource::<InstanceTable>().record(0).flags, 0);
+    app.world
+        .get_component_mut::<InstancedMeshRenderer>(entity)
+        .unwrap()
+        .set_receive_shadows(false);
+    app.world
+        .get_component_mut::<InstancedMeshRenderer>(entity)
+        .unwrap()
+        .set_shadow_casting_mode(ShadowCastingMode::TwoSided);
+    sync_and_upload(&mut app.world);
+    assert_eq!(
+        app.world.resource::<InstanceTable>().record(0).flags,
+        INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+    );
+    assert_eq!(
+        app.world
+            .resource::<StaticInstanceBatches>()
+            .draws()
+            .next()
+            .unwrap()
+            .batch
+            .shadow_casting_mode,
+        ShadowCastingMode::TwoSided
+    );
+    app.world
+        .get_component_mut::<InstancedMeshRenderer>(entity)
+        .unwrap()
+        .set_receive_shadows(true);
+    app.world
+        .get_component_mut::<InstancedMeshRenderer>(entity)
+        .unwrap()
+        .set_shadow_casting_mode(ShadowCastingMode::On);
+    sync_and_upload(&mut app.world);
+    assert_eq!(app.world.resource::<InstanceTable>().record(0).flags, 0);
+    assert_eq!(
+        app.world
+            .resource::<StaticInstanceBatches>()
+            .draws()
+            .next()
+            .unwrap()
+            .batch
+            .shadow_casting_mode,
+        ShadowCastingMode::On
+    );
     app.world.resource_mut::<InstanceTable>().mark_uploaded();
     *app.world.get_component_mut::<WorldTransform3D>(entity).unwrap() =
         acacia_ecs::engine::world_transform_3d(Vec3::new(999.0, 0.0, 0.0), Quat::IDENTITY, Vec3::ONE);
@@ -571,7 +643,7 @@ fn sheared_local_instance_bounding_sphere_encloses_every_transformed_corner() {
             material: MaterialId(AssetId::new()),
             range: InstanceRange { first: 0, count: 1 },
             bounds: Aabb3D::new(Vec3::splat(-1.0), Vec3::splat(1.0)),
-            casts_shadows: false,
+            shadow_casting_mode: ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

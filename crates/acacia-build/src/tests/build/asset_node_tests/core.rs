@@ -398,7 +398,8 @@ scale = [1.0, 1.0, 1.0]
 
 [node.components.MeshRenderer]
 Material = "00000000-0000-0000-0000-000000000000"
-CastsShadows = true
+ShadowCastingMode = "On"
+ReceiveShadows = true
 
 [node.components.Rigidbody3D]
 body_type = "Dynamic"

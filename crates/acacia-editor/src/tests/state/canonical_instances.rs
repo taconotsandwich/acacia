@@ -74,8 +74,13 @@ fn render3d_component_manifest() -> DescriptorManifest {
         FieldType::U32,
     ));
     mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
-        "CastsShadows",
-        "Casts Shadows",
+        "ShadowCastingMode",
+        "Shadow Casting Mode",
+        acacia_api_desc::enum_field_type!(vec!["Off".into(), "On".into(), "TwoSided".into(), "ShadowsOnly".into(),]),
+    ));
+    mesh_renderer.fields.push(acacia_api_desc::field_descriptor!(
+        "ReceiveShadows",
+        "Receive Shadows",
         FieldType::Bool,
     ));
 
@@ -98,7 +103,8 @@ fn canonical_mesh_components(mesh_id: &str, material_id: &str) -> acacia_binary:
             ("Material", acacia_binary::Value::String(material_id.to_string())),
             ("SortLayer", acacia_binary::Value::Integer(0)),
             ("SortOrder", acacia_binary::Value::Integer(0)),
-            ("CastsShadows", acacia_binary::Value::Boolean(true)),
+            ("ShadowCastingMode", acacia_binary::Value::String("On".into())),
+            ("ReceiveShadows", acacia_binary::Value::Boolean(true)),
         ],
     );
     components.insert(renderer_key, renderer_payload);

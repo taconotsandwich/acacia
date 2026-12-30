@@ -8,6 +8,11 @@ const DEFAULT_CAPACITY: u32 = 4096;
 /// in `(m[0].x, m[1].y)` for vertex-shader orientation.
 pub const INSTANCE_FLAG_BILLBOARD: u32 = 1;
 
+/// Flag bit in [`InstanceData::flags`] opting this instance out of receiving
+/// direct shadow maps and screen-space contact shadows. Cloud shadows, baked
+/// lightmaps, probes, and ambient light are unaffected.
+pub const INSTANCE_FLAG_NO_RECEIVE_SHADOWS: u32 = 2;
+
 /// Bitmask covering the instance behavior flags in the low byte of
 /// [`InstanceData::flags`].
 pub const INSTANCE_FLAGS_MASK: u32 = 0xFF;
@@ -72,7 +77,9 @@ pub struct InstanceData {
     pub gi_index: u32,
     /// Render layers the instance draws on (`RenderLayers` bits).
     pub layer_mask: u32,
-    /// Instance behavior flags ([`INSTANCE_FLAG_BILLBOARD`]).
+    /// Instance behavior flags ([`INSTANCE_FLAG_BILLBOARD`],
+    /// [`INSTANCE_FLAG_NO_RECEIVE_SHADOWS`]) in the low byte and a 24-bit
+    /// `ObjectUniformTable` override slot in bits 8..31.
     pub flags: u32,
     /// Model matrix from the previous rendered frame.
     pub previous_model_matrix: [[f32; 4]; 4],

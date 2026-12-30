@@ -215,7 +215,7 @@ fn check_extra_camera_gpu_cull(gpu: &GpuDevice) {
             material: yellow,
             range: InstanceRange { first: 0, count: 2 },
             bounds: Aabb3D::new(Vec3::new(1.5, -0.5, -0.5), Vec3::new(24.5, 0.5, 0.5)),
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,
@@ -569,7 +569,9 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
         app.world.add_component(entity, filter);
         app.world.add_component(
             entity,
-            MeshRenderer::default().with_material(material).with_casts_shadows(true),
+            MeshRenderer::default()
+                .with_material(material)
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On),
         );
         app.world.add_component(
             entity,
@@ -606,7 +608,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             material,
             range: InstanceRange { first: 0, count: 1 },
             bounds: Aabb3D::new(static_pos - Vec3::ONE, static_pos + Vec3::ONE),
-            casts_shadows: true,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::On,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,
@@ -640,7 +642,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
 
         app.world
             .query_each::<(acacia_core::Entity, &MeshRenderer), acacia_ecs::Active, ()>(|(entity, renderer)| {
-                if !renderer.casts_shadows() {
+                if !acacia_core::engine::shadow_casting_mode_casts_shadows(renderer.shadow_casting_mode()) {
                     return;
                 }
                 if let Some(slot) = table.slot_of(entity) {
@@ -656,7 +658,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
             });
         let batches = app.world.resource::<StaticInstanceBatches>();
         for draw in batches.draws() {
-            if !draw.batch.casts_shadows {
+            if !acacia_core::engine::shadow_casting_mode_casts_shadows(draw.batch.shadow_casting_mode) {
                 continue;
             }
             for slot in draw.instances().first..draw.instances().end() {

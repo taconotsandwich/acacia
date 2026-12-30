@@ -8,7 +8,8 @@ use super::*;
 use crate::draw::DrawCommand;
 use crate::material::AlphaMode;
 use crate::opaque_batches::builder::{
-    OpaqueSourceEntry, SHADOW_BATCH_BUCKET, SHADOW_BATCH_PIPELINE, build_shadow_batch_plan, resolve_mesh_binding,
+    OpaqueSourceEntry, SHADOW_BATCH_BUCKET, SHADOW_BATCH_PIPELINE, SHADOW_BATCH_TWO_SIDED_PIPELINE,
+    build_shadow_batch_plan, resolve_mesh_binding,
 };
 use crate::opaque_batches::{ALWAYS_VISIBLE_SENTINEL, KEEP_GI_SENTINEL, OpaqueBatches};
 
@@ -27,6 +28,9 @@ struct ShadowCaster {
     vertex_buffer_override: Option<GpuBufferId>,
     /// The caster's instance table slots.
     instances: Range<u32>,
+    /// True when the caster disables face culling (`ShadowCastingMode::TwoSided`
+    /// or a double-sided material).
+    two_sided: bool,
 }
 
 impl ShadowCasters {
@@ -40,16 +44,19 @@ impl ShadowCasters {
         // SHADOW. Alpha-blended surfaces do not cast opaque map shadows.
         // Authored surface pipelines have no compiled light-view phase and
         // never enter this built-in geometry path.
-        if !command.casts_shadows
+        if !acacia_core::engine::shadow_casting_mode_casts_shadows(command.shadow_casting_mode)
             || !command.material_passes.contains(MaterialPassMask::SHADOW)
             || matches!(command.alpha_mode, AlphaMode::Blend)
         {
             return;
         }
+        let two_sided =
+            acacia_core::engine::shadow_casting_mode_is_two_sided(command.shadow_casting_mode) || command.double_sided;
         self.draws.push(ShadowCaster {
             gpu_mesh: command.gpu_mesh.clone(),
             vertex_buffer_override: command.vertex_buffer_override,
             instances: command.instance_range(),
+            two_sided,
         });
         self.plan = None;
     }
@@ -77,7 +84,11 @@ impl ShadowCasters {
                 let mesh = resolve_mesh_binding(pool, buffers, caster.vertex_buffer_override, &caster.gpu_mesh);
                 OpaqueSourceEntry {
                     bucket: SHADOW_BATCH_BUCKET,
-                    pipeline: SHADOW_BATCH_PIPELINE,
+                    pipeline: if caster.two_sided {
+                        SHADOW_BATCH_TWO_SIDED_PIPELINE
+                    } else {
+                        SHADOW_BATCH_PIPELINE
+                    },
                     deformed: false,
                     material_bind_group: GpuBindGroupId::PLACEHOLDER,
                     mesh_kind: mesh.mesh_kind,
@@ -117,7 +128,11 @@ impl ShadowCasters {
             .iter()
             .map(|caster| OpaqueSourceEntry {
                 bucket: SHADOW_BATCH_BUCKET,
-                pipeline: SHADOW_BATCH_PIPELINE,
+                pipeline: if caster.two_sided {
+                    SHADOW_BATCH_TWO_SIDED_PIPELINE
+                } else {
+                    SHADOW_BATCH_PIPELINE
+                },
                 deformed: false,
                 material_bind_group: GpuBindGroupId::PLACEHOLDER,
                 mesh_kind: u8::from(caster.vertex_buffer_override.is_some()),
@@ -145,7 +160,8 @@ impl ShadowCasters {
 pub(super) fn draw_culled_shadow_casters(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &RenderResources<'_>,
-    pipeline: &acacia_gpu::api::RenderPipeline,
+    culled_pipeline: &acacia_gpu::api::RenderPipeline,
+    two_sided_pipeline: &acacia_gpu::api::RenderPipeline,
     shadow_pipeline: &ShadowDepthPipelineRes,
     plan: &OpaqueBatches,
     buffers: crate::opaque_batches::draw::CompactBufferIds,
@@ -153,5 +169,13 @@ pub(super) fn draw_culled_shadow_casters(
     let Ok(model_layout) = res.bind_groups.get_layout(shadow_pipeline.model_bg_layout) else {
         return;
     };
-    crate::opaque_batches::draw::draw_shadow_batches(pass, res, pipeline, model_layout, plan, buffers);
+    crate::opaque_batches::draw::draw_shadow_batches(
+        pass,
+        res,
+        culled_pipeline,
+        two_sided_pipeline,
+        model_layout,
+        plan,
+        buffers,
+    );
 }

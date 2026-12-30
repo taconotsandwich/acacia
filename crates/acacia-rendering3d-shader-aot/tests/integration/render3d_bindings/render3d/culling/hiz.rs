@@ -421,7 +421,7 @@ pub fn two_phase_hiz_compaction_culls_occluded_and_recovers_disoccluded(gpu: &Gp
             entity,
             MeshRenderer::default()
                 .with_material(material)
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         world.add_component(
             entity,

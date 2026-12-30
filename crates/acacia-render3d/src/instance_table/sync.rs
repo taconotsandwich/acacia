@@ -19,8 +19,8 @@ use super::InstanceTable;
 use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::gpu_mesh::{MeshVertexOverrideStore, stale_asset};
 use crate::instance_buffer::{
-    INSTANCE_FLAG_BILLBOARD, billboard_bounding_radius, billboard_extents, billboard_instance_matrix, hash_material_id,
-    pack_instance_flags,
+    INSTANCE_FLAG_BILLBOARD, INSTANCE_FLAG_NO_RECEIVE_SHADOWS, billboard_bounding_radius, billboard_extents,
+    billboard_instance_matrix, hash_material_id, pack_instance_flags,
 };
 use crate::lod::{LodCrossfade, LodIndex};
 use crate::object_uniforms::ObjectUniformTable;
@@ -351,11 +351,16 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         let renderer = row.get();
         (renderer.material, renderer.size)
     });
-    let material = billboard.map(|(material, _)| material).or_else(|| {
-        world
-            .query_one::<&MeshRenderer, Active, ()>(entity)
-            .map(|row| row.get().material)
+    let mesh_renderer = billboard.is_none().then(|| {
+        world.query_one::<&MeshRenderer, Active, ()>(entity).map(|row| {
+            let renderer = row.get();
+            (renderer.material, renderer.receive_shadows)
+        })
     });
+    let mesh_renderer = mesh_renderer.flatten();
+    let material = billboard
+        .map(|(material, _)| material)
+        .or_else(|| mesh_renderer.map(|(material, _)| material));
     let (Some(transform), Some(material)) = (transform, material) else {
         table.release(entity);
         return;
@@ -379,7 +384,12 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
         record.flags = pack_instance_flags(INSTANCE_FLAG_BILLBOARD, override_slot);
         billboard_instance_matrix(transform.position(), billboard_extents(size, transform.scale())).to_cols_array_2d()
     } else {
-        record.flags = pack_instance_flags(0, override_slot);
+        let low_flags = if mesh_renderer.is_none_or(|(_, receive_shadows)| receive_shadows) {
+            0
+        } else {
+            INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+        };
+        record.flags = pack_instance_flags(low_flags, override_slot);
         Mat4::from_scale_rotation_translation(transform.scale(), transform.rotation(), transform.position())
             .to_cols_array_2d()
     };
@@ -393,6 +403,10 @@ fn refresh(table: &mut InstanceTable, world: &World, entity: Entity) {
             .is_none_or(|fade| fade.0 == 0.0)
     {
         table.clear_crossfade(entity);
+    } else if let Some(crossfade_slot) = table.crossfade_slot_of(entity) {
+        let mut secondary = *table.record(crossfade_slot);
+        secondary.flags = record.flags;
+        table.store(crossfade_slot, secondary);
     }
 }
 

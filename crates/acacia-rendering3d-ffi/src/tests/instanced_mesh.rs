@@ -12,7 +12,7 @@ use acacia_scripting_ffi::ffi::component_probe::{
 };
 use glam::{Mat4, Quat, Vec3};
 
-use crate::ffi_types::{FfiInstanceSpace, FfiInstancedMeshRenderer, FfiMeshRef};
+use crate::ffi_types::{FfiInstanceSpace, FfiInstancedMeshRenderer, FfiMeshRef, FfiShadowCastingMode};
 use crate::instanced_mesh::{
     acacia_instanced_mesh_renderer_clear, acacia_instanced_mesh_renderer_get,
     acacia_instanced_mesh_renderer_get_instance_count, acacia_instanced_mesh_renderer_get_transform,
@@ -33,7 +33,8 @@ fn blank_ffi() -> FfiInstancedMeshRenderer {
         material: [0; 16],
         sort_order: 0,
         sort_layer: 0,
-        casts_shadows: 1,
+        shadow_casting_mode: FfiShadowCastingMode::ON,
+        receive_shadows: 1,
         space: FfiInstanceSpace::LOCAL,
     }
 }
@@ -94,7 +95,8 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
             material: *mat_id.value().as_bytes(),
             sort_order: -15,
             sort_layer: 4,
-            casts_shadows: 0,
+            shadow_casting_mode: FfiShadowCastingMode::TWO_SIDED,
+            receive_shadows: 0,
             space: FfiInstanceSpace::WORLD,
         };
         assert_eq!(
@@ -129,8 +131,18 @@ fn immediate_header_and_transforms_round_trip_and_validate() {
         );
         assert_eq!(acacia_instanced_mesh_renderer_last_error(), 255);
 
+        let bad_mode = FfiInstancedMeshRenderer {
+            shadow_casting_mode: FfiShadowCastingMode(4),
+            ..full
+        };
+        assert_eq!(
+            acacia_instanced_mesh_renderer_set(entity.into(), In::from(&bad_mode)),
+            StatusCode::InvalidArgument
+        );
+        assert_eq!(acacia_instanced_mesh_renderer_last_error(), 255);
+
         let bad_bool = FfiInstancedMeshRenderer {
-            casts_shadows: 2,
+            receive_shadows: 2,
             ..full
         };
         assert_eq!(

@@ -2081,6 +2081,7 @@ files = [
   "Rendering3D/TextureMode.cs",
   "Rendering3D/MeshFilter.cs",
   "Rendering3D/MeshRenderer.cs",
+  "Rendering3D/ShadowCastingMode.cs",
   "Rendering3D/SkinnedMeshRenderer.cs",
   "Rendering3D/TrailRenderer.cs",
 ]

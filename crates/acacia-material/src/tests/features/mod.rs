@@ -118,7 +118,7 @@ fn depth_normal_prepass_feature_adds_pass_and_opaque_predicates_filter_draws() {
         alpha_mode: AlphaMode::Opaque,
         pipeline_kind: MaterialPipelineKind::Unlit,
         material_passes,
-        casts_shadows: true,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         sort_key: crate::SortKey::encode(0, 0, 0, 1),
         crossfade,
         double_sided: false,

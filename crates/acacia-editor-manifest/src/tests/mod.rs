@@ -614,11 +614,15 @@ fn field<'a>(component: &'a ComponentDescriptor, name: &str) -> &'a FieldDescrip
 
 #[cfg(feature = "editor-package-acacia-rendering3d")]
 #[test]
-fn mesh_renderer_shadow_default_is_true() {
+fn mesh_renderer_shadow_defaults_are_harvested() {
     let manifest = build_builtin_manifest();
     let mesh = component(&manifest, "MeshRenderer");
     assert_eq!(
-        field(mesh, "CastsShadows").default_value,
+        field(mesh, "ShadowCastingMode").default_value,
+        Some(DescriptorValue::new("On"))
+    );
+    assert_eq!(
+        field(mesh, "ReceiveShadows").default_value,
         Some(DescriptorValue::new(true))
     );
 }

@@ -575,3 +575,48 @@ fn a_frame_that_changes_nothing_gives_the_sync_no_record_to_build_again() {
     feed(&mut world);
     assert_eq!(rebuilds(&mut world), Vec::<Entity>::new());
 }
+
+#[test]
+fn receive_shadows_runtime_toggle_updates_primary_and_crossfade_slots() {
+    use crate::MeshRenderer;
+    use crate::instance_buffer::{INSTANCE_FLAG_NO_RECEIVE_SHADOWS, instance_low_flags};
+    use crate::lod::LodCrossfade;
+
+    let mut world = world();
+    let entity = spawn(&mut world, Vec3::ZERO, mesh_filter_from_handle(loaded(-1.0, 1.0)));
+    world.insert(entity, LodCrossfade(0.4));
+    sync(&mut world);
+
+    let primary_slot = table(&world).slot_of(entity).expect("primary slot");
+    let crossfade_slot = world
+        .resource_mut::<InstanceTable>()
+        .set_crossfade(entity, 0.4)
+        .expect("crossfade slot");
+    assert_eq!(instance_low_flags(table(&world).record(primary_slot).flags), 0);
+    assert_eq!(instance_low_flags(table(&world).record(crossfade_slot).flags), 0);
+
+    // Disable receive_shadows at runtime while crossfading: both primary and
+    // crossfade records must pick up INSTANCE_FLAG_NO_RECEIVE_SHADOWS.
+    world
+        .get_component_mut::<MeshRenderer>(entity)
+        .unwrap()
+        .set_receive_shadows(false);
+    sync(&mut world);
+    assert_eq!(
+        instance_low_flags(table(&world).record(primary_slot).flags),
+        INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+    );
+    assert_eq!(
+        instance_low_flags(table(&world).record(crossfade_slot).flags),
+        INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+    );
+
+    // Re-enable receive_shadows at runtime: both slots clear the bit.
+    world
+        .get_component_mut::<MeshRenderer>(entity)
+        .unwrap()
+        .set_receive_shadows(true);
+    sync(&mut world);
+    assert_eq!(instance_low_flags(table(&world).record(primary_slot).flags), 0);
+    assert_eq!(instance_low_flags(table(&world).record(crossfade_slot).flags), 0);
+}

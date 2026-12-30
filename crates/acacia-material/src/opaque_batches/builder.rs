@@ -157,10 +157,16 @@ pub fn build_opaque_batch_plan(
 /// Bucket slot used inside standalone shadow caster [`OpaqueBatches`] plans.
 pub(crate) const SHADOW_BATCH_BUCKET: OpaqueBucket = OpaqueBucket::GBuffer;
 
-/// Pipeline key shared by every entry inside standalone shadow caster plans.
+/// Pipeline key for front-face-culled shadow caster entries inside standalone shadow plans.
 pub(crate) const SHADOW_BATCH_PIPELINE: BatchPipelineSpec = BatchPipelineSpec::Pbr {
     crossfade: false,
     double_sided: false,
+};
+
+/// Pipeline key for two-sided (uncullable) shadow caster entries inside standalone shadow plans.
+pub(crate) const SHADOW_BATCH_TWO_SIDED_PIPELINE: BatchPipelineSpec = BatchPipelineSpec::Pbr {
+    crossfade: false,
+    double_sided: true,
 };
 
 /// Group shadow casters by mesh span through the shared opaque batch builder.

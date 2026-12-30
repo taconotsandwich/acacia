@@ -13,6 +13,7 @@ use crate::GlobalIllumination;
 use crate::gpu_mesh::GpuMesh;
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::{RuntimeMeshHandle, RuntimeMeshRegistry};
+use acacia_core::ShadowCastingMode;
 
 /// Identifies a material. Wraps `AssetId` (UUID v4) for stable serialization.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -182,8 +183,10 @@ pub struct MeshRenderer {
     pub(crate) sort_layer: acacia_app::SortLayer,
     #[node_component(rename = "SortOrder")]
     pub(crate) sort_order: acacia_app::SortOrder,
-    #[node_component(rename = "CastsShadows", default = true)]
-    pub(crate) casts_shadows: bool,
+    #[node_component(rename = "ShadowCastingMode")]
+    pub(crate) shadow_casting_mode: ShadowCastingMode,
+    #[node_component(rename = "ReceiveShadows", default = true)]
+    pub(crate) receive_shadows: bool,
     #[node_component(rename = "GlobalIllumination")]
     pub(crate) global_illumination: GlobalIllumination,
     #[node_component(rename = "LightmapScale", default = 1.0)]
@@ -196,7 +199,8 @@ impl Default for MeshRenderer {
             material: MaterialId(AssetId::new()),
             sort_layer: acacia_app::SortLayer::new(0),
             sort_order: acacia_app::SortOrder::new(0),
-            casts_shadows: true,
+            shadow_casting_mode: ShadowCastingMode::On,
+            receive_shadows: true,
             global_illumination: GlobalIllumination::ProbeVolumes,
             lightmap_scale: 1.0,
         }
@@ -246,17 +250,41 @@ impl MeshRenderer {
         self
     }
 
-    pub const fn casts_shadows(&self) -> bool {
-        self.casts_shadows
+    /// How this renderer participates in shadow-map and scene passes.
+    pub const fn shadow_casting_mode(&self) -> ShadowCastingMode {
+        self.shadow_casting_mode
     }
 
-    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
-        self.casts_shadows = casts_shadows;
+    /// Set how this renderer participates in shadow-map and scene passes.
+    pub fn set_shadow_casting_mode(&mut self, shadow_casting_mode: ShadowCastingMode) {
+        self.shadow_casting_mode = shadow_casting_mode;
     }
 
+    /// Builder setting [`Self::shadow_casting_mode`].
     #[must_use]
-    pub const fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
-        self.casts_shadows = casts_shadows;
+    pub const fn with_shadow_casting_mode(mut self, shadow_casting_mode: ShadowCastingMode) -> Self {
+        self.shadow_casting_mode = shadow_casting_mode;
+        self
+    }
+
+    /// Whether this surface receives direct shadow maps and screen-space
+    /// contact shadows. Cloud shadows, baked lightmaps, probes, and ambient
+    /// light are unaffected.
+    pub const fn receive_shadows(&self) -> bool {
+        self.receive_shadows
+    }
+
+    /// Set whether this surface receives direct shadow maps and screen-space
+    /// contact shadows. Cloud shadows, baked lightmaps, probes, and ambient
+    /// light are unaffected.
+    pub fn set_receive_shadows(&mut self, receive_shadows: bool) {
+        self.receive_shadows = receive_shadows;
+    }
+
+    /// Builder setting [`Self::receive_shadows`].
+    #[must_use]
+    pub const fn with_receive_shadows(mut self, receive_shadows: bool) -> Self {
+        self.receive_shadows = receive_shadows;
         self
     }
 

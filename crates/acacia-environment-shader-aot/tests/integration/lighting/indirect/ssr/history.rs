@@ -181,7 +181,7 @@ impl HitScene {
             source,
             MeshRenderer::default()
                 .with_material(material)
-                .with_casts_shadows(false),
+                .with_shadow_casting_mode(acacia_core::ShadowCastingMode::Off),
         );
         let probes = packed_probes(&mut scene, vec![solid(Vec3::X * 4.0)], false);
         let frame = scene.render();

@@ -53,6 +53,7 @@ pub use crate::SettingRange;
 pub use crate::SettingSchema;
 pub use crate::SettingValue;
 pub use crate::SettingValueKind;
+pub use crate::ShadowCastingMode;
 pub use crate::SkinInfluence;
 pub use crate::SkinInfluences;
 pub use crate::SkinInfluencesError;

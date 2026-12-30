@@ -3,9 +3,10 @@
             material: [0; 16],
             sort_order: 0,
             sort_layer: 0,
-            casts_shadows: 0,
+            shadow_casting_mode: FfiShadowCastingMode::OFF,
+            receive_shadows: 0,
             lightmap_scale: 0.0,
-            global_illumination: 0,
+            global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
         }
     }
 
@@ -30,8 +31,9 @@
                 material: *uuid.as_bytes(),
                 sort_order: 42,
                 sort_layer: 3,
-                casts_shadows: 1,
-                global_illumination: 1,
+                shadow_casting_mode: FfiShadowCastingMode::TWO_SIDED,
+                receive_shadows: 0,
+                global_illumination: FfiGlobalIllumination::LIGHTMAP,
                 lightmap_scale: 2.5,
             };
 
@@ -44,8 +46,9 @@
             assert_eq!(out.material, *uuid.as_bytes());
             assert_eq!(out.sort_layer, 3);
             assert_eq!(out.sort_order, 42);
-            assert_eq!(out.casts_shadows, 1);
-            assert_eq!(out.global_illumination, 0);
+            assert_eq!(out.shadow_casting_mode, FfiShadowCastingMode::TWO_SIDED);
+            assert_eq!(out.receive_shadows, 0);
+            assert_eq!(out.global_illumination, FfiGlobalIllumination::PROBE_VOLUMES);
             assert_eq!(out.lightmap_scale, 1.0);
         })
         .expect("no world is bound");
@@ -67,8 +70,9 @@
                 material: *material.as_bytes(),
                 sort_order: 9,
                 sort_layer: 2,
-                casts_shadows: 0,
-                global_illumination: 0,
+                shadow_casting_mode: FfiShadowCastingMode::SHADOWS_ONLY,
+                receive_shadows: 0,
+                global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
                 lightmap_scale: 1.0,
             };
 
@@ -115,22 +119,36 @@
     }
 
     #[test]
-    fn mesh_renderer_set_rejects_invalid_bool_bytes() {
+    fn mesh_renderer_set_rejects_invalid_shadow_fields() {
     crate::register();
         let mut world = setup_world();
         enter_world(&mut world, |_| {
             let entity = acacia_entity_create();
-            let invalid_shadows = FfiMeshRenderer {
+            let invalid_mode = FfiMeshRenderer {
                 material: *uuid::Uuid::new_v4().as_bytes(),
                 sort_order: 0,
                 sort_layer: 0,
-                casts_shadows: 2,
-                global_illumination: 1,
+                shadow_casting_mode: FfiShadowCastingMode(4),
+                receive_shadows: 1,
+                global_illumination: FfiGlobalIllumination::LIGHTMAP,
                 lightmap_scale: 2.5,
             };
-
             assert_eq!(
-                acacia_mesh_renderer_set(entity, Some(&invalid_shadows)),
+                acacia_mesh_renderer_set(entity, Some(&invalid_mode)),
+                StatusCode::InvalidArgument
+            );
+
+            let invalid_receive = FfiMeshRenderer {
+                material: *uuid::Uuid::new_v4().as_bytes(),
+                sort_order: 0,
+                sort_layer: 0,
+                shadow_casting_mode: FfiShadowCastingMode::ON,
+                receive_shadows: 2,
+                global_illumination: FfiGlobalIllumination::LIGHTMAP,
+                lightmap_scale: 2.5,
+            };
+            assert_eq!(
+                acacia_mesh_renderer_set(entity, Some(&invalid_receive)),
                 StatusCode::InvalidArgument
             );
         })
@@ -401,8 +419,9 @@
                 material: *next_material.as_bytes(),
                 sort_order: 7,
                 sort_layer: 2,
-                casts_shadows: 0,
-                global_illumination: 0,
+                shadow_casting_mode: FfiShadowCastingMode::OFF,
+                receive_shadows: 0,
+                global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
                 lightmap_scale: 4.0,
             };
             assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&attempt)), StatusCode::Ok);
@@ -415,15 +434,16 @@
             assert_eq!(out.material, *next_material.as_bytes());
             assert_eq!(out.sort_order, 7);
             assert_eq!(out.sort_layer, 2);
-            assert_eq!(out.casts_shadows, 0);
-            assert_eq!(out.global_illumination, 1);
+            assert_eq!(out.shadow_casting_mode, FfiShadowCastingMode::OFF);
+            assert_eq!(out.receive_shadows, 0);
+            assert_eq!(out.global_illumination, FfiGlobalIllumination::LIGHTMAP);
             assert_eq!(out.lightmap_scale, 2.5);
 
             enter_deferred();
             begin_script_overlay();
             let deferred_attempt = FfiMeshRenderer {
                 sort_order: 11,
-                global_illumination: 0,
+                global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
                 lightmap_scale: 8.0,
                 ..attempt
             };
@@ -437,7 +457,7 @@
                 StatusCode::Ok
             );
             assert_eq!(overlaid.sort_order, 11);
-            assert_eq!(overlaid.global_illumination, 1);
+            assert_eq!(overlaid.global_illumination, FfiGlobalIllumination::LIGHTMAP);
             assert_eq!(overlaid.lightmap_scale, 2.5);
             end_script_overlay();
             exit_deferred();
@@ -471,7 +491,8 @@
             .with_material(acacia_render3d::MaterialId(acacia_core::AssetId::from_uuid(mat_a)))
             .with_sort_order(acacia_app::SortOrder::new(1))
             .with_sort_layer(acacia_app::SortLayer::new(2))
-            .with_casts_shadows(true);
+            .with_shadow_casting_mode(acacia_core::ShadowCastingMode::On)
+            .with_receive_shadows(true);
         acacia_render3d::engine::set_mesh_renderer_global_illumination(
             &mut authored,
             acacia_render3d::GlobalIllumination::Lightmap,
@@ -485,8 +506,9 @@
                 material: *mat_a.as_bytes(),
                 sort_order: 1,
                 sort_layer: 2,
-                casts_shadows: 1,
-                global_illumination: 0,
+                shadow_casting_mode: FfiShadowCastingMode::ON,
+                receive_shadows: 1,
+                global_illumination: FfiGlobalIllumination::PROBE_VOLUMES,
                 lightmap_scale: 9.0,
             };
             assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&base)), StatusCode::Ok);
@@ -518,11 +540,22 @@
                 assert_eq!(live.sort_layer(), acacia_app::SortLayer::new(6));
             });
 
-            next.casts_shadows = 0;
+            next.shadow_casting_mode = FfiShadowCastingMode::SHADOWS_ONLY;
             assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
             scope.with_mut(|world| {
                 let live = world.get_component::<MeshRenderer>(entity).unwrap();
-                assert!(!live.casts_shadows());
+                assert_eq!(
+                    live.shadow_casting_mode(),
+                    acacia_core::ShadowCastingMode::ShadowsOnly
+                );
+                assert!(live.receive_shadows());
+            });
+
+            next.receive_shadows = 0;
+            assert_eq!(acacia_mesh_renderer_set(entity.into(), Some(&next)), StatusCode::Ok);
+            scope.with_mut(|world| {
+                let live = world.get_component::<MeshRenderer>(entity).unwrap();
+                assert!(!live.receive_shadows());
                 assert_eq!(
                     live.global_illumination(),
                     acacia_render3d::GlobalIllumination::Lightmap

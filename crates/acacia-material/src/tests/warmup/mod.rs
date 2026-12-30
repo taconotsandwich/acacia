@@ -83,7 +83,7 @@ fn usages_gathers_renderables_static_batches_and_uninstantiated_store_materials(
             material: mat_batch,
             range: InstanceRange { first: 0, count: 1 },
             bounds: acacia_core::Aabb3D::ZERO,
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

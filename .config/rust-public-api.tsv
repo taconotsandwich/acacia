@@ -2337,6 +2337,7 @@ acacia-core	Acacia.Engine	const	PlaybackOwner	NONE		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	TARGET_LOST		script
 acacia-core	Acacia.Engine	const	PlaybackStatus	UNKNOWN		script
 acacia-core	Acacia.Engine	const	Rect	ZERO		script
+acacia-core	Acacia.Engine	const	ShadowCastingMode	ALL		script
 acacia-core	Acacia.Engine	data_enum	AssetIdParseError			script
 acacia-core	Acacia.Engine	data_enum	ClockIdError			script
 acacia-core	Acacia.Engine	data_enum	PersistenceError			script
@@ -2355,6 +2356,7 @@ acacia-core	Acacia.Engine	enum	SaveStorageAvailability			script
 acacia-core	Acacia.Engine	enum	SettingBlend			script
 acacia-core	Acacia.Engine	enum	SettingErrorCode			script
 acacia-core	Acacia.Engine	enum	SettingValueKind			script
+acacia-core	Acacia.Engine	enum	ShadowCastingMode			script
 acacia-core	Acacia.Engine	enum	TextureKind			script
 acacia-core	Acacia.Engine	enum	TextureWrapMode			script
 acacia-core	Acacia.Engine	field	Aabb3D	max		script
@@ -2651,6 +2653,8 @@ acacia-core	Acacia.Engine	method	SettingSchema	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SettingSchema	validate	self|fallible	script
 acacia-core	Acacia.Engine	method	SettingValue	kind	self	script
 acacia-core	Acacia.Engine	method	SettingValue	lerp_in_place	self	script
+acacia-core	Acacia.Engine	method	ShadowCastingMode	from_name	assoc|fallible	script
+acacia-core	Acacia.Engine	method	ShadowCastingMode	name	self	script
 acacia-core	Acacia.Engine	method	SkinInfluences	max_per_vertex	self	script
 acacia-core	Acacia.Engine	method	SkinInfluences	new	assoc|fallible	script
 acacia-core	Acacia.Engine	method	SkinInfluences	vertex	self|fallible	script
@@ -2796,6 +2800,10 @@ acacia-core	Acacia.Engine	variant	SettingValueKind	U32	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec2	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec3	unit	script
 acacia-core	Acacia.Engine	variant	SettingValueKind	Vec4	unit	script
+acacia-core	Acacia.Engine	variant	ShadowCastingMode	Off	unit	script
+acacia-core	Acacia.Engine	variant	ShadowCastingMode	On	unit	script
+acacia-core	Acacia.Engine	variant	ShadowCastingMode	ShadowsOnly	unit	script
+acacia-core	Acacia.Engine	variant	ShadowCastingMode	TwoSided	unit	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	CountMismatch	data	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	NotStrongestFirst	data	script
 acacia-core	Acacia.Engine	variant	SkinInfluencesError	WeightAboveOne	data	script
@@ -7543,15 +7551,16 @@ acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_from_aperture_shutte
 acacia-render3d	Acacia.Engine	method	ExposureSettings	ev100_range	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	exposure_multiplier_at	self	script
 acacia-render3d	Acacia.Engine	method	ExposureSettings	metered_fractions	self	script
-acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	casts_shadows	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	clear	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	get_transform	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	instance_count	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	material	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	mesh	self	script
-acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_casts_shadows	self	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	receive_shadows	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_material	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_mesh	self	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_receive_shadows	self	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_sort_order	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_space	self	script
@@ -7559,13 +7568,15 @@ acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_transform	self|fa
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_transforms	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_transforms_range	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	set_visible_count	self|fallible	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	sort_order	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	space	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	visible_count	self	script
-acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_casts_shadows	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_material	self|fallible	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_mesh	self	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_receive_shadows	self	script
+acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_sort_order	self	script
 acacia-render3d	Acacia.Engine	method	InstancedMeshRenderer	with_space	self	script
@@ -7597,18 +7608,21 @@ acacia-render3d	Acacia.Engine	method	MeshFilter	with_mesh	self	script
 acacia-render3d	Acacia.Engine	method	MeshRef	is_nil	self	script
 acacia-render3d	Acacia.Engine	method	MeshRef	kind	self|fallible	script
 acacia-render3d	Acacia.Engine	method	MeshRef	nil	assoc	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	casts_shadows	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	global_illumination	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	lightmap_scale	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	material	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	set_casts_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	receive_shadows	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_material	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_receive_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	set_shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	set_sort_order	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	sort_order	self	script
-acacia-render3d	Acacia.Engine	method	MeshRenderer	with_casts_shadows	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_material	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_receive_shadows	self	script
+acacia-render3d	Acacia.Engine	method	MeshRenderer	with_shadow_casting_mode	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_layer	self	script
 acacia-render3d	Acacia.Engine	method	MeshRenderer	with_sort_order	self	script
 acacia-render3d	Acacia.Engine	method	RuntimeMesh	bounds	self	script

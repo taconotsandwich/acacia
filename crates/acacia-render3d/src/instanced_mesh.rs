@@ -2,6 +2,8 @@
 //! copies of one mesh and material from a single node through the shared
 //! [`crate::StaticInstanceBatches`] and [`crate::InstanceTable`] pipeline.
 
+use std::sync::Arc;
+
 use acacia_app::{SortLayer, SortOrder};
 use acacia_binary::Value;
 use acacia_core::AssetId;
@@ -14,6 +16,8 @@ use glam::Mat4;
 use crate::components::MaterialId;
 use crate::mesh_ref::{MeshRef, MeshRefParts};
 use crate::runtime_mesh::RuntimeMeshHandle;
+use acacia_core::ShadowCastingMode;
+use acacia_node::node_component::reject_legacy_casts_shadows;
 
 mod sync;
 
@@ -102,9 +106,10 @@ impl InstancedMeshError {
 /// Draws up to [`MAX_INSTANCED_MESH_INSTANCES`] copies of one mesh and
 /// material from a single node without creating an entity per copy.
 ///
-/// Authored fields (`Mesh`, `Material`, `CastsShadows`, `SortLayer`,
-/// `SortOrder`, `Space`) serialize in node files; runtime instance transforms
-/// and `visible_count` are populated by scripts and never serialized.
+/// Authored fields (`Mesh`, `Material`, `ShadowCastingMode`, `ReceiveShadows`,
+/// `SortLayer`, `SortOrder`, `Space`) serialize in node files; runtime
+/// instance transforms and `visible_count` are populated by scripts and never
+/// serialized.
 #[derive(Debug, Clone, acacia_node::NodeComponent, Component)]
 #[node_component(
     key = "acacia.render3d.InstancedMeshRenderer",
@@ -118,8 +123,10 @@ pub struct InstancedMeshRenderer {
     pub(crate) mesh: Handle<Mesh>,
     #[node_component(rename = "Material")]
     pub(crate) material: MaterialId,
-    #[node_component(rename = "CastsShadows", default = true)]
-    pub(crate) casts_shadows: bool,
+    #[node_component(rename = "ShadowCastingMode")]
+    pub(crate) shadow_casting_mode: ShadowCastingMode,
+    #[node_component(rename = "ReceiveShadows", default = true)]
+    pub(crate) receive_shadows: bool,
     #[node_component(rename = "SortLayer")]
     pub(crate) sort_layer: SortLayer,
     #[node_component(rename = "SortOrder")]
@@ -142,7 +149,8 @@ impl Default for InstancedMeshRenderer {
         Self {
             mesh: Handle::new(AssetId::NIL),
             material: MaterialId(AssetId::NIL),
-            casts_shadows: true,
+            shadow_casting_mode: ShadowCastingMode::On,
+            receive_shadows: true,
             sort_layer: SortLayer::new(0),
             sort_order: SortOrder::new(0),
             space: InstanceSpace::Local,
@@ -154,8 +162,17 @@ impl Default for InstancedMeshRenderer {
 }
 
 /// Register the node descriptor and codecs for [`InstancedMeshRenderer`].
+///
+/// The decoder wrapper rejects legacy `CastsShadows` keys explicitly so older
+/// authored scenes fail clearly instead of loading defaults silently.
 pub fn register_instanced_mesh_renderer_descriptor(registry: &mut NodeComponentRegistry) {
-    registry.register_custom(InstancedMeshRenderer::node_component_registration());
+    let mut registration = InstancedMeshRenderer::node_component_registration();
+    let decode = Arc::clone(&registration.deserialize_fn);
+    registration.deserialize_fn = Arc::new(move |world, entity, value| {
+        reject_legacy_casts_shadows("InstancedMeshRenderer", value)?;
+        decode(world, entity, value)
+    });
+    registry.register_custom(registration);
 }
 
 impl InstancedMeshRenderer {
@@ -203,20 +220,41 @@ impl InstancedMeshRenderer {
         Ok(self)
     }
 
-    /// Whether this batch participates in shadow-map passes.
-    pub const fn casts_shadows(&self) -> bool {
-        self.casts_shadows
+    /// How this batch participates in shadow-map and scene passes.
+    pub const fn shadow_casting_mode(&self) -> ShadowCastingMode {
+        self.shadow_casting_mode
     }
 
-    /// Set whether this batch casts shadows.
-    pub fn set_casts_shadows(&mut self, casts_shadows: bool) {
-        self.casts_shadows = casts_shadows;
+    /// Set how this batch participates in shadow-map and scene passes.
+    pub fn set_shadow_casting_mode(&mut self, shadow_casting_mode: ShadowCastingMode) {
+        self.shadow_casting_mode = shadow_casting_mode;
     }
 
-    /// Builder setting [`Self::casts_shadows`].
+    /// Builder setting [`Self::shadow_casting_mode`].
     #[must_use]
-    pub const fn with_casts_shadows(mut self, casts_shadows: bool) -> Self {
-        self.casts_shadows = casts_shadows;
+    pub const fn with_shadow_casting_mode(mut self, shadow_casting_mode: ShadowCastingMode) -> Self {
+        self.shadow_casting_mode = shadow_casting_mode;
+        self
+    }
+
+    /// Whether this batch receives direct shadow maps and screen-space contact
+    /// shadows. Cloud shadows, baked lightmaps, probes, and ambient light are
+    /// unaffected.
+    pub const fn receive_shadows(&self) -> bool {
+        self.receive_shadows
+    }
+
+    /// Set whether this batch receives direct shadow maps and screen-space
+    /// contact shadows. Cloud shadows, baked lightmaps, probes, and ambient
+    /// light are unaffected.
+    pub fn set_receive_shadows(&mut self, receive_shadows: bool) {
+        self.receive_shadows = receive_shadows;
+    }
+
+    /// Builder setting [`Self::receive_shadows`].
+    #[must_use]
+    pub const fn with_receive_shadows(mut self, receive_shadows: bool) -> Self {
+        self.receive_shadows = receive_shadows;
         self
     }
 
@@ -463,7 +501,8 @@ pub(crate) fn apply_clear(target: &mut InstancedMeshRenderer) {
 pub struct InstancedMeshHeader {
     pub mesh: MeshRef,
     pub material: MaterialId,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: ShadowCastingMode,
+    pub receive_shadows: bool,
     pub sort_layer: SortLayer,
     pub sort_order: SortOrder,
     pub space: InstanceSpace,
@@ -475,7 +514,8 @@ impl InstancedMeshHeader {
         Self {
             mesh: renderer.mesh(),
             material: renderer.material(),
-            casts_shadows: renderer.casts_shadows(),
+            shadow_casting_mode: renderer.shadow_casting_mode(),
+            receive_shadows: renderer.receive_shadows(),
             sort_layer: renderer.sort_layer(),
             sort_order: renderer.sort_order(),
             space: renderer.space(),
@@ -500,7 +540,8 @@ pub(crate) fn check_set_header(
 pub(crate) fn apply_set_header(target: &mut InstancedMeshRenderer, header: InstancedMeshHeader) {
     apply_set_mesh(target, header.mesh);
     target.material = header.material;
-    target.casts_shadows = header.casts_shadows;
+    target.shadow_casting_mode = header.shadow_casting_mode;
+    target.receive_shadows = header.receive_shadows;
     target.sort_layer = header.sort_layer;
     target.sort_order = header.sort_order;
     target.space = header.space;

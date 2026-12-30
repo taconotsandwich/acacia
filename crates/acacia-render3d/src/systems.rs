@@ -7,7 +7,7 @@ use acacia_render::CullingParams;
 
 use crate::camera_selection3d::{ExclusiveCamera3D, select_main_camera_3d};
 use crate::camera3d::Camera3D;
-use crate::components::{BillboardRenderer, MeshFilter};
+use crate::components::{BillboardRenderer, MeshFilter, MeshRenderer};
 use crate::instance_buffer::billboard_bounding_radius;
 use crate::instanced_mesh::InstancedMeshRenderer;
 use crate::runtime_mesh::RuntimeMeshRegistry;
@@ -73,6 +73,7 @@ type CullRenderableQuery<'w> = Query<
         Entity,
         &'static WorldTransform3D,
         &'static MeshFilter,
+        Option<&'static MeshRenderer>,
         Option<&'static RenderLayers>,
         Option<&'static crate::SkinnedMeshRenderer>,
     ),
@@ -126,7 +127,12 @@ pub fn frustum_cull_system(
     let frustum = camera.frustum(&cam_transform);
     let runtime_meshes = runtime_meshes.as_deref();
 
-    for (entity, transform, mesh_filter, layers, skinned) in renderables.iter() {
+    for (entity, transform, mesh_filter, mesh_renderer, layers, skinned) in renderables.iter() {
+        if mesh_renderer.is_some_and(|renderer| {
+            !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode)
+        }) {
+            continue;
+        }
         let entity_layers = layers.copied().unwrap_or_default();
         if !entity_layers.intersects(camera.culling_mask) {
             continue;
@@ -165,9 +171,15 @@ pub fn cull_3d_entities(world: &World, params: &CullingParams) -> Vec<Entity> {
         Entity,
         &WorldTransform3D,
         &MeshFilter,
+        Option<&MeshRenderer>,
         Option<&RenderLayers>,
         Option<&crate::SkinnedMeshRenderer>,
-    ), Active, ()>(|(entity, transform, mesh_filter, layers, skinned)| {
+    ), Active, ()>(|(entity, transform, mesh_filter, mesh_renderer, layers, skinned)| {
+        if mesh_renderer.is_some_and(|renderer| {
+            !acacia_core::engine::shadow_casting_mode_draws_in_scene(renderer.shadow_casting_mode)
+        }) {
+            return;
+        }
         let entity_layers = layers.copied().unwrap_or_default();
         if !entity_layers.intersects(culling_mask) {
             return;

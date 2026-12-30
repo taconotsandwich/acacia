@@ -3,7 +3,7 @@
 //! whether it casts shadows. Tools that turn a model into other assets read
 //! them through here rather than knowing 3D rendering.
 
-use acacia_core::{AssetId, Entity};
+use acacia_core::{AssetId, Entity, ShadowCastingMode};
 use acacia_ecs::{World, WorldTransform3D};
 
 /// The mesh one node of a loaded model draws.
@@ -12,7 +12,7 @@ pub struct ModelMesh {
     pub mesh: AssetId,
     pub material: AssetId,
     pub transform: WorldTransform3D,
-    pub casts_shadows: bool,
+    pub shadow_casting_mode: ShadowCastingMode,
 }
 
 /// How the package that draws meshes reads the mesh an entity draws: `None`

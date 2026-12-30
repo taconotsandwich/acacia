@@ -30,7 +30,7 @@ fn set_static_gi_forwards_indices_to_static_instance_batches() {
             material: acacia_render3d::MaterialId(AssetId::NIL),
             range: InstanceRange { first: 0, count: 1 },
             bounds: Aabb3D::ZERO,
-            casts_shadows: false,
+            shadow_casting_mode: acacia_core::ShadowCastingMode::Off,
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

@@ -63,6 +63,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     let packed_meta = gbuffer_gi(packed_albedo);
     var receiver_gi = 0u;
     var receiver_layers = 1u;
+    var receiver_receive_shadows = 1u;
     if gbuffer_header_model(model.r) == SHADING_MODEL_INLINE_LAYERS {
         receiver_layers = packed_meta;
     } else {
@@ -72,6 +73,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
             let no_lightmap = (packed_meta & GBUFFER_RECEIVER_NO_LIGHTMAP) != 0u;
             receiver_gi = select(receiver.gi_index, 0u, no_lightmap);
             receiver_layers = receiver.layer_mask;
+            receiver_receive_shadows = select(1u, 0u, (receiver.flags & INSTANCE_FLAG_NO_RECEIVE_SHADOWS) != 0u);
         }
     }
     let base = pbr_surface_base(
@@ -87,6 +89,7 @@ fn fs_main(in: FullscreenOutput) -> DeferredLightingOutput {
     var surface = decode_gbuffer_slab(base, model, emissive_sample.a);
     surface.gi_index = receiver_gi;
     surface.lightmap_uv = gbuffer_lightmap_uv(packed_normal);
+    surface.receive_shadows = receiver_receive_shadows;
 
     let world_pos = reconstruct_world_position(in.uv, depth, camera.inv_view_proj);
     let view_dir = normalize(camera.camera_position - world_pos);
