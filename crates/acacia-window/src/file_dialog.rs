@@ -354,6 +354,11 @@ pub fn check_file_dialog_options(options: &FileDialogOptions) -> Result<(), Wind
                 "file dialog filter name must not be empty".to_owned(),
             ));
         }
+        if filter.name.contains('\0') {
+            return Err(WindowError::InvalidFileDialogFilter(
+                "file dialog filter name must not contain NUL".to_owned(),
+            ));
+        }
         if filter.extensions.is_empty() {
             return Err(WindowError::InvalidFileDialogFilter(format!(
                 "file dialog filter {:?} must list at least one extension",

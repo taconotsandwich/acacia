@@ -2,7 +2,6 @@
 using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Text;
-using Acacia.Engine.Rendering;
 using Acacia.Engine.Window;
 using Xunit;
 
@@ -34,7 +33,6 @@ public sealed class WindowDesktopNativeTests : IDisposable
         "acacia_window_file_dialog_async_dispose",
         "acacia_window_get_keep_screen_awake_by_id",
         "acacia_window_set_keep_screen_awake_by_id",
-        "acacia_window_set_icon_by_id",
         "acacia_error_get_last",
         "acacia_error_clear",
     ];
@@ -319,49 +317,6 @@ public sealed class WindowDesktopNativeTests : IDisposable
             main.KeepScreenAwake = true;
             Assert.Equal(1, NativeTestFixtures.acacia_test_window_backend_serve_keep_screen_awake(0));
             Assert.False(main.KeepScreenAwake);
-        }
-        finally
-        {
-            Assert.NotEqual((byte)0, NativeTestFixtures.acacia_test_world_uninstall(world));
-        }
-    }
-
-    [Fact]
-    public void SetIconAcceptsRuntimeAndEmptyTexturesAndRefusesRenderOrMissingRendering()
-    {
-        if (
-            !NativeFfiFixture.IsAvailable(
-                "window.desktop.set-icon",
-                [
-                    .. DesktopExports,
-                    "acacia_runtime_texture_create",
-                    "acacia_runtime_texture_destroy",
-                    "acacia_render_texture_create",
-                    "acacia_render_texture_destroy",
-                ]
-            )
-        )
-            return;
-
-        ulong world = NativeTestFixtures.acacia_test_world_install();
-        Assert.NotEqual(0ul, world);
-        try
-        {
-            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_install());
-            var main = Window.Window.Main;
-
-            using var runtimeTex = new RuntimeTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
-            using var renderTex = new RenderTexture(4, 4, TextureFormat.Rgba8UnormSrgb);
-
-            main.SetIcon(TextureRef.From(runtimeTex));
-            main.SetIcon(TextureRef.Empty);
-            Assert.Throws<InvalidOperationException>(() => main.SetIcon(TextureRef.From(renderTex)));
-
-            // Without acacia-rendering resolver, non-empty throws PlatformNotSupportedException
-            // (matching Cursor.SetCursor), while TextureRef.Empty still restores default.
-            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_window_backend_disable_icon_resolver());
-            Assert.Throws<PlatformNotSupportedException>(() => main.SetIcon(TextureRef.From(runtimeTex)));
-            main.SetIcon(TextureRef.Empty);
         }
         finally
         {

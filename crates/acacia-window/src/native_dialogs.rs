@@ -10,8 +10,8 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 
 use crate::{
-    NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID, WindowFileDialogId, WindowFileDialogMode,
-    WindowFileDialogs, WindowId, Windows,
+    FileDialogFilter, NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID, WindowFileDialogId,
+    WindowFileDialogMode, WindowFileDialogs, WindowId, Windows,
 };
 
 pub enum FileDialogAction {
@@ -182,7 +182,7 @@ fn show_file_dialogs(world: &mut World) {
             if let Some(default_name) = &request.default_name {
                 dialog = dialog.set_file_name(default_name);
             }
-            for filter in &request.filters {
+            for filter in rfd_filters(&request.filters, cfg!(target_os = "macos")) {
                 dialog = dialog.add_filter(&filter.name, &filter.extensions);
             }
             let parent = world
@@ -236,3 +236,24 @@ fn show_file_dialogs(world: &mut World) {
         demand.request_frame();
     }
 }
+
+/// Filters forwarded to `rfd::AsyncFileDialog::add_filter`.
+///
+/// On macOS, `rfd` flattens every filter's extensions into a single
+/// `setAllowedFileTypes` array without wildcard expansion, so any `"*"`
+/// wildcard omits filters altogether so the panel accepts every file.
+fn rfd_filters(filters: &[FileDialogFilter], macos: bool) -> &[FileDialogFilter] {
+    if macos
+        && filters
+            .iter()
+            .any(|filter| filter.extensions.iter().any(|ext| ext == "*"))
+    {
+        &[]
+    } else {
+        filters
+    }
+}
+
+#[cfg(test)]
+#[path = "tests/native_dialogs.rs"]
+mod tests;

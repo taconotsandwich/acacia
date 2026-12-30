@@ -3854,6 +3854,12 @@ files = [
 ]
 
 [[projects.groups]]
+requirements = [["acacia-rendering"], ["acacia-window"]]
+files = [
+  "WindowIconNativeTests.cs",
+]
+
+[[projects.groups]]
 requirements = [["acacia-rendering"]]
 files = [
   "ColorVisionTests.cs",

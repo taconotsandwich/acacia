@@ -122,6 +122,7 @@ fn filter_validation_rejects_dots_empty_and_partial_wildcards_and_accepts_star()
         ("Backslash", vec!["a\\b"]),
         ("Whitespace", vec!["png "]),
         ("Nul", vec!["png\0"]),
+        ("Name\0Nul", vec!["png"]),
     ];
     for (name, exts) in bad_cases {
         let options = FileDialogOptions {
