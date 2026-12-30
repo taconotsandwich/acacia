@@ -1,5 +1,5 @@
 use super::*;
-use crate::ffi_types::{FfiDiscLight, FfiRectLight};
+use crate::ffi_types::{FfiDiscLight, FfiLightBakeMode, FfiRectLight};
 
 /// The getter of a value an area light derives.
 type Derived = for<'a> extern "C" fn(FfiEntity, Out<'a, f32>) -> StatusCode;
@@ -41,6 +41,7 @@ fn rect_light_round_trips_its_shape_and_derives_luminance_and_range() {
             contact_shadows: 1,
             use_color_temperature: 1,
             has_shadow_bias: 1,
+            bake_mode: FfiLightBakeMode::MIXED,
         };
         let expected_range = |data: &FfiRectLight| {
             RectLight::default()
@@ -146,6 +147,7 @@ fn disc_light_round_trips_its_shape_and_derives_luminance_and_range() {
             contact_shadows: 0,
             use_color_temperature: 0,
             has_shadow_bias: 0,
+            bake_mode: FfiLightBakeMode::MIXED,
         };
         let expected_range = |data: &FfiDiscLight| {
             DiscLight::default()

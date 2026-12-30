@@ -252,6 +252,9 @@ public sealed partial class RectLight : Component3D
         }
     }
 
+    /// <summary>How this light splits direct and indirect lighting between runtime and baked GI.</summary>
+    public LightBakeMode BakeMode => ReadData().BakeMode;
+
     private static void ThrowIfFailed(StatusCode status)
     {
         if (status != StatusCode.Ok)

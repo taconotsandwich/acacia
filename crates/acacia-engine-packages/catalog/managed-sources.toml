@@ -2005,6 +2005,7 @@ files = [
   "Rendering3D/EnvironmentEffects.cs",
   "Enablement/Camera3D.g.cs",
   "Lighting3D/Light3DException.cs",
+  "Lighting3D/LightBakeMode.cs",
   "Lighting3D/DirectionalLight3D.cs",
   "Enablement/DirectionalLight3D.g.cs",
   "Lighting3D/PointLight3D.cs",

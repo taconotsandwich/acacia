@@ -1965,6 +1965,7 @@ internal struct FfiDirectionalLight3D
     public AtmosphereLight AtmosphereLight;
     public byte UseColorTemperature;
     public byte HasShadowBias;
+    public LightBakeMode BakeMode;
 }
 
 #endif
@@ -1989,6 +1990,7 @@ internal struct FfiPointLight3D
     public byte ContactShadows;
     public byte UseColorTemperature;
     public byte HasShadowBias;
+    public LightBakeMode BakeMode;
 }
 
 #endif
@@ -2015,6 +2017,7 @@ internal struct FfiSpotLight3D
     public byte ContactShadows;
     public byte UseColorTemperature;
     public byte HasShadowBias;
+    public LightBakeMode BakeMode;
 }
 
 #endif
@@ -2038,6 +2041,7 @@ internal struct FfiRectLight
     public byte ContactShadows;
     public byte UseColorTemperature;
     public byte HasShadowBias;
+    public LightBakeMode BakeMode;
 }
 
 #endif
@@ -2060,6 +2064,7 @@ internal struct FfiDiscLight
     public byte ContactShadows;
     public byte UseColorTemperature;
     public byte HasShadowBias;
+    public LightBakeMode BakeMode;
 }
 
 #endif

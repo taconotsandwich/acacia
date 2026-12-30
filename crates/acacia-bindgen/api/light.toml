@@ -9,6 +9,18 @@ public = true
 variants = ["None", "Primary", "Secondary"]
 
 [[types]]
+name = "LightBakeMode"
+namespace = "Acacia.Engine.Lighting3D"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "rendering3d"
+public = true
+skip_csharp = true
+package = "acacia-rendering3d"
+variants = ["Realtime", "Mixed", "Baked"]
+
+[[types]]
 name = "Light3DError"
 namespace = "Acacia.Engine.Lighting3D"
 kind = "enum"
@@ -63,6 +75,7 @@ fields = [
     { name = "atmosphere_light", type = "AtmosphereLight" },
     { name = "use_color_temperature", type = "u8" },
     { name = "has_shadow_bias", type = "u8" },
+    { name = "bake_mode", type = "LightBakeMode" },
 ]
 
 [[types]]
@@ -90,6 +103,7 @@ fields = [
     { name = "contact_shadows", type = "u8" },
     { name = "use_color_temperature", type = "u8" },
     { name = "has_shadow_bias", type = "u8" },
+    { name = "bake_mode", type = "LightBakeMode" },
 ]
 
 [[types]]
@@ -119,6 +133,7 @@ fields = [
     { name = "contact_shadows", type = "u8" },
     { name = "use_color_temperature", type = "u8" },
     { name = "has_shadow_bias", type = "u8" },
+    { name = "bake_mode", type = "LightBakeMode" },
 ]
 
 [[types]]
@@ -145,6 +160,7 @@ fields = [
     { name = "contact_shadows", type = "u8" },
     { name = "use_color_temperature", type = "u8" },
     { name = "has_shadow_bias", type = "u8" },
+    { name = "bake_mode", type = "LightBakeMode" },
 ]
 
 [[types]]
@@ -170,6 +186,7 @@ fields = [
     { name = "contact_shadows", type = "u8" },
     { name = "use_color_temperature", type = "u8" },
     { name = "has_shadow_bias", type = "u8" },
+    { name = "bake_mode", type = "LightBakeMode" },
 ]
 
 [[functions]]

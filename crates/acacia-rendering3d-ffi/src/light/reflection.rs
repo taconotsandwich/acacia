@@ -106,7 +106,7 @@ pub extern "C" fn acacia_reflection_probe_get(entity: FfiEntity, out: Out<'_, Ff
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_reflection_probe_set(entity: FfiEntity, data: In<'_, FfiReflectionProbe>) -> StatusCode {
-    acacia_ffi_abi::guard(|| set_record(entity, data, KEY, MISSING, decode))
+    acacia_ffi_abi::guard(|| set_record(entity, data, KEY, MISSING, |_, data| decode(data)))
 }
 
 /// Queue one complete realtime probe capture through the existing reflection owner.
