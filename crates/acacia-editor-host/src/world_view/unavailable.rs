@@ -16,8 +16,9 @@ use glam::Vec3;
 
 use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use crate::world_view::light_handles::LightEdit;
-use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView};
-use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
+use crate::world_view::{FrameOverride, OrientationHit, ToolHandleOverlayVisual, ViewAxis, WorldView};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::GizmoCameraView;
 
 pub struct UnavailableWorldView {
     width: u32,
@@ -146,6 +147,25 @@ impl WorldView for UnavailableWorldView {
     }
 
     fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
+
+    fn set_tool_handles(&mut self, _handles: Vec<ToolHandle>, _visual: ToolHandleOverlayVisual) {}
+
+    fn tool_camera_view(&self) -> GizmoCameraView {
+        let size = glam::Vec2::new(self.width as f32, self.height as f32);
+        let cam = match self.view_mode {
+            ViewportViewMode::D2 => GizmoCameraView::orthographic_2d(glam::Vec2::ZERO, 10.0, size),
+            ViewportViewMode::D3 => GizmoCameraView::perspective(
+                Vec3::new(0.0, 0.0, 10.0),
+                Vec3::ZERO,
+                Vec3::Y,
+                core::f32::consts::FRAC_PI_3,
+                size,
+                0.1,
+                200.0,
+            ),
+        };
+        cam.with_scale_factor(self.scale_factor as f32)
+    }
 
     fn tool_view(&self) -> ToolView {
         ToolView {

@@ -1,13 +1,21 @@
 use std::f32::consts::TAU;
 
-use acacia_core::{AssetId, Color, NodePose3D};
-use acacia_editor_host::world_view::{geometry::tool_shape_wireframe, view3d::WorldView3d};
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
-use acacia_gizmos::{GizmoDepthMode, GizmoGroup, Gizmos3D};
-use glam::{Mat4, Vec3};
+use acacia_core::{Aabb3D, AssetId, Color, NodePose3D, Rect};
+use acacia_editor_host::world_view::{ToolHandleOverlayVisual, geometry::tool_shape_wireframe, view3d::WorldView3d};
+use acacia_editor_protocol::viewport::{
+    GizmoMarkerShape as ProtocolMarkerShape, ToolHandle, ToolHandleKind, ToolShape, ToolView,
+};
+use acacia_gizmos::handles::{
+    HandleVisual, draw_axis_slider, draw_bounds_2d, draw_bounds_3d, draw_button_2d, draw_button_3d, draw_free_move_2d,
+    draw_free_move_3d, draw_position_handle, draw_radius_2d, draw_radius_3d, draw_rotation_disc, draw_rotation_handle,
+    draw_scale_handle,
+};
+use acacia_gizmos::{GizmoDepthMode, GizmoGroup, GizmoMarkerShape, Gizmos2D, Gizmos3D, TransformGizmoPart};
+use glam::{Mat4, Quat, Vec2, Vec3};
 
 use super::assets::read_imported_output;
 use super::drawing::OverlayMarks;
+use super::gizmo::transform_gizmo_palette;
 use super::{ViewportRenderer, WorldViewImportStore};
 
 /// The segments a screen disc is filled with.
@@ -36,6 +44,12 @@ impl ViewportRenderer {
     /// Replace the shapes the active editor tool draws in the view.
     pub fn set_tool_shapes(&mut self, shapes: Vec<ToolShape>) {
         self.tool_shapes = shapes;
+    }
+
+    /// Replace the declarative handles and hover/active visual state for the active tool.
+    pub fn set_tool_handles(&mut self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual) {
+        self.tool_handles = handles;
+        self.tool_handle_visual = visual;
     }
 
     /// The view the active editor tool draws for: the scene view's world
@@ -265,6 +279,199 @@ impl ViewportRenderer {
         }
     }
 
+    /// Queue the active tool's declarative handles into [`Gizmos2D`] (2D view)
+    /// or [`Gizmos3D`] (3D view) using the editor viewport theme palette.
+    pub(super) fn queue_tool_handles(&mut self) {
+        if self.tool_handles.is_empty() {
+            return;
+        }
+        let is_2d_view = self.editor_2d_view_rect().is_some() || self.editor_2d_view_requested();
+        let camera = self.gizmo_camera_view();
+        let palette = transform_gizmo_palette(&self.palette());
+        let overlay = self.tool_handle_visual;
+        let handles = self.tool_handles.clone();
+        if is_2d_view {
+            let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos2D>() else {
+                return;
+            };
+            for handle in &handles {
+                if !handle.is_2d() {
+                    continue;
+                }
+                let visual = handle_visual_for(handle.id, overlay);
+                match handle.spec {
+                    ToolHandleKind::FreeMove2D {
+                        position,
+                        size_px,
+                        shape,
+                        color,
+                    } => draw_free_move_2d(
+                        &mut gizmos,
+                        Vec2::from_array(position),
+                        size_px,
+                        marker_shape(shape),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Radius2D { center, radius, color } => draw_radius_2d(
+                        &mut gizmos,
+                        Vec2::from_array(center),
+                        radius,
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Bounds2D { min, max, color } => draw_bounds_2d(
+                        &mut gizmos,
+                        Rect::from_min_max(Vec2::from_array(min), Vec2::from_array(max)),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Button2D {
+                        position,
+                        size_px,
+                        shape,
+                        color,
+                    } => draw_button_2d(
+                        &mut gizmos,
+                        Vec2::from_array(position),
+                        size_px,
+                        marker_shape(shape),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    _ => {}
+                }
+            }
+        } else {
+            let Some(mut gizmos) = self.app.world.get_resource_mut::<Gizmos3D>() else {
+                return;
+            };
+            for handle in &handles {
+                if handle.is_2d() {
+                    continue;
+                }
+                let visual = handle_visual_for(handle.id, overlay);
+                match handle.spec {
+                    ToolHandleKind::Position { position, rotation } => draw_position_handle(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        Quat::from_array(rotation),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Rotation { position, rotation } => draw_rotation_handle(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        Quat::from_array(rotation),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Scale {
+                        position,
+                        rotation,
+                        scale,
+                    } => draw_scale_handle(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        Quat::from_array(rotation),
+                        Vec3::from_array(scale),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::AxisSlider {
+                        position,
+                        direction,
+                        color,
+                    } => draw_axis_slider(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        Vec3::from_array(direction),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::FreeMove3D {
+                        position,
+                        size_px,
+                        shape,
+                        color,
+                    } => draw_free_move_3d(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        size_px,
+                        marker_shape(shape),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Radius3D {
+                        center,
+                        radius,
+                        axis,
+                        color,
+                    } => draw_radius_3d(
+                        &mut gizmos,
+                        Vec3::from_array(center),
+                        radius,
+                        Vec3::from_array(axis),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::RotationDisc {
+                        center, axis, color, ..
+                    } => draw_rotation_disc(
+                        &mut gizmos,
+                        Vec3::from_array(center),
+                        Vec3::from_array(axis),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Bounds3D { min, max, color } => draw_bounds_3d(
+                        &mut gizmos,
+                        Aabb3D::new(Vec3::from_array(min), Vec3::from_array(max)),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    ToolHandleKind::Button3D {
+                        position,
+                        size_px,
+                        shape,
+                        color,
+                    } => draw_button_3d(
+                        &mut gizmos,
+                        Vec3::from_array(position),
+                        size_px,
+                        marker_shape(shape),
+                        color.map(color_of),
+                        &camera,
+                        &palette,
+                        visual,
+                    ),
+                    _ => {}
+                }
+            }
+        }
+    }
+
     /// Forget the meshes tools drew that `changed` replaced or `removed`
     /// took away.
     pub(super) fn forget_tool_meshes(&mut self, changed: &[AssetId], removed: &[AssetId]) {
@@ -308,4 +515,38 @@ fn rotation_or_identity(rotation: Option<[f32; 4]>) -> glam::Quat {
 
 fn rgba(color: [f32; 4]) -> [u8; 4] {
     color.map(|channel| (channel.clamp(0.0, 1.0) * 255.0).round() as u8)
+}
+
+fn handle_visual_for(id: u64, overlay: ToolHandleOverlayVisual) -> HandleVisual {
+    let hovered = overlay.hovered == Some(id);
+    let active = overlay.active == Some(id);
+    HandleVisual {
+        hovered,
+        active,
+        hovered_part: if hovered {
+            overlay.hovered_part
+        } else {
+            TransformGizmoPart::None
+        },
+        active_part: if active {
+            overlay.active_part
+        } else {
+            TransformGizmoPart::None
+        },
+        hovered_face: if hovered { overlay.hovered_face } else { None },
+        active_face: if active { overlay.active_face } else { None },
+        drag_start_pose: if active { overlay.drag_start_pose } else { None },
+        drag_delta_angle: if active { overlay.drag_delta_angle } else { 0.0 },
+    }
+}
+
+fn marker_shape(shape: ProtocolMarkerShape) -> GizmoMarkerShape {
+    match shape {
+        ProtocolMarkerShape::Dot => GizmoMarkerShape::Dot,
+        ProtocolMarkerShape::Ring => GizmoMarkerShape::Ring,
+        ProtocolMarkerShape::Diamond => GizmoMarkerShape::Diamond,
+        ProtocolMarkerShape::Cross => GizmoMarkerShape::Cross,
+        ProtocolMarkerShape::Square => GizmoMarkerShape::Square,
+        ProtocolMarkerShape::SquareOutline => GizmoMarkerShape::SquareOutline,
+    }
 }

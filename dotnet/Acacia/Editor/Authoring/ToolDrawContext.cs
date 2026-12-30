@@ -14,6 +14,8 @@ public sealed partial class ToolDrawContext
 {
     private readonly ArrayBufferWriter<byte> _buffer = new();
     private readonly Utf8JsonWriter _writer;
+    private readonly List<ToolHandle> _handles = new();
+    private readonly HashSet<ulong> _handleIds = new();
     private readonly Matrix4x4 _viewProjection;
     private readonly Vector2 _viewSize;
 
@@ -22,7 +24,23 @@ public sealed partial class ToolDrawContext
         _viewProjection = viewProjection;
         _viewSize = viewSize;
         _writer = new Utf8JsonWriter(_buffer);
-        _writer.WriteStartArray();
+        _writer.WriteStartObject();
+        _writer.WriteStartArray("shapes");
+    }
+
+    /// <summary>
+    /// Declare an interactive handle for this frame. Two handles with the same <see cref="ToolHandle.Id"/>
+    /// in one draw throw an <see cref="ArgumentException"/> naming the id.
+    /// </summary>
+    public void Handle(ToolHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(handle);
+        if (!_handleIds.Add(handle.Id))
+        {
+            throw new ArgumentException($"Duplicate tool handle id {handle.Id} in one draw.", nameof(handle));
+        }
+
+        _handles.Add(handle);
     }
 
     /// <summary>A segment from <paramref name="from"/> to <paramref name="to"/>.</summary>
@@ -122,10 +140,18 @@ public sealed partial class ToolDrawContext
         return (viewProjection, new Vector2(size[0], size[1]));
     }
 
-    /// <summary>The shapes drawn, as the JSON array the native editor reads.</summary>
+    /// <summary>The shapes and handles drawn, as the JSON object the native editor reads.</summary>
     internal byte[] ToBytes()
     {
         _writer.WriteEndArray();
+        _writer.WriteStartArray("handles");
+        foreach (var handle in _handles)
+        {
+            handle.WriteTo(_writer);
+        }
+
+        _writer.WriteEndArray();
+        _writer.WriteEndObject();
         _writer.Dispose();
         return _buffer.WrittenSpan.ToArray();
     }

@@ -11,8 +11,9 @@ use acacia_node::NodeFile;
 use acacia_profiler::{ProfilerSnapshot, ProfilerTarget};
 
 use crate::viewport_contract::ImportedAssetRefresh;
-use crate::world_view::WorldView;
-use acacia_editor_protocol::viewport::{ToolShape, ToolView};
+use crate::world_view::{ToolHandleOverlayVisual, WorldView};
+use acacia_editor_protocol::viewport::{ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::GizmoCameraView;
 
 use crate::game_view_metrics::RenderBufferMetrics;
 use crate::viewport_preview_key::ViewportPreviewKey;
@@ -219,6 +220,36 @@ impl RenderCoordinator {
 
     pub fn set_viewport_tool_shapes(&self, shapes: Vec<ToolShape>) {
         self.views_mut(|views| views.viewport.set_tool_shapes(shapes));
+    }
+
+    pub fn set_viewport_tool_handles(&self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual) {
+        self.views_mut(|views| views.viewport.set_tool_handles(handles, visual));
+    }
+
+    pub fn viewport_tool_camera_view(&self) -> GizmoCameraView {
+        match self.state().views.as_ref() {
+            Some(views) => views.viewport.tool_camera_view(),
+            None => GizmoCameraView::perspective(
+                glam::Vec3::new(0.0, 0.0, 10.0),
+                glam::Vec3::ZERO,
+                glam::Vec3::Y,
+                core::f32::consts::FRAC_PI_3,
+                glam::Vec2::ONE,
+                0.1,
+                200.0,
+            ),
+        }
+    }
+
+    pub fn viewport_pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
+        self.views(|views| views.viewport.pixel_snap_2d_step(enabled))
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn viewport_world_to_screen(&self, world: glam::Vec3) -> Option<[f32; 2]> {
+        self.viewport_tool_camera_view()
+            .world_to_screen(world)
+            .map(|p| p.to_array())
     }
 
     pub fn pick_asset_preview_element(&self, normalized: [f32; 2]) -> Option<String> {

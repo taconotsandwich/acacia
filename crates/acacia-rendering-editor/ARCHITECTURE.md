@@ -111,7 +111,8 @@ Package: `acacia-rendering`. Zone: tooling.
     screen rectangle or its icon. The marquee (`viewport/box_select.rs`) is
     drawn last on the authoring overlay: the accent at 0.12, ringed in it.
 16. `GizmoCameraView` (`gizmo_camera_view`) projects 2D, 3D and no-`view_3d` views for
-    `screen_point`, `tool_view`, tool shapes, gizmos, icons and `camera_ray`; `extension_pointer` runs first-match.
+    `screen_point`, `tool_view`, tool shapes, declarative handles (2D via `Gizmos2D`, 3D via
+    `Gizmos3D`, styled by `TransformGizmoPalette`), gizmos, icons and `camera_ray`.
 
 ## Dependencies
 

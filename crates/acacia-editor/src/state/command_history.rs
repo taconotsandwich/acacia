@@ -6,14 +6,21 @@ use super::console::ConsoleEntry;
 use super::operation_scopes::OperationScopeError;
 use crate::{EditorHistoryReplay, EditorTransactionId};
 
+/// An open undo operation scope that can either commit as one undo step or
+/// abort and roll back every edit recorded inside it.
+#[derive(Clone, Debug)]
+pub struct AbortableOperationScope {
+    pub(crate) id: u64,
+    recorded_start: usize,
+    selection: SelectionState,
+    viewport_status: String,
+}
+
 /// An open multi-node Inspector edit scope that groups per-target commands into
 /// one undo step while keeping the multi-selection intact across commit, undo
 /// and redo.
 pub(crate) struct MultiEditScope {
-    id: u64,
-    recorded_start: usize,
-    selection: SelectionState,
-    viewport_status: String,
+    inner: AbortableOperationScope,
 }
 
 impl EditorState {
@@ -105,15 +112,14 @@ impl EditorState {
         self.history.scopes = previous.history.scopes.carried_over();
     }
 
-    /// Begin a multi-node edit scope that groups all recorded commands into one
-    /// undo step and preserves the current selection across commit, undo and
-    /// redo.
-    pub(crate) fn begin_multi_edit_scope(&mut self, label: &str) -> MultiEditScope {
+    /// Begin an undo operation scope that may later commit via
+    /// [`Self::end_operation_scope`] or roll back via [`Self::abort_operation_scope`].
+    pub(crate) fn begin_abortable_operation_scope(&mut self, label: &str) -> AbortableOperationScope {
         let selection = self.current_selection();
         let viewport_status = self.viewport_status.clone();
         let recorded_start = self.history.scopes.recorded_len();
         let id = self.history.scopes.begin(label);
-        MultiEditScope {
+        AbortableOperationScope {
             id,
             recorded_start,
             selection,
@@ -121,9 +127,36 @@ impl EditorState {
         }
     }
 
+    /// Abort `scope` (and any inner scopes opened inside it), undo every state
+    /// command recorded since it began, restore selection and status, and return
+    /// the aborted transaction ids newest-first.
+    pub(crate) fn abort_operation_scope(
+        &mut self,
+        scope: AbortableOperationScope,
+    ) -> Result<Vec<EditorTransactionId>, OperationScopeError> {
+        let recorded = self.history.scopes.abort(scope.id, scope.recorded_start)?;
+        let mut transaction_ids = Vec::new();
+        for command in recorded.iter().rev() {
+            transaction_ids.extend(command.transaction_ids().into_iter().rev());
+            command.undo(self);
+        }
+        self.apply_selection_state(&scope.selection, &scope.viewport_status);
+        Ok(transaction_ids)
+    }
+
+    /// Begin a multi-node edit scope that groups all recorded commands into one
+    /// undo step and preserves the current selection across commit, undo and
+    /// redo.
+    pub(crate) fn begin_multi_edit_scope(&mut self, label: &str) -> MultiEditScope {
+        MultiEditScope {
+            inner: self.begin_abortable_operation_scope(label),
+        }
+    }
+
     /// Commit `scope`, rewriting every recorded command's saved selections to
     /// the original multi-selection and restoring that selection live.
     pub(crate) fn commit_multi_edit_scope(&mut self, scope: MultiEditScope) {
+        let scope = scope.inner;
         for command in self.history.scopes.recorded_commands_from_mut(scope.recorded_start) {
             for selection in command.selections_mut() {
                 *selection = scope.selection.clone();
@@ -139,12 +172,7 @@ impl EditorState {
     /// Roll back every command recorded inside `scope` and restore the original
     /// selection and viewport status.
     pub(crate) fn abort_multi_edit_scope(&mut self, scope: MultiEditScope) {
-        if let Ok(recorded) = self.history.scopes.abort(scope.id, scope.recorded_start) {
-            for command in recorded.iter().rev() {
-                command.undo(self);
-            }
-        }
-        self.apply_selection_state(&scope.selection, &scope.viewport_status);
+        let _ = self.abort_operation_scope(scope.inner);
     }
 
     pub(super) fn execute_command(&mut self, command: EditorCommand) {

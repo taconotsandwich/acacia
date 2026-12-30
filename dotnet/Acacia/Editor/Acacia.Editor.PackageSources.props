@@ -380,9 +380,6 @@
     <Compile Include="Viewports/GizmoRun.cs" />
     <Compile Include="Viewports/GizmoBatchResult.cs" />
     <Compile Include="Viewports/GizmoShape.cs" />
-    <Compile Include="Viewports/HandleChange.cs" />
-    <Compile Include="Viewports/HandleInteraction.cs" />
-    <Compile Include="Viewports/EditorHandles.cs" />
     <Compile Include="Inspection/InspectorGui.cs" />
     <Compile Include="Inspection/InspectorDefaultFields.cs" />
     <Compile Include="EditorRegistrationHandle.cs" />
@@ -408,6 +405,10 @@
     <Compile Include="Settings/SettingsPageDescriptor.cs" />
     <Compile Include="Settings/SettingsPage.cs" />
     <Compile Include="Authoring/ToolDrawContext.cs" />
+    <Compile Include="Authoring/ToolHandlePhase.cs" />
+    <Compile Include="Authoring/ToolHandleValue.cs" />
+    <Compile Include="Authoring/ToolHandleEvent.cs" />
+    <Compile Include="Authoring/ToolHandle.cs" />
     <Compile Include="Undo/EditorOperationKind.cs" />
     <Compile Include="Undo/EditorOperation.cs" />
     <Compile Include="Undo/CreateNodeOperation.cs" />

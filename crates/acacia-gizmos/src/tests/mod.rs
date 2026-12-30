@@ -1,5 +1,6 @@
 mod codec;
 mod config;
 mod gizmos;
+mod handles;
 mod plugin;
 mod transform_gizmo;

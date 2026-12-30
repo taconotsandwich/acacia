@@ -89,6 +89,9 @@ impl EditorServices {
         let Some(id) = id else {
             return false;
         };
+        if !captured && self.offer_tool_handle_pointer(&id, pointer) {
+            return true;
+        }
         let pressed_button = match pointer.button {
             "left" => ToolPointerButton::Primary,
             "right" => ToolPointerButton::Secondary,
@@ -177,11 +180,14 @@ impl EditorServices {
         }
     }
 
-    /// Escape in the world viewport: offer it to the active declared tool,
-    /// then cancel the viewport's own drag in progress. A tool that takes
-    /// Escape stays active; one that ignores it leaves for Select, as does a
-    /// tool whose `OnKey` fails.
+    /// Escape in the world viewport: cancel an active handle drag first, then
+    /// offer Escape to the active declared tool, then cancel the viewport's own
+    /// drag in progress. A tool that takes Escape stays active; one that ignores
+    /// it leaves for Select, as does a tool whose `OnKey` fails.
     pub fn escape_world_view(self: &Rc<Self>) -> Option<EditorCommandResult> {
+        if self.cancel_active_handle_drag() {
+            return None;
+        }
         let taken = self.extension_tool_key("Escape", true, ToolModifiers::default());
         let result = self
             .viewport_input()

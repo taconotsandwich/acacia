@@ -141,7 +141,7 @@ public sealed class Tilemap3DToolTests
         var draw = new ToolDrawContext(Matrix4x4.Identity, new(256));
         fixture.Tool.Draw(draw);
         using var document = JsonDocument.Parse(draw.ToBytes());
-        var ghost = Assert.Single(document.RootElement.EnumerateArray(), shape =>
+        var ghost = Assert.Single(document.RootElement.GetProperty("shapes").EnumerateArray(), shape =>
             shape.GetProperty("kind").GetString() == "mesh"
         );
         var expected =

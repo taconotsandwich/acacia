@@ -104,3 +104,57 @@ fn an_asset_stays_selected_whatever_world_the_panels_show() {
 
     assert_eq!(state.snapshot().selected_asset_id, "door");
 }
+
+#[test]
+fn abortable_operation_scope_commits_one_step_or_aborts_to_zero_undo_steps() {
+    use crate::session::EditorSession;
+    use acacia_editor_protocol::viewport::SnapSettings;
+
+    let mut session = EditorSession::new();
+    assert!(session.new_world(None).is_success());
+    let (created, node_id) = session.create_node_with_preset("Target", &[], crate::state::NodeDimension::D3);
+    assert!(created.is_success());
+    let node_id = node_id.unwrap();
+    assert!(session.select_node(&node_id).is_success());
+
+    // Raw viewport snapping starts unset and converts to default wire SnapSettings on the host.
+    assert_eq!(session.viewport_snapping(), None);
+    assert_eq!(crate::host::viewport_snap_settings(&session), SnapSettings::default());
+
+    // Clear prior creation history so undo stack starts empty.
+    let clear = crate::host::EditorHost::new().dispatch(
+        &mut session,
+        acacia_editor_protocol::EditorHostRequest::new("Acacia.Editor.Session.Undo.Clear"),
+    );
+    assert!(clear.is_success());
+    assert!(!session.snapshot().can_undo);
+
+    // An aborted scope rolls back edits (including leaked inner scopes) and leaves 0 undo/redo steps.
+    let scope = session.begin_abortable_operation_scope("Drag target");
+    assert!(session.rename_node(&node_id, "Step 1").is_success());
+    let _leaked_inner = session.begin_operation_scope("Nested");
+    assert!(session.rename_node(&node_id, "Step 2").is_success());
+    let aborted = session.abort_operation_scope(scope);
+    assert!(aborted.is_success(), "{}", aborted.message);
+    assert_eq!(session.operation_scope_depth(), 0);
+    assert_eq!(session.snapshot().selected_node_name, "Target");
+    assert!(!session.snapshot().can_undo);
+    assert!(!session.snapshot().can_redo);
+
+    // An empty committed scope leaves 0 undo steps.
+    let empty = session.begin_abortable_operation_scope("No edits");
+    assert!(session.end_abortable_operation_scope(empty).is_success());
+    assert!(!session.snapshot().can_undo);
+
+    // Multiple edits inside one committed scope collapse into one undo step with the scope label.
+    let drag = session.begin_abortable_operation_scope("Move vertex");
+    assert!(session.rename_node(&node_id, "Moved 1").is_success());
+    assert!(session.rename_node(&node_id, "Moved 2").is_success());
+    assert!(session.end_abortable_operation_scope(drag).is_success());
+    assert_eq!(session.operation_scope_depth(), 0);
+    assert_eq!(session.snapshot().selected_node_name, "Moved 2");
+    assert_eq!(session.editor_state().next_undo_label(), Some("Move vertex"));
+    assert!(session.undo().is_success());
+    assert_eq!(session.snapshot().selected_node_name, "Target");
+    assert!(!session.snapshot().can_undo);
+}

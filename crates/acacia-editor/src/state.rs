@@ -24,6 +24,7 @@ pub const DISABLED_COMPONENT_KEY: &str = "acacia.core.Disabled";
 mod asset_model;
 #[path = "state/command_history.rs"]
 mod command_history;
+pub use command_history::AbortableOperationScope;
 #[path = "state/command_snapshots.rs"]
 mod command_snapshots;
 #[path = "state/command_state.rs"]

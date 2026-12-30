@@ -115,6 +115,7 @@ fn a_drag_previews_the_position_and_leaves_the_others() {
     let _turn = managed_session_turn();
     let spatial = two_positions();
     spatial.select(&spatial.node("gizmo"));
+    spatial.aim_camera(along_z([1.0, 0.0, 3.0]), along_z([1.0, 4.0, 3.0]));
     spatial.pointer(WorldPointerPhase::Down, along_z([1.0, 0.0, 3.0]));
     spatial.pointer(WorldPointerPhase::Move, along_z([1.0, 4.0, 3.0]));
     let lines = spatial.drawn();

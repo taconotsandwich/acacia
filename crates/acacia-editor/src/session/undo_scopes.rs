@@ -1,5 +1,5 @@
 use super::{EditorCommandErrorKind, EditorCommandResult, EditorRefreshHint, EditorSession};
-use crate::state::ConsoleEntry;
+use crate::state::{AbortableOperationScope, ConsoleEntry};
 
 impl EditorSession {
     /// Open an undo operation scope and return its id. Every journaled edit
@@ -8,6 +8,58 @@ impl EditorSession {
     /// a scope that records nothing makes none.
     pub fn begin_operation_scope(&mut self, label: &str) -> u64 {
         self.workspace.state.begin_operation_scope(label)
+    }
+
+    /// Open an undo operation scope that can either commit via
+    /// [`Self::end_abortable_operation_scope`] or roll back every edit recorded
+    /// inside it via [`Self::abort_operation_scope`].
+    pub fn begin_abortable_operation_scope(&mut self, label: &str) -> AbortableOperationScope {
+        self.workspace.state.begin_abortable_operation_scope(label)
+    }
+
+    /// Commit `scope` through [`Self::end_operation_scope`], recording one undo
+    /// step when edits occurred and none when none did.
+    pub fn end_abortable_operation_scope(&mut self, scope: AbortableOperationScope) -> EditorCommandResult {
+        self.end_operation_scope(scope.id)
+    }
+
+    /// Roll back every edit recorded inside `scope` (including any nested scopes
+    /// opened inside it), leaving no undo or redo step.
+    pub fn abort_operation_scope(&mut self, scope: AbortableOperationScope) -> EditorCommandResult {
+        let transaction_ids = match self.workspace.state.abort_operation_scope(scope) {
+            Ok(ids) => ids,
+            Err(error) => {
+                return EditorCommandResult::failed(
+                    error.to_string(),
+                    "history",
+                    EditorCommandErrorKind::State,
+                    Vec::new(),
+                );
+            }
+        };
+        if transaction_ids.is_empty() {
+            return EditorCommandResult::succeeded(
+                "Aborted empty undo operation scope.",
+                "history",
+                vec![EditorRefreshHint::History],
+            );
+        }
+        if let Err(err) = self.workspace.undo_operation(&transaction_ids) {
+            return self.report_project_error("Abort scope failed", "history", err);
+        }
+        if let Err(err) = self.extensions.custom_operations_mut().abort(&transaction_ids) {
+            return self.report_history_failure("Abort scope failed", &err);
+        }
+        self.reconcile_presentation_selection();
+        EditorCommandResult::succeeded(
+            "Undo operation scope aborted.",
+            "history",
+            vec![
+                EditorRefreshHint::World,
+                EditorRefreshHint::Inspector,
+                EditorRefreshHint::History,
+            ],
+        )
     }
 
     /// End scope `id`. It fails when `id` is not the innermost open scope,

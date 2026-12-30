@@ -81,6 +81,147 @@ fn shell_zone_tools_ignore_unselected_pointers_and_release_cleanly() {
 }
 
 #[test]
+fn shell_zone_tools_declare_handles_and_commit_live() {
+    use std::cell::RefCell;
+    use std::collections::BTreeSet;
+    use std::rc::Rc;
+
+    use acacia_editor_protocol::routes::api::{
+        EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
+        EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D, EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
+    };
+    use acacia_editor_protocol::viewport::{
+        ToolDrawOutput, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolShape,
+    };
+    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json, native::HostRequest};
+
+    let selection_reply = Rc::new(RefCell::new(json!("zone-node")));
+    let selection_reply_ref = Rc::clone(&selection_reply);
+    let writes = Rc::new(RefCell::new(Vec::<serde_json::Value>::new()));
+    let writes_ref = Rc::clone(&writes);
+    let host = Box::new(move |request| match request {
+        HostRequest::Editor { api, arguments } => match api.as_str() {
+            EDITOR_SESSION_SELECTION_ACTIVE => Ok(selection_reply_ref.borrow().clone()),
+            EDITOR_SESSION_INSPECTOR_INSPECT => Ok(json!({
+                "components": [
+                    {
+                        "type": "Zone2D",
+                        "fields": { "Shape": "Rect", "Size": [4.0, 2.0], "BlendDistance": 0.5 }
+                    },
+                    {
+                        "type": "Zone3D",
+                        "fields": { "Shape": "Sphere", "Radius": 2.0, "BlendDistance": 0.5 }
+                    }
+                ]
+            })),
+            EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D => Ok(json!({
+                "position": [0.0, 0.0],
+                "rotation": 0.0,
+                "scale": [1.0, 1.0]
+            })),
+            EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D => Ok(json!({
+                "position": [0.0, 0.0, 0.0],
+                "rotation": [0.0, 0.0, 0.0, 1.0],
+                "scale": [1.0, 1.0, 1.0]
+            })),
+            EDITOR_SESSION_INSPECTOR_SET_VALUE => {
+                writes_ref.borrow_mut().push(arguments);
+                Ok(json!(null))
+            }
+            _ => Ok(json!(null)),
+        },
+        _ => Ok(json!(null)),
+    });
+
+    let session = LinkedEditorSession::default();
+    let plugins = BTreeSet::from(["acacia_zone_editor".to_owned()]);
+    assert_eq!(
+        session
+            .initialize(&plugins, None, &serde_json::Value::Null, host)
+            .unwrap(),
+        json!([])
+    );
+
+    let view = json!({
+        "viewProjection": glam::Mat4::IDENTITY.to_cols_array(),
+        "size": [800.0, 600.0],
+    });
+
+    // 2D zone tool emits declarative FreeMove2D handles (no ScreenSquare shapes) and writes live on Changed.
+    assert_eq!(
+        session.call("activateTool", &json!("acacia-zone.bounds-2d")).unwrap(),
+        true
+    );
+    let out_2d: ToolDrawOutput = serde_json::from_value(session.call("drawTool", &view).unwrap()).unwrap();
+    assert!(
+        !out_2d.handles.is_empty(),
+        "ZoneTool2D must declare interactive ToolHandles"
+    );
+    assert!(
+        !out_2d
+            .shapes
+            .iter()
+            .any(|s| matches!(s, ToolShape::ScreenSquare { .. })),
+        "ZoneTool2D must not draw handles as ScreenSquare shapes"
+    );
+    let plus_x_2d = out_2d
+        .handles
+        .iter()
+        .find(|h| matches!(h.spec, ToolHandleKind::FreeMove2D { position, .. } if (position[0] - 2.0).abs() < 1e-3))
+        .expect("2D +X handle");
+    for (phase, pos) in [
+        (ToolHandlePhase::Started, [2.0, 0.0]),
+        (ToolHandlePhase::Changed, [3.5, 0.0]),
+        (ToolHandlePhase::Ended, [3.5, 0.0]),
+    ] {
+        let ev = ToolHandleEvent {
+            id: plus_x_2d.id,
+            phase,
+            value: ToolHandleValue::Position2D { value: pos },
+            modifiers: ToolModifiers::default(),
+        };
+        session.call("toolHandle", &serde_json::to_value(ev).unwrap()).unwrap();
+    }
+    assert_eq!(writes.borrow().len(), 1, "Changed must write Zone2D.Size live");
+    assert_eq!(writes.borrow()[0]["componentType"], "Zone2D");
+    assert_eq!(writes.borrow()[0]["path"], "Size");
+    writes.borrow_mut().clear();
+
+    // 3D zone tool emits declarative AxisSlider handles and writes live on Changed.
+    assert_eq!(
+        session.call("activateTool", &json!("acacia-zone.bounds-3d")).unwrap(),
+        true
+    );
+    let out_3d: ToolDrawOutput = serde_json::from_value(session.call("drawTool", &view).unwrap()).unwrap();
+    let radius_3d = out_3d
+        .handles
+        .iter()
+        .find(|h| matches!(h.spec, ToolHandleKind::AxisSlider { position, .. } if (position[0] - 2.0).abs() < 1e-3))
+        .expect("3D sphere radius AxisSlider handle");
+    for (phase, pos) in [
+        (ToolHandlePhase::Started, [2.0, 0.0, 0.0]),
+        (ToolHandlePhase::Changed, [3.5, 0.0, 0.0]),
+        (ToolHandlePhase::Ended, [3.5, 0.0, 0.0]),
+    ] {
+        let ev = ToolHandleEvent {
+            id: radius_3d.id,
+            phase,
+            value: ToolHandleValue::Position3D { value: pos },
+            modifiers: ToolModifiers::default(),
+        };
+        session.call("toolHandle", &serde_json::to_value(ev).unwrap()).unwrap();
+    }
+    assert_eq!(writes.borrow().len(), 1, "Changed must write Zone3D.Radius live");
+    assert_eq!(writes.borrow()[0]["componentType"], "Zone3D");
+    assert_eq!(writes.borrow()[0]["path"], "Radius");
+
+    // Only the route's string NodeId | null response selects a node; objects are ignored.
+    *selection_reply.borrow_mut() = json!({ "selectedNode": "zone-node" });
+    let empty: ToolDrawOutput = serde_json::from_value(session.call("drawTool", &view).unwrap()).unwrap();
+    assert!(empty.handles.is_empty(), "non-string selection reply must be ignored");
+}
+
+#[test]
 fn shell_window_models_format_profile_blocks_and_debugger_reports() {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();

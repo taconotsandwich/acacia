@@ -35,15 +35,7 @@ pub(super) fn dispatch(host: &mut EditorSession, request: &EditorHostRequest) ->
             [settings.move_step, settings.rotate_degrees, settings.scale_step],
         ));
     }
-    let settings = host.viewport_snapping.map_or_else(
-        SnapSettings::default,
-        |(enabled, [move_step, rotate_degrees, scale_step])| SnapSettings {
-            enabled,
-            move_step,
-            rotate_degrees,
-            scale_step,
-        },
-    );
+    let settings = crate::host::viewport_snap_settings(host);
     EditorHostResponse::success(Some(EditorHostValue::from_json(
         serde_json::to_value(settings).expect("validated finite snap settings"),
     )))

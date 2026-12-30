@@ -31,7 +31,7 @@ Package: none. Zone: tooling.
 | crate root | Re-exports, the editor attributes among them, and the `__private` items the macros expand to |
 | `window`, `window_state`, `panels`, `gui` | Editor windows, overlays, settings pages, their DOM `Document`/`Element` GUI (`EditorGui`, `EditorDomOp`, `EditorDrawItem`, `EditorElementImage`) and saved window state |
 | `inspectors`, `curve` | Component editors, field drawers, `PropertyValue`, curve editing |
-| `tool`, `viewport`, `gizmos`, `handles` | Viewport tools, `SnapSettings`, gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`) and handle interaction |
+| `tool`, `viewport`, `gizmos` | Viewport tools (`EditorTool`, `ToolDrawContext`, declarative `ToolHandle` / `ToolHandleEvent`), `SnapSettings`, and gizmo drawing (`EditorGizmos`, `GizmoMarkerShape`) |
 | `session`, `session_error` | `EditorPluginSession` and `EditorSessionError`; `src/session/` holds commands, previews, processors and tools |
 | `linked`, `linked_editors`, `plugins` | In-process sessions and the plugin scope a session runs |
 | `native` | `HostRequest`, `GuiTarget`, `PresentationOperation`: what a linked session asks of the editor; `EditorDomOp`, `SavedWindow` |
@@ -59,11 +59,11 @@ Package: none. Zone: tooling.
    the old one) and `Err` only for a real failure, such as a retired
    owner. Callers treat `None` as not up yet and try again on a later
    update.
-4. `EditorHandles` draws in the editor theme's viewport colors, the same
-   values as `dotnet/Acacia/Editor/Viewports/EditorHandles.cs`: the axis colors and the
-   accent, each moved 35% toward white in oklab while hovered, and the
-   text color while dragged. An `EditorGizmos` shape drawn without a
-   color takes that text color, as in C#'s `EditorGizmos`.
+4. Declarative tool handles emitted through `ToolDrawContext::handle`
+   are validated for finite coordinates and unique ids per draw; the host
+   draws them with the editor theme and delivers `ToolHandleEvent` to
+   `EditorTool::on_handle`. An `EditorGizmos` shape drawn without a color
+   takes the editor theme's text color, as in C#'s `EditorGizmos`.
 5. A component editor or field drawer edits several selected nodes only
    when its attribute declares `supports_multi_edit = true`. Declarations
    read that flag without constructing a default value. An Inspector section

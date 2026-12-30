@@ -33,7 +33,7 @@ Package: `acacia-core`. Zone: tooling.
 | `profile` (`host`) | Catalog in `src/profile/schema.rs`; document and clones in `src/profile/document.rs`; field parsing and validation (`ZoneFieldValueError`) in `src/profile/values.rs`; providers and asset creation in `src/profile/inspector.rs`; `ZoneProfileWindow` in `src/profile/window.rs` (`shell`) |
 | `name_scope` (`host`) | `ZoneNameScopeProvider`, `ZoneNameChoice`, `ZoneNameDiagnostic`, `resolve_choices`, `diagnose_target` |
 | `layers` (`host`) | `ZoneLayerCatalog`, `ZoneLayerParseError`, `format_mask`, `parse_mask` |
-| `gizmos` (`host`) | Boundary and falloff primitives in `src/gizmos/geometry.rs`; picking and drags in `src/gizmos/handles.rs`; marching squares and hull edges in `src/gizmos/hull.rs` |
+| `gizmos` (`host`) | Boundary and falloff primitives in `src/gizmos/geometry.rs`; declarative `ToolHandle` builders and world-point drag evaluators in `src/gizmos/handles.rs`; marching squares and hull edges in `src/gizmos/hull.rs` |
 | `tools` (`shell`) | `ZoneTool2D`, `ZoneTool3D` |
 | `debugger` (`host` or `runtime`) | Report (`ZoneDebugQueryError`) and anchor discovery in `src/debugger/report.rs`; the authored-state evaluator in `src/debugger/session.rs` (`host`); `ZoneQueryDebuggerWindow` (`ZoneDebuggerWindowError`) in `src/debugger/window.rs` (`shell`) |
 | `runtime` (`runtime`) | `ZoneInspectionProvider` |
@@ -87,8 +87,9 @@ the falloff a query applies.
 3. Creating or cloning a profile refuses an existing path, writes the
    file atomically, imports it, and deletes the file if the import
    fails. Cloning validates and round-trips the source document.
-4. Gizmo drags commit through `EDITOR_SESSION_INSPECTOR_SET_VALUE`, so a
-   drag is an ordinary undoable property edit on the node.
+4. `ZoneTool2D` and `ZoneTool3D` declare `ToolHandle`s in `on_draw` and
+   commit live via `EDITOR_SESSION_INSPECTOR_SET_VALUE` in `on_handle`,
+   so the host drives picking, snapping, single-step undo and cancel.
 5. `discover_world_anchors` finds anchors by a field with the
    `ZoneLayers` attribute (and an optional `ZoneAnchor` field), skipping
    `Zone2D` and `Zone3D`, so camera and listener anchors need no render
@@ -98,8 +99,9 @@ the falloff a query applies.
    settings file falls back to the default `ZoneLayerSettings`.
 7. No `unsafe` code (`forbid(unsafe_code)`).
 8. Zone gizmos draw in the editor theme's `ViewportPalette`: boundary and
-   falloff band (at `ZONE_FALLOFF_ALPHA`) in the accent, hard edge and
-   handles (`ZONE_HANDLE_SIZE_PX` logical pixels square) in the text color.
+   falloff band (at `ZONE_FALLOFF_ALPHA`) in the accent, hard edge in the
+   text color, and declarative handles (`ZONE_HANDLE_SIZE_PX` square in
+   2D, axis sliders or squares in 3D) styled by the viewport theme.
 
 ## Dependencies
 

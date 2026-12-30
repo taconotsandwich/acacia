@@ -12,8 +12,11 @@ use glam::Vec3;
 
 use crate::viewport_contract::{ImportedAssetRefresh, Presentation, ViewportDebugStats, ViewportViewMode};
 use crate::world_view::light_handles::LightEdit;
-use crate::world_view::{FrameOverride, OrientationHit, ViewAxis, WorldView, WorldViewConfiguration};
-use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolShape, ToolView};
+use crate::world_view::{
+    FrameOverride, OrientationHit, ToolHandleOverlayVisual, ViewAxis, WorldView, WorldViewConfiguration,
+};
+use acacia_editor_protocol::viewport::{GizmoShape, SnapSettings, ToolHandle, ToolShape, ToolView};
+use acacia_gizmos::GizmoCameraView;
 
 pub(crate) type PointerRay = fn(f32, f32) -> ([f32; 3], [f32; 3]);
 
@@ -59,6 +62,9 @@ thread_local! {
 }
 
 /// A World View that keeps the world it is given and draws nothing.
+/// Shared perspective camera override `(eye, target, up, fov_y, far)` for test views.
+pub type TestCameraOverride = Arc<std::sync::Mutex<Option<(Vec3, Vec3, Vec3, f32, f32)>>>;
+
 pub struct TestWorldView {
     app: acacia_app::App,
     authored: Option<NodeFile>,
@@ -122,6 +128,11 @@ pub struct TestWorldView {
     pub(crate) loaded_bounds: Option<([f32; 3], [f32; 3])>,
     /// RGBA8 pixel fill returned by `capture_frame` for thumbnail tests.
     pub(crate) capture_color: [u8; 4],
+    /// Last declarative tool handles and visual state set on the test view.
+    pub(crate) tool_handles: Vec<ToolHandle>,
+    pub(crate) tool_handle_visual: ToolHandleOverlayVisual,
+    pub(crate) camera_view: Option<GizmoCameraView>,
+    camera_override: Option<TestCameraOverride>,
 }
 
 impl TestWorldView {
@@ -164,7 +175,18 @@ impl TestWorldView {
             last_drop_point: Rc::default(),
             loaded_bounds: None,
             capture_color: [0, 0, 0, 255],
+            tool_handles: Vec::new(),
+            tool_handle_visual: ToolHandleOverlayVisual::default(),
+            camera_view: None,
+            camera_override: None,
         }
+    }
+
+    /// Share a mutable perspective camera override (`(eye, target, up, fov_y, far)`)
+    /// so external package editor tests can aim this view without linking `acacia-gizmos`.
+    pub fn with_camera_override(mut self, camera: TestCameraOverride) -> Self {
+        self.camera_override = Some(camera);
+        self
     }
 
     /// Record `call` in the anchor script, when there is one: what it
@@ -525,6 +547,49 @@ impl WorldView for TestWorldView {
     }
 
     fn set_tool_shapes(&mut self, _shapes: Vec<ToolShape>) {}
+
+    fn set_tool_handles(&mut self, handles: Vec<ToolHandle>, visual: ToolHandleOverlayVisual) {
+        self.tool_handles = handles;
+        self.tool_handle_visual = visual;
+    }
+
+    fn tool_camera_view(&self) -> GizmoCameraView {
+        if let Some(shared) = &self.camera_override
+            && let Some((eye, target, up, fov_y, far)) = *shared.lock().unwrap()
+        {
+            return GizmoCameraView::perspective(
+                eye,
+                target,
+                up,
+                fov_y,
+                glam::Vec2::new(self.width as f32, self.height as f32),
+                0.1,
+                far,
+            )
+            .with_scale_factor(self.scale as f32);
+        }
+        if let Some(camera) = self.camera_view {
+            return camera;
+        }
+        let size = glam::Vec2::new(self.width as f32, self.height as f32);
+        let cam = match self.mode {
+            ViewportViewMode::D2 => GizmoCameraView::orthographic_2d(glam::Vec2::ZERO, 10.0, size),
+            ViewportViewMode::D3 => GizmoCameraView::perspective(
+                Vec3::new(0.0, 0.0, 10.0),
+                Vec3::ZERO,
+                Vec3::Y,
+                core::f32::consts::FRAC_PI_3,
+                size,
+                0.1,
+                200.0,
+            ),
+        };
+        cam.with_scale_factor(self.scale as f32)
+    }
+
+    fn pixel_snap_2d_step(&self, enabled: bool) -> Option<f32> {
+        (enabled && self.mode == ViewportViewMode::D2).then_some(0.01)
+    }
 
     fn set_ui_selection_highlight(&mut self, _acacia_id: Option<String>) {}
 

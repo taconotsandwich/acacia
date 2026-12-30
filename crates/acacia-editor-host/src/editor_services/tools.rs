@@ -9,6 +9,7 @@ use crate::managed_editor::{self, ExtensionProvider};
 use crate::render_coordinator::VIEWPORT_SINGLE_FRAME_REQUEST;
 use acacia_editor_protocol::viewport::{ToolPointerButton, ToolShape};
 
+mod handles;
 mod invocations;
 
 /// The declared tool its extension session was last told is active.
@@ -23,6 +24,8 @@ pub(super) struct ExtensionTool {
     operation_scope_depth: Option<usize>,
     /// What the active tool last drew.
     shapes: Vec<ToolShape>,
+    /// Declarative handles declared by the active tool and their drag state.
+    handles: handles::ToolHandleState,
     /// Validation errors already reported for this extension load.
     reported: HashSet<String>,
 }
@@ -70,6 +73,9 @@ impl EditorServices {
                 }
             }
         }
+        if snapshot.active_tool.as_str() != id {
+            self.abort_active_handle_drag_deferred();
+        }
         let result = self.session.borrow_mut().activate_tool(id);
         if result.is_success() {
             self.render.request_viewport(VIEWPORT_SINGLE_FRAME_REQUEST);
@@ -95,19 +101,26 @@ impl EditorServices {
     /// deactivated and runs the new one's `OnActivated`, which may change
     /// the session. Returns whether anything changed.
     pub fn sync_active_tool(self: &Rc<Self>) -> bool {
+        self.flush_pending_handle_cancel();
         let settled = self.session.borrow_mut().settle_declared_tool();
-        let target = {
-            let session = self.session.borrow();
-            let id = session.active_tool();
-            id.builtin().is_none().then(|| id.as_str().to_owned())
-        };
+        let desired_tool = self.session.borrow().active_tool().clone();
+        let target = desired_tool
+            .builtin()
+            .is_none()
+            .then(|| desired_tool.as_str().to_owned());
         if target == self.extension_tool.borrow().active {
             return settled;
+        }
+        // Cancel any active handle drag before OnWillBeDeactivated runs.
+        self.cancel_active_handle_drag();
+        if *self.session.borrow().active_tool() != desired_tool {
+            let _ = self.session.borrow_mut().activate_tool(desired_tool.as_str());
         }
         let _scope = self.extension_scope();
         let previous = {
             let mut tool = self.extension_tool.borrow_mut();
             tool.captured = None;
+            tool.handles.clear();
             tool.active.take()
         };
         if let Some(previous) = previous
@@ -119,6 +132,7 @@ impl EditorServices {
         }
         self.finish_tool_operation_scope("the declared tool deactivated");
         self.set_tool_shapes(Vec::new());
+        self.push_tool_handles_to_viewport();
         if let Some(id) = target {
             self.activate_extension_tool(&id);
         }
@@ -170,40 +184,66 @@ impl EditorServices {
     /// Forget the tool state when new extension code starts: it
     /// has no tool active yet, and the next sync activates the session's.
     pub(super) fn reset_extension_tool(&self) {
+        self.abort_active_handle_drag_without_delivery();
         self.set_tool_shapes(Vec::new());
         *self.extension_tool.borrow_mut() = ExtensionTool::default();
+        self.push_tool_handles_to_viewport();
     }
 
     /// Run the active tool's `OnDraw` when the world viewport is about to
     /// draw a frame, and show what it drew. Returns whether the session
     /// changed: a route the tool called, a C#-served write signal, an
-    /// invalid shape reported, or the tool failing.
+    /// invalid shape or handle reported, or the tool failing.
     pub fn draw_extension_tool(self: &Rc<Self>) -> bool {
+        self.flush_pending_handle_cancel();
         let Some(id) = self.extension_tool.borrow().active.clone() else {
             return false;
         };
         if !self.render.viewport_frame_requested() {
             return false;
         }
+        self.run_tool_draw(&id)
+    }
+
+    pub(super) fn draw_extension_tool_for_handles(self: &Rc<Self>) -> bool {
+        let Some(id) = self.extension_tool.borrow().active.clone() else {
+            return false;
+        };
+        self.run_tool_draw(&id)
+    }
+
+    fn run_tool_draw(self: &Rc<Self>, id: &str) -> bool {
         let dispatches = self.route_dispatches.get();
         let view = self.render.viewport_tool_view();
         let drawn = {
             let _scope = self.extension_scope();
-            self.invoke_tool_draw(&id, &view)
+            self.invoke_tool_draw(id, &view)
         };
         match drawn {
-            Ok(shapes) => {
-                let (valid, errors) = self.extension_tool.borrow_mut().accept_shapes(&id, shapes);
+            Ok(output) => {
+                let (valid_shapes, errors) = {
+                    let mut tool = self.extension_tool.borrow_mut();
+                    let (valid_shapes, mut errors) = tool.accept_shapes(id, output.shapes);
+                    let mut reported = std::mem::take(&mut tool.reported);
+                    let handle_errors = tool.handles.accept_handles(id, output.handles, &mut reported);
+                    tool.reported = reported;
+                    tool.handles.mark_drawn();
+                    errors.extend(handle_errors);
+                    (valid_shapes, errors)
+                };
                 let reported_any = !errors.is_empty();
                 for error in errors {
                     self.report_tool_error(error);
                 }
-                self.set_tool_shapes(valid);
+                self.set_tool_shapes(valid_shapes);
+                self.reconcile_active_handle_after_draw();
+                self.push_tool_handles_to_viewport();
                 let managed_refresh = self.take_managed_refresh();
                 reported_any || self.route_dispatches.get() != dispatches || managed_refresh
             }
             Err(error) => {
-                self.tool_failed(&id, "OnDraw", &error);
+                self.cancel_active_handle_drag();
+                self.tool_failed(id, "OnDraw", &error);
                 true
             }
         }
@@ -257,6 +297,11 @@ impl EditorServices {
     #[cfg(any(test, feature = "test-support"))]
     pub fn extension_tool_shapes(&self) -> Vec<ToolShape> {
         self.extension_tool.borrow().shapes.clone()
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    pub fn extension_tool_handles(&self) -> Vec<acacia_editor_protocol::viewport::ToolHandle> {
+        self.extension_tool.borrow().handles.declared().to_vec()
     }
 
     fn report_tool_error(&self, error: String) {

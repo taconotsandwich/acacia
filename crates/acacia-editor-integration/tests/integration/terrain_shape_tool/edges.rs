@@ -137,8 +137,32 @@ fn transformed_point_drags_write_local_coordinates_and_draw_without_querying() {
         !tools.with(|services| services.draw_extension_tool()),
         "drawing must not dispatch editor queries every frame"
     );
-    assert!(tools.shapes.lock().unwrap().iter().any(|shape| matches!(shape,
-        ToolShape::ScreenSquare { pixels, .. } if *pixels == 8.0)));
+    let vertex_handles = tools
+        .handles
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|handle| {
+            matches!(
+                handle.spec,
+                ToolHandleKind::FreeMove2D {
+                    size_px,
+                    shape: GizmoMarkerShape::Square,
+                    ..
+                } if (size_px - 8.0).abs() < 1e-4
+            )
+        })
+        .count();
+    assert_eq!(vertex_handles, 4, "expected 4 declarative FreeMove2D vertex handles");
+    assert!(
+        !tools
+            .shapes
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|shape| matches!(shape, ToolShape::ScreenSquare { .. })),
+        "vertices must be declared as ToolHandles, not ScreenSquare tool shapes"
+    );
 }
 
 #[test]
@@ -179,6 +203,30 @@ fn point_drag_uses_the_world_viewport_snap_settings() {
     tools.pointer(WorldPointerPhase::Move, Vec2::new(-0.61, -0.36));
     tools.pointer(WorldPointerPhase::Up, Vec2::new(-0.61, -0.36));
     assert_eq!(tools.points()[0].position, Vec2::new(-0.5, -0.25));
+    assert!(tools.undo());
+    assert_eq!(tools.points(), original);
+}
+
+#[test]
+fn inserted_point_drag_uses_the_world_viewport_snap_settings() {
+    let _turn = managed_session_turn();
+    let original = square();
+    let tools = ShapeTools::new(&original, true);
+    let response = tools.request(
+        "Acacia.Editor.Window.Viewport.SnapSettings",
+        json!({
+            "id": "world", "value": {"enabled": true, "moveStep": 0.25, "rotateDegrees": 15.0, "scaleStep": 0.1}
+        }),
+    );
+    assert!(response.is_success(), "{response:?}");
+    tools.activate();
+    let midpoint = Vec2::new(0.0, -0.75);
+    tools.pointer(WorldPointerPhase::Down, midpoint);
+    tools.pointer(WorldPointerPhase::Move, Vec2::new(0.13, -0.61));
+    tools.pointer(WorldPointerPhase::Up, Vec2::new(0.13, -0.61));
+    let points = tools.points();
+    assert_eq!(points.len(), original.len() + 1);
+    assert_eq!(points[1].position, Vec2::new(0.25, -0.5));
     assert!(tools.undo());
     assert_eq!(tools.points(), original);
 }

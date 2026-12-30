@@ -169,7 +169,9 @@ use acacia_editor_host::world_view::view3d::WorldView3d;
 use acacia_core::{Entity, GizmoPivotMode, GizmoTool, TransformSpace};
 #[cfg(feature = "test-support")]
 use acacia_core::NodePose3D;
+use acacia_gizmos::handles::TransformDrag;
 use acacia_gizmos::{GizmoSnapSpec, TransformGizmoPart};
+use std::cell::Cell;
 #[cfg(any(test, feature = "test-support"))]
 use acacia_gpu_test_support::{GpuProbeFailure, GpuProbeFailureClass, gpu_action_or_skip};
 use acacia_render::CameraRenderers;
@@ -177,7 +179,6 @@ use acacia_render::config::{RenderFeatureDiagnostic, assemble_renderers};
 use acacia_render::frame_target::FrameTarget;
 pub use camera::EditorCamera;
 use camera::RenderSurface;
-use gizmo_drag::GizmoDrag;
 use readback::PendingViewportReadback;
 use screen_camera_preview::ScreenCameraPreviewTarget;
 pub use texture_presentation::PublishedFrames;
@@ -279,8 +280,8 @@ pub struct ViewportRenderer {
     /// The turn toward an axis that a click on the orientation widget
     /// started, while it runs.
     view_turn: Option<orientation::ViewTurn>,
-    /// The in-progress gizmo drag, if any.
-    gizmo_drag: Option<GizmoDrag>,
+    /// The in-progress gizmo drag and its most recent signed rotation delta angle, if any.
+    gizmo_drag: Option<(TransformDrag, Cell<f32>)>,
     /// The drag of the gizmo at an extension's anchor, while one runs.
     anchor_drag: Option<gizmo_anchor::AnchorDrag>,
     /// The grabbed handle of the active node's light, if any.
@@ -318,6 +319,9 @@ pub struct ViewportRenderer {
     extension_gizmos: Vec<acacia_editor_protocol::viewport::GizmoShape>,
     /// The shapes the active editor tool drew for the next frames.
     tool_shapes: Vec<acacia_editor_protocol::viewport::ToolShape>,
+    /// The declarative handles and visual state the active editor tool emitted.
+    tool_handles: Vec<acacia_editor_protocol::viewport::ToolHandle>,
+    tool_handle_visual: acacia_editor_host::world_view::ToolHandleOverlayVisual,
     /// The imported meshes tools drew, read on first use; `None` when the
     /// import store has none under that id.
     tool_meshes: HashMap<acacia_core::AssetId, Option<tool_overlay::ToolMesh>>,

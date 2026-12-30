@@ -4,10 +4,10 @@ use acacia_editor_protocol::viewport::ToolShape;
 use acacia_editor_rs::PropertyValue;
 use glam::{Quat, Vec2, Vec3};
 
-use super::{at, double, fields, handle, near, ray_through};
+use super::{at, double, fields, handle, near, pos2, pos3};
 use crate::spatial::{
     fields::Fields,
-    geometry::{Pose, Pose2D, Ray, WorldPose},
+    geometry::{Pose, Pose2D, WorldPose},
     gizmo::{self, Gizmo},
     handle::{FieldValue, Handle},
     room::{self, PORTAL, ROOM, ZONE_2D, ZONE_3D, ZoneAttachment},
@@ -38,8 +38,8 @@ fn extent(gizmo: &Gizmo, index: usize) -> &Handle {
         .expect("a box has an extent handle per axis")
 }
 
-fn value(handle: &Handle, ray: Ray) -> Vec3 {
-    match handle.value(ray) {
+fn value(handle: &Handle, world_point: Vec3) -> Vec3 {
+    match handle.evaluate(pos3(world_point)) {
         Some(FieldValue::Vector(value)) => value,
         other => panic!("not a vector: {other:?}"),
     }
@@ -59,11 +59,11 @@ fn a_sphere_room_draws_around_the_node_and_offers_its_radius() {
     assert_eq!(radius.component, ZONE_3D);
     assert!(near(radius.at, center + Vec3::X * 5.0));
     assert_eq!(
-        radius.value(ray_through(Vec3::new(9.0, 2.0, 0.0))),
+        radius.evaluate(pos3(Vec3::new(9.0, 2.0, 0.0))),
         Some(FieldValue::Scalar(8.0))
     );
     assert_eq!(
-        radius.value(ray_through(Vec3::new(-9.0, 2.0, 0.0))),
+        radius.evaluate(pos3(Vec3::new(-9.0, 2.0, 0.0))),
         Some(FieldValue::Scalar(0.01)),
         "the runtime refuses bounds with no size"
     );
@@ -82,7 +82,7 @@ fn a_box_room_draws_twelve_edges_and_offers_each_extent() {
     assert_eq!(y_handle.component, ZONE_3D);
     assert!(near(y_handle.at, Vec3::new(1.0, 3.0, 0.0)));
     assert_eq!(
-        value(y_handle, ray_through(Vec3::new(1.0, 7.0, 0.0))),
+        value(y_handle, Vec3::new(1.0, 7.0, 0.0)),
         Vec3::new(4.0, 14.0, 8.0),
         "a drag writes full Size on its own axis and keeps the others"
     );
@@ -96,8 +96,10 @@ fn a_turned_box_draws_and_drags_along_its_own_axes() {
     let center = Vec3::new(0.0, 0.0, 3.0);
     // The node's +X turns to world -Z, so half_x = 2 lies at z = 1.0.
     assert!(near(extent(&gizmo, 0).at, center - Vec3::Z * 2.0));
-    let along = Ray::new([20.0, 0.0, -5.0], [-1.0, 0.0, 0.0]).unwrap();
-    assert!(near(value(extent(&gizmo, 0), along), Vec3::new(16.0, 6.0, 8.0)));
+    assert!(near(
+        value(extent(&gizmo, 0), Vec3::new(0.0, 0.0, -5.0)),
+        Vec3::new(16.0, 6.0, 8.0)
+    ));
 }
 
 #[test]
@@ -163,7 +165,7 @@ fn room_and_portal_reuse_non_uniform_and_mirrored_scales_and_2d_zones() {
     assert!(near(x_handle.at, Vec3::new(3.0, 0.0, 0.0)));
     // Dragging +X handle to world x = 6.0 under 3x scale writes local Size.x = 4.0.
     assert!(near(
-        value(x_handle, ray_through(Vec3::new(6.0, 0.0, 0.0))),
+        value(x_handle, Vec3::new(6.0, 0.0, 0.0)),
         Vec3::new(4.0, 2.0, 2.0)
     ));
 
@@ -189,7 +191,7 @@ fn room_and_portal_reuse_non_uniform_and_mirrored_scales_and_2d_zones() {
         .expect("2D Rect +X handle");
     assert!((rect_x_handle.at.x - 3.0).abs() < 1e-4);
     assert_eq!(
-        rect_x_handle.value(ray_through(Vec3::new(5.0, 2.0, 0.0))),
+        rect_x_handle.evaluate(pos2(Vec2::new(5.0, 2.0))),
         Some(FieldValue::Vec2(Vec2::new(4.0, 4.0)))
     );
 

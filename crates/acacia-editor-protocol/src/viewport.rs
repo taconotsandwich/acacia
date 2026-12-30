@@ -1,6 +1,14 @@
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+#[path = "viewport_handles.rs"]
+mod handles;
+
+pub use handles::{
+    ToolDrawOutput, ToolHandle, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue,
+    validate_tool_handles,
+};
+
 /// Authoring snap preferences, shared by the managed and Rust editor APIs.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -134,7 +142,7 @@ impl GizmoMarkerShape {
     ];
 }
 
-/// Why a [`ToolShape`] or [`GizmoShape`] was rejected by host validation.
+/// Why a [`ToolShape`], [`ToolHandle`] or [`GizmoShape`] was rejected by host validation.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ShapeValidationError {
     #[error("{shape} {field} must be finite")]
@@ -145,6 +153,10 @@ pub enum ShapeValidationError {
     NegativeValue { shape: &'static str, field: &'static str },
     #[error("{shape} mesh must name a valid non-nil mesh asset")]
     InvalidMeshAsset { shape: &'static str },
+    #[error("{shape} min must not exceed max")]
+    InvalidBounds { shape: &'static str },
+    #[error("duplicate tool handle id {id} in one draw")]
+    DuplicateHandleId { id: u64 },
 }
 
 fn check_finite(shape: &'static str, field: &'static str, values: &[f32]) -> Result<(), ShapeValidationError> {

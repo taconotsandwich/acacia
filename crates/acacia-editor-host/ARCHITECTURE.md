@@ -90,13 +90,12 @@ Package: `acacia-editor`. Zone: tooling.
 10. `WorldView::set_selection` mirrors the host's node selection in its order,
     active node last (`world_view::view_selection`); 3D guides and extensions
     (`WorldViewContext::selection`) see the same selection.
-11. Left press order (`EditorServices::world_pointer`): the active declared
-    tool (none with Alt or mid-drag; a capture holds every pointer event to
-    that button's Up), orientation widget, selected light handles
-    (`world_view::light_handles`), placed move gizmo (`gizmo_anchor`,
-    `DragMode::Anchor`), extensions (`WorldView::extension_pointer`), gizmo,
-    picking. Widget press (`WorldView::orientation_at`) orbits; release
-    within `CLICK_SLOP` of an axis disc calls `WorldView::align_view`.
+11. Left press order (`EditorServices::world_pointer`): declarative `ToolHandle`s
+    (start-anchored `acacia-gizmos` drags, `SnapSettings`/`pixel_snap_2d`,
+    `AbortableOperationScope` commit or `Cancelled` rollback, 2D/3D isolation),
+    tool `OnPointer` (none with Alt or mid-drag; capture holds events to Up),
+    orientation widget, light handles, anchor gizmo, extensions, gizmo, picking.
+    Widget press orbits; release within `CLICK_SLOP` of an axis calls `align_view`.
 12. Light drags preview and commit once via `set_node_component_field`.
     Extension (`DragMode::Extension`) and gizmo (`gizmo_moved`) drags go to
     their `ViewportGestureProvider` (`WorldViewGesture`). Escape reverts a
@@ -115,12 +114,13 @@ Package: `acacia-editor`. Zone: tooling.
 
 ## Dependencies
 
-- `acacia-editor`, `acacia-fs` (`watch`), `acacia-gpu`, `acacia-editor-protocol`,
-  `acacia-editor-theme`, `acacia-editor-manifest`, `acacia-editor-rs`,
-  `acacia-import`, `acacia-project`, `acacia-scripting-build`,
-  `acacia-script-cs`, `acacia-script-manifest`, `acacia-scripting-tools`,
-  `acacia-runtime`, `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`,
-  `acacia-render`, `acacia-spline`, `acacia-window`, optional `acacia-editor-test-support`.
+- `acacia-editor`, `acacia-fs` (`watch`), `acacia-gizmos` (`authoring`),
+  `acacia-gpu`, `acacia-editor-protocol`, `acacia-editor-theme`,
+  `acacia-editor-manifest`, `acacia-editor-rs`, `acacia-import`,
+  `acacia-project`, `acacia-scripting-build`, `acacia-script-cs`,
+  `acacia-script-manifest`, `acacia-scripting-tools`, `acacia-runtime`,
+  `acacia-ui-api` (`ecs`), `acacia-ui-mount`, `acacia-events`, `acacia-render`,
+  `acacia-spline`, `acacia-window`, optional `acacia-editor-test-support`.
 - Dependents: `acacia-editor-app`, `acacia-editor-cli`, package editor crates.
 
 ## Features

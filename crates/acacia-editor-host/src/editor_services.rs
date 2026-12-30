@@ -520,6 +520,7 @@ impl EditorServices {
 
     fn release_input_context(&self, context: Option<crate::input_focus::InputContext>) {
         if context == Some(crate::input_focus::InputContext::Viewport) {
+            self.abort_active_handle_drag_deferred();
             if let Some(result) = self
                 .viewport_input
                 .borrow_mut()

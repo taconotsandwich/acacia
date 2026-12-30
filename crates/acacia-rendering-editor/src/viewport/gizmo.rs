@@ -1,5 +1,7 @@
 macro_rules! world_view_visibility {
     ($test_visibility:vis) => {
+use std::cell::Cell;
+
 use acacia_core::{Color, GizmoPivotMode, GizmoTool, NodePose3D, TransformSpace};
 use acacia_editor_theme::Rgba8;
 use acacia_editor_theme::viewport::{
@@ -8,6 +10,7 @@ use acacia_editor_theme::viewport::{
     GIZMO_PLANE_FILL_ALPHA, GIZMO_RECT_BORDER_ALPHA, GIZMO_SCREEN_RING_ALPHA, GIZMO_UNIFORM_CUBE_ALPHA,
     ViewportPalette, rgba_f32,
 };
+use acacia_gizmos::handles::TransformDrag;
 use acacia_gizmos::{
     GizmoAxis, GizmoSnapSpec, Gizmos2D, Gizmos3D, TransformGizmoPalette, TransformGizmoPart, TransformGizmoState,
     draw_transform_gizmo_2d, draw_transform_gizmo_3d,
@@ -15,7 +18,7 @@ use acacia_gizmos::{
 use glam::Vec2;
 
 use super::ViewportRenderer;
-use super::gizmo_drag::{GizmoCamera, GizmoDrag, axis_to_part, part_to_axis};
+use super::gizmo_drag::{GizmoCamera, axis_to_part, part_to_axis};
 
 impl ViewportRenderer {
     /// Set the active manipulation tool (translate / rotate / scale / universal / rect).
@@ -54,17 +57,24 @@ impl ViewportRenderer {
         self.pixel_snap_2d
     }
 
+    /// World step of one art pixel (`1 / PPU`) in the active 2D view when `enabled`, else `None`.
+    pub(super) fn pixel_snap_2d_step_if(&self, enabled: bool) -> Option<f32> {
+        if !enabled || self.editor_2d_view_rect().is_none() {
+            return None;
+        }
+        let ppu = self
+            .view_2d
+            .as_ref()
+            .and_then(|view| view.pixels_per_unit(&self.app.world))
+            .unwrap_or(100.0)
+            .max(f32::EPSILON);
+        Some(1.0 / ppu)
+    }
+
     /// Effective gizmo snap spec and whether 2D absolute `1 / PPU` grid
     /// snapping is active.
     pub(super) fn effective_gizmo_snap(&self) -> (GizmoSnapSpec, bool) {
-        if self.pixel_snap_2d && self.editor_2d_view_rect().is_some() {
-            let ppu = self
-                .view_2d
-                .as_ref()
-                .and_then(|view| view.pixels_per_unit(&self.app.world))
-                .unwrap_or(100.0)
-                .max(f32::EPSILON);
-            let pixel_step = 1.0 / ppu;
+        if let Some(pixel_step) = self.pixel_snap_2d_step_if(self.pixel_snap_2d) {
             (
                 GizmoSnapSpec {
                     enabled: true,
@@ -191,23 +201,29 @@ impl ViewportRenderer {
             return false;
         };
         let (snap, pixel_grid_snap_2d) = self.effective_gizmo_snap();
-        let Some(drag) = GizmoDrag::begin(
+        let camera = self.gizmo_camera();
+        let view_proj_3d = self
+            .view_3d
+            .as_ref()
+            .map(|view| view.view_projection(self.editor_view_pose()));
+        let cam_view = camera.to_camera_view(view_proj_3d);
+        let Some(drag) = TransformDrag::begin(
             self.gizmo_tool,
             part,
             self.gizmo_space,
             snap,
-            x,
-            y,
+            pixel_grid_snap_2d,
+            Vec2::new(x as f32, y as f32),
             start,
             origin,
-            &self.gizmo_camera(),
+            &cam_view,
         )
-        .map(|drag| drag.with_pixel_grid_snap_2d(pixel_grid_snap_2d)) else {
+        .map(|drag| drag.with_gizmo_scale(camera.screen_scale(origin))) else {
             return false;
         };
         self.gizmo_active = part;
         self.gizmo_hovered = part;
-        self.gizmo_drag = Some(drag);
+        self.gizmo_drag = Some((drag, Cell::new(0.0)));
         true
     }
 
@@ -215,8 +231,10 @@ impl ViewportRenderer {
     /// a gizmo drag, or `None` when not dragging.
     #[doc(hidden)]
     pub fn gizmo_drag_to(&self, x: f64, y: f64) -> Option<NodePose3D> {
-        let drag = self.gizmo_drag.as_ref()?;
-        drag.transform_at(x, y, &self.gizmo_camera())
+        let (drag, delta_angle) = self.gizmo_drag.as_ref()?;
+        let (pose, angle) = drag.evaluate(Vec2::new(x as f32, y as f32), &self.gizmo_camera_view())?;
+        delta_angle.set(angle);
+        Some(pose)
     }
 
     /// End the current gizmo drag.
@@ -237,7 +255,7 @@ impl ViewportRenderer {
         let pose = target.pose;
         let cam_view = self.gizmo_camera_view();
         let (start_pose, drag_delta_angle, drag_active) = match &self.gizmo_drag {
-            Some(drag) => (drag.start_pose(), drag.last_delta_angle(), true),
+            Some((drag, delta_angle)) => (drag.start_pose(), delta_angle.get(), true),
             None => (pose, 0.0, false),
         };
         let (snap, _) = self.effective_gizmo_snap();

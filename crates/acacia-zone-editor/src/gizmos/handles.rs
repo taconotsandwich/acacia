@@ -1,49 +1,11 @@
-//! Interactive drag handles, ray-picking, and undoable property commits for 2D/3D zones.
+//! Declarative drag handles and shape property evaluation for 2D/3D zones.
 
-use acacia_core::Ray;
+use acacia_editor_protocol::viewport::{GizmoMarkerShape, ToolHandle};
+use acacia_editor_theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use glam::{Mat2, Quat, Vec2, Vec3};
 
 const MIN_EXTENT: f32 = 0.01;
-
-/// Build a normalized [`Ray`] from finite viewport pointer arrays.
-pub fn picking_ray(origin: [f32; 3], direction: [f32; 3]) -> Option<Ray> {
-    let origin = Vec3::from_array(origin);
-    let dir = Vec3::from_array(direction);
-    let len_sq = dir.length_squared();
-    if !origin.is_finite() || !dir.is_finite() || len_sq <= 1e-12 {
-        return None;
-    }
-    Some(Ray::new(origin, dir / len_sq.sqrt()))
-}
-
-pub(crate) fn intersect_plane(ray: &Ray, plane_point: Vec3, plane_normal: Vec3) -> Option<Vec3> {
-    let denom = ray.direction.dot(plane_normal);
-    if denom.abs() < 1e-5 {
-        return None;
-    }
-    let t = (plane_point - ray.origin).dot(plane_normal) / denom;
-    (t >= 0.0).then(|| ray.get_point(t))
-}
-
-fn closest_point_to_point(ray: &Ray, target: Vec3) -> Vec3 {
-    let t = (target - ray.origin).dot(ray.direction).max(0.0);
-    ray.get_point(t)
-}
-
-fn closest_t_on_axis(ray: &Ray, axis_origin: Vec3, axis_dir: Vec3) -> Option<f32> {
-    let w = ray.origin - axis_origin;
-    let a = ray.direction.dot(ray.direction);
-    let b = ray.direction.dot(axis_dir);
-    let c = axis_dir.dot(axis_dir);
-    let d = ray.direction.dot(w);
-    let e = axis_dir.dot(w);
-    let denom = a * c - b * b;
-    if denom.abs() < 1e-6 {
-        return None;
-    }
-    Some((a * e - b * d) / denom)
-}
 
 /// What underlying zone property a handle modifies.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -55,6 +17,18 @@ pub enum ZoneHandleKind {
     PolygonPoint(usize),
     HullPoint(usize),
     BlendDistance,
+}
+
+impl ZoneHandleKind {
+    fn undo_label(self) -> &'static str {
+        match self {
+            Self::RectSizeAxis { .. } | Self::BoxSizeAxis { .. } => "Resize Zone",
+            Self::Radius => "Resize Zone Radius",
+            Self::HalfHeight { .. } => "Resize Zone Height",
+            Self::PolygonPoint(_) | Self::HullPoint(_) => "Move Zone Point",
+            Self::BlendDistance => "Adjust Zone Falloff",
+        }
+    }
 }
 
 /// Interactive handle positioned in 2D world space.
@@ -71,6 +45,17 @@ pub struct ZoneHandle2D {
     pub blend_distance: f32,
 }
 
+impl ZoneHandle2D {
+    /// Build a declarative [`ToolHandle`] for this 2D zone handle.
+    #[must_use]
+    pub fn to_tool_handle(&self, id: u64) -> ToolHandle {
+        ToolHandle::free_move_2d(id, self.position.to_array())
+            .with_size_px(ZONE_HANDLE_SIZE_PX)
+            .with_shape(GizmoMarkerShape::Square)
+            .with_label(self.kind.undo_label())
+    }
+}
+
 /// Interactive handle positioned in 3D world space.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoneHandle3D {
@@ -85,7 +70,23 @@ pub struct ZoneHandle3D {
     pub blend_distance: f32,
 }
 
-/// Edited property value emitted on drag/release for live preview and single atomic commit.
+impl ZoneHandle3D {
+    /// Build a declarative [`ToolHandle`] for this 3D zone handle.
+    #[must_use]
+    pub fn to_tool_handle(&self, id: u64) -> ToolHandle {
+        let label = self.kind.undo_label();
+        if self.axis.length_squared() > 1e-6 {
+            ToolHandle::axis_slider(id, self.position.to_array(), self.axis.to_array()).with_label(label)
+        } else {
+            ToolHandle::free_move_3d(id, self.position.to_array())
+                .with_size_px(ZONE_HANDLE_SIZE_PX)
+                .with_shape(GizmoMarkerShape::Square)
+                .with_label(label)
+        }
+    }
+}
+
+/// Edited property value emitted when a zone handle is dragged.
 #[derive(Clone, Debug, PartialEq)]
 pub enum EditedZoneProperty {
     Float(f32),
@@ -93,7 +94,7 @@ pub enum EditedZoneProperty {
     Vec3([f32; 3]),
 }
 
-/// Result of dragging a 2D handle to a new pointer coordinate.
+/// Result of dragging a 2D handle to a world-space point.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoneDragResult2D {
     pub shape: ZoneShape2D,
@@ -102,7 +103,7 @@ pub struct ZoneDragResult2D {
     pub value: EditedZoneProperty,
 }
 
-/// Result of dragging a 3D handle with a viewport ray.
+/// Result of dragging a 3D handle to a world-space point.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ZoneDragResult3D {
     pub shape: ZoneShape3D,
@@ -350,40 +351,14 @@ pub fn build_handles_3d(
     handles
 }
 
-/// Picks the closest 2D handle within `max_distance` of `pointer`.
-pub fn pick_handle_2d(handles: &[ZoneHandle2D], pointer: Vec2, max_distance: f32) -> Option<ZoneHandle2D> {
-    handles
-        .iter()
-        .filter_map(|handle| {
-            let d = handle.position.distance(pointer);
-            (d <= max_distance).then_some((d, handle))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, h)| h.clone())
-}
-
-/// Picks the closest 3D handle near `ray` (scaled to camera distance when `eye` is provided).
-pub fn pick_handle_3d(handles: &[ZoneHandle3D], ray: &Ray, eye: Option<Vec3>) -> Option<ZoneHandle3D> {
-    handles
-        .iter()
-        .filter_map(|handle| {
-            let closest = closest_point_to_point(ray, handle.position);
-            let dist = closest.distance(handle.position);
-            let threshold = eye.map_or(0.25, |e| (e.distance(handle.position) * 0.04).max(0.15));
-            (dist <= threshold).then_some((dist, handle))
-        })
-        .min_by(|a, b| a.0.total_cmp(&b.0))
-        .map(|(_, h)| h.clone())
-}
-
-/// Evaluates a live drag on `handle` to a 2D pointer point, returning the
-/// preview shape/falloff and exact property edit to commit on release.
-pub fn drag_handle_2d(handle: &ZoneHandle2D, pointer: Vec2) -> Option<ZoneDragResult2D> {
-    if !pointer.is_finite() {
+/// Evaluates dragging `handle` to a 2D world coordinate, returning the updated
+/// shape/falloff and property edit.
+pub fn drag_handle_2d(handle: &ZoneHandle2D, world_point: Vec2) -> Option<ZoneDragResult2D> {
+    if !world_point.is_finite() {
         return None;
     }
     let inv_rot = Mat2::from_angle(-handle.rotation);
-    let local_world = inv_rot * (pointer - handle.translation);
+    let local_world = inv_rot * (world_point - handle.translation);
     let mut next_shape = handle.shape.clone();
     let mut next_blend = handle.blend_distance;
 
@@ -444,7 +419,7 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, pointer: Vec2) -> Option<ZoneDragRe
         ZoneHandleKind::BlendDistance => {
             let geom =
                 ZoneGeometry2D::prepare(&handle.shape, handle.translation, handle.rotation, handle.scale).ok()?;
-            let proj = geom.project(pointer);
+            let proj = geom.project(world_point);
             next_blend = if proj.inside { 0.0 } else { proj.distance.max(0.0) };
             EditedZoneProperty::Float(next_blend)
         }
@@ -459,29 +434,31 @@ pub fn drag_handle_2d(handle: &ZoneHandle2D, pointer: Vec2) -> Option<ZoneDragRe
     })
 }
 
-/// Evaluates a live drag on `handle` using `ray`, returning the preview
-/// shape/falloff and exact property edit to commit on release.
-pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult3D> {
+/// Evaluates dragging `handle` to a 3D world coordinate, returning the updated
+/// shape/falloff and property edit.
+pub fn drag_handle_3d(handle: &ZoneHandle3D, world_point: Vec3) -> Option<ZoneDragResult3D> {
+    if !world_point.is_finite() {
+        return None;
+    }
     let mut next_shape = handle.shape.clone();
     let mut next_blend = handle.blend_distance;
     let inv_rot = handle.rotation.inverse();
+    let delta = world_point - handle.translation;
 
     let value = match handle.kind {
         ZoneHandleKind::BoxSizeAxis { axis, sign } => {
             let ZoneShape3D::Box { ref mut size } = next_shape else {
                 return None;
             };
-            let world_axis = handle.axis;
-            let t = closest_t_on_axis(ray, handle.translation, world_axis)?;
+            let local = inv_rot * delta;
             let s = safe_abs(handle.scale[axis]);
-            let local_signed = sign * (inv_rot * (world_axis * t))[axis];
-            let world_half = local_signed.max(MIN_EXTENT * 0.5);
+            let world_half = (local[axis] * sign).max(MIN_EXTENT * 0.5);
             let local_full = ((world_half * 2.0) / s).max(MIN_EXTENT);
             size[axis] = local_full;
             EditedZoneProperty::Vec3(size.to_array())
         }
         ZoneHandleKind::Radius => {
-            let t = closest_t_on_axis(ray, handle.translation, handle.axis)?;
+            let t = delta.dot(handle.axis);
             let max_scale = match next_shape {
                 ZoneShape3D::Sphere { .. } => safe_abs(handle.scale.x)
                     .max(safe_abs(handle.scale.y))
@@ -501,7 +478,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
             EditedZoneProperty::Float(local_r)
         }
         ZoneHandleKind::HalfHeight { .. } => {
-            let t = closest_t_on_axis(ray, handle.translation, handle.axis)?;
+            let t = delta.dot(handle.axis);
             let s = safe_abs(handle.scale.y);
             let world_hh = t.max(0.0);
             let local_hh = world_hh / s;
@@ -522,13 +499,7 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
             let ZoneShape3D::ConvexHull { ref mut points } = next_shape else {
                 return None;
             };
-            let plane_normal = if ray.direction.abs_diff_eq(Vec3::ZERO, 1e-6) {
-                Vec3::Y
-            } else {
-                -ray.direction
-            };
-            let hit = intersect_plane(ray, handle.position, plane_normal)?;
-            let local = inv_rot * (hit - handle.translation);
+            let local = inv_rot * delta;
             let unscaled = Vec3::new(
                 local.x / safe_signed(handle.scale.x),
                 local.y / safe_signed(handle.scale.y),
@@ -539,10 +510,10 @@ pub fn drag_handle_3d(handle: &ZoneHandle3D, ray: &Ray) -> Option<ZoneDragResult
         }
         ZoneHandleKind::BlendDistance => {
             let world_pt = if handle.axis.length_squared() > 1e-6 {
-                let t = closest_t_on_axis(ray, handle.translation, handle.axis).unwrap_or(0.0);
-                handle.translation + handle.axis * t.max(0.0)
+                let t = delta.dot(handle.axis).max(0.0);
+                handle.translation + handle.axis * t
             } else {
-                closest_point_to_point(ray, handle.position)
+                world_point
             };
             let geom =
                 ZoneGeometry3D::prepare(&handle.shape, handle.translation, handle.rotation, handle.scale).ok()?;

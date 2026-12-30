@@ -1,17 +1,17 @@
-//! A gizmo's draggable points: which field each writes and how a pointer's
-//! ray becomes that field's value.
+//! A gizmo's draggable handles: which field each writes, the declarative
+//! `ToolHandle` emitted to the viewport host, and how a dragged world position
+//! becomes that field's value.
 
+use acacia_editor_protocol::viewport::{GizmoMarkerShape, ToolHandle, ToolHandleValue};
 use acacia_editor_rs::PropertyValue;
 use acacia_zone_editor::gizmos::handles::{
     EditedZoneProperty, ZoneHandle2D, ZoneHandle3D, drag_handle_2d, drag_handle_3d,
 };
 use glam::{Vec2, Vec3};
 
-use super::geometry::{Pose, Ray};
+use super::geometry::{Pose, WorldPose};
 
-/// How far from a handle a ray still takes it, per unit of distance from the
-/// eye.
-const PICK_TOLERANCE: f32 = 0.02;
+const HANDLE_SIZE_PX: f32 = 10.0;
 
 /// A value a drag gives a field.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -63,16 +63,15 @@ pub(crate) enum Drag {
         min: f32,
         max: f32,
     },
-    /// A position in `pose`'s space, moved across the plane through `at` that
-    /// faces the pointer.
-    Point { at: Vec3, pose: Pose },
+    /// A position in `pose`'s space.
+    Point { pose: Pose },
     /// Shared 2D zone handle delegated to `acacia-zone-editor`.
     Zone2D(Box<ZoneHandle2D>),
     /// Shared 3D zone handle delegated to `acacia-zone-editor`.
     Zone3D(Box<ZoneHandle3D>),
 }
 
-/// One draggable point of a gizmo.
+/// One draggable handle of a gizmo.
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) struct Handle {
     pub(crate) component: &'static str,
@@ -82,46 +81,94 @@ pub(crate) struct Handle {
 }
 
 impl Handle {
-    /// The field's value with the pointer on `ray`. `None` when the ray gives
-    /// no answer, as one running along the handle's axis does.
-    pub(crate) fn value(&self, ray: Ray) -> Option<FieldValue> {
+    /// Build a declarative [`ToolHandle`] for this spatial handle.
+    pub(crate) fn to_tool_handle(&self, id: u64, pose: WorldPose) -> ToolHandle {
         match &self.drag {
-            &Drag::Distance { origin, axis, min, max } => {
-                let distance = ray.nearest_on_line(origin, axis)?;
+            Drag::Distance { axis, .. } => {
+                let label = format!("Adjust {}", self.path);
+                match pose {
+                    WorldPose::TwoD(_) => ToolHandle::free_move_2d(id, self.at.truncate().to_array())
+                        .with_size_px(HANDLE_SIZE_PX)
+                        .with_shape(GizmoMarkerShape::Diamond)
+                        .with_label(label),
+                    WorldPose::ThreeD(_) => {
+                        ToolHandle::axis_slider(id, self.at.to_array(), axis.to_array()).with_label(label)
+                    }
+                }
+            }
+            Drag::Angle { .. } => {
+                let label = format!("Adjust {}", self.path);
+                match pose {
+                    WorldPose::TwoD(_) => ToolHandle::free_move_2d(id, self.at.truncate().to_array())
+                        .with_size_px(HANDLE_SIZE_PX)
+                        .with_shape(GizmoMarkerShape::Diamond)
+                        .with_label(label),
+                    WorldPose::ThreeD(_) => ToolHandle::free_move_3d(id, self.at.to_array())
+                        .with_size_px(HANDLE_SIZE_PX)
+                        .with_shape(GizmoMarkerShape::Diamond)
+                        .with_label(label),
+                }
+            }
+            Drag::Point { .. } => ToolHandle::free_move_3d(id, self.at.to_array())
+                .with_size_px(HANDLE_SIZE_PX)
+                .with_shape(GizmoMarkerShape::Diamond)
+                .with_label("Move Emitter Position"),
+            Drag::Zone2D(handle) => handle.to_tool_handle(id),
+            Drag::Zone3D(handle) => handle.to_tool_handle(id),
+        }
+    }
+
+    /// Evaluate the field's value from a declarative handle drag payload.
+    pub(crate) fn evaluate(&self, value: ToolHandleValue) -> Option<FieldValue> {
+        match (&self.drag, value) {
+            (&Drag::Distance { origin, axis, min, max }, ToolHandleValue::Position3D { value }) => {
+                let distance = (Vec3::from_array(value) - origin).dot(axis);
                 Some(FieldValue::Scalar(bounded(distance, min, max)))
             }
-            &Drag::Angle {
-                origin,
-                forward,
-                side,
-                min,
-                max,
-            } => {
-                let point = ray.on_plane(origin, forward.cross(side))? - origin;
+            (&Drag::Distance { origin, axis, min, max }, ToolHandleValue::Position2D { value }) => {
+                let distance = (Vec2::from_array(value).extend(0.0) - origin).dot(axis);
+                Some(FieldValue::Scalar(bounded(distance, min, max)))
+            }
+            (
+                &Drag::Angle {
+                    origin,
+                    forward,
+                    side,
+                    min,
+                    max,
+                },
+                ToolHandleValue::Position3D { value },
+            ) => {
+                let point = Vec3::from_array(value) - origin;
                 let half = point.dot(side).atan2(point.dot(forward)).abs();
                 Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
             }
-            &Drag::Point { at, pose } => {
-                let point = ray.on_plane(at, ray.direction())?;
-                Some(FieldValue::Vector(pose.local(point)))
+            (
+                &Drag::Angle {
+                    origin,
+                    forward,
+                    side,
+                    min,
+                    max,
+                },
+                ToolHandleValue::Position2D { value },
+            ) => {
+                let point = Vec2::from_array(value).extend(0.0) - origin;
+                let half = point.dot(side).atan2(point.dot(forward)).abs();
+                Some(FieldValue::Scalar(bounded(half.to_degrees() * 2.0, min, max)))
             }
-            Drag::Zone2D(handle) => {
-                let point = ray
-                    .on_plane(Vec3::ZERO, Vec3::Z)
-                    .or_else(|| ray.on_plane(Vec3::ZERO, Vec3::NEG_Z))
-                    .map(Vec3::truncate)
-                    .unwrap_or_else(|| ray.origin().truncate());
-                let result = drag_handle_2d(handle, point)?;
+            (&Drag::Point { pose }, ToolHandleValue::Position3D { value }) => {
+                Some(FieldValue::Vector(pose.local(Vec3::from_array(value))))
+            }
+            (Drag::Zone2D(handle), ToolHandleValue::Position2D { value }) => {
+                let result = drag_handle_2d(handle, Vec2::from_array(value))?;
                 Some(edited_zone_to_field(result.value))
             }
-            Drag::Zone3D(handle) => {
-                let zone_ray = acacia_zone_editor::gizmos::handles::picking_ray(
-                    ray.origin().to_array(),
-                    ray.direction().to_array(),
-                )?;
-                let result = drag_handle_3d(handle, &zone_ray)?;
+            (Drag::Zone3D(handle), ToolHandleValue::Position3D { value }) => {
+                let result = drag_handle_3d(handle, Vec3::from_array(value))?;
                 Some(edited_zone_to_field(result.value))
             }
+            _ => None,
         }
     }
 }
@@ -132,14 +179,4 @@ fn edited_zone_to_field(value: EditedZoneProperty) -> FieldValue {
         EditedZoneProperty::Vec2(v) => FieldValue::Vec2(Vec2::from_array(v)),
         EditedZoneProperty::Vec3(v) => FieldValue::Vector(Vec3::from_array(v)),
     }
-}
-
-/// The handle `ray` takes: the nearest within reach.
-pub(crate) fn pick(handles: &[Handle], ray: Ray) -> Option<&Handle> {
-    handles
-        .iter()
-        .map(|handle| (handle, ray.distance_to(handle.at)))
-        .filter(|(handle, distance)| *distance <= ray.origin().distance(handle.at) * PICK_TOLERANCE)
-        .min_by(|(_, a), (_, b)| a.total_cmp(b))
-        .map(|(handle, _)| handle)
 }

@@ -1,14 +1,17 @@
-use acacia_editor_protocol::viewport::ToolShape;
+use std::collections::HashSet;
+
 #[cfg(feature = "plugin")]
 use acacia_editor_protocol::viewport::ToolView;
+use acacia_editor_protocol::viewport::{ShapeValidationError, ToolShape};
 use acacia_input_core::Key;
 
 pub use acacia_editor_protocol::viewport::{
-    ToolModifiers, ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
+    ToolDrawOutput, ToolHandle, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolModifiers,
+    ToolPointerButton, ToolPointerEvent, ToolPointerPhase, ToolResponse,
 };
 
-/// Why a [`ToolDrawContext`] geometry or projection call was rejected.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
+/// Why a [`ToolDrawContext`] geometry, handle or projection call was rejected.
+#[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum ToolDrawError {
     #[error("Tool drawing coordinates and colors must be finite")]
     NonFiniteValue,
@@ -18,6 +21,10 @@ pub enum ToolDrawError {
     NilMeshAsset,
     #[error("Tool screen shapes need a finite, non-negative pixel size")]
     InvalidScreenSize,
+    #[error("duplicate tool handle id {id} in one draw")]
+    DuplicateHandleId { id: u64 },
+    #[error("{0}")]
+    InvalidHandle(#[from] ShapeValidationError),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -34,6 +41,8 @@ pub struct ToolDrawContext {
     view_projection: glam::Mat4,
     size: [f32; 2],
     shapes: Vec<ToolShape>,
+    handles: Vec<ToolHandle>,
+    handle_ids: HashSet<u64>,
 }
 
 impl ToolDrawContext {
@@ -46,7 +55,20 @@ impl ToolDrawContext {
             view_projection: glam::Mat4::from_cols_array(&view.view_projection),
             size: view.size,
             shapes: Vec::new(),
+            handles: Vec::new(),
+            handle_ids: HashSet::new(),
         })
+    }
+
+    /// Declare an interactive handle for this frame. Two handles with the same
+    /// id in one draw fail with [`ToolDrawError::DuplicateHandleId`].
+    pub fn handle(&mut self, handle: ToolHandle) -> Result<(), ToolDrawError> {
+        handle.validate()?;
+        if !self.handle_ids.insert(handle.id) {
+            return Err(ToolDrawError::DuplicateHandleId { id: handle.id });
+        }
+        self.handles.push(handle);
+        Ok(())
     }
 
     pub fn line(&mut self, from: [f32; 3], to: [f32; 3], color: [f32; 4], overlay: bool) -> Result<(), ToolDrawError> {
@@ -217,7 +239,11 @@ impl ToolDrawContext {
 
     #[cfg(feature = "plugin")]
     pub(crate) fn finish(self) -> serde_json::Value {
-        serde_json::to_value(self.shapes).unwrap_or_else(|_| serde_json::Value::Array(Vec::new()))
+        serde_json::to_value(ToolDrawOutput {
+            shapes: self.shapes,
+            handles: self.handles,
+        })
+        .unwrap_or_else(|_| serde_json::json!({"shapes": [], "handles": []}))
     }
 }
 
@@ -257,6 +283,9 @@ pub trait EditorTool {
         _event: &ToolPointerEvent,
     ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)
+    }
+    fn on_handle(&mut self, _event: &ToolHandleEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Ok(())
     }
     fn on_key(&mut self, _event: &ToolKeyEvent) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
         Ok(ToolResponse::Ignored)

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 
 use super::{catch_callback, catch_panic};
 use crate::{
-    EditorSessionError, EditorTool, ToolDrawContext, ToolKeyEvent, ToolPointerEvent, ToolResponse,
+    EditorSessionError, EditorTool, ToolDrawContext, ToolHandleEvent, ToolKeyEvent, ToolPointerEvent, ToolResponse,
     plugins::PluginScope, tool::EDITOR_TOOL_FACTORIES,
 };
 
@@ -195,16 +195,26 @@ impl Tools {
         }))
     }
 
+    pub(super) fn handle(&self, arguments: &Value) -> Result<Value, EditorSessionError> {
+        let Some(entry) = self.active() else {
+            return Ok(Value::Null);
+        };
+        let event: ToolHandleEvent =
+            serde_json::from_value(arguments.clone()).map_err(EditorSessionError::DecodeArguments)?;
+        call(&entry, |tool| tool.on_handle(&event))?;
+        Ok(Value::Null)
+    }
+
     pub(super) fn draw(&self, view: &Value) -> Result<Value, EditorSessionError> {
         let Some(entry) = self.active() else {
-            return Ok(json!([]));
+            return Ok(json!({"shapes": [], "handles": []}));
         };
         let mut drawing = ToolDrawContext::new(view).map_err(EditorSessionError::DecodeArguments)?;
         call(&entry, |tool| tool.on_draw(&mut drawing))?;
         Ok(if self.is_active(&entry) {
             drawing.finish()
         } else {
-            json!([])
+            json!({"shapes": [], "handles": []})
         })
     }
 

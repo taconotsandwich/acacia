@@ -20,7 +20,7 @@ use acacia_editor_host::{
 };
 use acacia_editor_protocol::{
     EditorHostRequest,
-    viewport::{ToolModifiers, ToolShape},
+    viewport::{GizmoMarkerShape, ToolHandle, ToolHandleKind, ToolModifiers, ToolShape},
 };
 use acacia_node::NodeComponent;
 use acacia_rendering_editor::viewport::ViewportRenderer;
@@ -61,6 +61,8 @@ struct ShapeTools {
     node: String,
     /// The shapes the tool last handed the World View to draw.
     shapes: Arc<Mutex<Vec<ToolShape>>>,
+    /// The declarative handles the tool last handed the World View to draw.
+    handles: Arc<Mutex<Vec<ToolHandle>>>,
     _directory: tempfile::TempDir,
 }
 
@@ -90,13 +92,18 @@ impl ShapeTools {
         state.set_nodes(vec![node]);
         let shapes = Arc::new(Mutex::new(Vec::new()));
         let observed = Arc::clone(&shapes);
+        let handles = Arc::new(Mutex::new(Vec::new()));
+        let observed_handles = Arc::clone(&handles);
         let thread = SessionThread::spawn_services(move || {
             let (_, logs) = acacia_console::LogCollector::channel();
             let mut viewport = ViewportRenderer::new_without_gpu(256, 256);
             viewport.set_view_mode(ViewportViewMode::D2);
             viewport.frame_editor_camera_2d(Vec2::ZERO, Some(2.0));
             viewport.zoom_view(0.0);
-            viewport.observe(move |view| *observed.lock().unwrap() = view.tool_shapes().to_vec());
+            viewport.observe(move |view| {
+                *observed.lock().unwrap() = view.tool_shapes().to_vec();
+                *observed_handles.lock().unwrap() = view.tool_handles().to_vec();
+            });
             EditorServices::new(EditorServiceInputs {
                 session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::from_state(state))),
                 managed_editor: Default::default(),
@@ -133,6 +140,7 @@ impl ShapeTools {
             thread,
             node: id,
             shapes,
+            handles,
             _directory: directory,
         };
         tools.clear_undo();

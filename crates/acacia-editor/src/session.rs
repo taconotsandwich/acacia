@@ -19,6 +19,7 @@ mod asset_imports;
 mod asset_records;
 #[path = "session/assets.rs"]
 mod assets;
+pub use crate::state::AbortableOperationScope;
 pub use asset_browser::AssetCreation;
 pub use asset_editing::HeldAssetImports;
 pub use component_editor_guis::{ComponentEditorGui, ComponentEditorSection, DefaultFields, DrawnField};
@@ -303,6 +304,12 @@ pub enum RenameOpenProjectError {
 }
 
 impl EditorSession {
+    /// The world viewport's current snap settings as `(enabled, [move_step, rotate_degrees, scale_step])`,
+    /// or `None` when default settings are in effect.
+    pub fn viewport_snapping(&self) -> Option<(bool, [f32; 3])> {
+        self.viewport_snapping
+    }
+
     /// Display name (manifest stem) of the currently open project.
     pub fn project_name(&self) -> &str {
         self.workspace.state.project_name()

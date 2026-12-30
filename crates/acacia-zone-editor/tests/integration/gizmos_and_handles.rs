@@ -1,11 +1,11 @@
 //! Tests covering all 5 `ZoneShape2D` & all 6 `ZoneShape3D` gizmos, exact parry-distance
 //! falloff contours/hulls under non-uniform/mirrored transforms, drag handles, and shell tools.
 
+use acacia_editor_protocol::viewport::ToolHandleKind;
 use acacia_zone::{ZoneGeometry2D, ZoneGeometry3D, ZoneShape2D, ZoneShape3D};
 use acacia_zone_editor::gizmos::geometry::{GizmoPrimitive, build_zone_2d_gizmos, build_zone_3d_gizmos};
 use acacia_zone_editor::gizmos::handles::{
     EditedZoneProperty, ZoneHandleKind, build_handles_2d, build_handles_3d, drag_handle_2d, drag_handle_3d,
-    pick_handle_2d, pick_handle_3d, picking_ray,
 };
 use acacia_zone_editor::gizmos::hull::{convex_hull_edges, marching_squares_2d};
 use glam::{Quat, Vec2, Vec3};
@@ -180,12 +180,12 @@ fn concave_polygon_falloff_matches_parry_distance_and_3d_hull_extracts_exact_man
 }
 
 #[test]
-fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
+fn zone_drag_handles_describe_and_update_2d_and_3d_shapes_and_blend_distance() {
     // Global shapes expose zero handles.
     assert!(build_handles_2d(&ZoneShape2D::Global, Vec2::ZERO, 0.0, Vec2::ONE, 1.0).is_empty());
     assert!(build_handles_3d(&ZoneShape3D::Global, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.0).is_empty());
 
-    // 2D Rect axis handle + blend handle.
+    // 2D Rect axis handle + declarative ToolHandle + blend handle.
     let rect = ZoneShape2D::Rect {
         size: Vec2::new(4.0, 2.0),
     };
@@ -194,15 +194,17 @@ fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
         .iter()
         .find(|h| matches!(h.kind, ZoneHandleKind::RectSizeAxis { axis: 0, sign } if sign > 0.0))
         .expect("rect +X handle");
-    let picked_2d = pick_handle_2d(&handles_2d, right.position + Vec2::new(0.05, 0.0), 0.25).unwrap();
-    assert_eq!(picked_2d.path, right.path);
-    let dragged_2d = drag_handle_2d(&picked_2d, right.position + Vec2::new(1.5, 0.0)).unwrap();
+    assert!(matches!(
+        right.to_tool_handle(1).spec,
+        ToolHandleKind::FreeMove2D { .. }
+    ));
+    let dragged_2d = drag_handle_2d(right, right.position + Vec2::new(1.5, 0.0)).unwrap();
     assert_eq!(dragged_2d.path, "Size");
     assert!(
         matches!(dragged_2d.value, EditedZoneProperty::Vec2([w, h]) if (w - 7.0).abs() < 0.05 && (h - 2.0).abs() < 0.05)
     );
 
-    // 3D Sphere radius handle + blend handle + ray pick.
+    // 3D Sphere radius handle + AxisSlider descriptor + blend handle.
     let sphere = ZoneShape3D::Sphere { radius: 2.0 };
     let handles_3d = build_handles_3d(&sphere, Vec3::ZERO, Quat::IDENTITY, Vec3::ONE, 1.0);
     let radius_h = handles_3d
@@ -213,29 +215,16 @@ fn zone_drag_handles_pick_and_update_2d_and_3d_shapes_and_blend_distance() {
         .iter()
         .find(|h| matches!(h.kind, ZoneHandleKind::BlendDistance))
         .expect("sphere blend handle");
-    let pick_ray = picking_ray(
-        (radius_h.position + Vec3::new(0.0, 5.0, 0.0)).to_array(),
-        Vec3::NEG_Y.to_array(),
-    )
-    .unwrap();
-    let picked_3d = pick_handle_3d(&handles_3d, &pick_ray, Some(Vec3::new(0.0, 5.0, 0.0))).unwrap();
-    assert_eq!(picked_3d.path, radius_h.path);
+    assert!(matches!(
+        radius_h.to_tool_handle(1).spec,
+        ToolHandleKind::AxisSlider { .. }
+    ));
 
-    let drag_ray = picking_ray(
-        (radius_h.position + Vec3::new(1.5, 5.0, 0.0)).to_array(),
-        Vec3::NEG_Y.to_array(),
-    )
-    .unwrap();
-    let dragged_3d = drag_handle_3d(&picked_3d, &drag_ray).unwrap();
+    let dragged_3d = drag_handle_3d(radius_h, radius_h.position + Vec3::new(1.5, 0.0, 0.0)).unwrap();
     assert_eq!(dragged_3d.path, "Radius");
     assert!(matches!(dragged_3d.value, EditedZoneProperty::Float(r) if (r - 3.5).abs() < 0.05));
 
-    let blend_ray = picking_ray(
-        (blend_h.position + blend_h.axis * 0.5 + Vec3::Z * 5.0).to_array(),
-        Vec3::NEG_Z.to_array(),
-    )
-    .unwrap();
-    let dragged_blend = drag_handle_3d(blend_h, &blend_ray).unwrap();
+    let dragged_blend = drag_handle_3d(blend_h, blend_h.position + blend_h.axis * 0.5).unwrap();
     assert_eq!(dragged_blend.path, "BlendDistance");
     assert!(matches!(dragged_blend.value, EditedZoneProperty::Float(b) if b > 1.0));
 }

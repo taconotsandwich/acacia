@@ -1,23 +1,20 @@
 //! Interactive 2D and 3D scene tools for `Zone2D` and `Zone3D` bounds and falloff handles.
 
-use acacia_core::Ray;
 use acacia_editor_protocol::routes::api::{
     EDITOR_SESSION_INSPECTOR_INSPECT, EDITOR_SESSION_INSPECTOR_SET_VALUE, EDITOR_SESSION_SELECTION_ACTIVE,
     EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM2D, EDITOR_SESSION_WORLD_NODES_GET_TRANSFORM3D,
 };
 use acacia_editor_rs::{
-    EditorContext, EditorContextError, EditorTool, PropertyValue, ToolDrawContext, ToolDrawError, ToolPointerEvent,
-    ToolPointerPhase, ToolResponse, editor_tool,
+    EditorContext, EditorContextError, EditorTool, PropertyValue, ToolDrawContext, ToolDrawError, ToolHandleEvent,
+    ToolHandlePhase, ToolHandleValue, editor_tool,
 };
-use acacia_editor_theme::viewport::ZONE_HANDLE_SIZE_PX;
 use acacia_zone::{ZoneShape2D, ZoneShape3D};
 use glam::{Quat, Vec2, Vec3};
 use serde_json::{Value, json};
 
-use crate::gizmos::geometry::{GizmoPrimitive, HANDLE_COLOR, build_zone_2d_gizmos, build_zone_3d_gizmos};
+use crate::gizmos::geometry::{GizmoPrimitive, build_zone_2d_gizmos, build_zone_3d_gizmos};
 use crate::gizmos::handles::{
     EditedZoneProperty, ZoneHandle2D, ZoneHandle3D, build_handles_2d, build_handles_3d, drag_handle_2d, drag_handle_3d,
-    intersect_plane, pick_handle_2d, pick_handle_3d, picking_ray,
 };
 
 acacia_editor_rs::package_asset!("zone/gizmo.png");
@@ -25,31 +22,17 @@ acacia_editor_rs::package_asset!("zone/gizmo.png");
 /// Interactive 2D viewport gizmo and handle tool for `Zone2D` components.
 #[derive(Default)]
 pub struct ZoneTool2D {
-    grab: Option<Grab2D>,
-    eye: Option<Vec3>,
-}
-
-struct Grab2D {
-    node: String,
-    handle: ZoneHandle2D,
-    preview_shape: ZoneShape2D,
-    preview_blend: f32,
-    pending: Option<(String, EditedZoneProperty)>,
+    node: Option<String>,
+    handles: Vec<(u64, ZoneHandle2D)>,
+    active: Option<(String, ZoneHandle2D)>,
 }
 
 /// Interactive 3D viewport gizmo and handle tool for `Zone3D` components.
 #[derive(Default)]
 pub struct ZoneTool3D {
-    grab: Option<Grab3D>,
-    eye: Option<Vec3>,
-}
-
-struct Grab3D {
-    node: String,
-    handle: ZoneHandle3D,
-    preview_shape: ZoneShape3D,
-    preview_blend: f32,
-    pending: Option<(String, EditedZoneProperty)>,
+    node: Option<String>,
+    handles: Vec<(u64, ZoneHandle3D)>,
+    active: Option<(String, ZoneHandle3D)>,
 }
 
 #[editor_tool(
@@ -59,102 +42,68 @@ struct Grab3D {
     dimensions = ["2d"]
 )]
 impl EditorTool for ZoneTool2D {
-    fn on_pointer(
-        &mut self,
-        event: &ToolPointerEvent,
-    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
-        let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
-            return Ok(ToolResponse::Ignored);
-        };
-        self.eye = Some(ray.origin);
-        let pointer_2d = project_ray_to_z(&ray, 0.0);
-
+    fn on_handle(&mut self, event: &ToolHandleEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         match event.phase {
-            ToolPointerPhase::Down => {
-                let Some(selected) = read_selected_zone_2d()? else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                let handles = build_handles_2d(
-                    &selected.shape,
-                    selected.position,
-                    selected.rotation,
-                    selected.scale,
-                    selected.blend_distance,
-                );
-                let pick_radius = self.eye.map_or(0.35, |e| (e.z.abs() * 0.04).max(0.2));
-                let Some(handle) = pick_handle_2d(&handles, pointer_2d, pick_radius) else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                self.grab = Some(Grab2D {
-                    node: selected.node,
-                    preview_shape: selected.shape,
-                    preview_blend: selected.blend_distance,
-                    handle,
-                    pending: None,
+            ToolHandlePhase::Started => {
+                self.active = self.node.as_ref().and_then(|node| {
+                    self.handles
+                        .iter()
+                        .find(|(id, _)| *id == event.id)
+                        .map(|(_, handle)| (node.clone(), handle.clone()))
                 });
-                Ok(ToolResponse::Handled)
             }
-            ToolPointerPhase::Drag => {
-                let Some(grab) = &mut self.grab else {
-                    return Ok(ToolResponse::Ignored);
+            ToolHandlePhase::Changed => {
+                let (Some((node, handle)), ToolHandleValue::Position2D { value }) = (&self.active, event.value) else {
+                    return Ok(());
                 };
-                if let Some(dragged) = drag_handle_2d(&grab.handle, pointer_2d) {
-                    grab.preview_shape = dragged.shape;
-                    grab.preview_blend = dragged.blend_distance;
-                    grab.pending = Some((dragged.path, dragged.value));
+                if let Some(dragged) = drag_handle_2d(handle, Vec2::from_array(value)) {
+                    commit_inspector_value(node, "Zone2D", &dragged.path, dragged.value)?;
                 }
-                Ok(ToolResponse::Handled)
             }
-            ToolPointerPhase::Up => {
-                let Some(grab) = self.grab.take() else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                if let Some((path, value)) = grab.pending {
-                    commit_inspector_value(&grab.node, "Zone2D", &path, value)?;
-                }
-                Ok(ToolResponse::Handled)
+            ToolHandlePhase::Ended | ToolHandlePhase::Cancelled | ToolHandlePhase::Clicked => {
+                self.active = None;
             }
-            ToolPointerPhase::Move => Ok(ToolResponse::Ignored),
         }
+        Ok(())
     }
 
     fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let (shape, pos, rot, scale, blend) = if let Some(grab) = &self.grab {
-            (
-                grab.preview_shape.clone(),
-                grab.handle.translation,
-                grab.handle.rotation,
-                grab.handle.scale,
-                grab.preview_blend,
-            )
-        } else {
-            let Some(selected) = read_selected_zone_2d()? else {
-                return Ok(());
-            };
-            (
-                selected.shape,
-                selected.position,
-                selected.rotation,
-                selected.scale,
-                selected.blend_distance,
-            )
+        let Some(selected) = read_selected_zone_2d()? else {
+            self.node = None;
+            self.handles.clear();
+            return Ok(());
         };
-
-        if let Ok(gizmo) = build_zone_2d_gizmos(&shape, pos, rot, scale, blend, 0.0) {
+        if let Ok(gizmo) = build_zone_2d_gizmos(
+            &selected.shape,
+            selected.position,
+            selected.rotation,
+            selected.scale,
+            selected.blend_distance,
+            0.0,
+        ) {
             emit_primitives(draw, &gizmo.primitives)?;
         }
-        for handle in build_handles_2d(&shape, pos, rot, scale, blend) {
-            draw.screen_square(
-                [handle.position.x, handle.position.y, 0.0],
-                ZONE_HANDLE_SIZE_PX,
-                HANDLE_COLOR,
-            )?;
+        let handles = build_handles_2d(
+            &selected.shape,
+            selected.position,
+            selected.rotation,
+            selected.scale,
+            selected.blend_distance,
+        );
+        self.node = Some(selected.node);
+        self.handles.clear();
+        for (index, handle) in handles.into_iter().enumerate() {
+            let id = (index + 1) as u64;
+            draw.handle(handle.to_tool_handle(id))?;
+            self.handles.push((id, handle));
         }
         Ok(())
     }
 
     fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        self.grab = None;
+        self.active = None;
+        self.node = None;
+        self.handles.clear();
         Ok(())
     }
 }
@@ -166,96 +115,67 @@ impl EditorTool for ZoneTool2D {
     dimensions = ["3d"]
 )]
 impl EditorTool for ZoneTool3D {
-    fn on_pointer(
-        &mut self,
-        event: &ToolPointerEvent,
-    ) -> Result<ToolResponse, Box<dyn std::error::Error + Send + Sync>> {
-        let Some(ray) = picking_ray(event.ray_origin, event.ray_direction) else {
-            return Ok(ToolResponse::Ignored);
-        };
-        self.eye = Some(ray.origin);
-
+    fn on_handle(&mut self, event: &ToolHandleEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         match event.phase {
-            ToolPointerPhase::Down => {
-                let Some(selected) = read_selected_zone_3d()? else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                let handles = build_handles_3d(
-                    &selected.shape,
-                    selected.position,
-                    selected.rotation,
-                    selected.scale,
-                    selected.blend_distance,
-                );
-                let Some(handle) = pick_handle_3d(&handles, &ray, self.eye) else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                self.grab = Some(Grab3D {
-                    node: selected.node,
-                    preview_shape: selected.shape,
-                    preview_blend: selected.blend_distance,
-                    handle,
-                    pending: None,
+            ToolHandlePhase::Started => {
+                self.active = self.node.as_ref().and_then(|node| {
+                    self.handles
+                        .iter()
+                        .find(|(id, _)| *id == event.id)
+                        .map(|(_, handle)| (node.clone(), handle.clone()))
                 });
-                Ok(ToolResponse::Handled)
             }
-            ToolPointerPhase::Drag => {
-                let Some(grab) = &mut self.grab else {
-                    return Ok(ToolResponse::Ignored);
+            ToolHandlePhase::Changed => {
+                let (Some((node, handle)), ToolHandleValue::Position3D { value }) = (&self.active, event.value) else {
+                    return Ok(());
                 };
-                if let Some(dragged) = drag_handle_3d(&grab.handle, &ray) {
-                    grab.preview_shape = dragged.shape;
-                    grab.preview_blend = dragged.blend_distance;
-                    grab.pending = Some((dragged.path, dragged.value));
+                if let Some(dragged) = drag_handle_3d(handle, Vec3::from_array(value)) {
+                    commit_inspector_value(node, "Zone3D", &dragged.path, dragged.value)?;
                 }
-                Ok(ToolResponse::Handled)
             }
-            ToolPointerPhase::Up => {
-                let Some(grab) = self.grab.take() else {
-                    return Ok(ToolResponse::Ignored);
-                };
-                if let Some((path, value)) = grab.pending {
-                    commit_inspector_value(&grab.node, "Zone3D", &path, value)?;
-                }
-                Ok(ToolResponse::Handled)
+            ToolHandlePhase::Ended | ToolHandlePhase::Cancelled | ToolHandlePhase::Clicked => {
+                self.active = None;
             }
-            ToolPointerPhase::Move => Ok(ToolResponse::Ignored),
         }
+        Ok(())
     }
 
     fn on_draw(&mut self, draw: &mut ToolDrawContext) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let (shape, pos, rot, scale, blend) = if let Some(grab) = &self.grab {
-            (
-                grab.preview_shape.clone(),
-                grab.handle.translation,
-                grab.handle.rotation,
-                grab.handle.scale,
-                grab.preview_blend,
-            )
-        } else {
-            let Some(selected) = read_selected_zone_3d()? else {
-                return Ok(());
-            };
-            (
-                selected.shape,
-                selected.position,
-                selected.rotation,
-                selected.scale,
-                selected.blend_distance,
-            )
+        let Some(selected) = read_selected_zone_3d()? else {
+            self.node = None;
+            self.handles.clear();
+            return Ok(());
         };
-
-        if let Ok(gizmo) = build_zone_3d_gizmos(&shape, pos, rot, scale, blend) {
+        if let Ok(gizmo) = build_zone_3d_gizmos(
+            &selected.shape,
+            selected.position,
+            selected.rotation,
+            selected.scale,
+            selected.blend_distance,
+        ) {
             emit_primitives(draw, &gizmo.primitives)?;
         }
-        for handle in build_handles_3d(&shape, pos, rot, scale, blend) {
-            draw.screen_square(handle.position.to_array(), ZONE_HANDLE_SIZE_PX, HANDLE_COLOR)?;
+        let handles = build_handles_3d(
+            &selected.shape,
+            selected.position,
+            selected.rotation,
+            selected.scale,
+            selected.blend_distance,
+        );
+        self.node = Some(selected.node);
+        self.handles.clear();
+        for (index, handle) in handles.into_iter().enumerate() {
+            let id = (index + 1) as u64;
+            draw.handle(handle.to_tool_handle(id))?;
+            self.handles.push((id, handle));
         }
         Ok(())
     }
 
     fn on_will_be_deactivated(&mut self) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        self.grab = None;
+        self.active = None;
+        self.node = None;
+        self.handles.clear();
         Ok(())
     }
 }
@@ -276,14 +196,6 @@ struct SelectedZone3D {
     scale: Vec3,
     shape: ZoneShape3D,
     blend_distance: f32,
-}
-
-fn project_ray_to_z(ray: &Ray, z_plane: f32) -> Vec2 {
-    if let Some(hit) = intersect_plane(ray, Vec3::new(0.0, 0.0, z_plane), Vec3::Z) {
-        Vec2::new(hit.x, hit.y)
-    } else {
-        Vec2::new(ray.origin.x, ray.origin.y)
-    }
 }
 
 fn emit_primitives(draw: &mut ToolDrawContext, primitives: &[GizmoPrimitive]) -> Result<(), ToolDrawError> {
@@ -356,7 +268,7 @@ fn commit_inspector_value(
 fn active_node() -> Result<Option<(EditorContext, String)>, EditorContextError> {
     let context = EditorContext::current()?;
     let selection = context.invoke(EDITOR_SESSION_SELECTION_ACTIVE, json!({}))?;
-    let Some(node) = selection.get("selectedNode").and_then(Value::as_str) else {
+    let Some(node) = selection.as_str() else {
         return Ok(None);
     };
     if node.is_empty() {

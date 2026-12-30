@@ -68,6 +68,19 @@ impl CustomOperationDomain {
         Ok(())
     }
 
+    /// Revert and discard the custom steps of `ids` in order for an aborted
+    /// scope without placing them onto the redo stack.
+    pub(super) fn abort(&mut self, ids: &[EditorTransactionId]) -> Result<(), CustomOperationError> {
+        for id in ids {
+            let Some(index) = self.undo.iter().rposition(|(step, _)| step == id) else {
+                continue;
+            };
+            let (_, operation) = self.undo.remove(index);
+            self.run(&operation.revert, &operation.arguments)?;
+        }
+        Ok(())
+    }
+
     /// Run the command that undoes, or redoes, step `id` when it is a custom
     /// step, and move it to the other side of the journal.
     fn replay_one(&mut self, id: EditorTransactionId, undo: bool) -> Result<(), CustomOperationError> {

@@ -13,7 +13,7 @@ mod values;
 
 pub use values::{
     AssetImportRequest, NavBakeRequest, asset_import_report, asset_import_request, command_response, nav_bake_message,
-    nav_bake_report_value, nav_bake_request, object,
+    nav_bake_report_value, nav_bake_request, object, viewport_snap_settings,
 };
 
 #[cfg(test)]

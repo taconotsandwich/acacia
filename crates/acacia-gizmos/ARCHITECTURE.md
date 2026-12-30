@@ -31,7 +31,7 @@ Package: `acacia-rendering`. Zone: runtime.
 | `style`, `config` | `GizmoStyle`, `GizmoDepthMode`, line style, cap, join, marker shape, `GizmoGroup`; `GizmoConfig`, its `GizmoConfigStore`, `GizmoGroupConfig` and `GizmoGroupStyleError` |
 | `retained` | Retained pre-tessellated `RetainedGizmo2D` and `RetainedGizmo3D` and the components that place them on an entity |
 | `codec` | `GizmoCommandEncoder`, `GizmoOpcode`, `GizmoCodecError`; `src/codec/decoder.rs` holds `GizmoCommandDecoder` |
-| `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView`; `Handles2D`, `Handles3D`, `HandleState`; axis hit tests and mouse-to-axis or plane projection |
+| `transform_gizmo`, `handles`, `math` | `TransformGizmoState`, its draw and hit-test functions and `GizmoCameraView` (screen rays, axis and plane projection); `handles` (`drag`, `draw`) holds `Handles2D`, `Handles3D`, `HandleState`, start-anchored drag sessions (`TransformDrag`, `AxisSliderDrag`, `FreeMove2DDrag`, `FreeMove3DDrag`, `Radius2DDrag`, `Radius3DDrag`, `RotationDiscDrag`, `Bounds2DDrag`, `Bounds3DDrag`), hit tests and theme-palette draw helpers; screen scale and axis hit tests |
 | `plugin` | `GizmosPlugin` and the `COLLECT_GIZMOS_SET` and `ADVANCE_GIZMOS_SET` system sets |
 | `src/script.rs`, `src/engine.rs` | Opt-in script re-exports; engine-only collection/ticking, depth-mode wire tags, and the `check_*`/`apply_*` config writes `GizmoConfig` and the C ABI share |
 
@@ -128,9 +128,9 @@ Package: `acacia-rendering`. Zone: runtime.
   their dimension features.
 - `server`: `GizmosPlugin` does nothing; forwarded by `acacia-render`
   and `acacia-runtime`.
-- `authoring`: gizmos draw even when the build is compiled for release;
-  turned on by `acacia-runtime`'s `editor-host`, `acacia-rendering-editor`
-  and `acacia-navigation-core-editor`.
+- `authoring`: draws gizmos in release builds; enabled by `acacia-runtime`
+  (`editor-host`), `acacia-editor-host`, `acacia-rendering-editor` and
+  `acacia-navigation-core-editor`.
 
 ## Testing
 
