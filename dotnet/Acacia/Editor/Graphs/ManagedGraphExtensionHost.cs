@@ -91,7 +91,6 @@ internal sealed class ManagedGraphExtensionHost
                     throw new InvalidOperationException($"it describes the domain '{schema.Domain}'");
                 }
 
-                schema.Validate();
                 schemas.Add(GraphJson.SerializeToElement(schema));
             }
             catch (Exception error)

@@ -147,4 +147,4 @@ Commit writes one generation and morph bindings; the batch reports it and its ba
 - `ProjectImportService::open`, `open_editor`, `prepare_editor_target`,
   `retry_failed_load`, `collect_project_material_inputs` (`shader-compiler`),
   `root_compiled_asset_diagnostics`, `run_import_worker_stdio`,
-  `authoring_components`, `pin_managed_importers` and `AssetWatcherPlugin`.
+  `authoring_components`, `compiled_graph_domains`, `pin_managed_importers`, `AssetWatcherPlugin`.

@@ -6,8 +6,8 @@ use acacia_graph::{
     GraphDocument, GraphLiveAdapter, GraphLiveContext, GraphLiveReading, GraphLiveRecord, GraphLiveRevision,
     GraphLiveSnapshot, GraphLiveStatus, GraphLiveTargetReading, GraphNode, GraphNodeLiveState, GraphNodePreviewAnswer,
     GraphNodePreviewPayload, GraphNodePreviewProvider, GraphNodePreviewRequest, GraphSchema, GraphSchemaProvider,
-    GraphSessionId, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, descriptor,
-    exact_type_connection,
+    GraphSessionId, GraphTypeDescriptor, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
+    PortOrientation, descriptor, exact_type_connection,
 };
 
 use crate::{
@@ -63,7 +63,15 @@ fn wire_schema(domain: &str) -> GraphSchema {
         domain: descriptor(domain).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: [(FLOAT, "Float"), (TEXT, "Text"), (ANY, "Any")]
+            .into_iter()
+            .map(|(key, display_name)| GraphTypeDescriptor {
+                reference: descriptor(key).unwrap(),
+                display_name: display_name.to_string(),
+                color: None,
+                variable_type: None,
+            })
+            .collect(),
         edges: Vec::new(),
         nodes: vec![
             node_kind(

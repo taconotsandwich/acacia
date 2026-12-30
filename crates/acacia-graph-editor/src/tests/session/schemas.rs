@@ -4,8 +4,8 @@ use crate::session::GraphEditing;
 use crate::snapshot::GraphSnapshot;
 use acacia_graph::{
     ConnectionDecision, DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic, GraphSchema,
-    GraphTemplate, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation,
-    PropertyChoice, PropertyDescriptor,
+    GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor, PortDescriptor, PortFlags,
+    PortOrientation, PropertyChoice, PropertyDescriptor,
 };
 
 use super::*;
@@ -148,7 +148,19 @@ fn schema() -> GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: [
+            ("test.editor.graph.type.number", "Number"),
+            ("test.editor.graph.type.text", "Text"),
+            ("test.editor.graph.type.any", "Any"),
+        ]
+        .into_iter()
+        .map(|(key, display_name)| GraphTypeDescriptor {
+            reference: descriptor(key).unwrap(),
+            display_name: display_name.to_string(),
+            color: None,
+            variable_type: None,
+        })
+        .collect(),
         edges: vec![
             EdgeKindDescriptor {
                 reference: descriptor("test.editor.graph.edge.text").unwrap(),
@@ -239,7 +251,8 @@ fn project(hooks: Box<dyn GraphSchemaHooks + Send>) -> (tempfile::TempDir, Edito
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session.graphs_mut().replace_graph_schemas(vec![schema()], Some(hooks));
+    let replaced = session.graphs_mut().replace_graph_schemas(vec![schema()], Some(hooks));
+    assert!(replaced.is_success(), "{}", replaced.message);
     let source_file = project_dir.join("assets/graphs/counter.acaciadata");
     std::fs::create_dir_all(source_file.parent().unwrap()).unwrap();
     let document = schema().templates[0].instantiate("counter");
@@ -413,9 +426,10 @@ fn an_unloaded_domain_editor_refuses_connections_and_says_why() {
     let text = created_node(&mut session, TEXT);
     let print = created_node(&mut session, PRINT);
 
-    session
+    let replaced = session
         .graphs_mut()
         .replace_graph_schemas(vec![schema()], Some(Box::new(Unloaded)));
+    assert!(replaced.is_success(), "{}", replaced.message);
 
     assert!(
         !session

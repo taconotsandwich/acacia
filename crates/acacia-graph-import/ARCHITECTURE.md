@@ -90,3 +90,5 @@ Package: `acacia-graph`. Zone: tooling.
 ## Entry points
 
 - `register`, called from `crates/acacia-import/src/worker/builtins/packages.rs`.
+- `compiled_domains`, reporting registered compiler domain keys from the
+  same registry for host schema declaration checks.

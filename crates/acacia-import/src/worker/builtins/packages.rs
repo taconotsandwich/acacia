@@ -4,28 +4,36 @@ use acacia_import_core::ImporterRegistry;
 use acacia_import_core::copy_importer::CopyImporterExtensions;
 use acacia_import_core::worker_request_hooks::WorkerRequestHooks;
 
-#[cfg(all(
-    any(test, feature = "import-worker"),
-    any(
-        feature = "acacia-animation3d",
-        feature = "acacia-import-gltf",
-        feature = "acacia-import-fbx"
-    )
+#[cfg(any(
+    all(
+        any(test, feature = "import-worker"),
+        any(
+            feature = "acacia-animation3d",
+            feature = "acacia-import-gltf",
+            feature = "acacia-import-fbx"
+        )
+    ),
+    all(feature = "acacia-graph", feature = "acacia-animation3d")
 ))]
 const PACKAGE_ANIMATION: &str = "acacia-animation3d";
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-animation2d"))]
-const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-audio"))]
-const PACKAGE_AUDIO: &str = "acacia-audio";
 #[cfg(all(
-    any(test, feature = "import-worker"),
-    feature = "acacia-graph",
-    feature = "acacia-behavior"
+    any(test, feature = "import-worker", feature = "acacia-graph"),
+    feature = "acacia-animation2d"
 ))]
+const PACKAGE_ANIMATION2D: &str = "acacia-animation2d";
+#[cfg(all(
+    any(test, feature = "import-worker", feature = "acacia-graph"),
+    feature = "acacia-audio"
+))]
+const PACKAGE_AUDIO: &str = "acacia-audio";
+#[cfg(all(feature = "acacia-graph", feature = "acacia-behavior"))]
 const PACKAGE_BEHAVIOR: &str = "acacia-behavior";
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering"))]
+#[cfg(all(
+    any(test, feature = "import-worker", feature = "acacia-graph"),
+    feature = "acacia-rendering"
+))]
 const PACKAGE_RENDER: &str = "acacia-rendering";
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-graph"))]
+#[cfg(feature = "acacia-graph")]
 const PACKAGE_GRAPH: &str = "acacia-graph";
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering2d"))]
 const PACKAGE_RENDER2D: &str = "acacia-rendering2d";
@@ -170,13 +178,29 @@ pub(super) fn register_copy_importer_extensions(
     }
 }
 
-#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-graph"))]
-fn register_graph_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
-    if !package_enabled(PACKAGE_GRAPH) {
-        acacia_graph_import::register(registry, Default::default());
-        return;
+/// The graph domain keys backed by a compiled and enabled `GraphCompiler`,
+/// queried from `acacia-graph-import`'s registry without a second domain list.
+pub fn compiled_graph_domains(package_enabled: impl Fn(&str) -> bool) -> std::collections::BTreeSet<String> {
+    #[cfg(feature = "acacia-graph")]
+    {
+        acacia_graph_import::compiled_domains(graph_compiler_packages(package_enabled))
+            .into_iter()
+            .map(|domain| domain.to_string())
+            .collect()
     }
-    let packages = acacia_graph_import::GraphCompilerPackages {
+    #[cfg(not(feature = "acacia-graph"))]
+    {
+        let _ = &package_enabled;
+        std::collections::BTreeSet::new()
+    }
+}
+
+#[cfg(feature = "acacia-graph")]
+fn graph_compiler_packages(package_enabled: impl Fn(&str) -> bool) -> acacia_graph_import::GraphCompilerPackages {
+    if !package_enabled(PACKAGE_GRAPH) {
+        return acacia_graph_import::GraphCompilerPackages::default();
+    }
+    acacia_graph_import::GraphCompilerPackages {
         animation2d: {
             #[cfg(feature = "acacia-animation2d")]
             {
@@ -227,8 +251,12 @@ fn register_graph_importers(registry: &mut impl ImporterRegistry, package_enable
                 false
             }
         },
-    };
-    acacia_graph_import::register(registry, packages);
+    }
+}
+
+#[cfg(all(any(test, feature = "import-worker"), feature = "acacia-graph"))]
+fn register_graph_importers(registry: &mut impl ImporterRegistry, package_enabled: impl Fn(&str) -> bool) {
+    acacia_graph_import::register(registry, graph_compiler_packages(package_enabled));
 }
 
 #[cfg(all(any(test, feature = "import-worker"), feature = "acacia-rendering"))]

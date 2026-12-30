@@ -440,6 +440,16 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Install the graph domains the loaded editors declare and the hooks
     /// that run them, replacing what an earlier extension load installed.
     pub fn replace_graph_schemas(&mut self, schemas: Vec<GraphSchema>, hooks: Option<Hooks>) -> EditorCommandResult {
+        for schema in &schemas {
+            if let Err(error) = schema.validate() {
+                return EditorCommandResult::failed(
+                    format!("Graph schema '{}' is invalid: {error}", schema.domain.key),
+                    "extensions",
+                    EditorCommandErrorKind::Validation,
+                    Vec::new(),
+                );
+            }
+        }
         self.graph_mut().schemas = GraphSchemas {
             schemas: schemas.into_iter().map(Arc::new).collect(),
             hooks,
@@ -453,6 +463,14 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// schema or provider for its domain.
     pub fn register_graph_schema_provider(&mut self, provider: Arc<dyn GraphSchemaProvider>) -> EditorCommandResult {
         let schema = provider.schema();
+        if let Err(error) = schema.validate() {
+            return EditorCommandResult::failed(
+                format!("Graph schema '{}' is invalid: {error}", schema.domain.key),
+                "graph",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            );
+        }
         let domain = schema.domain.key.clone();
         let schemas = &mut self.graph_mut().schemas;
         schemas.schemas.retain(|existing| existing.domain.key != domain);

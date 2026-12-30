@@ -10,8 +10,8 @@ use acacia_editor::session::{AssetCreation, EditorSession};
 use acacia_editor::state::ComponentArrayOp;
 use acacia_graph::{
     DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDocument, GraphElementId, GraphId,
-    GraphListValue, GraphSchema, GraphTemplate, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor,
-    PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
+    GraphListValue, GraphSchema, GraphTemplate, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeId,
+    NodeKindDescriptor, PortDescriptor, PortFlags, PortOrientation, PropertyChoice, PropertyDescriptor, descriptor,
 };
 
 use super::super::commands;
@@ -87,7 +87,12 @@ fn schema() -> GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: vec![GraphTypeDescriptor {
+            reference: descriptor(FLOW).unwrap(),
+            display_name: "Flow".to_string(),
+            color: None,
+            variable_type: None,
+        }],
         edges: vec![EdgeKindDescriptor {
             reference: descriptor("test.editor.authored.edge.transition").unwrap(),
             display_name: "Transition".to_string(),
@@ -133,7 +138,8 @@ fn opened() -> (EditorSession, tempfile::TempDir, GraphSurfaceState) {
     crate::initialize_editor_registry();
     let temp = tempfile::tempdir().unwrap();
     let (mut session, _) = EditorSession::create_project(temp.path().join("project"), None).unwrap();
-    session.graphs_mut().replace_graph_schemas(vec![schema()], None);
+    let replaced = session.graphs_mut().replace_graph_schemas(vec![schema()], None);
+    assert!(replaced.is_success(), "{}", replaced.message);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,

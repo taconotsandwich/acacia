@@ -32,7 +32,7 @@ Package: `acacia-graph`. Zone: tooling.
 | `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows and `apply_live_state` live overlay attachment |
 | `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
 | `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) |
-| `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
+| `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions after validating each schema with `acacia-graph` and refusing domains without a compiler from `acacia_import::compiled_graph_domains`, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture |
 
@@ -55,8 +55,11 @@ Package: `acacia-graph`. Zone: tooling.
 ## Flow
 
 1. On extension load, `install_graph_extensions` reads the graph schemas,
-   live adapters, and node preview providers declared by running extensions
-   and installs them with hooks into `GraphDomain`.
+   live adapters, and node preview providers declared by running extensions,
+   validates every schema with `acacia-graph`, refuses domains without a
+   registered compiler, and installs the accepted entries into `GraphDomain`.
+   `replace_graph_schemas` and `register_graph_schema_provider` also enforce
+   `GraphSchema::validate`.
 2. Opening a graph parses its source into a `GraphSessionId` entry in
    `GraphDomain` and validates it with core rules and domain diagnostics.
 3. A gesture previews locally; on release `apply_graph_commands` runs the

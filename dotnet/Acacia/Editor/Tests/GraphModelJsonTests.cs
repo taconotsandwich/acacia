@@ -68,7 +68,7 @@ public sealed class GraphModelJsonTests
                 new GraphNodePreviewSpec { NodeKind = "acacia.demo.add", Mode = GraphNodePreviewMode.Texture2D },
             ],
         };
-        schema.Validate();
+        Assert.Null(typeof(GraphSchema).GetMethod("Validate"));
 
         var json = GraphJson.Serialize(schema);
         Assert.Contains("\"VARIABLES | SUBGRAPH_INTERFACE\"", json, StringComparison.Ordinal);

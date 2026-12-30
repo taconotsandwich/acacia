@@ -3,8 +3,8 @@
 
 use crate::session::GraphEditing;
 use acacia_graph::{
-    DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphSchema, GraphTemplate, GraphValue, PropertyChoice,
-    PropertyDescriptor,
+    DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphSchema, GraphTemplate, GraphTypeDescriptor, GraphValue,
+    PropertyChoice, PropertyDescriptor,
 };
 
 use super::schemas::{choice, created_node, kind, port, port_id};
@@ -59,7 +59,18 @@ pub(super) fn schema() -> GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: [
+            ("test.editor.authored.type.number", "Number"),
+            ("test.editor.authored.type.text", "Text"),
+        ]
+        .into_iter()
+        .map(|(key, display_name)| GraphTypeDescriptor {
+            reference: descriptor(key).unwrap(),
+            display_name: display_name.to_string(),
+            color: None,
+            variable_type: None,
+        })
+        .collect(),
         edges: vec![EdgeKindDescriptor {
             reference: descriptor(EDGE).unwrap(),
             display_name: "Value".to_string(),
@@ -123,7 +134,8 @@ pub(super) fn created_from(schema: GraphSchema) -> (tempfile::TempDir, EditorSes
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session.graphs_mut().replace_graph_schemas(vec![schema], None);
+    let replaced = session.graphs_mut().replace_graph_schemas(vec![schema], None);
+    assert!(replaced.is_success(), "{}", replaced.message);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,

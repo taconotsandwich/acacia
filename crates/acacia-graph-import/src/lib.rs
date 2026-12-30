@@ -1,8 +1,9 @@
 #![forbid(unsafe_code)]
 
+use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use acacia_graph::GraphCompilerRegistry;
+use acacia_graph::{DescriptorKey, GraphCompilerRegistry};
 use acacia_import_core::ImporterRegistry;
 
 mod acaciadata_graph;
@@ -25,6 +26,12 @@ pub struct GraphCompilerPackages {
 /// packages are both compiled and enabled for this worker.
 pub fn register(registry: &mut impl ImporterRegistry, packages: GraphCompilerPackages) {
     registry.register_typed_data(Arc::new(GraphImporter::new(built_in_graph_compilers(packages))));
+}
+
+/// The graph domain keys backed by a compiled and enabled `GraphCompiler` for
+/// `packages`, read directly from the importer's compiler registry.
+pub fn compiled_domains(packages: GraphCompilerPackages) -> BTreeSet<DescriptorKey> {
+    built_in_graph_compilers(packages).domains()
 }
 
 fn built_in_graph_compilers(packages: GraphCompilerPackages) -> GraphCompilerRegistry {
