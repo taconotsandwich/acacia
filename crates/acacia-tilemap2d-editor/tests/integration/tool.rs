@@ -882,6 +882,50 @@ fn world_pixels_per_unit_controls_2d_paint_targeting() {
     );
 }
 
+#[test]
+fn huge_box_fill_and_far_stroke_refuse_commit_and_keep_tool_active() {
+    crate::initialize_editor_registry();
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let tools = TileTools2D::new(true);
+
+    // Paint one cell so we can verify refused commits preserve existing data.
+    tools.pointer(ToolPointerPhase::Down, 0.10, 0.10, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 0.10, 0.10, ToolPointerButton::Primary);
+    assert_eq!(tools.data().get_tile(IVec2::ZERO).tile_id(), Some(0));
+    tools.history("Acacia.Editor.Session.Undo.Clear");
+
+    // 100,000 x 100,000 box fill (32 px tiles at 100 PPU = 0.32 units/cell).
+    let mut state = tools.brush(None);
+    state["mode"] = json!(3);
+    tools.brush(Some(state.clone()));
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.10, 0.10, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Drag, 32_000.0, 32_000.0, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 32_000.0, 32_000.0, ToolPointerButton::Primary);
+    let after_box = tools.data();
+    assert_eq!(after_box.cell_bounds().size(), IVec2::ONE);
+    assert_eq!(after_box.get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);
+
+    // Two far-apart cells in one paint stroke: (0, 0) and (3000, 3000) -> 9,006,001 cells.
+    state["mode"] = json!(0);
+    tools.brush(Some(state));
+    assert_eq!(
+        tools.pointer(ToolPointerPhase::Down, 0.10, 0.10, ToolPointerButton::Primary),
+        ToolResponse::Captured
+    );
+    tools.pointer(ToolPointerPhase::Drag, 960.10, 960.10, ToolPointerButton::Primary);
+    tools.pointer(ToolPointerPhase::Up, 960.10, 960.10, ToolPointerButton::Primary);
+    let after_stroke = tools.data();
+    assert_eq!(after_stroke.cell_bounds().size(), IVec2::ONE);
+    assert_eq!(after_stroke.get_tile(IVec2::ZERO).tile_id(), Some(0));
+    assert!(!tools.services.session().borrow().snapshot().can_undo);
+    assert_eq!(tools.services.session().borrow().active_tool().as_str(), TOOL);
+}
+
 pub(crate) fn register(registry: &mut acacia_editor_protocol::EditorRegistry) {
     registry.add(WORLD_TRANSFORM_2D);
 }

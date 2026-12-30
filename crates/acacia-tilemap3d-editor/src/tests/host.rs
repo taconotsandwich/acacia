@@ -140,3 +140,73 @@ fn set_batch_3d_applies_edits_in_order_and_rejects_invalid_orientation() {
     );
     assert_eq!(invalid.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
+
+#[test]
+fn huge_3d_box_fill_refuses_before_allocating_while_sparse_far_cells_succeed() {
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::new();
+    let created = EditorHost::new().dispatch(&mut session, new_tile_data());
+    assert!(created.is_success(), "{created:?}");
+    let bytes: String = serde_json::from_str(created.value.unwrap().as_str().unwrap()).unwrap();
+
+    let huge_fill = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+            .with_argument("dimension", "3d".into())
+            .with_argument(
+                "request",
+                serde_json::json!({
+                    "bytes": bytes,
+                    "operation": {
+                        "kind": "fill",
+                        "position": [0, 0, 0],
+                        "size": [100_000, 1, 100_000],
+                        "tile": 1,
+                        "orientation": 0
+                    }
+                })
+                .to_string()
+                .into(),
+            ),
+    );
+    let error = huge_fill.error.expect("huge 3D box fill must be refused");
+    assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments);
+    assert!(
+        error.message.contains("4194304"),
+        "unexpected message: {}",
+        error.message
+    );
+
+    // Sparse chunked storage handles far-apart individual cells cheaply.
+    let sparse = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+            .with_argument("dimension", "3d".into())
+            .with_argument(
+                "request",
+                serde_json::json!({
+                    "bytes": bytes,
+                    "operation": {
+                        "kind": "setBatch",
+                        "edits": [[0, 0, 0, 1, 0], [100_000, 0, 100_000, 1, 0]]
+                    }
+                })
+                .to_string()
+                .into(),
+            ),
+    );
+    assert!(sparse.is_success(), "{sparse:?}");
+    let sparse_bytes: String = serde_json::from_str(sparse.value.unwrap().as_str().unwrap()).unwrap();
+    let count = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+            .with_argument("dimension", "3d".into())
+            .with_argument(
+                "request",
+                serde_json::json!({"bytes": sparse_bytes, "operation": {"kind": "count"}})
+                    .to_string()
+                    .into(),
+            ),
+    );
+    assert_eq!(count.value.unwrap().as_str().unwrap(), "2");
+}

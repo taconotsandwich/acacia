@@ -135,24 +135,44 @@ internal sealed class Tilemap2DPaintTool : TilemapPaintTool<Vector2Int, RectInt,
                     Tint = Stroke.Transform.Tint,
                 };
         byte[] before = _data.ToBytes();
+        TileData2D? next = null;
         byte[] bytes;
-        using TileData2D next = Stroke.BoxBounds is { } area
-            ? TileData2D.FromBytes(Tilemap2DValues.BoxFill(before, area, value))
-            : ApplyCells(before, value);
-        bytes = next.ToBytes();
-        if (bytes.AsSpan().SequenceEqual(before))
+        try
+        {
+            next = Stroke.BoxBounds is { } area
+                ? TileData2D.FromBytes(Tilemap2DValues.BoxFill(before, area, value))
+                : ApplyCells(before, value);
+            bytes = next.ToBytes();
+        }
+        catch (ArgumentException error)
+        {
+            next?.Dispose();
+            EditorReports.Warn(error.Message);
             return false;
-        string path = DataId.IsEmpty
-            ? TilemapPaintToolHost.ResolveNewDataPath("2d", WorldNodes.GetNode(target).Name)
-            : EditorAssets.GetPath(DataId);
-        using var scope = EditorUndo.BeginOperationScope("Paint tiles");
-        var written = EditorAssets.WriteTileData2D(path, next, "Paint tiles");
-        if (DataId.IsEmpty)
-            Tilemap2DValues.Set(target, "TileData", PropertyValue.Asset(written));
-        DataId = written;
-        _data.Dispose();
-        _data = TileData2D.FromBytes(bytes);
-        return true;
+        }
+        catch (EditorHostException error)
+            when (error.Kind is EditorHostErrorKind.InvalidArguments or EditorHostErrorKind.Validation)
+        {
+            next?.Dispose();
+            EditorReports.Warn(error.Message);
+            return false;
+        }
+        using (next)
+        {
+            if (bytes.AsSpan().SequenceEqual(before))
+                return false;
+            string path = DataId.IsEmpty
+                ? TilemapPaintToolHost.ResolveNewDataPath("2d", WorldNodes.GetNode(target).Name)
+                : EditorAssets.GetPath(DataId);
+            using var scope = EditorUndo.BeginOperationScope("Paint tiles");
+            var written = EditorAssets.WriteTileData2D(path, next, "Paint tiles");
+            if (DataId.IsEmpty)
+                Tilemap2DValues.Set(target, "TileData", PropertyValue.Asset(written));
+            DataId = written;
+            _data.Dispose();
+            _data = TileData2D.FromBytes(bytes);
+            return true;
+        }
     }
 
     private TileData2D ApplyCells(byte[] before, TileCell2D value)

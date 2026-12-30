@@ -185,6 +185,90 @@ fn set_batch_2d_grows_bounds_once_applies_edits_in_order_and_rejects_invalid_bat
 }
 
 #[test]
+fn huge_fill_and_far_cells_refuse_before_allocating() {
+    let empty = call(json!({"bytes": null, "operation": {"kind": "new"}}))
+        .as_str()
+        .unwrap()
+        .to_string();
+
+    for size in [[2049, 2049], [100_000, 100_000]] {
+        let fill_err = call_err(json!({
+            "bytes": empty,
+            "operation": {
+                "kind": "fill",
+                "position": [0, 0],
+                "size": size,
+                "tile": 1,
+                "flips": 0,
+                "tint": 0
+            }
+        }));
+        let fill_msg = fill_err.error.unwrap().message;
+        assert!(
+            fill_msg.contains("4194304"),
+            "expected cell-limit message for fill {size:?}, got: {fill_msg}"
+        );
+    }
+
+    for far in [[2048, 2048], [100_000, 100_000]] {
+        let batch_err = call_err(json!({
+            "bytes": empty,
+            "operation": {
+                "kind": "setBatch",
+                "edits": [
+                    [0, 0, 1, 0, 0],
+                    [far[0], far[1], 1, 0, 0]
+                ]
+            }
+        }));
+        let batch_msg = batch_err.error.unwrap().message;
+        assert!(
+            batch_msg.contains("4194304"),
+            "expected cell-limit message for far batch {far:?}, got: {batch_msg}"
+        );
+    }
+
+    let one_tile = call(json!({
+        "bytes": empty,
+        "operation": {"kind": "set", "cell": [0, 0], "tile": 1, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    let set_err = call_err(json!({
+        "bytes": one_tile,
+        "operation": {"kind": "set", "cell": [3000, 3000], "tile": 1, "flips": 0, "tint": 0}
+    }));
+    assert!(set_err.error.unwrap().message.contains("4194304"));
+
+    let resize_err = call_err(json!({
+        "bytes": empty,
+        "operation": {"kind": "resize", "position": [0, 0], "size": [100_000, 100_000]}
+    }));
+    assert!(resize_err.error.unwrap().message.contains("4194304"));
+
+    // Huge box erase intersects with existing bounds and allocates nothing.
+    let erased = call(json!({
+        "bytes": one_tile,
+        "operation": {
+            "kind": "fill",
+            "position": [-50_000, -50_000],
+            "size": [100_000, 100_000],
+            "tile": -1,
+            "flips": 0,
+            "tint": 0
+        }
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": erased, "operation": {"kind": "get", "cell": [0, 0]}})),
+        json!({"tile": -1, "flips": 0, "tint": 0})
+    );
+}
+
+#[test]
 fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_large_box_previews() {
     let cases = [
         ("Orthogonal", "Y", "Odd", 0_u32, GridKind::Square, 4_usize),

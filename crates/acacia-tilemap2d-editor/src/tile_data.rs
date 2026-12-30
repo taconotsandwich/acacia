@@ -16,6 +16,9 @@ const FLIP_VERTICAL_BIT: u8 = 1 << 1;
 const FLIP_DIAGONAL_BIT: u8 = 1 << 2;
 const MAX_FLIP_BITS: u8 = FLIP_HORIZONTAL_BIT | FLIP_VERTICAL_BIT | FLIP_DIAGONAL_BIT;
 const MAX_DETAILED_PREVIEW_CELLS: usize = 64;
+/// Maximum dense cell count allowed when editor operations grow `TileData2D`
+/// (`2048 x 2048` cells, ~32 MiB raw). Checked before allocating.
+const MAX_EDITOR_TILE_DATA_CELLS: u64 = 4_194_304;
 
 #[derive(Deserialize)]
 struct Request {
@@ -186,8 +189,13 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
             flips,
             tint,
         } => {
-            data.set_tile(IVec2::from(cell), tile_value(tile, flips, tint)?)
-                .map_err(|error| error.to_string())?;
+            let cell = IVec2::from(cell);
+            let value = tile_value(tile, flips, tint)?;
+            if !value.is_empty() {
+                let grown = data.cell_bounds().encapsulate(cell).ok_or_else(bounds_limit_error)?;
+                ensure_bounds_within_limit(grown)?;
+            }
+            data.set_tile(cell, value).map_err(|error| error.to_string())?;
             None
         }
         Operation::SetBatch { edits } => {
@@ -207,8 +215,9 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
             None
         }
         Operation::Resize { position, size } => {
-            data.resize_bounds(rect(position, size)?)
-                .map_err(|error| error.to_string())?;
+            let area = rect(position, size)?;
+            ensure_bounds_within_limit(area)?;
+            data.resize_bounds(area).map_err(|error| error.to_string())?;
             None
         }
         Operation::Compress => {
@@ -230,6 +239,26 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
     }
 }
 
+fn bounds_limit_error() -> String {
+    format!("Tile edit bounds exceed the {MAX_EDITOR_TILE_DATA_CELLS}-cell editor limit")
+}
+
+fn ensure_bounds_within_limit(bounds: RectInt) -> Result<(), String> {
+    let size = bounds.size();
+    let cells = u64::try_from(size.x)
+        .ok()
+        .and_then(|width| u64::try_from(size.y).ok().and_then(|height| width.checked_mul(height)));
+    match cells {
+        Some(count) if count <= MAX_EDITOR_TILE_DATA_CELLS => Ok(()),
+        Some(count) => Err(format!(
+            "Tile edit would grow TileData2D to {}x{} ({count} cells), exceeding the \
+             {MAX_EDITOR_TILE_DATA_CELLS}-cell editor limit",
+            size.x, size.y
+        )),
+        None => Err(bounds_limit_error()),
+    }
+}
+
 fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), String> {
     if edits.is_empty() {
         return Ok(());
@@ -240,12 +269,11 @@ fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), Stri
         let cell = IVec2::new(x, y);
         let value = tile_value(tile, flips, tint)?;
         if !value.is_empty() {
-            grown = grown
-                .encapsulate(cell)
-                .ok_or_else(|| "Cell bounds are not representable".to_owned())?;
+            grown = grown.encapsulate(cell).ok_or_else(bounds_limit_error)?;
         }
         decoded.push((cell, value));
     }
+    ensure_bounds_within_limit(grown)?;
     if grown != data.cell_bounds() {
         data.resize_bounds(grown).map_err(|error| error.to_string())?;
     }
@@ -271,7 +299,8 @@ fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<
         .cell_bounds()
         .encapsulate(area.min())
         .and_then(|bounds| bounds.encapsulate(last))
-        .ok_or_else(|| "Cell bounds are not representable".to_owned())?;
+        .ok_or_else(bounds_limit_error)?;
+    ensure_bounds_within_limit(grown)?;
     data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for cell in area.cells() {
         data.set_tile(cell, value).map_err(|error| error.to_string())?;

@@ -178,6 +178,38 @@ public sealed class Tilemap3DToolTests
         Assert.Equal(expected.M11, matrix[0], 4);
     }
 
+    [Fact]
+    public void HugeBoxFillWarnsWithoutWriting()
+    {
+        using var fixture = new Fixture();
+        using var reports = new EditorReportCapture();
+        fixture.Activate();
+
+        TilemapBrush.Current.Mode = TilemapPaintMode.BoxFill;
+        Assert.Equal(
+            ToolResponse.Captured,
+            fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Down, ToolPointerButton.Primary, 0.5f, 0.5f))
+        );
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Drag, ToolPointerButton.Primary, 100000.5f, 100000.5f));
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Up, ToolPointerButton.Primary, 100000.5f, 100000.5f));
+
+        Assert.Equal(0, fixture.Writes);
+        Assert.Empty(reports.Errors);
+        string warning = Assert.Single(reports.Warnings);
+        Assert.Contains("4194304", warning, StringComparison.Ordinal);
+    }
+
+    private static ToolPointerEvent PointerAt(ToolPointerPhase phase, ToolPointerButton button, float x, float z) =>
+        new(
+            phase,
+            button,
+            ToolModifiers.None,
+            Vector2.Zero,
+            new Ray(new(x, 10f, z), -Vector3.UnitY),
+            Matrix4x4.Identity,
+            new(256)
+        );
+
     private sealed class Fixture : IEditorHostTransport, IDisposable
     {
         private readonly IDisposable _registration;
@@ -187,6 +219,7 @@ public sealed class Tilemap3DToolTests
         internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
         internal int TileDataQueries;
+        internal int Writes;
 
         internal Fixture()
         {
@@ -260,6 +293,9 @@ public sealed class Tilemap3DToolTests
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
+                case RouteIds.EDITOR_SESSION_ASSETS_WRITE_BYTES:
+                    Writes++;
+                    return Success(AssetId.New().ToString());
                 case RouteIds.EDITOR_SESSION_TILE_DATA_QUERY:
                     TileDataQueries++;
                     return _native.Dispatch(requestJson);

@@ -151,6 +151,47 @@ public sealed class Tilemap2DToolTests
         Assert.Equal(0f, a[2], 4);
     }
 
+    [Fact]
+    public void HugeBoxFillAndFarPaintStrokeWarnWithoutWriting()
+    {
+        using var fixture = new Fixture();
+        using var reports = new EditorReportCapture();
+        fixture.Activate();
+
+        TilemapBrush.Current.Mode = TilemapPaintMode.BoxFill;
+        Assert.Equal(
+            ToolResponse.Captured,
+            fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Down, ToolPointerButton.Primary, 0.1f, 0.1f))
+        );
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Drag, ToolPointerButton.Primary, 32000f, 32000f));
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Up, ToolPointerButton.Primary, 32000f, 32000f));
+
+        TilemapBrush.Current.Mode = TilemapPaintMode.Paint;
+        Assert.Equal(
+            ToolResponse.Captured,
+            fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Down, ToolPointerButton.Primary, 0.1f, 0.1f))
+        );
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Drag, ToolPointerButton.Primary, 960.1f, 960.1f));
+        fixture.Tool.Pointer(PointerAt(ToolPointerPhase.Up, ToolPointerButton.Primary, 960.1f, 960.1f));
+
+        Assert.Equal(0, fixture.Writes);
+        Assert.Empty(reports.Errors);
+        Assert.Equal(2, reports.Warnings.Count);
+        Assert.Contains("4194304", reports.Warnings[0], StringComparison.Ordinal);
+        Assert.Contains("4194304", reports.Warnings[1], StringComparison.Ordinal);
+    }
+
+    private static ToolPointerEvent PointerAt(ToolPointerPhase phase, ToolPointerButton button, float x, float y) =>
+        new(
+            phase,
+            button,
+            ToolModifiers.None,
+            Vector2.Zero,
+            new Ray(new(x, y, 5f), -Vector3.UnitZ),
+            Matrix4x4.Identity,
+            new(256)
+        );
+
     private static UIEvent ClickEvent(string authoredId, UICollectionKey? key) =>
         new(
             new UIEventInit(
@@ -186,6 +227,7 @@ public sealed class Tilemap2DToolTests
         internal uint HexSideLength;
         internal int Activations;
         internal int TileDataQueries;
+        internal int Writes;
 
         internal Fixture()
         {
@@ -283,6 +325,9 @@ public sealed class Tilemap2DToolTests
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
+                case RouteIds.EDITOR_SESSION_ASSETS_WRITE_BYTES:
+                    Writes++;
+                    return Success(AssetId.New().ToString());
                 case RouteIds.EDITOR_SESSION_TILE_DATA_QUERY:
                     TileDataQueries++;
                     return _native.Dispatch(requestJson);

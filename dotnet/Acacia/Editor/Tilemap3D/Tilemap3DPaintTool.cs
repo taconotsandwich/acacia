@@ -153,14 +153,24 @@ internal sealed class Tilemap3DPaintTool : TilemapPaintTool<Vector3Int, BoundsIn
     {
         if (_data is null)
             return false;
-        using var next = TileData3D.FromBytes(_data.ToBytes());
-        if (Stroke.BoxBounds is { } bounds)
-            next.BoxFill(bounds, Stroke.TileId, Stroke.Transform.Orientation);
-        else
-            foreach (var cell in Stroke.Cells)
-                next.SetTile(cell, Stroke.TileId, Stroke.Transform.Orientation);
-        byte[] bytes = next.ToBytes();
-        if (bytes.AsSpan().SequenceEqual(_data.ToBytes()))
+        byte[] before = _data.ToBytes();
+        using var next = TileData3D.FromBytes(before);
+        byte[] bytes;
+        try
+        {
+            if (Stroke.BoxBounds is { } bounds)
+                next.BoxFill(bounds, Stroke.TileId, Stroke.Transform.Orientation);
+            else
+                foreach (var cell in Stroke.Cells)
+                    next.SetTile(cell, Stroke.TileId, Stroke.Transform.Orientation);
+            bytes = next.ToBytes();
+        }
+        catch (ArgumentException error)
+        {
+            EditorReports.Warn(error.Message);
+            return false;
+        }
+        if (bytes.AsSpan().SequenceEqual(before))
             return false;
         string path = DataId.IsEmpty
             ? TilemapPaintToolHost.ResolveNewDataPath("3d", WorldNodes.GetNode(target).Name)

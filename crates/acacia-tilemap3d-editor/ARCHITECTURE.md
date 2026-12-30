@@ -50,9 +50,12 @@ Package: `acacia-tilemap3d`. Zone: tooling.
 2. Orientations stay below 24 and the floor axis is one of `CellAxis::ALL`.
 3. The tile data query decodes base64 `TileData3D` bytes, or authored
    source, runs one typed operation (including batched `setBatch` cell
-   writes) and returns a value or the encoded bytes. The managed editor's
-   `EditorTileData3D` buffers `SetTile` calls and flushes them in one
-   `setBatch` query before any read, mutation or `ToBytes`.
+   writes) and returns a value or the encoded bytes. Box fills exceeding
+   `MAX_EDITOR_FILL_CELLS` (4,194,304 cells) are refused before allocating
+   chunks, and `Tilemap3DPaintTool` reports that error as a Console warning.
+   The managed editor's `EditorTileData3D` buffers `SetTile` calls and
+   flushes them in one `setBatch` query before any read, mutation or
+   `ToBytes`.
 4. A tileset from a model takes the selected imported model, reads its
    meshes through the registered `ModelMeshReader`, and makes one tile
    per mesh node with its transformed part. It returns a unique
