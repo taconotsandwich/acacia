@@ -198,6 +198,7 @@ pub struct MountedUIInstance {
     /// The fonts `ch` and `ex` were last measured in.
     pub(crate) font_metrics: acacia_text::FontMetricsSource,
     pub render_mode: crate::canvas::RenderMode,
+    pub frame_mode: crate::canvas::CanvasFrameMode,
     pub scale_mode: crate::canvas::CanvasScaleMode,
     /// Logical pixels per CSS pixel (1/96 inch) on the window the canvas draws on.
     pub physical_size_scale: f32,
@@ -386,6 +387,7 @@ impl MountedUIInstance {
             last_style_environment: None,
             font_metrics: acacia_text::FontMetricsSource::default(),
             render_mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            frame_mode: crate::canvas::CanvasFrameMode::Window,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             physical_size_scale: 1.0,
             target_window: acacia_window::PRIMARY_WINDOW_ID,

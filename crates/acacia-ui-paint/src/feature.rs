@@ -97,7 +97,7 @@ mod scissor;
 
 use layer::{CompositeTarget, UILayerCompositeInput, add_ui_layer_passes, composite_ui_layer, declare_layer_reads};
 use render::{
-    UIBatchRenderInput, UIEntryRenderInput, current_render_window, entry_targets_render_window,
+    ScreenRectSpace, UIBatchRenderInput, UIEntryRenderInput, current_render_window, entry_targets_render_window,
     projected_canvas_is_stable, record_transform_views, render_target_size, render_ui_batches, render_ui_entries,
     screen_camera_entry_targets_current_camera, world_canvas_matrix,
 };
@@ -255,6 +255,7 @@ pub(crate) fn ui_target_format(world: &World, target: &str) -> acacia_rhi::Textu
 
 fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world: &World) {
     let format = ui_target_format(world, target);
+    let screen_rect_space = ScreenRectSpace::for_target(target, graph);
 
     // Worked out before the passes are added, and shared by all of them, so a
     // surface is written by the pass that owns it and read by the pass that
@@ -275,7 +276,16 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world
     {
         let canvas = entry.id();
         let plans = Arc::clone(&plans);
-        add_ui_layer_passes(target, target, format, graph, &plans, &draw_list.layers, &entry);
+        add_ui_layer_passes(
+            target,
+            target,
+            format,
+            screen_rect_space,
+            graph,
+            &plans,
+            &draw_list.layers,
+            &entry,
+        );
 
         graph.add_pass("ui_overlay", |b| {
             b.read(target);
@@ -287,7 +297,11 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world
                     .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
             );
             let target_id = b.write_color(target, format);
-            b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
+            b.write_depth_matching(
+                &format!("ui_stencil_{target}"),
+                crate::pipeline::UI_STENCIL_FORMAT,
+                target,
+            );
             b.set_stencil(acacia_render::pass::StencilPassConfig {
                 load: acacia_rhi::LoadOp::Clear(0),
                 store: acacia_rhi::StoreOp::Discard,
@@ -323,6 +337,7 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world
                         pipeline_res,
                         gpu_buffers: &gpu_buffers,
                         target_size: Some(target_size),
+                        screen_rect_space,
                         depth_attachment: false,
                         stencil: true,
                         plans: &plans,

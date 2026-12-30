@@ -3053,6 +3053,10 @@ typedef uint8_t acacia_ffi_render_mode;
 #define ACACIA_FFI_RENDER_MODE_SCREEN_SPACE_CAMERA 1
 #define ACACIA_FFI_RENDER_MODE_WORLD_SPACE 2
 
+typedef uint8_t acacia_ffi_canvas_frame_mode;
+#define ACACIA_FFI_CANVAS_FRAME_MODE_WINDOW 0
+#define ACACIA_FFI_CANVAS_FRAME_MODE_CAMERA_FRAME 1
+
 typedef uint8_t acacia_ffi_canvas_scale_mode;
 #define ACACIA_FFI_CANVAS_SCALE_MODE_CONSTANT_PIXEL_SIZE 0
 #define ACACIA_FFI_CANVAS_SCALE_MODE_SCALE_WITH_SCREEN_SIZE 1
@@ -3082,6 +3086,7 @@ struct acacia_ffi_ui_canvas {
     uint8_t depth_test;
     uint8_t face_camera;
     uint8_t integer_scale;
+    uint8_t frame_mode;
 };
 
 struct acacia_ffi_ui_canvas_mount {

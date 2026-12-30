@@ -1,5 +1,6 @@
 //! Script-facing API re-exports.
 
+pub use crate::CanvasFrameMode;
 pub use crate::CanvasScaleMode;
 pub use crate::CanvasScreenMatchMode;
 pub use crate::CheckVisibilityOptions;

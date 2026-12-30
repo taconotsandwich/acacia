@@ -44,6 +44,7 @@ fn default_ffi_canvas() -> FfiUICanvas {
         depth_test: 1,
         face_camera: 0,
         integer_scale: 0,
+        frame_mode: 0,
     }
 }
 
@@ -191,6 +192,7 @@ fn canvas_add_get_round_trips_every_setting() {
             depth_test: 0,
             face_camera: 1,
             integer_scale: 1,
+            frame_mode: 1,
             ..default_ffi_canvas()
         };
         let status = acacia_ui_canvas_add(FfiEntity::from(canvas_entity), Some(&data));
@@ -211,6 +213,7 @@ fn canvas_add_get_round_trips_every_setting() {
             assert!(!canvas.depth_test());
             assert!(canvas.face_camera());
             assert!(canvas.integer_scale());
+            assert_eq!(canvas.frame_mode(), acacia_ui_mount::CanvasFrameMode::CameraFrame);
         });
         let out = canvas_of(FfiEntity::from(canvas_entity)).expect("the canvas reads back");
         assert_eq!(out.document_id, [8; 16]);
@@ -224,7 +227,10 @@ fn canvas_add_get_round_trips_every_setting() {
         assert_eq!(out.match_width_or_height, 0.25);
         assert_eq!(out.pixels_per_unit, 50.0);
         assert_eq!((out.world_size_x, out.world_size_y), (2.0, 3.0));
-        assert_eq!((out.depth_test, out.face_camera, out.integer_scale), (0, 1, 1));
+        assert_eq!(
+            (out.depth_test, out.face_camera, out.integer_scale, out.frame_mode),
+            (0, 1, 1, 1)
+        );
     })
     .expect("no world is bound");
 }
@@ -239,8 +245,9 @@ fn canvas_add_refuses_each_world_setting_out_of_range() {
         let density = "pixels_per_unit must be finite and greater than zero";
         let size = "world_size must be finite and greater than zero";
         let integer_scale = "integer_scale must be 0 or 1";
+        let frame_mode = "invalid frame mode";
         type Flaw = fn(&mut FfiUICanvas);
-        let flaws: [(Flaw, &str); 10] = [
+        let flaws: [(Flaw, &str); 11] = [
             (|data| data.reference_resolution_x = f32::NAN, resolution),
             (|data| data.reference_resolution_y = f32::INFINITY, resolution),
             (|data| data.reference_resolution_y = 0.0, resolution),
@@ -251,6 +258,7 @@ fn canvas_add_refuses_each_world_setting_out_of_range() {
             (|data| data.world_size_x = f32::NAN, size),
             (|data| data.world_size_y = -1.0, size),
             (|data| data.integer_scale = 2, integer_scale),
+            (|data| data.frame_mode = 2, frame_mode),
         ];
         for (flaw, error) in flaws {
             let mut data = default_ffi_canvas();

@@ -46,7 +46,7 @@ pub use action_events::{
     UIActionSource,
 };
 pub use canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
+    CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
 pub use canvas_state::{UIDebugHighlight, UIDocumentAssets};

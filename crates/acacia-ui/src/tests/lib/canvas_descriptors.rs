@@ -404,6 +404,95 @@ fn canvas_integer_scale_defaults_false_when_omitted_and_round_trips() {
     assert!((descriptor.deserialize_fn)(&mut app.world, invalid_e, &invalid_value).is_err());
 }
 
+#[test]
+fn canvas_frame_mode_defaults_window_round_trips_and_validates_explicit_target_camera() {
+    #[derive(acacia_ecs::Component)]
+    #[component(clone = never)]
+    struct DescriptorCamera;
+
+    fn is_descriptor_camera(world: &acacia_ecs::World, target: acacia_core::Entity) -> bool {
+        world.get_component::<DescriptorCamera>(target).is_some()
+    }
+
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(UIPlugin);
+    app.world.register_component::<DescriptorCamera>("DescriptorCamera");
+    app.world
+        .resource_mut::<acacia_render::CameraViewportProviders>()
+        .register_target_validator(is_descriptor_camera);
+
+    let registry = app.world.remove_resource::<NodeComponentRegistry>().unwrap();
+    let descriptor = registry.get_by_name("UICanvas").unwrap();
+
+    // Omitted FrameMode defaults to CanvasFrameMode::Window.
+    let legacy_e = app.world.spawn();
+    let mut legacy_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    assert!(legacy_value.as_table_mut().unwrap().remove("FrameMode").is_some());
+    (descriptor.deserialize_fn)(&mut app.world, legacy_e, &legacy_value).unwrap();
+    assert_eq!(
+        app.world.get_component::<UICanvas>(legacy_e).unwrap().frame_mode(),
+        acacia_ui_mount::CanvasFrameMode::Window
+    );
+
+    // CameraFrame without TargetCamera decodes cleanly and round-trips.
+    let framed_e = app.world.spawn();
+    let mut framed_value = descriptor.default_fn.as_ref().unwrap()().unwrap();
+    framed_value.as_table_mut().unwrap().insert(
+        "FrameMode".to_string(),
+        acacia_binary::Value::String("CameraFrame".to_string()),
+    );
+    (descriptor.deserialize_fn)(&mut app.world, framed_e, &framed_value).unwrap();
+    assert_eq!(
+        app.world.get_component::<UICanvas>(framed_e).unwrap().frame_mode(),
+        acacia_ui_mount::CanvasFrameMode::CameraFrame
+    );
+    let encoded = (descriptor.serialize_fn.as_ref().unwrap())(&app.world, framed_e)
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        encoded.as_table().unwrap().get("FrameMode"),
+        Some(&acacia_binary::Value::String("CameraFrame".to_string()))
+    );
+
+    // CameraFrame with a valid camera TargetCamera succeeds.
+    let camera_e = app.world.spawn();
+    let camera_id = app.world.assign_id(camera_e);
+    app.world.add_component(camera_e, DescriptorCamera);
+    let valid_cam_e = app.world.spawn();
+    let mut with_cam = framed_value.clone();
+    with_cam.as_table_mut().unwrap().insert(
+        "TargetCamera".to_string(),
+        acacia_binary::Value::String(camera_id.to_string()),
+    );
+    (descriptor.deserialize_fn)(&mut app.world, valid_cam_e, &with_cam).unwrap();
+    assert_eq!(
+        app.world
+            .get_component::<UICanvas>(valid_cam_e)
+            .unwrap()
+            .target_camera()
+            .map(|c| c.entity()),
+        Some(camera_e)
+    );
+
+    // CameraFrame with a non-camera TargetCamera fails with the ScreenSpaceCamera error.
+    let plain_e = app.world.spawn();
+    let plain_id = app.world.assign_id(plain_e);
+    let bad_cam_e = app.world.spawn();
+    let mut with_bad_cam = framed_value;
+    with_bad_cam.as_table_mut().unwrap().insert(
+        "TargetCamera".to_string(),
+        acacia_binary::Value::String(plain_id.to_string()),
+    );
+    let err = (descriptor.deserialize_fn)(&mut app.world, bad_cam_e, &with_bad_cam)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("TargetCamera must reference a node with an enabled camera component"),
+        "unexpected error: {err}"
+    );
+}
+
 /// Mount a tree the runtime built itself, so the dirty column it owns can be
 /// asked what one change cost.
 fn mount(

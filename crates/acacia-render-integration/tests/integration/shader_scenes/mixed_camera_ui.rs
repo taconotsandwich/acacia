@@ -15,6 +15,7 @@ use acacia_ui_paint::{
 use super::mixed_camera_jobs::{Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render};
 use super::render2d_camera_jobs::output_stage::{DEUTERANOPIA, shown, simulate_deuteranopia};
 
+mod camera_frame;
 mod formats;
 #[cfg(feature = "acacia-particles2d")]
 mod ui_particles;
@@ -528,6 +529,213 @@ fn the_screen_overlay_and_the_post_scene_under_it_are_shown_through_the_color_vi
         assert!(
             got.iter().zip(want).all(|(got, want)| got.abs_diff(want) <= 1),
             "x {x}: got {got:?}, want {want:?} from {drawn:?}"
+        );
+    }
+}
+
+/// ScreenSpaceCamera UI on a PixelPerfectViewport Camera2D whose pipeline draws
+/// into `"ldr"` before composite (post chain) must land inside the camera's
+/// framed output rectangle in pillarbox, letterbox, and smooth-camera overscan
+/// modes instead of shifting or clipping against the smaller virtual target.
+#[test]
+fn screen_space_camera_ui_on_pixel_perfect_camera_with_post_chain_fills_framed_area() {
+    use acacia_app::FrameExecution;
+    use acacia_gpu::TextureStore;
+    use acacia_render::engine::RhiRenderGraph;
+    use acacia_render::{
+        AcaciaRenderer, FRAME_TARGET_GRAPH_OUTPUT, FrameTargetDescriptor, RenderCorePlugin, RenderOutputPreparers,
+        ScreenSize,
+    };
+    use acacia_render2d::{
+        Camera2DJobsPlugin, PixelFramingMode, PixelScalingMode, PixelUpscaleFilter, PixelsPerUnit, RenderPlugin2D,
+        SpritePlugin,
+    };
+    use acacia_shader::ShaderVariantCache;
+    use acacia_shader_aot::build_shader_library;
+    use acacia_shader_test_support::shader_backend;
+    use glam::{UVec2, Vec2};
+    use std::sync::Arc;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let shaders = Arc::new(
+        build_shader_library(
+            &[
+                ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+                ("acacia-post", acacia_post::shader_registry::SHARED_VARIANT_SETS),
+                ("acacia-ui-paint", acacia_ui_paint::shader_registry::VARIANT_SETS),
+                (
+                    "acacia-render2d",
+                    acacia_render2d::pipeline::shader_variants::RENDER2D_SHADER_VARIANTS,
+                ),
+            ],
+            &[shader_backend(&gpu)],
+        )
+        .expect("build 2D+post+UI shader library"),
+    );
+
+    let run_case = |win_w: u32, win_h: u32, active_rect: [i32; 4], smooth_camera: bool| -> Vec<u8> {
+        let mut app = App::new();
+        app.add_plugins(acacia_app::MinimalPlugins);
+        app.add_resource(ShaderVariantCache::new(Arc::clone(&shaders)));
+        acacia_gpu::GpuPlugin::insert_device(&mut app, gpu.clone());
+        app.add_plugin(RenderCorePlugin);
+        app.add_resource(ScreenSize::new(win_w, win_h));
+        app.add_resource(PixelsPerUnit(1.0));
+        app.add_resource(RhiRenderGraph::new(win_w, win_h));
+
+        let mut pipeline = AcaciaRenderer::new();
+        pipeline.add_feature(Box::new(acacia_post::AcaciaTonemapFeature::new()));
+        pipeline.add_feature(Box::new(acacia_post::AcaciaCompositeFeature));
+        app.add_resource(pipeline);
+        app.add_plugin(SpritePlugin);
+        app.add_plugin(RenderPlugin2D);
+        app.add_plugin(Camera2DJobsPlugin);
+        acacia_post::install_fullscreen_pipelines(&mut app.world);
+        acacia_ui_paint::insert_ui_features(&mut app.world, FRAME_TARGET_GRAPH_OUTPUT);
+        app.add_resource(acacia_text::GlyphAtlas::new());
+        app.add_resource(UIGpuBuffers::new());
+        if app.world.get_resource::<RenderOutputPreparers>().is_none() {
+            app.add_resource(RenderOutputPreparers::default());
+        }
+        app.world.resource_mut::<RenderOutputPreparers>().register(
+            &[
+                "acacia::ui_world_space",
+                "acacia::ui_screen_camera",
+                "acacia::ui_overlay",
+            ],
+            acacia_ui_paint::ui_gpu_upload_system,
+        );
+        app.schedule
+            .add_exclusive_system(acacia_ecs::Phase::Render, acacia_render::render_pipeline_system);
+        acacia_render::config::assemble_default_renderers(&mut app.world).unwrap();
+
+        let target = FrameTargetDescriptor::game_view(win_w, win_h)
+            .with_debug_readback()
+            .create(&gpu, &mut app.world.resource_mut::<TextureStore>());
+        app.add_resource(target.clone());
+
+        let cam = app.world.spawn();
+        app.world.add_component(
+            cam,
+            Camera2D::default()
+                .with_scaling_mode(PixelScalingMode::PixelPerfectViewport)
+                .with_reference_resolution(UVec2::new(32, 32))
+                .with_framing_mode(PixelFramingMode::Letterbox)
+                .with_upscale_filter(Some(PixelUpscaleFilter::Nearest))
+                .with_smooth_camera(smooth_camera)
+                .with_clear_mode(CameraClearMode::SolidColor)
+                .with_background_color([0.0, 0.0, 0.0, 1.0]),
+        );
+        let cam_pos = if smooth_camera {
+            Vec2::new(0.5, 0.25)
+        } else {
+            Vec2::ZERO
+        };
+        app.world.add_component(
+            cam,
+            acacia_ecs::Transform2D::identity()
+                .with_local_position(cam_pos)
+                .to_world(),
+        );
+
+        // Fill the camera's active view with a blue sprite so black letterbox
+        // bars, the blue framed area, and the inset green ScreenSpaceCamera UI
+        // are all distinct.
+        let bg_atlas = super::render2d_frame::atlas(&mut app, &gpu, [0, 128, 255, 255]);
+        let bg_sprite = acacia_shader_test_support::loaded(acacia_render2d::engine::sprite_from_atlas(
+            bg_atlas,
+            acacia_core::Rect::from_min_max(Vec2::ZERO, Vec2::splat(64.0)),
+            Vec2::splat(0.5),
+            1.0,
+        ));
+        let bg_entity = app.world.spawn();
+        app.world
+            .add_component(bg_entity, acacia_render2d::SpriteRenderer::new(bg_sprite));
+        app.world.add_component(bg_entity, WorldTransform2D::default());
+
+        // Layout is 32x32 virtual units; inset green rect [4..28, 4..28] leaves
+        // a 4-unit (8 physical pixel at 2x scale) teal margin inside the active
+        // camera frame and black bars outside it.
+        show(
+            &mut app,
+            Canvas::Camera(cam, active_rect),
+            [32.0, 32.0],
+            [4.0, 4.0],
+            [24.0, 24.0],
+        );
+
+        app.run_frame(FrameExecution::UpdateAndRender);
+        target.render_result().expect("2D+post+UI frame succeeds");
+        let texture = app
+            .world
+            .resource::<TextureStore>()
+            .texture(target.texture)
+            .expect("target texture")
+            .clone();
+        pollster::block_on(acacia_gpu::read_texture_rgba8(&gpu, &texture, win_w, win_h))
+    };
+
+    let sample = |pixels: &[u8], width: u32, x: u32, y: u32| -> [u8; 4] {
+        let idx = ((y * width + x) * 4) as usize;
+        pixels[idx..idx + 4].try_into().unwrap()
+    };
+    let is_black = |px: [u8; 4]| px[0] <= 2 && px[1] <= 2 && px[2] <= 2 && px[3] >= 253;
+    let is_teal = |px: [u8; 4]| px[0] <= 20 && px[1] >= 100 && px[2] >= 180;
+    let is_green = |px: [u8; 4]| px[0] <= 20 && px[1] >= 200 && px[2] <= 20;
+
+    // 1. Pillarbox: 128x64 window, active rect [32, 0, 64, 64] on 32x32 ldr.
+    let pillar = run_case(128, 64, [32, 0, 64, 64], false);
+    assert!(
+        is_black(sample(&pillar, 128, 16, 32)) && is_black(sample(&pillar, 128, 112, 32)),
+        "pillarbox bars must stay black, got left={:?} right={:?}",
+        sample(&pillar, 128, 16, 32),
+        sample(&pillar, 128, 112, 32)
+    );
+    assert!(
+        is_teal(sample(&pillar, 128, 35, 32)) && is_teal(sample(&pillar, 128, 92, 32)),
+        "pillarbox framed margin must show teal camera clear, got left={:?} right={:?}",
+        sample(&pillar, 128, 35, 32),
+        sample(&pillar, 128, 92, 32)
+    );
+    assert!(
+        is_green(sample(&pillar, 128, 44, 32))
+            && is_green(sample(&pillar, 128, 64, 32))
+            && is_green(sample(&pillar, 128, 84, 32)),
+        "pillarbox ScreenSpaceCamera UI must fill [40..88, 8..56], got {:?}",
+        [
+            sample(&pillar, 128, 44, 32),
+            sample(&pillar, 128, 64, 32),
+            sample(&pillar, 128, 84, 32),
+        ]
+    );
+
+    // 2. Letterbox (and smooth_camera overscan): 64x128 window, active rect [0, 32, 64, 64].
+    for smooth in [false, true] {
+        let letter = run_case(64, 128, [0, 32, 64, 64], smooth);
+        assert!(
+            is_black(sample(&letter, 64, 32, 16)) && is_black(sample(&letter, 64, 32, 112)),
+            "letterbox (smooth={smooth}) bars must stay black, got top={:?} bottom={:?}",
+            sample(&letter, 64, 32, 16),
+            sample(&letter, 64, 32, 112)
+        );
+        assert!(
+            is_teal(sample(&letter, 64, 32, 35)) && is_teal(sample(&letter, 64, 32, 92)),
+            "letterbox (smooth={smooth}) framed margin must show teal camera clear, got top={:?} bottom={:?}",
+            sample(&letter, 64, 32, 35),
+            sample(&letter, 64, 32, 92)
+        );
+        assert!(
+            is_green(sample(&letter, 64, 32, 44))
+                && is_green(sample(&letter, 64, 32, 64))
+                && is_green(sample(&letter, 64, 32, 84)),
+            "letterbox (smooth={smooth}) ScreenSpaceCamera UI must fill [8..56, 40..88], got {:?}",
+            [
+                sample(&letter, 64, 32, 44),
+                sample(&letter, 64, 32, 64),
+                sample(&letter, 64, 32, 84),
+            ]
         );
     }
 }

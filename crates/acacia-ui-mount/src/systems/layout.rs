@@ -34,7 +34,10 @@ pub use viewport::{
     screen_camera_viewport_for_state, screen_camera_viewports_into, window_keyboard_insets_into,
     window_logical_sizes_into, window_physical_size_scales_into, window_safe_areas_into, window_scale_factors_into,
 };
-pub(crate) use viewport::{canvas_size, canvas_target_pixel_scale, window_color_schemes_into};
+pub(crate) use viewport::{
+    canvas_size, canvas_target_pixel_scale, canvas_uses_camera_viewport, resolved_window_canvas_rect,
+    window_color_schemes_into,
+};
 #[cfg(test)]
 pub use viewport::{canvas_viewport_size, screen_space_rect};
 

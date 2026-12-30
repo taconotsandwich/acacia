@@ -6,6 +6,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     let default = UICanvas::default();
     assert_eq!(default.document_id().id(), AssetId::NIL);
     assert_eq!(default.mode(), RenderMode::ScreenSpaceOverlay);
+    assert_eq!(default.frame_mode(), CanvasFrameMode::Window);
     assert_eq!(default.scale_mode(), CanvasScaleMode::ConstantPixelSize);
     assert_eq!(default.target_window(), WindowId::PRIMARY);
     assert_eq!(default.sort_layer(), SortLayer::new(1));
@@ -29,6 +30,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     let built = UICanvas::default()
         .with_document_id(Handle::new(doc_id))
         .with_mode(RenderMode::WorldSpace)
+        .with_frame_mode(CanvasFrameMode::CameraFrame)
         .with_scale_mode(CanvasScaleMode::ScaleWithScreenSize)
         .with_target_window(WindowId(2))
         .with_sort_layer(SortLayer::new(3))
@@ -46,6 +48,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
 
     assert_eq!(built.document_id().id(), doc_id);
     assert_eq!(built.mode(), RenderMode::WorldSpace);
+    assert_eq!(built.frame_mode(), CanvasFrameMode::CameraFrame);
     assert_eq!(built.scale_mode(), CanvasScaleMode::ScaleWithScreenSize);
     assert_eq!(built.target_window(), WindowId(2));
     assert_eq!(built.sort_layer(), SortLayer::new(3));
@@ -65,6 +68,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
     let mut mutated = built;
     mutated.set_document_id(Handle::new(doc_id_2));
     mutated.set_mode(RenderMode::ScreenSpaceCamera);
+    mutated.set_frame_mode(CanvasFrameMode::Window);
     mutated.set_scale_mode(CanvasScaleMode::ConstantPhysicalSize);
     mutated.set_target_window(WindowId(5));
     mutated.set_sort_layer(SortLayer::new(7));
@@ -82,6 +86,7 @@ fn ui_canvas_default_builders_and_setters_round_trip() {
 
     assert_eq!(mutated.document_id().id(), doc_id_2);
     assert_eq!(mutated.mode(), RenderMode::ScreenSpaceCamera);
+    assert_eq!(mutated.frame_mode(), CanvasFrameMode::Window);
     assert_eq!(mutated.scale_mode(), CanvasScaleMode::ConstantPhysicalSize);
     assert_eq!(mutated.target_window(), WindowId(5));
     assert_eq!(mutated.sort_layer(), SortLayer::new(7));

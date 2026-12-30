@@ -20,6 +20,7 @@ use super::geometry::stacking::{
     StackingContextPlan, StackingSources, Step6Entry, collect_stacking_context,
 };
 use super::inert::is_inert;
+use super::layout::{canvas_uses_camera_viewport, resolved_window_canvas_rect};
 use super::{authoring_screen_camera_target, canvas_layout_size, screen_camera_viewport_for_state, ui_frame_context};
 use crate::ecs_dom::{UITreeView, UIWorldViews};
 use crate::mounted::MountedUIInstance;
@@ -569,44 +570,8 @@ pub fn window_position_from_canvas(
     if let Some(mount) = &state.mount {
         return Some(mount.placement?.to_window?.apply(canvas_position));
     }
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-        return None;
-    }
-
-    let target = authoring_screen_camera_target(state, preview);
-    // `viewport` is the surface the canvas lays out against; `rect` is where
-    // that surface is presented in the window. They differ only when a camera
-    // or an authoring preview scales the one into the other.
-    let (viewport_width, viewport_height, rect) = if let Some(target) = target {
-        let [rect_x, rect_y, rect_width, rect_height] = target.rect;
-        if rect_width <= 0 || rect_height <= 0 {
-            return None;
-        }
-        let (target_width, target_height) = target.logical_target_size();
-        (
-            target_width,
-            target_height,
-            [rect_x as f32, rect_y as f32, rect_width as f32, rect_height as f32],
-        )
-    } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        let [x, y, width, height] = runtime_viewport?;
-        let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
-        let rect = [
-            x * window_width,
-            y * window_height,
-            width * window_width,
-            height * window_height,
-        ];
-        (rect[2], rect[3], rect)
-    } else {
-        let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
-        (
-            viewport_width,
-            viewport_height,
-            [0.0, 0.0, viewport_width, viewport_height],
-        )
-    };
-
+    let (rect, (viewport_width, viewport_height)) =
+        resolved_window_canvas_rect(state, sizes, preview, runtime_viewport)?;
     if viewport_width <= 0.0 || viewport_height <= 0.0 {
         return None;
     }
@@ -635,58 +600,25 @@ pub fn canvas_pointer_position(
         let inside = (0.0..=width).contains(&x) && (0.0..=height).contains(&y);
         return (inside || on_open_popup(world, state, [x, y])).then_some([x, y]);
     }
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+    let (rect, (viewport_width, viewport_height)) =
+        resolved_window_canvas_rect(state, sizes, preview, runtime_viewport)?;
+    if rect[2] <= 0.0 || rect[3] <= 0.0 || viewport_width <= 0.0 || viewport_height <= 0.0 {
         return None;
     }
 
-    let target = authoring_screen_camera_target(state, preview);
-    let (viewport_width, viewport_height, viewport_x, viewport_y) = if let Some(target) = target {
-        let [rect_x, rect_y, rect_width, rect_height] = target.rect;
-        if rect_width <= 0 || rect_height <= 0 {
-            return None;
-        }
-
-        let rect_x = rect_x as f32;
-        let rect_y = rect_y as f32;
-        let rect_width = rect_width as f32;
-        let rect_height = rect_height as f32;
-        let [window_x, window_y] = window_position;
-        if window_x < rect_x || window_x > rect_x + rect_width || window_y < rect_y || window_y > rect_y + rect_height {
-            return None;
-        }
-
-        let (target_width, target_height) = target.logical_target_size();
-        (
-            target_width,
-            target_height,
-            (window_x - rect_x) * target_width / rect_width,
-            (window_y - rect_y) * target_height / rect_height,
-        )
-    } else if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        let [x, y, width, height] = runtime_viewport?;
-        let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
-        let rect_x = x * window_width;
-        let rect_y = y * window_height;
-        let rect_width = width * window_width;
-        let rect_height = height * window_height;
-        let [window_x, window_y] = window_position;
-        if window_x < rect_x || window_x > rect_x + rect_width || window_y < rect_y || window_y > rect_y + rect_height {
-            return None;
-        }
-        (rect_width, rect_height, window_x - rect_x, window_y - rect_y)
-    } else {
-        let (viewport_width, viewport_height) = sizes.get(&state.target_window).copied()?;
-        (viewport_width, viewport_height, window_position[0], window_position[1])
-    };
-
-    if viewport_width <= 0.0 || viewport_height <= 0.0 {
+    let framed = authoring_screen_camera_target(state, preview).is_some()
+        || (runtime_viewport.is_some() && canvas_uses_camera_viewport(state));
+    let [window_x, window_y] = window_position;
+    if framed
+        && (window_x < rect[0] || window_x > rect[0] + rect[2] || window_y < rect[1] || window_y > rect[1] + rect[3])
+    {
         return None;
     }
 
     let (layout_width, layout_height) = canvas_layout_size(state, viewport_width, viewport_height);
     Some([
-        viewport_x * layout_width / viewport_width,
-        viewport_y * layout_height / viewport_height,
+        (window_x - rect[0]) * layout_width / rect[2],
+        (window_y - rect[1]) * layout_height / rect[3],
     ])
 }
 

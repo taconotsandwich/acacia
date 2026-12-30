@@ -170,7 +170,14 @@ pub fn authoring_screen_camera_target(
         return None;
     }
     match state.render_mode {
-        crate::canvas::RenderMode::ScreenSpaceOverlay => preview.and_then(|preview| preview.main_target),
+        crate::canvas::RenderMode::ScreenSpaceOverlay => {
+            if state.frame_mode == crate::canvas::CanvasFrameMode::CameraFrame
+                && let Some(camera) = state.target_camera
+            {
+                return preview.and_then(|preview| preview.camera_targets.get(&camera).copied());
+            }
+            preview.and_then(|preview| preview.main_target)
+        }
         crate::canvas::RenderMode::ScreenSpaceCamera => {
             preview.and_then(|preview| preview.target_for(state.target_camera))
         }
@@ -217,11 +224,96 @@ fn screen_camera_for_state(
     Some((camera, *viewports.get(&camera)?))
 }
 
-/// The part of its window a screen-camera canvas is drawn on. A canvas whose
-/// camera draws into a render texture is on no window.
+/// Whether `state` frames itself inside a camera viewport rectangle rather than
+/// the full window.
+pub(crate) fn canvas_uses_camera_viewport(state: &MountedUIInstance) -> bool {
+    state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera
+        || (state.render_mode == crate::canvas::RenderMode::ScreenSpaceOverlay
+            && state.frame_mode == crate::canvas::CanvasFrameMode::CameraFrame)
+}
+
+/// The part of its window a camera-framed canvas is drawn on, in normalized
+/// window coordinates `[x, y, width, height]`.
+///
+/// - `ScreenSpaceCamera`: always reads `state.target_camera`; returns `None`
+///   when the camera is missing, inactive, or draws into a render texture.
+/// - `ScreenSpaceOverlay` with [`CanvasFrameMode::CameraFrame`]: only the
+///   primary window draws cameras, so any other `state.target_window` returns
+///   `None` and covers that full window. On the primary window, reads
+///   `state.target_camera` when set (never falling back to another camera if it
+///   is gone, inactive, or targets a render texture), or
+///   `frame_context.main_window_camera` when unset. Returns `None` when no
+///   valid window camera applies, leaving the canvas on the full window.
 pub fn screen_camera_viewport_for_state(state: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<[f32; 4]> {
-    let (camera, viewport) = screen_camera_for_state(state, &frame_context.camera_viewports)?;
-    (!frame_context.camera_target_sizes.contains_key(&camera)).then_some(viewport_array(viewport))
+    if state.mount.is_some() {
+        return None;
+    }
+    match state.render_mode {
+        crate::canvas::RenderMode::ScreenSpaceCamera => {
+            let (camera, viewport) = screen_camera_for_state(state, &frame_context.camera_viewports)?;
+            (!frame_context.camera_target_sizes.contains_key(&camera)).then_some(viewport_array(viewport))
+        }
+        crate::canvas::RenderMode::ScreenSpaceOverlay
+            if state.frame_mode == crate::canvas::CanvasFrameMode::CameraFrame =>
+        {
+            if state.target_window != PRIMARY_WINDOW_ID {
+                return None;
+            }
+            let camera = match state.target_camera {
+                Some(explicit) => explicit,
+                None => frame_context.main_window_camera?,
+            };
+            if frame_context.camera_target_sizes.contains_key(&camera) {
+                return None;
+            }
+            let viewport = *frame_context.camera_viewports.get(&camera)?;
+            Some(viewport_array(viewport))
+        }
+        crate::canvas::RenderMode::ScreenSpaceOverlay | crate::canvas::RenderMode::WorldSpace => None,
+    }
+}
+
+/// Single resolved logical window rectangle `[x, y, width, height]` and layout
+/// viewport size `(viewport_width, viewport_height)` for an unmounted
+/// screen-space canvas.
+///
+/// Layout, integer scale, drawing (`canvas_screen_rect`), and pointer hit
+/// testing all derive from this one rectangle.
+pub(crate) fn resolved_window_canvas_rect(
+    state: &MountedUIInstance,
+    sizes: &HashMap<WindowId, (f32, f32)>,
+    preview: Option<&UIScreenCameraAuthoringPreview>,
+    runtime_viewport: Option<[f32; 4]>,
+) -> Option<([f32; 4], (f32, f32))> {
+    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
+        return None;
+    }
+    if let Some(target) = authoring_screen_camera_target(state, preview) {
+        let [x, y, width, height] = target.rect;
+        if width <= 0 || height <= 0 {
+            return None;
+        }
+        return Some((
+            [x as f32, y as f32, width as f32, height as f32],
+            target.logical_target_size(),
+        ));
+    }
+    let (window_width, window_height) = sizes.get(&state.target_window).copied()?;
+    if canvas_uses_camera_viewport(state) {
+        if let Some([x, y, width, height]) = runtime_viewport {
+            let rect = [
+                x * window_width,
+                y * window_height,
+                width * window_width,
+                height * window_height,
+            ];
+            return Some((rect, (rect[2].max(1.0), rect[3].max(1.0))));
+        }
+        if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+            return None;
+        }
+    }
+    Some(([0.0, 0.0, window_width, window_height], (window_width, window_height)))
 }
 
 /// The size in pixels of the render texture a screen-camera canvas is drawn
@@ -248,11 +340,16 @@ pub fn canvas_viewport_size(state: &MountedUIInstance, frame_context: &UIFrameCo
         let size = (width as f32 * vp_width, height as f32 * vp_height);
         return (size.0 >= 1.0 && size.1 >= 1.0).then_some(size);
     }
-    let (width, height) = frame_context.window_sizes.get(&state.target_window).copied()?;
-    if let Some([_, _, vp_width, vp_height]) = screen_camera_viewport_for_state(state, frame_context) {
-        return Some(((width * vp_width).max(1.0), (height * vp_height).max(1.0)));
+    let runtime_viewport = screen_camera_viewport_for_state(state, frame_context);
+    if let Some((_, viewport_size)) = resolved_window_canvas_rect(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        runtime_viewport,
+    ) {
+        return Some(viewport_size);
     }
-    Some((width, height))
+    frame_context.window_sizes.get(&state.target_window).copied()
 }
 
 /// Physical target pixels per logical viewport unit on `state`'s presentation
@@ -294,31 +391,13 @@ pub fn canvas_window_placement(
         let rect = placement.to_window?.map_rect([0.0, 0.0, width, height]);
         return Some((rect, (width, height)));
     }
-    if state.render_mode == crate::canvas::RenderMode::WorldSpace {
-        return None;
-    }
-    if let Some(target) = authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()) {
-        let [x, y, width, height] = target.rect;
-        if width <= 0 || height <= 0 {
-            return None;
-        }
-        return Some((
-            [x as f32, y as f32, width as f32, height as f32],
-            target.logical_target_size(),
-        ));
-    }
-    let (window_width, window_height) = frame_context.window_sizes.get(&state.target_window).copied()?;
-    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
-        let [x, y, width, height] = screen_camera_viewport_for_state(state, frame_context)?;
-        let rect = [
-            x * window_width,
-            y * window_height,
-            width * window_width,
-            height * window_height,
-        ];
-        return Some((rect, (rect[2], rect[3])));
-    }
-    Some(([0.0, 0.0, window_width, window_height], (window_width, window_height)))
+    let runtime_viewport = screen_camera_viewport_for_state(state, frame_context);
+    resolved_window_canvas_rect(
+        state,
+        &frame_context.window_sizes,
+        frame_context.authoring_preview.as_ref(),
+        runtime_viewport,
+    )
 }
 
 pub fn canvas_layout_size(state: &MountedUIInstance, viewport_width: f32, viewport_height: f32) -> (f32, f32) {
@@ -395,8 +474,8 @@ fn scale_with_screen_size_canvas_size(
 /// Where a canvas is drawn on the target its camera draws into, in that
 /// target's pixels: the authoring rectangle while the editor frames it, the
 /// camera's part of its render texture when it draws into one, and the
-/// camera's part of the window otherwise. An overlay canvas covers its whole
-/// window and reports nothing.
+/// camera's part of the window for `ScreenSpaceCamera` or `CameraFrame`
+/// overlays. A full-window overlay reports `None`.
 pub fn canvas_screen_rect(state: &MountedUIInstance, frame_context: &UIFrameContext) -> Option<[i32; 4]> {
     let authoring_rect =
         authoring_screen_camera_target(state, frame_context.authoring_preview.as_ref()).map(|target| target.rect);
@@ -430,7 +509,7 @@ pub fn screen_space_rect(
     if let Some([x, y, width, height]) = authoring_rect {
         return (width > 0 && height > 0).then_some([x, y, width, height]);
     }
-    if state.render_mode == crate::canvas::RenderMode::ScreenSpaceCamera {
+    if canvas_uses_camera_viewport(state) {
         return runtime_viewport.map(|[x, y, width, height]| {
             [
                 (x * viewport_width * scale_factor).round() as i32,

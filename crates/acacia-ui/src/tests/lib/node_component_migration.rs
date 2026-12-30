@@ -12,7 +12,7 @@ use acacia_node::node_component::equivalence::descriptor_report;
 use acacia_node::{
     EditorIcons, NodeAsset, NodeComponent, NodeComponentRegistry, NodePlugin, load_node, save_world_node,
 };
-use acacia_ui_mount::{CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
+use acacia_ui_mount::{CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas};
 use acacia_window::{PRIMARY_WINDOW_ID, WindowId, Windows};
 use std::path::Path;
 
@@ -33,6 +33,11 @@ fn expected_ui_canvas_descriptor() -> ComponentDescriptor {
                 "ScreenSpaceCamera".to_string(),
                 "WorldSpace".to_string(),
             ]),
+        ),
+        desc::field_descriptor!(
+            "FrameMode",
+            "Frame Mode",
+            desc::enum_field_type!(vec!["Window".to_string(), "CameraFrame".to_string()]),
         ),
         desc::field_descriptor!(
             "ScaleMode",
@@ -155,6 +160,7 @@ fn ui_node_component_descriptors_match_expected_contracts() {
 
     let default_canvas = UICanvas::decode_component(&canvas_reg.default_fn.as_ref().unwrap()().unwrap()).unwrap();
     assert_eq!(default_canvas.mode(), RenderMode::ScreenSpaceOverlay);
+    assert_eq!(default_canvas.frame_mode(), CanvasFrameMode::Window);
     assert_eq!(default_canvas.scale_mode(), CanvasScaleMode::ConstantPixelSize);
     assert_eq!(default_canvas.target_window(), PRIMARY_WINDOW_ID);
     assert_eq!(default_canvas.reference_resolution(), [960.0, 540.0]);
@@ -198,6 +204,7 @@ fn ui_canvas_validation_rejects_invalid_values_without_mutating_existing() {
     };
     mutate("Document", Value::String("not-a-uuid".to_string()));
     mutate("RenderMode", Value::String("InvalidMode".to_string()));
+    mutate("FrameMode", Value::String("InvalidFrame".to_string()));
     mutate("ScaleMode", Value::String("InvalidScale".to_string()));
     mutate("ScreenMatchMode", Value::String("InvalidMatch".to_string()));
     mutate("TargetWindow", Value::Integer(-1));

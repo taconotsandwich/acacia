@@ -30,7 +30,7 @@ Package: `acacia-rendering3d`. Zone: runtime.
 |---|---|
 | `plugin` | `RenderPlugin3D`: installs render core, `LightPlugin3D`, components, `RuntimeMeshRegistry`, `InstancedMeshSyncState`, resources, `ExposureOverride` zone schema, PreRender systems and PostRender `RuntimeMeshRelease` |
 | `camera3d`, `camera_lens`, `camera_serde` | `Camera3D` (`aspect`, `orthographic_size`, `renderer`, screen/ray math, `native-scripts` `script_world` calls, `Camera3DError`), `ProjectionType`, `CameraOverlayStack`, `CameraLens`, camera descriptor |
-| `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
+| `camera_selection3d` | `main_camera_3d`, `render_camera_3d`, `window_main_camera_3d`, `ExclusiveCamera3D`, `CaptureCamera3D`, the active frustum |
 | `exposure` | `ExposureSettings`, `CameraExposure`, `AutomaticExposure`, `adapt_automatic_exposure`; `ExposureOverride` for zones |
 | `components`, `decal`, `skybox`, `node_descriptors`, `mesh_filter_serde`, `mesh_renderer_serde` | Authored render components and their descriptors |
 | `navigation` | `GENERATE_RENDER3D_NAVIGATION_SET`, `mesh_filter_navigation_sources_system`: extracts `NavMeshSource3D` from active `MeshFilter`s under `NavMeshSurface3D` (`navigation-3d`) |

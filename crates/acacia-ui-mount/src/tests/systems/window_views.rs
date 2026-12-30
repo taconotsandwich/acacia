@@ -144,6 +144,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
         crate::canvas::UICanvas {
             document_id: handle,
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            frame_mode: crate::canvas::CanvasFrameMode::Window,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_layer: SortLayer::new(1),
@@ -226,4 +227,151 @@ fn a_window_measures_a_css_pixel_against_the_density_of_its_monitor() {
         Some(&1.0),
         "a monitor that reports no density keeps one logical pixel per CSS pixel"
     );
+}
+
+#[test]
+fn camera_frame_on_secondary_window_covers_full_window() {
+    use acacia_render::{CameraSourceKind, CameraViewport, CameraViewportProviders};
+    use crate::systems::layout::canvas_screen_rect;
+    use crate::systems::window_hit::{UICanvasTarget, hit_test_window};
+
+    struct BarCamera(acacia_core::Entity);
+    impl acacia_ecs::Resource for BarCamera {}
+
+    fn provide_viewports(world: &World, viewports: &mut HashMap<acacia_core::Entity, CameraViewport>) {
+        if let Some(cam) = world.get_resource::<BarCamera>() {
+            viewports.insert(
+                cam.0,
+                CameraViewport {
+                    x: 0.1,
+                    y: 0.0,
+                    width: 0.8,
+                    height: 1.0,
+                },
+            );
+        }
+    }
+
+    fn provide_main_camera(world: &World) -> Option<(acacia_core::Entity, i32)> {
+        Some((world.get_resource::<BarCamera>()?.0, 0))
+    }
+
+    let corner_doc_markup = r#"<!doctype html>
+<html>
+  <head>
+    <style>
+      html, body { margin: 0; padding: 0; width: 100%; height: 100%; }
+      #corner-btn { position: absolute; left: 0; top: 0; width: 20px; height: 20px; }
+    </style>
+  </head>
+  <body><div id="corner-btn"></div></body>
+</html>"#;
+
+    let mut world = two_display_world();
+    crate::canvas::register_canvas_components(&mut world);
+    let cam = world.spawn();
+    world.insert_resource(BarCamera(cam));
+    let mut providers = CameraViewportProviders::new();
+    providers.register_viewport_provider(provide_viewports);
+    providers.register_window_main_camera_provider(CameraSourceKind::Camera2D, provide_main_camera);
+    world.insert_resource(providers);
+
+    let doc = crate::test_support::document(corner_doc_markup);
+    let doc_id = acacia_core::AssetId::new();
+    let mut assets = crate::UIDocumentAssets::new();
+    assets.insert(doc_id, doc);
+    world.insert_resource(assets);
+    let handle = acacia_loader::Handle::new(doc_id);
+
+    let make_canvas = |window: WindowId, target_camera: Option<acacia_render::CameraRef>| {
+        crate::canvas::UICanvas::default()
+            .with_document_id(handle.clone())
+            .with_mode(crate::canvas::RenderMode::ScreenSpaceOverlay)
+            .with_frame_mode(crate::canvas::CanvasFrameMode::CameraFrame)
+            .with_scale_mode(CanvasScaleMode::ConstantPixelSize)
+            .with_target_window(window)
+            .with_sort_layer(SortLayer::new(1))
+            .with_sort_order(SortOrder::new(0))
+            .with_target_camera(target_camera)
+    };
+
+    let on_primary = world.spawn();
+    let on_second = world.spawn();
+    world.add_component(on_primary, make_canvas(PRIMARY_WINDOW_ID, None));
+    world.add_component(on_second, make_canvas(SECOND_WINDOW, None));
+
+    let settle = |world: &mut World| {
+        ui_canvas_sync_system(world);
+        ui_frame_context_system(world);
+        ui_style_resolution_system(world);
+        ui_layout_system(world);
+    };
+
+    let cases = [
+        ("unset target_camera", None),
+        (
+            "explicit target_camera",
+            Some(acacia_render::engine::camera_ref_from_entity_unchecked(cam)),
+        ),
+    ];
+
+    for (label, target_camera) in cases {
+        world
+            .get_component_mut::<crate::canvas::UICanvas>(on_primary)
+            .unwrap()
+            .set_target_camera(target_camera);
+        world
+            .get_component_mut::<crate::canvas::UICanvas>(on_second)
+            .unwrap()
+            .set_target_camera(target_camera);
+        settle(&mut world);
+
+        let store = world.resource::<UIDocumentStore>();
+        let ctx = world.resource::<UIFrameContext>();
+        let primary_state = store.get(on_primary).unwrap();
+        let second_state = store.get(on_second).unwrap();
+
+        // First window (800x600 @ 1x) is framed inside the camera's [0.1..0.9] area.
+        assert_eq!(
+            canvas_screen_rect(primary_state, &ctx),
+            Some([80, 0, 640, 600]),
+            "{label}: primary window canvas must be framed inside the camera viewport"
+        );
+        assert_eq!(
+            primary_state.last_layout_size,
+            Some([640.0, 600.0]),
+            "{label}: primary window canvas must lay out at the framed area"
+        );
+        let primary_btn = node_index(&world, on_primary, "#corner-btn");
+        assert!(
+            hit_test_window(&world, &store, PRIMARY_WINDOW_ID, [5.0, 5.0]).is_none(),
+            "{label}: bar click on primary window must miss the framed canvas"
+        );
+        let primary_hit = hit_test_window(&world, &store, PRIMARY_WINDOW_ID, [85.0, 5.0])
+            .expect("framed corner click on primary window must hit");
+        assert_eq!(
+            (primary_hit.canvas, &primary_hit.target),
+            (on_primary, &UICanvasTarget::Element(primary_btn))
+        );
+
+        // Second window (2560x1440 @ 2x -> 1280x720 logical) draws no camera, so it covers
+        // the full second window without taking the primary window's bars.
+        assert_eq!(
+            canvas_screen_rect(second_state, &ctx),
+            None,
+            "{label}: secondary window canvas must draw full window (canvas_screen_rect == None)"
+        );
+        assert_eq!(
+            second_state.last_layout_size,
+            Some([1280.0, 720.0]),
+            "{label}: secondary window canvas must lay out on the full second window"
+        );
+        let second_btn = node_index(&world, on_second, "#corner-btn");
+        let second_hit = hit_test_window(&world, &store, SECOND_WINDOW, [5.0, 5.0])
+            .unwrap_or_else(|| panic!("{label}: corner click on secondary window must hit full-window canvas"));
+        assert_eq!(
+            (second_hit.canvas, &second_hit.target),
+            (on_second, &UICanvasTarget::Element(second_btn))
+        );
+    }
 }

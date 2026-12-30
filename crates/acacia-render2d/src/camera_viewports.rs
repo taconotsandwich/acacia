@@ -10,12 +10,13 @@ pub(crate) fn register(app: &mut App) {
     if app.world.get_resource::<CameraViewportProviders>().is_none() {
         app.add_resource(CameraViewportProviders::new());
     }
-    app.world
-        .resource_mut::<CameraViewportProviders>()
-        .register_viewport_provider(viewports_into);
-    app.world
-        .resource_mut::<CameraViewportProviders>()
-        .register_target_validator(is_target);
+    let mut providers = app.world.resource_mut::<CameraViewportProviders>();
+    providers.register_viewport_provider(viewports_into);
+    providers.register_target_validator(is_target);
+    providers.register_window_main_camera_provider(
+        acacia_render::CameraSourceKind::Camera2D,
+        crate::camera_selection::window_main_camera_2d,
+    );
 }
 
 fn viewports_into(

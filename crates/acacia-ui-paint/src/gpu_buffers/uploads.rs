@@ -176,7 +176,7 @@ impl UIGpuBuffers {
         target_height: u32,
         layout_size: [f32; 2],
     ) -> Result<(), acacia_gpu::GpuError> {
-        let mat = screen_rect_orthographic_2d(rect, target_width, target_height, layout_size);
+        let mat = screen_rect_orthographic_2d(rect.map(|v| v as f32), target_width, target_height, layout_size);
         self.upload_view_matrix_at(gpu, index, &mat)
     }
 
@@ -206,7 +206,7 @@ impl UIGpuBuffers {
         &self,
         pass: &mut acacia_gpu::api::RenderPass<'_>,
         index: usize,
-        rect: [i32; 4],
+        rect: [f32; 4],
         target_width: u32,
         target_height: u32,
         layout_size: [f32; 2],

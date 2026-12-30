@@ -157,6 +157,7 @@ pub struct UIFrameContext {
     window_color_schemes: HashMap<WindowId, acacia_ui_style::ColorScheme>,
     pub camera_viewports: HashMap<acacia_core::Entity, acacia_render::CameraViewport>,
     pub camera_target_sizes: HashMap<acacia_core::Entity, [u32; 2]>,
+    pub main_window_camera: Option<acacia_core::Entity>,
     pub authoring_preview: Option<UIScreenCameraAuthoringPreview>,
 }
 
@@ -170,6 +171,7 @@ impl UIFrameContext {
         layout::window_keyboard_insets_into(world, &mut self.window_keyboard_insets);
         layout::window_color_schemes_into(world, &mut self.window_color_schemes);
         screen_camera_viewports_into(world, &mut self.camera_viewports, &mut self.camera_target_sizes);
+        self.main_window_camera = acacia_render::window_main_camera(world);
         self.authoring_preview = world
             .get_resource::<UIScreenCameraAuthoringPreview>()
             .map(|preview| preview.clone());

@@ -208,6 +208,7 @@ fn builtin_manifest_carries_uicanvas_enum_fields() {
         enum_variants("RenderMode"),
         vec!["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
     );
+    assert_eq!(enum_variants("FrameMode"), vec!["Window", "CameraFrame"]);
     assert_eq!(
         enum_variants("ScaleMode"),
         vec!["ConstantPixelSize", "ScaleWithScreenSize", "ConstantPhysicalSize"]

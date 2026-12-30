@@ -42,6 +42,7 @@ mod rendering_path;
 mod target_settings;
 #[cfg(feature = "acacia-terrain3d")]
 pub(super) mod terrain;
+mod window_main_camera;
 mod world_sprites;
 mod zones;
 

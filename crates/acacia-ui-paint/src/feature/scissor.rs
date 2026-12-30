@@ -1,28 +1,34 @@
 pub(super) fn scale_scissor_to_target_rect(
     [x, y, w, h]: [f32; 4],
-    [target_x, target_y, target_width, target_height]: [i32; 4],
+    [target_x, target_y, target_width, target_height]: [f32; 4],
     render_target: Option<[u32; 4]>,
     layout_size: [f32; 2],
 ) -> Option<[u32; 4]> {
-    if target_width <= 0 || target_height <= 0 {
+    if !target_x.is_finite()
+        || !target_y.is_finite()
+        || !target_width.is_finite()
+        || !target_height.is_finite()
+        || target_width <= 0.0
+        || target_height <= 0.0
+    {
         return None;
     }
     let layout_width = layout_size[0].max(1.0);
     let layout_height = layout_size[1].max(1.0);
-    let scale_x = target_width as f32 / layout_width;
-    let scale_y = target_height as f32 / layout_height;
-    let sx = target_x as f32 + x * scale_x;
-    let sy = target_y as f32 + y * scale_y;
+    let scale_x = target_width / layout_width;
+    let scale_y = target_height / layout_height;
+    let sx = target_x + x * scale_x;
+    let sy = target_y + y * scale_y;
     let sw = w * scale_x;
     let sh = h * scale_y;
     clamp_float_rect_to_render_target(sx, sy, sw, sh, render_target)
 }
 
 pub(super) fn clamp_screen_rect_to_render_target(
-    [x, y, w, h]: [i32; 4],
+    [x, y, w, h]: [f32; 4],
     render_target: Option<[u32; 4]>,
 ) -> Option<[u32; 4]> {
-    clamp_float_rect_to_render_target(x as f32, y as f32, w as f32, h as f32, render_target)
+    clamp_float_rect_to_render_target(x, y, w, h, render_target)
 }
 
 /// The rectangle a clip scissors to, in the pixels of the pass drawing it.

@@ -143,6 +143,29 @@ impl<'g> PassBuilder<'g> {
         res_id
     }
 
+    /// Declare a depth attachment output matching `reference`'s width and height.
+    pub fn write_depth_matching(&mut self, name: &str, format: TextureFormat, reference: &str) -> VirtualResourceId {
+        let resource = self.lookup_resource(reference);
+        assert!(
+            matches!(
+                self.graph.resources[resource.0 as usize].desc,
+                VirtualResourceDesc::Texture { .. }
+                    | VirtualResourceDesc::ImportedTexture { .. }
+                    | VirtualResourceDesc::PendingRenderTexture { .. }
+            ),
+            "matching depth sizing requires a texture"
+        );
+        let res_id = self.get_or_create_texture(
+            name,
+            format,
+            ResourceSizing::Matching { resource, scale: 1.0 },
+            TextureDimension::D2,
+            1,
+        );
+        self.graph.passes[self.pass_id.0 as usize].depth_output = Some(res_id);
+        res_id
+    }
+
     /// Declare a depth attachment output with fixed dimensions from a region extent.
     /// Used for shadow atlas sub-regions where the texture dimensions are known
     /// at pass declaration time.

@@ -268,6 +268,7 @@ fn canvas_mount_and_unmount_emit_no_mount_events() {
         crate::canvas::UICanvas {
             document_id: acacia_loader::Handle::new(doc_id),
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            frame_mode: crate::canvas::CanvasFrameMode::Window,
             scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
             target_window: acacia_window::PRIMARY_WINDOW_ID,
             sort_layer: SortLayer::new(0),
@@ -311,6 +312,7 @@ fn mounted(world: &mut acacia_ecs::World, canvas: Entity, html: &str) -> crate::
     let canvas_cfg = crate::canvas::UICanvas {
         document_id: acacia_loader::Handle::new(acacia_core::AssetId::new()),
         mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+        frame_mode: crate::canvas::CanvasFrameMode::Window,
         scale_mode: crate::canvas::CanvasScaleMode::ConstantPixelSize,
         target_window: acacia_window::PRIMARY_WINDOW_ID,
         sort_layer: SortLayer::new(0),

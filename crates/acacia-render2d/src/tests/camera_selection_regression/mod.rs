@@ -192,3 +192,64 @@ fn equal_priority_light2d_viewport_agrees_across_archetypes() {
     assert_eq!(viewport.cam_uniform[0], lower_position.x);
     assert_eq!(viewport.cam_uniform[1], lower_position.y);
 }
+
+#[test]
+fn window_main_camera_2d_skips_render_texture_inactive_and_untransformed_cameras() {
+    use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
+
+    let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    let mut textures = acacia_gpu::RenderTextureRegistry::new();
+    let rt = textures
+        .create(64, 64, acacia_gpu::TextureFormat::Rgba8UnormSrgb)
+        .expect("render texture");
+    world.insert_resource(textures);
+
+    let frame_low = world.spawn();
+    world.add_component(frame_low, camera([0.0; 4], 1));
+    world.add_component(frame_low, transform(Vec2::ZERO));
+
+    let frame_tie = world.spawn();
+    world.add_component(frame_tie, camera([0.0; 4], 1));
+    world.add_component(frame_tie, transform(Vec2::ZERO));
+
+    let inactive = world.spawn();
+    world.add_component(inactive, camera([0.0; 4], 10));
+    world.add_component(inactive, transform(Vec2::ZERO));
+    world.set_active(inactive, false);
+
+    let no_transform = world.spawn();
+    world.add_component(no_transform, camera([0.0; 4], 11));
+
+    let to_texture = world.spawn();
+    world.add_component(
+        to_texture,
+        camera([0.0; 4], 20)
+            .with_target_texture(texture_ref_from_parts(TextureRefParts::Render(rt.value())))
+            .unwrap(),
+    );
+    world.add_component(to_texture, transform(Vec2::ZERO));
+
+    // Per-kind active_camera_2d keeps including render-texture cameras.
+    assert_eq!(crate::active_camera_2d(&world).map(|(e, _)| e), Some(to_texture));
+    assert_eq!(
+        active_camera_2d_with_transform(&world).map(|(e, _, _)| e),
+        Some(to_texture)
+    );
+    // Window main camera skips render-texture, inactive, and untransformed cameras
+    // and prefers lower entity index on equal priority.
+    assert_eq!(
+        crate::camera_selection::window_main_camera_2d(&world),
+        Some((frame_low, 1))
+    );
+
+    // ExclusiveCamera2D overrides selection, and admits nothing if targeting a texture.
+    world.insert_resource(crate::ExclusiveCamera2D(frame_tie));
+    assert_eq!(
+        crate::camera_selection::window_main_camera_2d(&world),
+        Some((frame_tie, 1))
+    );
+    world.insert_resource(crate::ExclusiveCamera2D(to_texture));
+    assert_eq!(crate::camera_selection::window_main_camera_2d(&world), None);
+}

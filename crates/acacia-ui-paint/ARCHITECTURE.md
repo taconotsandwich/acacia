@@ -68,7 +68,7 @@ Package: `acacia-ui`. Zone: runtime.
    works out the layer plans, resolves images and writes instances,
    view matrices and composite uniforms into the frame slot.
 3. The UI render features add passes; `prepare_world_ui_passes` feeds the 2D pass,
-   and `AcaciaUIWorldSpaceFeature` interleaves `WorldTextDrawList` otherwise, cropping `CurrentRenderView` to the graph's `OutputUpscale` when targeting the graph output.
+   and `AcaciaUIWorldSpaceFeature` interleaves `WorldTextDrawList` otherwise, cropping `CurrentRenderView` to the graph's `OutputUpscale` when targeting the graph output. `ui_overlay` sizes its stencil attachment to match its color target (`write_depth_matching`), and screen-space passes into intermediate targets (such as `"ldr"`) invert the graph's `native_output_rect` and `OutputUpscale` `source_uv` to map window-pixel `screen_rect`s into target pixels.
 
 ## Invariants and decisions
 

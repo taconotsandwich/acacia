@@ -2365,6 +2365,7 @@ files = [
   "UI/UIValueKind.cs",
   "UI/UIWheelDeltaMode.cs",
   "UI/CascadingStyleSheetsAsset.cs",
+  "UI/CanvasFrameMode.cs",
   "UI/CanvasScaleMode.cs",
   "UI/CanvasScreenMatchMode.cs",
   "UI/RenderMode.cs",

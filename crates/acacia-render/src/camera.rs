@@ -349,12 +349,18 @@ pub type CameraTargetValidator = fn(world: &World, target: Entity) -> bool;
 /// Adds the cameras that draw into a render texture, by the raw bits of the
 /// texture's handle in the render texture registry.
 pub type CameraTargetTextureProvider = fn(world: &World, targets: &mut HashMap<Entity, u64>);
+/// Reports the winning base camera of one [`CameraSourceKind`] that draws into
+/// the window (active, with a transform, admitted by any exclusive-camera
+/// override, excluding render-texture and overlay cameras), together with its
+/// priority.
+pub type WindowMainCameraProvider = fn(world: &World) -> Option<(Entity, i32)>;
 
 #[derive(Default)]
 pub struct CameraViewportProviders {
     viewport_providers: Vec<CameraViewportProvider>,
     target_validators: Vec<CameraTargetValidator>,
     target_texture_providers: Vec<CameraTargetTextureProvider>,
+    window_main_camera_providers: HashMap<CameraSourceKind, WindowMainCameraProvider>,
 }
 
 impl Resource for CameraViewportProviders {}
@@ -376,6 +382,12 @@ impl CameraViewportProviders {
         self.target_texture_providers.push(provider);
     }
 
+    /// Register `provider` as the window main camera selector for `kind`,
+    /// replacing any previous registration for `kind`.
+    pub fn register_window_main_camera_provider(&mut self, kind: CameraSourceKind, provider: WindowMainCameraProvider) {
+        self.window_main_camera_providers.insert(kind, provider);
+    }
+
     pub fn collect_viewports(&self, world: &World, viewports: &mut HashMap<Entity, CameraViewport>) {
         for provider in &self.viewport_providers {
             provider(world, viewports);
@@ -390,6 +402,20 @@ impl CameraViewportProviders {
         for provider in &self.target_texture_providers {
             provider(world, targets);
         }
+    }
+
+    /// Select the window's main camera across all registered camera kinds by
+    /// comparing `(priority, kind)`, matching the render driver's draw order
+    /// independent of plugin registration order.
+    pub fn window_main_camera(&self, world: &World) -> Option<Entity> {
+        self.window_main_camera_providers
+            .iter()
+            .filter_map(|(&kind, provider)| {
+                let (entity, priority) = provider(world)?;
+                Some((priority, kind, entity))
+            })
+            .max_by_key(|&(priority, kind, _)| (priority, kind))
+            .map(|(_, _, entity)| entity)
     }
 }
 
@@ -426,6 +452,30 @@ pub fn collect_camera_target_textures(world: &World, targets: &mut HashMap<Entit
     if let Some(providers) = world.get_resource::<CameraViewportProviders>() {
         providers.collect_target_textures(world, targets);
     }
+}
+
+/// The window's main camera across all registered camera kinds: the base camera
+/// that draws into the window last on top.
+///
+/// Each registered [`CameraSourceKind`] contributes its winning base camera
+/// drawing into the window (active, with a transform, admitted by any
+/// exclusive-camera override, excluding render-texture and overlay cameras,
+/// with lower entity index winning ties inside a kind). Across kinds, higher
+/// priority wins, and equal priority follows [`CameraSourceKind`] order
+/// (matching the render driver's camera plan, independent of plugin
+/// registration order).
+///
+/// This is distinct from:
+/// - [`RenderOutputDescriptor::is_main_camera`](crate::RenderOutputDescriptor::is_main_camera)
+///   and [`CurrentRenderCamera::is_main`], which mark the main camera of the
+///   frame's base kind in the render driver;
+/// - per-kind selectors (`acacia_render2d::active_camera_2d` and
+///   `acacia_render3d::main_camera_3d`), which stay within one camera kind and
+///   include cameras targeting render textures.
+pub fn window_main_camera(world: &World) -> Option<Entity> {
+    world
+        .get_resource::<CameraViewportProviders>()
+        .and_then(|providers| providers.window_main_camera(world))
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

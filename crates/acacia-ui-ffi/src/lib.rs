@@ -14,10 +14,10 @@ mod helpers;
 
 pub use helpers::{FfiDomRect, FfiUICanvas, FfiUICanvasMount, ui_error_status};
 use helpers::{
-    bits_to_optional_entity, optional_entity_to_bits, render_mode_to_u8, require_canvas, scale_mode_to_u8,
-    screen_match_mode_to_u8, u8_to_render_mode, u8_to_scale_mode, u8_to_screen_match_mode, ui_document_handle,
-    validate_canvas_world_settings, validate_screen_space_camera_target, validate_target_camera,
-    validate_target_window, validate_world_placement, validate_world_space_placement,
+    bits_to_optional_entity, frame_mode_to_u8, optional_entity_to_bits, render_mode_to_u8, require_canvas,
+    scale_mode_to_u8, screen_match_mode_to_u8, u8_to_frame_mode, u8_to_render_mode, u8_to_scale_mode,
+    u8_to_screen_match_mode, ui_document_handle, validate_canvas_world_settings, validate_screen_space_camera_target,
+    validate_target_camera, validate_target_window, validate_world_placement, validate_world_space_placement,
 };
 
 #[path = "ui/canvas.rs"]
