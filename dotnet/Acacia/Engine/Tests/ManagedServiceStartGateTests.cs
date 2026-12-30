@@ -146,4 +146,48 @@ public sealed class ManagedServiceStartGateTests : IDisposable
         using IDisposable reopened = ManagedServiceStartGate.Enter();
         Assert.False(ManagedServiceStartGate.IsBlockedForTests);
     }
+
+    [Fact]
+    public void ResumeGeneration_ReopensClosedGateAndIsNoOpWhenNotClosing()
+    {
+        int calls = 0;
+        ManagedServiceStartGate.ResumeGeneration(() => calls++);
+        Assert.Equal(0, calls);
+        Assert.False(ManagedServiceStartGate.IsActive);
+
+        ManagedServiceStartGate.BeginGeneration(static () => true, static () => { });
+        Assert.True(ManagedServiceStartGate.IsActive);
+
+        ManagedServiceStartGate.ResumeGeneration(() => calls++);
+        Assert.Equal(0, calls);
+        Assert.True(ManagedServiceStartGate.IsActive);
+
+        ManagedServiceStartGate.BlockAndWait();
+        Assert.False(ManagedServiceStartGate.IsActive);
+        Assert.True(ManagedServiceStartGate.IsBlockedForTests);
+        Assert.Throws<InvalidOperationException>(() => ManagedServiceStartGate.Enter());
+
+        ManagedServiceStartGate.ResumeGeneration(() => calls++);
+        Assert.Equal(1, calls);
+        Assert.True(ManagedServiceStartGate.IsActive);
+        Assert.False(ManagedServiceStartGate.IsBlockedForTests);
+        using IDisposable admission = ManagedServiceStartGate.Enter();
+    }
+
+    [Fact]
+    public void ResumeGeneration_SubsystemThrowKeepsGateClosed()
+    {
+        var expected = new InvalidOperationException("resume failed");
+        ManagedServiceStartGate.BeginGeneration(static () => true, static () => { });
+        ManagedServiceStartGate.BlockAndWait();
+
+        InvalidOperationException failure = Assert.Throws<InvalidOperationException>(() =>
+            ManagedServiceStartGate.ResumeGeneration(() => throw expected)
+        );
+
+        Assert.Same(expected, failure);
+        Assert.False(ManagedServiceStartGate.IsActive);
+        Assert.True(ManagedServiceStartGate.IsBlockedForTests);
+        Assert.Throws<InvalidOperationException>(() => ManagedServiceStartGate.Enter());
+    }
 }

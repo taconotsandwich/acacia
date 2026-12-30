@@ -309,4 +309,12 @@ public sealed partial class NetSession
         }
         return _backend is not ManagedWebSocketNetBackend managed || managed.WaitForPlayExitQuiescence();
     }
+
+    internal void ResumeManagedPlayGeneration()
+    {
+        lock (_stateLock)
+        {
+            _managedPlayClosing = false;
+        }
+    }
 }

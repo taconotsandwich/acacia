@@ -387,6 +387,23 @@ public sealed partial class HttpServer
         return succeeded;
     }
 
+    internal static void ResumeAllForPlayGeneration()
+    {
+        HttpServer[] servers;
+        lock (PlayExitSync)
+            servers = PlayExitServers.ToArray();
+        foreach (HttpServer server in servers)
+            server.ResumeForPlayGeneration();
+    }
+
+    internal void ResumeForPlayGeneration()
+    {
+        lock (_sync)
+        {
+            _managedPlayClosing = false;
+        }
+    }
+
     internal static bool CanBeginPlayGeneration
     {
         get

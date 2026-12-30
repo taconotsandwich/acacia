@@ -100,6 +100,20 @@ internal static class SessionManager
         return succeeded;
     }
 
+    internal static void ResumeManagedPlayGeneration()
+    {
+        NetSession[] sessions;
+        lock (Lock)
+        {
+            IEnumerable<NetSession> tracked = FailedAdministrativeSessions.Concat(NetPump.SnapshotForPlayExit());
+            if (_default is not null)
+                tracked = tracked.Append(_default);
+            sessions = tracked.Distinct().ToArray();
+        }
+        foreach (NetSession session in sessions)
+            session.ResumeManagedPlayGeneration();
+    }
+
     internal static bool CanBeginPlayGeneration
     {
         get

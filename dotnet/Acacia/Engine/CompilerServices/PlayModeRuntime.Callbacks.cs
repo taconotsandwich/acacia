@@ -107,6 +107,37 @@ public static partial class PlayModeRuntime
         }
     }
 
+    internal static int InvokeResumeGeneration()
+    {
+        try
+        {
+            ManagedServiceStartGate.ResumeGeneration(ResumeManagedPlaySubsystems);
+            return 0;
+        }
+        catch (Exception exception)
+        {
+            try
+            {
+                Console.Error.WriteLine($"[Acacia] Failed to reopen managed play generation: {exception}");
+            }
+            catch { }
+            return -1;
+        }
+    }
+
+    private static void ResumeManagedPlaySubsystems()
+    {
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_NETWORKING
+        SessionManager.ResumeManagedPlayGeneration();
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP
+        AcaciaHttp.ResumePlayGeneration();
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_HTTP_SERVER
+        HttpServer.ResumeAllForPlayGeneration();
+#endif
+    }
+
     private static bool TryQuiesceManagedPlaySubsystem(string subsystem, Func<bool> quiesce)
     {
         try

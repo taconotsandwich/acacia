@@ -12,7 +12,7 @@ use acacia_script_cs::hosting::abi::ManagedHostKind;
 use acacia_script_fields::managed_script_fields::ManagedScriptFieldReaders;
 
 use crate::managed_scripts::test_support::{enter_managed_play_test, start_managed_play};
-use crate::{ManagedPlayError, ManagedPlayReloadError};
+use crate::{ManagedPlayError, ManagedPlayReloadError, ManagedPlayShutdownError};
 
 const EDITED: &str = "ScriptTestAssembly.EditedScript";
 const PROBE: &str = "ScriptTestAssembly.LoadContextProbe";
@@ -240,5 +240,81 @@ fn a_reload_frees_the_code_it_replaces() {
         game.run_frame();
     }
 
+    assert_eq!(game.fields(game.nodes[0], PROBE)["InMemory"], Value::Integer(1));
+}
+
+#[test]
+fn a_reload_refused_during_begin_exit_reopens_managed_and_native_services() {
+    use std::cell::Cell;
+
+    thread_local! {
+        static REAL_BEGIN_EXIT: Cell<Option<acacia_scripting_core::dispatch::ManagedPlayBeginExitFn>> =
+            const { Cell::new(None) };
+    }
+
+    extern "C" fn fail_after_closing_services() -> i32 {
+        let real = REAL_BEGIN_EXIT.with(Cell::get).expect("real begin_exit saved");
+        assert_eq!(real(), 0, "the real C# begin_exit closes managed services");
+        -1
+    }
+
+    let _managed_play_guard = enter_managed_play_test();
+    let mut game = play_edited();
+    game.run_frame();
+    assert_eq!(game.fields(game.nodes[0], EDITED)["Playing"], Value::Boolean(true));
+    assert_eq!(game.fields(game.nodes[0], EDITED)["ServicesOpen"], Value::Boolean(true));
+    assert!(!acacia_scripting_core::dispatch::managed_play_service_starts_blocked());
+
+    let real_begin_exit = game
+        .app
+        .world
+        .resource::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+        .begin_exit;
+    REAL_BEGIN_EXIT.with(|slot| slot.set(Some(real_begin_exit)));
+    game.app
+        .world
+        .resource_mut::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+        .begin_exit = fail_after_closing_services;
+
+    let mut reset_called = false;
+    let error =
+        crate::reload_managed_play_with(&mut game.app, |_| reset_called = true).expect_err("begin-exit refused");
+
+    game.app
+        .world
+        .resource_mut::<acacia_script_cs::dispatch::ManagedPlayDispatcher>()
+        .begin_exit = real_begin_exit;
+    REAL_BEGIN_EXIT.with(|slot| slot.set(None));
+
+    assert!(
+        matches!(
+            error,
+            ManagedPlayError::BeginShutdown(ManagedPlayShutdownError::BeginExitFailed { code: -1 })
+        ),
+        "{error}"
+    );
+    assert!(!reset_called, "a refused reload must not reset session state");
+    assert!(crate::managed_play_is_loaded(&game.app.world));
+
+    game.run_frame();
+    assert_eq!(
+        game.fields(game.nodes[0], EDITED)["Playing"],
+        Value::Boolean(true),
+        "Application.IsPlaying stays true after a refused reload"
+    );
+    assert_eq!(
+        game.fields(game.nodes[0], EDITED)["ServicesOpen"],
+        Value::Boolean(true),
+        "C# services reopen after a refused reload"
+    );
+    assert!(
+        !acacia_scripting_core::dispatch::managed_play_service_starts_blocked(),
+        "native service starts reopen after a refused reload"
+    );
+
+    game.reload();
+    game.run_frame();
+    assert_eq!(game.fields(game.nodes[0], EDITED)["Playing"], Value::Boolean(true));
+    assert_eq!(game.fields(game.nodes[0], EDITED)["ServicesOpen"], Value::Boolean(true));
     assert_eq!(game.fields(game.nodes[0], PROBE)["InMemory"], Value::Integer(1));
 }

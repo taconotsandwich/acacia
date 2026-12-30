@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using Acacia.Engine;
+using Acacia.Engine.Http;
 using ScriptPackageAssembly;
 
 namespace ScriptTestAssembly;
@@ -19,6 +20,10 @@ public partial class EditedScript : AcaciaScript, IAwake, IUpdate
 
     public int Updates;
 
+    public bool Playing;
+
+    public bool ServicesOpen;
+
     public void Awake()
     {
 #if EDITED_SCRIPT_CODE
@@ -34,6 +39,16 @@ public partial class EditedScript : AcaciaScript, IAwake, IUpdate
     public void Update()
     {
         Updates++;
+        Playing = Application.IsPlaying;
+        try
+        {
+            _ = AcaciaHttp.DefaultOptions;
+            ServicesOpen = true;
+        }
+        catch (InvalidOperationException)
+        {
+            ServicesOpen = false;
+        }
     }
 
     private static int Line([CallerLineNumber] int line = 0) => line;

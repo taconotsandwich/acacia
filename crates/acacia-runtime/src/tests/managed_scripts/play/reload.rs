@@ -9,7 +9,7 @@ use {
 };
 
 use crate::managed_scripts::play::reload::{
-    ManagedReloadIntent, collect_managed_reload_intents, detach_managed_scripts_for_reload,
+    ManagedReloadIntent, begin_reload_shutdown, collect_managed_reload_intents, detach_managed_scripts_for_reload,
     install_reload_pending_fields, rollback_failed_managed_reload_preserving_retry, stage_managed_scripts_for_reload,
 };
 use crate::managed_scripts::play::{ManagedPlayError, ManagedPlaySessionOwner, ManagedScriptRetrySnapshot};
@@ -424,4 +424,61 @@ fn rollback_failed_managed_reload_preserves_error_and_restores_retry_fields() {
             )
     ));
     assert!(std::error::Error::source(&failed_message).is_some());
+}
+
+#[test]
+fn begin_reload_shutdown_reopens_services_on_refusal_and_keeps_closed_when_cancel_fails() {
+    let _managed_play_guard = crate::managed_scripts::test_support::enter_managed_play_test();
+    super::session::reset_generation_test_callbacks();
+
+    let mut world = acacia_ecs::World::new();
+    super::session::start_test_generation(&mut world);
+    super::session::set_begin_exit_status(-1);
+
+    let mut cancel_calls = 0usize;
+    let error = begin_reload_shutdown(&mut world, || {
+        cancel_calls += 1;
+        0
+    })
+    .expect_err("begin-exit refusal");
+    assert!(matches!(
+        error,
+        crate::ManagedPlayShutdownError::BeginExitFailed { code: -1 }
+    ));
+    assert_eq!(cancel_calls, 1);
+    assert!(
+        !acacia_scripting_core::dispatch::managed_play_service_starts_blocked(),
+        "successful cancel reopens native service starts"
+    );
+
+    let error = begin_reload_shutdown(&mut world, || {
+        cancel_calls += 1;
+        -2
+    })
+    .expect_err("begin-exit refusal with failed cancel");
+    assert!(matches!(
+        error,
+        crate::ManagedPlayShutdownError::BeginExitFailed { code: -1 }
+    ));
+    assert_eq!(cancel_calls, 2);
+    assert!(
+        acacia_scripting_core::dispatch::managed_play_service_starts_blocked(),
+        "failed cancel leaves native service starts blocked"
+    );
+
+    acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+    super::session::set_begin_exit_status(0);
+    assert!(begin_reload_shutdown(&mut world, || panic!("must not cancel on success")).is_ok());
+    assert!(acacia_scripting_core::dispatch::managed_play_service_starts_blocked());
+
+    let mut unowned = acacia_ecs::World::new();
+    let error = begin_reload_shutdown(&mut unowned, || panic!("must not cancel when unowned"))
+        .expect_err("unowned world refuses reload shutdown");
+    assert!(matches!(error, crate::ManagedPlayShutdownError::Owner(_)));
+    assert!(
+        acacia_scripting_core::dispatch::managed_play_service_starts_blocked(),
+        "unowned world refusal does not touch another session's service gate"
+    );
+
+    crate::managed_scripts::play::teardown_managed_play(&mut world).expect("teardown");
 }

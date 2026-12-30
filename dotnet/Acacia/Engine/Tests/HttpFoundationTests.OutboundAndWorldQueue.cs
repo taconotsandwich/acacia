@@ -82,6 +82,82 @@ public sealed partial class HttpFoundationTests
     }
 
     [Fact]
+    public async Task RefusedReloadResume_ReopensGateHttpAndServersWhileDelayedOperationDrains()
+    {
+        PlayModeRuntime.ResetManagedPlayForTests();
+        AcaciaHttpOptions previousOptions = AcaciaHttp.DefaultOptions;
+        TimeSpan previousDrainTimeout = AcaciaHttp.PlayExitDrainTimeoutForTests;
+        var handler = new UncooperativeHttpHandler();
+        using var client = new HttpClient(handler);
+        HttpClient previousClient = AcaciaHttp.SwapClient(client);
+        Task<HttpResponseMessage>? delayed = null;
+        var server = new HttpServer(static () => new FakeHttpServerBackend(9210));
+        try
+        {
+            AcaciaHttp.PlayExitDrainTimeoutForTests = TimeSpan.FromMilliseconds(50);
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+            server.MapGet("/health", static _ => HttpResults.Text("ok"));
+            delayed = AcaciaHttp.GetAsync(
+                new Uri("https://service.example/delayed-reload"),
+                TestContext.Current.CancellationToken
+            );
+            await handler.SendEntered.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+
+            Assert.Equal(
+                -1,
+                await Task.Run(PlayModeRuntime.InvokeBeginExit)
+                    .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken)
+            );
+            Assert.True(ManagedServiceStartGate.IsBlockedForTests);
+
+            Assert.Equal(0, PlayModeRuntime.InvokeResumeGeneration());
+            Assert.True(ManagedServiceStartGate.IsActive);
+            Assert.False(ManagedServiceStartGate.IsBlockedForTests);
+            Assert.Equal(1, AcaciaHttp.ActiveOperationCountForTests);
+
+            using var freshClient = new HttpClient(new TextHttpHandler("live-again"));
+            AcaciaHttp.Configure(freshClient);
+            using HttpResponseMessage reopened = await AcaciaHttp
+                .GetAsync(
+                    new Uri("https://service.example/after-refused-reload"),
+                    TestContext.Current.CancellationToken
+                )
+                .WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            Assert.Equal("live-again", await reopened.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+
+            server.MapGet("/after-refused-reload", static _ => HttpResults.Text("ok"));
+            await server.StartAsync(cancellationToken: TestContext.Current.CancellationToken);
+            Assert.True(server.IsRunning);
+
+            handler.AllowSend();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => delayed);
+            Assert.True(
+                SpinWait.SpinUntil(() => AcaciaHttp.ActiveOperationCountForTests == 0, TimeSpan.FromSeconds(5))
+            );
+
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeExit());
+            Assert.Equal(0, PlayModeRuntime.InvokeBeginGeneration());
+        }
+        finally
+        {
+            handler.AllowSend();
+            if (delayed is not null)
+            {
+                try
+                {
+                    using HttpResponseMessage response = await delayed;
+                }
+                catch { }
+            }
+            AcaciaHttp.PlayExitDrainTimeoutForTests = previousDrainTimeout;
+            PlayModeRuntime.ResetManagedPlayForTests();
+            AcaciaHttp.Configure(previousClient, previousOptions);
+        }
+    }
+
+    [Fact]
     public async Task AcaciaHttp_PlayExitWaitsForFinalPublicCompletionPublication()
     {
         PlayModeRuntime.ResetManagedPlayForTests();

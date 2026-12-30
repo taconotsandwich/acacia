@@ -109,7 +109,7 @@ pub fn reload_managed_play_with(
         ));
     }
 
-    begin_managed_play_shutdown(world).map_err(super::ManagedPlayError::BeginShutdown)?;
+    begin_reload_shutdown(world, || (callbacks.cancel_reload)()).map_err(super::ManagedPlayError::BeginShutdown)?;
     if let Err(error) = stop_native_play_services(world) {
         return Err(rollback_failed_managed_reload_preserving_retry(
             world,
@@ -274,6 +274,24 @@ pub fn reload_managed_play_with(
         resume_unwind(payload);
     }
     Ok(report)
+}
+
+pub(super) fn begin_reload_shutdown(
+    world: &mut acacia_ecs::World,
+    cancel_reload: impl FnOnce() -> i32,
+) -> Result<(), ManagedPlayShutdownError> {
+    let Err(error) = begin_managed_play_shutdown(world) else {
+        return Ok(());
+    };
+    if !matches!(error, ManagedPlayShutdownError::Owner(_)) {
+        let status = cancel_reload();
+        if status == 0 {
+            acacia_scripting_core::dispatch::allow_managed_play_service_starts();
+        } else {
+            tracing::error!(code = status, "failed to reopen managed services after refused reload");
+        }
+    }
+    Err(error)
 }
 
 pub(super) fn capture_reload_retry_snapshot(

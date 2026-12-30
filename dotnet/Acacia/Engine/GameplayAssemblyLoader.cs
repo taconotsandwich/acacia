@@ -125,7 +125,7 @@ internal static partial class GameplayAssemblyLoader
         }
     }
 
-    private static void DropRebuilt()
+    internal static void DropRebuilt()
     {
         _rebuilt?.Context.Unload();
         _rebuilt = null;

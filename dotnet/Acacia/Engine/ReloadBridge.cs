@@ -343,6 +343,25 @@ internal static partial class ReloadBridge
     }
 
     /// <summary>
+    /// Cancels a reload refused before the old generation exited: discards the staged rebuilt
+    /// assembly context and reopens managed services for the still-running play generation.
+    /// </summary>
+    [UnmanagedCallersOnly(EntryPoint = nameof(CancelReload))]
+    public static int CancelReload()
+    {
+        try
+        {
+            GameplayAssemblyLoader.DropRebuilt();
+            return PlayModeRuntime.InvokeResumeGeneration();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine("Acacia reload cancel failed: " + ex);
+            return -1;
+        }
+    }
+
+    /// <summary>
     /// Completes a full reload by switching to the rebuilt gameplay assemblies and resetting
     /// serializer state.
     /// </summary>

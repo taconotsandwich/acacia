@@ -17,6 +17,7 @@ pub type ApplyPatchFn = unsafe extern "C" fn(
 ) -> i32;
 pub type GetReloadModeFn = extern "C" fn() -> i32;
 pub type PrepareForReloadFn = extern "C" fn() -> i32;
+pub type CancelReloadFn = extern "C" fn() -> i32;
 pub type CompleteReloadFn = extern "C" fn() -> i32;
 
 /// Holds the managed-side reload callback function pointers.
@@ -26,6 +27,7 @@ pub struct ReloadCallbacks {
     pub apply_patch: ApplyPatchFn,
     pub get_reload_mode: GetReloadModeFn,
     pub prepare_for_reload: PrepareForReloadFn,
+    pub cancel_reload: CancelReloadFn,
     pub complete_reload: CompleteReloadFn,
 }
 
@@ -43,6 +45,7 @@ impl ReloadCallbacks {
                 apply_patch: runtime.get_function_pointer(engine_dll, bridge_type, "ApplyPatch")?,
                 get_reload_mode: runtime.get_function_pointer(engine_dll, bridge_type, "GetReloadMode")?,
                 prepare_for_reload: runtime.get_function_pointer(engine_dll, bridge_type, "PrepareForReload")?,
+                cancel_reload: runtime.get_function_pointer(engine_dll, bridge_type, "CancelReload")?,
                 complete_reload: runtime.get_function_pointer(engine_dll, bridge_type, "CompleteReload")?,
             })
         }
