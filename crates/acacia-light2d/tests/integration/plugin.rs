@@ -292,3 +292,106 @@ fn light2d_plugin_skips_gpu_init_in_headless_mode() {
         "ShadowMap2D must not be inserted without a GpuDevice"
     );
 }
+
+#[test]
+fn shadow_frame_uses_same_frame_transforms_for_moved_light_and_caster() {
+    use acacia_app::DefaultPlugins;
+    use acacia_ecs::{Transform2D, WorldTransform2D};
+    use acacia_light2d::ShadowPreparedFrame;
+    use acacia_light2d::shadow::{ShadowCasterEdge, ShadowLightSlot};
+
+    for light_first in [false, true] {
+        let mut app = App::new();
+        app.add_plugins(DefaultPlugins);
+        if light_first {
+            app.add_plugin(LightPlugin2D);
+            app.add_plugin(NodePlugin);
+        } else {
+            app.add_plugin(NodePlugin);
+            app.add_plugin(LightPlugin2D);
+        }
+
+        let initial_light_pos = Vec2::new(-10.0, 0.0);
+        let light = app.world.spawn();
+        let light_tf = Transform2D::identity().with_local_position(initial_light_pos);
+        app.world.add_component(light, light_tf);
+        app.world.add_component(light, light_tf.to_world());
+        app.world
+            .add_component(light, PointLight2D::default().with_radius(40.0).unwrap());
+
+        let caster = app.world.spawn();
+        let caster_tf = Transform2D::identity();
+        app.world.add_component(caster, caster_tf);
+        app.world.add_component(caster, caster_tf.to_world());
+        app.world.add_component(
+            caster,
+            ShadowCaster::default()
+                .with_shape(vec![
+                    Vec2::new(-1.0, -2.0),
+                    Vec2::new(1.0, -2.0),
+                    Vec2::new(1.0, 2.0),
+                    Vec2::new(-1.0, 2.0),
+                ])
+                .unwrap(),
+        );
+
+        app.update();
+        {
+            let prepared = app.world.resource::<ShadowPreparedFrame>();
+            assert_eq!(prepared.light_entities, vec![light]);
+            assert_eq!(
+                prepared.light_slots,
+                vec![ShadowLightSlot::new(initial_light_pos, 40.0)],
+                "light_first={light_first}: frame 1 light slot"
+            );
+            assert_eq!(
+                prepared.edges[0],
+                ShadowCasterEdge::new(Vec2::new(-1.0, -2.0), Vec2::new(1.0, -2.0)),
+                "light_first={light_first}: frame 1 caster edge"
+            );
+        }
+
+        let moved_light_pos = Vec2::new(10.0, 3.0);
+        app.world
+            .get_component_mut::<Transform2D>(light)
+            .unwrap()
+            .set_local_position(moved_light_pos);
+        app.update();
+        assert_eq!(
+            app.world.get_component::<WorldTransform2D>(light).unwrap().position(),
+            moved_light_pos,
+            "light_first={light_first}: PropagateTransforms must update light WorldTransform2D"
+        );
+        {
+            let prepared = app.world.resource::<ShadowPreparedFrame>();
+            assert_eq!(
+                prepared.light_slots,
+                vec![ShadowLightSlot::new(moved_light_pos, 40.0)],
+                "light_first={light_first}: moved PointLight2D shadow slot must update on the same frame"
+            );
+        }
+
+        let moved_caster_pos = Vec2::new(4.0, -5.0);
+        app.world
+            .get_component_mut::<Transform2D>(caster)
+            .unwrap()
+            .set_local_position(moved_caster_pos);
+        app.update();
+        assert_eq!(
+            app.world.get_component::<WorldTransform2D>(caster).unwrap().position(),
+            moved_caster_pos,
+            "light_first={light_first}: PropagateTransforms must update caster WorldTransform2D"
+        );
+        {
+            let prepared = app.world.resource::<ShadowPreparedFrame>();
+            assert_eq!(
+                prepared.edges[0],
+                ShadowCasterEdge::new(
+                    Vec2::new(-1.0, -2.0) + moved_caster_pos,
+                    Vec2::new(1.0, -2.0) + moved_caster_pos,
+                ),
+                "light_first={light_first}: moved ShadowCaster edge must update on the same frame"
+            );
+        }
+    }
+}

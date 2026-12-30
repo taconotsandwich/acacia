@@ -808,3 +808,130 @@ fn smooth_camera_aligns_gizmo_line_world_text_and_lit_sprite_with_unlit_sprite()
         mismatches.join("\n")
     );
 }
+
+#[test]
+fn moving_2d_point_light_updates_its_rendered_shadow_on_the_same_frame() {
+    use acacia_app::{DefaultPlugins, FrameExecution};
+    use acacia_ecs::Transform2D;
+    use acacia_light2d::ShadowCaster;
+    use acacia_node::NodePlugin;
+    use acacia_render2d::{RenderPlugin2D, SpritePlugin};
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
+        .iter()
+        .copied()
+        .chain([
+            ("acacia-light2d", acacia_light2d::shader_registry::VARIANT_SETS),
+            ("acacia-render", acacia_render::shader_registry::VARIANT_SETS),
+        ])
+        .collect();
+    let mut app = render2d_resources(&gpu, &registries, AcaciaRenderer::new());
+    app.add_plugins(DefaultPlugins);
+    app.add_resource(BufferStore::new());
+    app.add_resource(BindGroupStore::new());
+    app.add_plugin(NodePlugin);
+    app.add_plugin(LightPlugin2D);
+    app.add_plugin(SpritePlugin);
+    app.add_plugin(RenderPlugin2D);
+    let (mut app, output) = camera_app_from(&gpu, app, TextureFormat::Rgba8UnormSrgb);
+
+    spawn_full_camera(&mut app);
+    let bg_atlas = atlas(&mut app, &gpu, [GREY, GREY, GREY, 255]);
+    let bg_sprite = loaded(Sprite::from_atlas(
+        bg_atlas,
+        Rect::from_min_max(Vec2::ZERO, Vec2::splat(SIZE as f32)),
+        Vec2::splat(0.5),
+        1.0,
+    ));
+    let bg = app.world.spawn();
+    app.world.add_component(bg, SpriteRenderer::new(bg_sprite));
+    app.world.add_component(bg, WorldTransform2D::default());
+
+    let caster = app.world.spawn();
+    let caster_tf = Transform2D::identity();
+    app.world.add_component(caster, caster_tf);
+    app.world.add_component(caster, caster_tf.to_world());
+    app.world.add_component(
+        caster,
+        ShadowCaster::default()
+            .with_shape(vec![
+                Vec2::new(-2.0, -16.0),
+                Vec2::new(2.0, -16.0),
+                Vec2::new(2.0, 16.0),
+                Vec2::new(-2.0, 16.0),
+            ])
+            .unwrap(),
+    );
+
+    let light = app.world.spawn();
+    let left_pos = Vec2::new(-6.0, 0.0);
+    let right_pos = Vec2::new(6.0, 0.0);
+    let light_tf = Transform2D::identity().with_local_position(left_pos);
+    app.world.add_component(light, light_tf);
+    app.world.add_component(light, light_tf.to_world());
+    app.world.add_component(
+        light,
+        PointLight2D::default()
+            .with_radius(64.0)
+            .and_then(|l| l.with_intensity(4.0))
+            .unwrap(),
+    );
+
+    let render_frame = |app: &mut App| -> Vec<u8> {
+        app.run_frame(FrameExecution::UpdateAndRender);
+        app.world
+            .resource::<acacia_render::FrameTarget>()
+            .render_result()
+            .expect("2D shadow order test frame must render");
+        let textures = app.world.resource::<acacia_gpu::TextureStore>();
+        pollster::block_on(acacia_gpu::read_texture_rgba8(
+            &gpu,
+            textures.texture(output).unwrap(),
+            SIZE,
+            SIZE,
+        ))
+    };
+    let pixel = |pixels: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let start = ((y * SIZE + x) * 4) as usize;
+        pixels[start..start + 4].try_into().unwrap()
+    };
+
+    // Frame 1: light on the left (-6, 0); left probe (20, 32) is lit and right probe (44, 32) is shadowed.
+    let frame1 = render_frame(&mut app);
+    let f1_left = pixel(&frame1, 20, 32);
+    let f1_right = pixel(&frame1, 44, 32);
+    assert!(
+        f1_left[0] > 60 && f1_right[0] <= 1,
+        "frame 1 (light left): expected left probe lit and right probe shadowed; left={f1_left:?}, right={f1_right:?}"
+    );
+
+    // Frame 2: move light to the right (+6, 0) via Transform2D; shadow must flip on the very same frame.
+    app.world
+        .get_component_mut::<Transform2D>(light)
+        .unwrap()
+        .set_local_position(right_pos);
+    let frame2 = render_frame(&mut app);
+    let f2_left = pixel(&frame2, 20, 32);
+    let f2_right = pixel(&frame2, 44, 32);
+
+    // Frame 3: steady-state reference at (+6, 0).
+    let frame3 = render_frame(&mut app);
+    let f3_left = pixel(&frame3, 20, 32);
+    let f3_right = pixel(&frame3, 44, 32);
+    assert!(
+        f3_left[0] <= 1 && f3_right[0] > 60,
+        "frame 3 (steady right): expected left probe shadowed and right probe lit; left={f3_left:?}, right={f3_right:?}"
+    );
+    assert!(
+        f2_left[0] <= 1 && f2_right[0] > 60,
+        "frame 2 (same frame as move to right): shadow lagged by a frame; \
+         left={f2_left:?}, right={f2_right:?} (steady state: left={f3_left:?}, right={f3_right:?})"
+    );
+    assert_eq!(
+        frame2, frame3,
+        "frame 2 rendered image must match steady-state frame 3 at the new light position"
+    );
+}
