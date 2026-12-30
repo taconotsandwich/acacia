@@ -1,5 +1,5 @@
 use super::*;
-use acacia_editor::state::{ConsoleEntry, ConsoleLevel};
+use acacia_editor::state::ConsoleLevel;
 
 #[test]
 fn unsaved_changes_dialogs_use_custom_three_choice_buttons_and_cancel_on_dismissal() {
@@ -85,14 +85,15 @@ fn asset_source_logs_name_the_project_path() {
             "Failed to open art/a.png: no handler",
         ),
     ] {
+        let entry = asset_source_entry("art/a.png", reveal, result);
         assert_eq!(
-            asset_source_entry("art/a.png", reveal, result),
-            ConsoleEntry {
-                level,
-                message: message.into(),
-                source: "assets".into(),
-                instance: None,
-            }
+            (
+                entry.level,
+                entry.message.as_str(),
+                entry.source.as_str(),
+                entry.instance.as_deref(),
+            ),
+            (level, message, "assets", None),
         );
     }
 }
@@ -101,14 +102,20 @@ fn asset_source_logs_name_the_project_path() {
 /// logged as an error naming the page.
 #[test]
 fn a_page_the_browser_does_not_open_is_logged() {
+    let entry = open_url_error("https://docs.example.com/health", "no browser");
     assert_eq!(
-        open_url_error("https://docs.example.com/health", "no browser"),
-        ConsoleEntry {
-            level: ConsoleLevel::Error,
-            message: "Failed to open https://docs.example.com/health: no browser".into(),
-            source: "editor".into(),
-            instance: None,
-        }
+        (
+            entry.level,
+            entry.message.as_str(),
+            entry.source.as_str(),
+            entry.instance.as_deref(),
+        ),
+        (
+            ConsoleLevel::Error,
+            "Failed to open https://docs.example.com/health: no browser",
+            "editor",
+            None,
+        ),
     );
 }
 

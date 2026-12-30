@@ -105,8 +105,7 @@ impl EditorState {
         parent: NewNodeParent<'_>,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
             return Err(EditorStateError::NoWorldDocument);
         }
 

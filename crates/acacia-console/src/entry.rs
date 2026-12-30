@@ -29,7 +29,9 @@ pub enum LogSource {
 pub struct LogEntry {
     pub id: u64,
     pub timestamp_ms: f64,
-    pub frame_number: u64,
+    /// Frame number recorded at the log's origin, or `None` when the producer
+    /// has no frame context (such as [`crate::ConsoleTracingLayer`]).
+    pub frame_number: Option<u64>,
     pub level: LogLevel,
     pub category: CompactString,
     pub message: CompactString,

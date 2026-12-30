@@ -518,4 +518,41 @@ impl EditorSession {
     pub fn push_console_entry(&mut self, entry: crate::state::ConsoleEntry) {
         self.workspace.state.push_console_entry(entry);
     }
+
+    /// The editor frame counter stamped onto console entries without a frame of
+    /// their own.
+    pub fn console_frame(&self) -> u64 {
+        self.workspace.state.console_frame()
+    }
+
+    pub fn set_console_frame(&mut self, frame: u64) {
+        self.workspace.state.set_console_frame(frame);
+    }
+
+    pub fn advance_console_frame(&mut self) {
+        self.workspace.state.advance_console_frame();
+    }
+
+    pub fn begin_console_event_suppression(&mut self) {
+        self.workspace.state.begin_console_event_suppression();
+    }
+
+    pub fn end_console_event_suppression(&mut self) {
+        self.workspace.state.end_console_event_suppression();
+    }
+
+    pub fn is_suppressing_console_events(&self) -> bool {
+        self.workspace.state.is_suppressing_console_events()
+    }
+
+    /// The sequence number the next pushed console entry will receive.
+    pub fn console_next_sequence(&self) -> u64 {
+        self.workspace.state.console_next_sequence()
+    }
+
+    /// Logged console entries from `from_sequence` onward, paired with their
+    /// monotonic sequence numbers.
+    pub fn console_entries_from(&self, from_sequence: u64) -> Vec<(u64, crate::state::ConsoleEntry)> {
+        self.workspace.state.console_entries_from(from_sequence)
+    }
 }

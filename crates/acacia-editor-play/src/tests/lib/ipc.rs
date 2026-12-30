@@ -514,8 +514,10 @@ fn successful_ack_and_step_responses_round_trip() {
         frame: 120,
         logs: vec![
             PlayLog::new(PlayLogLevel::Info, "entered", "play"),
-            PlayLog::new(PlayLogLevel::Warn, "slow frame", "physics"),
-            PlayLog::new(PlayLogLevel::Error, "script failed", "scripts"),
+            PlayLog::new(PlayLogLevel::Warn, "boot frame", "physics").with_frame(0),
+            PlayLog::new(PlayLogLevel::Error, "script failed", "scripts")
+                .with_frame(120)
+                .with_stack_trace(Some("at Update() in Player.cs:42".into())),
         ],
         failed_loads: vec![failed_load()],
         published_values: vec![published_value()],
@@ -535,8 +537,16 @@ fn successful_ack_and_step_responses_round_trip() {
             );
             let levels: Vec<PlayLogLevel> = decoded.logs.iter().map(|log| log.level).collect();
             assert_eq!(levels, [PlayLogLevel::Info, PlayLogLevel::Warn, PlayLogLevel::Error]);
+            assert_eq!(decoded.logs[0].frame, None);
+            assert_eq!(decoded.logs[1].frame, Some(0));
+            assert_eq!(decoded.logs[1].stack_trace, None);
             assert_eq!(decoded.logs[2].message, "script failed");
             assert_eq!(decoded.logs[2].source, "scripts");
+            assert_eq!(decoded.logs[2].frame, Some(120));
+            assert_eq!(
+                decoded.logs[2].stack_trace.as_deref(),
+                Some("at Update() in Player.cs:42")
+            );
         }
         other => panic!("expected a step result, got {other:?}"),
     }

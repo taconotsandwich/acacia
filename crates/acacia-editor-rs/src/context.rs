@@ -146,6 +146,15 @@ impl EditorEvents {
     }
 
     #[cfg(feature = "plugin")]
+    pub(crate) fn subscribed_mask(&self) -> u32 {
+        let state = self.0.borrow();
+        if !state.active {
+            return 0;
+        }
+        state.handlers.iter().fold(0u32, |mask, (_, kind, _)| mask | kind.bit())
+    }
+
+    #[cfg(feature = "plugin")]
     pub(crate) fn clear(&self) -> Vec<String> {
         let handlers = {
             let mut state = self.0.borrow_mut();

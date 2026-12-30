@@ -283,6 +283,7 @@ impl SessionState {
         changed |= services.sync_asset_preview(published);
         // What the devices did reaches the game before Play steps this tick.
         services.forward_play_input();
+        services.sync_profiler_subscription();
         let render = services.render().tick_visible(
             &mut services.session().borrow_mut(),
             published,
@@ -308,6 +309,7 @@ impl SessionState {
             .background()
             .complete_script_builds(&mut background, services.session(), services.play_presentation());
         background.builds.complete_player_builds(services);
+        services.observe_profiler_events(render.profiler.as_ref());
         services.deliver_editor_events();
         background.builds.complete_extensions(services);
         services.postprocess_assets(std::mem::take(&mut background.imported_assets));
@@ -386,6 +388,7 @@ impl SessionState {
                 .profiler
                 .as_ref()
                 .is_some_and(|update| update.target != acacia_profiler::ProfilerTarget::EditorViewport)
+            || services.observes_remote_profiler()
             || matches!(play_build, Ok(PlayBuildProgress::Waiting))
             || services.has_pending_work();
         let due = if under_way {

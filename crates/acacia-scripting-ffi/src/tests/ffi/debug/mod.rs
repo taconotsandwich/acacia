@@ -127,7 +127,9 @@ fn a_script_log_line_reaches_the_collector_with_a_rust_source() {
     let receiver = init_log_collector();
     let node = acacia_core::Entity::new(3, 1);
 
+    set_current_frame(0);
     write_script_log(2, "script error reaches the collector", "", "src/player.rs", 12, node);
+    set_current_frame(7);
     write_script_log(
         0,
         "script line reaches the collector",
@@ -145,6 +147,7 @@ fn a_script_log_line_reaches_the_collector_with_a_rust_source() {
     assert_eq!(entries.len(), 2);
     let (error, line) = (&entries[0], &entries[1]);
     assert_eq!(error.level, acacia_console::LogLevel::Error);
+    assert_eq!(error.frame_number, Some(0));
     assert_eq!(error.message, "script error reaches the collector");
     assert_eq!(error.category, "General");
     assert!(matches!(
@@ -154,6 +157,7 @@ fn a_script_log_line_reaches_the_collector_with_a_rust_source() {
     assert_eq!(error.stack_trace.as_deref(), Some(""));
     assert_eq!(error.context_entity, Some(node));
     assert_eq!(line.level, acacia_console::LogLevel::Log);
+    assert_eq!(line.frame_number, Some(7));
     assert_eq!(line.category, "Gameplay");
     assert!(matches!(&line.source, acacia_console::LogSource::Rust { line: 13, .. }));
     assert_eq!(line.stack_trace, None);

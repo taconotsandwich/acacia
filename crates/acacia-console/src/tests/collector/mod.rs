@@ -27,7 +27,7 @@ fn make_entry(msg: &str) -> LogEntry {
     LogEntry {
         id: 0,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: LogLevel::Log,
         category: "Test".into(),
         message: msg.into(),
@@ -153,4 +153,42 @@ fn an_entry_sent_after_the_receiver_is_gone_wakes_no_one() {
     drop(rx);
     tx.send(make_entry("unheard"));
     assert_eq!(wakes.count(), 0);
+}
+
+#[test]
+fn suppressed_log_scope_marks_only_current_thread_sends_across_drains() {
+    let (tx, rx) = LogCollector::channel();
+    tx.send(make_entry("before"));
+    {
+        let _scope = SuppressedLogScope::enter();
+        for index in 0..4 {
+            tx.send(make_entry(&format!("suppressed {index}")));
+        }
+        let other_tx = tx.clone();
+        std::thread::spawn(move || {
+            other_tx.send(make_entry("other thread"));
+        })
+        .join()
+        .unwrap();
+    }
+    tx.send(make_entry("after"));
+
+    let mut collected = rx.drain_collected(3);
+    collected.extend(rx.drain_collected(10));
+    let summary: Vec<(String, bool)> = collected
+        .into_iter()
+        .map(|item| (item.entry.message.to_string(), item.suppress_event))
+        .collect();
+    assert_eq!(
+        summary,
+        [
+            ("before".into(), false),
+            ("suppressed 0".into(), true),
+            ("suppressed 1".into(), true),
+            ("suppressed 2".into(), true),
+            ("suppressed 3".into(), true),
+            ("other thread".into(), false),
+            ("after".into(), false),
+        ]
+    );
 }

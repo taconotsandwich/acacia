@@ -69,6 +69,15 @@ impl PluginCallbacks {
         !self.0.borrow().subscriptions.is_empty()
     }
 
+    pub(crate) fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+        let wire = kind.as_str();
+        self.0
+            .borrow()
+            .subscriptions
+            .iter()
+            .any(|subscription| subscription.kind == wire)
+    }
+
     /// Tell the plugins about `event`. A callback may call back into the editor, so
     /// nothing stays borrowed while it runs.
     pub(crate) fn raise(&self, event: &EditorEvent) {

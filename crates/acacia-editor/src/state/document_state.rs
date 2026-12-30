@@ -45,8 +45,7 @@ impl EditorState {
         self.scripts_dirty = false;
         self.history.clear();
         self.collapsed_sections.clear();
-        self.console_entries
-            .push(ConsoleEntry::info("Project state refreshed.", "editor"));
+        self.push_console_entry(ConsoleEntry::info("Project state refreshed.", "editor"));
     }
 
     pub fn project_name(&self) -> &str {
@@ -221,17 +220,16 @@ impl EditorState {
     /// a broken one. The descriptor already checked the path's shape; whether
     /// the asset exists is only known here, where the project is.
     fn drop_missing_icons<'a>(&mut self, descriptors: impl Iterator<Item = &'a mut ComponentDescriptor>, source: &str) {
-        let root = std::path::Path::new(&self.project_path);
         for descriptor in descriptors {
             let Some(icon) = &descriptor.icon else {
                 continue;
             };
             if acacia_api_desc::EditorIcons::name(icon).is_some()
-                || (!self.project_path.is_empty() && root.join(icon).is_file())
+                || (!self.project_path.is_empty() && std::path::Path::new(&self.project_path).join(icon).is_file())
             {
                 continue;
             }
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!(
                     "{}: icon '{icon}' is not in the project, so the default icon is shown",
                     descriptor.key

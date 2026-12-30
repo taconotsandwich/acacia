@@ -12,7 +12,7 @@ use super::{EditorState, EditorStateError, component_attaches_to, dimension_labe
 impl EditorState {
     pub fn attach_script_to_selected_node(&mut self, script_name: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 "Select a node before attaching a script.",
                 "inspector",
             ));
@@ -52,7 +52,7 @@ impl EditorState {
                 // reaches this branch; keep the match exhaustive.
                 ComponentDimension::Any => "this script cannot attach here",
             };
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!(
                     "Cannot attach script {script_name} to {label_name} ({} node): {reason}.",
                     dimension_label(node_dim)
@@ -68,7 +68,7 @@ impl EditorState {
         }
 
         if node.scripts.contains_key(&script_name) {
-            self.console_entries.push(ConsoleEntry::info(
+            self.push_console_entry(ConsoleEntry::info(
                 format!("Script {script_name} is already attached."),
                 "inspector",
             ));

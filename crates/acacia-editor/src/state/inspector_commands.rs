@@ -35,7 +35,7 @@ impl EditorState {
         let node_dim = node.dimension();
         if !component_attaches_to(descriptor.dimension, node_dim) {
             let label_name = node.label_for_status();
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!(
                     "Cannot attach {} ({}) to {label_name}: a {} node accepts only {} components.",
                     descriptor.display_name,
@@ -246,7 +246,7 @@ impl EditorState {
         let instance = self.expansion.contains_key(node_id);
         let nodes = if instance { &self.expanded_nodes } else { &self.nodes };
         let Some(node) = nodes.iter().find(|node| node.id == node_id).cloned() else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));
@@ -259,7 +259,7 @@ impl EditorState {
         if let Some(index) = self.nodes.iter().position(|node| node.id == node_id) {
             return Ok(index);
         }
-        self.console_entries.push(ConsoleEntry::warn(
+        self.push_console_entry(ConsoleEntry::warn(
             format!("Node '{node_id}' no longer exists."),
             "inspector",
         ));

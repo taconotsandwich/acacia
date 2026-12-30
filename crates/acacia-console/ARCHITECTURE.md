@@ -8,13 +8,14 @@ Package: `acacia-core`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns `LogEntry`, `LogLevel` and `LogSource` (Rust, C# or engine), with
-  serde forms that the editor reads.
+- Owns `LogEntry` (with optional origin `frame_number`), `LogLevel` and
+  `LogSource` (Rust, C# or engine), with serde forms that the editor reads.
 - Owns `LogStore`, a bounded store with per-level `LevelCounts` and
   optional collapse counts of repeated messages.
 - Owns `LogCollector`, an unbounded multi-producer channel of
-  `LogCollectorSender` and `LogCollectorReceiver`; the receiver can hold
-  a `std::task::Waker` that a sent entry wakes.
+  `LogCollectorSender` and `LogCollectorReceiver` (`drain_collected` and
+  `CollectedLogEntry` carry thread-local `SuppressedLogScope` marks); the
+  receiver can hold a `std::task::Waker` that a sent entry wakes.
 - Owns `CommandRegistry`: commands with or without `World` access, typed
   `ConsoleVar`s with optional world getters and setters, `set` and `get`,
   completion and listing; `parse_command` tokenizes input with quoted
@@ -32,7 +33,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `entry` | `LogEntry`, `LogLevel`, `LogSource` |
 | `store` | `LogStore`, `LevelCounts` |
-| `collector` | `LogCollector` and its two halves |
+| `collector` | `LogCollector`, `CollectedLogEntry`, `SuppressedLogScope`, and its two halves |
 | `command` | `CommandRegistry`, `CommandHandler`, `CommandResult`, `ConsoleVar`, `ConsoleVarType`, `RegisteredCommand` |
 | `parser` | `parse_command` |
 | `builtin` | `register_builtin_commands` |

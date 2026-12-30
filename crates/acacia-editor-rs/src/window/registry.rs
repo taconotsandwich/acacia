@@ -153,6 +153,9 @@ impl Windows {
         result.sort_by(|a, b| (&a.category, &a.title, &a.id).cmp(&(&b.category, &b.title, &b.id)));
         result
     }
+    pub(crate) fn has_open_windows(&self) -> bool {
+        !self.open.borrow().is_empty()
+    }
     pub(super) fn get(&self, id: &str) -> Option<Rc<Entry>> {
         self.open.borrow().get(id).cloned()
     }

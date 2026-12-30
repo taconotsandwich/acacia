@@ -80,7 +80,7 @@ where
         let entry = LogEntry {
             id: 0,
             timestamp_ms: 0.0,
-            frame_number: 0,
+            frame_number: None,
             level,
             category: metadata.target().into(),
             message: message.into(),

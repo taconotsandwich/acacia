@@ -42,6 +42,11 @@ impl RustEditor {
         Ok(self.0.call(operation, &arguments)?)
     }
 
+    /// Whether the running session has any handler or open window listening to `kind`.
+    pub fn has_event_subscribers(&self, kind: acacia_editor_protocol::events::EditorEventKind) -> bool {
+        (self.0.subscribed_events() & kind.bit()) != 0
+    }
+
     /// Stops the running session and returns its failures.
     pub(crate) fn shutdown(&self) -> Value {
         self.0.shutdown()

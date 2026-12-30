@@ -82,7 +82,7 @@ fn ticks_budget_log_delivery_and_shutdown_closes_every_work_entry_point() {
         sender.send(LogEntry {
             id,
             timestamp_ms: 0.0,
-            frame_number: 0,
+            frame_number: None,
             level: LogLevel::Log,
             category: "background-test".into(),
             message: format!("entry-{id}").into(),
@@ -208,16 +208,21 @@ fn preprocess_runs_before_the_player_build_and_a_throw_fails_it() {
         .iter()
         .map(|json| serde_json::from_str(json).unwrap())
         .collect();
+    assert_eq!(heard.len(), 2, "{heard:?}");
     assert_eq!(
-        heard,
-        [serde_json::json!({
+        heard[0],
+        serde_json::json!({
             "stage": "preprocess",
             "build": PlayerBuild::new(acacia_engine_packages::platform_build_target("web").unwrap(), "dev").to_json(),
             "jobs": 0,
-        })],
+        }),
         "the preprocessors run before the build has a job, with no session borrow \
          held, and a build they fail is never said to start"
     );
+    assert_eq!(heard[1]["kind"], "consoleEntryReceived");
+    assert_eq!(heard[1]["entry"]["category"], "build");
+    assert_eq!(heard[1]["entry"]["level"], "Error");
+    assert_eq!(heard[1]["entry"]["message"], refusal);
     assert!(!start.result.is_success());
     assert_eq!(start.result.message, refusal);
     assert_eq!(start.job_id, None);

@@ -149,7 +149,7 @@ impl EditorState {
         if let Some(node) = nodes.iter().find(|node| node.id == node_id) {
             return Ok(node.clone());
         }
-        self.console_entries.push(ConsoleEntry::warn(
+        self.push_console_entry(ConsoleEntry::warn(
             format!("Node '{node_id}' no longer exists."),
             "inspector",
         ));

@@ -489,19 +489,24 @@ impl EditorSession {
     /// Tell the Console what the games said, each by its name.
     fn forward_play_logs(&mut self) {
         let mut contains_error = false;
-        for InstanceLog { instance, log } in self.play.take_logs() {
+        for InstanceLog {
+            instance,
+            frame: instance_frame,
+            log,
+        } in self.play.take_logs()
+        {
             let level = match log.level {
                 PlayLogLevel::Info => ConsoleLevel::Info,
                 PlayLogLevel::Warn => ConsoleLevel::Warn,
                 PlayLogLevel::Error => ConsoleLevel::Error,
             };
             contains_error |= level == ConsoleLevel::Error;
-            self.push_console_entry(ConsoleEntry {
-                level,
-                message: log.message,
-                source: log.source,
-                instance: Some(instance),
-            });
+            let frame = log.frame.unwrap_or(instance_frame);
+            let mut entry = ConsoleEntry::new(level, log.message, log.source)
+                .with_frame(frame)
+                .with_stack_trace(log.stack_trace);
+            entry.instance = Some(instance);
+            self.push_console_entry(entry);
         }
         self.play.accept_logs(contains_error);
     }

@@ -166,23 +166,34 @@ fn a_provider_whose_validators_cannot_be_read_disables_only_its_own_commands() {
     let before = entries().len();
     let disabled = code(true, Some(linked_answer)).disabled_commands().unwrap();
     assert_eq!(disabled, ["menu:Managed/Run", "menu:Linked/Off"]);
+    let added: Vec<_> = entries()[before..]
+        .iter()
+        .map(|entry| (entry.level, entry.message.clone(), entry.source.clone()))
+        .collect();
     assert_eq!(
-        entries()[before..],
-        [acacia_editor::state::ConsoleEntry::error(
-            "Editor menu validators could not be read, so their commands are disabled: a validator threw",
-            "editor extensions",
+        added,
+        [(
+            acacia_editor::state::ConsoleLevel::Error,
+            "Editor menu validators could not be read, so their commands are disabled: a validator threw".to_owned(),
+            "editor extensions".to_owned(),
         )]
     );
 
     let before = entries().len();
     let disabled = code(false, None).disabled_commands().unwrap();
     assert_eq!(disabled, ["menu:Managed/Run", "menu:Linked/Off", "menu:Linked/On"]);
+    let added: Vec<_> = entries()[before..]
+        .iter()
+        .map(|entry| (entry.level, entry.message.clone(), entry.source.clone()))
+        .collect();
     assert_eq!(
-        entries()[before..],
-        [acacia_editor::state::ConsoleEntry::error(
+        added,
+        [(
+            acacia_editor::state::ConsoleLevel::Error,
             "Editor menu validators could not be read, so their commands are disabled: No linked Rust editor \
-             session is running",
-            "Rust editor extensions",
+             session is running"
+                .to_owned(),
+            "Rust editor extensions".to_owned(),
         )]
     );
 }

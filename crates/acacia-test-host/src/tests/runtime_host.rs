@@ -253,7 +253,7 @@ fn capture_logs_drains_world_console_logs_through_host_trait() {
     tx.send(LogEntry {
         id: 0,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: LogLevel::Log,
         category: "Test".into(),
         message: "captured via host trait".into(),

@@ -225,6 +225,7 @@ impl EditorServices {
         };
         if code.managed.is_some() || !code.rust.is_empty() || code.native.has_subscriptions() {
             self.editor_events.connect(Rc::new(code), &self.session.borrow());
+            self.sync_profiler_subscription();
         } else {
             self.editor_events.disconnect();
         }
@@ -344,14 +345,37 @@ impl EditorCode for ExtensionEditorCode {
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
+    fn has_subscribers(&self, kind: acacia_editor_protocol::events::EditorEventKind) -> bool {
+        self.native.has_subscribers(kind)
+            || self.managed.as_ref().is_some_and(|code| code.has_subscribers(kind))
+            || self.rust.iter().any(|editor| editor.has_event_subscribers(kind))
+    }
+
     fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
-        self.native.raise(event);
-        let failures = self.collect(
-            |code| code.raise(event).map(|()| Vec::new()),
-            "event",
-            serde_json::from_str(&event.to_json())?,
-            false,
-        )?;
+        let kind = event.event_kind();
+        if self.native.has_subscribers(kind) {
+            self.native.raise(event);
+        }
+        let mut failures = Vec::new();
+        if let Some(code) = &self.managed
+            && code.has_subscribers(kind)
+            && let Err(error) = code.raise(event)
+        {
+            failures.push(error.to_string());
+        }
+        let subscribed_rust: Vec<_> = self
+            .rust
+            .iter()
+            .filter(|editor| editor.has_event_subscribers(kind))
+            .collect();
+        if !subscribed_rust.is_empty() {
+            let arguments: Value = serde_json::from_str(&event.to_json())?;
+            for editor in subscribed_rust {
+                failures.extend(
+                    strings(editor.call("event", arguments.clone())).unwrap_or_else(|error| vec![error.to_string()]),
+                );
+            }
+        }
         Ok(acacia_editor_protocol::join_failures(failures)?)
     }
 
@@ -379,10 +403,14 @@ impl EditorCode for ExtensionEditorCode {
                 Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
             }
         }
-        if let Some(session) = self.session.upgrade() {
+        if let Some(session) = self.session.upgrade()
+            && !failures.is_empty()
+        {
+            let mut session = session.borrow_mut();
             for failure in failures {
-                session.borrow_mut().push_console_entry(failure);
+                session.push_console_entry(failure);
             }
+            session.publish_snapshot();
         }
         Ok(disabled)
     }

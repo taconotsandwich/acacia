@@ -45,8 +45,7 @@ impl EditorState {
         dimension: NodeDimension,
     ) -> Result<String, EditorStateError> {
         if self.world_document.is_none() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Open a world before creating nodes.", "world nodes"));
             return Err(EditorStateError::NoWorldDocument);
         }
 
@@ -137,8 +136,7 @@ impl EditorState {
             .cloned()
             .collect();
         if roots.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before duplicating.", "world nodes"));
+            self.push_console_entry(ConsoleEntry::warn("Select a node before duplicating.", "world nodes"));
             return Vec::new();
         }
 
@@ -242,7 +240,7 @@ impl EditorState {
             source.dimension(),
             duplicate_parent_id.as_deref(),
         ) {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Cannot duplicate node '{}': {err}", source.name),
                 "world nodes",
             ));
@@ -298,8 +296,7 @@ impl EditorState {
 
     pub fn rename_selected_node(&mut self, name: &str) -> Result<(), EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries
-                .push(ConsoleEntry::warn("Select a node before renaming.", "inspector"));
+            self.push_console_entry(ConsoleEntry::warn("Select a node before renaming.", "inspector"));
             return Err(EditorStateError::NoSelectedNode);
         }
         let node_id = self.selected_node_id.clone();
@@ -309,7 +306,7 @@ impl EditorState {
     pub fn rename_node(&mut self, node_id: &str, name: &str) -> Result<(), EditorStateError> {
         let name = name.trim();
         let Some(index) = self.nodes.iter().position(|node| node.id == node_id) else {
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));

@@ -20,7 +20,7 @@ impl EditorState {
                 let next_node = build_next(self, &node)?;
                 return self.apply_instance_transform_override(&meta, &next_node, "Edited");
             }
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));
@@ -172,7 +172,7 @@ impl EditorState {
                 });
                 return Ok(());
             }
-            self.console_entries.push(ConsoleEntry::warn(
+            self.push_console_entry(ConsoleEntry::warn(
                 format!("Node '{node_id}' no longer exists."),
                 "inspector",
             ));

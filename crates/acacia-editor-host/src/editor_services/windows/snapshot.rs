@@ -2,6 +2,9 @@ use super::*;
 
 impl EditorServices {
     pub(crate) fn refresh_managed_windows(self: &Rc<Self>) -> Result<(), super::super::ExtensionServiceError> {
+        #[cfg(test)]
+        self.managed_window_refreshes
+            .set(self.managed_window_refreshes.get() + 1);
         let _scope = self.extension_scope();
         let snapshots = self.fetch_provider_window_snapshots()?;
         let coreclr_revision = snapshots

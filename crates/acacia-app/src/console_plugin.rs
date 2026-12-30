@@ -70,7 +70,7 @@ fn drain_pending(receiver: &LogCollectorReceiver) -> (Vec<acacia_console::LogEnt
         entries.push(acacia_console::LogEntry {
             id: 0, // The store assigns monotonic IDs on push.
             timestamp_ms: 0.0,
-            frame_number: 0,
+            frame_number: None,
             level: acacia_console::LogLevel::Warning,
             category: "Console".into(),
             message: format!("[Console] Dropped {discarded} entries (overflow)").into(),

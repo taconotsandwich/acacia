@@ -163,6 +163,8 @@ pub struct PlayLog {
     pub level: PlayLogLevel,
     pub message: String,
     pub source: String,
+    pub frame: Option<u64>,
+    pub stack_trace: Option<String>,
 }
 
 impl PlayLog {
@@ -171,7 +173,19 @@ impl PlayLog {
             level,
             message: message.into(),
             source: source.into(),
+            frame: None,
+            stack_trace: None,
         }
+    }
+
+    pub fn with_frame(mut self, frame: u64) -> Self {
+        self.frame = Some(frame);
+        self
+    }
+
+    pub fn with_stack_trace(mut self, stack_trace: Option<String>) -> Self {
+        self.stack_trace = stack_trace.filter(|trace| !trace.is_empty());
+        self
     }
 
     pub fn info(message: impl Into<String>) -> Self {

@@ -107,7 +107,7 @@ pub fn write_log(
         sender.send(acacia_console::LogEntry {
             id: 0,
             timestamp_ms: current_timestamp_ms(),
-            frame_number: current_frame_number(),
+            frame_number: Some(current_frame_number()),
             level,
             category: category.into(),
             message: message.into(),

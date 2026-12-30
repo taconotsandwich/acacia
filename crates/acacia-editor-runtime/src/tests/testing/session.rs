@@ -143,7 +143,7 @@ fn shutdown_error_log_fails_an_otherwise_passing_case() {
                 .push(acacia_console::LogEntry {
                     id: 0,
                     timestamp_ms: 0.0,
-                    frame_number: 1,
+                    frame_number: Some(1),
                     level: acacia_console::LogLevel::Error,
                     category: "Test".into(),
                     message: "shutdown diagnostic".into(),

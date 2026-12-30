@@ -37,22 +37,34 @@ impl LogService {
     }
 
     pub fn drain_into(&mut self, session: &mut EditorSession, limit: usize) -> usize {
-        let entries = self.receiver.drain(limit);
-        for entry in &entries {
-            session.push_console_entry(log_entry_to_console(entry));
+        let entries = self.receiver.drain_collected(limit);
+        for collected in &entries {
+            if collected.suppress_event {
+                session.begin_console_event_suppression();
+            }
+            session.push_console_entry(log_entry_to_console(&collected.entry));
+            if collected.suppress_event {
+                session.end_console_event_suppression();
+            }
         }
         entries.len()
     }
 }
 
 /// Map an engine log entry to an editor console entry. The log category (the
-/// `tracing` target) becomes the console source.
+/// `tracing` target) becomes the console source. Entries without an origin
+/// frame keep `frame: None` so `push_console_entry` stamps the editor frame.
 pub fn log_entry_to_console(entry: &LogEntry) -> ConsoleEntry {
     let message = entry.message.to_string();
     let source = entry.category.to_string();
-    match entry.level {
+    let mut console = match entry.level {
         LogLevel::Warning => ConsoleEntry::warn(message, source),
         LogLevel::Error | LogLevel::Assert => ConsoleEntry::error(message, source),
         LogLevel::Verbose | LogLevel::Log => ConsoleEntry::info(message, source),
     }
+    .with_stack_trace(entry.stack_trace.clone());
+    if let Some(frame) = entry.frame_number {
+        console = console.with_frame(frame);
+    }
+    console
 }

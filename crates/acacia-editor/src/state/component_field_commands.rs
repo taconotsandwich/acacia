@@ -19,7 +19,7 @@ use acacia_editor_protocol::field_path::{FieldPathSeg, parse_field_path};
 impl EditorState {
     pub(super) fn selected_node_id_or_warn(&mut self, message: &str) -> Result<String, EditorStateError> {
         if self.selected_node_id.is_empty() {
-            self.console_entries.push(ConsoleEntry::warn(message, "inspector"));
+            self.push_console_entry(ConsoleEntry::warn(message, "inspector"));
             return Err(EditorStateError::NoSelectedNode);
         }
         Ok(self.selected_node_id.clone())

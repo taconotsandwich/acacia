@@ -396,3 +396,35 @@ fn another_project_starts_with_the_entries_of_all_games() {
     assert_eq!(says("server"), None);
     assert_eq!(says("client"), Some((names(["server", "client"]), LogGame::All)));
 }
+
+#[test]
+fn play_logs_carry_frame_and_stack_trace_to_console_entries() {
+    let mut play = three_games();
+    play.session.clear_console();
+    play.change(0, |game| {
+        game.logs = vec![
+            PlayLog::new(PlayLogLevel::Warn, "implicit frame", "play"),
+            PlayLog::new(PlayLogLevel::Info, "boot frame zero", "scripts").with_frame(0),
+            PlayLog::new(PlayLogLevel::Error, "explicit frame", "scripts")
+                .with_frame(42)
+                .with_stack_trace(Some("at Tick() in Game.cs:9".into())),
+        ];
+    });
+    play.session.step_play_mode(3).unwrap();
+
+    let snapshot = play.session.snapshot();
+    let from_client: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.instance.as_deref() == Some("client"))
+        .collect();
+    assert_eq!(from_client.len(), 3);
+    assert_eq!(from_client[0].message, "implicit frame");
+    assert_eq!(from_client[0].frame, Some(3));
+    assert_eq!(from_client[0].stack_trace, None);
+    assert_eq!(from_client[1].message, "boot frame zero");
+    assert_eq!(from_client[1].frame, Some(0));
+    assert_eq!(from_client[2].message, "explicit frame");
+    assert_eq!(from_client[2].frame, Some(42));
+    assert_eq!(from_client[2].stack_trace.as_deref(), Some("at Tick() in Game.cs:9"));
+}

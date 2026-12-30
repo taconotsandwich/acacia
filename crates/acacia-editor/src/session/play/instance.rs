@@ -640,10 +640,12 @@ impl PlayInstance {
 
     pub(super) fn take_logs(&mut self) -> Vec<InstanceLog> {
         let name = &self.name;
+        let frame = self.frame;
         self.logs
             .drain(..)
             .map(|log| InstanceLog {
                 instance: name.clone(),
+                frame,
                 log,
             })
             .collect()

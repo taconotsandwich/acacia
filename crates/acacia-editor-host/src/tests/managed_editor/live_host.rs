@@ -290,3 +290,35 @@ fn the_refresh_call_sets_the_threads_flag_and_wakes_it() {
     assert!(take_managed_refresh(), "refresh sets the session flag");
     assert!(!take_managed_refresh(), "taking the flag clears it");
 }
+
+#[test]
+fn set_event_subscriptions_tracks_bits_per_thread_and_wakes_on_added_kinds() {
+    use acacia_editor_protocol::events::EditorEventKind;
+
+    let wakes = std::sync::Arc::new(Wakes::default());
+    set_session_waker(Waker::from(wakes.clone()));
+    let own = session_token();
+    let other = std::thread::spawn(session_token).join().unwrap();
+
+    set_event_subscriptions(own, 0);
+    assert!(!managed_event_subscribed(EditorEventKind::ConsoleEntryReceived));
+    assert!(!managed_event_subscribed(EditorEventKind::ProfilerFrameReceived));
+    let before = wakes.count();
+
+    set_event_subscriptions(other, EditorEventKind::ProfilerFrameReceived.bit());
+    assert!(!managed_event_subscribed(EditorEventKind::ProfilerFrameReceived));
+    assert_eq!(wakes.count(), before);
+
+    set_event_subscriptions(own, EditorEventKind::ProfilerFrameReceived.bit());
+    assert!(managed_event_subscribed(EditorEventKind::ProfilerFrameReceived));
+    assert!(!managed_event_subscribed(EditorEventKind::ConsoleEntryReceived));
+    assert_eq!(
+        wakes.count(),
+        before + 1,
+        "adding a subscription wakes the session thread"
+    );
+
+    set_event_subscriptions(own, 0);
+    assert!(!managed_event_subscribed(EditorEventKind::ProfilerFrameReceived));
+    assert_eq!(wakes.count(), before + 1, "clearing subscriptions does not wake");
+}

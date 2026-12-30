@@ -1,4 +1,5 @@
 use std::{
+    cell::Cell,
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicBool, Ordering},
@@ -9,6 +10,41 @@ use std::{
 use crossbeam_channel::{Receiver, Sender, unbounded};
 
 use crate::entry::LogEntry;
+
+thread_local! {
+    static EVENT_SUPPRESSION_DEPTH: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Thread-local guard marking every [`LogEntry`] sent through a
+/// [`LogCollectorSender`] on this thread until drop as originating from a
+/// `ConsoleEntryReceived` handler. Entries sent from other threads are
+/// unaffected.
+pub struct SuppressedLogScope;
+
+impl SuppressedLogScope {
+    pub fn enter() -> Self {
+        EVENT_SUPPRESSION_DEPTH.with(|depth| depth.set(depth.get().saturating_add(1)));
+        Self
+    }
+}
+
+impl Drop for SuppressedLogScope {
+    fn drop(&mut self) {
+        EVENT_SUPPRESSION_DEPTH.with(|depth| depth.set(depth.get().saturating_sub(1)));
+    }
+}
+
+fn is_thread_log_suppressed() -> bool {
+    EVENT_SUPPRESSION_DEPTH.with(|depth| depth.get() > 0)
+}
+
+/// One log entry drained from a [`LogCollectorReceiver`] together with whether
+/// its sending thread was inside a [`SuppressedLogScope`] at send time.
+#[derive(Debug, Clone)]
+pub struct CollectedLogEntry {
+    pub entry: LogEntry,
+    pub suppress_event: bool,
+}
 
 /// Who hears that entries wait in the channel. Both halves share it.
 #[derive(Default)]
@@ -41,13 +77,17 @@ impl Listener {
 /// Sending half of the log collector channel. Clone-able, Send + Sync.
 #[derive(Clone)]
 pub struct LogCollectorSender {
-    tx: Sender<LogEntry>,
+    tx: Sender<CollectedLogEntry>,
     listener: Arc<Listener>,
 }
 
 impl LogCollectorSender {
     pub fn send(&self, entry: LogEntry) {
-        if self.tx.send(entry).is_ok() {
+        let collected = CollectedLogEntry {
+            entry,
+            suppress_event: is_thread_log_suppressed(),
+        };
+        if self.tx.send(collected).is_ok() {
             self.listener.tell();
         }
     }
@@ -55,13 +95,21 @@ impl LogCollectorSender {
 
 /// Receiving half of the log collector channel.
 pub struct LogCollectorReceiver {
-    rx: Receiver<LogEntry>,
+    rx: Receiver<CollectedLogEntry>,
     listener: Arc<Listener>,
 }
 
 impl LogCollectorReceiver {
     /// Drain up to `max` entries from the channel. Returns entries drained.
     pub fn drain(&self, max: usize) -> Vec<LogEntry> {
+        self.drain_collected(max)
+            .into_iter()
+            .map(|collected| collected.entry)
+            .collect()
+    }
+
+    /// Drain up to `max` entries together with their send-time suppression flag.
+    pub fn drain_collected(&self, max: usize) -> Vec<CollectedLogEntry> {
         self.listener.forget();
         let mut entries = Vec::new();
         for _ in 0..max {

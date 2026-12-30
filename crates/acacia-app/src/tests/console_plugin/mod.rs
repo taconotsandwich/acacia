@@ -6,7 +6,7 @@ fn make_entry(msg: &str) -> LogEntry {
     LogEntry {
         id: 0,
         timestamp_ms: 0.0,
-        frame_number: 0,
+        frame_number: None,
         level: LogLevel::Log,
         category: "Test".into(),
         message: msg.into(),
