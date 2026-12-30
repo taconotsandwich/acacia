@@ -389,6 +389,9 @@ fn emit_function_spec_js(model: &ApiModel, func: &FunctionDesc, out: &mut String
                 if let Some(index) = spec.length_multiplier {
                     parts.push(format!("lengthMultiplier: {index}"));
                 }
+                if let Some(elements) = spec.elements_per_count {
+                    parts.push(format!("elementsPerCount: {elements}"));
+                }
                 if !spec.borrows.is_empty() {
                     parts.push(format!("borrows: {}", borrowed_fields_js(&spec.borrows)));
                 }

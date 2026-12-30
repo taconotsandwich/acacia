@@ -99,7 +99,7 @@ name = "acacia_tilemap3d_get_used_cells"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_cells", type = "*mut i32" },
+    { name = "out_cells", type = "*mut i32", web_elements_per_count = 3 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
@@ -111,7 +111,7 @@ returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
     { name = "tile_id", type = "i32" },
-    { name = "out_cells", type = "*mut i32" },
+    { name = "out_cells", type = "*mut i32", web_elements_per_count = 3 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
@@ -389,7 +389,7 @@ params = [
     { name = "x", type = "i32" },
     { name = "y", type = "i32" },
     { name = "z", type = "i32" },
-    { name = "out_cells", type = "*mut i32" },
+    { name = "out_cells", type = "*mut i32", web_elements_per_count = 3 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
@@ -469,7 +469,7 @@ name = "acacia_tilemap3d_tile_data_get_used_cells"
 returns = "StatusCode"
 params = [
     { name = "data", type = "u64" },
-    { name = "out_cells", type = "*mut i32" },
+    { name = "out_cells", type = "*mut i32", web_elements_per_count = 3 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]

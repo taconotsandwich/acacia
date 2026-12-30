@@ -331,7 +331,7 @@ params = [
     { name = "entity", type = "Entity" },
     { name = "cell_x", type = "i32" },
     { name = "cell_y", type = "i32" },
-    { name = "out_cells", type = "*mut i32" },
+    { name = "out_cells", type = "*mut i32", web_elements_per_count = 2 },
     { name = "capacity", type = "i32" },
     { name = "out_count", type = "*mut i32" },
 ]
