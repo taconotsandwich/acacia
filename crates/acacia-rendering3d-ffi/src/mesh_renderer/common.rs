@@ -2,7 +2,7 @@ use acacia_app::{SortLayer, SortOrder};
 use acacia_core::AssetId;
 use acacia_core::ShadowCastingMode;
 use acacia_render3d::engine::{mesh_ref_from_wire, mesh_ref_to_wire};
-use acacia_render3d::{GlobalIllumination, MaterialId, MeshFilter, MeshRef, MeshRenderer};
+use acacia_render3d::{MaterialId, MeshFilter, MeshRef, MeshRenderer};
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
 
@@ -74,11 +74,7 @@ impl From<MeshRenderer> for FfiMeshRenderer {
             sort_layer: mr.sort_layer().index(),
             shadow_casting_mode: encode_shadow_casting_mode(mr.shadow_casting_mode()),
             receive_shadows: u8::from(mr.receive_shadows()),
-            global_illumination: match mr.global_illumination() {
-                GlobalIllumination::ProbeVolumes => FfiGlobalIllumination::PROBE_VOLUMES,
-                GlobalIllumination::Lightmap => FfiGlobalIllumination::LIGHTMAP,
-                _ => FfiGlobalIllumination::PROBE_VOLUMES,
-            },
+            global_illumination: FfiGlobalIllumination(mr.global_illumination() as u8),
             lightmap_scale: mr.lightmap_scale(),
         }
     }
