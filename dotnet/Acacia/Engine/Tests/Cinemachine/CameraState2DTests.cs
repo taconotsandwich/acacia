@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Mathematics;
 using Xunit;
@@ -76,5 +77,31 @@ public class CameraState2DTests
     {
         Assert.Equal(SampleB().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), 1.5f).BackgroundColor);
         Assert.Equal(SampleA().BackgroundColor, CameraState2D.Lerp(SampleA(), SampleB(), -0.5f).BackgroundColor);
+    }
+
+    [Fact]
+    public void Lerp_SaturatesZoomOvershootToValidPositiveRange()
+    {
+        float minPositive = BitConverter.UInt32BitsToSingle(0x0080_0000u);
+
+        CameraState2D low = SampleA();
+        low.Zoom = 0.5f;
+        CameraState2D high = SampleB();
+        high.Zoom = 10f;
+
+        CameraState2D underLow = CameraState2D.Lerp(low, high, -0.2f);
+        Assert.Equal(minPositive, underLow.Zoom);
+        CinemachineGuards.RequireCameraState2D(underLow, nameof(underLow));
+
+        CameraState2D underHigh = CameraState2D.Lerp(high, low, 1.2f);
+        Assert.Equal(minPositive, underHigh.Zoom);
+        CinemachineGuards.RequireCameraState2D(underHigh, nameof(underHigh));
+
+        CameraState2D huge = high;
+        huge.Zoom = float.MaxValue;
+        huge.Position = new Vector2(float.MaxValue, -float.MaxValue);
+        CameraState2D overflow = CameraState2D.Lerp(low, huge, 2.0f);
+        Assert.Equal(float.MaxValue, overflow.Zoom);
+        CinemachineGuards.RequireCameraState2D(overflow, nameof(overflow));
     }
 }

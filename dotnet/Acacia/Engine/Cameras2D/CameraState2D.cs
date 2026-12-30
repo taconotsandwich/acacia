@@ -34,8 +34,9 @@ public struct CameraState2D
     /// <summary>
     /// Interpolates between two 2D camera states. Rotation uses shortest-arc
     /// interpolation in radians. Values outside [0, 1] are accepted so easing
-    /// curves can overshoot; the background color, which cannot leave [0, 1], holds
-    /// the end color instead.
+    /// curves can overshoot; finite overshoot saturates <see cref="Zoom"/> to the
+    /// positive finite range, and <see cref="BackgroundColor"/>, which cannot leave
+    /// [0, 1], holds the end color instead.
     /// </summary>
     public static CameraState2D Lerp(in CameraState2D a, in CameraState2D b, float t)
     {
@@ -45,9 +46,12 @@ public struct CameraState2D
 
         return new CameraState2D
         {
-            Position = Vector2.Lerp(a.Position, b.Position, t),
+            Position = new Vector2(
+                CameraBlendCore.LerpFinite(a.Position.X, b.Position.X, t),
+                CameraBlendCore.LerpFinite(a.Position.Y, b.Position.Y, t)
+            ),
             Rotation = LerpAngle(a.Rotation, b.Rotation, t),
-            Zoom = LerpScalar(a.Zoom, b.Zoom, t),
+            Zoom = CameraBlendCore.LerpPositive(a.Zoom, b.Zoom, t),
             BackgroundColor = LerpColor(a.BackgroundColor, b.BackgroundColor, t),
         };
     }
@@ -70,16 +74,17 @@ public struct CameraState2D
 
     private static float LerpAngle(float a, float b, float t)
     {
-        return a + ShortestAngleDelta(a, b) * t;
+        double value = (double)a + ShortestAngleDelta(a, b) * t;
+        return (float)Math.Clamp(value, -float.MaxValue, float.MaxValue);
     }
 
-    private static float ShortestAngleDelta(float from, float to)
+    private static double ShortestAngleDelta(float from, float to)
     {
-        const float tau = MathF.PI * 2f;
-        float delta = (to - from) % tau;
-        if (delta > MathF.PI)
+        const double tau = Math.PI * 2.0;
+        double delta = ((double)to - from) % tau;
+        if (delta > Math.PI)
             delta -= tau;
-        if (delta < -MathF.PI)
+        if (delta < -Math.PI)
             delta += tau;
         return delta;
     }

@@ -130,6 +130,8 @@ internal sealed class CameraBlendCore<TState>
         _elapsed += dt;
         float t = Math.Clamp(_elapsed / _duration, 0f, 1f);
         float eased = _ease.Evaluate(t);
+        if (float.IsInfinity(eased))
+            eased = float.IsPositiveInfinity(eased) ? float.MaxValue : -float.MaxValue;
         _output = _lerp(in _from, in _target, eased);
 
         if (t >= 1f)
@@ -140,4 +142,75 @@ internal sealed class CameraBlendCore<TState>
 
         return _output;
     }
+}
+
+/// <summary>
+/// Saturating interpolation helpers shared by 2D and 3D camera state blending.
+/// Explicit endpoints stay strict; finite easing overshoot saturates to each field's valid range.
+/// </summary>
+internal static class CameraBlendCore
+{
+    // Smallest positive normal float (matches Rust f32::MIN_POSITIVE).
+    internal static readonly float MinPositiveNormal = BitConverter.UInt32BitsToSingle(0x0080_0000u);
+
+    // Largest float strictly less than MathF.PI (matches Rust core::f32::consts::PI.next_down()).
+    internal static readonly float MaxFieldOfView = MathF.BitDecrement(MathF.PI);
+
+    // Largest float strictly less than float.MaxValue so FarClip can stay beyond NearClip.
+    internal static readonly float MaxNearClip = MathF.BitDecrement(float.MaxValue);
+
+    internal static float LerpFinite(float a, float b, float t)
+    {
+        double value = LerpDouble(a, b, t);
+        return (float)Math.Clamp(value, -float.MaxValue, float.MaxValue);
+    }
+
+    internal static float LerpPositive(float a, float b, float t, float maxValue = float.MaxValue)
+    {
+        double minValue = MathF.Min(MinPositiveNormal, MathF.Min(a, b));
+        double value = LerpDouble(a, b, t);
+        return (float)Math.Clamp(value, minValue, maxValue);
+    }
+
+    internal static (float NearClip, float FarClip) LerpClipPlanes(
+        float aNear,
+        float aFar,
+        float bNear,
+        float bFar,
+        float t
+    )
+    {
+        double minNear = MathF.Min(MinPositiveNormal, MathF.Min(aNear, bNear));
+        double rawNear = LerpDouble(aNear, bNear, t);
+        double rawFar = LerpDouble(aFar, bFar, t);
+        float near = (float)Math.Clamp(rawNear, minNear, MaxNearClip);
+        float far = (float)Math.Clamp(rawFar, minNear, float.MaxValue);
+        if (far > near)
+            return (near, far);
+
+        if (rawFar <= rawNear)
+        {
+            if (aFar == bFar)
+            {
+                far = aFar;
+                near = MathF.BitDecrement(far);
+                return (near, far);
+            }
+
+            double gapA = (double)aFar - aNear;
+            double gapB = (double)bFar - bNear;
+            double gapDelta = gapA - gapB;
+            if (gapDelta != 0.0)
+            {
+                double tCross = gapA / gapDelta;
+                double crossing = (double)aNear + ((double)bNear - aNear) * tCross;
+                near = (float)Math.Clamp(crossing, minNear, MaxNearClip);
+            }
+        }
+
+        far = MathF.BitIncrement(near);
+        return (near, far);
+    }
+
+    private static double LerpDouble(float a, float b, float t) => (double)a + ((double)b - a) * t;
 }

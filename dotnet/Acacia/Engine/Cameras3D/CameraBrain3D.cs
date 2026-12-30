@@ -164,7 +164,7 @@ public sealed partial class CameraBrain3D : AcaciaScript3D, ILateUpdate
         WriteToCamera(cameraEntity, output);
     }
 
-    private static void WriteToCamera(Entity cameraEntity, in CameraState3D state)
+    internal static void WriteToCamera(Entity cameraEntity, in CameraState3D state)
     {
         if (cameraEntity.Node?.TryGet<Camera3D>(out var camera) == true && camera is not null)
         {

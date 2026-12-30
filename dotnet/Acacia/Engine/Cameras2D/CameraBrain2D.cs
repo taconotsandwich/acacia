@@ -129,7 +129,7 @@ public sealed partial class CameraBrain2D : AcaciaScript2D, ILateUpdate
         WriteToCamera(output);
     }
 
-    private void WriteToCamera(in CameraState2D state)
+    internal void WriteToCamera(in CameraState2D state)
     {
         if (TryGet<Camera2D>(out var camera) && camera is not null)
         {

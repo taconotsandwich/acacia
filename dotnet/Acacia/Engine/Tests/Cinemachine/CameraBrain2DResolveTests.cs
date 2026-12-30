@@ -1,12 +1,16 @@
 using System.Numerics;
+using Acacia.Editor.Testing;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras2D;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering2D;
+using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
 
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public class CameraBrain2DResolveTests
 {
     private static CameraState2D StateAt(Vector2 position) =>
@@ -124,6 +128,90 @@ public class CameraBrain2DResolveTests
             Assert.Equal(new Entity(1UL), brain.ActiveCamera);
             Assert.False(brain.IsBlending);
             Assert.Equal((float)i, s.Position.X, 4);
+        }
+    }
+
+    [Fact]
+    public void ResolveAndWrite_OvershootingEases_SaturateZoomWhenWritingNativeCamera2D()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "2D camera brain overshoot",
+                "acacia_script_harness_install",
+                "acacia_script_harness_uninstall",
+                "acacia_script_harness_add_component",
+                "acacia_node_create_with_dimension",
+                "acacia_camera2d_get",
+                "acacia_camera2d_set"
+            )
+        )
+            return;
+
+        float minPositive = BitConverter.UInt32BitsToSingle(0x0080_0000u);
+        Ease[] eases = [Ease.InBack, Ease.OutBack, Ease.InElastic, Ease.OutElastic];
+        const float dt = 1f / 30f;
+
+        foreach (Ease ease in eases)
+        {
+            using var harness = new ScriptHarness();
+
+            Node brainNode = World.CreateNode(NodeDimension.D2);
+            Camera2D camera = harness.AddComponent<Camera2D>(brainNode);
+            var brain = DetachedScripts.Create<CameraBrain2D>(brainNode.Entity.Bits);
+            brain.Transform2D = Transform2D.For(brainNode.Entity);
+            brain.DefaultBlendDuration = 1.0f;
+            brain.DefaultBlendEase = ease;
+            brain.ChannelMask = CameraChannel.Default;
+
+            Node vcamANode = World.CreateNode(NodeDimension.D2);
+            var vcamA = DetachedScripts.Create<VirtualCamera2D>(vcamANode.Entity.Bits);
+            vcamA.Transform2D = Transform2D.For(vcamANode.Entity);
+            vcamA.OutputChannel = CameraChannel.Default;
+            vcamA.Priority = 10;
+            vcamA.Zoom = 0.2f;
+            vcamA.BackgroundColor = Color.Black;
+
+            Node vcamBNode = World.CreateNode(NodeDimension.D2);
+            var vcamB = DetachedScripts.Create<VirtualCamera2D>(vcamBNode.Entity.Bits);
+            vcamB.Transform2D = Transform2D.For(vcamBNode.Entity);
+            vcamB.OutputChannel = CameraChannel.Default;
+            vcamB.Priority = 20;
+            vcamB.Zoom = 20f;
+            vcamB.BackgroundColor = Color.White;
+
+            CameraCandidate2D candA = new(vcamA.Priority, vcamA.Entity, vcamA.Evaluate());
+            CameraCandidate2D candB = new(vcamB.Priority, vcamB.Entity, vcamB.Evaluate());
+
+            CameraState2D first = brain.Resolve([candA], dt);
+            brain.WriteToCamera(first);
+            Assert.Equal(0.2f, camera.Zoom, 4);
+
+            bool hitFloor = false;
+            for (int frame = 0; frame < 35; frame++)
+            {
+                CameraState2D output = brain.Resolve([candA, candB], dt);
+                brain.WriteToCamera(output);
+                float zoom = camera.Zoom;
+                Assert.True(float.IsFinite(zoom) && zoom > 0f);
+                if (zoom == minPositive)
+                    hitFloor = true;
+            }
+            Assert.Equal(20f, camera.Zoom, 4);
+
+            // Blend back down to 0.2 so OutBack/OutElastic also overshoot below zero.
+            CameraCandidate2D candBLower = new(5, vcamB.Entity, vcamB.Evaluate());
+            for (int frame = 0; frame < 35; frame++)
+            {
+                CameraState2D output = brain.Resolve([candA, candBLower], dt);
+                brain.WriteToCamera(output);
+                float zoom = camera.Zoom;
+                Assert.True(float.IsFinite(zoom) && zoom > 0f);
+                if (zoom == minPositive)
+                    hitFloor = true;
+            }
+
+            Assert.True(hitFloor, $"{ease} should saturate at the positive zoom floor");
+            Assert.Equal(0.2f, camera.Zoom, 4);
         }
     }
 }
