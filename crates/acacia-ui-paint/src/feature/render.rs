@@ -1,6 +1,65 @@
 use super::scissor::*;
 use super::*;
 
+/// Mapping from native output pixels (window or render-texture physical
+/// pixels) into the attachment a UI pass writes.
+///
+/// Passes writing `FRAME_TARGET_GRAPH_OUTPUT` draw in native output pixels
+/// directly. Passes writing an intermediate attachment such as `"ldr"` draw
+/// into the virtual/scaled target whose `source_uv` region composite later
+/// blits onto `native_output_rect`, so an entry's `screen_rect` is inverted
+/// through that blit into target-pixel space.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) enum ScreenRectSpace {
+    NativeOutput,
+    IntermediateTarget {
+        native_output_rect: (u32, u32, u32, u32),
+        source_uv: [f32; 4],
+    },
+}
+
+impl ScreenRectSpace {
+    pub(super) fn for_target(target: &str, graph: &RhiRenderGraph) -> Self {
+        if target == acacia_render::FRAME_TARGET_GRAPH_OUTPUT {
+            Self::NativeOutput
+        } else {
+            Self::IntermediateTarget {
+                native_output_rect: graph.native_output_rect(),
+                source_uv: graph.output_upscale().source_uv,
+            }
+        }
+    }
+
+    pub(super) fn map_rect(self, [x, y, w, h]: [i32; 4], target_size: Option<(u32, u32)>) -> [f32; 4] {
+        let native_rect = [x as f32, y as f32, w as f32, h as f32];
+        let Self::IntermediateTarget {
+            native_output_rect: (nx, ny, nw, nh),
+            source_uv: [u0, v0, u1, v1],
+        } = self
+        else {
+            return native_rect;
+        };
+        let Some((tw, th)) = target_size else {
+            return native_rect;
+        };
+        if nw == 0 || nh == 0 || tw == 0 || th == 0 {
+            return native_rect;
+        }
+        let tw = tw as f32;
+        let th = th as f32;
+        let nw = nw as f32;
+        let nh = nh as f32;
+        let u_span = (u1 - u0) * tw;
+        let v_span = (v1 - v0) * th;
+        [
+            u0 * tw + ((x as f32 - nx as f32) / nw) * u_span,
+            v0 * th + ((y as f32 - ny as f32) / nh) * v_span,
+            (w as f32 / nw) * u_span,
+            (h as f32 / nh) * v_span,
+        ]
+    }
+}
+
 pub(super) struct UIBatchRenderInput<'a> {
     /// The clips the batches name. A batch says which clip it was painted
     /// under; the rectangle it scissors to is read from here.
@@ -16,7 +75,7 @@ pub(super) struct UIBatchRenderInput<'a> {
     /// Only a pass that owns its depth attachment does; one sharing a camera's
     /// has no stencil to spend, and its shaped clips stay rectangular.
     pub(super) stencil: bool,
-    pub(super) target_rect: Option<[i32; 4]>,
+    pub(super) target_rect: Option<[f32; 4]>,
     pub(super) render_target: Option<[u32; 4]>,
     pub(super) layout_size: [f32; 2],
     /// Where the space these batches scissor in starts. A clip is stated in
@@ -32,6 +91,7 @@ pub(super) struct UIEntryRenderInput<'a> {
     pub(super) pipeline_res: &'a UIPipelineRes,
     pub(super) gpu_buffers: &'a UIGpuBuffers,
     pub(super) target_size: Option<(u32, u32)>,
+    pub(super) screen_rect_space: ScreenRectSpace,
     pub(super) depth_attachment: bool,
     /// Whether this pass, and the layer passes under it, carry a stencil.
     pub(super) stencil: bool,
@@ -238,6 +298,7 @@ pub(super) fn render_ui_entries(
         pipeline_res,
         gpu_buffers,
         target_size,
+        screen_rect_space,
         depth_attachment,
         stencil,
         plans,
@@ -248,7 +309,10 @@ pub(super) fn render_ui_entries(
             continue;
         }
         let view_index = entry.view_index as usize;
-        if let (Some(rect), Some((target_width, target_height))) = (entry.screen_rect, target_size) {
+        let target_rect = entry
+            .screen_rect
+            .map(|rect| screen_rect_space.map_rect(rect, target_size));
+        if let (Some(rect), Some((target_width, target_height))) = (target_rect, target_size) {
             if clamp_screen_rect_to_render_target(rect, render_target).is_none() {
                 continue;
             }
@@ -263,7 +327,7 @@ pub(super) fn render_ui_entries(
         }
         let start = entry.batch_start.min(draw_list.batches.len());
         let end = start.saturating_add(entry.batch_count).min(draw_list.batches.len());
-        let base = entry_base_view_matrix(entry, target_size);
+        let base = entry_base_view_matrix(entry, target_size, screen_rect_space);
         record_transform_views(pass, gpu_buffers, &draw_list.batches[start..end], view_index, &base);
         for step in ui_canvas_steps(&draw_list.layers, plans, start..end, entry.id()) {
             match step {
@@ -278,7 +342,7 @@ pub(super) fn render_ui_entries(
                         depth_test: depth_test(entry),
                         depth_attachment,
                         stencil,
-                        target_rect: entry.screen_rect,
+                        target_rect,
                         render_target,
                         layout_size: entry.layout_size,
                         clip_origin: [0.0, 0.0],
@@ -296,7 +360,7 @@ pub(super) fn render_ui_entries(
                 ),
                 UILayerStep::Composite(layer) => {
                     // Restore the canvas extent before applying the layer boundary clip.
-                    let canvas = match entry.screen_rect {
+                    let canvas = match target_rect {
                         Some(rect) => clamp_screen_rect_to_render_target(rect, render_target),
                         None => full_render_target_scissor(render_target),
                     };
@@ -321,9 +385,18 @@ pub(super) fn render_ui_entries(
 /// This is the matrix the upload pass already put in the entry's view slot,
 /// worked out again rather than read back, because a transformed batch has to
 /// be composed on top of exactly the same one.
-pub(super) fn entry_base_view_matrix(entry: &UICanvasDrawEntry, target_size: Option<(u32, u32)>) -> [f32; 16] {
+pub(super) fn entry_base_view_matrix(
+    entry: &UICanvasDrawEntry,
+    target_size: Option<(u32, u32)>,
+    screen_rect_space: ScreenRectSpace,
+) -> [f32; 16] {
     match (entry.screen_rect, target_size) {
-        (Some(rect), Some((width, height))) => screen_rect_orthographic_2d(rect, width, height, entry.layout_size),
+        (Some(rect), Some((width, height))) => screen_rect_orthographic_2d(
+            screen_rect_space.map_rect(rect, Some((width, height))),
+            width,
+            height,
+            entry.layout_size,
+        ),
         _ => orthographic_2d(entry.layout_size[0].max(1.0), entry.layout_size[1].max(1.0)),
     }
 }

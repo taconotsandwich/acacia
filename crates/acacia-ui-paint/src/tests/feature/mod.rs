@@ -102,7 +102,7 @@ fn scaled_scissor_rects_map_canvas_space_to_target_space() {
     assert_eq!(
         scale_scissor_to_target_rect(
             [480.0, 224.0, 96.0, 48.0],
-            [0, 0, 600, 280],
+            [0.0, 0.0, 600.0, 280.0],
             Some([0, 0, 600, 280]),
             [960.0, 448.0],
         ),
@@ -115,11 +115,54 @@ fn scaled_scissor_rects_map_canvas_space_to_offset_target_rect() {
     assert_eq!(
         scale_scissor_to_target_rect(
             [16.0, 16.0, 32.0, 32.0],
-            [32, 0, 64, 64],
+            [32.0, 0.0, 64.0, 64.0],
             Some([0, 0, 128, 64]),
             [64.0, 64.0],
         ),
         Some([48, 16, 32, 32])
+    );
+}
+
+#[test]
+fn screen_rect_space_maps_native_rects_into_intermediate_virtual_and_overscan_targets() {
+    use super::scissor::clamp_screen_rect_to_render_target;
+
+    // Graph output draws in native output pixels directly.
+    let mut graph = RhiRenderGraph::new(32, 32);
+    graph.set_native_output_rect(32, 0, 64, 64);
+    let direct = ScreenRectSpace::for_target(acacia_render::FRAME_TARGET_GRAPH_OUTPUT, &graph);
+    assert_eq!(
+        direct.map_rect([32, 0, 64, 64], Some((128, 64))),
+        [32.0, 0.0, 64.0, 64.0]
+    );
+
+    // Pillarbox intermediate target: [32, 0, 64, 64] on 32x32 ldr maps to [0, 0, 32, 32].
+    let ldr = ScreenRectSpace::for_target("ldr", &graph);
+    assert_eq!(ldr.map_rect([32, 0, 64, 64], Some((32, 32))), [0.0, 0.0, 32.0, 32.0]);
+
+    // Letterbox with smooth_camera 1-texel overscan (34x34 ldr, fractional source_uv).
+    let mut smooth_graph = RhiRenderGraph::new(34, 34);
+    smooth_graph.set_native_output_rect(0, 32, 64, 64);
+    smooth_graph.set_output_upscale(acacia_render::engine::OutputUpscale {
+        filter: acacia_render::engine::OutputUpscaleFilter::Nearest,
+        source_uv: [0.5 / 34.0, 1.25 / 34.0, 32.5 / 34.0, 33.25 / 34.0],
+    });
+    let smooth_space = ScreenRectSpace::for_target("ldr", &smooth_graph);
+    let mapped = smooth_space.map_rect([0, 32, 64, 64], Some((34, 34)));
+    assert!((mapped[0] - 0.5).abs() < 1e-4, "mapped={mapped:?}");
+    assert!((mapped[1] - 1.25).abs() < 1e-4, "mapped={mapped:?}");
+    assert!((mapped[2] - 32.0).abs() < 1e-4, "mapped={mapped:?}");
+    assert!((mapped[3] - 32.0).abs() < 1e-4, "mapped={mapped:?}");
+
+    // Split-screen right camera (native [400, 0, 400, 600]) clips a left-half canvas out.
+    let mut right_graph = RhiRenderGraph::new(400, 600);
+    right_graph.set_native_output_rect(400, 0, 400, 600);
+    let right_space = ScreenRectSpace::for_target("ldr", &right_graph);
+    let left_on_right = right_space.map_rect([0, 0, 400, 600], Some((400, 600)));
+    assert_eq!(left_on_right, [-400.0, 0.0, 400.0, 600.0]);
+    assert_eq!(
+        clamp_screen_rect_to_render_target(left_on_right, Some([0, 0, 400, 600])),
+        None
     );
 }
 

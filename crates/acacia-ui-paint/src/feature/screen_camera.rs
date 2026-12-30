@@ -97,6 +97,7 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
             let target = self.target;
             let depth_attachment = self.depth_attachment;
             let format = ui_target_format(world, target);
+            let screen_rect_space = ScreenRectSpace::for_target(target, graph);
 
             let plans = Arc::new(ui_frame_layer_plans(world));
             let entries = world
@@ -113,7 +114,16 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
             {
                 let canvas = entry.id();
                 let plans = Arc::clone(&plans);
-                add_ui_layer_passes("camera", target, format, graph, &plans, &draw_list.layers, &entry);
+                add_ui_layer_passes(
+                    "camera",
+                    target,
+                    format,
+                    screen_rect_space,
+                    graph,
+                    &plans,
+                    &draw_list.layers,
+                    &entry,
+                );
                 graph.add_pass("ui_screen_camera", |b| {
                     let layer_handles = declare_layer_reads(
                         b,
@@ -163,6 +173,7 @@ impl AcaciaRenderFeature for AcaciaUIScreenCameraTargetFeature {
                                 pipeline_res,
                                 gpu_buffers: &gpu_buffers,
                                 target_size: Some(target_size),
+                                screen_rect_space,
                                 depth_attachment,
                                 stencil: false,
                                 plans: &plans,

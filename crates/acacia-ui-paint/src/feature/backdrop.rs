@@ -25,6 +25,7 @@ pub(super) fn source_steps(
         .collect()
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn capture_root(
     pass: &mut acacia_gpu::api::RenderPass<'_>,
     res: &acacia_render::context::RenderResources<'_>,
@@ -33,6 +34,7 @@ pub(super) fn capture_root(
     target_id: acacia_render::VirtualResourceId,
     entry: &UICanvasDrawEntry,
     plan: &UILayerPlan,
+    screen_rect_space: ScreenRectSpace,
 ) {
     let Some(source) = super::layer::graph_texture_view(res, target_id) else {
         return;
@@ -40,7 +42,7 @@ pub(super) fn capture_root(
     let Some(target_size) = render_target_size(res, target_id) else {
         return;
     };
-    let base = super::render::entry_base_view_matrix(entry, Some(target_size));
+    let base = super::render::entry_base_view_matrix(entry, Some(target_size), screen_rect_space);
     let mut uniform = UICompositeUniform::new(
         base,
         [

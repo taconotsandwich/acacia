@@ -79,12 +79,15 @@ struct LayerTargets {
     prefix: &'static str,
     root: String,
     format: acacia_rhi::TextureFormat,
+    screen_rect_space: ScreenRectSpace,
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(super) fn add_ui_layer_passes(
     target: &'static str,
     root_target: &str,
     format: acacia_rhi::TextureFormat,
+    screen_rect_space: ScreenRectSpace,
     graph: &mut RhiRenderGraph,
     plans: &Arc<Vec<UILayerPlan>>,
     layers: &crate::UILayerTree,
@@ -94,6 +97,7 @@ pub(super) fn add_ui_layer_passes(
         prefix: target,
         root: root_target.to_owned(),
         format,
+        screen_rect_space,
     };
     for (index, plan) in plans.iter().enumerate() {
         if plan.parent == UILayerId::ROOT && plan.canvas == entry.id() {
@@ -159,6 +163,7 @@ fn add_surface_pass(
     let pass_entry = entry.clone();
     let pass_name = surface.clone();
     let format = targets.format;
+    let screen_rect_space = targets.screen_rect_space;
     let prefix = targets.prefix;
     let root = targets.root;
     graph.add_pass(&pass_name, |b| {
@@ -184,6 +189,7 @@ fn add_surface_pass(
                 world,
                 res,
                 format,
+                screen_rect_space,
                 &pass_plans,
                 &pass_entry,
                 draw,
@@ -233,6 +239,7 @@ fn draw_ui_layer(
     world: &World,
     res: &acacia_render::context::RenderResources<'_>,
     format: acacia_rhi::TextureFormat,
+    screen_rect_space: ScreenRectSpace,
     plans: &[UILayerPlan],
     entry: &UICanvasDrawEntry,
     draw: SurfaceDraw,
@@ -274,7 +281,16 @@ fn draw_ui_layer(
     pass.set_pipeline(&pipeline_res.stencil.layer_clear);
     pass.draw(0..6, 0..1);
     if let Some(root_id) = root_id {
-        super::backdrop::capture_root(pass, res, pipeline_res, &gpu_buffers, root_id, entry, plan);
+        super::backdrop::capture_root(
+            pass,
+            res,
+            pipeline_res,
+            &gpu_buffers,
+            root_id,
+            entry,
+            plan,
+            screen_rect_space,
+        );
     }
 
     gpu_buffers.record_view_matrix_at(pass, plan.view_base, &base);

@@ -73,7 +73,16 @@ pub fn prepare_world_ui_passes(
                 .cloned()
                 .collect::<Vec<_>>(),
         );
-        add_ui_layer_passes("world", target, format, graph, &entry_plans, &draw_list.layers, entry);
+        add_ui_layer_passes(
+            "world",
+            target,
+            format,
+            ScreenRectSpace::NativeOutput,
+            graph,
+            &entry_plans,
+            &draw_list.layers,
+            entry,
+        );
     }
     Some(PreparedWorldUI { plans, entries })
 }
@@ -199,10 +208,10 @@ fn draw_world_ui_entry_in_view(
                     depth_attachment,
                     stencil: false,
                     target_rect: Some([
-                        viewport.x as i32,
-                        viewport.y as i32,
-                        viewport.width as i32,
-                        viewport.height as i32,
+                        viewport.x as f32,
+                        viewport.y as f32,
+                        viewport.width as f32,
+                        viewport.height as f32,
                     ]),
                     render_target: Some(rect),
                     layout_size: entry.layout_size,
