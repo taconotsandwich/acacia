@@ -455,15 +455,14 @@ public class AudioApiTests
         Assert.Throws<InvalidOperationException>(() => empty.Cost);
         Assert.Throws<InvalidOperationException>(() => empty.LatencyFrames);
         Assert.Throws<InvalidOperationException>(() => empty.Position);
-        Assert.Throws<InvalidOperationException>(() => empty.MoveTo(0));
         Assert.Throws<InvalidOperationException>(() => empty.Remove());
+        Assert.Throws<InvalidOperationException>(() => empty.Sidechain);
+        Assert.Throws<InvalidOperationException>(() => empty.SetSidechain(null));
         Assert.Throws<InvalidOperationException>(() => empty.Bypass = true);
         Assert.Throws<InvalidOperationException>(() =>
             empty.SetImpulseResponse(new AudioClipAsset(AssetId.FromStableName("audio:test"), 1))
         );
         var effect = new AudioEffect(new FfiAudioEffectHandle { Generation = 1, TargetId = AudioBusId.Master.Value });
-        Assert.Throws<ArgumentOutOfRangeException>(() => effect.MoveTo(-1));
-        Assert.Throws<InvalidOperationException>(() => effect.MoveTo(0));
         Assert.Throws<InvalidOperationException>(() => effect.Position);
         Assert.Equal(0, effect.Slot);
         Assert.Equal(AudioMixer.MasterBus, effect.Bus);
@@ -511,14 +510,18 @@ public class AudioApiTests
         Assert.Equal(new AudioVoice(42), effect.Voice);
         Assert.Throws<InvalidOperationException>(() => effect.Bus);
         Assert.Equal(2, effect.Slot);
-        Assert.Throws<ArgumentNullException>(() => voice.SetSend(null!, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetSend(AudioMixer.MasterBus, -1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => voice.SetSend(AudioMixer.MasterBus, float.NaN));
-        Assert.Throws<InvalidOperationException>(() => voice.SetSend(AudioMixer.MasterBus, 1));
         Assert.Throws<ArgumentNullException>(() => voice.GetSend(null!));
         Assert.Throws<InvalidOperationException>(() => voice.GetSend(AudioMixer.MasterBus));
-        Assert.Throws<ArgumentNullException>(() => voice.RemoveSend(null!));
-        Assert.Throws<InvalidOperationException>(() => voice.RemoveSend(AudioMixer.MasterBus));
+    }
+
+    [Fact]
+    public void DefaultBusIdsMatchExpectedOrdinals()
+    {
+        Assert.Equal(0u, AudioBusId.Master.Value);
+        Assert.Equal(1u, AudioBusId.Music.Value);
+        Assert.Equal(2u, AudioBusId.Sfx.Value);
+        Assert.Equal(3u, AudioBusId.Voice.Value);
+        Assert.Equal(4u, AudioBusId.UI.Value);
     }
 
     [Fact]

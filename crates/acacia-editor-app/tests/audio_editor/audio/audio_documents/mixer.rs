@@ -215,3 +215,57 @@ fn a_refused_settings_edit_shows_and_leaves_the_window_usable() {
     assert_eq!(editor.disk(MIXER_PATH), MIXER);
     editor.stop();
 }
+
+/// The project-settings Inspector shows and edits `master.effects` and
+/// `buses[].effects` on `settings/project/audio_mixer.acaciadata`.
+#[test]
+fn project_settings_inspector_shows_and_edits_mixer_effects() {
+    crate::initialize_editor_registry();
+    let temp = tempfile::tempdir().unwrap();
+    let project_dir = temp.path().join("mixer-inspector");
+    let path = project_dir.join(MIXER_PATH);
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(
+        &path,
+        "type = \"AudioMixerSettingsAsset\"\n\n\
+         [master]\nvolume_db = -3.0\n\
+         [[master.effects]]\ntype = \"Gain\"\ngain_db = -6.0\n\n\
+         [[buses]]\nname = \"Music\"\nid = 1\n\
+         [[buses.effects]]\ntype = \"Reverb\"\ndecay_seconds = 3.5\n",
+    )
+    .unwrap();
+    let mut state = acacia_editor::state::EditorState::default();
+    state.set_project("MixerInspector", project_dir.display().to_string(), "Loaded");
+    let mut session = EditorSession::from_state(state);
+    session.set_settings_categories(acacia_editor_host::project_init::project_settings_categories());
+
+    assert!(session.select_project_settings().is_success());
+    let snapshot = session.snapshot();
+    assert_eq!(snapshot.inspector_target_type, "project-settings");
+    let fields: Vec<&str> = snapshot
+        .inspector_sections
+        .iter()
+        .flat_map(|section| section.fields.iter().map(|field| field.field_key.as_str()))
+        .collect();
+    assert!(
+        fields
+            .iter()
+            .any(|key| key.contains("audio_mixer/master.effects[0].gain_db")),
+        "missing master.effects field in inspector: {fields:?}"
+    );
+    assert!(
+        fields
+            .iter()
+            .any(|key| key.contains("audio_mixer/buses[0].effects[0].decay_seconds")),
+        "missing buses.effects field in inspector: {fields:?}"
+    );
+
+    let edit_master = session.set_project_setting("audio_mixer/master.effects[0].gain_db", "-9.0");
+    assert!(edit_master.is_success(), "{edit_master:?}");
+    let edit_bus = session.set_project_setting("audio_mixer/buses[0].effects[0].decay_seconds", "4.25");
+    assert!(edit_bus.is_success(), "{edit_bus:?}");
+
+    let saved = std::fs::read_to_string(&path).unwrap();
+    assert!(saved.contains("gain_db = -9.0"), "{saved}");
+    assert!(saved.contains("decay_seconds = 4.25"), "{saved}");
+}

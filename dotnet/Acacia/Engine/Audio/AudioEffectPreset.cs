@@ -1,6 +1,6 @@
 namespace Acacia.Engine.Audio;
 
-public readonly record struct AudioEffectPreset(AudioEffectKind Kind)
+internal readonly record struct AudioEffectPreset(AudioEffectKind Kind)
 {
     public AudioEffectPreset(string processor)
         : this(AudioEffectKind.Custom)

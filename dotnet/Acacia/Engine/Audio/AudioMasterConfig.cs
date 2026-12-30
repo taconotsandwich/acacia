@@ -4,5 +4,7 @@ namespace Acacia.Engine.Audio;
 public sealed class AudioMasterConfig
 {
     public float VolumeDb;
-    public AudioEffectPreset[] Effects = [];
+
+    [SerializeField]
+    internal AudioEffectPreset[] Effects = [];
 }

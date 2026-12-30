@@ -8,7 +8,7 @@ public readonly record struct AudioPlayOptions
     public AudioListenerSelection? Listeners { get; init; }
     public AudioConcurrencyOptions? Concurrency { get; init; }
     public AudioTimeStretchOptions? TimeStretch { get; init; }
-    public AudioPreset? Preset { get; init; }
+    internal AudioPreset? Preset { get; init; }
     public AudioSpatializer? Spatializer { get; init; }
 
     /// <summary>Bus route override.</summary>

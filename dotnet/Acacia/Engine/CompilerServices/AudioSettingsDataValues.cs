@@ -98,7 +98,7 @@ public static class AudioSettingsDataValues
         return new Dictionary<string, object> { ["kind"] = "speakers", ["speakers"] = speakers };
     }
 
-    public static AudioEffectPreset ReadEffect(object node)
+    internal static AudioEffectPreset ReadEffect(object node)
     {
         Dictionary<string, object> fields = TreeReader.TableOf(node);
         if (
@@ -146,7 +146,7 @@ public static class AudioSettingsDataValues
         };
     }
 
-    public static object WriteEffect(AudioEffectPreset effect)
+    internal static object WriteEffect(AudioEffectPreset effect)
     {
         string[] names = ParameterNames(effect.Kind)
             ?? throw new FormatException($"A {effect.Kind} effect has no settings form.");

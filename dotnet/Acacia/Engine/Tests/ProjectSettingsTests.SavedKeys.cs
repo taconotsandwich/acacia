@@ -126,7 +126,9 @@ public partial class ProjectSettingsTests
     public void SettingsClasses_SaveEveryFieldUnderItsSnakeCaseKey(Type type, string[] keys)
     {
         object instance = Activator.CreateInstance(type, nonPublic: true)!;
-        FieldInfo[] fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public);
+        FieldInfo[] fields = type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+            .Where(field => field.IsPublic || field.IsDefined(typeof(SerializeFieldAttribute)))
+            .ToArray();
         MethodInfo write = typeof(TreeSerializer).GetMethod(nameof(TreeSerializer.WriteTable))!.MakeGenericMethod(type);
 
         var table = (Dictionary<string, object>)write.Invoke(null, [instance])!;

@@ -86,15 +86,15 @@ internal static class ManagedMultiband
                 .Concat(inspection.Voices.SelectMany(voice => voice.Effects))
                 .Single(value => value.Handle == effect);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, inspected.Sidechain);
-            effect.Sidechain = null;
+            effect.SetSidechain(null);
             Expect.IsTrue(effect.Sidechain is null);
             Audio.Render(256);
             Expect.Equal(48ul, effect.LatencyFrames);
-            effect.Sidechain = AudioBusId.Sfx;
+            effect.SetSidechain(AudioBusId.Sfx);
             Audio.Render(256);
             Expect.Equal(latency, effect.LatencyFrames);
             bool rejected = false;
-            try { effect.Sidechain = new AudioBusId(uint.MaxValue); }
+            try { effect.SetSidechain(new AudioBusId(uint.MaxValue)); }
             catch (InvalidOperationException) { rejected = true; }
             Expect.IsTrue(rejected);
             Expect.Equal<AudioBusId?>(AudioBusId.Sfx, effect.Sidechain);

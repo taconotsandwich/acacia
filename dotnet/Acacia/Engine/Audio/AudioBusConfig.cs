@@ -8,6 +8,8 @@ public sealed class AudioBusConfig
     public string? Parent;
     public float VolumeDb;
     public string? Vca;
-    public AudioEffectPreset[] Effects = [];
+
+    [SerializeField]
+    internal AudioEffectPreset[] Effects = [];
     public AudioSidechainConfig? Sidechain;
 }

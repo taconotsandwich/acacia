@@ -41,13 +41,6 @@ public readonly struct AudioModulation : IEquatable<AudioModulation>
         }
     }
 
-    /// <summary>Clear this installation. A stale handle cannot remove its replacement.</summary>
-    public unsafe void Remove()
-    {
-        FfiAudioModulatorHandle handle = RequireHandle();
-        AudioInterop.Check(NativeMethods.acacia_audio_modulator_remove((IntPtr)(&handle)), "Modulator removal failed");
-    }
-
     /// <summary>
     /// Reset phase, random seed and sidechain history; retrigger AHDSR even after key-off. Preserves the handle,
     /// playback position, loops and pause. Event controls affect current voices and retry delivery when the queue is

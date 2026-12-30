@@ -46,16 +46,6 @@ public readonly partial record struct AudioEffect
         }
     }
 
-    /// <summary>Reorder without changing this handle or resetting processing state.</summary>
-    public void MoveTo(int position)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(position);
-        AudioInterop.Check(
-            NativeMethods.acacia_audio_effect_move(RequireHandle(), (uint)position),
-            "Audio effect move failed"
-        );
-    }
-
     public AudioBus Bus =>
         TargetKind == AudioEffectTargetKind.Bus
             ? AudioMixer.GetBus(new AudioBusId(_handle.TargetId))
@@ -115,16 +105,17 @@ public readonly partial record struct AudioEffect
                 _ => throw new InvalidOperationException(NativeErrors.Describe("Audio effect sidechain read failed")),
             };
         }
-        set =>
-            AudioInterop.Check(
-                NativeMethods.acacia_audio_effect_set_sidechain(
-                    RequireHandle(),
-                    value.HasValue ? (byte)1 : (byte)0,
-                    value?.Value ?? 0
-                ),
-                "Audio effect sidechain change failed"
-            );
     }
+
+    internal void SetSidechain(AudioBusId? value) =>
+        AudioInterop.Check(
+            NativeMethods.acacia_audio_effect_set_sidechain(
+                RequireHandle(),
+                value.HasValue ? (byte)1 : (byte)0,
+                value?.Value ?? 0
+            ),
+            "Audio effect sidechain change failed"
+        );
 
     public bool Bypass
     {
@@ -192,7 +183,7 @@ public readonly partial record struct AudioEffect
         );
     }
 
-    public void Remove() =>
+    internal void Remove() =>
         AudioInterop.Check(NativeMethods.acacia_audio_effect_remove(RequireHandle()), "Audio effect removal failed");
 
     public int ParameterCount

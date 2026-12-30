@@ -305,7 +305,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         );
     }
 
-    public AudioEffectLoadState PresetLoadState
+    internal AudioEffectLoadState PresetLoadState
     {
         get
         {
@@ -316,7 +316,7 @@ public sealed class AudioBus : IEquatable<AudioBus>
         }
     }
 
-    public string PresetLoadError =>
+    internal string PresetLoadError =>
         AudioInterop.ReadText(Id.Value, (bus, buffer, capacity) =>
             NativeMethods.acacia_audio_bus_get_preset_error(bus, buffer, capacity)
         );
