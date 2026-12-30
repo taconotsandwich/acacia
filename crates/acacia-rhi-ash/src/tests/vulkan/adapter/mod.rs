@@ -417,3 +417,26 @@ fn a_live_adapter_names_its_physical_device_by_device_uuid() {
     // The UUID stays zeroed when the ID properties are left out of the query.
     assert_ne!(uuid, [0; 16]);
 }
+
+#[test]
+fn a_live_adapter_never_advertises_multisample_resolve_on_integer_color_formats() {
+    use acacia_rhi::{TextureAspect, TextureSampleClass};
+
+    for live in crate::vulkan::live_device::live_adapters() {
+        for cap in &live.adapter.capabilities.formats {
+            let is_integer_color = !cap.format.is_depth_stencil()
+                && matches!(
+                    cap.format.sample_class(TextureAspect::All),
+                    Some(TextureSampleClass::Uint | TextureSampleClass::Sint)
+                );
+            if is_integer_color {
+                assert!(
+                    !cap.features.contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE),
+                    "{}: integer format {:?} must not advertise MULTISAMPLE_RESOLVE",
+                    live.adapter.name,
+                    cap.format
+                );
+            }
+        }
+    }
+}

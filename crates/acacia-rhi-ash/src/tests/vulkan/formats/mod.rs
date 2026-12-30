@@ -15,7 +15,9 @@ fn sample_count_limits(counts: vk::SampleCountFlags) -> vk::PhysicalDeviceLimits
         framebuffer_depth_sample_counts: counts,
         framebuffer_stencil_sample_counts: counts,
         sampled_image_color_sample_counts: counts,
+        sampled_image_integer_sample_counts: counts,
         sampled_image_depth_sample_counts: counts,
+        sampled_image_stencil_sample_counts: counts,
         ..Default::default()
     }
 }
@@ -259,17 +261,25 @@ fn a_depth_attachment_resolves_only_where_the_device_can_resolve_depth() {
 #[test]
 fn each_aspect_reads_the_sample_count_limit_that_describes_it() {
     let limits = vk::PhysicalDeviceLimits {
-        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_8,
+        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_4
+            | vk::SampleCountFlags::TYPE_8,
         sampled_image_color_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_8,
+        sampled_image_integer_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
         framebuffer_depth_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
         sampled_image_depth_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
         framebuffer_stencil_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
+        sampled_image_stencil_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
         ..Default::default()
     };
 
     assert_eq!(
         attachment_sample_counts(TextureFormat::Rgba8Unorm, &limits),
         vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_8
+    );
+    assert_eq!(
+        attachment_sample_counts(TextureFormat::Rgba8Uint, &limits),
+        vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4
     );
     assert_eq!(
         attachment_sample_counts(TextureFormat::Depth32Float, &limits),
@@ -439,4 +449,157 @@ fn the_advertised_table_is_ordered_by_format() {
     sorted.sort_unstable();
 
     assert_eq!(formats, sorted);
+}
+
+#[test]
+fn integer_color_formats_use_sampled_image_integer_sample_counts_and_never_resolve() {
+    const ALL_INTEGER_COLOR_FORMATS: [TextureFormat; 19] = [
+        TextureFormat::R8Uint,
+        TextureFormat::R8Sint,
+        TextureFormat::R16Uint,
+        TextureFormat::R16Sint,
+        TextureFormat::Rg8Uint,
+        TextureFormat::Rg8Sint,
+        TextureFormat::R32Uint,
+        TextureFormat::R32Sint,
+        TextureFormat::Rg16Uint,
+        TextureFormat::Rg16Sint,
+        TextureFormat::Rgba8Uint,
+        TextureFormat::Rgba8Sint,
+        TextureFormat::Rgb10a2Uint,
+        TextureFormat::Rg32Uint,
+        TextureFormat::Rg32Sint,
+        TextureFormat::Rgba16Uint,
+        TextureFormat::Rgba16Sint,
+        TextureFormat::Rgba32Uint,
+        TextureFormat::Rgba32Sint,
+    ];
+
+    let narrower_integer = vk::PhysicalDeviceLimits {
+        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4
+            | vk::SampleCountFlags::TYPE_8,
+        sampled_image_color_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4
+            | vk::SampleCountFlags::TYPE_8,
+        sampled_image_integer_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
+        ..Default::default()
+    };
+    let single_sample_integer = vk::PhysicalDeviceLimits {
+        sampled_image_integer_sample_counts: vk::SampleCountFlags::TYPE_1,
+        ..narrower_integer
+    };
+    let narrower_framebuffer = vk::PhysicalDeviceLimits {
+        framebuffer_color_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
+        sampled_image_integer_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4,
+        ..narrower_integer
+    };
+    let with_ds_resolve = FormatProbeOptions {
+        depth_stencil_resolve: true,
+        ..EVERY_COMPRESSION
+    };
+
+    for format in ALL_INTEGER_COLOR_FORMATS {
+        assert_eq!(
+            attachment_sample_counts(format, &narrower_integer),
+            vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_4,
+            "{format:?} must follow sampled_image_integer_sample_counts"
+        );
+        let cap = format_capability(
+            format,
+            optimal(vk::FormatFeatureFlags::COLOR_ATTACHMENT),
+            &narrower_integer,
+            with_ds_resolve,
+        );
+        assert_eq!(
+            cap.features,
+            TextureFormatFeatures::MULTISAMPLE_X4,
+            "{format:?} must advertise only integer-supported sample counts and never MULTISAMPLE_RESOLVE"
+        );
+
+        let single = format_capability(
+            format,
+            optimal(vk::FormatFeatureFlags::COLOR_ATTACHMENT),
+            &single_sample_integer,
+            EVERY_COMPRESSION,
+        );
+        assert_eq!(
+            single.features,
+            TextureFormatFeatures::empty(),
+            "{format:?} with TYPE_1-only integer limit must advertise no MSAA"
+        );
+
+        assert_eq!(
+            attachment_sample_counts(format, &narrower_framebuffer),
+            vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
+            "{format:?} must also intersect framebuffer_color_sample_counts"
+        );
+    }
+
+    for format in [
+        TextureFormat::Rgba8Unorm,
+        TextureFormat::Rgba16Float,
+        TextureFormat::Rgb10a2Unorm,
+    ] {
+        let cap = format_capability(
+            format,
+            optimal(vk::FormatFeatureFlags::COLOR_ATTACHMENT),
+            &narrower_integer,
+            EVERY_COMPRESSION,
+        );
+        assert!(cap.features.contains(TextureFormatFeatures::MULTISAMPLE_X8));
+        assert!(cap.features.contains(TextureFormatFeatures::MULTISAMPLE_RESOLVE));
+    }
+}
+
+#[test]
+fn stencil_formats_intersect_sampled_image_stencil_sample_counts() {
+    let limits = vk::PhysicalDeviceLimits {
+        framebuffer_depth_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4,
+        sampled_image_depth_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4,
+        framebuffer_stencil_sample_counts: vk::SampleCountFlags::TYPE_1
+            | vk::SampleCountFlags::TYPE_2
+            | vk::SampleCountFlags::TYPE_4,
+        sampled_image_stencil_sample_counts: vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2,
+        ..Default::default()
+    };
+
+    assert_eq!(
+        attachment_sample_counts(TextureFormat::Stencil8, &limits),
+        vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2
+    );
+    assert_eq!(
+        attachment_sample_counts(TextureFormat::Depth24PlusStencil8, &limits),
+        vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2
+    );
+    assert_eq!(
+        attachment_sample_counts(TextureFormat::Depth32FloatStencil8, &limits),
+        vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2
+    );
+    assert_eq!(
+        attachment_sample_counts(TextureFormat::Depth32Float, &limits),
+        vk::SampleCountFlags::TYPE_1 | vk::SampleCountFlags::TYPE_2 | vk::SampleCountFlags::TYPE_4
+    );
+
+    let stencil_resolve = format_capability(
+        TextureFormat::Stencil8,
+        optimal(vk::FormatFeatureFlags::DEPTH_STENCIL_ATTACHMENT),
+        &limits,
+        FormatProbeOptions {
+            depth_stencil_resolve: true,
+            ..EVERY_COMPRESSION
+        },
+    );
+    assert_eq!(
+        stencil_resolve.features,
+        TextureFormatFeatures::MULTISAMPLE_X2 | TextureFormatFeatures::MULTISAMPLE_RESOLVE
+    );
 }

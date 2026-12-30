@@ -1,6 +1,6 @@
 use acacia_rhi::{
-    AstcBlock, AstcChannel, GraphicsFeatures, TextureFormat, TextureFormatCapabilities, TextureFormatFeatures,
-    TextureUsages,
+    AstcBlock, AstcChannel, GraphicsFeatures, TextureAspect, TextureFormat, TextureFormatCapabilities,
+    TextureFormatFeatures, TextureSampleClass, TextureUsages,
 };
 use ash::vk;
 
@@ -300,7 +300,7 @@ fn format_capability(
                 | TextureFormatFeatures::MULTISAMPLE_X16,
         );
         let depth_or_stencil = format.has_depth_aspect() || format.has_stencil_aspect();
-        if multisampled && (!depth_or_stencil || options.depth_stencil_resolve) {
+        if multisampled && !is_integer_color(format) && (!depth_or_stencil || options.depth_stencil_resolve) {
             features |= TextureFormatFeatures::MULTISAMPLE_RESOLVE;
         }
     }
@@ -312,18 +312,28 @@ fn format_capability(
     }
 }
 
+fn is_integer_color(format: TextureFormat) -> bool {
+    !format.is_depth_stencil()
+        && matches!(
+            format.sample_class(TextureAspect::All),
+            Some(TextureSampleClass::Uint | TextureSampleClass::Sint)
+        )
+}
+
 fn attachment_sample_counts(format: TextureFormat, limits: &vk::PhysicalDeviceLimits) -> vk::SampleCountFlags {
     let depth = format.has_depth_aspect();
     let stencil = format.has_stencil_aspect();
     let mut counts = if depth {
         limits.framebuffer_depth_sample_counts & limits.sampled_image_depth_sample_counts
     } else if stencil {
-        limits.framebuffer_stencil_sample_counts
+        limits.framebuffer_stencil_sample_counts & limits.sampled_image_stencil_sample_counts
+    } else if is_integer_color(format) {
+        limits.framebuffer_color_sample_counts & limits.sampled_image_integer_sample_counts
     } else {
         limits.framebuffer_color_sample_counts & limits.sampled_image_color_sample_counts
     };
-    if stencil {
-        counts &= limits.framebuffer_stencil_sample_counts;
+    if depth && stencil {
+        counts &= limits.framebuffer_stencil_sample_counts & limits.sampled_image_stencil_sample_counts;
     }
     counts
 }
