@@ -61,6 +61,7 @@ dependencies = [
  "acacia-render2d",
  "acacia-render3d",
  "acacia-rendering-script",
+ "acacia-rendering2d-script",
  "acacia-script-rs",
  "acacia-shader",
  "acacia-spline",
@@ -5177,6 +5178,20 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "acacia-rendering2d-script"
+version = "0.1.0"
+dependencies = [
+ "acacia-core",
+ "acacia-ecs",
+ "acacia-render",
+ "acacia-render2d",
+ "acacia-script-host",
+ "acacia-script-rs",
+ "glam 0.34.2",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

@@ -474,10 +474,7 @@ fn sprite_preparation_skips_outputs_that_do_not_draw_the_sprite_feature() {
             );
             if priority == 1 {
                 view.set_clear_mode(CameraClearMode::DontClear);
-                acacia_render2d::engine::set_camera_2d_renderer(
-                    &mut view,
-                    acacia_render::camera::AcaciaRenderer2DId(id),
-                );
+                view.set_renderer(Some(id));
             }
             spawn_camera(&mut app, view, Vec2::ZERO);
         }

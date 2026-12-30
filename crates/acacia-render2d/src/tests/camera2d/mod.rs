@@ -285,6 +285,21 @@ fn smooth_camera_overscans_virtual_target_and_keeps_visible_projection_continuou
 }
 
 #[test]
+fn camera2d_renderer_accessors_treat_nil_as_default() {
+    use acacia_core::AssetId;
+
+    let mut cam = Camera2D::default();
+    assert_eq!(cam.renderer(), None);
+    let id = AssetId::from_stable_name("camera2d.test.renderer");
+    cam.set_renderer(Some(id));
+    assert_eq!(cam.renderer(), Some(id));
+    cam.set_renderer(Some(AssetId::NIL));
+    assert_eq!(cam.renderer(), None);
+    let built = Camera2D::default().with_renderer(Some(id));
+    assert_eq!(built.renderer(), Some(id));
+}
+
+#[test]
 fn target_texture_accepts_render_targets_and_refuses_asset_and_runtime_kinds() {
     use acacia_core::engine::{TextureRefParts, texture_ref_from_parts};
     use acacia_core::{AssetId, TextureKind, TextureRef};

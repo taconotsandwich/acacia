@@ -60,12 +60,10 @@ pub(super) fn camera2d_world_to_screen(world: &World, entity: Entity, point: Ffi
 
 pub(super) fn camera2d_fit_zoom(world: &World, entity: Entity, size: FfiVec2) -> Result<f32, StatusCode> {
     let (camera, _, screen, ppu) = camera2d_context(world, entity)?;
-    camera
-        .fit_zoom(Vec2::new(size.x, size.y), &screen, &ppu)
-        .ok_or_else(|| {
-            set_last_error("Camera2D fitting requires positive finite world extents, pixel density and screen size");
-            StatusCode::InvalidArgument
-        })
+    acacia_render2d::engine::camera_2d_fit_zoom(&camera, Vec2::new(size.x, size.y), &screen, &ppu).ok_or_else(|| {
+        set_last_error("Camera2D fitting requires positive finite world extents, pixel density and screen size");
+        StatusCode::InvalidArgument
+    })
 }
 
 fn project_camera2d_point<T>(

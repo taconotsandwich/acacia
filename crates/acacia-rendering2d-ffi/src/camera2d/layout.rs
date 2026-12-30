@@ -5,8 +5,7 @@ use acacia_render::AcaciaRenderer2DId;
 use acacia_render2d::Camera2D;
 use acacia_render2d::engine::{
     ValidatedCamera2D, camera_2d_clear_mode_raw, camera_2d_framing_mode_raw, camera_2d_pixel_snap_mode_raw,
-    camera_2d_renderer, camera_2d_scaling_mode_raw, camera_2d_upscale_filter_raw, camera_2d_viewport_raw,
-    check_camera_2d,
+    camera_2d_scaling_mode_raw, camera_2d_upscale_filter_raw, camera_2d_viewport_raw, check_camera_2d,
 };
 use acacia_scripting_core::StatusCode;
 use acacia_scripting_core::error_buffer::set_last_error;
@@ -131,7 +130,7 @@ pub(super) fn camera_to_ffi(camera: &Camera2D) -> FfiCamera2D {
         zone_layers: camera.zone_layers(),
         priority: camera.priority(),
         clear_mode: camera_2d_clear_mode_raw(camera),
-        renderer_id: *camera_2d_renderer(camera).0.value().as_bytes(),
+        renderer_id: *camera.renderer().unwrap_or(AssetId::NIL).value().as_bytes(),
         scaling_mode: camera_2d_scaling_mode_raw(camera),
         framing_mode: camera_2d_framing_mode_raw(camera),
         pixel_snap_mode: camera_2d_pixel_snap_mode_raw(camera),

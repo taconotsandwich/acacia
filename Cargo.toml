@@ -190,6 +190,7 @@ members = [
     "crates/acacia-rendering3d-editor",
     "crates/acacia-rendering-editor",
     "crates/acacia-rendering-script",
+    "crates/acacia-rendering2d-script",
     "crates/acacia-editor-app",
     "crates/acacia-editor-app/assets/scripts/rust",
     "crates/acacia-launcher",

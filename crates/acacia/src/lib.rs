@@ -211,8 +211,17 @@ pub mod rendering {
     };
     pub use acacia_text::script::{Font, GlyphRasterMode};
 }
+/// `Acacia.Engine.Rendering2D`: 2D cameras, sprites, atlases, sorting groups,
+/// sprite masks and parallax layers.
 #[cfg(feature = "acacia-rendering2d")]
-pub use acacia_render2d::script as rendering2d;
+pub mod rendering2d {
+    pub use acacia_render2d::script::{
+        Camera2D, ParallaxLayer, ParallaxLayerError, PivotMode, PixelFramingMode, PixelScalingMode, PixelSnapMode,
+        PixelUpscaleFilter, PixelsPerUnit, SortingGroup, Sprite, SpriteDrawMode, SpriteFilterMode, SpriteMask,
+        SpriteMaskError, SpriteMaskInteraction, SpriteRenderer, SpriteRendererError, TextureAtlas,
+    };
+    pub use acacia_rendering2d_script::script::{Camera2DError, Camera2DScriptExt};
+}
 
 /// `Acacia.Engine.Rendering3D`: 3D cameras, materials, meshes, lines and
 /// trails, decals, skinning and the 3D render settings.

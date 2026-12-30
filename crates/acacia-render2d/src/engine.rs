@@ -206,13 +206,13 @@ pub fn set_atlas_alpha_mode(atlas: &mut TextureAtlas, mode: SpriteAlphaEncoding)
 }
 
 #[cfg(feature = "render")]
-pub fn camera_2d_renderer(camera: &Camera2D) -> AcaciaRenderer2DId {
-    camera.renderer
-}
-
-#[cfg(feature = "render")]
-pub fn set_camera_2d_renderer(camera: &mut Camera2D, renderer: AcaciaRenderer2DId) {
-    camera.renderer = renderer;
+pub fn camera_2d_fit_zoom(
+    camera: &Camera2D,
+    world_size: Vec2,
+    screen: &crate::ScreenSize,
+    ppu: &crate::PixelsPerUnit,
+) -> Option<f32> {
+    camera.fit_zoom(world_size, screen, ppu)
 }
 
 #[cfg(feature = "render")]

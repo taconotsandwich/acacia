@@ -225,6 +225,7 @@ _lint-runtime *args:
         -p acacia-rendering-ffi \
         -p acacia-rendering-import \
         -p acacia-rendering-script \
+        -p acacia-rendering2d-script \
         -p acacia-render2d \
         -p acacia-rendering2d-ffi \
         -p acacia-rendering2d-import \
