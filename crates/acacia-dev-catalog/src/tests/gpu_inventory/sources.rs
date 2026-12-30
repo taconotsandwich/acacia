@@ -121,10 +121,26 @@ pub(crate) const GPU_PROBE_TEST_SOURCE_INVENTORY: &[&str] = &[
         "shader_scenes/mixed_camera_jobs/rendering_path/contact_shadows.rs",
     ),
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/lobes.rs",
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/local_shadow_bias.rs",
+    ),
     "crates/acacia-render-integration/tests/integration/shader_scenes/mixed_camera_jobs/rendering_path/occlusion.rs",
     concat!(
         "crates/acacia-render-integration/tests/integration/",
         "shader_scenes/mixed_camera_jobs/rendering_path/occlusion/casters.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode/point_winding.rs",
+    ),
+    concat!(
+        "crates/acacia-render-integration/tests/integration/",
+        "shader_scenes/mixed_camera_jobs/rendering_path/shadow_casting_mode/receive.rs",
     ),
     concat!(
         "crates/acacia-render-integration/tests/integration/",
