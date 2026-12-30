@@ -118,7 +118,11 @@ internal sealed partial class ManagedEditorDeclarationHost
             return true;
         }
 
-        return request.Api
+        return Handles(request.Api);
+    }
+
+    internal static bool Handles(string api) =>
+        api
             is RouteIds.EDITOR_WINDOW_COMMANDS_EXECUTE
                 or RouteIds.EDITOR_WINDOW_COMMANDS_GET_REGISTERED_COMMANDS
                 or RouteIds.EDITOR_WINDOW_COMMANDS_SEARCH
@@ -129,7 +133,6 @@ internal sealed partial class ManagedEditorDeclarationHost
                 or RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_EXECUTE
                 or RouteIds.EDITOR_WINDOW_ASSET_ACTION_REGISTRY_GET_REGISTERED_ACTIONS
                 or RouteIds.EDITOR_WINDOW_ASSET_PREVIEW_PROVIDER_REGISTRY_GET_REGISTERED_PROVIDERS;
-    }
 
     internal IDisposable RegisterCommand(CommandDescriptor descriptor, Action<CommandContext> handler)
     {

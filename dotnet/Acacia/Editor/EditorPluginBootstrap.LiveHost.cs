@@ -138,6 +138,34 @@ internal static partial class EditorPluginBootstrap
 
         private EditorHostResponse ServeRoute(string api, JsonElement arguments)
         {
+            if (_host.Routes.Accepts(api))
+            {
+                Dictionary<string, object?> wire;
+                try
+                {
+                    wire = DecodeWireArguments(arguments);
+                }
+                catch (Exception error) when (error is ArgumentException or JsonException)
+                {
+                    return EditorHostResponse.Failure(EditorHostErrorKind.InvalidArguments, error.Message);
+                }
+
+                return _host.TryDispatchManaged(new EditorHostRequest(api, wire, null), out var routed)
+                    ? routed
+                    : EditorHostResponse.Failure(
+                        EditorHostErrorKind.MissingRoute,
+                        $"C# editor code does not serve the route '{api}'."
+                    );
+            }
+
+            if (!_host.HandlesBuiltinRoute(api))
+            {
+                return EditorHostResponse.Failure(
+                    EditorHostErrorKind.MissingRoute,
+                    $"C# editor code does not serve the route '{api}'."
+                );
+            }
+
             Dictionary<string, object?> decoded;
             try
             {
@@ -161,6 +189,20 @@ internal static partial class EditorPluginBootstrap
                     EditorHostErrorKind.MissingRoute,
                     $"C# editor code does not serve the route '{api}'."
                 );
+        }
+
+        private static Dictionary<string, object?> DecodeWireArguments(JsonElement arguments)
+        {
+            if (arguments.ValueKind != JsonValueKind.Object)
+                throw new ArgumentException("Route arguments must be a JSON object.");
+            var decoded = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var argument in arguments.EnumerateObject())
+            {
+                decoded[argument.Name] =
+                    JsonSerializer.Deserialize<EditorHostWireValue>(argument.Value) ?? EditorHostWireValue.Null();
+            }
+
+            return decoded;
         }
 
         private object? RouteArgument(string api, JsonProperty argument)

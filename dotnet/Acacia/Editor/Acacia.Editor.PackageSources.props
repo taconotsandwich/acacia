@@ -387,6 +387,7 @@
     <Compile Include="EditorRegistrationHandle.cs" />
     <Compile Include="ManagedEditorDeclarationHost.cs" />
     <Compile Include="ManagedEditorOverlayHost.cs" />
+    <Compile Include="ManagedEditorRouteHost.cs" />
     <Compile Include="ViewportOverlayState.cs" />
     <Compile Include="ManagedEditorSettingsPageHost.cs" />
     <Compile Include="SettingsPageState.cs" />

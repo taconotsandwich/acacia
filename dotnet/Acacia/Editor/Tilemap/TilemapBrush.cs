@@ -4,6 +4,7 @@ namespace Acacia.Editor.Tilemap;
 
 public sealed class TilemapBrush
 {
+    private const string ManagedRouteOwner = "Acacia.Editor.Tilemap.TilemapBrush";
     private static readonly Dictionary<string, ITilemapBrushTransformAdapter> Transforms = new(StringComparer.Ordinal);
 
     public static TilemapBrush Current { get; } = new();
@@ -54,10 +55,42 @@ public sealed class TilemapBrush
     internal void NotifyChanged() => Changed?.Invoke();
 
     [OnCodeInitializing]
-    private static void Connect() => Current.Changed += NotifyHost;
+    private static void Connect()
+    {
+        Current.Changed += NotifyHost;
+        var routes = EditorApi.NativeHost.Routes;
+        routes.Register(RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_GET_STATE, ManagedRouteOwner, GetStateRoute);
+        routes.Register(RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_SET_STATE, ManagedRouteOwner, SetStateRoute);
+    }
 
     [OnCodeDeinitializing]
-    private static void Disconnect() => Current.Changed -= NotifyHost;
+    private static void Disconnect()
+    {
+        Current.Changed -= NotifyHost;
+        EditorApi.NativeHost.Routes.UnregisterOwner(ManagedRouteOwner);
+    }
+
+    private static EditorHostResponse GetStateRoute(IReadOnlyDictionary<string, EditorHostWireValue> arguments) =>
+        EditorHostResponse.Success(Current.Snapshot(OptionalDimension(arguments)));
+
+    private static EditorHostResponse SetStateRoute(IReadOnlyDictionary<string, EditorHostWireValue> arguments)
+    {
+        string? dimension = OptionalDimension(arguments);
+        var state = ManagedEditorRouteHost.RequiredArgument(arguments, "state").AsObject();
+        int tileId = checked((int)ManagedEditorRouteHost.RequiredArgument(state, "tileId").AsI64());
+        int mode = checked((int)ManagedEditorRouteHost.RequiredArgument(state, "mode").AsI64());
+        IReadOnlyDictionary<string, EditorHostWireValue>? transform =
+            state.TryGetValue("transform", out var transformVal) && transformVal.Kind != EditorHostWireValueKind.Null
+                ? transformVal.AsObject()
+                : null;
+        Current.Apply(tileId, mode, dimension, transform);
+        return EditorHostResponse.Success(Current.Snapshot(dimension));
+    }
+
+    private static string? OptionalDimension(IReadOnlyDictionary<string, EditorHostWireValue> arguments) =>
+        arguments.TryGetValue("dimension", out var dimValue) && dimValue.Kind != EditorHostWireValueKind.Null
+            ? dimValue.AsString()
+            : null;
 
     private static void NotifyHost() => EditorApi.Invoke(RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_CHANGED);
 

@@ -78,7 +78,7 @@ internal static partial class NativeEditorHostWire
         }
     }
 
-    private static IReadOnlyDictionary<string, EditorHostWireValue> ToWireArguments(
+    internal static IReadOnlyDictionary<string, EditorHostWireValue> ToWireArguments(
         IReadOnlyDictionary<string, object?> arguments,
         NativeEditorHostEntityMap? entities
     )

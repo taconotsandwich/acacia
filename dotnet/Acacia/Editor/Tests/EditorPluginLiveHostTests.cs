@@ -369,6 +369,58 @@ public sealed class EditorPluginLiveHostTests
         Assert.Equal("MissingRoute", RouteError(session, RouteIds.EDITOR_SESSION_CONSOLE_CLEAR));
     }
 
+    [Fact]
+    public void Managed_route_registration_refuses_duplicates_and_unloads_only_its_own_handlers()
+    {
+        const string routeA = "Tests.Editor.Session.ManagedRoute.Alpha";
+        const string routeB = "Tests.Editor.Session.ManagedRoute.Beta";
+        using var session = EditorPluginBootstrap.CreateStartupSessionForTesting(Array.Empty<string>());
+        session.Invoke(() =>
+        {
+            var routes = EditorApi.NativeHost.Routes;
+            routes.Register(routeA, "OwnerAlpha", args =>
+                EditorHostResponse.Success(
+                    new
+                    {
+                        count = args["count"].AsI64(),
+                        nested = args["nested"].AsObject()["flag"].AsBool(),
+                    }
+                )
+            );
+            routes.Register(routeB, "OwnerBeta", _ => EditorHostResponse.Success("beta-ok"));
+
+            var duplicate = Assert.Throws<InvalidOperationException>(() =>
+                routes.Register(routeA, "OwnerGamma", _ => EditorHostResponse.Success())
+            );
+            Assert.Contains("OwnerAlpha", duplicate.Message, StringComparison.Ordinal);
+            Assert.Contains("OwnerGamma", duplicate.Message, StringComparison.Ordinal);
+        });
+
+        var alpha = RouteValue(session, routeA, new { count = 3, nested = new { flag = true } });
+        Assert.Equal(3, alpha.GetProperty("count").GetInt32());
+        Assert.True(alpha.GetProperty("nested").GetBoolean());
+        Assert.Equal("beta-ok", RouteValue(session, routeB).GetString());
+
+        session.Invoke(() =>
+        {
+            var routes = EditorApi.NativeHost.Routes;
+            Assert.False(routes.Unregister(routeB, "OwnerAlpha"));
+            routes.UnregisterOwner("OwnerAlpha");
+        });
+
+        Assert.Equal("beta-ok", RouteValue(session, routeB).GetString());
+        var unloaded = Route(session, routeA, new { count = 3 });
+        Assert.Equal("State", unloaded.GetProperty("error").GetProperty("kind").GetString());
+        var message = unloaded.GetProperty("error").GetProperty("message").GetString()!;
+        Assert.Contains("OwnerAlpha", message, StringComparison.Ordinal);
+        Assert.DoesNotContain("unknown route", message, StringComparison.OrdinalIgnoreCase);
+
+        session.Invoke(() =>
+            EditorApi.NativeHost.Routes.Register(routeA, "OwnerDelta", _ => EditorHostResponse.Success("reloaded"))
+        );
+        Assert.Equal("reloaded", RouteValue(session, routeA).GetString());
+    }
+
     private static void SetField(object target, string name, object value) =>
         target
             .GetType()

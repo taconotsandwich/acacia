@@ -21,10 +21,54 @@ namespace Acacia.Editor.Terrain2D;
 internal sealed partial class Terrain2DShapeTool : EditorTool
 {
     private const ulong TangentHandleIdBase = 1UL << 32;
+    private const string ManagedRouteOwner = "Acacia.Editor.Terrain2D.Terrain2DShapeTool";
 
     public static Terrain2DShapeTool? Active { get; private set; }
     public IReadOnlyList<int> SelectedPoints => Array.AsReadOnly(_selected.ToArray());
     public event Action? SelectionChanged;
+
+    [OnCodeInitializing]
+    private static void RegisterManagedRoutes()
+    {
+        var routes = EditorApi.NativeHost.Routes;
+        routes.Register(RouteIds.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_GET_STATE, ManagedRouteOwner, GetStateRoute);
+        routes.Register(
+            RouteIds.EDITOR_SESSION_TERRAIN2D_SHAPE_TOOL_SET_SELECTED_POINT,
+            ManagedRouteOwner,
+            SetSelectedPointRoute
+        );
+    }
+
+    [OnCodeDeinitializing]
+    private static void UnregisterManagedRoutes() => EditorApi.NativeHost.Routes.UnregisterOwner(ManagedRouteOwner);
+
+    private static EditorHostResponse GetStateRoute(IReadOnlyDictionary<string, EditorHostWireValue> _)
+    {
+        var active = Active;
+        return EditorHostResponse.Success(
+            new
+            {
+                active = active is not null,
+                selectedPoints = active?.SelectedPoints ?? Array.Empty<int>(),
+            }
+        );
+    }
+
+    private static EditorHostResponse SetSelectedPointRoute(IReadOnlyDictionary<string, EditorHostWireValue> arguments)
+    {
+        var active = Active;
+        if (active is null)
+            return EditorHostResponse.Failure(EditorHostErrorKind.State, "The terrain shape tool is not active.");
+        int index = checked((int)ManagedEditorRouteHost.RequiredArgument(arguments, "index").AsI64());
+        var point = NativeEditorHostWire.SplinePoint2DValue(
+            ManagedEditorRouteHost.RequiredArgument(arguments, "point")
+        );
+        var style = NativeEditorHostWire.ShapePointStyleValue(
+            ManagedEditorRouteHost.RequiredArgument(arguments, "style")
+        );
+        active.SetSelectedPoint(index, point, style);
+        return EditorHostResponse.Success();
+    }
 
     private readonly SortedSet<int> _selected = new();
     private NodeRef? _node;
