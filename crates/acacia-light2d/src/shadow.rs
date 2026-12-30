@@ -1,11 +1,11 @@
 //! CPU-side shadow-caster collection and per-light edge culling.
 //!
 //! Each frame we collect `(WorldTransform2D, &ShadowCaster)` pairs, build
-//! world-space polygon edges, then for each shadow-casting point light (capped
-//! at [`SHADOW_LIGHT_SOFT_CAP`]) we AABB-cull the edges against the light's
-//! bounding circle and record a `(start, count)` range into a single flat edge
-//! list. The render graph's compute pass walks each light's range to populate
-//! the 1D shadow map.
+//! world-space polygon edges, then for each shadow-casting point or spot light
+//! (sharing the [`SHADOW_LIGHT_SOFT_CAP`] budget) we AABB-cull the edges
+//! against the light's bounding circle and record a `(start, count)` range into
+//! a single flat edge list. The render graph's compute pass walks each light's
+//! range to populate the 1D shadow map.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -13,9 +13,20 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, Resource};
 use glam::Vec2;
 
-use crate::components::{PointLight2D, ShadowCaster};
+use crate::components::{PointLight2D, ShadowCaster, SpotLight2D};
 use crate::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use crate::shadow_pass::MAX_SHADOW_EDGES_2D;
+
+/// Which 2D local light component occupies a shadow-map slot on an entity.
+///
+/// Point and spot lights share the 16-slot budget, sorted by
+/// `(entity.index(), kind)` so an entity carrying both components receives
+/// two independent slots.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum ShadowLightKind {
+    Point,
+    Spot,
+}
 
 /// One occluder edge in world space, packed for direct GPU upload.
 ///
@@ -91,35 +102,38 @@ impl ShadowLightSlot {
 /// Per-frame result of [`prepare_shadow_frame`]: the flat edge list for all
 /// shadow-casting lights and the per-light index ranges into it.
 ///
-/// `light_entities[i]`, `light_slots[i]`, and `light_ranges[i]` all describe
-/// the same light at shadow-map slot `i`. The slot index is also encoded into
-/// the corresponding `GpuLight2D.spot_angles[1]` by `prepare_lights_2d` so the
-/// fragment shader can locate its row.
+/// `light_entities[i]`, `light_kinds[i]`, `light_slots[i]`, and
+/// `light_ranges[i]` all describe the same light at shadow-map slot `i`. The
+/// slot index is also encoded into the corresponding `GpuLight2D.spot_angles[1]`
+/// by `prepare_lights_2d` so the fragment shader can locate its row.
 #[derive(Debug, Default)]
 pub struct ShadowPreparedFrame {
     /// Flat world-space edge list across all kept lights.
     pub edges: Vec<ShadowCasterEdge>,
     /// `(edge_start, edge_count)` into `edges` for each shadow-map slot.
-    /// `light_ranges.len() == light_slots.len() == light_entities.len()` and
-    /// is at most [`SHADOW_LIGHT_SOFT_CAP`].
+    /// `light_ranges.len() == light_slots.len() == light_entities.len() == light_kinds.len()`
+    /// and is at most [`SHADOW_LIGHT_SOFT_CAP`].
     pub light_ranges: Vec<ShadowLightRange>,
     /// Position + radius for each shadow-map slot, for GPU consumption.
     pub light_slots: Vec<ShadowLightSlot>,
     /// Entity of the light occupying each shadow-map slot. Used by
     /// `prepare_lights_2d` to look up `slot_index` when packing `GpuLight2D`.
     pub light_entities: Vec<Entity>,
+    /// Kind of the light (`Point` or `Spot`) occupying each shadow-map slot.
+    pub light_kinds: Vec<ShadowLightKind>,
 }
 
 impl Resource for ShadowPreparedFrame {}
 
 impl ShadowPreparedFrame {
-    /// Look up the shadow-map slot index for a given light entity, if any.
-    /// Returns `-1.0` when the light is not shadow-casting (so it can be
-    /// stored directly into `GpuLight2D.spot_angles[1]`).
-    pub fn slot_index_for(&self, entity: Entity) -> f32 {
+    /// Look up the shadow-map slot index for a given light `(entity, kind)`,
+    /// if any. Returns `-1.0` when the light is not shadow-casting (so it can
+    /// be stored directly into `GpuLight2D.spot_angles[1]`).
+    pub fn slot_index_for(&self, entity: Entity, kind: ShadowLightKind) -> f32 {
         self.light_entities
             .iter()
-            .position(|&e| e == entity)
+            .zip(self.light_kinds.iter())
+            .position(|(&e, &k)| e == entity && k == kind)
             .map(|i| i as f32)
             .unwrap_or(-1.0)
     }
@@ -129,6 +143,7 @@ impl ShadowPreparedFrame {
         self.light_ranges.clear();
         self.light_slots.clear();
         self.light_entities.clear();
+        self.light_kinds.clear();
     }
 }
 
@@ -258,6 +273,7 @@ pub fn prepare_shadow_frame(
     transforms: Query<'_, (Entity, &'static WorldTransform2D), Active>,
     generated: Option<Res<'_, GeneratedShadowOccluders2D>>,
     point_lights: Query<'_, (Entity, &'static WorldTransform2D, &'static PointLight2D), Active>,
+    spot_lights: Query<'_, (Entity, &'static WorldTransform2D, &'static SpotLight2D), Active>,
     prepared: Option<ResMut<'_, ShadowPreparedFrame>>,
 ) {
     let Some(mut prepared) = prepared else {
@@ -285,17 +301,24 @@ pub fn prepare_shadow_frame(
         return;
     }
 
-    // Step 2: candidate shadow-casting point lights ordered deterministically
-    // by entity index. Lights with `casts_shadows == false` are skipped before
-    // the soft-cap slice so they never spend a shadow-map slot.
-    let mut candidates: Vec<(Entity, Vec2, f32)> = Vec::new();
+    // Step 2: candidate shadow-casting point and spot lights ordered
+    // deterministically by `(entity.index(), kind)`. Lights with
+    // `casts_shadows == false` are skipped before the soft-cap slice so they
+    // never spend a shadow-map slot.
+    let mut candidates: Vec<(Entity, ShadowLightKind, Vec2, f32)> = Vec::new();
     for (entity, transform, light) in point_lights.iter() {
         if !light.casts_shadows {
             continue;
         }
-        candidates.push((entity, transform.position(), light.radius));
+        candidates.push((entity, ShadowLightKind::Point, transform.position(), light.radius));
     }
-    candidates.sort_by_key(|(e, _, _)| e.index());
+    for (entity, transform, light) in spot_lights.iter() {
+        if !light.casts_shadows {
+            continue;
+        }
+        candidates.push((entity, ShadowLightKind::Spot, transform.position(), light.radius));
+    }
+    candidates.sort_by_key(|&(e, kind, _, _)| (e.index(), kind));
 
     // Step 3: for each candidate (in order), AABB-cull the edge list. Skip
     // lights whose AABB intersects no edge — they don't need a slot. Take
@@ -306,7 +329,7 @@ pub fn prepare_shadow_frame(
     // `light_ranges` stays valid against the GPU edge buffer. This prevents
     // the compute shader from reading past the storage buffer when scenes
     // get dense.
-    for (entity, pos, radius) in candidates {
+    for (entity, kind, pos, radius) in candidates {
         if prepared.light_entities.len() >= SHADOW_LIGHT_SOFT_CAP {
             break;
         }
@@ -341,6 +364,7 @@ pub fn prepare_shadow_frame(
         prepared.light_ranges.push(ShadowLightRange::new(start, count));
         prepared.light_slots.push(ShadowLightSlot::new(pos, radius));
         prepared.light_entities.push(entity);
+        prepared.light_kinds.push(kind);
     }
 }
 

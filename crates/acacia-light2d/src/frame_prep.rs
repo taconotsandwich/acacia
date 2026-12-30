@@ -3,11 +3,12 @@ use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
 use acacia_gpu::GpuDevice;
 
-use crate::components::{AmbientLight, DirectionalLight2D, LightViewport2D, PointLight2D};
+use crate::components::{AmbientLight, DirectionalLight2D, LightViewport2D, PointLight2D, SpotLight2D};
 use crate::light_buffer::{
-    GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LightBuffer2D, MAX_LIGHTS_2D,
+    GpuLight2D, LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LIGHT_2D_TYPE_SPOT,
+    LightBuffer2D, MAX_LIGHTS_2D,
 };
-use crate::shadow::ShadowPreparedFrame;
+use crate::shadow::{ShadowLightKind, ShadowPreparedFrame};
 
 pub const SHADOW_LIGHT_SOFT_CAP: usize = 16;
 
@@ -26,8 +27,8 @@ pub fn prepare_lights_2d(world: &mut World, viewport: Option<LightViewport2D>) {
     }
 }
 
-/// The records of the world's lights, less the point lights that miss the
-/// viewport.
+/// The records of the world's lights, less the point and spot lights that miss
+/// the viewport.
 fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuLight2D> {
     let mut lights = Vec::with_capacity(MAX_LIGHTS_2D);
     world.query_each::<&AmbientLight, Active, ()>(|light| {
@@ -37,7 +38,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
-                shadow_params: [0.0; 4],
+                shadow_cone: [0.0; 4],
             });
         }
     });
@@ -49,7 +50,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
-                shadow_params: [0.0; 4],
+                shadow_cone: [0.0; 4],
             });
         }
     });
@@ -65,7 +66,9 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             return;
         }
         let shadow_slot = if light.casts_shadows {
-            shadow.as_deref().map_or(-1.0, |shadow| shadow.slot_index_for(entity))
+            shadow
+                .as_deref()
+                .map_or(-1.0, |shadow| shadow.slot_index_for(entity, ShadowLightKind::Point))
         } else {
             -1.0
         };
@@ -74,7 +77,38 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
             color_intensity: color_intensity(light.color(), light.intensity),
             spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],
-            shadow_params: [light.shadow_strength, light.shadow_softness, 0.0, 0.0],
+            shadow_cone: [light.shadow_strength, light.shadow_softness, 0.0, 0.0],
+        });
+    });
+    world.query_each::<(Entity, &WorldTransform2D, &SpotLight2D), Active, ()>(|(entity, transform, light)| {
+        if lights.len() >= MAX_LIGHTS_2D {
+            return;
+        }
+        let position = transform.position();
+        if viewport
+            .is_some_and(|viewport| !point_light_intersects_viewport(position.x, position.y, light.radius, viewport))
+        {
+            return;
+        }
+        let direction = transform.right();
+        let shadow_slot = if light.casts_shadows {
+            shadow
+                .as_deref()
+                .map_or(-1.0, |shadow| shadow.slot_index_for(entity, ShadowLightKind::Spot))
+        } else {
+            -1.0
+        };
+        lights.push(GpuLight2D {
+            position_range: [position.x, position.y, 0.0, light.radius],
+            direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_SPOT],
+            color_intensity: color_intensity(light.color(), light.intensity),
+            spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],
+            shadow_cone: [
+                light.shadow_strength,
+                light.shadow_softness,
+                light.inner_angle.cos(),
+                light.outer_angle.cos(),
+            ],
         });
     });
     lights

@@ -1,4 +1,4 @@
-// light2d/light2d.wgsl — Fullscreen 2D ambient + directional + point lighting.
+// light2d/light2d.wgsl — Fullscreen 2D ambient, directional, point, and spot lighting.
 //
 // Both vs_main and fs_main live here so they can be loaded as a single
 // wgpu::ShaderModule, following the convention in `shaders/post/`.
@@ -19,8 +19,9 @@
 // whose format does not encode on store.
 //
 // Shadow encoding: `light.spot_angles[1]` carries the shadow-map row index
-// for point lights — `-1.0` when not shadow-casting, otherwise `0.0..15.0` —
-// and `light.shadow_params.xy` carries `[shadow_strength, shadow_softness]`.
+// for point and spot lights — `-1.0` when not shadow-casting, otherwise
+// `0.0..15.0` — and `light.shadow_cone` carries `[shadow_strength,
+// shadow_softness, cos(inner_angle), cos(outer_angle)]`.
 // See `crates/acacia-light2d/src/frame_prep.rs`.
 
 // -- 2D light types --------------------------------------------------------

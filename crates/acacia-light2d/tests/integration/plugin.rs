@@ -269,10 +269,13 @@ fn gpu_light2d_size_is_80_bytes() {
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.
 #[test]
 fn gpu_light2d_type_constants() {
-    use acacia_light2d::light_buffer::{LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT};
+    use acacia_light2d::light_buffer::{
+        LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LIGHT_2D_TYPE_SPOT,
+    };
     assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0_f32);
     assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0_f32);
     assert_eq!(LIGHT_2D_TYPE_POINT, 2.0_f32);
+    assert_eq!(LIGHT_2D_TYPE_SPOT, 3.0_f32);
 }
 
 /// Phase 7 contract: when a live `GpuDevice` exists in the world,

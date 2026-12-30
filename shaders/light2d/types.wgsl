@@ -1,13 +1,14 @@
 const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
 const LIGHT_2D_TYPE_DIRECTIONAL: f32 = 1.0;
 const LIGHT_2D_TYPE_POINT: f32 = 2.0;
+const LIGHT_2D_TYPE_SPOT: f32 = 3.0;
 
 struct GpuLight2D {
     position_range:  vec4<f32>,
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
-    shadow_params:   vec4<f32>,
+    shadow_cone:     vec4<f32>,
 };
 
 struct LightBuffer2D {

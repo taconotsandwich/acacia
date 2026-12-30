@@ -8,7 +8,7 @@ fn gpu_light2d_size() {
     assert_eq!(std::mem::offset_of!(GpuLight2D, direction_type), 16);
     assert_eq!(std::mem::offset_of!(GpuLight2D, color_intensity), 32);
     assert_eq!(std::mem::offset_of!(GpuLight2D, spot_angles), 48);
-    assert_eq!(std::mem::offset_of!(GpuLight2D, shadow_params), 64);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, shadow_cone), 64);
 }
 
 #[test]
@@ -23,7 +23,7 @@ fn gpu_light2d_zeroed_is_valid() {
     assert_eq!(light.direction_type, [0.0; 4]);
     assert_eq!(light.color_intensity, [0.0; 4]);
     assert_eq!(light.spot_angles, [0.0; 4]);
-    assert_eq!(light.shadow_params, [0.0; 4]);
+    assert_eq!(light.shadow_cone, [0.0; 4]);
 }
 
 #[test]
@@ -36,4 +36,5 @@ fn type_constants_match_wgsl() {
     assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0);
     assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0);
     assert_eq!(LIGHT_2D_TYPE_POINT, 2.0);
+    assert_eq!(LIGHT_2D_TYPE_SPOT, 3.0);
 }

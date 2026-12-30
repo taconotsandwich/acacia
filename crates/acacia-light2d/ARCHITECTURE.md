@@ -17,7 +17,7 @@ Package: `acacia-lighting2d`. Zone: runtime.
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.
 - Collects shadow-caster edges once per frame and gives each shadowed
-  point light a slot and an edge range (`prepare_shadow_frame`).
+  point or spot light a slot and edge range (`prepare_shadow_frame`).
 - Uploads the lights an output sees (`prepare_lights_2d`).
 - Draws the shadow map (`AcaciaShadowRenderFeature2D`) and the lighting
   composite (`AcaciaLightRenderFeature2D`).
@@ -38,19 +38,18 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Key types
 
-- `LightPlugin2D`: registers the components and descriptors, inserts the
-  resources, schedules `prepare_shadow_frame` in `PreRender` after
-  `PropagateTransforms`, creates the GPU resources when a `GpuDevice`
+- `LightPlugin2D`: registers components and descriptors, inserts resources,
+  schedules `prepare_shadow_frame` in `PreRender` after
+  `PropagateTransforms`, initializes GPU resources when `GpuDevice`
   exists, adds the light pass to `AcaciaRenderer` and
-  `CameraSourceKind::Camera2D`, and registers a baseline hook on
-  `CameraRenderers` to reconcile its target at assembly.
-- `LightViewport2D`: the camera's world rectangle, normalized viewport,
-  exact active pixel rectangle, and `pixel_grid` (`[origin_x, origin_y,
-  snap_step, dither_step]`), used to cull point lights, rebuild and
-  quantize world positions, and anchor 4x4 ordered dithering in the shader.
-- `GpuLight2D`: the 80-byte light record; `spot_angles` carries falloff,
-  shadow slot, `falloff_bands`, and `dither`; `shadow_params` carries
-  `shadow_strength` and `shadow_softness`.
+  `CameraSourceKind::Camera2D`, and reconciles its target at assembly.
+- `LightViewport2D`: camera world rect, normalized viewport, active pixel
+  rect, and `pixel_grid` (`[origin_x, origin_y, snap_step, dither_step]`),
+  for local-light culling, world-position rebuild, and 4x4 dithering.
+- `GpuLight2D`: 80-byte light record; `spot_angles` holds falloff, shadow
+  slot, `falloff_bands`, and `dither`; `shadow_cone` holds
+  `shadow_strength`, `shadow_softness`, `cos(inner_angle)`, and
+  `cos(outer_angle)`.
 - `AcaciaLightRenderFeature2D` (`acacia::light2d`): reads `sprite_color`,
   `sprite_normal` (falling back to `(0, 0, 1)` on zero-length normals),
   and `shadow_map_2d`, uploads the 48-byte `LightViewUniform`, and writes
@@ -70,7 +69,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
    `WorldTransform2D`.
 2. Per output, `acacia-render2d` writes `LightViewport2D` and calls
    `prepare_lights_2d`, which uploads ambient, directional and visible
-   point lights into `LightBuffer2D`.
+   point and spot lights (aimed along `WorldTransform2D::right()`) into
+   `LightBuffer2D`.
 3. The sprite feature builds `AcaciaShadowRenderFeature2D` when it draws lit
    sprites; a lit `Camera2D` layer draws colour and normals.
 4. The `light2d` pass lights the sprites into the target, over the
@@ -85,14 +85,14 @@ Package: `acacia-lighting2d`. Zone: runtime.
 2. This crate does not depend on `acacia-render2d`: it owns
    `LightViewport2D` and seeds its default, and `acacia-render2d`, which
    owns `Camera2D`, writes it.
-3. A point light uploads only if its radius circle meets the viewport,
-   so an off-screen light's shadow is culled with it. Without a viewport
-   (a 3D camera's world sprites) every point light uploads.
+3. A point or spot light uploads only if its radius circle meets the
+   viewport, so an off-screen light's shadow is culled with it. Without a
+   viewport (a 3D camera's world sprites) every local light uploads.
 4. At most `MAX_LIGHTS_2D` lights upload per output. At most
    `SHADOW_LIGHT_SOFT_CAP` shadow-casting (`casts_shadows = true`) point
-   lights get a slot, taken in entity order among lights whose bounds
-   touch an edge; the edge list stops at `MAX_SHADOW_EDGES_2D`. Non-casting
-   and overflow lights upload slot -1 and cast no shadow.
+   and spot lights share the slots, sorted by `(entity.index(), kind)`
+   among lights whose bounds touch an edge; the edge list stops at
+   `MAX_SHADOW_EDGES_2D`. Non-casting and overflow lights upload slot -1.
 5. Shaders come from the baked `ShaderVariantCache`. A missing package,
    resource or device makes a pass warn and skip, never panic.
 6. Descriptor keys stay in the `acacia.render2d.*` namespace, since
@@ -120,10 +120,8 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Features
 
-- `authoring`: node authoring in `acacia-api-desc`, `acacia-binary` and
-  `acacia-node`.
-- `shader-authoring`: `shader_registry`, for
-  `acacia-light2d-shader-aot`.
+- `authoring`: node authoring in `acacia-api-desc`, `acacia-binary`, `acacia-node`.
+- `shader-authoring`: `shader_registry`, for `acacia-light2d-shader-aot`.
 
 ## Testing
 
