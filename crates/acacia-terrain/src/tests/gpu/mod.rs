@@ -464,3 +464,169 @@ fn upload_active_tiles_packs_streamed_mip_and_skips_clamped_reuploads() {
     let slot = storage.slot_for(UVec2::ZERO).unwrap();
     assert_eq!(storage.uploaded_heightmap_mip(slot), Some(1));
 }
+
+#[test]
+fn upload_active_tiles_reuploads_when_tile_handle_reloads_without_dirty_region() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let alloc = sample_allocation(HeightmapFormat::R32Float, 4);
+    let textures = allocate_terrain_textures(&gpu, alloc).expect("allocate terrain textures");
+    let mut storage = TerrainGpuStorage::new();
+    storage.replace_with(textures, alloc);
+
+    let data = sample_terrain_data(Vec::new());
+    let make_tile = |height: f32| {
+        let mut bytes = Vec::with_capacity(data.heightmap_blob_len());
+        for _ in 0..(data.heightmap_resolution * data.heightmap_resolution) {
+            bytes.extend_from_slice(&height.to_le_bytes());
+        }
+        let mut tile_data = TerrainTileData {
+            coord: UVec2::ZERO,
+            heightmap: bytes,
+            heightmap_mips: Vec::new(),
+            splatmaps: vec![vec![255u8; data.splatmap_blob_len()]],
+            hole_mask: HoleMask::new(data.heightmap_resolution),
+            detail_density: Vec::new(),
+            normal_map: Vec::new(),
+        };
+        rebuild_derived_tile_data(
+            &mut tile_data,
+            data.heightmap_format,
+            data.height_range,
+            data.tile_world_size,
+        )
+        .expect("build derived terrain tile data");
+        tile_data
+    };
+
+    let terrain_handle = loaded(AssetId::new(), data.clone());
+    let tile_handle = loaded(AssetId::new(), make_tile(1.0));
+
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainTile>("TerrainTile");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    world.register_component::<Parent>("Parent");
+    world.insert_resource(gpu.clone());
+
+    let terrain_entity = world.spawn();
+    world.add_component(terrain_entity, sample_terrain_component(terrain_handle));
+    world.add_component(terrain_entity, storage);
+
+    let tile_entity = world.spawn();
+    let mut tile = TerrainTile::unloaded(UVec2::ZERO);
+    tile.state = TileState::Active;
+    tile.tile_data = Some(tile_handle.clone());
+    world.add_component(tile_entity, tile);
+    world.add_component(tile_entity, Parent(terrain_entity));
+
+    upload_active_tiles_system(&mut world);
+    let steady_before = gpu.transfer_statistics();
+    upload_active_tiles_system(&mut world);
+    let steady_after = gpu.transfer_statistics();
+    assert_eq!(steady_after.staged_texture_bytes, steady_before.staged_texture_bytes);
+
+    assert!(acacia_loader::engine::handle_reload_with(&tile_handle, make_tile(7.0)));
+    let reload_before = gpu.transfer_statistics();
+    upload_active_tiles_system(&mut world);
+    let reload_after = gpu.transfer_statistics();
+    assert!(
+        reload_after.staged_texture_bytes > reload_before.staged_texture_bytes,
+        "reloading a tile handle in place must re-upload tile GPU textures without dirty_region"
+    );
+
+    let post_before = gpu.transfer_statistics();
+    upload_active_tiles_system(&mut world);
+    let post_after = gpu.transfer_statistics();
+    assert_eq!(post_after.staged_texture_bytes, post_before.staged_texture_bytes);
+}
+
+#[test]
+fn upload_terrain_layer_textures_resolves_bare_handle_and_reuploads_on_reload() {
+    struct SolidRgba8Loader(u32);
+    impl acacia_loader::AssetLoader for SolidRgba8Loader {
+        type Asset = acacia_image::Texture;
+        fn extensions(&self) -> &[&str] {
+            &["raw"]
+        }
+        fn load(
+            &self,
+            bytes: &[u8],
+            _ctx: &mut acacia_loader::LoadContext,
+        ) -> Result<Self::Asset, acacia_loader::error::AssetError> {
+            let fill = bytes.first().copied().unwrap_or(0);
+            Ok(acacia_image::engine::texture_new(
+                self.0,
+                self.0,
+                ImageFormat::Rgba8,
+                vec![fill; (self.0 * self.0 * 4) as usize],
+                Vec::new(),
+            ))
+        }
+    }
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let res = 5u32;
+    let alloc = sample_allocation(HeightmapFormat::R32Float, res);
+    let textures = allocate_terrain_textures(&gpu, alloc).expect("allocate terrain textures");
+    let mut storage = TerrainGpuStorage::new();
+    storage.replace_with(textures, alloc);
+
+    let mut server = acacia_loader::AssetServer::new();
+    server.register_loader(SolidRgba8Loader(res));
+    let albedo_id = AssetId::new();
+    let canonical = server.load_from_bytes::<acacia_image::Texture>(albedo_id, &[64]);
+    assert!(canonical.get().is_some());
+
+    // Bare handle mirrors what TerrainDataLoader constructs for layer textures.
+    let layer = TerrainLayer::new("grass", Handle::new(albedo_id), Vec2::ONE);
+    let data = loaded(AssetId::new(), sample_terrain_data(vec![layer]));
+
+    let mut world = World::new();
+    world.register_component::<Terrain3D>("Terrain3D");
+    world.register_component::<TerrainGpuStorage>("TerrainGpuStorage");
+    world.insert_resource(gpu.clone());
+    world.insert_resource(server);
+
+    let entity = world.spawn();
+    world.add_component(entity, sample_terrain_component(data));
+    world.add_component(entity, storage);
+
+    let first_before = gpu.transfer_statistics();
+    upload_terrain_layer_textures_system(&mut world);
+    let first_after = gpu.transfer_statistics();
+    assert!(
+        first_after.staged_texture_bytes > first_before.staged_texture_bytes,
+        "bare layer handle must resolve via AssetServer::canonical_handle and upload"
+    );
+
+    let steady_before = gpu.transfer_statistics();
+    upload_terrain_layer_textures_system(&mut world);
+    let steady_after = gpu.transfer_statistics();
+    assert_eq!(steady_after.staged_texture_bytes, steady_before.staged_texture_bytes);
+
+    let updated = acacia_image::engine::texture_new(
+        res,
+        res,
+        ImageFormat::Rgba8,
+        vec![200u8; (res * res * 4) as usize],
+        Vec::new(),
+    );
+    assert!(acacia_loader::engine::handle_reload_with(&canonical, updated));
+
+    let reload_before = gpu.transfer_statistics();
+    upload_terrain_layer_textures_system(&mut world);
+    let reload_after = gpu.transfer_statistics();
+    assert!(
+        reload_after.staged_texture_bytes > reload_before.staged_texture_bytes,
+        "reloading a layer texture with the same AssetId must re-upload via Arc::ptr_eq"
+    );
+
+    let post_before = gpu.transfer_statistics();
+    upload_terrain_layer_textures_system(&mut world);
+    let post_after = gpu.transfer_statistics();
+    assert_eq!(post_after.staged_texture_bytes, post_before.staged_texture_bytes);
+}

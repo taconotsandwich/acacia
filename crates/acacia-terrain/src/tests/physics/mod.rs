@@ -574,4 +574,141 @@ fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
     assert!(!tile.pending_collider_rebuild);
 }
 
+#[test]
+fn collider_rebuilds_when_tile_handle_reloads_without_pending_latch() {
+    let mut world = World::new();
+    register_terrain_components(&mut world);
+    let parent = spawn_terrain_with_loaded_data(&mut world);
+    let tile_entity = world.spawn();
+
+    let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&tile_handle);
+    acacia_loader::engine::handle_set_loaded(&tile_handle, build_tile(4, HeightmapFormat::R16Unorm));
+
+    world.add_component(
+        tile_entity,
+        TerrainTile {
+            coord: UVec2::ZERO,
+            state: TileState::Active,
+            tile_data: Some(tile_handle.clone()),
+            dirty_region: None,
+            pending_collider_rebuild: false,
+            target_mip: 0,
+            scripted: false,
+        },
+    );
+    world.add_component(tile_entity, Parent(parent));
+
+    sync_terrain_colliders_system(&mut world);
+    let ColliderShape3D::Heightfield { heights: initial, .. } = world
+        .get_component::<Collider3D>(tile_entity)
+        .expect("initial collider")
+        .shape()
+        .clone()
+    else {
+        panic!("expected heightfield");
+    };
+    assert!(initial[0][0].abs() < 1e-3);
+
+    // Reload the tile data in place without setting pending_collider_rebuild.
+    let mut updated = build_tile(4, HeightmapFormat::R16Unorm);
+    for chunk in updated.heightmap.as_chunks_mut::<2>().0 {
+        *chunk = (u16::MAX / 2).to_le_bytes();
+    }
+    assert!(acacia_loader::engine::handle_reload_with(&tile_handle, updated));
+
+    sync_terrain_colliders_system(&mut world);
+    let ColliderShape3D::Heightfield { heights: reloaded, .. } = world
+        .get_component::<Collider3D>(tile_entity)
+        .expect("reloaded collider")
+        .shape()
+        .clone()
+    else {
+        panic!("expected heightfield");
+    };
+    assert!(
+        (reloaded[0][0] - 5.0).abs() < 0.1,
+        "reloading tile data in place must rebuild collider without pending_collider_rebuild, got {}",
+        reloaded[0][0]
+    );
+}
+
+#[test]
+fn collider_updates_material_scale_and_origin_when_terrain_data_reloads() {
+    let mut world = World::new();
+    register_terrain_components(&mut world);
+    let parent = spawn_terrain_with_loaded_data(&mut world);
+    let terrain_handle = world
+        .get_component::<Terrain3D>(parent)
+        .expect("terrain")
+        .terrain_data
+        .clone();
+    let tile_entity = world.spawn();
+
+    let tile_handle = Handle::<TerrainTileData>::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&tile_handle);
+    acacia_loader::engine::handle_set_loaded(&tile_handle, build_tile(4, HeightmapFormat::R16Unorm));
+
+    world.add_component(
+        tile_entity,
+        TerrainTile {
+            coord: UVec2::new(1, 0),
+            state: TileState::Active,
+            tile_data: Some(tile_handle),
+            dirty_region: None,
+            pending_collider_rebuild: false,
+            target_mip: 0,
+            scripted: false,
+        },
+    );
+    world.add_component(tile_entity, Parent(parent));
+
+    sync_terrain_colliders_system(&mut world);
+    let before_collider = world.get_component::<Collider3D>(tile_entity).unwrap().clone();
+    assert!((before_collider.friction() - 1.0).abs() < f32::EPSILON);
+    assert_eq!(
+        world
+            .get_component::<Transform3D>(tile_entity)
+            .unwrap()
+            .local_position(),
+        Vec3::new(64.0, 0.0, 0.0)
+    );
+
+    let mut reloaded_data = terrain_handle.get().unwrap().as_ref().clone();
+    reloaded_data.tile_world_size = 128.0;
+    reloaded_data.friction = 0.25;
+    reloaded_data.restitution = 0.6;
+    reloaded_data.collision_filter = CollisionFilter {
+        membership: 0b11,
+        mask: 0b10,
+    };
+    assert!(acacia_loader::engine::handle_reload_with(
+        &terrain_handle,
+        reloaded_data
+    ));
+
+    sync_terrain_colliders_system(&mut world);
+    let after_collider = world.get_component::<Collider3D>(tile_entity).unwrap().clone();
+    assert!((after_collider.friction() - 0.25).abs() < f32::EPSILON);
+    assert!((after_collider.restitution() - 0.6).abs() < f32::EPSILON);
+    assert_eq!(
+        after_collider.filter(),
+        CollisionFilter {
+            membership: 0b11,
+            mask: 0b10,
+        }
+    );
+    let ColliderShape3D::Heightfield { scale, .. } = after_collider.shape() else {
+        panic!("expected heightfield");
+    };
+    assert_eq!(*scale, Vec3::new(128.0, 1.0, 128.0));
+    assert_eq!(
+        world
+            .get_component::<Transform3D>(tile_entity)
+            .unwrap()
+            .local_position(),
+        Vec3::new(128.0, 0.0, 0.0)
+    );
+}
+
 mod enablement;

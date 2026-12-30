@@ -17,11 +17,11 @@
 //! Runs at [`acacia_ecs::Phase::PreRender`] every frame.
 //! Per-layer-slot bookkeeping in
 //! [`crate::TerrainGpuStorage::uploaded_layer_textures`] tracks the
-//! [`acacia_core::AssetId`] of the texture currently resident in
-//! each slot, so unchanged layers skip GPU re-upload (the common
-//! case after the first frame). A `terrain.toml` hot-reload that
-//! swaps a layer texture invalidates the slot and the new texture
-//! flows up on the next tick.
+//! [`acacia_core::AssetId`] and uploaded `Arc<Texture>` currently
+//! resident in each slot, so unchanged layers skip GPU re-upload (the
+//! common case after the first frame). Reloading a `TerrainData` asset
+//! with a different layer texture or hot-reloading a texture in place
+//! invalidates the slot and uploads the new texture on the next tick.
 //!
 //! ## Source format constraints
 //!
@@ -34,11 +34,13 @@
 //! ASTC4x4, ETC2) are rejected with a warning until the texture-
 //! array layout is extended to carry the matching format.
 
-use acacia_core::ComponentTypeId;
+use std::sync::Arc;
+
+use acacia_core::{AssetId, ComponentTypeId};
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
 use acacia_image::{ImageFormat, Texture};
-use acacia_loader::Handle;
+use acacia_loader::{AssetServer, Handle};
 
 use crate::components::Terrain3D;
 use crate::gpu_storage::TerrainGpuStorage;
@@ -79,6 +81,8 @@ struct LayerUploadJob {
     channel: u8,
     /// Asset UUID for cache bookkeeping.
     uuid: uuid::Uuid,
+    /// Uploaded `Arc<Texture>` stored for `Arc::ptr_eq` reload detection.
+    image: Arc<Texture>,
     /// Raw pixel data, expected to be `layer_resolution * layer_resolution * 4`
     /// bytes (`Rgba8`).
     pixels: Vec<u8>,
@@ -157,7 +161,7 @@ fn build_plan(world: &mut World) -> LayerUploadPlan {
 
 #[allow(clippy::too_many_arguments)]
 fn collect_layer_upload(
-    _world: &World,
+    world: &World,
     plan: &mut LayerUploadPlan,
     terrain_entity: acacia_core::Entity,
     slot: u32,
@@ -167,15 +171,18 @@ fn collect_layer_upload(
     expected_resolution: u32,
 ) {
     let asset_id = handle.id();
-    let uuid = asset_id.value();
-    // Skip if the same UUID is already resident.
-    if storage.uploaded_layer_texture(slot, channel) == Some(uuid) {
+    if asset_id == AssetId::NIL {
         return;
     }
-    let Some(image) = handle.get() else {
+    let canonical = AssetServer::canonical_handle(world.get_resource::<AssetServer>().as_deref(), handle);
+    let Some(image) = canonical.get() else {
         // Asset not yet loaded; retry next tick.
         return;
     };
+    let uuid = asset_id.value();
+    if storage.is_layer_texture_current(slot, channel, uuid, &image) {
+        return;
+    }
     let format = acacia_image::engine::texture_format(&image);
     if format != ImageFormat::Rgba8 {
         tracing::warn!(
@@ -195,12 +202,14 @@ fn collect_layer_upload(
         );
         return;
     }
+    let pixels = acacia_image::engine::texture_data(&image).to_vec();
     plan.uploads.push(LayerUploadJob {
         terrain_entity,
         slot,
         channel,
         uuid,
-        pixels: acacia_image::engine::texture_data(&image).to_vec(),
+        image,
+        pixels,
     });
 }
 
@@ -249,7 +258,13 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
             },
         );
         match result {
-            Ok(_) => uploaded.push((job.terrain_entity, job.slot, job.channel, job.uuid)),
+            Ok(_) => uploaded.push((
+                job.terrain_entity,
+                job.slot,
+                job.channel,
+                job.uuid,
+                Arc::clone(&job.image),
+            )),
             Err(error) => tracing::warn!(
                 %error,
                 slot = job.slot,
@@ -258,9 +273,9 @@ fn apply_plan(world: &mut World, plan: &mut LayerUploadPlan) {
             ),
         }
     }
-    for (terrain_entity, slot, channel, uuid) in uploaded {
+    for (terrain_entity, slot, channel, uuid, image) in uploaded {
         if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
-            storage.mark_layer_texture_uploaded(slot, channel, uuid);
+            storage.mark_layer_texture_arc_uploaded(slot, channel, uuid, image);
         }
     }
     plan.uploads.clear();

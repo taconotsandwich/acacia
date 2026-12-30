@@ -23,6 +23,8 @@
 //! reuse it. The system batches the release pass at the end so the
 //! slot bookkeeping is consistent with the texture-array state.
 
+use std::sync::Arc;
+
 use acacia_core::{ComponentTypeId, Entity};
 use acacia_ecs::hierarchy::Parent;
 use acacia_ecs::world::World;
@@ -30,6 +32,7 @@ use acacia_gpu::GpuDevice;
 use glam::UVec2;
 
 use crate::components::{Terrain3D, TerrainTile, TexelRect, TileState};
+use crate::data::TerrainTileData;
 use crate::gpu_storage::TerrainGpuStorage;
 use crate::upload::{
     SPLATMAP_CHUNKS_PER_TILE, upload_tile_heightmap_mip, upload_tile_heightmap_rect, upload_tile_normal_map,
@@ -76,6 +79,8 @@ struct UploadJob {
     coord: UVec2,
     slot: u32,
     new_slot: bool,
+    tile_reloaded: bool,
+    tile_data_arc: Arc<TerrainTileData>,
     dirty_region: Option<TexelRect>,
     heightmap: Vec<u8>,
     /// Complete precomputed mip chain. `heightmap_mips[i]` is mip
@@ -166,14 +171,15 @@ fn schedule_upload(
         return;
     }
 
-    // Decide whether to upload at all this frame. Three independent
+    // Decide whether to upload at all this frame. Four independent
     // reasons trigger a write:
     // - No slot yet: first-time upload (full tile, target mip).
     // - `dirty_region.is_some()`: authoring sub-rect upload.
-    // - The streaming system's target mip is finer than what we
-    //   already uploaded: refine progressively.
+    // - The streaming system's target mip changed: refine/coarsen.
+    // - The tile's `Arc<TerrainTileData>` reloaded in place: full re-upload.
     let existing_slot = storage.slot_for(tile.coord);
     let dirty = tile.dirty_region;
+    let tile_reloaded = existing_slot.is_some_and(|s| !storage.uploaded_tile_data_matches(s, &tile_data));
     let already_uploaded_mip = existing_slot.and_then(|s| storage.uploaded_heightmap_mip(s));
     let max_gpu_mip = storage
         .textures()
@@ -185,13 +191,13 @@ fn schedule_upload(
         (Some(_), None) => true,
         (Some(_), Some(uploaded)) => uploaded != desired_mip,
     };
-    let needs_upload = existing_slot.is_none() || dirty.is_some() || mip_needs_refresh;
+    let needs_upload = existing_slot.is_none() || dirty.is_some() || mip_needs_refresh || tile_reloaded;
     if !needs_upload {
         return;
     }
     drop(storage);
 
-    let upload_tile = if dirty.is_some() {
+    let (upload_tile, uploaded_arc) = if dirty.is_some() {
         let mut refreshed = tile_data.as_ref().clone();
         if let Err(err) = crate::tile_loader::derived::rebuild_derived_tile_data(
             &mut refreshed,
@@ -212,9 +218,10 @@ fn schedule_upload(
             );
             return;
         }
-        refreshed
+        let published_arc = tile_data_handle.get().unwrap_or_else(|| Arc::new(refreshed.clone()));
+        (refreshed, published_arc)
     } else {
-        tile_data.as_ref().clone()
+        (tile_data.as_ref().clone(), Arc::clone(&tile_data))
     };
     if let Err(err) =
         crate::tile_loader::derived::validate_derived_tile_data(&upload_tile, terrain_data.heightmap_format)
@@ -254,6 +261,8 @@ fn schedule_upload(
         coord: tile.coord,
         slot,
         new_slot,
+        tile_reloaded,
+        tile_data_arc: uploaded_arc,
         dirty_region: dirty,
         heightmap: upload_tile.heightmap,
         heightmap_mips: upload_tile.heightmap_mips,
@@ -290,6 +299,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     // Bridges the immutable-borrow upload loop with the mutable
     // bookkeeping loop further down.
     let mut mip_writes: Vec<(Entity, u32, u32)> = Vec::new();
+    let mut tile_data_writes: Vec<(Entity, u32, Arc<TerrainTileData>)> = Vec::new();
     // Same idea, but for normal-map uploads. Records the
     // `(terrain_entity, slot)` pair for every job that successfully
     // wrote a normal-map payload so the post-pass can flip the storage's
@@ -334,7 +344,8 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
             // mip 1 lives at index 0 of heightmap_mips, etc.
             &job.heightmap_mips[(effective_mip - 1) as usize][..]
         };
-        let use_partial_heightmap_rect = effective_mip == 0 && storage.uploaded_heightmap_mip(job.slot) == Some(0);
+        let use_partial_heightmap_rect =
+            !job.tile_reloaded && effective_mip == 0 && storage.uploaded_heightmap_mip(job.slot) == Some(0);
         let result = if let Some(rect) = job.dirty_region
             && use_partial_heightmap_rect
         {
@@ -373,7 +384,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 break;
             }
             let chunk_idx = chunk_idx as u32;
-            let splat_result = if let Some(rect) = job.dirty_region {
+            let splat_result = if let Some(rect) = job.dirty_region
+                && !job.tile_reloaded
+            {
                 upload_tile_splatmap_chunk_rect(&gpu, textures, job.slot, chunk_idx, rect, chunk)
             } else {
                 upload_tile_splatmap_chunk(&gpu, textures, job.slot, chunk_idx, chunk)
@@ -401,9 +414,9 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 job.coord,
             );
         }
-        // Upload required baked normals on first activation and whenever an
-        // authoring edit rebuilds the derived payload.
-        if job.dirty_region.is_some() || !storage.has_normal_map_for_slot(job.slot) {
+        // Upload required baked normals on first activation, on an in-place
+        // tile reload, or whenever an authoring edit rebuilds derived data.
+        if job.tile_reloaded || job.dirty_region.is_some() || !storage.has_normal_map_for_slot(job.slot) {
             match upload_tile_normal_map(&gpu, textures, job.slot, &job.normal_map) {
                 Ok(()) => normal_map_writes.push((job.terrain_entity, job.slot)),
                 Err(err) => {
@@ -420,10 +433,11 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
                 failed_new_slots.push((job.terrain_entity, job.coord));
             }
         } else {
-            // Record the mip we actually wrote so the next-tick
+            // Record the mip and Arc we actually wrote so the next-tick
             // scheduler can skip re-issuing the same upload until the
-            // target changes (camera movement) or the slot rebinds.
+            // target changes, the tile reloads, or the slot rebinds.
             mip_writes.push((job.terrain_entity, job.slot, effective_mip));
+            tile_data_writes.push((job.terrain_entity, job.slot, Arc::clone(&job.tile_data_arc)));
             successful_tile_uploads.push(job.tile_entity);
         }
     }
@@ -446,6 +460,11 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     for (terrain_entity, slot, mip) in mip_writes {
         if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
             storage.mark_heightmap_mip_uploaded(slot, mip);
+        }
+    }
+    for (terrain_entity, slot, tile_data_arc) in tile_data_writes {
+        if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(terrain_entity) {
+            storage.mark_tile_data_uploaded(slot, tile_data_arc);
         }
     }
     // Same idea for normal-map uploads: mark the slot as having data
@@ -490,7 +509,7 @@ fn apply_upload_plan(world: &mut World, plan: &mut UploadPlan) {
     let terrain_entities: Vec<acacia_core::Entity> = collect_terrains_with_storage(world);
     for terrain_entity in &terrain_entities {
         let grid_size = match world.get_component::<Terrain3D>(*terrain_entity) {
-            Some(t) => t.grid_size,
+            Some(t) => t.terrain_data.get().map_or(t.grid_size, |d| d.grid_size),
             None => continue,
         };
         if let Some(mut storage) = world.get_component_mut::<TerrainGpuStorage>(*terrain_entity) {

@@ -32,15 +32,18 @@
 //! `4` (one corner of any grid).
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use acacia_core::ComponentTypeId;
 use acacia_ecs::Component;
 use acacia_ecs::world::World;
 use acacia_gpu::GpuDevice;
+use acacia_image::Texture;
 use glam::UVec2;
 use thiserror::Error;
 
 use crate::components::Terrain3D;
+use crate::data::TerrainTileData;
 use crate::hole_mask::HoleMask;
 use crate::streaming::TerrainGpuReleaseQueue;
 use crate::upload::{TerrainGpuAllocation, TerrainGpuTextures, allocate_terrain_textures};
@@ -53,6 +56,12 @@ pub const MIN_TILE_CAPACITY: u32 = 4;
 /// Default per-layer texture resolution when no inspector override
 /// is present: the mid-range authoring target.
 pub const DEFAULT_LAYER_RESOLUTION: u32 = 1024;
+
+#[derive(Debug)]
+struct UploadedLayerTexture {
+    uuid: uuid::Uuid,
+    image: Option<Arc<Texture>>,
+}
 
 /// Per-terrain GPU resource component. One per [`Terrain3D`] entity.
 ///
@@ -72,12 +81,16 @@ pub struct TerrainGpuStorage {
     /// for a given tile.
     tile_slots: HashMap<UVec2, u32>,
     /// Per-layer-slot bookkeeping for the layer texture upload
-    /// system. Records `(layer_slot_index, asset_uuid)` for each
-    /// uploaded slot so a hot-reload that swaps the underlying
-    /// texture handle invalidates the cache and re-uploads. The
-    /// key is `(slot, channel)` where `channel == 0` for albedo
+    /// system. Records `(asset_uuid, uploaded_arc)` for each uploaded
+    /// slot so a hot-reload that swaps the asset's `Arc<Texture>` or
+    /// replaces the texture UUID invalidates the cache and re-uploads.
+    /// The key is `(slot, channel)` where `channel == 0` for albedo
     /// and `channel == 1` for normal.
-    uploaded_layer_textures: HashMap<(u32, u8), uuid::Uuid>,
+    uploaded_layer_textures: HashMap<(u32, u8), UploadedLayerTexture>,
+    /// Last `Arc<TerrainTileData>` uploaded into each tile slot, retained
+    /// so pointer comparison (`Arc::ptr_eq`) reliably detects in-place
+    /// tile reloads without relying on a raw address that could be reused.
+    uploaded_tile_data: HashMap<u32, Arc<TerrainTileData>>,
     /// Currently-uploaded heightmap mip level per tile slot.
     /// The streaming system targets a coarser mip for distant
     /// tiles and refines as the camera approaches; the upload
@@ -207,6 +220,7 @@ impl TerrainGpuStorage {
         let slot = self.tile_slots.remove(&coord);
         if let Some(s) = slot {
             self.uploaded_heightmap_mip.remove(&s);
+            self.uploaded_tile_data.remove(&s);
             // The next occupant must upload its own normal map; drop
             // the marker so `has_any_normal_map` stays accurate.
             self.normal_map_slots.remove(&s);
@@ -242,6 +256,7 @@ impl TerrainGpuStorage {
         self.last_alloc = Some(alloc);
         self.tile_slots.clear();
         self.uploaded_layer_textures.clear();
+        self.uploaded_tile_data.clear();
         // Mip bookkeeping is per-slot and stale across reallocations.
         self.uploaded_heightmap_mip.clear();
         // Same reasoning for normal-map bookkeeping: the underlying
@@ -267,14 +282,61 @@ impl TerrainGpuStorage {
     /// slot, or `None` otherwise. `channel == 0` is albedo, `1` is
     /// normal.
     pub fn uploaded_layer_texture(&self, slot: u32, channel: u8) -> Option<uuid::Uuid> {
-        self.uploaded_layer_textures.get(&(slot, channel)).copied()
+        self.uploaded_layer_textures
+            .get(&(slot, channel))
+            .map(|entry| entry.uuid)
     }
 
     /// Record that the layer-upload system has written `uuid` into
     /// `(layer_slot, channel)`. Used by the upload system to avoid
     /// re-uploading the same texture every frame.
     pub fn mark_layer_texture_uploaded(&mut self, slot: u32, channel: u8, uuid: uuid::Uuid) {
-        self.uploaded_layer_textures.insert((slot, channel), uuid);
+        self.uploaded_layer_textures
+            .insert((slot, channel), UploadedLayerTexture { uuid, image: None });
+    }
+
+    /// Returns `true` when `(slot, channel)` already holds the exact
+    /// uploaded `Arc<Texture>` for `uuid`.
+    pub(crate) fn is_layer_texture_current(
+        &self,
+        slot: u32,
+        channel: u8,
+        uuid: uuid::Uuid,
+        image: &Arc<Texture>,
+    ) -> bool {
+        self.uploaded_layer_textures
+            .get(&(slot, channel))
+            .is_some_and(|entry| entry.uuid == uuid && entry.image.as_ref().is_some_and(|arc| Arc::ptr_eq(arc, image)))
+    }
+
+    /// Record that `(slot, channel)` holds `image` for `uuid`.
+    pub(crate) fn mark_layer_texture_arc_uploaded(
+        &mut self,
+        slot: u32,
+        channel: u8,
+        uuid: uuid::Uuid,
+        image: Arc<Texture>,
+    ) {
+        self.uploaded_layer_textures.insert(
+            (slot, channel),
+            UploadedLayerTexture {
+                uuid,
+                image: Some(image),
+            },
+        );
+    }
+
+    /// Returns `true` when `slot` already holds the exact uploaded
+    /// `Arc<TerrainTileData>` instance.
+    pub(crate) fn uploaded_tile_data_matches(&self, slot: u32, tile_data: &Arc<TerrainTileData>) -> bool {
+        self.uploaded_tile_data
+            .get(&slot)
+            .is_some_and(|uploaded| Arc::ptr_eq(uploaded, tile_data))
+    }
+
+    /// Record that `slot` now holds `tile_data`.
+    pub(crate) fn mark_tile_data_uploaded(&mut self, slot: u32, tile_data: Arc<TerrainTileData>) {
+        self.uploaded_tile_data.insert(slot, tile_data);
     }
 
     /// Currently-uploaded heightmap mip level for `slot`, or

@@ -52,12 +52,16 @@ Package: `acacia-terrain3d`. Zone: runtime.
    hysteresis band and enforces `memory_budget_mb`; then
    `sync_terrain_colliders_system` (`physics-3d`).
 2. `TerrainRenderPlugin3D`, `PreRender`: drain the release queue, allocate
-   `TerrainGpuStorage`, upload active tiles (whole, or the `dirty_region` an
-   edit left) and layer textures, build grid meshes. The features draw the
-   clipmap rings around the camera from the texture arrays.
-3. An edit (`acacia-terrain3d-ffi` running the `authoring` tools) swaps an
-   edited `TerrainTileData` copy into its handle and marks `dirty_region`; the
-   upload clears it and latches `pending_collider_rebuild`.
+   `TerrainGpuStorage`, upload active tiles (whole, on `Arc::ptr_eq` reload, or
+   the `dirty_region` an edit left) and layer textures resolved through
+   `AssetServer::canonical_handle` with `Arc::ptr_eq` reload detection, build
+   grid meshes. The features draw the clipmap rings around the camera from the
+   texture arrays.
+3. `sync_terrain_colliders_system` retains the built `Arc<TerrainTileData>` and
+   `Arc<TerrainData>` inputs per collider so tile and `TerrainData` reloads
+   rebuild colliders without `render-3d`. An authoring edit swaps an edited
+   `TerrainTileData` copy into its handle and marks `dirty_region`; the upload
+   clears it and latches `pending_collider_rebuild`.
 
 ## Invariants and decisions
 

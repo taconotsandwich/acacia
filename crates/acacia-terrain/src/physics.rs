@@ -35,7 +35,10 @@
 //! The failure mode "Rapier collider for hole-only tile" is exercised
 //! by the `all_holes_produces_all_sentinel_heights_without_panic` test.
 
-use acacia_core::Entity;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use acacia_core::{Entity, Resource};
 use acacia_ecs::Transform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Component};
@@ -208,6 +211,36 @@ fn decode_height_grid(
     rows
 }
 
+/// Retained input snapshots for every live `TerrainCollider` entity.
+///
+/// Storing the `Arc<TerrainTileData>` and `Arc<TerrainData>` actually built
+/// into each tile's `Collider3D` lets `sync_terrain_colliders_system` detect
+/// in-place asset reloads via `Arc::ptr_eq` even without `render-3d`, while
+/// keeping `TerrainCollider` a zero-sized marker component.
+#[derive(Debug, Default)]
+struct TerrainColliderCache {
+    entries: HashMap<Entity, BuiltColliderInputs>,
+}
+
+impl Resource for TerrainColliderCache {}
+
+#[derive(Debug, Clone)]
+struct BuiltColliderInputs {
+    tile_data: Arc<TerrainTileData>,
+    terrain_data: Arc<TerrainData>,
+    origin: Vec3,
+    collision_resolution: u32,
+}
+
+impl BuiltColliderInputs {
+    fn matches(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.tile_data, &other.tile_data)
+            && Arc::ptr_eq(&self.terrain_data, &other.terrain_data)
+            && self.origin == other.origin
+            && self.collision_resolution == other.collision_resolution
+    }
+}
+
 /// ECS sync system: for each `TerrainTile` whose state is `Active` under an
 /// enabled [`Terrain3D`], ensure a heightfield `Collider3D` +
 /// `TerrainCollider` marker are present. For any other tile, remove both.
@@ -222,6 +255,34 @@ pub fn sync_terrain_colliders_system(world: &mut World) {
     let work = collect_collider_work(world);
     for action in work {
         apply_collider_action(world, action);
+    }
+    prune_dead_collider_cache_entries(world);
+}
+
+fn ensure_collider_cache(world: &mut World) {
+    if world.get_resource::<TerrainColliderCache>().is_none() {
+        world.insert_resource(TerrainColliderCache::default());
+    }
+}
+
+fn prune_dead_collider_cache_entries(world: &mut World) {
+    let dead: Vec<Entity> = world
+        .get_resource::<TerrainColliderCache>()
+        .map(|cache| {
+            cache
+                .entries
+                .keys()
+                .copied()
+                .filter(|entity| !world.is_alive(*entity))
+                .collect()
+        })
+        .unwrap_or_default();
+    if !dead.is_empty()
+        && let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>()
+    {
+        for entity in dead {
+            cache.entries.remove(&entity);
+        }
     }
 }
 
@@ -245,77 +306,65 @@ enum ColliderActionKind {
     /// `physics_sync_3d` system reads them when it inserts the Rapier
     /// collider so the per-terrain physics material lands on the
     /// actual collision shape.
-    Insert(Collider3D, Vec3),
-    /// Re-decode the heightmap and overwrite the shape of the existing
-    /// [`Collider3D`] in place. Emitted when the upload system has
-    /// just cleared a `dirty_region` on an `Active` tile (i.e. an
-    /// authoring stroke ended). The collider's other settings, the
-    /// `Transform3D` and the [`TerrainCollider`]
-    /// marker are left untouched so other systems observing the
-    /// tile do not see a transient teardown.
-    Rebuild(ColliderShape3D),
+    Insert(Collider3D, Vec3, BuiltColliderInputs),
+    /// Re-decode the heightmap and replace the existing [`Collider3D`]
+    /// and its `Transform3D` origin in place. Emitted when an authoring
+    /// stroke ended (`pending_collider_rebuild`) or when the tile or
+    /// `TerrainData` asset reloaded in place. The [`TerrainCollider`]
+    /// marker is left untouched so other systems observing the tile do
+    /// not see a transient teardown.
+    Rebuild(Collider3D, Vec3, BuiltColliderInputs),
     /// Stroke-end latch is set but the rebuild inputs are no longer
     /// resolvable (handle evicted, parent missing, terrain data
     /// dropped). Clear the latch anyway so the sync stops retrying
     /// the rebuild every tick. A future stroke will re-set the latch
     /// once the tile data is live again.
-    ///
-    /// We pick the "clear immediately" policy over a retry-with-cap
-    /// because the failure modes are all "the world moved on": the
-    /// tile got evicted between persistence and physics, the parent
-    /// terrain despawned, etc. Retrying a few more ticks is unlikely
-    /// to make the inputs reappear; if they DO reappear the next
-    /// stroke will latch again naturally.
     ClearStaleRebuildLatch,
     Remove,
 }
 
 fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
     let mut work = Vec::new();
+    let cache = world.get_resource::<TerrainColliderCache>();
     world.query_each::<(Entity, &TerrainTile, Option<&TerrainCollider>), Active, ()>(|(entity, tile, marker)| {
         let has_marker = marker.is_some();
         let terrain_active = parent_terrain_is_active(world, entity);
         let should_have_collider = tile.state == TileState::Active && terrain_active;
         if should_have_collider && !has_marker {
-            if let Some((shape, origin, settings)) = build_collider_for_tile(world, entity, tile) {
+            if let Some(inputs) = resolve_collider_inputs(world, entity, tile) {
+                let (collider, origin) = build_collider_from_inputs(&inputs);
                 work.push(ColliderAction {
                     entity,
-                    kind: ColliderActionKind::Insert(settings.with_shape(shape), origin),
+                    kind: ColliderActionKind::Insert(collider, origin, inputs),
                 });
             }
-        } else if should_have_collider && has_marker && tile.pending_collider_rebuild {
-            // Stroke-end rebuild: an authoring tool modified the
-            // heightmap during the previous frame and the upload
-            // system has now flushed the GPU dirty rect; rebuild
-            // the heightfield collider so the physics surface
-            // matches the visible mesh.
-            if let Some((shape, _origin, _settings)) = build_collider_for_tile(world, entity, tile) {
-                work.push(ColliderAction {
-                    entity,
-                    kind: ColliderActionKind::Rebuild(shape),
-                });
-            } else {
-                // The latch is set but we cannot rebuild — the
-                // tile's data handle / parent terrain is no
-                // longer resolvable. Without this branch the
-                // latch would stay set forever and the sync would
-                // retry a rebuild it cannot make every tick.
-                // Clear the latch so the pipeline returns to
-                // steady state. Logged at warn so the editor
-                // surfaces the misordering if it ever happens
-                // outside the eviction race.
-                tracing::warn!(
-                    "sync_terrain_colliders_system: clearing stale \
+        } else if should_have_collider && has_marker {
+            let current_inputs = resolve_collider_inputs(world, entity, tile);
+            let cached_matches = match (&current_inputs, cache.as_ref().and_then(|c| c.entries.get(&entity))) {
+                (Some(current), Some(cached)) => cached.matches(current),
+                _ => false,
+            };
+            let needs_rebuild = tile.pending_collider_rebuild || (current_inputs.is_some() && !cached_matches);
+            if needs_rebuild {
+                if let Some(inputs) = current_inputs {
+                    let (collider, origin) = build_collider_from_inputs(&inputs);
+                    work.push(ColliderAction {
+                        entity,
+                        kind: ColliderActionKind::Rebuild(collider, origin, inputs),
+                    });
+                } else {
+                    tracing::warn!(
+                        "sync_terrain_colliders_system: clearing stale \
                          pending_collider_rebuild latch on tile {:?} — \
                          tile data, parent, or terrain handle is no longer \
-                         resolvable (likely evicted between persistence and \
-                         physics phases)",
-                    tile.coord,
-                );
-                work.push(ColliderAction {
-                    entity,
-                    kind: ColliderActionKind::ClearStaleRebuildLatch,
-                });
+                         resolvable",
+                        tile.coord,
+                    );
+                    work.push(ColliderAction {
+                        entity,
+                        kind: ColliderActionKind::ClearStaleRebuildLatch,
+                    });
+                }
             }
         } else if !should_have_collider && has_marker {
             work.push(ColliderAction {
@@ -323,9 +372,6 @@ fn collect_collider_work(world: &World) -> Vec<ColliderAction> {
                 kind: ColliderActionKind::Remove,
             });
         } else if !terrain_active && tile.pending_collider_rebuild {
-            // A disabled terrain's tiles hold no collider, so there is
-            // nothing to rebuild; the insert on re-enable reads the
-            // freshest tile data, so the latch is consumed here.
             work.push(ColliderAction {
                 entity,
                 kind: ColliderActionKind::ClearStaleRebuildLatch,
@@ -344,42 +390,33 @@ fn parent_terrain_is_active(world: &World, tile_entity: Entity) -> bool {
         .is_some_and(|parent| world.query_one::<&Terrain3D, Active, ()>(parent.0).is_some())
 }
 
-/// The tile's heightfield, its world-space origin and the terrain's collider
-/// settings.
-fn build_collider_for_tile(
-    world: &World,
-    tile_entity: Entity,
-    tile: &TerrainTile,
-) -> Option<(ColliderShape3D, Vec3, Collider3D)> {
-    // Walk up to the parent Terrain3D to get tile_world_size + format.
+/// Cheaply gather the asset `Arc`s and geometry inputs needed to check
+/// staleness or build a tile's collider.
+fn resolve_collider_inputs(world: &World, tile_entity: Entity, tile: &TerrainTile) -> Option<BuiltColliderInputs> {
     let parent_entity = world
         .get_component::<acacia_ecs::hierarchy::Parent>(tile_entity)
         .map(|p| p.0)?;
     let terrain = world.get_component::<Terrain3D>(parent_entity)?;
     let terrain_data = terrain.terrain_data.get()?;
     let tile_data = tile.tile_data.as_ref().and_then(|h| h.get())?;
-    let world_origin = terrain.world_origin_xz;
-    let tile_world_size = terrain.tile_world_size;
-    // Per-terrain `collision_resolution` takes precedence over the
-    // asset's value: the Rust-side `Terrain3D` field is what C# scripts
-    // and the scene loader write through; the `TerrainData` value is
-    // the on-disk default that the loader records. Falling back to
-    // the asset's value (when the component still holds the
-    // default-zero "auto") keeps `terrain.toml`-driven overrides
-    // working without forcing every spawn site to copy them in.
     let collision_resolution = if terrain.collision_resolution != 0 {
         terrain.collision_resolution
     } else {
         terrain_data.collision_resolution
     };
-    let shape = create_terrain_collider_from_arcs(&tile_data, &terrain_data, collision_resolution);
-    let settings = create_terrain_physics_props(&terrain_data);
-    // Position the tile entity at its world-space `(0, 0)` corner
-    // plus the parent terrain's `world_origin_xz`. Rapier's
-    // `HeightField` is sized to one tile, so this Transform3D
-    // is what places it correctly in the physics world.
-    let origin = tile_collider_origin(tile.coord, tile_world_size, world_origin);
-    Some((shape, origin, settings))
+    let origin = tile_collider_origin(tile.coord, terrain_data.tile_world_size, terrain.world_origin_xz);
+    Some(BuiltColliderInputs {
+        tile_data,
+        terrain_data,
+        origin,
+        collision_resolution,
+    })
+}
+
+fn build_collider_from_inputs(inputs: &BuiltColliderInputs) -> (Collider3D, Vec3) {
+    let shape = create_terrain_collider_from_arcs(&inputs.tile_data, &inputs.terrain_data, inputs.collision_resolution);
+    let settings = create_terrain_physics_props(&inputs.terrain_data);
+    (settings.with_shape(shape), inputs.origin)
 }
 
 fn create_terrain_collider_from_arcs(
@@ -398,13 +435,14 @@ fn create_terrain_collider_from_arcs(
 
 fn apply_collider_action(world: &mut World, action: ColliderAction) {
     match action.kind {
-        ColliderActionKind::Insert(collider, origin) => {
+        ColliderActionKind::Insert(collider, origin, inputs) => {
             world.add_component(action.entity, collider);
             world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
             world.add_component(action.entity, TerrainCollider);
-            // First-time insert already reads the freshest tile
-            // data, so drop any stale rebuild latch the tile may
-            // have carried across a prior unload/reload cycle.
+            ensure_collider_cache(world);
+            if let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>() {
+                cache.entries.insert(action.entity, inputs);
+            }
             if let Some(mut tile) = world
                 .get_component::<TerrainTile>(action.entity)
                 .map(|tile| tile.clone())
@@ -414,30 +452,29 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
                 world.add_component(action.entity, tile);
             }
         }
-        ColliderActionKind::Rebuild(shape) => {
-            // Atomic replace: the shape is swapped whole, so
-            // in-flight physics queries observe either the pre-edit
-            // or the post-edit collider — never a partially-initialised
-            // shape. The collider's other settings, Transform3D and
-            // the TerrainCollider marker are reused as-is (none of
-            // them change on an edit).
-            if let Some(mut collider) = world.get_component_mut::<Collider3D>(action.entity) {
-                collider.set_shape(shape);
+        ColliderActionKind::Rebuild(collider, origin, inputs) => {
+            world.add_component(action.entity, collider);
+            if let Some(mut transform) = world.get_component_mut::<Transform3D>(action.entity) {
+                if transform.local_position() != origin {
+                    transform.set_local_position(origin);
+                }
+            } else {
+                world.add_component(action.entity, Transform3D::identity().with_local_position(origin));
             }
-            // Clear the latch so subsequent ticks don't keep
-            // rebuilding the collider until another stroke flips
-            // it back on.
+            ensure_collider_cache(world);
+            if let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>() {
+                cache.entries.insert(action.entity, inputs);
+            }
             if let Some(mut tile) = world
                 .get_component::<TerrainTile>(action.entity)
                 .map(|tile| tile.clone())
+                && tile.pending_collider_rebuild
             {
                 tile.pending_collider_rebuild = false;
                 world.add_component(action.entity, tile);
             }
         }
         ColliderActionKind::ClearStaleRebuildLatch => {
-            // Just clear the latch — no collider work. See the
-            // `ClearStaleRebuildLatch` doc-comment for the rationale.
             if let Some(mut tile) = world
                 .get_component::<TerrainTile>(action.entity)
                 .map(|tile| tile.clone())
@@ -449,11 +486,9 @@ fn apply_collider_action(world: &mut World, action: ColliderAction) {
         ColliderActionKind::Remove => {
             let _ = world.remove_component::<Collider3D>(action.entity);
             let _ = world.remove_component::<TerrainCollider>(action.entity);
-            // Transform3D stays — it's a generic position
-            // component the scene system may have wired elsewhere.
-            // Removing it would risk breaking tile entities that
-            // serve other purposes after they leave the Active
-            // state.
+            if let Some(mut cache) = world.get_resource_mut::<TerrainColliderCache>() {
+                cache.entries.remove(&action.entity);
+            }
         }
     }
 }
