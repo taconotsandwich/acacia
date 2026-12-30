@@ -7,7 +7,7 @@ use acacia_editor::session::EditorSession;
 use acacia_editor_protocol::events::EditorEventKind;
 
 use crate::builds::BuildStage;
-use crate::editor_events::{EditorCode, EditorEvent, PlayModeHook, asset_changes_json};
+use crate::editor_events::{EditorCode, EditorEvent, ManagedProviderCode, PlayModeHook, asset_changes_json};
 use crate::import_watcher::ImportedAssetChanges;
 
 /// Editor code that writes down what it hears: each hook with the play
@@ -154,5 +154,72 @@ impl EditorCode for Recorder {
             ));
         }
         Ok(self.asset_failures.borrow().clone())
+    }
+}
+
+impl ManagedProviderCode for Recorder {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), crate::editor_events::EditorCodeError> {
+        EditorCode::run_hooks(self, hook)
+    }
+
+    fn has_subscribers(&self, kind: EditorEventKind) -> bool {
+        EditorCode::has_subscribers(self, kind)
+    }
+
+    fn raise(&self, event: &EditorEvent) -> Result<(), crate::editor_events::EditorCodeError> {
+        EditorCode::raise(self, event)
+    }
+
+    fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+        EditorCode::disabled_commands(self)
+    }
+
+    fn run_build_processor(
+        &self,
+        stage: &BuildStage,
+        processor: &str,
+    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+        let mut heard: serde_json::Value = serde_json::from_str(&stage.to_json()).unwrap();
+        heard["processor"] = serde_json::Value::String(processor.to_owned());
+        heard["jobs"] = self.jobs();
+        self.heard.borrow_mut().push(heard.to_string());
+        if self.fail {
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
+                "the session is gone".into(),
+            ));
+        }
+        Ok(self
+            .build_failures
+            .borrow()
+            .iter()
+            .filter(|failure| failure.contains(processor))
+            .cloned()
+            .collect())
+    }
+
+    fn run_asset_postprocessor(
+        &self,
+        changes: &ImportedAssetChanges,
+        processor: &str,
+    ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+        let heard = serde_json::json!({
+            "stage": "postprocessAllAssets",
+            "processor": processor,
+            "changes": asset_changes_json(changes),
+            "jobs": self.jobs(),
+        });
+        self.heard.borrow_mut().push(heard.to_string());
+        if self.fail {
+            return Err(crate::editor_events::EditorCodeError::ExtensionMessage(
+                "the session is gone".into(),
+            ));
+        }
+        Ok(self
+            .asset_failures
+            .borrow()
+            .iter()
+            .filter(|failure| failure.contains(processor))
+            .cloned()
+            .collect())
     }
 }

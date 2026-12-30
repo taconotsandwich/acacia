@@ -4,8 +4,9 @@ namespace Acacia.Editor.Assets;
 
 /// <summary>
 /// The <see cref="AssetPostprocessor"/> subclasses of the loaded editor code,
-/// in the order they run: <c>[ExecutionOrder]</c>, then the order the
-/// generated tables list them in.
+/// in declaration order: <c>[ExecutionOrder]</c>, then the order the
+/// generated tables list them in. The native host loop drives execution order
+/// across providers and selects one postprocessor per call.
 /// </summary>
 internal sealed class ManagedAssetPostprocessors
 {
@@ -23,82 +24,70 @@ internal sealed class ManagedAssetPostprocessors
     public IReadOnlyList<Type> Types => _postprocessors.Select(entry => entry.PostprocessorType).ToArray();
 
     /// <summary>
-    /// Run every postprocessor with the changes the native editor sent, or
-    /// only the one named by an optional <c>processor</c> field; returns the
-    /// failures.
+    /// Run the single postprocessor named by the required <c>processor</c>
+    /// field with the <c>changes</c> array the native editor sent; returns the
+    /// failure, if any.
     /// </summary>
     public IReadOnlyList<string> Run(string changesJson)
     {
         using var document = JsonDocument.Parse(changesJson);
         var root = document.RootElement;
-        if (root.ValueKind == JsonValueKind.Object)
+        if (
+            root.ValueKind != JsonValueKind.Object
+            || !root.TryGetProperty("changes", out var changesElement)
+            || changesElement.ValueKind != JsonValueKind.Array
+        )
         {
-            if (
-                !root.TryGetProperty("changes", out var changesElement)
-                || changesElement.ValueKind != JsonValueKind.Array
-            )
-            {
-                throw new InvalidOperationException(
-                    "Asset postprocessor input must be a JSON array or an object with a 'changes' array."
-                );
-            }
-
-            string? processor = null;
-            if (
-                root.TryGetProperty("processor", out var processorElement)
-                && processorElement.ValueKind != JsonValueKind.Null
-            )
-            {
-                if (processorElement.ValueKind != JsonValueKind.String)
-                {
-                    throw new ArgumentException("Asset postprocessor selector must be a string.");
-                }
-
-                processor = processorElement.GetString();
-            }
-
-            return Postprocess(AssetChangesJson.Changes(changesElement), processor);
+            throw new InvalidOperationException(
+                "Asset postprocessor input must be a JSON object with a 'changes' array."
+            );
         }
 
-        return Postprocess(AssetChangesJson.Changes(root));
+        if (
+            !root.TryGetProperty("processor", out var processorElement)
+            || processorElement.ValueKind != JsonValueKind.String
+        )
+        {
+            throw new ArgumentException("Asset postprocessor selector must be a string.");
+        }
+
+        var processor = processorElement.GetString();
+        if (string.IsNullOrWhiteSpace(processor))
+        {
+            throw new ArgumentException("Asset postprocessor selector must not be empty.");
+        }
+
+        return Postprocess(AssetChangesJson.Changes(changesElement), processor);
     }
 
     /// <summary>
-    /// Run each <see cref="AssetPostprocessor.OnPostprocessAllAssets"/> in
-    /// order, or only the one named by <paramref name="processor"/>. One that
-    /// throws does not stop the rest; the result lists the failures.
+    /// Run <see cref="AssetPostprocessor.OnPostprocessAllAssets"/> on the
+    /// single postprocessor named by <paramref name="processor"/>; returns an
+    /// empty list on success or the formatted failure message.
     /// </summary>
-    public IReadOnlyList<string> Postprocess(AssetChanges changes, string? processor = null)
+    public IReadOnlyList<string> Postprocess(AssetChanges changes, string processor)
     {
-        var entries = processor is null
-            ? _postprocessors
-            : _postprocessors
-                .Where(entry =>
-                    string.Equals(
-                        entry.PostprocessorType.FullName ?? entry.PostprocessorType.Name,
-                        processor,
-                        StringComparison.Ordinal
-                    )
-                )
-                .ToArray();
-        if (processor is not null && entries.Length == 0)
+        ArgumentException.ThrowIfNullOrWhiteSpace(processor);
+        var entry = _postprocessors.FirstOrDefault(candidate =>
+            string.Equals(
+                candidate.PostprocessorType.FullName ?? candidate.PostprocessorType.Name,
+                processor,
+                StringComparison.Ordinal
+            )
+        );
+        if (entry is null)
         {
             return new[] { $"Asset postprocessor {processor} was not found." };
         }
 
-        var failures = new List<string>();
-        foreach (var entry in entries)
+        try
         {
-            try
-            {
-                entry.Create().OnPostprocessAllAssets(changes);
-            }
-            catch (Exception error)
-            {
-                failures.Add($"Asset postprocessor {entry.PostprocessorType.FullName} failed: {error.Message}");
-            }
+            entry.Create().OnPostprocessAllAssets(changes);
+            return Array.Empty<string>();
         }
-
-        return failures;
+        catch (Exception error)
+        {
+            return new[] { $"Asset postprocessor {entry.PostprocessorType.FullName} failed: {error.Message}" };
+        }
     }
 }

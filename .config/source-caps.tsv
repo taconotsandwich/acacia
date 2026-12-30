@@ -331,7 +331,6 @@ crates/acacia-editor-rs/src/inspectors/registry.rs	-	1
 crates/acacia-editor-rs/src/panels.rs	-	1
 crates/acacia-editor-rs/src/panels/registry.rs	-	1
 crates/acacia-editor-rs/src/session.rs	-	4
-crates/acacia-editor-rs/src/session/processors.rs	-	1
 crates/acacia-editor-rs/src/tests/gizmos.rs	-	4
 crates/acacia-editor-rs/src/tests/inspectors.rs	-	1
 crates/acacia-editor-rs/src/tests/panels.rs	-	1

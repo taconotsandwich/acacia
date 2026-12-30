@@ -190,31 +190,39 @@ pub trait EditorCode {
     /// Run one stage of the build processors; the result lists the ones
     /// that threw.
     fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, EditorCodeError>;
-    /// Run a single build processor named `processor` for `stage`; the result
-    /// lists any failure.
-    fn run_build_processor(&self, stage: &BuildStage, processor: &str) -> Result<Vec<String>, EditorCodeError> {
-        let _ = processor;
-        self.run_build_processors(stage)
-    }
     /// Run the asset postprocessors after an import; the result lists the
     /// ones that threw.
     fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, EditorCodeError>;
+}
+
+/// One managed provider's editor code, driven by `ExtensionEditorCode`.
+/// Build and asset processors always take a required processor type name so
+/// the host loop owns cross-provider `ExecutionOrder`.
+pub trait ManagedProviderCode {
+    fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError>;
+    /// Whether any handler or open window in this provider subscribes to `kind`.
+    fn has_subscribers(&self, _kind: EditorEventKind) -> bool {
+        true
+    }
+    fn raise(&self, event: &EditorEvent) -> Result<(), EditorCodeError>;
+    /// The commands whose validators say they cannot run now.
+    fn disabled_commands(&self) -> Result<Vec<String>, EditorCodeError>;
+    /// Run a single build processor named `processor` for `stage`; the result
+    /// lists any failure.
+    fn run_build_processor(&self, stage: &BuildStage, processor: &str) -> Result<Vec<String>, EditorCodeError>;
     /// Run a single asset postprocessor named `processor` after an import; the
     /// result lists any failure.
     fn run_asset_postprocessor(
         &self,
         changes: &ImportedAssetChanges,
         processor: &str,
-    ) -> Result<Vec<String>, EditorCodeError> {
-        let _ = processor;
-        self.run_asset_postprocessors(changes)
-    }
+    ) -> Result<Vec<String>, EditorCodeError>;
 }
 
 /// The CoreCLR editor session.
 pub struct ManagedEditorCode;
 
-impl EditorCode for ManagedEditorCode {
+impl ManagedProviderCode for ManagedEditorCode {
     fn run_hooks(&self, hook: PlayModeHook) -> Result<(), EditorCodeError> {
         Ok(crate::managed_editor::run_play_mode_hooks(hook.name())?)
     }
@@ -231,22 +239,12 @@ impl EditorCode for ManagedEditorCode {
         Ok(crate::managed_editor::disabled_commands()?)
     }
 
-    fn run_build_processors(&self, stage: &BuildStage) -> Result<Vec<String>, EditorCodeError> {
-        Ok(crate::managed_editor::run_build_processors(&stage.to_json())?)
-    }
-
     fn run_build_processor(&self, stage: &BuildStage, processor: &str) -> Result<Vec<String>, EditorCodeError> {
         let mut payload: serde_json::Value = serde_json::from_str(&stage.to_json())?;
         if let Some(object) = payload.as_object_mut() {
             object.insert("processor".to_owned(), serde_json::Value::String(processor.to_owned()));
         }
         Ok(crate::managed_editor::run_build_processors(&payload.to_string())?)
-    }
-
-    fn run_asset_postprocessors(&self, changes: &ImportedAssetChanges) -> Result<Vec<String>, EditorCodeError> {
-        Ok(crate::managed_editor::run_asset_postprocessors(
-            &asset_changes_json(changes).to_string(),
-        )?)
     }
 
     fn run_asset_postprocessor(

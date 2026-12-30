@@ -50,6 +50,10 @@ public sealed class ManagedBuildProcessorsTests
         }
         """;
 
+    private static readonly string StampName = typeof(StampProcessor).FullName!;
+    private static readonly string RefuseName = typeof(RefuseProcessor).FullName!;
+    private static readonly string ArchiveName = typeof(ArchiveProcessor).FullName!;
+
     [Theory]
     [InlineData("false")]
     [InlineData("true")]
@@ -57,39 +61,37 @@ public sealed class ManagedBuildProcessorsTests
     public void Run_PreservesTheAotChoice(string aotJson)
     {
         var build = Build.Replace("\"aot\": true", $"\"aot\": {aotJson}");
-        Assert.Empty(Processors().Run($$"""{"stage":"preprocess","build":{{build}}}"""));
+        Assert.Empty(Processors().Run($$"""{"stage":"preprocess","build":{{build}},"processor":"{{StampName}}"}"""));
         var profile = Assert.IsType<BuildProfile>(StampProcessor.LastProfile);
         Assert.Equal(aotJson, JsonSerializer.Serialize(profile.Aot));
     }
 
     [Fact]
-    public void Preprocessors_RunInOrder_AndTheFirstThrowStopsTheRest()
+    public void Entries_AreSortedByExecutionOrder_AndSingleProcessorCallsFormatFailures()
     {
         var processors = Processors();
-        Log.Clear();
+        Assert.Equal(
+            new[] { typeof(StampProcessor), typeof(RefuseProcessor), typeof(ArchiveProcessor) },
+            processors.Types
+        );
+        Assert.Equal(new[] { -5, 0, 10 }, processors.Entries.Select(entry => entry.Order).ToArray());
 
-        Assert.Null(processors.Preprocess(Profile("Shipping")));
+        Log.Clear();
+        foreach (var entry in processors.Entries)
+        {
+            Assert.Null(processors.Preprocess(Profile("Shipping"), entry.ProcessorType.FullName!));
+        }
         Assert.Equal(new[] { "stamp pre", "refuse pre", "archive pre" }, Log);
 
         Log.Clear();
-        var failure = processors.Preprocess(Profile("Refused"));
-        Assert.Equal($"Build preprocessor {typeof(RefuseProcessor).FullName} failed: no signing key", failure);
-        Assert.Equal(new[] { "stamp pre", "refuse pre" }, Log);
-    }
+        var failure = processors.Preprocess(Profile("Refused"), RefuseName);
+        Assert.Equal($"Build preprocessor {RefuseName} failed: no signing key", failure);
+        Assert.Equal(new[] { "refuse pre" }, Log);
 
-    [Fact]
-    public void Postprocessors_AllRun_AndListEachFailure()
-    {
-        var processors = Processors();
         Log.Clear();
-
-        var failures = processors.Postprocess(Report(BuildResultKind.Failed));
-
-        Assert.Equal(
-            new[] { $"Build postprocessor {typeof(RefuseProcessor).FullName} failed: the build failed" },
-            failures
-        );
-        Assert.Equal(new[] { "stamp post", "refuse post", "archive post" }, Log);
+        var postFailures = processors.Postprocess(Report(BuildResultKind.Failed), RefuseName);
+        Assert.Equal(new[] { $"Build postprocessor {RefuseName} failed: the build failed" }, postFailures);
+        Assert.Equal(new[] { "refuse post" }, Log);
     }
 
     [Fact]
@@ -98,8 +100,16 @@ public sealed class ManagedBuildProcessorsTests
         var processors = Processors();
         Log.Clear();
 
-        Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}}}"""));
-        Assert.Empty(processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}}}"""));
+        foreach (var name in new[] { StampName, RefuseName, ArchiveName })
+        {
+            Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"{{name}}"}"""));
+        }
+        foreach (var name in new[] { StampName, RefuseName, ArchiveName })
+        {
+            Assert.Empty(
+                processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}},"processor":"{{name}}"}""")
+            );
+        }
         var failedReportJson = """
             {
               "profile": "ios-sim-release-server",
@@ -110,7 +120,13 @@ public sealed class ManagedBuildProcessorsTests
               "errors": ["link failed"]
             }
             """;
-        var failures = processors.Run($$"""{"stage":"postprocess","report":{{failedReportJson}}}""");
+        var failures = new List<string>();
+        foreach (var name in new[] { StampName, RefuseName, ArchiveName })
+        {
+            failures.AddRange(
+                processors.Run($$"""{"stage":"postprocess","report":{{failedReportJson}},"processor":"{{name}}"}""")
+            );
+        }
 
         Assert.Single(failures);
         Assert.Equal(
@@ -154,7 +170,9 @@ public sealed class ManagedBuildProcessorsTests
     public void WireCodec_And_PostprocessBuild_DecodeTheSameReportJsonIdentically()
     {
         var processors = Processors();
-        Assert.Empty(processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}}}"""));
+        Assert.Empty(
+            processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}},"processor":"{{StampName}}"}""")
+        );
         var processorReport = Assert.IsType<BuildReport>(StampProcessor.LastReport);
 
         var wireReport = NativeEditorHostWire.BuildReportValue(
@@ -195,30 +213,38 @@ public sealed class ManagedBuildProcessorsTests
     }
 
     [Fact]
-    public void Run_RejectsAnUnknownStage()
-    {
-        Assert.Throws<ArgumentException>(() => Processors().Run("""{"stage":"package"}"""));
-    }
-
-    [Fact]
-    public void Run_WithProcessorSelector_RunsOnlyThatProcessor()
+    public void Run_RejectsUnknownStage_AndRequiresValidProcessorSelector()
     {
         var processors = Processors();
-        var archive = typeof(ArchiveProcessor).FullName!;
-        Log.Clear();
+        Assert.Throws<ArgumentException>(() =>
+            processors.Run($$"""{"stage":"package","processor":"{{ArchiveName}}"}""")
+        );
 
-        Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"{{archive}}"}"""));
+        foreach (
+            var bad in new[]
+            {
+                $$"""{"stage":"preprocess","build":{{Build}}}""",
+                $$"""{"stage":"preprocess","build":{{Build}},"processor":null}""",
+                $$"""{"stage":"preprocess","build":{{Build}},"processor":42}""",
+                $$"""{"stage":"preprocess","build":{{Build}},"processor":"   "}""",
+            }
+        )
+        {
+            Assert.Throws<ArgumentException>(() => processors.Run(bad));
+        }
+
+        Log.Clear();
+        Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"{{ArchiveName}}"}"""));
         Assert.Empty(
-            processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}},"processor":"{{archive}}"}""")
+            processors.Run(
+                $$"""{"stage":"postprocess","report":{{DetailedReportJson}},"processor":"{{ArchiveName}}"}"""
+            )
         );
         Assert.Equal(new[] { "archive pre", "archive post" }, Log);
 
         var missing = processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":"Missing.Processor"}""");
         Assert.Single(missing);
         Assert.Contains("Missing.Processor", missing[0]);
-        Assert.Throws<ArgumentException>(() =>
-            processors.Run($$"""{"stage":"preprocess","build":{{Build}},"processor":42}""")
-        );
     }
 
     [Fact]

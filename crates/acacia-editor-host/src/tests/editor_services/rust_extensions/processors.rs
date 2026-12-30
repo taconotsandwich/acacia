@@ -421,3 +421,119 @@ public sealed class CsLateAssets : AssetPostprocessor
 
     services.shutdown_with_host();
 }
+
+#[test]
+fn extension_editor_code_orders_single_provider_processors_and_applies_stage_policies() {
+    crate::initialize_editor_registry();
+    let session = Rc::new(RefCell::new(acacia_editor::session::EditorSession::new()));
+    let managed = crate::test_support::editor_events::Recorder::new(&session);
+    managed.fail_builds(&["RefuseProcessor failed: refused"]);
+    managed.fail_assets(&["RefusePostprocessor failed: no room"]);
+
+    let declarations = crate::managed_editor::ManagedEditorDeclarations {
+        build_processors: vec![
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "ArchiveProcessor".into(),
+                order: 10,
+            },
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "StampProcessor".into(),
+                order: -5,
+            },
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "RefuseProcessor".into(),
+                order: 0,
+            },
+        ],
+        asset_postprocessors: vec![
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "ThumbnailsPostprocessor".into(),
+                order: 10,
+            },
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "AtlasPostprocessor".into(),
+                order: -5,
+            },
+            acacia_script_manifest::editor::ManagedTypeDeclaration {
+                type_name: "RefusePostprocessor".into(),
+                order: 0,
+            },
+        ],
+        ..Default::default()
+    };
+    let loaded =
+        crate::managed_editor::LoadedEditorDeclarations::from_provider(declarations, ExtensionProvider::CoreClr);
+    let code = super::super::ExtensionEditorCode {
+        managed: Some(Rc::clone(&managed) as Rc<dyn crate::editor_events::ManagedProviderCode>),
+        rust: Vec::new(),
+        invocations: loaded.invocations,
+        native: Default::default(),
+        session: Rc::downgrade(&session),
+    };
+    let target = acacia_engine_packages::platform_build_target("linux").unwrap();
+    let build = crate::builds::PlayerBuild::new(target, "dev");
+    let report = crate::builds::PlayerBuildReport::without_worker(
+        build.clone(),
+        BuildResultKind::Failed,
+        std::time::Duration::from_millis(10),
+        vec!["build failed".into()],
+    );
+
+    // Preprocess runs in ExecutionOrder and stops on the first failure (ArchiveProcessor does not run).
+    let pre_failures = code
+        .run_build_processors(&crate::builds::BuildStage::Preprocess(&build))
+        .unwrap();
+    assert_eq!(pre_failures, ["RefuseProcessor failed: refused"]);
+    let pre_ran: Vec<String> = managed
+        .take()
+        .into_iter()
+        .map(|entry| {
+            serde_json::from_str::<Value>(&entry).unwrap()["processor"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(pre_ran, ["StampProcessor", "RefuseProcessor"]);
+
+    // Postprocess runs every processor in ExecutionOrder and collects failures.
+    let post_failures = code
+        .run_build_processors(&crate::builds::BuildStage::Postprocess(&report))
+        .unwrap();
+    assert_eq!(post_failures, ["RefuseProcessor failed: refused"]);
+    let post_ran: Vec<String> = managed
+        .take()
+        .into_iter()
+        .map(|entry| {
+            serde_json::from_str::<Value>(&entry).unwrap()["processor"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(post_ran, ["StampProcessor", "RefuseProcessor", "ArchiveProcessor"]);
+
+    // Asset postprocessors run every processor in ExecutionOrder and collect failures.
+    let changes = crate::import_watcher::ImportedAssetChanges {
+        events: vec![crate::import_watcher::AssetChangeEvent::imported(
+            acacia_core::AssetId::new(),
+            "assets/hero.png",
+        )],
+    };
+    let asset_failures = code.run_asset_postprocessors(&changes).unwrap();
+    assert_eq!(asset_failures, ["RefusePostprocessor failed: no room"]);
+    let asset_ran: Vec<String> = managed
+        .take()
+        .into_iter()
+        .map(|entry| {
+            serde_json::from_str::<Value>(&entry).unwrap()["processor"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .collect();
+    assert_eq!(
+        asset_ran,
+        ["AtlasPostprocessor", "RefusePostprocessor", "ThumbnailsPostprocessor"]
+    );
+}

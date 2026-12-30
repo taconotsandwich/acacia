@@ -11,7 +11,7 @@ pub(super) mod persistence;
 use super::EditorServices;
 use crate::{
     builds::BuildStage,
-    editor_events::{EditorCode, EditorEvent, PlayModeHook},
+    editor_events::{EditorCode, EditorEvent, ManagedProviderCode, PlayModeHook},
     import_watcher::ImportedAssetChanges,
     managed_editor::{ExtensionProvider, RustEditor},
 };
@@ -251,7 +251,7 @@ impl EditorServices {
         let code = ExtensionEditorCode {
             managed: invocations
                 .uses_coreclr()
-                .then(|| Rc::new(crate::editor_events::ManagedEditorCode) as Rc<dyn EditorCode>),
+                .then(|| Rc::new(crate::editor_events::ManagedEditorCode) as Rc<dyn ManagedProviderCode>),
             rust: self
                 .rust_providers()
                 .into_iter()
@@ -272,7 +272,7 @@ impl EditorServices {
 
 struct ExtensionEditorCode {
     /// The managed session's code, when the session runs C# editor code.
-    managed: Option<Rc<dyn EditorCode>>,
+    managed: Option<Rc<dyn ManagedProviderCode>>,
     /// The running Rust code of the package editors.
     rust: Vec<RustEditor>,
     /// The provider of each command, for the commands of a provider whose
