@@ -24,6 +24,7 @@ use crate::world_view::factory::create_headless_world_view;
 mod asset_import;
 mod asset_preview;
 mod build_pipeline;
+mod commands;
 mod component_guis;
 mod error;
 mod extensions;
