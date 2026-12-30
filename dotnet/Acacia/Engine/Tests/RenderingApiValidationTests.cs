@@ -679,5 +679,22 @@ public class RenderingApiValidationTests
         );
     }
 
+    [Fact]
+    public void CameraLens_FocalLengthAndFovRoundTripAndValidate()
+    {
+        var lens = CameraLens.Default;
+        float focalLength = lens.FocalLengthForFov(lens.FieldOfView);
+        Assert.InRange(focalLength, 20.78f, 20.79f);
+        float fov = lens.FovForFocalLength(focalLength);
+        Assert.InRange(MathF.Abs(fov - lens.FieldOfView), 0f, 1e-5f);
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(MathF.PI));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FocalLengthForFov(float.NaN));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(0f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(-50f));
+        Assert.Throws<ArgumentOutOfRangeException>(() => lens.FovForFocalLength(float.PositiveInfinity));
+    }
+
     private static Entity TestEntity(ulong bits) => new Entity(bits);
 }

@@ -23152,6 +23152,54 @@ internal static partial class NativeMethods
     }
 
 #endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the 4x4 projection matrix of a Camera3D as 16 floats.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_projection_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_camera3d_get_projection_matrix_native(Entity entity, IntPtr out_matrix);
+
+    internal static StatusCode acacia_camera3d_get_projection_matrix(Entity entity, IntPtr out_matrix)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_projection_matrix_native(entity, out_matrix);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_projection_matrix_native(entity, out_matrix);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_projection_matrix", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
+    /// <summary>Read the 4x4 view matrix of a Camera3D as 16 floats.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera3d_get_view_matrix")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_camera3d_get_view_matrix_native(Entity entity, IntPtr out_matrix);
+
+    internal static StatusCode acacia_camera3d_get_view_matrix(Entity entity, IntPtr out_matrix)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_camera3d_get_view_matrix_native(entity, out_matrix);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_camera3d_get_view_matrix_native(entity, out_matrix);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_camera3d_get_view_matrix", __ffiStart);
+        }
+    }
+
+#endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING2D
     /// <summary>Read the entity's Camera2D component.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_camera2d_get")]

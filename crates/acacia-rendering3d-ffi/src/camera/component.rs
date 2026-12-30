@@ -56,7 +56,7 @@ fn pending_camera_from_ffi(ffi: FfiCamera3D) -> crate::overlays::PendingCamera3D
 }
 
 /// Reconstruct an `FfiCamera3D` from the core read-through overlay representation.
-fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCamera3D {
+pub(super) fn ffi_from_pending_camera(pending: crate::overlays::PendingCamera3D) -> FfiCamera3D {
     FfiCamera3D {
         lens_field_of_view: pending.lens_field_of_view,
         aspect: pending.aspect,

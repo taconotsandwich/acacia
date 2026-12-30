@@ -1,10 +1,12 @@
+mod diagnostics;
 mod quality;
 mod warmup;
+pub(crate) use diagnostics::{BadRendererReason, prune_reported_bad_renderers};
 use std::collections::HashMap;
 use std::sync::Arc;
 pub use warmup::{CurrentPipelineWarmTarget, PipelineWarmPass};
 
-use acacia_core::AssetId;
+use acacia_core::{AssetId, Entity};
 use acacia_ecs::{Resource, World};
 use acacia_loader::RendererManifest;
 
@@ -580,6 +582,8 @@ pub(crate) struct PostAssemblyEdit {
 #[derive(Default)]
 pub struct CameraRenderers {
     renderers: HashMap<AssetId, AcaciaRenderer>,
+    renderer_kinds: HashMap<AssetId, CameraSourceKind>,
+    pub(crate) reported_bad_renderers: HashMap<Option<Entity>, (AssetId, BadRendererReason)>,
     kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
     initializers: HashMap<CameraSourceKind, Vec<KindRendererInitializer>>,
     baseline_hooks: Vec<PipelineBaselineHook>,
@@ -670,6 +674,9 @@ fn apply_hooks_to_baseline(hooks: &[PipelineBaselineHook], baseline: &mut Assemb
 impl CameraRenderers {
     pub fn set_default(&mut self, kind: CameraSourceKind, renderer: AssetId) {
         self.defaults.insert(kind, renderer);
+        if renderer != AssetId::NIL {
+            self.renderer_kinds.insert(renderer, kind);
+        }
     }
 
     pub fn resolve(
@@ -677,15 +684,30 @@ impl CameraRenderers {
         renderer: Option<AssetId>,
         kind: Option<CameraSourceKind>,
     ) -> acacia_core::AssetReferenceResolution {
-        let renderer = renderer.map(|renderer| self.quality.substitutions.get(&renderer).copied().unwrap_or(renderer));
+        let renderer = renderer.map(|renderer| self.substitute(renderer));
         let default = kind.and_then(|kind| self.defaults.get(&kind).copied());
         acacia_core::resolve_asset_reference(renderer, default, |id| {
+            if let Some(expected) = kind
+                && let Some(actual) = self.renderer_kinds.get(&id).copied()
+                && actual != expected
+            {
+                return false;
+            }
             self.renderers.contains_key(&id) || Some(id) == default
         })
     }
 
     pub fn insert(&mut self, renderer: AssetId, pipeline: AcaciaRenderer) {
         self.renderers.insert(renderer, pipeline);
+    }
+
+    pub fn insert_for_kind(&mut self, kind: CameraSourceKind, renderer: AssetId, pipeline: AcaciaRenderer) {
+        self.renderers.insert(renderer, pipeline);
+        self.renderer_kinds.insert(renderer, kind);
+    }
+
+    pub fn renderer_kind(&self, renderer: AssetId) -> Option<CameraSourceKind> {
+        self.renderer_kinds.get(&renderer).copied()
     }
 
     pub fn renderer(&self, renderer: AssetId) -> Option<&AcaciaRenderer> {
@@ -888,11 +910,14 @@ impl CameraRenderers {
         kinds: HashMap<CameraSourceKind, AcaciaRenderer>,
         renderers: HashMap<AssetId, AcaciaRenderer>,
         defaults: HashMap<CameraSourceKind, AssetId>,
+        renderer_kinds: HashMap<AssetId, CameraSourceKind>,
     ) {
         self.baseline = Some(baseline);
         self.kinds = kinds;
         self.renderers = renderers;
         self.defaults = defaults;
+        self.renderer_kinds = renderer_kinds;
+        self.reported_bad_renderers.clear();
     }
 
     /// Hold the quality `level` an assembly of `manifest` composed at, and

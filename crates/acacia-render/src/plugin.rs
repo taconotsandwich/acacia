@@ -189,6 +189,7 @@ fn end_render_frame(world: &mut acacia_ecs::World) {
     end_view_history_frame(world);
     crate::output_stage::end_output_stage_frame(world);
     crate::camera_overrides::end_camera_override_frame(world);
+    crate::pipeline::prune_reported_bad_renderers(world);
     world.end_transform_motion_frame();
 }
 

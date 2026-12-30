@@ -225,7 +225,7 @@ pub mod rendering3d {
     pub use acacia_post::script::TemporalAntiAliasingQuality;
     pub use acacia_render::script::{CameraRenderType, EnvironmentEffects, ExposureMode, RenderingPath};
     pub use acacia_render3d::script::{
-        BillboardRenderer, Camera3D, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
+        BillboardRenderer, Camera3D, Camera3DError, CameraLens, CloudQuality, Decal, DecalChannels, ExposureMetering,
         ExposureOverride, ExposureSettings, GlobalIllumination, InstanceSpace, InstancedMeshError,
         InstancedMeshRenderer, MaterialId, MaterialOverrideError, MaterialOverrides, MaterialPropertyKey, MeshData,
         MeshFilter, MeshKind, MeshRef, MeshRenderer, ProjectionType, RuntimeMesh, RuntimeMeshError,

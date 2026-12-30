@@ -590,7 +590,11 @@ public sealed partial class Camera3D : Component3D
         }
     }
 
-    /// <summary>The 3D renderer this camera draws with, or Empty for the project default.</summary>
+    /// <summary>
+    /// The 3D renderer this camera draws with, or <see cref="AssetRef{T}.Empty"/> for the project's
+    /// default 3D renderer. If the asset is unknown, belongs to another camera kind, or is absent in
+    /// the active quality level, an error is reported in the log and the default 3D renderer is used.
+    /// </summary>
     public AssetRef<AcaciaRenderer3DAsset> Renderer
     {
         get
@@ -614,6 +618,49 @@ public sealed partial class Camera3D : Component3D
             }
         }
     }
+
+    /// <summary>The 4x4 projection matrix for this camera.</summary>
+    public System.Numerics.Matrix4x4 ProjectionMatrix
+    {
+        get
+        {
+            EnsureAlive();
+            unsafe
+            {
+                float* m = stackalloc float[16];
+                ThrowIfFailed(
+                    NativeMethods.acacia_camera3d_get_projection_matrix(Entity, (nint)m),
+                    "failed to read Camera3D projection matrix"
+                );
+                return ReadMatrix(m);
+            }
+        }
+    }
+
+    /// <summary>The 4x4 view matrix for this camera.</summary>
+    public System.Numerics.Matrix4x4 ViewMatrix
+    {
+        get
+        {
+            EnsureAlive();
+            TransformFrameCache.CommitPendingWrites();
+            unsafe
+            {
+                float* m = stackalloc float[16];
+                ThrowIfFailed(
+                    NativeMethods.acacia_camera3d_get_view_matrix(Entity, (nint)m),
+                    "failed to read Camera3D view matrix"
+                );
+                return ReadMatrix(m);
+            }
+        }
+    }
+
+    /// <summary>The world-space view frustum for this camera.</summary>
+    public Frustum Frustum => Frustum.FromViewProj(ViewMatrix * ProjectionMatrix);
+
+    private static unsafe System.Numerics.Matrix4x4 ReadMatrix(float* m) =>
+        new(m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8], m[9], m[10], m[11], m[12], m[13], m[14], m[15]);
 
     /// <summary>Get the main camera entity.</summary>
     public static Entity Main

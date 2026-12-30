@@ -99,7 +99,7 @@ fn camera_settings_with_pre_exposure(
         pre_exposure,
         target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
             .handle_bits(),
-        renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
+        renderer: camera.renderer(),
         culling_mask: camera.culling_mask(),
     }
 }
@@ -120,7 +120,7 @@ fn overlay_camera_settings_with_pre_exposure(
         pre_exposure,
         target_texture: acacia_render::render_texture_asset::resolve_camera_target(world, camera.target_texture())
             .handle_bits(),
-        renderer: acacia_render3d::engine::camera_3d_renderer(camera).asset(),
+        renderer: camera.renderer(),
         culling_mask: camera.culling_mask(),
     }
 }

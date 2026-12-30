@@ -4333,6 +4333,8 @@ acacia_status_code acacia_camera3d_get_exposure_ev100(acacia_entity entity, floa
 uint32_t acacia_camera3d_get_culling_mask(acacia_entity entity);
 acacia_status_code acacia_camera3d_set_culling_mask(acacia_entity entity, uint32_t mask);
 acacia_status_code acacia_camera3d_get_convergence(acacia_entity entity, uint8_t* out);
+acacia_status_code acacia_camera3d_get_projection_matrix(acacia_entity entity, float* out_matrix);
+acacia_status_code acacia_camera3d_get_view_matrix(acacia_entity entity, float* out_matrix);
 acacia_status_code acacia_camera2d_get(acacia_entity entity, acacia_camera2_d* out);
 acacia_status_code acacia_camera2d_set(acacia_entity entity, const acacia_camera2_d* data);
 acacia_status_code acacia_camera2d_screen_to_world(acacia_entity entity, const acacia_vec2* screen_point, acacia_vec2* out);

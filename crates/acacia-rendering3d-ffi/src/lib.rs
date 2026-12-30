@@ -29,8 +29,9 @@ use camera::{
     acacia_camera3d_add_overlay, acacia_camera3d_clear_overlays, acacia_camera3d_cut, acacia_camera3d_get,
     acacia_camera3d_get_convergence, acacia_camera3d_get_culling_mask, acacia_camera3d_get_exposure_ev100,
     acacia_camera3d_get_main, acacia_camera3d_get_overlay, acacia_camera3d_get_overlay_count,
-    acacia_camera3d_remove_overlay, acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world,
-    acacia_camera3d_set, acacia_camera3d_set_culling_mask, acacia_camera3d_world_to_screen,
+    acacia_camera3d_get_projection_matrix, acacia_camera3d_get_view_matrix, acacia_camera3d_remove_overlay,
+    acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world, acacia_camera3d_set,
+    acacia_camera3d_set_culling_mask, acacia_camera3d_world_to_screen,
 };
 use instanced_mesh::{
     acacia_instanced_mesh_renderer_clear, acacia_instanced_mesh_renderer_get,
@@ -116,6 +117,8 @@ acacia_scripting_core::domain_ffi_exports! {
         acacia_camera3d_world_to_screen,
         acacia_camera3d_screen_to_world,
         acacia_camera3d_screen_point_to_ray,
+        acacia_camera3d_get_projection_matrix,
+        acacia_camera3d_get_view_matrix,
         acacia_directional_light3d_get,
         acacia_directional_light3d_set,
         acacia_point_light3d_get,

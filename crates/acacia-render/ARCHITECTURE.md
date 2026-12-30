@@ -50,15 +50,11 @@ Package: `acacia-rendering`. Zone: runtime.
   passes lower into `RhiRenderGraph`. Frame graphs (`RhiRenderGraph::frame_scoped`)
   have no output and keep every pass.
 - `AcaciaRenderFeature` / `engine::NativeRenderFeature`: unified feature trait (`add_passes`, `add_frame_passes`, `rendering_paths`, jitter, `reads_motion`, on-demand/per-frame flags) plus engine-only `requires`, `produces`, `warm`, `draws_in_output`, `required_by`, `supported_on`, `clusters_lights`, settings.
-- `AcaciaRenderer`: one renderer's features, each placed once, when added, by its
-  `RenderPassEvent`, then order, then id; one with no event draws where it was added.
-  `CameraRenderers` holds baked and camera-kind renderers and the quality level; outputs pick renderer, else kind, else live.
+- `AcaciaRenderer`: one renderer's features, placed by `(RenderPassEvent, order, id)` (or insertion order). `CameraRenderers` holds baked and kind renderers, each renderer's `CameraSourceKind` and quality level; bad/wrong-kind camera renderer ids fall back to the kind's default, log once per `(camera, id)` after assembly, and expose the resolved id to passes, script features and view history.
 - `RenderFrame`: internal frame driver whose `render_output` draws one camera output.
 - `AcaciaRenderPipeline` / `AcaciaRenderPipelineFrame`: narrow script frame trait and handle (`cameras`, `cull`, `render_cameras`, `render_camera`, `execute_graph`) invoked through `RenderPipelineHost`, with `RenderPipelineOverridePolicy` fallback, `RenderPipelineDiagnostics`, and `RenderPipelineEvents` lifecycle hooks (`BeginFrameRendering`, `EndFrameRendering`, `BeginCameraRendering`, `EndCameraRendering`).
-- `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and
-  the record of whether it rendered or why it failed.
-- `ViewHistoryStore`: per `ViewKey` (camera, kind, target) state across
-  frames; `CurrentViewHistory` during an output.
+- `FrameTarget`: the texture a frame draws into (`FrameTargetKind`) and render status/failure record.
+- `ViewHistoryStore`: per `ViewKey` (camera, kind, target) state across frames; `CurrentViewHistory` during an output.
 
 ## Flow
 
@@ -77,7 +73,7 @@ Package: `acacia-rendering`. Zone: runtime.
    resolves, and submits packets in topological order. Kept textures
    pass to view history; other owned handles return to the pools.
 5. After `EndFrameRendering` the output stage draws a window's, game view's or test target's frame through the color vision filter and `Graphics` brightness, once, while one changes it: the outputs drew into a stage texture of the target's size and format, so its input is `FRAME_TARGET_GRAPH_OUTPUT` as the last pass that writes it left it, such as `acacia-render2d`'s `sprites_upscale` of a virtual resolution, bars included. Render textures, editor viewports, picking and thumbnails go straight to their target.
-   Then `ScreenCaptureRequests` are fulfilled from a target that shows the screen. At frame end, views no output rendered are dropped, and so are camera override instances unused by a frame that used some and stage textures no frame drew through.
+   Then `ScreenCaptureRequests` are fulfilled from a target that shows the screen. At frame end, views no output rendered are dropped, along with unused camera override instances, unused stage textures, and bad-renderer dedup entries of despawned cameras.
 
 ## Invariants and decisions
 

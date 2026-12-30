@@ -5,7 +5,6 @@ use std::sync::Arc;
 
 use acacia_loader::Handle;
 use acacia_mesh::Mesh;
-use acacia_render::camera::AcaciaRenderer3DId;
 
 use crate::camera_lens::CameraLens;
 use crate::camera3d::Camera3D;
@@ -19,16 +18,6 @@ use crate::skinned_mesh::{MorphTargetSet, MorphWeight, SkinnedMeshRenderer};
 
 pub use crate::instanced_mesh::{InstancedMeshHeader, MAX_INSTANCED_MESH_INSTANCES};
 pub use crate::mesh_ref::{MeshRefParts, MeshRefWireError, mesh_ref_from_parts, mesh_ref_from_wire, mesh_ref_to_wire};
-
-/// Read the authored renderer asset id of `camera`.
-pub const fn camera_3d_renderer(camera: &Camera3D) -> AcaciaRenderer3DId {
-    camera.renderer
-}
-
-/// Replace the authored renderer asset id of `camera`.
-pub fn set_camera_3d_renderer(camera: &mut Camera3D, renderer: AcaciaRenderer3DId) {
-    camera.renderer = renderer;
-}
 
 /// The EV100 computed from `camera`'s lens aperture, shutter time cut to
 /// `frame_interval`, and ISO.

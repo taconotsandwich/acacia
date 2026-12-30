@@ -24,6 +24,7 @@ use crate::view_history::{ViewKey, ViewShape, ViewTarget, begin_view_history, ke
 mod cameras;
 pub(crate) mod output;
 mod pipeline_frame;
+mod renderer_select;
 mod warmup;
 pub(crate) use cameras::FrameCamera;
 pub use cameras::{KindCameras, draws_scene};
@@ -34,6 +35,8 @@ pub use pipeline_frame::{
     RenderPipelineHost, RenderPipelineOverrideDiagnostic, RenderPipelineOverrideError, RenderPipelineOverridePolicy,
     clear_render_pipeline_host, frame_render_camera_by_address, install_render_pipeline, install_render_pipeline_host,
 };
+pub(crate) use renderer_select::resolved_renderer_id;
+use renderer_select::{report_camera_renderer, selected_renderer, with_output_pipeline};
 pub use warmup::warm_output_pipeline;
 
 /// Error executing a [`RhiRenderGraph`] through [`RenderFrame::execute_graph`].
@@ -361,6 +364,7 @@ impl RenderFrame<'_> {
         #[cfg(feature = "profiler")]
         let stage = acacia_profiler::scope::ScopeGuard::new_static("render.output.setup");
         self.last_output_succeeded = false;
+        report_camera_renderer(world, output.camera_entity, output.renderer, output.kind);
         let _pipelines = acacia_gpu::PipelineCache::rendering();
         if let Err(errors) = with_output_pipeline(world, output.renderer, output.kind, |pipeline| {
             pipeline.validate_for_output(self.frame_target.output_resource())
@@ -499,7 +503,7 @@ impl RenderFrame<'_> {
             .with_culling_mask(output.culling_mask)
             .with_is_capture(output.capture)
             .with_clear_mode(output.clear_mode)
-            .with_renderer(output.renderer);
+            .with_renderer(resolved_renderer_id(world, output.renderer, output.kind));
         world.insert_resource(crate::script_feature::CurrentScriptRenderCamera(script_camera.clone()));
         crate::pipeline_events::emit_render_pipeline_event(
             world,
@@ -583,38 +587,6 @@ impl RenderFrame<'_> {
         );
         self.last_output_succeeded = succeeded;
         succeeded
-    }
-}
-
-/// Run `f` with the pipeline an output of `renderer` and `kind` draws with:
-/// the renderer's in [`CameraRenderers`], else the kind's there, else the live
-/// [`AcaciaRenderer`].
-fn selected_renderer(world: &World, renderer: Option<AssetId>, kind: Option<CameraSourceKind>) -> Option<AssetId> {
-    let renderers = world.get_resource::<CameraRenderers>()?;
-    let selected = match renderers.resolve(renderer, kind) {
-        acacia_core::AssetReferenceResolution::Assigned(id)
-        | acacia_core::AssetReferenceResolution::ProjectDefault(id) => id,
-        acacia_core::AssetReferenceResolution::BuiltIn => return None,
-    };
-    renderers.renderer(selected).map(|_| selected)
-}
-
-fn with_output_pipeline<R>(
-    world: &World,
-    renderer: Option<AssetId>,
-    kind: Option<CameraSourceKind>,
-    f: impl FnOnce(&AcaciaRenderer) -> R,
-) -> R {
-    let renderers = world.get_resource::<CameraRenderers>();
-    let pipeline = renderers.as_deref().and_then(|renderers| {
-        let selected = selected_renderer(world, renderer, kind);
-        selected
-            .and_then(|renderer| renderers.renderer(renderer))
-            .or_else(|| kind.and_then(|kind| renderers.kind_renderer(kind)))
-    });
-    match pipeline {
-        Some(pipeline) => f(pipeline),
-        None => f(&world.resource::<AcaciaRenderer>()),
     }
 }
 

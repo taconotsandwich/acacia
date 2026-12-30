@@ -496,13 +496,15 @@ mod wiring {
         // brightness, the color vision filter, the anti-aliasing mode and the
         // shadow settings.
         #[cfg(feature = "acacia-rendering")]
-        resources.register::<acacia_render::Graphics>();
-        #[cfg(feature = "acacia-rendering")]
-        resources.register::<acacia_render::CameraRenderers>();
-        #[cfg(feature = "acacia-rendering")]
-        resources.register::<acacia_render::engine::GraphicsBlitQueue>();
-        #[cfg(feature = "acacia-rendering")]
-        resources.register::<acacia_render::ColorVision>();
+        {
+            resources.register::<acacia_render::Graphics>();
+            resources.register::<acacia_render::CameraRenderers>();
+            resources.register::<acacia_render::ViewHistoryStore>();
+            resources.register::<acacia_render::settings::AcaciaRenderPipelineAsset>();
+            resources.register::<acacia_render::render_texture_asset::AssetTargets>();
+            resources.register::<acacia_render::engine::GraphicsBlitQueue>();
+            resources.register::<acacia_render::ColorVision>();
+        }
         #[cfg(feature = "acacia-rendering2d")]
         resources.register::<acacia_render2d::PixelsPerUnit>();
         #[cfg(feature = "acacia-post")]
@@ -576,11 +578,15 @@ mod wiring {
             resources.register::<acacia_physics3d::PhysicsDebugConfig>();
         }
         // The material layouts a `MaterialOverrides` call checks its key
-        // against, and the runtime mesh registry `RuntimeMesh` owns slots in.
+        // against, the runtime mesh registry `RuntimeMesh` owns slots in, and
+        // the 3D camera resources `Camera3D` script calls reach.
         #[cfg(feature = "acacia-rendering3d")]
         {
             resources.register::<acacia_render3d::engine::MaterialBindingLayouts>();
             resources.register::<acacia_render3d::RuntimeMeshRegistry>();
+            resources.register::<acacia_render3d::CameraOverlayStack>();
+            resources.register::<acacia_render3d::AutomaticExposure>();
+            resources.register::<acacia_render3d::ExclusiveCamera3D>();
         }
         // The checkpoint store animators queue into.
         #[cfg(any(feature = "acacia-animation2d", feature = "acacia-animation3d"))]

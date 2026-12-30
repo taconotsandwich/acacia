@@ -159,7 +159,7 @@
                     .expect("the set adds the camera");
                 assert_eq!(camera.zone_anchor(), Some(acacia_core::Entity::new(9, 2)));
                 assert_eq!(
-                    acacia_render3d::engine::camera_3d_renderer(&camera).asset(),
+                    camera.renderer(),
                     Some(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(
                         [0x33; 16]
                     )))

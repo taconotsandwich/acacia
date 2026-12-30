@@ -1714,6 +1714,10 @@ pub fn retain_generated_ffi_exports() {
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_get_overlay_count();
         #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_camera3d_get_projection_matrix();
+        #[cfg(feature = "acacia-rendering3d")]
+        fn acacia_camera3d_get_view_matrix();
+        #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_remove_overlay();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_camera3d_screen_point_to_ray();
@@ -6636,6 +6640,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_camera3d_get_overlay as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_get_overlay_count as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_camera3d_get_projection_matrix as *const () as usize);
+    #[cfg(feature = "acacia-rendering3d")]
+    black_box(acacia_camera3d_get_view_matrix as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_camera3d_remove_overlay as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

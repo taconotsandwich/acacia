@@ -276,7 +276,7 @@ fn ffi_camera_from_parts(
         environment_effects: cam.environment_effects().bits(),
         has_exposure_mode: u8::from(exposure.mode.is_some()),
         exposure_metering: exposure_metering_to_ffi(exposure.metering),
-        renderer_id: *acacia_render3d::engine::camera_3d_renderer(cam).0.value().as_bytes(),
+        renderer_id: *cam.renderer().unwrap_or(acacia_core::AssetId::NIL).value().as_bytes(),
     }
 }
 
@@ -394,7 +394,8 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
 
     let target_texture = acacia_scripting_core::conversions::texture_ref_value("target_texture", ffi.target_texture)?;
 
-    let mut cam = acacia_render3d::Camera3D::default()
+    let renderer_id = acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id));
+    let cam = acacia_render3d::Camera3D::default()
         .with_projection_type(projection)
         .with_lens(lens)
         .with_shutter_time(shutter_time)
@@ -418,11 +419,8 @@ pub(crate) fn camera_from_ffi(ffi: FfiCamera3D) -> Result<acacia_render3d::Camer
             set_last_error(&err.to_string());
             StatusCode::InvalidArgument
         })?
-        .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)));
-    acacia_render3d::engine::set_camera_3d_renderer(
-        &mut cam,
-        acacia_render::AcaciaRenderer3DId(acacia_core::AssetId::from_uuid(uuid::Uuid::from_bytes(ffi.renderer_id))),
-    );
+        .with_zone_anchor((ffi.zone_anchor.0 != 0).then(|| acacia_core::Entity::from(ffi.zone_anchor)))
+        .with_renderer((renderer_id != acacia_core::AssetId::NIL).then_some(renderer_id));
     Ok(cam)
 }
 
@@ -446,7 +444,8 @@ pub use overlays::{
 
 mod screen;
 pub use screen::{
-    acacia_camera3d_screen_point_to_ray, acacia_camera3d_screen_to_world, acacia_camera3d_world_to_screen,
+    acacia_camera3d_get_projection_matrix, acacia_camera3d_get_view_matrix, acacia_camera3d_screen_point_to_ray,
+    acacia_camera3d_screen_to_world, acacia_camera3d_world_to_screen,
 };
 
 #[cfg(test)]

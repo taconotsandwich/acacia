@@ -1,48 +1,123 @@
-use acacia_ffi_abi::{ArgError, In, Out, required};
+use acacia_ffi_abi::{ArgError, In, Out, out_slice, required};
+use acacia_render3d::{Camera3D, Camera3DError};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::read_world as with_world;
 use acacia_scripting_core::ffi::transform3d::world::world_transform_3d;
 use acacia_scripting_core::{FfiEntity, FfiVec3, StatusCode, report};
 
-/// Build the world-space ray through a screen point (pixels, top-left origin):
-/// the origin lies on the near plane and the direction is normalized, pointing
-/// into the scene. Near and far are told apart by their distance to the camera
-/// position instead of assuming which clip depth maps to the near plane, so the
-/// ray stays correct under a reversed depth range.
-fn pixel_ray(
-    cam: &acacia_render3d::Camera3D,
-    gt: &acacia_ecs::WorldTransform3D,
-    screen_x: f32,
-    screen_y: f32,
-    viewport_w: f32,
-    viewport_h: f32,
-) -> Result<(glam::Vec3, glam::Vec3), &'static str> {
-    let ndc_x = screen_x / viewport_w * 2.0 - 1.0;
-    let ndc_y = 1.0 - screen_y / viewport_h * 2.0;
-
-    let vp = cam.projection_matrix() * cam.view_matrix(gt);
-    if vp.determinant().abs() < 1e-10 {
-        return Err("view-projection matrix is not invertible");
+fn map_camera_error(err: Camera3DError) -> StatusCode {
+    set_last_error(&err.to_string());
+    match err {
+        Camera3DError::InvalidViewport | Camera3DError::NonFiniteInput | Camera3DError::PointAtCameraPlane => {
+            StatusCode::InvalidArgument
+        }
+        Camera3DError::EntityDead => StatusCode::EntityDead,
+        Camera3DError::MissingCamera => StatusCode::ComponentNotFound,
+        _ => StatusCode::InternalError,
     }
-    let inv_vp = vp.inverse();
+}
 
-    let near_h = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 0.0, 1.0);
-    let far_h = inv_vp * glam::Vec4::new(ndc_x, ndc_y, 1.0, 1.0);
-    if near_h.w.abs() < 1e-6 || far_h.w.abs() < 1e-6 {
-        return Err("degenerate projection");
+fn read_camera(world: &acacia_ecs::World, entity: acacia_core::Entity) -> Result<Camera3D, StatusCode> {
+    if !world.is_alive(entity) {
+        set_last_error("entity is not alive");
+        return Err(StatusCode::EntityDead);
     }
-    let a = near_h.truncate() / near_h.w;
-    let b = far_h.truncate() / far_h.w;
-
-    let (origin, toward) = if a.distance_squared(gt.position()) <= b.distance_squared(gt.position()) {
-        (a, b)
-    } else {
-        (b, a)
+    let Some(live) = world.get_component::<Camera3D>(entity) else {
+        set_last_error("component has no Camera3D");
+        return Err(StatusCode::ComponentNotFound);
     };
-    match (toward - origin).try_normalize() {
-        Some(dir) => Ok((origin, dir)),
-        None => Err("degenerate picking ray"),
+    if acacia_scripting_core::script_commands::is_deferred()
+        && let Some(pending) = crate::overlays::overlay_get_camera(entity)
+    {
+        return super::camera_from_ffi(super::component::ffi_from_pending_camera(pending));
     }
+    Ok(live.clone())
+}
+
+fn read_camera_and_transform(
+    world: &acacia_ecs::World,
+    entity: acacia_core::Entity,
+) -> Result<(Camera3D, acacia_ecs::WorldTransform3D), StatusCode> {
+    let cam = read_camera(world, entity)?;
+    let Some(gt) = world_transform_3d(world, entity) else {
+        set_last_error("entity has no WorldTransform3D");
+        return Err(StatusCode::ComponentNotFound);
+    };
+    Ok((cam, gt))
+}
+
+/// Read the 4x4 projection matrix of a `Camera3D` as 16 column-major floats
+/// (matching `System.Numerics.Matrix4x4`'s row-vector memory layout).
+///
+/// # Safety
+/// `out_matrix` must be null or point to 16 writable `f32` elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_camera3d_get_projection_matrix(entity: FfiEntity, out_matrix: *mut f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the C ABI contract requires `out_matrix` to point to 16 writable
+        // `f32` slots; `out_slice` checks null and alignment before constructing the slice.
+        let out = match unsafe { out_slice(out_matrix, 16) } {
+            Ok(slice) => slice,
+            Err(err) => return report("out_matrix", err),
+        };
+
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            let cam = match read_camera(world, e) {
+                Ok(cam) => cam,
+                Err(status) => return status,
+            };
+            let cols = cam.projection_matrix().to_cols_array();
+            for (slot, value) in out.iter_mut().zip(cols) {
+                slot.write(value);
+            }
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
+}
+
+/// Read the 4x4 view matrix of a `Camera3D` as 16 column-major floats
+/// (matching `System.Numerics.Matrix4x4`'s row-vector memory layout).
+///
+/// # Safety
+/// `out_matrix` must be null or point to 16 writable `f32` elements.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn acacia_camera3d_get_view_matrix(entity: FfiEntity, out_matrix: *mut f32) -> StatusCode {
+    acacia_ffi_abi::guard(|| {
+        // SAFETY: the C ABI contract requires `out_matrix` to point to 16 writable
+        // `f32` slots; `out_slice` checks null and alignment before constructing the slice.
+        let out = match unsafe { out_slice(out_matrix, 16) } {
+            Ok(slice) => slice,
+            Err(err) => return report("out_matrix", err),
+        };
+
+        match with_world(|world| {
+            let e = acacia_core::Entity::from(entity);
+            let (cam, gt) = match read_camera_and_transform(world, e) {
+                Ok(pair) => pair,
+                Err(status) => return status,
+            };
+            let cols = cam.view_matrix(&gt).to_cols_array();
+            for (slot, value) in out.iter_mut().zip(cols) {
+                slot.write(value);
+            }
+            StatusCode::Ok
+        }) {
+            Some(status) => status,
+            None => {
+                set_last_error("no world pointer set");
+                StatusCode::InternalError
+            }
+        }
+    })
 }
 
 /// Project a world-space point to screen coordinates (pixels, top-left origin).
@@ -69,48 +144,18 @@ pub extern "C" fn acacia_camera3d_world_to_screen(
 
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-                Some(c) => c.clone(),
-                None => {
-                    set_last_error("component has no Camera3D");
-                    return StatusCode::ComponentNotFound;
-                }
-            };
-            let gt = match world_transform_3d(world, e) {
-                Some(t) => t,
-                None => {
-                    set_last_error("entity has no WorldTransform3D");
-                    return StatusCode::ComponentNotFound;
-                }
+            let (cam, gt) = match read_camera_and_transform(world, e) {
+                Ok(pair) => pair,
+                Err(status) => return status,
             };
 
-            let wp: glam::Vec3 = world_point.into();
-            let view = cam.view_matrix(&gt);
-            let proj = cam.projection_matrix();
-            let vp = proj * view;
-            let clip = vp * glam::Vec4::new(wp.x, wp.y, wp.z, 1.0);
-
-            if clip.w.abs() < 1e-6 {
-                set_last_error("point is at camera position");
-                return StatusCode::InvalidArgument;
+            match cam.world_to_screen_point(&gt, world_point.into(), viewport_w, viewport_h) {
+                Ok(screen) => {
+                    out.write(FfiVec3::from(screen));
+                    StatusCode::Ok
+                }
+                Err(err) => map_camera_error(err),
             }
-
-            let ndc = glam::Vec3::new(clip.x / clip.w, clip.y / clip.w, clip.z / clip.w);
-            let screen_x = (ndc.x + 1.0) * 0.5 * viewport_w;
-            let screen_y = (1.0 - ndc.y) * 0.5 * viewport_h;
-            let forward = gt.rotation() * glam::Vec3::Z;
-            let depth = (wp - gt.position()).dot(forward);
-
-            out.write(FfiVec3 {
-                x: screen_x,
-                y: screen_y,
-                z: depth,
-            });
-            StatusCode::Ok
         }) {
             Some(status) => status,
             None => {
@@ -146,45 +191,18 @@ pub extern "C" fn acacia_camera3d_screen_to_world(
 
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
+            let (cam, gt) = match read_camera_and_transform(world, e) {
+                Ok(pair) => pair,
+                Err(status) => return status,
+            };
+
+            match cam.screen_to_world_point(&gt, screen_point.into(), viewport_w, viewport_h) {
+                Ok(world_pos) => {
+                    out.write(FfiVec3::from(world_pos));
+                    StatusCode::Ok
+                }
+                Err(err) => map_camera_error(err),
             }
-            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-                Some(c) => c.clone(),
-                None => {
-                    set_last_error("component has no Camera3D");
-                    return StatusCode::ComponentNotFound;
-                }
-            };
-            let gt = match world_transform_3d(world, e) {
-                Some(t) => t,
-                None => {
-                    set_last_error("entity has no WorldTransform3D");
-                    return StatusCode::ComponentNotFound;
-                }
-            };
-
-            let sp: glam::Vec3 = screen_point.into();
-            let (origin, dir) = match pixel_ray(&cam, &gt, sp.x, sp.y, viewport_w, viewport_h) {
-                Ok(ray) => ray,
-                Err(msg) => {
-                    set_last_error(msg);
-                    return StatusCode::InternalError;
-                }
-            };
-
-            let forward = gt.rotation() * glam::Vec3::Z;
-            let depth_at_origin = (origin - gt.position()).dot(forward);
-            let depth_rate = dir.dot(forward);
-            if depth_rate.abs() < 1e-6 {
-                set_last_error("picking ray is parallel to the camera plane");
-                return StatusCode::InternalError;
-            }
-            let world_pos = origin + dir * ((sp.z - depth_at_origin) / depth_rate);
-
-            out.write(FfiVec3::from(world_pos));
-            StatusCode::Ok
         }) {
             Some(status) => status,
             None => {
@@ -219,35 +237,18 @@ pub extern "C" fn acacia_camera3d_screen_point_to_ray(
 
         match with_world(|world| {
             let e = acacia_core::Entity::from(entity);
-            if !world.is_alive(e) {
-                set_last_error("entity is not alive");
-                return StatusCode::EntityDead;
-            }
-            let cam = match world.get_component::<acacia_render3d::Camera3D>(e) {
-                Some(c) => c.clone(),
-                None => {
-                    set_last_error("component has no Camera3D");
-                    return StatusCode::ComponentNotFound;
-                }
-            };
-            let gt = match world_transform_3d(world, e) {
-                Some(t) => t,
-                None => {
-                    set_last_error("entity has no WorldTransform3D");
-                    return StatusCode::ComponentNotFound;
-                }
+            let (cam, gt) = match read_camera_and_transform(world, e) {
+                Ok(pair) => pair,
+                Err(status) => return status,
             };
 
-            match pixel_ray(&cam, &gt, screen_x, screen_y, viewport_w, viewport_h) {
-                Ok((origin, dir)) => {
-                    out_origin.write(FfiVec3::from(origin));
-                    out_direction.write(FfiVec3::from(dir));
+            match cam.screen_point_to_ray(&gt, glam::Vec2::new(screen_x, screen_y), viewport_w, viewport_h) {
+                Ok(ray) => {
+                    out_origin.write(FfiVec3::from(ray.origin));
+                    out_direction.write(FfiVec3::from(ray.direction));
                     StatusCode::Ok
                 }
-                Err(msg) => {
-                    set_last_error(msg);
-                    StatusCode::InternalError
-                }
+                Err(err) => map_camera_error(err),
             }
         }) {
             Some(status) => status,
