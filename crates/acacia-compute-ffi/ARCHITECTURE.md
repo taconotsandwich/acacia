@@ -45,15 +45,17 @@ Package: `acacia-compute`. Zone: runtime.
    negative count reads as zero, which `ComputeDispatchSize::groups` refuses.
 3. A buffer read syncs from the GPU first when a device is present;
    buffer and readback reads copy as much as fits.
-4. A readback request without `GpuDevice` and `BufferStore`/`TextureStore`,
-   or any non-destroy call with no world bound, returns `InternalError`;
-   `acacia_compute_buffer_destroy`, `acacia_compute_shader_destroy` and
-   `acacia_readback_release` route off-thread finalizer calls (no bound
-   world) through each registry's `queue_finalized`, returning `Ok` when
-   queued or when the owning registry already dropped and `InternalError`
-   for unknown handles. Non-finite parameters, nil texture references,
-   mismatched storage formats or multisampled render textures return
-   `InvalidArgument`.
+4. Readback requests queue pending `ReadbackRegistry` slots onto
+   `BufferReadbackQueue` or `TextureReadbackQueue` for `PostRender`
+   submission after the frame's dispatches and rendering. A readback request
+   without those queue resources, or any non-destroy call with no world
+   bound, returns `InternalError`; `acacia_compute_buffer_destroy`,
+   `acacia_compute_shader_destroy` and `acacia_readback_release` route
+   off-thread finalizer calls (no bound world) through each registry's
+   `queue_finalized`, returning `Ok` when queued or when the owning registry
+   already dropped and `InternalError` for unknown handles. Non-finite
+   parameters, nil texture references, mismatched storage formats or
+   multisampled render textures return `InvalidArgument`.
 
 ## Dependencies
 

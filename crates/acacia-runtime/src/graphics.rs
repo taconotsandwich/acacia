@@ -65,7 +65,7 @@ pub(crate) fn install_without_device(app: &mut App, config: &RuntimeConfig) {
             app.add_resource(acacia_gpu::ReadbackRegistry::new());
         }
         app.schedule.add_system_to_set(
-            acacia_ecs::Phase::PreRender,
+            acacia_ecs::Phase::PostRender,
             "ComputeRelease",
             acacia_gpu::plugin::drain_dropped_compute_objects_system,
         );

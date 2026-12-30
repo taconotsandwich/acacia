@@ -19,11 +19,11 @@ Package: `acacia-compute`. Zone: runtime.
   `check_kernel`, `ComputeDispatchSize::groups` and
   `check_indirect_arguments`, then push it to `ComputeDispatchQueue`.
 - `ComputeBuffer::new` and `set_data` go to `ComputeBufferRegistry`.
-- `AsyncGpuReadback::request_buffer` runs
-  `ComputeBufferRegistry::request_readback`; `request_texture` queues a
-  `acacia-rendering-script` `RenderTexture` on `TextureReadbackQueue`,
-  which `GpuPlugin` submits in `Phase::PostRender`. Both hand back
-  `acacia-gpu`'s `GpuReadbackRequest`.
+- `AsyncGpuReadback::request_buffer` queues a `ComputeBuffer` on
+  `BufferReadbackQueue` (`GpuComputePlugin` submits in `Phase::PostRender`);
+  `request_texture` queues a `acacia-rendering-script` `RenderTexture` on
+  `TextureReadbackQueue` (`GpuPlugin` submits in `Phase::PostRender`). Both
+  hand back `acacia-gpu`'s `GpuReadbackRequest`.
 - Each call type implements `CallAccess`, so a declared-access script
   names it in `call_read` or `call_write`.
 - Holds no state of its own: a value is a registry handle plus the
@@ -54,17 +54,16 @@ Package: `acacia-compute`. Zone: runtime.
    `AssetHandle::asset`, which reads the payload through the asset seam.
 2. Parameter and binding calls write the registry entry. A dispatch is
    queued, never run: `GpuComputePlugin` runs the queue in `PreRender`.
-3. A buffer readback uploads the buffer's pending data, submits the copy
-   and maps it on a worker thread. A texture readback is queued on
-   `TextureReadbackQueue` and submitted by `GpuPlugin` in `PostRender`
-   before `TextureRelease`, allocating a GPU target first when nothing has
-   drawn to the texture, so it reads the picture of the frame in which it
-   was requested. The script polls `GpuReadbackRequest::done` on later
-   frames, or waits in a `BehaviorStep::until`, then reads the bytes.
+3. Buffer and texture readbacks queue on `BufferReadbackQueue` and
+   `TextureReadbackQueue` and submit in `PostRender` before `ComputeRelease`
+   and `TextureRelease`, after this frame's dispatches and rendering (allocating
+   pending GPU buffers or targets when needed), so both read the current
+   frame's output. The script polls `GpuReadbackRequest::done` on later frames,
+   or waits in a `BehaviorStep::until`, then reads the bytes.
 4. Dropping a value pushes its handle onto the registry's dropped list.
    `GpuComputePlugin` destroys those entries and their GPU objects in
-   `ComputeRelease`, after `ComputeDispatch`, so a dispatch queued before
-   the drop still runs.
+   `ComputeRelease` (`PostRender`, after `BufferReadback` and `TextureReadback`),
+   so a dispatch or readback queued before the drop still runs.
 
 ## Invariants and decisions
 
@@ -74,9 +73,8 @@ Package: `acacia-compute`. Zone: runtime.
    reads a static of the calling image or takes the whole `World`, so a
    plugin image runs the same calls as the host.
 2. A call that writes two resources takes them in one
-   `ScriptCtx::resources_mut`: `ComputeShader::new` the registry and the
-   shader module store, `request_buffer` the buffer registry and the
-   `BufferStore`.
+   `ScriptCtx::resources_mut`, such as `ComputeShader::new` taking the
+   registry and the shader module store.
 3. No call waits for the GPU: the Rust twins have no blocking
    `ComputeBuffer.GetData`, and a readback is polled.
 4. A call type's `CallAccess::READ` claims what its `&ScriptCtx` calls
