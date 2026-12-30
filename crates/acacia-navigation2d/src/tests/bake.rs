@@ -216,3 +216,39 @@ fn invalid_settings_and_polygons_are_rejected() {
         BakeError2D::InvalidPolygon { index: 1 }
     );
 }
+
+#[test]
+fn polyline_obstacles_14x14_grid_bake_into_valid_navmesh() {
+    let cells = 14_usize;
+    let cell = 10.0_f32;
+    let size = cells as f32 * cell;
+    let mut builder = NavMeshBuilder2D::new();
+    builder.add_outline(&rectangle(Vec2::ZERO, Vec2::splat(size)), NavAreaId(0));
+    for row in (0..cells).step_by(5) {
+        let bottom = (row as f32 * cell - 1.0).max(0.0);
+        builder.add_outline(
+            &rectangle(Vec2::new(0.0, bottom), Vec2::new(size, bottom + 2.0)),
+            NavAreaId(3),
+        );
+    }
+    let mut centers = Vec::with_capacity(cells * cells);
+    for index in 0..cells * cells {
+        let middle = (Vec2::new((index % cells) as f32, (index / cells) as f32) + 0.5) * cell;
+        let at = middle + Vec2::from_angle(index as f32 * 0.9) * ((index % 7) as f32 / 7.0);
+        let dir = Vec2::from_angle((index % 11) as f32 * 0.3) * 2.0;
+        builder.add_obstacle_polyline(&[at - dir, at + dir]);
+        centers.push(at);
+    }
+    let mesh = builder
+        .bake(&AgentType::default(), &NavMeshBakeSettings2D::default())
+        .expect("14x14 grid of polyline obstacles should bake");
+    assert!(mesh.polygons().len() > cells * cells);
+    for center in centers {
+        assert!(
+            mesh.locate(center).is_none(),
+            "polyline obstacle at {center} was not cut"
+        );
+    }
+    let query = NavMeshQuery2D::new(Arc::new(mesh));
+    assert!(query.find_path(Vec2::splat(1.0), Vec2::splat(size - 1.0)).is_complete());
+}

@@ -377,3 +377,83 @@ fn recarving_relinks_area_seams_and_new_loads_receive_stationary_obstacles() {
             .is_complete()
     );
 }
+
+#[test]
+fn carving_49_box_obstacles_cuts_holes_and_routes_around_them() {
+    let cells = 7_usize;
+    let cell = 10.0_f32;
+    let size = cells as f32 * cell;
+    let mut app = app();
+    app.world.resource_mut::<NavigationSettings>().agent_types = vec![AgentType::default()];
+
+    let floor = app.world.spawn();
+    app.world.add_component(
+        floor,
+        NavMeshSurface2D::default().with_outline(rectangle(Vec2::ZERO, Vec2::splat(size))),
+    );
+    for row in (0..cells).step_by(5) {
+        let bottom = (row as f32 * cell - 1.0).max(0.0);
+        let road = app.world.spawn();
+        app.world.add_component(
+            road,
+            NavMeshSurface2D::default()
+                .with_outline(rectangle(Vec2::new(0.0, bottom), Vec2::new(size, bottom + 2.0)))
+                .with_area_override(Some(NavAreaId(3))),
+        );
+    }
+
+    let mut positions = Vec::with_capacity(cells * cells);
+    for index in 0..cells * cells {
+        let middle = (Vec2::new((index % cells) as f32, (index / cells) as f32) + 0.5) * cell;
+        let position = middle + Vec2::from_angle(index as f32 * 0.9) * ((index % 7) as f32 / 7.0);
+        let rotation = (index % 11) as f32 * 0.3;
+        let entity = app.world.spawn();
+        app.world.add_component(
+            entity,
+            NavMeshObstacle2D::default()
+                .with_shape(ObstacleShape2D::Box {
+                    half_extents: Vec2::new(2.0, 1.0),
+                })
+                .with_carve(true),
+        );
+        app.world.add_component(
+            entity,
+            acacia_ecs::engine::world_transform_2d(position, rotation, Vec2::ONE),
+        );
+        positions.push(position);
+    }
+
+    tick(&mut app);
+    tick(&mut app);
+
+    let nav_world = app.world.resource::<NavigationWorld2D>();
+    let stats = engine::nav_mesh_stats(&nav_world, NavAgentTypeId(0)).expect("navmesh loaded");
+    assert!(
+        stats.polygon_count as usize > cells * cells,
+        "expected carved holes (> {} polygons), got {}",
+        cells * cells,
+        stats.polygon_count
+    );
+    for &position in &positions {
+        assert!(
+            !contains(&app, position, 0),
+            "carved box obstacle at {position} is still walkable"
+        );
+    }
+    let path = nav_world.find_path(Vec2::new(1.0, 1.0), Vec2::splat(size - 1.0), NavAgentTypeId(0));
+    assert!(path.is_complete(), "path across carved boxes should be complete");
+
+    let center_obstacle = positions[24];
+    let left = center_obstacle - Vec2::new(4.5, 0.0);
+    let right = center_obstacle + Vec2::new(4.5, 0.0);
+    assert!(
+        nav_world.raycast(left, right, NavAgentTypeId(0)).is_some(),
+        "ray across carved box must stop at its carved boundary"
+    );
+    let detour = nav_world.find_path(left, right, NavAgentTypeId(0));
+    assert!(detour.is_complete(), "path around carved box must be complete");
+    assert!(
+        detour.waypoints().len() > 2,
+        "path must route around carved box instead of crossing straight through"
+    );
+}

@@ -82,6 +82,57 @@ fn rejects_invalid_polygons() {
         build(&[(square(Vec2::ZERO, 1.0), 0), (square(Vec2::ZERO, 1.0), 0)]).err(),
         invalid(1)
     );
+    assert_eq!(
+        build(&[(vec![Vec2::ZERO, Vec2::X, Vec2::new(2.0, 0.0)], 0)]).err(),
+        invalid(0)
+    );
+}
+
+#[test]
+fn accepts_small_ccw_polygons_far_from_origin_and_rejects_cw_ones() {
+    let small_ccw = vec![
+        Vec2::new(1000.0, 1000.0),
+        Vec2::new(1000.0 + 15.0 / 1024.0, 1000.0 - 6.0 / 1024.0),
+        Vec2::new(1000.0 + 4.0 / 1024.0, 1000.0 + 4.0 / 1024.0),
+    ];
+    let mesh = build(&[(small_ccw.clone(), 0)]).expect("small CCW triangle far from origin is valid");
+    assert_eq!(mesh.polygons().len(), 1);
+
+    let mut small_cw = small_ccw;
+    small_cw.reverse();
+    assert_eq!(
+        build(&[(small_cw, 0)]).err(),
+        Some(BakeError2D::InvalidPolygon { index: 0 })
+    );
+
+    let quad_far = vec![
+        Vec2::new(1000.0, 1000.0),
+        Vec2::new(1000.0 + 2.0 / 1024.0, 1000.0),
+        Vec2::new(1000.0 + 2.0 / 1024.0, 1000.0 + 2.0 / 1024.0),
+        Vec2::new(1000.0, 1000.0 + 2.0 / 1024.0),
+    ];
+    let quad_mesh = build(&[(quad_far, 0)]).expect("small CCW quad far from origin is valid");
+    assert_eq!(quad_mesh.polygons().len(), 1);
+
+    let concave_far = vec![
+        Vec2::new(1000.0, 1000.0),
+        Vec2::new(1002.0, 1000.0),
+        Vec2::new(1002.0, 1002.0),
+        Vec2::new(1001.0, 1000.5),
+        Vec2::new(1000.0, 1002.0),
+    ];
+    assert_eq!(
+        build(&[(concave_far, 0)]).err(),
+        Some(BakeError2D::InvalidPolygon { index: 0 })
+    );
+
+    let long_edge_collinear = vec![
+        Vec2::new(0.0, 0.0),
+        Vec2::new(5000.0, 0.0),
+        Vec2::new(10000.0, 0.0),
+        Vec2::new(10000.0, 10000.0),
+    ];
+    assert!(build(&[(long_edge_collinear, 0)]).is_ok());
 }
 
 #[test]

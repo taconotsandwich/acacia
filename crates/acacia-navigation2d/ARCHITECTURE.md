@@ -112,8 +112,8 @@ Package: `acacia-navigation2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` covers bake, settings, components, `nav_mesh`, node
-  descriptors, query and world. `tests/integration/` runs apps for
+- `src/tests/` covers `bake`, `bake_mesh`, settings, components, `nav_mesh`,
+  node descriptors, query and world. `tests/integration/` runs apps for
   avoidance, scene bakes, debug draw, plugin registration and runtime
   bakes, and with `physics-2d` for collider obstacles.
 - Bench: `navigation2d_hot_paths` (`navigation2d-hot-paths` in
