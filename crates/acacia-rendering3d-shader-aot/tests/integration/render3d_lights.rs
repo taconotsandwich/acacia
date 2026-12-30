@@ -526,3 +526,458 @@ fn project_shaders_read_the_uploaded_lights_through_the_lighting_abi() {
     // and the sun's primary atmosphere role in fifths.
     assert_eq!(&lighting_abi_probe(&app, &gpu)[1..], &[153, 51, 51]);
 }
+
+/// Draw a white PBR wall at `wall_z` seen from (0, 0, 10) under `projection`
+/// with or without `acacia::light_clusters`, returning all RGBA8 pixels and
+/// the uploaded light count.
+fn render_lit_wall_image(
+    gpu: &GpuDevice,
+    wall_z: f32,
+    projection: acacia_render3d::ProjectionType,
+    clustered: bool,
+    add_lights: impl FnOnce(&mut App),
+) -> (Vec<u8>, u32) {
+    use acacia_core::AssetId;
+    use acacia_material::{MaterialStore, PbrMaterial};
+    use acacia_mesh::primitives::cube_mesh;
+    use acacia_render3d::{CameraLens, MaterialId, MeshRenderer};
+
+    let (mut app, target, camera) = crate::scene_fixture::composed_mixed_app(gpu, false, &[], false, 1);
+    if !clustered {
+        let mut renderer = app.world.resource_mut::<AcaciaRenderer>();
+        assert!(renderer.remove_feature("acacia::light_clusters"));
+    }
+    {
+        let mut cam = app.world.get_component_mut::<Camera3D>(camera).unwrap();
+        cam.set_projection_type(projection);
+        let lens = cam.lens();
+        cam.set_lens(CameraLens {
+            field_of_view: 0.8,
+            near_clip: 0.1,
+            far_clip: 100.0,
+            ..lens
+        });
+        let mut exposure = cam.exposure();
+        exposure.ev100 = 0.0;
+        cam.set_exposure(exposure);
+        cam.set_clear_color([0.0, 0.0, 0.0, 1.0]);
+    }
+    *app.world.get_component_mut::<WorldTransform3D>(camera).unwrap() = acacia_ecs::engine::world_transform_3d(
+        Vec3::new(0.0, 0.0, 10.0),
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::ONE,
+    );
+
+    let material = MaterialId(AssetId::new());
+    app.world.resource_mut::<MaterialStore>().insert(
+        material,
+        PbrMaterial::default()
+            .with_base_color(acacia_core::Color::WHITE)
+            .with_roughness(1.0),
+    );
+    let wall = app.world.spawn();
+    app.world.add_component(
+        wall,
+        acacia_render3d::engine::mesh_filter_from_handle(acacia_shader_test_support::loaded(cube_mesh())),
+    );
+    app.world
+        .add_component(wall, MeshRenderer::default().with_material(material));
+    app.world.add_component(
+        wall,
+        acacia_ecs::engine::world_transform_3d(
+            Vec3::new(0.0, 0.0, wall_z - 0.5),
+            Quat::IDENTITY,
+            Vec3::new(40.0, 40.0, 1.0),
+        ),
+    );
+
+    add_lights(&mut app);
+    let pixels = crate::scene_fixture::render(&mut app, &target, gpu);
+    let light_count = app.world.resource::<LightBuffer3D>().count;
+    (pixels, light_count)
+}
+
+fn render_lit_wall(gpu: &GpuDevice, add_lights: impl FnOnce(&mut App)) -> ([u8; 4], u32) {
+    let (pixels, count) = render_lit_wall_image(
+        gpu,
+        0.0,
+        acacia_render3d::ProjectionType::Perspective { aspect: 1.0 },
+        true,
+        add_lights,
+    );
+    (crate::scene_fixture::pixel(&pixels, SIZE / 2), count)
+}
+
+fn spawn_point_light(app: &mut App, color: acacia_core::Color, intensity: f32, range: f32, pos: Vec3) {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        PointLight3D::default()
+            .with_color(color)
+            .unwrap()
+            .with_intensity(intensity)
+            .unwrap()
+            .with_range(range)
+            .unwrap()
+            .with_casts_shadows(false),
+    );
+    app.world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_3d(pos, Quat::IDENTITY, Vec3::ONE),
+    );
+}
+
+fn spawn_spot_light(app: &mut App, intensity: f32, range: f32, inner: f32, outer: f32, pos: Vec3, rot: Quat) {
+    let entity = app.world.spawn();
+    app.world.add_component(
+        entity,
+        SpotLight3D::default()
+            .with_color(acacia_core::Color::WHITE)
+            .unwrap()
+            .with_intensity(intensity)
+            .unwrap()
+            .with_range(range)
+            .unwrap()
+            .with_inner_angle(0.0)
+            .unwrap()
+            .with_outer_angle(outer)
+            .unwrap()
+            .with_inner_angle(inner)
+            .unwrap()
+            .with_casts_shadows(false),
+    );
+    app.world
+        .add_component(entity, acacia_ecs::engine::world_transform_3d(pos, rot, Vec3::ONE));
+}
+
+fn spawn_weak_distant_point_lights(app: &mut App, count: usize) {
+    for i in 0..count {
+        let pos = Vec3::new((i as f32 - 31.5) * 0.05, 0.0, 30.0);
+        spawn_point_light(app, acacia_core::Color::WHITE, 1.0, 50.0, pos);
+    }
+}
+
+#[test]
+fn cluster_overflow_keeps_strong_nearby_lights_past_the_64_light_cluster_limit() {
+    use acacia_light3d::RectLight;
+    use glam::Vec2;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let face_wall = Quat::from_rotation_y(std::f32::consts::PI);
+    let spawn_bright_point = |app: &mut App| {
+        spawn_point_light(app, acacia_core::Color::WHITE, 400.0, 10.0, Vec3::new(0.0, 0.0, 2.0));
+    };
+    let spawn_bright_spot = |app: &mut App| {
+        spawn_spot_light(app, 400.0, 10.0, 0.35, 0.5, Vec3::new(0.0, 0.0, 2.0), face_wall);
+    };
+    let spawn_bright_rect = |app: &mut App| {
+        let rect = app.world.spawn();
+        app.world.add_component(
+            rect,
+            RectLight::default()
+                .with_color(acacia_core::Color::WHITE)
+                .unwrap()
+                .with_intensity(400.0)
+                .unwrap()
+                .with_size(Vec2::splat(2.0))
+                .unwrap()
+                .with_casts_shadows(false),
+        );
+        app.world.add_component(
+            rect,
+            acacia_ecs::engine::world_transform_3d(Vec3::new(0.0, 0.0, 2.0), face_wall, Vec3::ONE),
+        );
+    };
+
+    let (reference_point, _) = render_lit_wall(&gpu, spawn_bright_point);
+    assert!(
+        reference_point[1] >= 120,
+        "reference nearby point light must brighten the wall, got {reference_point:?}"
+    );
+    let (overflow_point, count) = render_lit_wall(&gpu, |app| {
+        spawn_weak_distant_point_lights(app, 64);
+        spawn_bright_point(app);
+    });
+    assert_eq!(count, 65);
+    assert!(
+        overflow_point[1] >= reference_point[1].saturating_sub(8),
+        "65th nearby bright point light was dropped by 64 weak distant lights: got {overflow_point:?}, \
+         reference {reference_point:?}"
+    );
+
+    let (reference_spot, _) = render_lit_wall(&gpu, spawn_bright_spot);
+    assert!(
+        reference_spot[1] >= 120,
+        "reference nearby spot light must brighten the wall, got {reference_spot:?}"
+    );
+    let (overflow_spot, spot_count) = render_lit_wall(&gpu, |app| {
+        spawn_bright_spot(app);
+        spawn_weak_distant_point_lights(app, 64);
+    });
+    assert_eq!(spot_count, 65);
+    assert!(
+        overflow_spot[1] >= reference_spot[1].saturating_sub(8),
+        "nearby bright spot light was dropped by 64 weak distant point lights: got {overflow_spot:?}, \
+         reference {reference_spot:?}"
+    );
+
+    let (reference_rect, _) = render_lit_wall(&gpu, spawn_bright_rect);
+    assert!(
+        reference_rect[1] >= 120,
+        "reference nearby rect light must brighten the wall, got {reference_rect:?}"
+    );
+    let (overflow_rect, rect_count) = render_lit_wall(&gpu, |app| {
+        spawn_bright_rect(app);
+        spawn_weak_distant_point_lights(app, 64);
+    });
+    assert_eq!(rect_count, 65);
+    assert!(
+        overflow_rect[1] >= reference_rect[1].saturating_sub(8),
+        "nearby bright rect light was dropped by 64 weak distant point lights: got {overflow_rect:?}, \
+         reference {reference_rect:?}"
+    );
+}
+
+#[test]
+fn cluster_overflow_never_evicts_directional_lights_under_stronger_local_lights() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let spawn_dim_red_sun = |app: &mut App| {
+        let sun = app.world.spawn();
+        app.world.add_component(
+            sun,
+            DirectionalLight3D::default()
+                .with_color(acacia_core::Color::RED)
+                .unwrap()
+                .with_intensity(2.0)
+                .unwrap()
+                .with_casts_shadows(false),
+        );
+        app.world.add_component(
+            sun,
+            acacia_ecs::engine::world_transform_3d(Vec3::ZERO, Quat::from_rotation_y(std::f32::consts::PI), Vec3::ONE),
+        );
+    };
+
+    let (sun_only, _) = render_lit_wall(&gpu, spawn_dim_red_sun);
+    assert!(
+        sun_only[0] >= 60 && sun_only[2] <= 2,
+        "dim red directional light must tint the wall red, got {sun_only:?}"
+    );
+
+    let (combined, count) = render_lit_wall(&gpu, |app| {
+        spawn_dim_red_sun(app);
+        for i in 0..70 {
+            spawn_point_light(
+                app,
+                acacia_core::Color::BLUE,
+                200.0 + i as f32,
+                15.0,
+                Vec3::new(0.0, 0.0, 2.0),
+            );
+        }
+    });
+    assert_eq!(count, 71);
+    assert!(
+        combined[2] >= 180,
+        "bright blue local lights must illuminate the wall, got {combined:?}"
+    );
+    assert!(
+        combined[0] >= sun_only[0].saturating_sub(4),
+        "directional light was evicted by 70 stronger local lights: got {combined:?}, sun_only {sun_only:?}"
+    );
+}
+
+#[test]
+fn cluster_overflow_is_independent_of_light_spawn_order() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    // 80 overlapping lights with strictly distinct strengths: 3 distinct
+    // coloured lights at z = 2 plus 77 distinct weaker lights at z = 12.
+    let mut specs: Vec<(acacia_core::Color, f32, f32, f32)> = (0..77)
+        .map(|k| (acacia_core::Color::WHITE, 0.5 + 0.08 * k as f32, 30.0, 12.0))
+        .collect();
+    specs.push((acacia_core::Color::RED, 120.0, 20.0, 2.0));
+    specs.push((acacia_core::Color::GREEN, 80.0, 20.0, 2.0));
+    specs.push((acacia_core::Color::BLUE, 50.0, 20.0, 2.0));
+
+    let render_order = |order: &[usize]| -> [u8; 4] {
+        let (px, count) = render_lit_wall(&gpu, |app| {
+            for &idx in order {
+                let (color, intensity, range, z) = specs[idx];
+                spawn_point_light(app, color, intensity, range, Vec3::new(0.0, 0.0, z));
+            }
+        });
+        assert_eq!(count, 80);
+        px
+    };
+
+    let forward: Vec<usize> = (0..specs.len()).collect();
+    let reversed: Vec<usize> = (0..specs.len()).rev().collect();
+    let mut interleaved = Vec::with_capacity(specs.len());
+    for i in 0..specs.len() / 2 {
+        interleaved.push(i);
+        interleaved.push(specs.len() - 1 - i);
+    }
+
+    let px_forward = render_order(&forward);
+    let px_reversed = render_order(&reversed);
+    let px_interleaved = render_order(&interleaved);
+
+    for c in 0..3 {
+        assert!(
+            (40..=245).contains(&px_forward[c]),
+            "channel {c} must stay unsaturated so overflow differences are visible, got {px_forward:?}"
+        );
+    }
+    for (label, got) in [("reversed", px_reversed), ("interleaved", px_interleaved)] {
+        assert!(
+            got.iter().zip(px_forward).all(|(a, b)| a.abs_diff(b) <= 1),
+            "spawn order {label} differed from forward: got {got:?}, forward {px_forward:?}"
+        );
+    }
+}
+
+#[test]
+fn cluster_narrow_spot_lights_every_reached_cluster_and_culls_backward_spots() {
+    use acacia_render3d::ProjectionType;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let face_wall = Quat::from_rotation_y(std::f32::consts::PI);
+    let sideways = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+    let projections = [
+        ("perspective", ProjectionType::Perspective { aspect: 1.0 }),
+        (
+            "orthographic",
+            ProjectionType::Orthographic {
+                left: -4.0,
+                right: 4.0,
+                bottom: -4.0,
+                top: 4.0,
+            },
+        ),
+    ];
+    let cases = [
+        // Narrow spot shining on a near wall (depth 4) and a far wall (depth 35).
+        (
+            "near_narrow_spot",
+            6.0,
+            Vec3::new(0.0, 0.0, 9.0),
+            face_wall,
+            0.04,
+            0.08,
+            60.0,
+            10.0,
+        ),
+        (
+            "far_narrow_spot",
+            -25.0,
+            Vec3::new(0.0, 0.0, 5.0),
+            face_wall,
+            0.04,
+            0.08,
+            200.0,
+            40.0,
+        ),
+        // Spot seated inside the cluster bounding sphere covering the wall at z = 0.
+        (
+            "inside_cluster_sphere",
+            0.0,
+            Vec3::new(0.0, 0.0, 1.5),
+            face_wall,
+            0.2,
+            0.35,
+            100.0,
+            10.0,
+        ),
+        // Obtuse spot (`cos_outer < 0`) pointing sideways so the wall lies past 90 degrees.
+        (
+            "obtuse_spot",
+            0.0,
+            Vec3::new(0.0, 0.0, 2.0),
+            sideways,
+            1.6,
+            2.0,
+            400.0,
+            15.0,
+        ),
+    ];
+
+    for (proj_name, projection) in projections {
+        for (case_name, wall_z, pos, rot, inner, outer, intensity, range) in cases {
+            let spawn_spot = |app: &mut App| spawn_spot_light(app, intensity, range, inner, outer, pos, rot);
+            let (clustered, _) = render_lit_wall_image(&gpu, wall_z, projection, true, spawn_spot);
+            let (unclustered, _) = render_lit_wall_image(&gpu, wall_z, projection, false, spawn_spot);
+            let peak = unclustered.as_chunks::<4>().0.iter().map(|p| p[1]).max().unwrap_or(0);
+            assert!(
+                peak >= 80,
+                "{proj_name}/{case_name}: unclustered reference must light the wall, peak green {peak}"
+            );
+            let max_diff = clustered
+                .iter()
+                .zip(&unclustered)
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap_or(0);
+            assert!(
+                max_diff <= 2,
+                "{proj_name}/{case_name}: clustered spot diverged from unclustered (max_diff={max_diff})"
+            );
+        }
+    }
+
+    // 64 bright acute spots outside the cluster bounding sphere pointing away
+    // from the wall (+Z) must be cone-culled rather than evicting a dimmer
+    // nearby point light shining on the wall.
+    let spawn_nearby_point = |app: &mut App| {
+        spawn_point_light(app, acacia_core::Color::WHITE, 200.0, 10.0, Vec3::new(0.0, 0.0, 2.0));
+    };
+    let (reference, _) = render_lit_wall(&gpu, spawn_nearby_point);
+    let (with_backward_spots, count) = render_lit_wall(&gpu, |app| {
+        for _ in 0..64 {
+            spawn_spot_light(app, 5000.0, 50.0, 0.2, 0.4, Vec3::new(0.0, 0.0, 4.0), Quat::IDENTITY);
+        }
+        spawn_nearby_point(app);
+    });
+    assert_eq!(count, 65);
+    assert!(
+        with_backward_spots[1] >= reference[1].saturating_sub(4),
+        "backward acute spots were not cone-culled and displaced the point light: \
+         got {with_backward_spots:?}, reference {reference:?}"
+    );
+}
+
+#[test]
+fn cluster_with_exactly_64_lights_keeps_every_light_unchanged() {
+    use acacia_render3d::ProjectionType;
+
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let spawn_64 = |app: &mut App| {
+        spawn_weak_distant_point_lights(app, 63);
+        spawn_point_light(app, acacia_core::Color::RED, 150.0, 15.0, Vec3::new(0.0, 0.0, 2.0));
+    };
+    let proj = ProjectionType::Perspective { aspect: 1.0 };
+    let (clustered, count) = render_lit_wall_image(&gpu, 0.0, proj, true, spawn_64);
+    let (unclustered, _) = render_lit_wall_image(&gpu, 0.0, proj, false, spawn_64);
+    assert_eq!(count, 64);
+    let center = crate::scene_fixture::pixel(&clustered, SIZE / 2);
+    assert!(center[0] >= 120, "64th light must illuminate the wall, got {center:?}");
+    let max_diff = clustered
+        .iter()
+        .zip(&unclustered)
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap_or(0);
+    assert!(
+        max_diff <= 1,
+        "exactly 64 overlapping lights differed from unclustered (max_diff={max_diff})"
+    );
+}

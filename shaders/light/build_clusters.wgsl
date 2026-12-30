@@ -1,7 +1,12 @@
 // light/build_clusters.wgsl - Lists the lights reaching each cluster of the
-// view: every directional light first, so local lights cannot crowd it
-// out, then the point, spot, rect and disc lights whose range reaches the
-// cluster. A rect or disc light also has to face some of it.
+// view: every directional light first, so local lights cannot crowd it out,
+// then the point, spot, rect and disc lights whose range reaches the cluster.
+// Acute spot lights also test their cone against the cluster bounding sphere,
+// and rect and disc lights must face some corner of it. When more lights reach
+// a cluster than `max_lights_per_cluster`, directional lights keep their slots
+// and the remaining slots retain the strongest local lights by upper-bound
+// illuminance over the cluster.
+#import "../common/math.wgsl"
 #import "../common/uniforms.wgsl"
 #import "types.wgsl"
 #import "cluster_types.wgsl"
@@ -77,9 +82,39 @@ fn cluster_bounds(tile_xy: vec2<u32>, z_slice: u32) -> ClusterBounds {
     return bounds;
 }
 
+// Conservative sphere-vs-cone test for an acute spot light (`cos_outer > 0`)
+// at view-space `centre`. Keeps the cluster whenever the light sits inside its
+// bounding sphere or when `cos_outer <= 0`.
+fn spot_cone_overlaps_cluster(light: GpuLight3D, centre: vec3<f32>, bounds: ClusterBounds) -> bool {
+    let cos_outer = light.spot_angles.y;
+    if (cos_outer <= 0.0) {
+        return true;
+    }
+    let dir_v = (camera.view * vec4<f32>(light.direction_type.xyz, 0.0)).xyz;
+    let dir_len_sq = dot(dir_v, dir_v);
+    if (dir_len_sq <= EPSILON) {
+        return true;
+    }
+    let axis = dir_v * inverseSqrt(dir_len_sq);
+    let sphere_center = 0.5 * (bounds.box_min + bounds.box_max);
+    let sphere_radius = length(0.5 * (bounds.box_max - bounds.box_min));
+    let v = sphere_center - centre;
+    if (dot(v, v) <= sphere_radius * sphere_radius) {
+        return true;
+    }
+    let along = dot(v, axis);
+    if (along < -sphere_radius) {
+        return false;
+    }
+    let perp = length(v - axis * along);
+    let sin_outer = sqrt(max((1.0 - cos_outer) * (1.0 + cos_outer), 0.0));
+    return cos_outer * perp - sin_outer * along <= sphere_radius;
+}
+
 // Whether `light` may light something in the cluster `bounds` holds: its
-// range reaches the box around the cluster, and a rect or disc light faces
-// some corner of it. Lights with no range reach nothing.
+// range reaches the box around the cluster, an acute spot cone reaches its
+// bounding sphere, and a rect or disc light faces some corner of it. Lights
+// with no range reach nothing.
 fn light_overlaps_cluster(light: GpuLight3D, bounds: ClusterBounds) -> bool {
     let range = light.position_range.w;
     if (range <= 0.0) {
@@ -90,8 +125,11 @@ fn light_overlaps_cluster(light: GpuLight3D, bounds: ClusterBounds) -> bool {
     if (dot(gap, gap) > range * range) {
         return false;
     }
-    if (light.direction_type.w < 2.5) {
+    if (light.direction_type.w < 1.5) {
         return true;
+    }
+    if (light.direction_type.w < 2.5) {
+        return spot_cone_overlaps_cluster(light, centre, bounds);
     }
     // A one-sided emitter lights only what lies in front of it, and the
     // cluster lies in front where one of its corners does.
@@ -103,6 +141,66 @@ fn light_overlaps_cluster(light: GpuLight3D, bounds: ClusterBounds) -> bool {
         }
     }
     return false;
+}
+
+// Upper bound on the illuminance `light` can deliver anywhere in `bounds`, on
+// one scale across point, spot, rect and disc lights. Spot lights ignore cone
+// falloff so the bound never underestimates lighting inside the cluster.
+fn light_cluster_score(light: GpuLight3D, bounds: ClusterBounds) -> f32 {
+    let color_peak = max(
+        max(light.color_intensity.r, light.color_intensity.g),
+        max(light.color_intensity.b, 0.0),
+    );
+    let strength = color_peak * max(light.color_intensity.w, 0.0);
+    let range = light.position_range.w;
+    let centre = (camera.view * vec4<f32>(light.position_range.xyz, 1.0)).xyz;
+    let gap = centre - clamp(centre, bounds.box_min, bounds.box_max);
+    let dist = length(gap);
+    if (light.direction_type.w < 2.5) {
+        return strength * light_attenuation(dist, range);
+    }
+    var area: f32;
+    var emitter_radius: f32;
+    if (light.direction_type.w < 3.5) {
+        let half_w = length(light.shape.xyz);
+        let half_h = light.shape.w;
+        area = 4.0 * half_w * half_h;
+        emitter_radius = length(vec2<f32>(half_w, half_h));
+    } else {
+        let radius = light.shape.w;
+        area = PI * radius * radius;
+        emitter_radius = radius;
+    }
+    let surface_dist = max(dist - emitter_radius, 0.0);
+    let bound = min(
+        PI * light_range_window(dist, range),
+        area * light_attenuation(surface_dist, range),
+    );
+    return strength * bound;
+}
+
+struct WeakestLight {
+    slot: u32,
+    score: f32,
+};
+
+// Weakest stored local light in `clusters[offset + start .. offset + end]`.
+// Ties break by evicting the larger `light_buffer` index so the kept top-K set
+// is deterministic.
+fn weakest_local_light(offset: u32, start: u32, end: u32, bounds: ClusterBounds) -> WeakestLight {
+    var min_slot = start;
+    var min_idx = clusters[offset + start];
+    var min_score = light_cluster_score(light_buffer.lights[min_idx], bounds);
+    for (var s = start + 1u; s < end; s = s + 1u) {
+        let stored_idx = clusters[offset + s];
+        let stored_score = light_cluster_score(light_buffer.lights[stored_idx], bounds);
+        if (stored_score < min_score || (stored_score == min_score && stored_idx > min_idx)) {
+            min_slot = s;
+            min_idx = stored_idx;
+            min_score = stored_score;
+        }
+    }
+    return WeakestLight(min_slot, min_score);
 }
 
 @compute @workgroup_size(64)
@@ -134,11 +232,30 @@ fn cs_main(@builtin(global_invocation_id) global_id: vec3<u32>) {
             count = count + 1u;
         }
     }
-    for (var i = 0u; i < light_count && count < max_count; i = i + 1u) {
+    let local_start = count;
+    var weakest_ready = false;
+    var weakest = WeakestLight(local_start, 0.0);
+    for (var i = 0u; i < light_count; i = i + 1u) {
         let light = light_buffer.lights[i];
-        if (light.direction_type.w >= 0.5 && light_overlaps_cluster(light, bounds)) {
+        if (light.direction_type.w < 0.5 || !light_overlaps_cluster(light, bounds)) {
+            continue;
+        }
+        if (count < max_count) {
             clusters[offset + count] = i;
             count = count + 1u;
+            continue;
+        }
+        if (local_start >= max_count) {
+            break;
+        }
+        let candidate_score = light_cluster_score(light, bounds);
+        if (!weakest_ready) {
+            weakest = weakest_local_light(offset, local_start, max_count, bounds);
+            weakest_ready = true;
+        }
+        if (candidate_score > weakest.score) {
+            clusters[offset + weakest.slot] = i;
+            weakest = weakest_local_light(offset, local_start, max_count, bounds);
         }
     }
 

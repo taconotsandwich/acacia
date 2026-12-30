@@ -18,6 +18,10 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
 
     [SerializeField]
     [InspectorName("Max Lights Per Cluster")]
+    [Tooltip(
+        "Maximum lights stored per cluster (default 64). "
+            + "Past the limit, directional lights are kept first, then the strongest local lights."
+    )]
     [InspectorOrder(12)]
     [EndGroup]
     private int _maxLightsPerCluster = 64;
@@ -32,6 +36,11 @@ public sealed class AcaciaLightClustersFeatureAsset : AcaciaRenderFeature3DAsset
         get => _clusterCountZ;
         set => _clusterCountZ = value;
     }
+
+    /// <summary>
+    /// Maximum lights stored per cluster (default 64). Past the limit, directional lights are kept first, then the
+    /// strongest local lights.
+    /// </summary>
     public int MaxLightsPerCluster
     {
         get => _maxLightsPerCluster;
