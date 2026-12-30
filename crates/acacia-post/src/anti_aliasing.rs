@@ -34,10 +34,10 @@ pub enum AntiAliasingMode {
 /// menu, over the mode of each renderer's anti-aliasing feature. A mode left
 /// `None` is the renderer's; one that is set replaces it for every camera
 /// from the next frame drawn, under each camera's own overrides. It reaches
-/// only renderers whose anti-aliasing feature authors a mode other than
-/// `None`, since an inactive feature draws no pass, and it smooths only
-/// their `ldr` target before the composite: nothing a pass draws into the
-/// output itself is smoothed. The engine saves none of it.
+/// every renderer whose anti-aliasing feature is enabled, including one
+/// authored with [`AntiAliasingMode::None`], and it smooths only their `ldr`
+/// target before the composite: nothing a pass draws into the output itself
+/// is smoothed. The engine saves none of it.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct AntiAliasing {
     mode: Option<AntiAliasingMode>,
@@ -297,10 +297,6 @@ impl AcaciaRenderFeature for AcaciaAntiAliasingFeature {
             });
         });
     }
-
-    fn is_active(&self) -> bool {
-        self.config.mode != AntiAliasingMode::None
-    }
 }
 
 impl acacia_render::engine::NativeRenderFeature for AcaciaAntiAliasingFeature {
@@ -310,6 +306,10 @@ impl acacia_render::engine::NativeRenderFeature for AcaciaAntiAliasingFeature {
 
     fn produces(&self) -> Vec<PipelineSlot> {
         vec![PipelineSlot::Color("anti_aliased_ldr".into())]
+    }
+
+    fn draws_in_output(&self, world: &World) -> bool {
+        self.view_config(world).mode != AntiAliasingMode::None
     }
 
     fn settings_schema(&self) -> SettingSchema {
