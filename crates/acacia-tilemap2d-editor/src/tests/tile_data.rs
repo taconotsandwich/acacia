@@ -47,7 +47,7 @@ fn call_with(services: Option<&dyn LiveRouteServices>, payload: Value) -> Value 
     let request = EditorHostRequest::new("Acacia.Editor.Session.TileData.Query")
         .with_argument("dimension", "2d".into())
         .with_argument("request", payload.to_string().into());
-    let response = answer(services, &request);
+    let response = answer("", services, &request);
     assert!(response.is_success(), "expected success, got {response:?}");
     serde_json::from_str(response.value.unwrap().as_str().unwrap()).unwrap()
 }
@@ -60,7 +60,7 @@ fn call_err(payload: Value) -> acacia_editor_protocol::EditorHostResponse {
     let request = EditorHostRequest::new("Acacia.Editor.Session.TileData.Query")
         .with_argument("dimension", "2d".into())
         .with_argument("request", payload.to_string().into());
-    let response = answer(None, &request);
+    let response = answer("", None, &request);
     assert!(!response.is_success(), "expected failure, got {response:?}");
     response
 }

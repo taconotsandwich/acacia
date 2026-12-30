@@ -22,6 +22,15 @@ mod animation3d_rendering3d;
 mod audio_play;
 #[cfg(all(
     unix,
+    feature = "editor-shell",
+    feature = "acacia-editor",
+    feature = "acacia-rendering",
+    feature = "acacia-tilemap",
+    feature = "acacia-tilemap3d"
+))]
+mod auto_tile_parity;
+#[cfg(all(
+    unix,
     feature = "acacia-behavior",
     feature = "acacia-graph",
     feature = "acacia-animation2d",

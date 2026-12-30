@@ -6490,6 +6490,7 @@ version = "0.1.0"
 dependencies = [
  "acacia-app",
  "acacia-asset",
+ "acacia-binary",
  "acacia-console",
  "acacia-core",
  "acacia-ecs",

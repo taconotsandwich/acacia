@@ -18,10 +18,6 @@ body {
   color: var(--text);
 }
 
-.hidden {
-  display: none;
-}
-
 .palette-body {
   display: flex;
   flex-direction: column;
@@ -38,8 +34,77 @@ body {
 }
 
 .palette-modes .segmented-item {
-  padding: 0 3px;
+  padding: 0 2px;
   font-size: 9px;
+}
+
+.palette-autotile {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  max-height: 76px;
+  gap: 2px;
+}
+
+.palette-autotile-sets-row {
+  height: 20px;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.palette-autotile-sets {
+  height: 20px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.palette-autotile-sets .segmented-item {
+  padding: 0 5px;
+  font-size: 9px;
+}
+
+.palette-autotile-terrains {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  max-height: 52px;
+  gap: 2px;
+  overflow-y: auto;
+}
+
+.palette-terrain-item {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  height: 20px;
+  padding: 0 5px;
+  gap: 4px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: 10px;
+}
+
+.palette-terrain-item.selected {
+  background-color: rgba(110, 148, 204, 0.24);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.palette-terrain-swatch {
+  width: 10px;
+  height: 10px;
+  flex-shrink: 0;
+  border-radius: var(--r-xs);
+  background-color: rgba(var(--r, 0), var(--g, 0), var(--b, 0), var(--a, 1));
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+}
+
+.palette-terrain-label {
+  pointer-events: none;
 }
 
 .palette-transform2d,
@@ -132,4 +197,8 @@ body {
 .tile-card.selected .tile-label {
   color: var(--accent);
   font-weight: 600;
+}
+
+.hidden {
+  display: none;
 }

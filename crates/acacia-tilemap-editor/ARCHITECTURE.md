@@ -37,10 +37,12 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
 ## Key types
 
 - `TilemapDimension`: canonical `"2d"` / `"3d"` route and registry selector.
-- `TilemapPaintMode`: `Paint`, `Erase`, `Pick`, `BoxFill` and `BoxErase`.
+- `TilemapPaintMode`: `Paint`, `Erase`, `Pick`, `BoxFill`, `BoxErase` and
+  `AutoTile`.
 - `TilemapBrush`: session brush facade in an editor callback; reads and sets
-  shared state with optional typed `TilemapBrushTransform` state and
-  subscribes to `TilemapBrushChanged`.
+  shared state (`tile_id`, `mode`, `auto_tile_set`, `auto_tile_terrain`) with
+  optional typed `TilemapBrushTransform` state and subscribes to
+  `TilemapBrushChanged`.
 - `TilemapDimensionHandler`: registry hook that `acacia-tilemap2d-editor`
   and `acacia-tilemap3d-editor` register for their dimension.
 
@@ -54,8 +56,8 @@ Package: `acacia-tilemap`, `acacia-tilemap3d`. Zone: tooling.
    no handler is registered for the requested dimension, and
    `EditorHostErrorKind::InvalidArguments` for any unknown dimension string.
 3. One session brush serves both 2D and 3D paint tools, the palette and both
-   language facades. Tile ids must be at least -1. Brush changes raise
-   `tilemapBrushChanged`.
+   language facades. Tile ids, auto-tile set indices and auto-tile terrain
+   indices must be at least -1. Brush changes raise `tilemapBrushChanged`.
 4. `plugin` runs in the editor's script runtime; `acacia-editor-cli` and
    `acacia-editor-cdylib` link only `host` with default features off.
 

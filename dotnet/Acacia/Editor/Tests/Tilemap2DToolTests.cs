@@ -89,6 +89,10 @@ public sealed class Tilemap2DToolTests
         Assert.Equal(TilemapPaintMode.BoxFill, brush.Mode);
         fixture.Tool.Key(new(Key.Digit5, true, ToolModifiers.None));
         Assert.Equal(TilemapPaintMode.BoxErase, brush.Mode);
+        fixture.Tool.Key(new(Key.Digit6, true, ToolModifiers.None));
+        Assert.Equal(TilemapPaintMode.AutoTile, brush.Mode);
+        Assert.Throws<ArgumentOutOfRangeException>(() => brush.AutoTileSet = -2);
+        Assert.Throws<ArgumentOutOfRangeException>(() => brush.AutoTileTerrain = -2);
     }
 
     [Fact]
@@ -114,6 +118,15 @@ public sealed class Tilemap2DToolTests
         Assert.True(Tilemap2DTransform.Current.FlipHorizontal);
         Assert.True(Tilemap2DTransform.Current.FlipVertical);
         Assert.True(Tilemap2DTransform.Current.FlipDiagonal);
+        gui.Dispatch(ClickEvent("mode-autotile", null), nameof(TilemapPaletteOverlay));
+        Assert.Equal(TilemapPaintMode.AutoTile, TilemapBrush.Current.Mode);
+        Assert.Equal(0, TilemapBrush.Current.AutoTileSet);
+        Assert.Equal(0, TilemapBrush.Current.AutoTileTerrain);
+        gui.Dispatch(
+            ClickEvent("auto-tile-terrain", new(UICollectionKeyKind.Integer, 1, string.Empty)),
+            nameof(TilemapPaletteOverlay)
+        );
+        Assert.Equal(1, TilemapBrush.Current.AutoTileTerrain);
         overlay.Destroy();
     }
 
@@ -243,6 +256,8 @@ public sealed class Tilemap2DToolTests
             var brush = TilemapBrush.Current;
             brush.TileId = 0;
             brush.Mode = TilemapPaintMode.Paint;
+            brush.AutoTileSet = -1;
+            brush.AutoTileTerrain = -1;
             var transform = Tilemap2DTransform.Current;
             transform.FlipHorizontal = false;
             transform.FlipVertical = false;
@@ -317,7 +332,35 @@ public sealed class Tilemap2DToolTests
                 case RouteIds.EDITOR_SESSION_TILESET_GET_TILES:
                     return Success(
                         JsonSerializer.Serialize(
-                            new { tiles = new[] { Tile(0, "Grass"), Tile(1, "Stone") }, tileSize = new[] { 32, 32 } }
+                            new
+                            {
+                                tiles = new[] { Tile(0, "Grass"), Tile(1, "Stone") },
+                                tileSize = new[] { 32, 32 },
+                                autoTileSets = new[]
+                                {
+                                    new
+                                    {
+                                        index = 0,
+                                        name = "Terrain",
+                                        mode = "corners",
+                                        terrains = new[]
+                                        {
+                                            new
+                                            {
+                                                index = 0,
+                                                name = "Grass",
+                                                color = new[] { 0.2f, 0.8f, 0.3f, 1f },
+                                            },
+                                            new
+                                            {
+                                                index = 1,
+                                                name = "Stone",
+                                                color = new[] { 0.5f, 0.5f, 0.6f, 1f },
+                                            },
+                                        },
+                                    },
+                                },
+                            }
                         )
                     );
                 case RouteIds.EDITOR_SESSION_TILEMAP_BRUSH_CHANGED:

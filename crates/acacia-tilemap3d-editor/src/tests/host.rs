@@ -15,6 +15,11 @@ fn route(api: &str) -> PackageRoute {
     route
 }
 
+fn encode_aval<T: serde::Serialize>(value: &T) -> Vec<u8> {
+    let binary_value = acacia_binary::to_value(value).unwrap();
+    acacia_binary::binary_value::encode(&binary_value).unwrap()
+}
+
 fn new_tile_data() -> EditorHostRequest {
     EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
         .with_argument("dimension", "3d".into())
@@ -209,4 +214,183 @@ fn huge_3d_box_fill_refuses_before_allocating_while_sparse_far_cells_succeed() {
             ),
     );
     assert_eq!(count.value.unwrap().as_str().unwrap(), "2");
+}
+
+#[test]
+fn auto_tile_3d_tileset_metadata_solve_and_erase_use_runtime_solver() {
+    use acacia_asset::{
+        AssetKey, ImportActionIdentity, ImportPrimaryInput, ImportRecord, ImportTarget, ImporterActionIdentity,
+        ImporterImplementation, ImporterSettings, ManifestOutput, ProjectImportStore, hash_bytes,
+    };
+    use acacia_core::AssetId;
+    use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
+
+    crate::initialize_editor_registry();
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path().join("project");
+    std::fs::create_dir_all(&project).unwrap();
+    let mesh = AssetId::new();
+    let material = AssetId::new();
+    let source = format!(
+        r#"type = "acacia.tilemap.tileset3d"
+[[auto_tile_sets]]
+name = "Walls"
+mode = "sides"
+[auto_tile_sets.transforms]
+rotate = true
+prefer_untransformed = true
+[[auto_tile_sets.terrains]]
+name = "Wall"
+color = [0.4, 0.6, 0.9, 1.0]
+
+[[tiles]]
+id = 0
+name = "Solo"
+[[tiles.parts]]
+mesh = "{mesh}"
+material = "{material}"
+[tiles.auto_tile]
+set = 0
+terrain = 0
+peering = [-1, -1, -1, -1, -1, -1, -1, -1]
+
+[[tiles]]
+id = 1
+name = "Endcap"
+[[tiles.parts]]
+mesh = "{mesh}"
+material = "{material}"
+[tiles.auto_tile]
+set = 0
+terrain = 0
+peering = [0, -1, -1, -1, -1, -1, -1, -1]
+"#
+    );
+    let stored: acacia_tilemap3d::StoredTileset3D = toml::from_str(&source).unwrap();
+    let encoded = encode_aval(&stored);
+
+    let target = ImportTarget::default();
+    let mut write = ProjectImportStore::begin_write(&project).unwrap();
+    let tileset_id = write
+        .registry_mut()
+        .register_authored_source("assets/walls3d.acaciadata", "acacia.tilemap.tileset3d")
+        .unwrap();
+    let savepoint = write.begin_savepoint().unwrap();
+    let staged = savepoint.output_dir().join(format!("{tileset_id}.bin"));
+    std::fs::write(&staged, &encoded).unwrap();
+    let prepared = savepoint.prepare(&[staged]).unwrap();
+    let object = prepared.outputs().next().unwrap().object_sha256().clone();
+    let action = ImportActionIdentity::new(
+        ImportPrimaryInput::new(
+            tileset_id,
+            AssetKey::project("assets/walls3d.acaciadata").unwrap(),
+            hash_bytes(&encoded),
+        )
+        .unwrap(),
+        Vec::new(),
+        Vec::new(),
+        ImporterSettings::empty(),
+        target.clone(),
+        ImporterActionIdentity::new(
+            "test-tileset3d",
+            "1",
+            "1",
+            "acacia-tilemap3d-editor-tests",
+            "acacia-test-engine",
+            ImporterImplementation::BuiltIn,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    write
+        .manifest_mut(&target)
+        .upsert(ImportRecord {
+            action,
+            outputs: vec![ManifestOutput {
+                asset_id: tileset_id,
+                subasset: None,
+                type_name: "acacia.tilemap.tileset3d".to_owned(),
+                object_sha256: object,
+                dependencies: Vec::new(),
+            }],
+        })
+        .unwrap();
+    write.publish_savepoint(prepared).unwrap();
+    write.commit().unwrap();
+
+    let session = EditorSession::new();
+    let mut snapshot = session.snapshot();
+    snapshot.project_path = project.to_string_lossy().into_owned();
+    let meta_resp = EditorHost::new().answer_query(
+        &snapshot,
+        route_spec(shared_api::EDITOR_SESSION_TILESET_GET_TILES).unwrap().route,
+        &EditorHostRequest::new(shared_api::EDITOR_SESSION_TILESET_GET_TILES)
+            .with_argument("dimension", "3d".into())
+            .with_argument("id", tileset_id.to_string().into()),
+    );
+    assert!(meta_resp.is_success(), "{meta_resp:?}");
+    let meta: serde_json::Value = serde_json::from_str(meta_resp.value.unwrap().as_str().unwrap()).unwrap();
+    assert_eq!(meta["autoTileSets"][0]["name"], serde_json::json!("Walls"));
+    assert_eq!(
+        meta["tiles"][0]["autoTile"],
+        serde_json::json!({"set": 0, "terrain": 0})
+    );
+
+    let query = |payload: serde_json::Value| {
+        EditorHost::new().answer_query(
+            &snapshot,
+            route_spec(shared_api::EDITOR_SESSION_TILE_DATA_QUERY).unwrap().route,
+            &EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+                .with_argument("dimension", "3d".into())
+                .with_argument("request", payload.to_string().into()),
+        )
+    };
+    let empty_bytes: String = serde_json::from_str(
+        query(serde_json::json!({"bytes": null, "operation": {"kind": "new"}}))
+            .value
+            .unwrap()
+            .as_str()
+            .unwrap(),
+    )
+    .unwrap();
+    let painted = query(serde_json::json!({
+        "bytes": empty_bytes,
+        "operation": {
+            "kind": "autoTileSet",
+            "tileset": tileset_id.to_string(),
+            "seed": 5,
+            "set": 0,
+            "terrain": 0,
+            "cells": [[0, 0, 0], [1, 0, 0]],
+            "cellLayout": "Square",
+            "staggerAxis": "Y",
+            "staggerIndex": "Odd"
+        }
+    }));
+    assert!(painted.is_success(), "{painted:?}");
+    let painted_bytes: String = serde_json::from_str(painted.value.unwrap().as_str().unwrap()).unwrap();
+    let data = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&BASE64.decode(&painted_bytes).unwrap()).unwrap();
+    assert_eq!(data.get_tile(glam::IVec3::new(0, 0, 0)).tile_id(), Some(1));
+    assert_eq!(data.get_tile(glam::IVec3::new(0, 0, 0)).orientation().index(), 0);
+    assert_eq!(data.get_tile(glam::IVec3::new(1, 0, 0)).tile_id(), Some(1));
+    assert_eq!(data.get_tile(glam::IVec3::new(1, 0, 0)).orientation().index(), 2);
+
+    let erased = query(serde_json::json!({
+        "bytes": painted_bytes,
+        "operation": {
+            "kind": "autoTileErase",
+            "tileset": tileset_id.to_string(),
+            "seed": 5,
+            "set": 0,
+            "cells": [[1, 0, 0]],
+            "cellLayout": "Square",
+            "staggerAxis": "Y",
+            "staggerIndex": "Odd"
+        }
+    }));
+    assert!(erased.is_success(), "{erased:?}");
+    let erased_bytes: String = serde_json::from_str(erased.value.unwrap().as_str().unwrap()).unwrap();
+    let data_after = acacia_tilemap3d::engine::tile_data_3d_from_bytes(&BASE64.decode(&erased_bytes).unwrap()).unwrap();
+    assert_eq!(data_after.get_tile(glam::IVec3::new(0, 0, 0)).tile_id(), Some(0));
+    assert!(data_after.get_tile(glam::IVec3::new(1, 0, 0)).is_empty());
 }

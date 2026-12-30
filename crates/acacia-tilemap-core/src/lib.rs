@@ -19,7 +19,8 @@ pub use grid::{TilemapStaggerAxis, TilemapStaggerIndex, iso_grid_to_local, iso_l
 /// hydration helpers shared by the 2D and 3D tilemap runtime crates.
 pub mod engine {
     pub use crate::auto_tile::{
-        AutoTileFfiError, is_slot_active, validate_runtime_auto_tiles, validate_stored_auto_tiles,
+        AutoTileFfiError, auto_tile_mode_name, inferred_auto_tile_terrain, is_slot_active, validate_runtime_auto_tiles,
+        validate_stored_auto_tiles,
     };
     pub use crate::auto_tile_solver::{
         AutoTileCandidate, AutoTileSetKind, CellRequirement, CellSnapshot, NeighborContext, PickParams,

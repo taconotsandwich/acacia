@@ -32,6 +32,17 @@ internal static class Tilemap2DValues
             Json
         )!;
 
+    internal static ulong ReadAutoTileSeed(NodeRef node)
+    {
+        var value = Get(node, "AutoTileSeed");
+        return value.Kind switch
+        {
+            PropertyValueKind.UInt => value.UIntValue,
+            PropertyValueKind.Value when value.IntValue > 0 => (ulong)value.IntValue,
+            _ => 0ul,
+        };
+    }
+
     internal static Tilemap2DGridSettings ReadGridSettings(NodeRef node, Tilemap2DTileset tileset)
     {
         string projection = Get(node, "Projection").StringValue ?? "Orthogonal";
@@ -134,6 +145,56 @@ internal static class Tilemap2DValues
             )
         );
 
+    internal static byte[] AutoTileSet(
+        byte[] dataBytes,
+        AssetId tilesetId,
+        ulong seed,
+        int set,
+        int terrain,
+        IEnumerable<Vector2Int> cells,
+        Tilemap2DGridSettings grid
+    ) =>
+        Convert.FromBase64String(
+            Query<string>(
+                Convert.ToBase64String(dataBytes),
+                new AutoTileSetOperation(
+                    "autoTileSet",
+                    tilesetId.ToString(),
+                    seed,
+                    checked((uint)set),
+                    checked((uint)terrain),
+                    cells.Select(cell => new[] { cell.X, cell.Y }).ToArray(),
+                    grid.Projection,
+                    grid.StaggerAxis,
+                    grid.StaggerIndex
+                )
+            )
+        );
+
+    internal static byte[] AutoTileErase(
+        byte[] dataBytes,
+        AssetId tilesetId,
+        ulong seed,
+        int set,
+        IEnumerable<Vector2Int> cells,
+        Tilemap2DGridSettings grid
+    ) =>
+        Convert.FromBase64String(
+            Query<string>(
+                Convert.ToBase64String(dataBytes),
+                new AutoTileEraseOperation(
+                    "autoTileErase",
+                    tilesetId.ToString(),
+                    seed,
+                    checked((uint)set),
+                    cells.Select(cell => new[] { cell.X, cell.Y }).ToArray(),
+                    grid.Projection,
+                    grid.StaggerAxis,
+                    grid.StaggerIndex
+                )
+            )
+        );
+
     private static T Query<T>(string? bytes, object operation) =>
         JsonSerializer.Deserialize<T>(
             EditorApi.Invoke<string>(
@@ -188,6 +249,29 @@ internal static class Tilemap2DValues
     );
 
     private sealed record FillOperation(string Kind, int[] Position, int[] Size, int Tile, byte Flips, byte Tint);
+
+    private sealed record AutoTileSetOperation(
+        string Kind,
+        string Tileset,
+        ulong Seed,
+        uint Set,
+        uint Terrain,
+        int[][] Cells,
+        string Projection,
+        string StaggerAxis,
+        string StaggerIndex
+    );
+
+    private sealed record AutoTileEraseOperation(
+        string Kind,
+        string Tileset,
+        ulong Seed,
+        uint Set,
+        int[][] Cells,
+        string Projection,
+        string StaggerAxis,
+        string StaggerIndex
+    );
 
     private sealed record PreviewResponse(float[][][] Polygons);
 }

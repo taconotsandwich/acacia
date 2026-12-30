@@ -43,6 +43,8 @@ public static class PaletteFixture {
         var brush = TilemapBrush.Current;
         brush.TileId = 7;
         brush.Mode = TilemapPaintMode.Paint;
+        brush.AutoTileSet = -1;
+        brush.AutoTileTerrain = -1;
         var transform = Tilemap3DTransform.Current;
         transform.Orientation = CellOrientation.Identity;
         transform.FloorAxis = CellAxis.PositiveY;
@@ -97,7 +99,18 @@ fn palette_editor() -> ([tempfile::TempDir; 2], App, SessionThread, acacia_core:
         "assets/palette-material.acaciadata",
         b"type = \"acacia.material.unlitmaterial\"\nbase_color = [1.0,1.0,1.0,1.0]\nalpha_mode = \"opaque\"\n",
     );
-    let mut tileset = String::from("type = \"acacia.tilemap.tileset3d\"\n");
+    let mut tileset = String::from(
+        "type = \"acacia.tilemap.tileset3d\"\n\
+         [[auto_tile_sets]]\n\
+         name = \"Structure\"\n\
+         mode = \"sides\"\n\
+         [[auto_tile_sets.terrains]]\n\
+         name = \"Wall\"\n\
+         color = [0.4, 0.5, 0.8, 1.0]\n\
+         [[auto_tile_sets.terrains]]\n\
+         name = \"Floor\"\n\
+         color = [0.3, 0.7, 0.4, 1.0]\n",
+    );
     for id in 7..=30 {
         let name = if id == 30 {
             "Ramp".to_string()
@@ -246,6 +259,7 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
         "mode-pick",
         "mode-boxfill",
         "mode-boxerase",
+        "mode-autotile",
         "floor-PositiveX",
         "floor-PositiveY",
         "floor-PositiveZ",
@@ -278,6 +292,33 @@ fn mounted_palette_fits_and_edits_the_brush_at_the_minimum_window_size() {
     assert_eq!(brush(&thread)["mode"], 3);
     click(&mut app, "mode-boxerase");
     assert_eq!(brush(&thread)["mode"], 4);
+    click(&mut app, "mode-autotile");
+    assert_eq!(brush(&thread)["mode"], 5);
+    assert_eq!(brush(&thread)["autoTileSet"], 0);
+    assert_eq!(brush(&thread)["autoTileTerrain"], 0);
+    let auto_controls = content_rect(&app, BODY, "auto-tile-controls").1;
+    assert!(
+        inside(auto_controls, panel),
+        "auto-tile-controls {auto_controls:?} escapes actual panel {panel:?}"
+    );
+    let terrain_one = {
+        let store = app.world.resource::<UIDocumentStore>();
+        let (_, document) = store
+            .iter()
+            .find(|(_, document)| document.element_handle(&app.world, BODY).is_some())
+            .unwrap();
+        let view = document.element_handle(&app.world, "auto-tile-terrains").unwrap();
+        let button = document
+            .collection_item_handle(&app.world, view, &UISelectionKey::Integer(1), "auto-tile-terrain")
+            .expect("second auto-tile terrain must be rendered");
+        acacia_ui_mount::presentation_element_rect(&app.world, document, button).unwrap()
+    };
+    assert!(
+        inside(terrain_one, panel),
+        "auto-tile terrain button {terrain_one:?} escapes actual panel {panel:?}"
+    );
+    click_at(&mut app, center(terrain_one));
+    assert_eq!(brush(&thread)["autoTileTerrain"], 1);
     click(&mut app, "mode-paint");
     assert_eq!(brush(&thread)["mode"], 0);
     assert_no_history(&thread, "after mode controls");

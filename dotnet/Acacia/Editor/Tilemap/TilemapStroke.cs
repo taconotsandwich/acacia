@@ -26,6 +26,9 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
     internal bool IsActive { get; private set; }
     internal TilemapPaintMode Mode { get; private set; }
     internal int TileId { get; private set; } = -1;
+    internal int AutoTileSet { get; private set; } = -1;
+    internal int AutoTileTerrain { get; private set; } = -1;
+    internal bool IsAutoTileErase { get; private set; }
     internal TTransform Transform { get; private set; } = default!;
     internal IReadOnlySet<TCell> Cells => _cells;
     internal TCell BoxOrigin { get; private set; } = default!;
@@ -36,6 +39,7 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
     internal IReadOnlySet<TCell> CommittedCells => _committedCells;
     internal TBounds? CommittedBoxBounds => _committedBoxBounds;
     internal int CommittedTileId { get; private set; } = -1;
+    internal bool CommittedIsAutoTileErase { get; private set; }
     internal TTransform CommittedTransform { get; private set; } = default!;
     internal TilemapPaintMode CommittedMode { get; private set; }
 
@@ -45,6 +49,9 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
         IsActive = true;
         Mode = mode;
         TileId = TilemapStroke.IsErase(mode) ? -1 : tileId;
+        AutoTileSet = -1;
+        AutoTileTerrain = -1;
+        IsAutoTileErase = false;
         Transform = transform;
         if (TilemapStroke.IsBox(mode))
         {
@@ -54,6 +61,19 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
         }
         else
             _cells.Add(cell);
+    }
+
+    internal void BeginAutoTile(int autoTileSet, int autoTileTerrain, bool isErase, TTransform transform, TCell cell)
+    {
+        Cancel();
+        IsActive = true;
+        Mode = TilemapPaintMode.AutoTile;
+        TileId = -1;
+        AutoTileSet = autoTileSet;
+        AutoTileTerrain = isErase ? -1 : autoTileTerrain;
+        IsAutoTileErase = isErase;
+        Transform = transform;
+        _cells.Add(cell);
     }
 
     internal void AddCell(TCell cell)
@@ -76,6 +96,7 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
         _committedCells.UnionWith(_cells);
         _committedBoxBounds = _boxBounds;
         CommittedTileId = TileId;
+        CommittedIsAutoTileErase = IsAutoTileErase;
         CommittedTransform = Transform;
         CommittedMode = Mode;
     }
@@ -83,6 +104,7 @@ internal sealed class TilemapStroke<TCell, TBounds, TTransform>
     internal void Cancel()
     {
         IsActive = false;
+        IsAutoTileErase = false;
         _cells.Clear();
         _boxBounds = null;
     }

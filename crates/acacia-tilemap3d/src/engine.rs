@@ -93,6 +93,28 @@ pub fn tileset_3d_auto_tile_sets(tileset: &Tileset3D) -> &[AutoTileSet] {
     tileset.auto_tile_sets()
 }
 
+pub fn auto_tile_mode_name_3d(mode: acacia_tilemap_core::AutoTileMode) -> &'static str {
+    acacia_tilemap_core::engine::auto_tile_mode_name(mode)
+}
+
+pub fn inferred_auto_tile_terrain_3d(tile: &acacia_tilemap_core::AutoTile) -> Option<u8> {
+    acacia_tilemap_core::engine::inferred_auto_tile_terrain(tile, true)
+}
+
+pub fn stagger_3d_from_names(axis: &str, index: &str) -> Result<Stagger, String> {
+    let axis = match axis {
+        "X" => TilemapStaggerAxis::X,
+        "Y" => TilemapStaggerAxis::Y,
+        other => return Err(format!("Invalid stagger axis '{other}': expected 'X' or 'Y'")),
+    };
+    let index = match index {
+        "Odd" => TilemapStaggerIndex::Odd,
+        "Even" => TilemapStaggerIndex::Even,
+        other => return Err(format!("Invalid stagger index '{other}': expected 'Odd' or 'Even'")),
+    };
+    Ok(Stagger { axis, index })
+}
+
 pub fn check_tilemap_3d_cell_size(_tilemap: &Tilemap3D, cell_size: Vec3) -> Result<Vec3, Tilemap3DSettingError> {
     Tilemap3DSettingError::check_cell_size(cell_size)?;
     Ok(cell_size)

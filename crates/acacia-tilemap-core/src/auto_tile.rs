@@ -635,6 +635,41 @@ fn record_or_check_centered(
     Ok(())
 }
 
+/// Canonical wire name of an [`AutoTileMode`], matching its `snake_case` serde
+/// form (`"corners"`, `"sides"`, or `"corners_and_sides"`).
+pub const fn auto_tile_mode_name(mode: AutoTileMode) -> &'static str {
+    match mode {
+        AutoTileMode::Corners => "corners",
+        AutoTileMode::Sides => "sides",
+        AutoTileMode::CornersAndSides => "corners_and_sides",
+    }
+}
+
+/// Terrain index represented by `tile` for editor Pick operations.
+///
+/// Centered tiles return their center `terrain`. Boundary tiles return
+/// `Some(t)` only when every non-`None` peering slot agrees on one terrain `t`
+/// (solid terrain tiles); mixed transition tiles return `None`.
+pub fn inferred_auto_tile_terrain(tile: &AutoTile, allow_vertical: bool) -> Option<u8> {
+    if let Some(center) = tile.terrain {
+        return Some(center);
+    }
+    let mut found: Option<u8> = None;
+    let vertical = if allow_vertical {
+        [tile.above, tile.below]
+    } else {
+        [None, None]
+    };
+    for slot in tile.peering.into_iter().chain(vertical).flatten() {
+        match found {
+            None => found = Some(slot),
+            Some(prev) if prev == slot => {}
+            Some(_) => return None,
+        }
+    }
+    found
+}
+
 fn default_terrain_color() -> [f32; 4] {
     [1.0, 1.0, 1.0, 1.0]
 }

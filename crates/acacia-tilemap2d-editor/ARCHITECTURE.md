@@ -27,8 +27,8 @@ Package: `acacia-tilemap`. Zone: tooling.
 | `src/lib.rs` | `register` and feature-gated module exports |
 | `src/brush.rs` | `Tilemap2DTransform`, `Tilemap2DTransformError` |
 | `src/host.rs` | `TilemapDimensionHandler` registration for `D2` |
-| `src/tile_data.rs` | `TileData2D` codec and `GridLayout` targeting/preview queries |
-| `src/tileset_tiles.rs` | Imported `Tileset2D` tile list paired with atlas `Sprite` previews |
+| `src/tile_data.rs` | `TileData2D` codec, auto-tile solve/erase delegation and `GridLayout` targeting/preview queries |
+| `src/tileset_tiles.rs` | Imported `Tileset2D` tile list, auto-tile sets/metadata and atlas `Sprite` previews |
 | `src/world_view/` | `stages`, `assets`, `picking`, `geometry`, `grid`, `stats` |
 
 ## Key types
@@ -50,11 +50,13 @@ Package: `acacia-tilemap`. Zone: tooling.
    cells and switch to a single O(1) bounding polygon past 64 cells without
    enumerating cells.
 3. Box erase intersects with existing `TileData2D` bounds before clearing
-   cells; `set`, `setBatch`, box fill and `resize` share one growth check
-   that refuses bounds exceeding `MAX_EDITOR_TILE_DATA_CELLS` (4,194,304
-   cells) only when they also exceed the map's existing cell count, before
-   allocating, and `Tilemap2DPaintTool` reports that error as a Console
-   warning without leaving the tool. The managed `EditorTileData2D` adapter
+   cells; `set`, `setBatch`, `autoTileSet`, box fill and `resize` share one
+   growth check that refuses bounds exceeding `MAX_EDITOR_TILE_DATA_CELLS`
+   (4,194,304 cells) only when they also exceed the map's existing cell count,
+   before allocating, and `Tilemap2DPaintTool` reports that error as a Console
+   warning without leaving the tool. `autoTileSet` and `autoTileErase` load
+   the imported `Tileset2D` and delegate directly to `acacia-tilemap`'s
+   runtime solver (no second solver). The managed `EditorTileData2D` adapter
    buffers `SetTile` edits and flushes them in one `setBatch` query before
    any read, mutation or `ToBytes`.
 4. `tileset_tiles` resolves each tile's palette thumbnail and name from the

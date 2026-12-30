@@ -489,6 +489,9 @@
     <Compile Include="Tilemap/ITilemapBrushTransformAdapter.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/TilemapBrush.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/TilemapStroke.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapAutoTileRef.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapAutoTileTerrainInfo.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
+    <Compile Include="Tilemap/TilemapAutoTileSetInfo.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/TilemapPaletteTile.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/ITilemapPaletteSource.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />
     <Compile Include="Tilemap/ITilemapPaletteTransformSection.cs" AcaciaEnginePackages="acacia-tilemap|acacia-tilemap3d" />

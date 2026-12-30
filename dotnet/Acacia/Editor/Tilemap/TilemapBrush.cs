@@ -10,6 +10,8 @@ public sealed class TilemapBrush
     public static TilemapBrush Current { get; } = new();
     private int _tileId = -1;
     private TilemapPaintMode _mode;
+    private int _autoTileSet = -1;
+    private int _autoTileTerrain = -1;
     public event Action? Changed;
 
     public int TileId
@@ -31,6 +33,28 @@ public sealed class TilemapBrush
             if (!EnumGuards.IsDefined(value))
                 throw new ArgumentOutOfRangeException(nameof(value));
             Set(ref _mode, value);
+        }
+    }
+
+    public int AutoTileSet
+    {
+        get => _autoTileSet;
+        set
+        {
+            if (value < -1)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            Set(ref _autoTileSet, value);
+        }
+    }
+
+    public int AutoTileTerrain
+    {
+        get => _autoTileTerrain;
+        set
+        {
+            if (value < -1)
+                throw new ArgumentOutOfRangeException(nameof(value));
+            Set(ref _autoTileTerrain, value);
         }
     }
 
@@ -79,11 +103,19 @@ public sealed class TilemapBrush
         var state = ManagedEditorRouteHost.RequiredArgument(arguments, "state").AsObject();
         int tileId = checked((int)ManagedEditorRouteHost.RequiredArgument(state, "tileId").AsI64());
         int mode = checked((int)ManagedEditorRouteHost.RequiredArgument(state, "mode").AsI64());
+        int autoTileSet =
+            state.TryGetValue("autoTileSet", out var setVal) && setVal.Kind != EditorHostWireValueKind.Null
+                ? checked((int)setVal.AsI64())
+                : -1;
+        int autoTileTerrain =
+            state.TryGetValue("autoTileTerrain", out var terrainVal) && terrainVal.Kind != EditorHostWireValueKind.Null
+                ? checked((int)terrainVal.AsI64())
+                : -1;
         IReadOnlyDictionary<string, EditorHostWireValue>? transform =
             state.TryGetValue("transform", out var transformVal) && transformVal.Kind != EditorHostWireValueKind.Null
                 ? transformVal.AsObject()
                 : null;
-        Current.Apply(tileId, mode, dimension, transform);
+        Current.Apply(tileId, mode, autoTileSet, autoTileTerrain, dimension, transform);
         return EditorHostResponse.Success(Current.Snapshot(dimension));
     }
 
@@ -97,6 +129,8 @@ public sealed class TilemapBrush
     internal void Apply(
         int tile,
         int paintMode,
+        int autoTileSet,
+        int autoTileTerrain,
         string? dimension,
         IReadOnlyDictionary<string, EditorHostWireValue>? transformFields
     )
@@ -106,6 +140,10 @@ public sealed class TilemapBrush
         var nextMode = (TilemapPaintMode)paintMode;
         if (!EnumGuards.IsDefined(nextMode))
             throw new ArgumentOutOfRangeException(nameof(paintMode));
+        if (autoTileSet < -1)
+            throw new ArgumentOutOfRangeException(nameof(autoTileSet));
+        if (autoTileTerrain < -1)
+            throw new ArgumentOutOfRangeException(nameof(autoTileTerrain));
         if (dimension is null && transformFields is not null)
             throw new ArgumentException("Transform state requires a tilemap dimension.", nameof(transformFields));
         ITilemapBrushTransformAdapter? adapter = null;
@@ -117,9 +155,12 @@ public sealed class TilemapBrush
                 parsedTransform = adapter.Parse(transformFields);
         }
 
-        bool changed = _tileId != tile || _mode != nextMode;
+        bool changed =
+            _tileId != tile || _mode != nextMode || _autoTileSet != autoTileSet || _autoTileTerrain != autoTileTerrain;
         _tileId = tile;
         _mode = nextMode;
+        _autoTileSet = autoTileSet;
+        _autoTileTerrain = autoTileTerrain;
         if (adapter is not null && parsedTransform is not null)
             changed |= adapter.ApplyParsed(parsedTransform);
         if (changed)
@@ -132,6 +173,8 @@ public sealed class TilemapBrush
         {
             ["tileId"] = _tileId,
             ["mode"] = (int)_mode,
+            ["autoTileSet"] = _autoTileSet,
+            ["autoTileTerrain"] = _autoTileTerrain,
         };
         if (dimension is not null)
             payload["transform"] = RequireTransform(dimension).ToWire();

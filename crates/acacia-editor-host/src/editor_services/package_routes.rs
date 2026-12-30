@@ -41,4 +41,9 @@ impl LiveRouteServices for EditorServices {
         action(&mut self.session.borrow_mut());
         true
     }
+
+    fn project_path(&self) -> Option<String> {
+        let path = self.session.borrow().project_path().to_owned();
+        (!path.is_empty()).then_some(path)
+    }
 }

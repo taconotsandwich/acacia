@@ -7,11 +7,19 @@ pub enum TilemapPaintMode {
     Pick = 2,
     BoxFill = 3,
     BoxErase = 4,
+    AutoTile = 5,
 }
 
 impl TilemapPaintMode {
     /// Every paint mode in wire order.
-    pub const ALL: [Self; 5] = [Self::Paint, Self::Erase, Self::Pick, Self::BoxFill, Self::BoxErase];
+    pub const ALL: [Self; 6] = [
+        Self::Paint,
+        Self::Erase,
+        Self::Pick,
+        Self::BoxFill,
+        Self::BoxErase,
+        Self::AutoTile,
+    ];
 
     /// Decodes a wire mode integer.
     pub const fn from_u8(value: u8) -> Option<Self> {
@@ -21,6 +29,7 @@ impl TilemapPaintMode {
             2 => Some(Self::Pick),
             3 => Some(Self::BoxFill),
             4 => Some(Self::BoxErase),
+            5 => Some(Self::AutoTile),
             _ => None,
         }
     }
@@ -50,12 +59,20 @@ mod plugin_facade {
     pub enum TilemapBrushError {
         #[error("Tile ids must be nonnegative or -1")]
         InvalidTileId { tile_id: i32 },
+        #[error("Auto-tile set indices must be nonnegative or -1")]
+        InvalidAutoTileSet { set: i32 },
+        #[error("Auto-tile terrain indices must be nonnegative or -1")]
+        InvalidAutoTileTerrain { terrain: i32 },
         #[error("Invalid tilemap brush state: {0}")]
         InvalidState(#[source] serde_json::Error),
         #[error("Invalid tilemap brush mode")]
         InvalidMode { mode: u8 },
         #[error("Invalid tilemap brush tile id")]
         InvalidStateTileId { tile_id: i32 },
+        #[error("Invalid tilemap brush auto-tile set index")]
+        InvalidStateAutoTileSet { set: i32 },
+        #[error("Invalid tilemap brush auto-tile terrain index")]
+        InvalidStateAutoTileTerrain { terrain: i32 },
         #[error("Missing tilemap brush transform state")]
         MissingTransform,
         #[error("Invalid tilemap brush transform: {0}")]
@@ -69,6 +86,8 @@ mod plugin_facade {
     pub struct TilemapBrushState {
         pub tile_id: i32,
         pub mode: TilemapPaintMode,
+        pub auto_tile_set: i32,
+        pub auto_tile_terrain: i32,
     }
 
     impl Default for TilemapBrushState {
@@ -76,6 +95,8 @@ mod plugin_facade {
             Self {
                 tile_id: -1,
                 mode: TilemapPaintMode::Paint,
+                auto_tile_set: -1,
+                auto_tile_terrain: -1,
             }
         }
     }
@@ -179,6 +200,16 @@ mod plugin_facade {
         if state.tile_id < -1 {
             return Err(TilemapBrushError::InvalidTileId { tile_id: state.tile_id });
         }
+        if state.auto_tile_set < -1 {
+            return Err(TilemapBrushError::InvalidAutoTileSet {
+                set: state.auto_tile_set,
+            });
+        }
+        if state.auto_tile_terrain < -1 {
+            return Err(TilemapBrushError::InvalidAutoTileTerrain {
+                terrain: state.auto_tile_terrain,
+            });
+        }
         Ok(())
     }
 
@@ -186,7 +217,13 @@ mod plugin_facade {
         serde_json::json!({
             "tileId": state.tile_id,
             "mode": state.mode as u8,
+            "autoTileSet": state.auto_tile_set,
+            "autoTileTerrain": state.auto_tile_terrain,
         })
+    }
+
+    fn default_unselected() -> i32 {
+        -1
     }
 
     #[derive(Deserialize)]
@@ -194,6 +231,10 @@ mod plugin_facade {
     struct WireState {
         tile_id: i32,
         mode: u8,
+        #[serde(default = "default_unselected")]
+        auto_tile_set: i32,
+        #[serde(default = "default_unselected")]
+        auto_tile_terrain: i32,
         #[serde(default)]
         transform: Option<serde_json::Value>,
     }
@@ -206,10 +247,22 @@ mod plugin_facade {
         if wire.tile_id < -1 {
             return Err(TilemapBrushError::InvalidStateTileId { tile_id: wire.tile_id });
         }
+        if wire.auto_tile_set < -1 {
+            return Err(TilemapBrushError::InvalidStateAutoTileSet {
+                set: wire.auto_tile_set,
+            });
+        }
+        if wire.auto_tile_terrain < -1 {
+            return Err(TilemapBrushError::InvalidStateAutoTileTerrain {
+                terrain: wire.auto_tile_terrain,
+            });
+        }
         Ok((
             TilemapBrushState {
                 tile_id: wire.tile_id,
                 mode,
+                auto_tile_set: wire.auto_tile_set,
+                auto_tile_terrain: wire.auto_tile_terrain,
             },
             wire.transform,
         ))
