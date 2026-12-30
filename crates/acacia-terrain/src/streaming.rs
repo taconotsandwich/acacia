@@ -5,15 +5,12 @@
 //! streaming source, and pushes it through the [`TileState`] machine:
 //!
 //! - Within `load_distance` and `Unloaded` → `Loading`. When an
-//!   [`AssetServer`] is available and the parent [`TerrainData`]
-//!   exposes a non-empty [`TerrainData::tile_path_prefix`], the system
-//!   resolves the tile's catalog key via
-//!   [`TerrainData::tile_asset_key`] and calls
-//!   [`AssetServer::load_key`] to obtain a real
-//!   [`Handle<TerrainTileData>`] that the asset runtime will resolve
-//!   asynchronously. Without an asset-managed path, the system issues
-//!   a synthetic [`Handle::new`] for the explicit programmatic terrain
-//!   contract; embeddings and tests can `set_loaded` directly.
+//!   [`AssetServer`] is available and the parent [`TerrainData`] lists
+//!   a tile [`AssetId`] for the coordinate, the system calls
+//!   [`AssetServer::load`] to obtain a real [`Handle<TerrainTileData>`]
+//!   that the asset runtime resolves asynchronously. Without an
+//!   asset-managed entry, the system issues a synthetic [`Handle::new`]
+//!   for programmatic test fixtures.
 //!   Throttled by
 //!   `StreamingConfig::max_concurrent_loads`: the system issues new
 //!   `BeginLoading` transitions to the nearest candidates first and

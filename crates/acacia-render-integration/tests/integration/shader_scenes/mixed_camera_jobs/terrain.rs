@@ -109,7 +109,6 @@ pub(super) fn add_terrain(app: &mut App, clipmap_base_resolution: u32, patches: 
                 tile_data: Some(loaded(tile)),
                 dirty_region: None,
                 pending_collider_rebuild: false,
-                pending_save: false,
                 target_mip: 0,
                 scripted: true,
             },
@@ -475,10 +474,12 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
         },
         tiles: std::collections::BTreeMap::new(),
     });
-    let mut streaming = StreamingConfig::default();
-    streaming.load_distance = load_distance;
-    streaming.hysteresis_margin = 50.0;
-    streaming.mip_streaming = mip_streaming;
+    let streaming = StreamingConfig {
+        load_distance,
+        hysteresis_margin: 50.0,
+        mip_streaming,
+        ..StreamingConfig::default()
+    };
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,
@@ -500,7 +501,6 @@ fn render_streamed_far_terrain(gpu: &GpuDevice, load_distance: f32, mip_streamin
             tile_data: Some(loaded(tile)),
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },
@@ -600,7 +600,6 @@ fn spawn_two_tile_step_terrain(app: &mut App, clipmap_levels: u32) -> acacia_cor
                 tile_data: Some(loaded(tile)),
                 dirty_region: None,
                 pending_collider_rebuild: false,
-                pending_save: false,
                 target_mip: 0,
                 scripted: true,
             },

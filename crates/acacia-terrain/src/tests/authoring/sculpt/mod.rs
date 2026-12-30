@@ -37,7 +37,6 @@ fn terrain(resolution: u32) -> TerrainData {
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     }
 }
 

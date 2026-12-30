@@ -210,7 +210,6 @@ fn max_concurrent_loads_caps_simultaneous_loads_to_two() {
         memory_budget_mb: 0,
         max_concurrent_loads: 2,
         mip_streaming: true,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     // Tile world size of 100m: tiles centred at x = 50, 150, 250,
@@ -253,7 +252,6 @@ fn max_concurrent_loads_prefers_nearest_tile_across_all_sources() {
         memory_budget_mb: 0,
         max_concurrent_loads: 1,
         mip_streaming: true,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     // 4x1 grid. The first source is far left and would select tile (0,0)
@@ -296,7 +294,6 @@ fn max_concurrent_loads_releases_slot_when_load_completes() {
         memory_budget_mb: 0,
         max_concurrent_loads: 1,
         mip_streaming: true,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     world.add_component(terrain_entity, terrain_with(UVec2::new(2, 1), 100.0, cfg));
@@ -356,7 +353,6 @@ fn distant_tile_uses_coarser_mip() {
         memory_budget_mb: 0,
         max_concurrent_loads: u32::MAX,
         mip_streaming: true,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     // 4x1 grid, 100m tiles -> centres at x = 50, 150, 250, 350.
@@ -419,7 +415,6 @@ fn tile_upgrades_mip_as_camera_approaches() {
         memory_budget_mb: 0,
         max_concurrent_loads: u32::MAX,
         mip_streaming: true,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     world.add_component(terrain_entity, terrain_with(UVec2::new(1, 1), 100.0, cfg));
@@ -457,7 +452,6 @@ fn mip_streaming_disabled_keeps_every_tile_at_mip_zero() {
         memory_budget_mb: 0,
         max_concurrent_loads: u32::MAX,
         mip_streaming: false,
-        auto_save: false,
     };
     let terrain_entity = world.spawn();
     world.add_component(terrain_entity, terrain_with(UVec2::new(3, 3), 100.0, cfg));

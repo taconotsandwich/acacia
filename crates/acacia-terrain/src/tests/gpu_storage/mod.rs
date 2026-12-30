@@ -109,7 +109,6 @@ fn dummy_terrain() -> Terrain3D {
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);

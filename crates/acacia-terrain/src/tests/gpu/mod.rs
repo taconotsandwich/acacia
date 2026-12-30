@@ -72,7 +72,6 @@ fn sample_terrain_data(layers: Vec<TerrainLayer>) -> TerrainData {
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     }
 }
 

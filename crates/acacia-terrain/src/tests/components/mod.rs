@@ -18,10 +18,9 @@ load_distance = 1000.0
 hysteresis_margin = 128.0
 memory_budget_mb = 512
 max_concurrent_loads = 4
-mip_streaming = true
 "#;
-    let error = toml::from_str::<StreamingConfig>(text).expect_err("missing auto_save must not deserialize");
-    assert!(error.to_string().contains("auto_save"));
+    let error = toml::from_str::<StreamingConfig>(text).expect_err("missing mip_streaming must not deserialize");
+    assert!(error.to_string().contains("mip_streaming"));
 }
 
 #[test]
@@ -191,7 +190,6 @@ fn terrain_with_loaded_physics() -> Terrain3D {
         restitution: 0.75,
         collision_filter: LOADED_FILTER,
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(acacia_core::AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);

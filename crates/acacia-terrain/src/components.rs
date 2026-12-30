@@ -213,13 +213,9 @@ impl Terrain3D {
         self.streaming_config
     }
 
-    /// Set the streaming distances, budget and load cap. Whether tile edits
-    /// save to disk stays as the node file set it.
+    /// Set the streaming distances, budget and load cap.
     pub fn set_streaming_config(&mut self, streaming_config: StreamingConfig) {
-        self.streaming_config = StreamingConfig {
-            auto_save: self.streaming_config.auto_save,
-            ..streaming_config
-        };
+        self.streaming_config = streaming_config;
     }
 
     pub fn with_streaming_config(mut self, streaming_config: StreamingConfig) -> Self {
@@ -281,28 +277,6 @@ pub struct StreamingConfig {
     /// only for deterministic frame timing without per-tick upload
     /// refinement.
     pub mip_streaming: bool,
-    /// Persist authoring edits to disk on stroke end. Only the node file
-    /// (`AutoSave`) sets it; scripts never see it.
-    ///
-    /// When `true`, the
-    /// [`crate::authoring::persistence::persist_tile_edits_system`]
-    /// re-encodes a tile via
-    /// [`crate::tile_loader::payload::encode_tile`] and writes the bytes to
-    /// the path implied by the parent terrain's
-    /// [`crate::data::TerrainData::tile_path_prefix`] whenever a
-    /// stroke ends on that tile. The save is fire-and-forget on a
-    /// detached background thread — failures are logged but do not
-    /// crash the editor.
-    ///
-    /// Default `false` (production / play-mode): edits stay in
-    /// memory until the editor explicitly saves them. Editor builds
-    /// (Slint shell) flip this to `true` so the brush tools feel
-    /// like a normal paint app where mouse-up = persisted.
-    /// Persistence is also OPT-IN at the data level: a terrain
-    /// without a `tile_path_prefix` (synthetic / programmatic
-    /// terrain not backed by disk) is always skipped, regardless
-    /// of this flag.
-    pub(crate) auto_save: bool,
 }
 
 /// Default for `StreamingConfig::max_concurrent_loads`: 4.
@@ -315,23 +289,17 @@ fn default_mip_streaming() -> bool {
     true
 }
 
-/// Default for `StreamingConfig::auto_save`: opt-in.
-fn default_auto_save() -> bool {
-    false
-}
-
 impl Default for StreamingConfig {
     fn default() -> Self {
         // Defaults: 1 km load radius,
         // 128 m hysteresis margin, 512 MB GPU residency budget,
-        // 4 concurrent loads, mip streaming enabled, auto-save off.
+        // 4 concurrent loads, mip streaming enabled.
         Self {
             load_distance: 1_000.0,
             hysteresis_margin: 128.0,
             memory_budget_mb: 512,
             max_concurrent_loads: default_max_concurrent_loads(),
             mip_streaming: default_mip_streaming(),
-            auto_save: default_auto_save(),
         }
     }
 }
@@ -457,30 +425,12 @@ pub struct TerrainTile {
     /// this and clears it after the partial `write_texture` completes.
     pub dirty_region: Option<TexelRect>,
     /// Stroke-end latch for the collider. Set by the upload system when
-    /// it clears a non-empty `dirty_region`, together with
-    /// [`Self::pending_save`]; consumed by
+    /// it clears a non-empty `dirty_region`; consumed by
     /// [`crate::physics::sync_terrain_colliders_system`] which
     /// rebuilds the heightfield collider so the Rapier collider
-    /// reflects post-edit heights: the collider is rebuilt from the
-    /// modified heightmap on mouse-up. Cleared by the physics sync
+    /// reflects post-edit heights. Cleared by the physics sync
     /// once the rebuild is queued.
-    ///
-    /// Distinct from `dirty_region`: `dirty_region` is the
-    /// upload-side signal ("GPU needs this rect") and clears
-    /// per-frame; `pending_collider_rebuild` is the physics-side
-    /// signal ("the heightmap changed at all this stroke") and
-    /// survives across the frame boundary so the EarlyUpdate
-    /// physics sync sees the transition driven by the PreRender
-    /// upload system on the previous frame.
     pub pending_collider_rebuild: bool,
-    /// Stroke-end latch for the disk, set together with
-    /// `pending_collider_rebuild` and consumed by the authoring
-    /// persistence system (`persist_tile_edits_system`), which saves the
-    /// tile once per stroke when its terrain auto-saves. It is a latch of
-    /// its own because the collider sync visits active tiles only and
-    /// does not run at all without physics: on the collider latch, an
-    /// inactive or physics-less tile would be saved again every tick.
-    pub pending_save: bool,
     /// Mip level the streaming system wants uploaded for this tile.
     /// Set per-tick by `terrain_streaming_system` from
     /// [`StreamingConfig::target_mip_for_distance`]; the upload
@@ -511,7 +461,6 @@ impl TerrainTile {
             tile_data: None,
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         }

@@ -5984,7 +5984,6 @@ dependencies = [
  "acacia-loader",
  "acacia-material",
  "acacia-node",
- "acacia-paths",
  "acacia-physics3d",
  "acacia-render",
  "acacia-render3d",

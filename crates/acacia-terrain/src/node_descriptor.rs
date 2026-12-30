@@ -46,7 +46,6 @@ const STREAMING_ALLOWED_KEYS: &[&str] = &[
     "MemoryBudgetMb",
     "MaxConcurrentLoads",
     "MipStreaming",
-    "AutoSave",
 ];
 
 /// The X/Z node-file scalars stored in the component's X/Y `Vec2`.
@@ -145,7 +144,6 @@ impl DescriptorFieldGroup for StreamingConfigTable {
             memory_budget_mb: group_key(component, "MemoryBudgetMb", streaming, defaults.memory_budget_mb)?,
             max_concurrent_loads,
             mip_streaming: group_key(component, "MipStreaming", streaming, defaults.mip_streaming)?,
-            auto_save: group_key(component, "AutoSave", streaming, defaults.auto_save)?,
         })
     }
 }

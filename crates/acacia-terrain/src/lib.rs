@@ -127,8 +127,6 @@ pub mod upload_system;
 #[cfg(feature = "render-3d")]
 pub mod view_buffer;
 
-#[cfg(all(feature = "authoring", feature = "terrain3d"))]
-pub use authoring::{persist_path, persist_tile_edits_system};
 #[cfg(feature = "terrain3d")]
 pub use blend::{BLEND_RANGE, MAX_LAYERS, height_blend};
 #[cfg(feature = "terrain3d")]

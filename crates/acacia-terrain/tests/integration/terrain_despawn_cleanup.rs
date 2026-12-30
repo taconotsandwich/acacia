@@ -75,16 +75,14 @@ fn spawn_terrain(world: &mut World, world_origin: Vec2, grid: UVec2) -> Entity {
         Terrain3D::default()
             .with_terrain_data(handle)
             .with_world_origin_xz(world_origin)
-            .with_streaming_config({
-                let mut streaming = StreamingConfig::default();
-                streaming.load_distance = 100_000.0;
-                streaming.hysteresis_margin = 10_000.0;
-                streaming.memory_budget_mb = 0;
+            .with_streaming_config(StreamingConfig {
+                load_distance: 100_000.0,
+                hysteresis_margin: 10_000.0,
+                memory_budget_mb: 0,
                 // A cap no grid here reaches, so every tile reaches
                 // Loading on the first streaming tick.
-                streaming.max_concurrent_loads = u32::MAX;
-                streaming.mip_streaming = true;
-                streaming
+                max_concurrent_loads: u32::MAX,
+                mip_streaming: true,
             })
             .with_clipmap_levels(6)
             .with_clipmap_base_resolution(64)

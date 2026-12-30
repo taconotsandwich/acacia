@@ -4,7 +4,6 @@
 
 use super::{ProbeExports, setup_world, spawn_terrain_root, terrain_data};
 use acacia_ecs::world::World;
-use acacia_terrain::engine::terrain3d::{set_terrain_auto_save, terrain_auto_save};
 use acacia_terrain::{StreamingConfig, Terrain3D};
 use glam::{UVec2, Vec2};
 
@@ -15,13 +14,13 @@ const READ_BACK: i32 = 4;
 /// Settings unlike the defaults on both sides, so a managed copy of its own
 /// cannot pass for the component.
 fn authored_streaming() -> StreamingConfig {
-    let mut streaming = StreamingConfig::default();
-    streaming.load_distance = 250.0;
-    streaming.hysteresis_margin = 32.0;
-    streaming.memory_budget_mb = 64;
-    streaming.max_concurrent_loads = 2;
-    streaming.mip_streaming = false;
-    streaming
+    StreamingConfig {
+        load_distance: 250.0,
+        hysteresis_margin: 32.0,
+        memory_budget_mb: 64,
+        max_concurrent_loads: 2,
+        mip_streaming: false,
+    }
 }
 
 /// The values `TerrainSettingsProbe` writes.
@@ -67,15 +66,13 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
         });
     let _ = terrain_data();
     let terrain = spawn_terrain_root(&mut world, data, |terrain_data| {
-        let mut terrain = Terrain3D::default()
+        Terrain3D::default()
             .with_terrain_data(terrain_data)
             .with_world_origin_xz(Vec2::ZERO)
             .with_streaming_config(authored_streaming())
             .with_clipmap_levels(9)
             .with_clipmap_base_resolution(128)
-            .with_collision_resolution(8);
-        set_terrain_auto_save(&mut terrain, true);
-        terrain
+            .with_collision_resolution(8)
     });
     let authored = settings_of(&component(&world, terrain));
 
@@ -103,10 +100,6 @@ fn script_reads_and_writes_its_terrains_settings_on_the_native_component() {
         settings_of(&written),
         WRITTEN,
         "the script's writes must land on the Rust component"
-    );
-    assert!(
-        terrain_auto_save(&written),
-        "StreamingConfig writes must leave the editor-only auto_save flag alone"
     );
 }
 

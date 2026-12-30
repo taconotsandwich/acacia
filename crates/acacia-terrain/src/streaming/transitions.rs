@@ -181,22 +181,11 @@ fn apply_transition(
 /// transition.
 ///
 /// Resolution order:
-/// 1. If `asset_server` is present, the parent terrain asset is
-///    loaded, AND the parent declares a non-empty `tile_path_prefix`,
-///    call [`AssetServer::load_key`] with the per-tile asset key. The
-///    asset server returns a coalesced handle the runtime will
-///    resolve asynchronously; subsequent `Unloaded → Loading`
-///    transitions for the same tile path hit the same handle.
-/// 2. Without a catalog-backed key, create an unmanaged [`Handle::new`]
+/// 1. If `asset_server` is present, the parent terrain asset is loaded,
+///    and the parent lists an `AssetId` for `coord`, call
+///    [`AssetServer::load`] with that id.
+/// 2. Without a catalog-backed id, create an unmanaged [`Handle::new`]
 ///    that direct-data callers can populate with `set_loaded`.
-///
-/// On `load_key` failure (the asset server cannot find the catalog
-/// entry, etc.), this function returns a handle in `Failed` state —
-/// `evaluate_tile_transition` will see that on the next tick and
-/// route the tile back to `Unloaded`. The `AssetServer` itself
-/// coalesces subsequent `load_key` calls for the same key, so
-/// repeated `BeginLoading` cycles do NOT re-issue disk I/O — they
-/// hit the cached `Failed` handle.
 fn begin_tile_load(
     parent_handle: &Handle<TerrainData>,
     coord: UVec2,

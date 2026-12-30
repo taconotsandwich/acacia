@@ -60,16 +60,14 @@ fn terrain_with_loaded_data(grid: UVec2, tile_world_size: f32, resolution: u32) 
     Terrain3D::default()
         .with_terrain_data(handle)
         .with_world_origin_xz(glam::Vec2::ZERO)
-        .with_streaming_config({
-            let mut streaming = StreamingConfig::default();
-            streaming.load_distance = 100_000.0;
-            streaming.hysteresis_margin = 10_000.0;
-            streaming.memory_budget_mb = 0; // No eviction during the integration.
+        .with_streaming_config(StreamingConfig {
+            load_distance: 100_000.0,
+            hysteresis_margin: 10_000.0,
+            memory_budget_mb: 0, // No eviction during the integration.
             // Unlimited concurrent loads — the collider integration
             // wants every tile to advance to Active in one tick.
-            streaming.max_concurrent_loads = u32::MAX;
-            streaming.mip_streaming = true;
-            streaming
+            max_concurrent_loads: u32::MAX,
+            mip_streaming: true,
         })
         .with_clipmap_levels(6)
         .with_clipmap_base_resolution(64)

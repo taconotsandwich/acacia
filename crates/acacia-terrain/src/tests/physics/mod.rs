@@ -341,7 +341,6 @@ fn terrain_data_fixture() -> TerrainData {
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     }
 }
 
@@ -464,7 +463,6 @@ fn spawn_terrain_with_loaded_data(world: &mut World) -> Entity {
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     };
     let handle = Handle::<TerrainData>::new(AssetId::new());
     acacia_loader::engine::handle_set_loading(&handle);
@@ -519,7 +517,6 @@ fn stale_rebuild_latch_is_cleared_when_tile_data_unresolvable() {
             tile_data: Some(handle),
             dirty_region: None,
             pending_collider_rebuild: true,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },
@@ -562,7 +559,6 @@ fn cleared_stale_latch_stays_cleared_across_subsequent_ticks() {
             tile_data: Some(handle),
             dirty_region: None,
             pending_collider_rebuild: true,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },

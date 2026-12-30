@@ -40,7 +40,6 @@ fn make_terrain_data(height: f32) -> TerrainData {
             mask: 0xFFFF_FFFF,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     }
 }
 

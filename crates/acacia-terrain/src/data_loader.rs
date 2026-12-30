@@ -68,7 +68,6 @@ impl TerrainDataLoader {
             restitution: physics.restitution,
             collision_filter: physics.collision_filter,
             tiles,
-            tile_path_prefix: String::new(),
         })
     }
 }

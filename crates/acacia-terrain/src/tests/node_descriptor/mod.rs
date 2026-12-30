@@ -116,7 +116,6 @@ fn descriptor_round_trips() {
             memory_budget_mb: 1024,
             max_concurrent_loads: 8,
             mip_streaming: false,
-            auto_save: true,
         },
         clipmap_levels: 5,
         clipmap_base_resolution: 128,
@@ -330,4 +329,27 @@ fn deserialize_refuses_removed_grid_and_tile_size_keys() {
             "expected unknown-key error mentioning {key}, got {err:?}"
         );
     }
+}
+
+#[test]
+fn deserialize_refuses_removed_auto_save_key() {
+    let (mut world, registry) = fresh_world_and_registry();
+    let descriptor = registry.get_by_name(SCHEMA_NAME).unwrap();
+    let toml_text = format!(
+        r#"
+TerrainData = "{}"
+
+[Streaming]
+AutoSave = true
+"#,
+        AssetId::new()
+    );
+    let value: acacia_binary::Value = toml::from_str(&toml_text).expect("parse TOML");
+    let entity = world.spawn();
+    let err = (descriptor.deserialize_fn)(&mut world, entity, &value)
+        .expect_err("removed AutoSave key must be refused as unknown");
+    assert!(
+        matches!(&err, NodeError::ComponentDeserialize { message, .. } if message.contains("AutoSave")),
+        "expected unknown-key error mentioning AutoSave, got {err:?}"
+    );
 }

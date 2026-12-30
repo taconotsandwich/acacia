@@ -145,7 +145,6 @@ fn spawn_terrain_node(world: &mut World) -> Entity {
             tile_data: Some(tile_data),
             dirty_region: None,
             pending_collider_rebuild: false,
-            pending_save: false,
             target_mip: 0,
             scripted: false,
         },

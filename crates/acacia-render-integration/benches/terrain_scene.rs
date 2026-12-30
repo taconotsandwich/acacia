@@ -235,8 +235,10 @@ fn spawn_terrain(app: &mut App) -> Entity {
         collision_filter: Default::default(),
         tiles: std::collections::BTreeMap::new(),
     });
-    let mut streaming = StreamingConfig::default();
-    streaming.max_concurrent_loads = u32::MAX;
+    let streaming = StreamingConfig {
+        max_concurrent_loads: u32::MAX,
+        ..StreamingConfig::default()
+    };
     let terrain = app.world.spawn();
     app.world.add_component(
         terrain,

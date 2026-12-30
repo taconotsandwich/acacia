@@ -17,7 +17,6 @@ fn fixture(format: HeightmapFormat) -> TerrainData {
             mask: u32::MAX,
         },
         tiles: BTreeMap::new(),
-        tile_path_prefix: String::new(),
     }
 }
 

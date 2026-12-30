@@ -12,7 +12,6 @@ fn config_at(load_distance: f32, hysteresis_margin: f32) -> StreamingConfig {
         // about distance/state are not silently throttled.
         max_concurrent_loads: defaults.max_concurrent_loads,
         mip_streaming: defaults.mip_streaming,
-        auto_save: defaults.auto_save,
     }
 }
 
@@ -75,7 +74,6 @@ fn terrain_with_loaded_data(
             mask: u32::MAX,
         },
         tiles: std::collections::BTreeMap::new(),
-        tile_path_prefix: String::new(),
     };
     let id = AssetId::new();
     let handle = Handle::<TerrainData>::new(id);
@@ -95,7 +93,6 @@ fn terrain_with_loaded_data(
             // no grid here reaches lets every tile load in one tick.
             max_concurrent_loads: u32::MAX,
             mip_streaming: true,
-            auto_save: false,
         },
         clipmap_levels: 6,
         clipmap_base_resolution: 64,

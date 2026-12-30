@@ -28,7 +28,6 @@ pub mod brush;
 pub mod brush_gizmo;
 pub mod hole;
 pub mod paint;
-pub mod persistence;
 pub mod sculpt;
 pub mod undo;
 
@@ -36,7 +35,6 @@ pub use brush::{BrushFalloff, BrushShape, MAX_CUSTOM_FALLOFF_SAMPLES, TerrainBru
 pub use brush_gizmo::{BrushGizmo, GizmoSink, RING_SEGMENTS};
 pub use hole::{HoleAction, HoleTool};
 pub use paint::{CHANNELS_PER_SPLATMAP, LAYERS_PER_SPLATMAP, PaintAccumulator, PaintTool};
-pub use persistence::{persist_path, persist_tile_edits_system};
 pub use sculpt::{
     FlattenTool, LowerTool, NoiseTool, RaiseTool, SmoothTool, StampError, StampMode, StampPattern, StampTool,
     TerrainTool, brush_texel_rect,

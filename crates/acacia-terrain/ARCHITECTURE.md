@@ -26,7 +26,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
 | `query`, `blend`, `clipmap` | Height, normal, splat and hole sampling and `raycast_terrain`; `TerrainSurface`, one terrain's surface over its tile children; `height_blend`; clipmap ring math (`compute_clipmap_state`) |
 | `physics`, `node_descriptor`, `plugin` | `TerrainCollider` and `sync_terrain_colliders_system` (`physics-3d`); node-file descriptors of `Terrain3D` and `TerrainStreamingSource`; `TerrainPlugin3D` |
 | `data_loader`, `stored` | `TerrainDataLoader` for baked `acacia.terrain.terraindata` `AVAL` payloads, and its `Stored*` types (`terrain3d`); `[physics.collision_filter]` sets the tile colliders' `CollisionFilter` |
-| `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo`, `persist_tile_edits_system` |
+| `authoring` | `TerrainBrush`, the `TerrainTool` sculpt tools, `PaintTool`, `HoleTool`, `NoiseTool`, `StampTool`, `UndoStack`, `BrushGizmo` |
 | `gpu_storage`, `upload`, `upload_system`, `layer_upload`, `render`, `forward`, `pipeline`, `render_resources`, `grid_mesh`, `view_buffer`, `debug`, `render_plugin` | `TerrainGpuStorage` (texture arrays and slot map per terrain), tile and layer uploads; forward, G-buffer, shadow and debug LOD features and pipelines, `ClipmapGridMesh`, per-view uniforms, `TerrainRenderSettings`, `TerrainRenderPlugin3D` |
 | `src/shaders/` | `terrain/*.wgsl`; `build.rs` minifies them and the shared `shaders/` modules they include into `OUT_DIR` |
 | `src/script.rs`, `src/engine.rs`, `tile_content`, `src/script_world.rs` | `script` re-exports; `engine::terrain3d` validated check/apply hooks, asset accessors and script tile writes (`check_tile_content`, `fill_script_tile`, `replace_tile_content`, `release_script_tile`); `TerrainTileContent`, `TerrainTileError`; `ScriptCtx` twins (`native-scripts`) |
@@ -50,15 +50,14 @@ Package: `acacia-terrain3d`. Zone: runtime.
    and tile size from `TerrainData`, spawns the tile children, loads tiles in
    range by `AssetId` (capped by `max_concurrent_loads`), unloads past the
    hysteresis band and enforces `memory_budget_mb`; then
-   `persist_tile_edits_system` (`authoring`) and `sync_terrain_colliders_system`
-   (`physics-3d`).
+   `sync_terrain_colliders_system` (`physics-3d`).
 2. `TerrainRenderPlugin3D`, `PreRender`: drain the release queue, allocate
    `TerrainGpuStorage`, upload active tiles (whole, or the `dirty_region` an
    edit left) and layer textures, build grid meshes. The features draw the
    clipmap rings around the camera from the texture arrays.
 3. An edit (`acacia-terrain3d-ffi` running the `authoring` tools) swaps an
    edited `TerrainTileData` copy into its handle and marks `dirty_region`; the
-   upload clears it and latches `pending_collider_rebuild`, `pending_save`.
+   upload clears it and latches `pending_collider_rebuild`.
 
 ## Invariants and decisions
 
@@ -81,16 +80,13 @@ Package: `acacia-terrain3d`. Zone: runtime.
    to forward shading and packs it inline into G-buffer `albedo.zw` under
    `SHADING_MODEL_INLINE_LAYERS` so deferred direct lighting filters it
    without an `InstanceTable` row.
-6. Tile edits reach disk on a background thread, only with `auto_save` on and
-   `TerrainData::tile_path_prefix` set. `auto_save` is off by default and
-   crate-private: the node file (`AutoSave`) and `engine::terrain3d` set it.
-7. Pipelines come from the baked `ShaderLibrary`; WGSL sources compile in only
+6. Pipelines come from the baked `ShaderLibrary`; WGSL sources compile in only
    with `shader-authoring`. Without an `AcaciaRenderer` the 3D render plugin
    warns and registers no feature.
-8. `authoring` and `shader-authoring` are tooling features no game edge turns
+7. `authoring` and `shader-authoring` are tooling features no game edge turns
    on (`edge-feature-purity`). `terrain3d` selects only `dimension-3d`
    (`dependency_contract`).
-9. Each loaded entry of `TerrainGpuStorage`'s tile slot map packs
+8. Each loaded entry of `TerrainGpuStorage`'s tile slot map packs
    `(uploaded_mip << 24) | slot`, with `SLOT_MAP_UNLOADED` (`u32::MAX`) for
    absent tiles. G-buffer, forward, shadow and debug shaders share
    `lookup_tile_slot` and `sample_height_multitile` in `terrain_common.wgsl`
@@ -102,9 +98,8 @@ Package: `acacia-terrain3d`. Zone: runtime.
   `acacia-loader`, `acacia-node`, `acacia-api-desc`, `acacia-curve`,
   `acacia-image` for the CPU core; `acacia-gpu`, `acacia-rhi`, `acacia-render`,
   `acacia-render3d`, `acacia-material`, `acacia-light3d`, `acacia-gizmos`,
-  `acacia-shader` to draw; `acacia-physics3d` for colliders; `acacia-paths` for
-  persistence; `acacia-script-host` for script twins; `acacia-wgsl-minify` in
-  `build.rs`.
+  `acacia-shader` to draw; `acacia-physics3d` for colliders;
+  `acacia-script-host` for script twins; `acacia-wgsl-minify` in `build.rs`.
 - Dependents: `acacia-runtime` and `acacia` (as `acacia-terrain-runtime`,
   re-exported as `terrain3d`), `acacia-editor-manifest`, `acacia-build`,
   `acacia-import`, `acacia-terrain3d-ffi`, `acacia-terrain3d-import`,
@@ -116,9 +111,9 @@ Package: `acacia-terrain3d`. Zone: runtime.
   `acacia-runtime` turns on `render-3d` for `acacia-terrain3d` and only
   `terrain3d` for `internal-server-terrain3d`.
 - `physics-3d`: collider sync, weakly on with `acacia-physics3d`.
-- `authoring`: brush tools, persistence and the tile encoder, for the editor
-  manifest, `acacia-terrain3d-import`, `acacia-terrain3d-ffi` and
-  `acacia-runtime`'s `editor-host` and `internal-terrain-authoring`.
+- `authoring`: brush tools and the tile encoder, for the editor manifest,
+  `acacia-terrain3d-import`, `acacia-terrain3d-ffi` and `acacia-runtime`'s
+  `editor-host` and `internal-terrain-authoring`.
 - `shader-authoring`: WGSL sources and variant sets, for `-shader-aot`.
   `native-scripts`: `ScriptCtx` twins, on through the facade's `script`.
 

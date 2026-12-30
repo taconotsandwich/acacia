@@ -40,8 +40,7 @@ Package: `acacia-terrain3d`. Zone: runtime.
    is never mutated in place.
 4. Settings reads and writes go through `acacia_scripting_core::checked_write`
    with `acacia_terrain::engine::terrain3d::{check_set_terrain_settings,
-   apply_set_terrain_settings}`, preserving editor-only
-   `StreamingConfig::auto_save` and checking against the deferred overlay.
+   apply_set_terrain_settings}`, checking against the deferred overlay.
 5. The queries and the tile writes run the code the Rust script twins run:
    `TerrainSurface`, and `check_tile_content`, `fill_script_tile`,
    `replace_tile_content` and `release_script_tile`, whose

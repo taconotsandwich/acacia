@@ -65,11 +65,6 @@ pub struct TerrainData {
     /// Authored tile assets keyed by `[x, y]` grid coordinate. Cells absent
     /// from this map are intentionally empty (sparse or procedural terrain).
     pub(crate) tiles: BTreeMap<[u32; 2], AssetId>,
-    #[cfg_attr(
-        not(feature = "authoring"),
-        expect(dead_code, reason = "read by authoring persistence")
-    )]
-    pub(crate) tile_path_prefix: String,
 }
 
 impl TerrainData {

@@ -101,7 +101,7 @@ pub mod terrain3d {
         Ok(settings)
     }
 
-    /// Apply validated `settings` onto `terrain`, preserving editor-only `auto_save`.
+    /// Apply validated `settings` onto `terrain`.
     pub fn apply_set_terrain_settings(terrain: &mut Terrain3D, settings: TerrainSettings) {
         terrain.clipmap_levels = settings.clipmap_levels;
         terrain.clipmap_base_resolution = settings.clipmap_base_resolution;
@@ -112,18 +112,7 @@ pub mod terrain3d {
             memory_budget_mb: settings.memory_budget_mb,
             max_concurrent_loads: settings.max_concurrent_loads,
             mip_streaming: settings.mip_streaming,
-            auto_save: terrain.streaming_config.auto_save,
         };
-    }
-
-    /// Whether `terrain` saves tile edits to disk, which only its node file sets.
-    pub fn terrain_auto_save(terrain: &Terrain3D) -> bool {
-        terrain.streaming_config.auto_save
-    }
-
-    /// Turn saving tile edits to disk on or off for `terrain`.
-    pub fn set_terrain_auto_save(terrain: &mut Terrain3D, auto_save: bool) {
-        terrain.streaming_config.auto_save = auto_save;
     }
 
     /// Tile content checked against its terrain, ready to fill or replace a
@@ -219,7 +208,6 @@ pub mod terrain3d {
         tile.tile_data = Some(handle);
         tile.dirty_region = Some(TexelRect::full(content.resolution));
         tile.pending_collider_rebuild = false;
-        tile.pending_save = false;
         tile.scripted = true;
         tile.target_mip = 0;
         Ok(())
@@ -249,7 +237,6 @@ pub mod terrain3d {
         tile.tile_data = None;
         tile.dirty_region = None;
         tile.pending_collider_rebuild = false;
-        tile.pending_save = false;
         tile.scripted = false;
         tile.target_mip = 0;
         Ok(())
@@ -286,7 +273,6 @@ pub mod terrain3d {
             restitution: fields.restitution,
             collision_filter: fields.collision_filter,
             tiles: fields.tiles,
-            tile_path_prefix: String::new(),
         }
     }
 
