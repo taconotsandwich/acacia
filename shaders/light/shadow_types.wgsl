@@ -11,14 +11,10 @@ struct ShadowUniforms {
     split_depths:       vec4<f32>,
     cascade_count:      u32,
     local_shadow_count: u32,
-    bias:               f32,
-    normal_bias:        f32,
-    filter_mode:      u32,
+    filter_mode:        u32,
     // 1 = directional cascades live in `shadow_cascades` (one per array layer,
     // multiview path); 0 = cascades are tiled into `shadow_atlas` (fallback).
     use_cascade_array:  u32,
-    _padding0:          u32,
-    _padding1:          u32,
     local_light_vp:     array<mat4x4<f32>, 64>,
     local_uv_rects:     array<vec4<f32>, 64>,
     // Per-slot resolved shadow bias [depth, slope, normal, 0.0].

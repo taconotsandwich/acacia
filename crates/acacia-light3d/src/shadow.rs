@@ -279,15 +279,12 @@ pub struct ShadowBuffer {
     pub split_depths: [f32; MAX_CASCADES],
     pub cascade_count: u32,
     pub local_shadow_count: u32,
-    pub bias: f32,
-    pub normal_bias: f32,
     pub filter_mode: u32,
     /// When `1`, directional cascades live in the `shadow_cascades`
     /// `texture_depth_2d_array` (one cascade per array layer, multiview path).
     /// When `0`, cascades are tiled into the `shadow_atlas` `texture_depth_2d`
     /// (fallback path) and `cascade_uv_rects` selects each cascade's tile.
     pub use_cascade_array: u32,
-    pub _padding: [u32; 2],
     /// Per slot: a spot's view-projection, or a point face's.
     pub local_light_vp: [[[f32; 4]; 4]; MAX_LOCAL_SHADOW_SLOTS],
     pub local_uv_rects: [[f32; 4]; MAX_LOCAL_SHADOW_SLOTS],
@@ -298,9 +295,13 @@ pub struct ShadowBuffer {
 }
 
 const _: () = assert!(
-    std::mem::size_of::<ShadowBuffer>() == 6576,
-    "ShadowBuffer must be exactly 6576 bytes for GPU upload"
+    std::mem::size_of::<ShadowBuffer>() == 6560,
+    "ShadowBuffer must be exactly 6560 bytes for GPU upload"
 );
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_light_vp) == 352);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_uv_rects) == 4448);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, cascade_bias) == 5472);
+const _: () = assert!(std::mem::offset_of!(ShadowBuffer, local_bias) == 5536);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ShadowAtlasLayout {
