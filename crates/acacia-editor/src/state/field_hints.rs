@@ -57,7 +57,7 @@ impl FieldRange {
     /// The range `field`'s `Range` attribute gives it: a number, or an array
     /// of numbers whose every element it bounds, as Unity's does, with finite
     /// bounds, the lower first.
-    fn of(field: &FieldDescriptor) -> Option<Self> {
+    pub(super) fn of(field: &FieldDescriptor) -> Option<Self> {
         let ty = match &field.ty {
             FieldType::Array { element } => element.as_ref(),
             ty => ty,
@@ -85,7 +85,7 @@ impl FieldRange {
 
     /// `value` clamped into the range; an integer into the whole numbers in
     /// it, and left as it is when the range holds none.
-    fn clamp(self, value: Value) -> Value {
+    pub(super) fn clamp(self, value: Value) -> Value {
         match value {
             Value::Float(value) => Value::Float(value.clamp(self.min, self.max)),
             Value::Integer(value) => {
@@ -145,7 +145,7 @@ pub(super) fn clamp_and_normalize_field_value(
 
 /// The field `path` ends at among `fields`: the last field it names, where
 /// an index steps into an array's elements.
-fn field_at<'a>(fields: &'a [FieldDescriptor], path: &[FieldPathSeg]) -> Option<&'a FieldDescriptor> {
+pub(super) fn field_at<'a>(fields: &'a [FieldDescriptor], path: &[FieldPathSeg]) -> Option<&'a FieldDescriptor> {
     let (FieldPathSeg::Key(root), rest) = path.split_first()? else {
         return None;
     };

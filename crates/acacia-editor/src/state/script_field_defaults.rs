@@ -3,24 +3,11 @@ use acacia_binary::{Table, Value};
 use acacia_node::{NodeData, NodeError, ScriptLayerNormalizer, normalize_node_script_layers};
 
 use super::ScriptBehaviorEntry;
-use super::component_tables::script_descriptor_value_to_toml;
-use super::field_path::default_value_for_type;
+use super::field_path::default_value_for_field;
 use acacia_editor_protocol::field_path::{FieldPathSeg, format_field_path, parse_field_path};
 
 pub(super) fn script_field_default(field: &FieldDescriptor) -> Value {
-    field
-        .default_value
-        .as_ref()
-        .and_then(|value| script_descriptor_value_to_toml(&value.0, &field.ty))
-        .unwrap_or_else(|| match &field.ty {
-            FieldType::Table { fields } => Value::Table(
-                fields
-                    .iter()
-                    .map(|field| (field.name.clone(), script_field_default(field)))
-                    .collect(),
-            ),
-            ty => default_value_for_type(ty),
-        })
+    default_value_for_field(field)
 }
 
 pub(super) fn script_field_value(field: &FieldDescriptor, stored: Option<&Value>) -> Value {

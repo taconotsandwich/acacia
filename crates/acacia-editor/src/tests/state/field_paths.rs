@@ -90,3 +90,91 @@ fn array_at_path_supports_insert_remove_reorder() {
     let default = default_value_for_type(&table_ty);
     assert_eq!(default.as_table().unwrap()["x"].as_float(), Some(0.0));
 }
+
+#[test]
+fn default_value_for_type_uses_declared_table_defaults_and_valid_quat_and_color() {
+    use acacia_api_desc::{DescriptorValue, FieldAttribute, FieldDescriptor, FieldVisibility};
+
+    let quat = default_value_for_type(&FieldType::Quat);
+    assert_eq!(
+        quat,
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(1.0),
+        ]),
+        "a default quaternion is the identity rotation"
+    );
+
+    let color = default_value_for_type(&FieldType::Color);
+    assert_eq!(
+        color,
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(1.0),
+        ]),
+        "a default color starts opaque"
+    );
+
+    let height = FieldDescriptor {
+        default_value: Some(DescriptorValue::new(1.0_f64)),
+        ..acacia_api_desc::field_descriptor!("Height", "Height", FieldType::F32)
+    };
+    let corner = FieldDescriptor {
+        default_value: Some(DescriptorValue::new(true)),
+        ..acacia_api_desc::field_descriptor!("Corner", "Corner", FieldType::Bool)
+    };
+    let mut ranged = acacia_api_desc::field_descriptor!("Weight", "Weight", FieldType::F32);
+    ranged.attributes.push(FieldAttribute {
+        name: "Range".to_string(),
+        arguments: serde_json::json!({ "min": 1.0, "max": 10.0 }),
+    });
+    let nested = acacia_api_desc::field_descriptor!(
+        "Inner",
+        "Inner",
+        FieldType::Table {
+            fields: vec![FieldDescriptor {
+                default_value: Some(DescriptorValue::new(2.5_f64)),
+                ..acacia_api_desc::field_descriptor!("Scale", "Scale", FieldType::F32)
+            }],
+        },
+    );
+    let runtime_only = FieldDescriptor {
+        visibility: FieldVisibility {
+            serializable: false,
+            editor_visible: false,
+            script_visible: false,
+        },
+        ..acacia_api_desc::field_descriptor!("Transient", "Transient", FieldType::I32)
+    };
+
+    let element = FieldType::Table {
+        fields: vec![
+            height,
+            corner,
+            ranged,
+            nested,
+            runtime_only,
+            acacia_api_desc::field_descriptor!("Facing", "Facing", FieldType::Quat),
+            acacia_api_desc::field_descriptor!("Tint", "Tint", FieldType::Color),
+        ],
+    };
+    let value = default_value_for_type(&element);
+    let table = value.as_table().unwrap();
+    assert_eq!(table["Height"], acacia_binary::Value::Float(1.0));
+    assert_eq!(table["Corner"], acacia_binary::Value::Boolean(true));
+    assert_eq!(table["Weight"], acacia_binary::Value::Float(1.0));
+    assert_eq!(
+        table["Inner"].as_table().unwrap()["Scale"],
+        acacia_binary::Value::Float(2.5)
+    );
+    assert_eq!(table["Facing"], quat);
+    assert_eq!(table["Tint"], color);
+    assert!(
+        !table.contains_key("Transient"),
+        "non-serializable fields are omitted from new array elements"
+    );
+}

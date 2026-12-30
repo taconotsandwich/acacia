@@ -398,7 +398,15 @@ impl EditorState {
                 .map_err(|message| invalid_script_field(script, path, "", message))?;
             let array =
                 array_at_path(table, &segments).map_err(|message| invalid_script_field(script, path, "", message))?;
-            apply_owner_array_op(array, &element_ty, ReferenceFieldOwner::Script(script), path, op)?;
+            apply_owner_array_op(
+                array,
+                &behavior.descriptor.fields,
+                &segments,
+                &element_ty,
+                ReferenceFieldOwner::Script(script),
+                path,
+                op,
+            )?;
         }
         self.commit_script_field_edit(&node, next_node, script, path, "Edit")
     }

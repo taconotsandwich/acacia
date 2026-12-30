@@ -314,3 +314,92 @@ fn a_batch_of_data_edits_applies_whole_against_the_revision_it_read() {
     assert_eq!(std::fs::read(&source).unwrap(), current);
 }
 
+#[test]
+fn inserting_a_data_array_table_element_uses_declared_defaults() {
+    let manifest = format!(
+        r#"{{
+    "schemaVersion": {schema},
+    "types": [
+        {{
+            "fullName": "Game.Scripts.SpawnTable",
+            "name": "SpawnTable",
+            "typeId": 9218765432101234568,
+            "fields": [
+                {{
+                    "name": "entries",
+                    "tomlKey": "entries",
+                    "type": {{
+                        "kind": "array",
+                        "element": {{
+                            "kind": "table",
+                            "fields": [
+                                {{
+                                    "name": "weight",
+                                    "displayName": "Weight",
+                                    "ty": {{ "kind": "f32" }},
+                                    "defaultValue": 1.0,
+                                    "visibility": {{
+                                        "serializable": true,
+                                        "editorVisible": true,
+                                        "scriptVisible": true
+                                    }}
+                                }},
+                                {{
+                                    "name": "enabled",
+                                    "displayName": "Enabled",
+                                    "ty": {{ "kind": "bool" }},
+                                    "defaultValue": true,
+                                    "visibility": {{
+                                        "serializable": true,
+                                        "editorVisible": true,
+                                        "scriptVisible": true
+                                    }}
+                                }},
+                                {{
+                                    "name": "facing",
+                                    "displayName": "Facing",
+                                    "ty": {{ "kind": "quat" }},
+                                    "visibility": {{
+                                        "serializable": true,
+                                        "editorVisible": true,
+                                        "scriptVisible": true
+                                    }}
+                                }}
+                            ]
+                        }}
+                    }}
+                }}
+            ]
+        }}
+    ]
+}}"#,
+        schema = crate::project::DATA_MANIFEST_SCHEMA
+    );
+    let (_temp, mut state, service, asset_id, source) = project_with_data_asset(
+        Some(&manifest),
+        "assets/data/spawns.acaciadata",
+        "type = \"SpawnTable\"\nentries = []\n",
+    );
+
+    array_edit(
+        &service,
+        &mut state,
+        &asset_id,
+        "entries",
+        crate::state::ComponentArrayOp::Insert,
+    )
+    .unwrap();
+
+    assert_eq!(wave_value(&source, "entries[0].weight").as_float(), Some(1.0));
+    assert_eq!(wave_value(&source, "entries[0].enabled").as_bool(), Some(true));
+    assert_eq!(
+        wave_value(&source, "entries[0].facing"),
+        acacia_binary::Value::Array(vec![
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(0.0),
+            acacia_binary::Value::Float(1.0),
+        ])
+    );
+}
+
