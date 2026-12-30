@@ -129,6 +129,31 @@ fn the_saved_form_keeps_its_ids_and_starts_empty() {
     );
 }
 
+#[cfg(feature = "authoring")]
+#[test]
+fn ragdoll_bone_row_descriptor_defaults_physics_weight_to_one() {
+    let descriptor = RagdollMapping3D::component_descriptor();
+    let bones = descriptor
+        .fields
+        .iter()
+        .find(|field| field.name == "Bones")
+        .expect("Bones field");
+    let acacia_api_desc::FieldType::Array { element } = &bones.ty else {
+        panic!("expected Bones array field");
+    };
+    let acacia_api_desc::FieldType::Table { fields } = element.as_ref() else {
+        panic!("expected Bones table element");
+    };
+    let weight = fields
+        .iter()
+        .find(|field| field.name == "PhysicsWeight")
+        .expect("PhysicsWeight field");
+    assert_eq!(
+        weight.default_value.as_ref().and_then(|value| value.0.as_f64()),
+        Some(1.0)
+    );
+}
+
 #[test]
 fn every_spawned_character_maps_its_own_bodies() {
     let mut world = world();

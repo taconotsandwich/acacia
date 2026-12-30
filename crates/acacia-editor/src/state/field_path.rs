@@ -1,7 +1,7 @@
 use acacia_api_desc::{FieldDescriptor, FieldType};
 use acacia_editor_protocol::field_path::FieldPathSeg;
 
-use super::component_tables::enum_member_value;
+use super::component_tables::{descriptor_value_to_toml_for_type, enum_member_value};
 
 /// Walk a component's declared [`FieldDescriptor`] list alongside `segs` to
 /// find the leaf field descriptor. Returns `None` for array-element paths or
@@ -179,7 +179,13 @@ pub(crate) fn default_value_for_type(ty: &FieldType) -> acacia_binary::Value {
         FieldType::Table { fields } => {
             let mut table = acacia_binary::Table::new();
             for field in fields {
-                table.insert(field.name.clone(), default_value_for_type(&field.ty));
+                let value = field
+                    .default_value
+                    .as_ref()
+                    .and_then(|default| descriptor_value_to_toml_for_type(&default.0, &field.ty))
+                    .map(|value| acacia_node::normalize_component_field_value(&field.ty, &value))
+                    .unwrap_or_else(|| default_value_for_type(&field.ty));
+                table.insert(field.name.clone(), value);
             }
             acacia_binary::Value::Table(table)
         }
