@@ -468,3 +468,9 @@ name = "InstancedMeshRenderer"
 enableable = true
 csharp_type = "global::Acacia.Engine.Rendering3D.InstancedMeshRenderer"
 csharp_bases = ["Renderer", "Renderer3D"]
+
+[[managed_components]]
+id = 98
+name = "SpotLight2D"
+enableable = true
+csharp_type = "global::Acacia.Engine.Lighting2D.SpotLight2D"

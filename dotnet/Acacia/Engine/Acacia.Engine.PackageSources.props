@@ -1408,6 +1408,8 @@
     <Compile Include="Enablement/DirectionalLight2D.g.cs" />
     <Compile Include="Lighting2D/PointLight2D.cs" />
     <Compile Include="Enablement/PointLight2D.g.cs" />
+    <Compile Include="Lighting2D/SpotLight2D.cs" />
+    <Compile Include="Enablement/SpotLight2D.g.cs" />
     <Compile Include="Lighting2D/ShadowCaster.cs" />
     <Compile Include="Enablement/ShadowCaster.g.cs" />
   </ItemGroup>

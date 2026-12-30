@@ -183,6 +183,7 @@ typedef struct acacia_spot_light3_d acacia_spot_light3_d;
 typedef struct acacia_rect_light acacia_rect_light;
 typedef struct acacia_disc_light acacia_disc_light;
 typedef struct acacia_point_light2_d acacia_point_light2_d;
+typedef struct acacia_spot_light2_d acacia_spot_light2_d;
 typedef struct acacia_directional_light2_d acacia_directional_light2_d;
 typedef struct acacia_ambient_light acacia_ambient_light;
 typedef struct acacia_ffi_atmosphere_medium acacia_ffi_atmosphere_medium;
@@ -477,6 +478,8 @@ typedef uint8_t acacia_light2_d_error;
 #define ACACIA_LIGHT2_D_ERROR_SHAPE_OUT_OF_RANGE 6
 #define ACACIA_LIGHT2_D_ERROR_SHADOW_STRENGTH_OUT_OF_RANGE 7
 #define ACACIA_LIGHT2_D_ERROR_SHADOW_SOFTNESS_OUT_OF_RANGE 8
+#define ACACIA_LIGHT2_D_ERROR_SPOT_ANGLE_OUT_OF_RANGE 9
+#define ACACIA_LIGHT2_D_ERROR_INNER_ANGLE_EXCEEDS_OUTER 10
 
 typedef enum acacia_line_alignment {
     ACACIA_LINE_ALIGNMENT_VIEW = 0,
@@ -1185,6 +1188,22 @@ struct acacia_point_light2_d {
     float intensity;
     float radius;
     float falloff;
+    float dither;
+    uint32_t falloff_bands;
+    float shadow_strength;
+    float shadow_softness;
+    uint8_t casts_shadows;
+};
+
+struct acacia_spot_light2_d {
+    float color_r;
+    float color_g;
+    float color_b;
+    float intensity;
+    float radius;
+    float falloff;
+    float inner_angle;
+    float outer_angle;
     float dither;
     uint32_t falloff_bands;
     float shadow_strength;
@@ -4814,6 +4833,8 @@ acacia_status_code acacia_shadows_set_filter(int32_t filter);
 uint8_t acacia_light2d_last_error(void);
 acacia_status_code acacia_point_light2d_get(acacia_entity entity, acacia_point_light2_d* out);
 acacia_status_code acacia_point_light2d_set(acacia_entity entity, const acacia_point_light2_d* data);
+acacia_status_code acacia_spot_light2d_get(acacia_entity entity, acacia_spot_light2_d* out);
+acacia_status_code acacia_spot_light2d_set(acacia_entity entity, const acacia_spot_light2_d* data);
 acacia_status_code acacia_directional_light2d_get(acacia_entity entity, acacia_directional_light2_d* out);
 acacia_status_code acacia_directional_light2d_set(acacia_entity entity, const acacia_directional_light2_d* data);
 acacia_status_code acacia_ambient_light_get(acacia_entity entity, acacia_ambient_light* out);

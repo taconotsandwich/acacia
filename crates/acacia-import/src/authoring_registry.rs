@@ -253,6 +253,7 @@ pub fn authoring_components() -> AuthoringComponents {
         acacia_light2d::node_descriptors::register_ambient_light_descriptor(registry);
         acacia_light2d::node_descriptors::register_directional_light_2d_descriptor(registry);
         acacia_light2d::node_descriptors::register_point_light_2d_descriptor(registry);
+        acacia_light2d::node_descriptors::register_spot_light_2d_descriptor(registry);
         acacia_light2d::node_descriptors::register_shadow_caster_descriptor(registry);
     });
 

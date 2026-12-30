@@ -219,6 +219,8 @@ pub(super) fn register_authoring_ecs_components(app: &mut acacia_app::App) {
         app.world
             .register_component::<acacia_light2d::PointLight2D>("PointLight2D");
         app.world
+            .register_component::<acacia_light2d::SpotLight2D>("SpotLight2D");
+        app.world
             .register_component::<acacia_light2d::ShadowCaster>("ShadowCaster");
     }
 

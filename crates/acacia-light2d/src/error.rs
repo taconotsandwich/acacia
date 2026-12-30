@@ -22,4 +22,8 @@ pub enum Light2DError {
     ShadowStrengthOutOfRange,
     #[error("2D point light shadow softness must be finite and in 0..=1")]
     ShadowSoftnessOutOfRange,
+    #[error("2D spot light angles must be finite and in 0..=PI radians")]
+    SpotAngleOutOfRange,
+    #[error("2D spot light inner angle must not exceed its outer angle")]
+    InnerAngleExceedsOuter,
 }

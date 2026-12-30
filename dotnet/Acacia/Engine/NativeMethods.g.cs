@@ -32597,6 +32597,54 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+    /// <summary>Read the SpotLight2D component from an entity.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light2d_get")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spot_light2d_get_native(Entity entity, IntPtr @out);
+
+    internal static StatusCode acacia_spot_light2d_get(Entity entity, IntPtr @out)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spot_light2d_get_native(entity, @out);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spot_light2d_get_native(entity, @out);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_spot_light2d_get", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+    /// <summary>Replace the SpotLight2D component an entity already has.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_spot_light2d_set")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_spot_light2d_set_native(Entity entity, IntPtr data);
+
+    internal static StatusCode acacia_spot_light2d_set(Entity entity, IntPtr data)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_spot_light2d_set_native(entity, data);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_spot_light2d_set_native(entity, data);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Rendering", FfiCallMode.Direct, "acacia_spot_light2d_set", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
     /// <summary>Read the DirectionalLight2D component from an entity.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_directional_light2d_get")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

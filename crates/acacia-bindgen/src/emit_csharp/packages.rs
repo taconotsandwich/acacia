@@ -106,7 +106,9 @@ pub(super) fn managed_component_package(component: &ManagedComponentDesc) -> Opt
         "Tilemap3D" => Some("acacia-tilemap3d"),
         "Terrain3D" | "TerrainStreamingSource" => Some("acacia-terrain3d"),
         "Terrain2D" => Some("acacia-terrain2d"),
-        "PointLight2D" | "DirectionalLight2D" | "AmbientLight" | "ShadowCaster" => Some("acacia-lighting2d"),
+        "PointLight2D" | "SpotLight2D" | "DirectionalLight2D" | "AmbientLight" | "ShadowCaster" => {
+            Some("acacia-lighting2d")
+        }
         "CpuParticleSystem3D" | "GpuParticleSystem3D" => Some("acacia-particles3d"),
         "CpuParticleSystem2D" | "GpuParticleSystem2D" => Some("acacia-particles2d"),
         "WaterSurface" | "Buoyancy" => Some("acacia-water"),

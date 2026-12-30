@@ -287,7 +287,7 @@ pub fn component_package_id(component_name: &str) -> &'static str {
 
         "Tilemap3D" | "Tilemap3DHydrationState" | "ChunkColliderState" | "ChunkColliderChild" => "acacia-tilemap3d",
 
-        "PointLight2D" | "DirectionalLight2D" | "AmbientLight" | "ShadowCaster" => "acacia-lighting2d",
+        "PointLight2D" | "SpotLight2D" | "DirectionalLight2D" | "AmbientLight" | "ShadowCaster" => "acacia-lighting2d",
 
         "NavMeshSurface3D" | "NavMeshAgent3D" | "NavMeshObstacle3D" | "NavMeshAreaModifier" | "OffMeshLink" => {
             "acacia-navigation3d"

@@ -14,13 +14,15 @@ const HEADER_SIZE: usize = 16;
 /// GPU-side 2D light data. Must match `GpuLight2D` in `shaders/light2d/types.wgsl`.
 ///
 /// Each field is a `[f32; 4]` (vec4) for GPU alignment:
-/// - `position_range`: xy = world position (point), z = 0, w = radius (0 for ambient/directional)
-/// - `direction_type`: xyz = normalized direction (directional), w = type (0 = ambient, 1 = directional, 2 = point)
+/// - `position_range`: xy = world position (point/spot), z = 0, w = radius (0 for ambient/directional)
+/// - `direction_type`: xy = unit direction (travel dir for directional, facing `+X` for spot),
+///   z = 0, w = type (0 = ambient, 1 = directional, 2 = point, 3 = spot)
 /// - `color_intensity`: xyz = color (linear RGB), w = intensity
-/// - `spot_angles`: `[falloff, shadow_slot_index, falloff_bands, dither]` for point lights,
+/// - `spot_angles`: `[falloff, shadow_slot_index, falloff_bands, dither]` for point/spot lights,
 ///   zero for ambient/directional
-/// - `shadow_params`: `[shadow_strength, shadow_softness, 0, 0]` for point lights,
-///   zero for ambient/directional
+/// - `shadow_cone`: `[shadow_strength, shadow_softness, cos(inner_angle), cos(outer_angle)]` for
+///   spot lights, `[shadow_strength, shadow_softness, 0, 0]` for point lights, zero for
+///   ambient/directional
 #[repr(C)]
 #[derive(Debug, Clone, Copy, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuLight2D {
@@ -28,12 +30,13 @@ pub struct GpuLight2D {
     pub direction_type: [f32; 4],
     pub color_intensity: [f32; 4],
     pub spot_angles: [f32; 4],
-    pub shadow_params: [f32; 4],
+    pub shadow_cone: [f32; 4],
 }
 
 pub const LIGHT_2D_TYPE_AMBIENT: f32 = 0.0;
 pub const LIGHT_2D_TYPE_DIRECTIONAL: f32 = 1.0;
 pub const LIGHT_2D_TYPE_POINT: f32 = 2.0;
+pub const LIGHT_2D_TYPE_SPOT: f32 = 3.0;
 
 /// ECS resource streaming the 2D light array to the GPU, with the bind group
 /// the light pass reads it through and the buffer other passes bind it from.

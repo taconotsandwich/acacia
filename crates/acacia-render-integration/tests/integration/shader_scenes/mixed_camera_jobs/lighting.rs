@@ -187,11 +187,11 @@ impl acacia_render::engine::NativeRenderFeature for ForwardHdrTarget {
     }
 }
 
-fn render_deferred_2d_shadow_case(
+fn render_deferred_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync + 'static>(
     gpu: &GpuDevice,
     caster_shape: &[Vec2],
-    light_pos: Vec2,
-    light: &acacia_light2d::PointLight2D,
+    light_tf: acacia_ecs::Transform2D,
+    light: &L,
 ) -> Vec<u8> {
     use acacia_gpu::{BindGroupStore, BufferStore};
     use acacia_rhi::TextureFormat;
@@ -262,9 +262,8 @@ fn render_deferred_2d_shadow_case(
     );
 
     let light_ent = app.world.spawn();
-    let tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
-    app.world.add_component(light_ent, tf);
-    app.world.add_component(light_ent, tf.to_world());
+    app.world.add_component(light_ent, light_tf);
+    app.world.add_component(light_ent, light_tf.to_world());
     app.world.add_component(light_ent, light.clone());
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -281,11 +280,11 @@ fn render_deferred_2d_shadow_case(
     ))
 }
 
-fn render_forward_2d_shadow_case(
+fn render_forward_2d_shadow_case<L: acacia_ecs::Component + Clone + Send + Sync + 'static>(
     gpu: &GpuDevice,
     caster_shape: &[Vec2],
-    light_pos: Vec2,
-    light: &acacia_light2d::PointLight2D,
+    light_tf: acacia_ecs::Transform2D,
+    light: &L,
 ) -> Vec<u8> {
     use acacia_rhi::{Extent3d, TextureDescriptor, TextureDimension, TextureFormat};
 
@@ -349,9 +348,8 @@ fn render_forward_2d_shadow_case(
     );
 
     let light_ent = app.world.spawn();
-    let tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
-    app.world.add_component(light_ent, tf);
-    app.world.add_component(light_ent, tf.to_world());
+    app.world.add_component(light_ent, light_tf);
+    app.world.add_component(light_ent, light_tf.to_world());
     app.world.add_component(light_ent, light.clone());
 
     app.run_frame(FrameExecution::UpdateAndRender);
@@ -394,8 +392,9 @@ fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softnes
             .and_then(|l| l.with_shadow_strength(strength))
             .and_then(|l| l.with_shadow_softness(softness))
             .unwrap();
-        let deferred = render_deferred_2d_shadow_case(&gpu, &half_wall, light_pos, &light);
-        let forward = render_forward_2d_shadow_case(&gpu, &half_wall, light_pos, &light);
+        let light_tf = acacia_ecs::Transform2D::identity().with_local_position(light_pos);
+        let deferred = render_deferred_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
+        let forward = render_forward_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
 
         let mut mismatches = Vec::new();
         for y in 0..SIZE {
@@ -415,4 +414,65 @@ fn forward_and_deferred_2d_point_light_shadows_match_across_strength_and_softnes
             &mismatches[..mismatches.len().min(8)]
         );
     }
+}
+
+#[test]
+fn forward_and_deferred_2d_spot_light_match_across_cone_edge_and_shadows() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let light_tf = acacia_ecs::Transform2D::identity()
+        .with_local_position(Vec2::new(-10.0, 0.0))
+        .with_local_rotation(0.2);
+    let half_wall = [
+        Vec2::new(-1.0, -20.0),
+        Vec2::new(1.0, -20.0),
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-1.0, 0.0),
+    ];
+    let light = acacia_light2d::SpotLight2D::default()
+        .with_radius(64.0)
+        .and_then(|l| l.with_intensity(25.0))
+        .and_then(|l| l.with_inner_angle(0.25))
+        .and_then(|l| l.with_outer_angle(0.65))
+        .and_then(|l| l.with_shadow_strength(1.0))
+        .and_then(|l| l.with_shadow_softness(0.7))
+        .unwrap();
+
+    let deferred = render_deferred_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
+    let forward = render_forward_2d_shadow_case(&gpu, &half_wall, light_tf, &light);
+
+    let px = |buf: &[u8], x: u32, y: u32| -> [u8; 4] {
+        let start = ((y * SIZE + x) * 4) as usize;
+        buf[start..start + 4].try_into().unwrap()
+    };
+    assert!(
+        px(&deferred, 48, 28)[0] > 60 && px(&forward, 48, 28)[0] > 60,
+        "inside-cone unoccluded pixel must be lit in both paths: deferred={:?}, forward={:?}",
+        px(&deferred, 48, 28),
+        px(&forward, 48, 28)
+    );
+    assert!(
+        px(&deferred, 10, 32)[0] <= 1 && px(&forward, 10, 32)[0] <= 1,
+        "outside-cone pixel must stay dark in both paths: deferred={:?}, forward={:?}",
+        px(&deferred, 10, 32),
+        px(&forward, 10, 32)
+    );
+
+    let mut mismatches = Vec::new();
+    for y in 0..SIZE {
+        for x in 0..SIZE {
+            let d = px(&deferred, x, y);
+            let f = px(&forward, x, y);
+            if !d.iter().zip(f).all(|(a, b)| a.abs_diff(b) <= 1) {
+                mismatches.push((x, y, d, f));
+            }
+        }
+    }
+    assert!(
+        mismatches.is_empty(),
+        "SpotLight2D forward (sprite_lit.wgsl) diverged from deferred (light2d.wgsl) on {} pixels; first few: {:?}",
+        mismatches.len(),
+        &mismatches[..mismatches.len().min(8)]
+    );
 }

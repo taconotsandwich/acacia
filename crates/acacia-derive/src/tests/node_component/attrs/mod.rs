@@ -114,9 +114,9 @@ fn field_scalars_override_and_markers_accumulate_in_source_order() {
     let input = parse_quote! {
         struct Probe {
             #[node_component(rename = "Old", display = "Old display", default = 1,
-                attribute = "First", attribute = "Second")]
+                attribute = "First", attribute = "Second", tooltip = "Old tip")]
             #[node_component(rename = "Middle", rename = "Final", display = "Final display",
-                default = { 2 + 3 }, attribute = "First")]
+                default = { 2 + 3 }, attribute = "First", tooltip = "Final tip")]
             value: u32,
         }
     };
@@ -128,6 +128,10 @@ fn field_scalars_override_and_markers_accumulate_in_source_order() {
     assert_eq!(
         attrs.attributes.iter().map(syn::LitStr::value).collect::<Vec<_>>(),
         ["First", "Second", "First"]
+    );
+    assert_eq!(
+        attrs.tooltip.as_ref().map(syn::LitStr::value).as_deref(),
+        Some("Final tip")
     );
 }
 
@@ -265,9 +269,14 @@ fn required_options_keep_the_domain_explanation() {
 fn group_and_skip_restrictions_keep_the_domain_explanation() {
     for (options, expected) in [
         (quote!(skip, attribute = "Marker"), "cannot carry attributes"),
+        (quote!(skip, tooltip = "Tip"), "cannot carry attributes"),
         (quote!(skip, group = Keys), "no group to describe it"),
         (
             quote!(group = Keys, attribute = "Marker"),
+            "cannot spell attributes of its own",
+        ),
+        (
+            quote!(group = Keys, tooltip = "Tip"),
             "cannot spell attributes of its own",
         ),
         (quote!(group = Keys, default = 1), "field cannot spell one of its own"),

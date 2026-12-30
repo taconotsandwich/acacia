@@ -18,6 +18,8 @@ variants = [
     "ShapeOutOfRange",
     "ShadowStrengthOutOfRange",
     "ShadowSoftnessOutOfRange",
+    "SpotAngleOutOfRange",
+    "InnerAngleExceedsOuter",
 ]
 
 [[types]]
@@ -33,6 +35,28 @@ fields = [
     { name = "intensity", type = "f32" },
     { name = "radius", type = "f32" },
     { name = "falloff", type = "f32" },
+    { name = "dither", type = "f32" },
+    { name = "falloff_bands", type = "u32" },
+    { name = "shadow_strength", type = "f32" },
+    { name = "shadow_softness", type = "f32" },
+    { name = "casts_shadows", type = "u8" },
+]
+
+[[types]]
+name = "SpotLight2D"
+kind = "struct"
+generate_ffi = true
+rust_module = "light2d"
+csharp_name = "FfiSpotLight2D"
+fields = [
+    { name = "color_r", type = "f32" },
+    { name = "color_g", type = "f32" },
+    { name = "color_b", type = "f32" },
+    { name = "intensity", type = "f32" },
+    { name = "radius", type = "f32" },
+    { name = "falloff", type = "f32" },
+    { name = "inner_angle", type = "f32" },
+    { name = "outer_angle", type = "f32" },
     { name = "dither", type = "f32" },
     { name = "falloff_bands", type = "u32" },
     { name = "shadow_strength", type = "f32" },
@@ -91,6 +115,24 @@ params = [
     { name = "data", type = "*const PointLight2D" },
 ]
 doc = "Replace the PointLight2D component an entity already has."
+
+[[functions]]
+name = "acacia_spot_light2d_get"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out", type = "*mut SpotLight2D" },
+]
+doc = "Read the SpotLight2D component from an entity."
+
+[[functions]]
+name = "acacia_spot_light2d_set"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "data", type = "*const SpotLight2D" },
+]
+doc = "Replace the SpotLight2D component an entity already has."
 
 [[functions]]
 name = "acacia_directional_light2d_get"

@@ -1,8 +1,8 @@
-use crate::component::{encode_ambient, encode_directional, encode_point};
-use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D};
+use crate::component::{encode_ambient, encode_directional, encode_point, encode_spot};
+use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
 use acacia_ecs::world::World;
 use acacia_ffi_abi::Out;
-use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
 use acacia_scripting_core::error_buffer::peek_last_error;
 use acacia_scripting_core::ffi::entity::acacia_entity_create;
 use acacia_scripting_core::ffi::world_ptr::enter_world;
@@ -24,6 +24,7 @@ fn setup_world() -> World {
     end_script_overlay();
     let mut world = World::new();
     world.register_component::<PointLight2D>("PointLight2D");
+    world.register_component::<SpotLight2D>("SpotLight2D");
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     world.register_component::<AmbientLight>("AmbientLight");
     world.register_component::<ShadowCaster>("ShadowCaster");
@@ -38,6 +39,10 @@ fn read<T: Copy>(get: for<'a> extern "C" fn(FfiEntity, Out<'a, T>) -> StatusCode
 
 fn point(entity: FfiEntity) -> FfiPointLight2D {
     read(acacia_point_light2d_get, entity, encode_point(&PointLight2D::default()))
+}
+
+fn spot(entity: FfiEntity) -> FfiSpotLight2D {
+    read(acacia_spot_light2d_get, entity, encode_spot(&SpotLight2D::default()))
 }
 
 fn directional(entity: FfiEntity) -> FfiDirectionalLight2D {
@@ -61,6 +66,7 @@ fn lights_round_trip_through_their_own_exports() {
     let mut world = setup_world();
     let entity = world.spawn();
     world.add_component(entity, PointLight2D::default());
+    world.add_component(entity, SpotLight2D::default());
     world.add_component(entity, DirectionalLight2D::default());
     world.add_component(entity, AmbientLight::default());
     enter_world(&mut world, |scope| {
@@ -76,6 +82,21 @@ fn lights_round_trip_through_their_own_exports() {
             shadow_strength: 0.6,
             shadow_softness: 0.4,
             casts_shadows: 0,
+        };
+        let spot_data = FfiSpotLight2D {
+            color_r: 0.25,
+            color_g: 0.75,
+            color_b: 1.0,
+            intensity: 3.5,
+            radius: 12.0,
+            falloff: 1.5,
+            inner_angle: 0.6,
+            outer_angle: 1.2,
+            dither: 0.5,
+            falloff_bands: 3,
+            shadow_strength: 0.7,
+            shadow_softness: 0.3,
+            casts_shadows: 1,
         };
         let directional_data = FfiDirectionalLight2D {
             color_r: 0.9,
@@ -95,6 +116,7 @@ fn lights_round_trip_through_their_own_exports() {
             acacia_point_light2d_set(entity.into(), Some(&point_data)),
             StatusCode::Ok
         );
+        assert_eq!(acacia_spot_light2d_set(entity.into(), Some(&spot_data)), StatusCode::Ok);
         assert_eq!(
             acacia_directional_light2d_set(entity.into(), Some(&directional_data)),
             StatusCode::Ok
@@ -104,8 +126,29 @@ fn lights_round_trip_through_their_own_exports() {
             StatusCode::Ok
         );
         assert_eq!(point(entity.into()), point_data);
+        assert_eq!(spot(entity.into()), spot_data);
         assert_eq!(directional(entity.into()), directional_data);
         assert_eq!(ambient(entity.into()), ambient_data);
+        let narrowed_spot = FfiSpotLight2D {
+            inner_angle: 0.1,
+            outer_angle: 0.2,
+            ..spot_data
+        };
+        assert_eq!(
+            acacia_spot_light2d_set(entity.into(), Some(&narrowed_spot)),
+            StatusCode::Ok
+        );
+        assert_eq!(spot(entity.into()), narrowed_spot);
+        let widened_spot = FfiSpotLight2D {
+            inner_angle: 1.0,
+            outer_angle: 1.5,
+            ..spot_data
+        };
+        assert_eq!(
+            acacia_spot_light2d_set(entity.into(), Some(&widened_spot)),
+            StatusCode::Ok
+        );
+        assert_eq!(spot(entity.into()), widened_spot);
         scope.with_mut(|world| {
             let point_light = world.get_component::<PointLight2D>(entity).unwrap();
             assert_eq!(point_light.falloff(), 2.0);
@@ -114,6 +157,14 @@ fn lights_round_trip_through_their_own_exports() {
             assert!(!point_light.casts_shadows());
             assert_eq!(point_light.shadow_strength(), 0.6);
             assert_eq!(point_light.shadow_softness(), 0.4);
+            let spot_light = world.get_component::<SpotLight2D>(entity).unwrap();
+            assert_eq!(spot_light.inner_angle(), 1.0);
+            assert_eq!(spot_light.outer_angle(), 1.5);
+            assert_eq!(spot_light.falloff_bands(), 3);
+            assert_eq!(spot_light.dither(), 0.5);
+            assert!(spot_light.casts_shadows());
+            assert_eq!(spot_light.shadow_strength(), 0.7);
+            assert_eq!(spot_light.shadow_softness(), 0.3);
             assert_eq!(
                 world.get_component::<DirectionalLight2D>(entity).unwrap().direction(),
                 Vec2::new(0.0, -1.0)
@@ -129,6 +180,7 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
     let mut world = setup_world();
     let entity = world.spawn();
     world.add_component(entity, PointLight2D::default());
+    world.add_component(entity, SpotLight2D::default());
     world.add_component(entity, DirectionalLight2D::default());
     world.add_component(entity, AmbientLight::default());
     enter_world(&mut world, |scope| {
@@ -246,6 +298,44 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
             );
             assert_eq!(peek_last_error(), message);
         }
+        let spot_data = encode_spot(&SpotLight2D::default());
+        for (invalid, message) in [
+            (
+                FfiSpotLight2D {
+                    inner_angle: -0.1,
+                    ..spot_data
+                },
+                "2D spot light angles must be finite and in 0..=PI radians",
+            ),
+            (
+                FfiSpotLight2D {
+                    outer_angle: std::f32::consts::PI + 0.1,
+                    ..spot_data
+                },
+                "2D spot light angles must be finite and in 0..=PI radians",
+            ),
+            (
+                FfiSpotLight2D {
+                    inner_angle: 0.8,
+                    outer_angle: 0.4,
+                    ..spot_data
+                },
+                "2D spot light inner angle must not exceed its outer angle",
+            ),
+            (
+                FfiSpotLight2D {
+                    casts_shadows: 2,
+                    ..spot_data
+                },
+                "2D light casts_shadows must be 0 or 1",
+            ),
+        ] {
+            assert_eq!(
+                acacia_spot_light2d_set(entity.into(), Some(&invalid)),
+                StatusCode::InvalidArgument
+            );
+            assert_eq!(peek_last_error(), message);
+        }
         let directional_data = encode_directional(&DirectionalLight2D::default());
         for (invalid, message) in [
             (
@@ -290,6 +380,10 @@ fn light_sets_reject_invalid_values_and_keep_the_component() {
                 Some(&PointLight2D::default())
             );
             assert_eq!(
+                world.get_component::<SpotLight2D>(entity).as_deref(),
+                Some(&SpotLight2D::default())
+            );
+            assert_eq!(
                 world.get_component::<DirectionalLight2D>(entity).as_deref(),
                 Some(&DirectionalLight2D::default())
             );
@@ -309,6 +403,7 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
     let mut world = setup_world();
     let entity = world.spawn();
     world.add_component(entity, PointLight2D::default().with_intensity(1.0).unwrap());
+    world.add_component(entity, SpotLight2D::default().with_intensity(1.0).unwrap());
     enter_world(&mut world, |scope| {
         let written = FfiPointLight2D {
             color_r: 0.25,
@@ -323,12 +418,37 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             shadow_softness: 0.3,
             casts_shadows: 0,
         };
+        let written_spot = FfiSpotLight2D {
+            color_r: 0.2,
+            color_g: 0.4,
+            color_b: 0.8,
+            intensity: 4.0,
+            radius: 7.0,
+            falloff: 1.5,
+            inner_angle: 0.7,
+            outer_angle: 1.1,
+            dither: 0.25,
+            falloff_bands: 2,
+            shadow_strength: 0.8,
+            shadow_softness: 0.2,
+            casts_shadows: 0,
+        };
         enter_deferred();
         begin_script_overlay();
         assert_eq!(acacia_point_light2d_set(entity.into(), Some(&written)), StatusCode::Ok);
+        assert_eq!(
+            acacia_spot_light2d_set(entity.into(), Some(&written_spot)),
+            StatusCode::Ok
+        );
         assert_eq!(point(entity.into()), written, "getter must read its own deferred write");
+        assert_eq!(
+            spot(entity.into()),
+            written_spot,
+            "spot getter must read its own deferred write"
+        );
         scope.with_mut(|world| {
             assert_eq!(world.get_component::<PointLight2D>(entity).unwrap().intensity(), 1.0);
+            assert_eq!(world.get_component::<SpotLight2D>(entity).unwrap().intensity(), 1.0);
         });
         end_script_overlay();
         exit_deferred();
@@ -342,6 +462,11 @@ fn deferred_light_set_reads_its_own_write_and_applies_at_the_flush() {
             assert!(!applied.casts_shadows());
             assert_eq!(applied.shadow_strength(), written.shadow_strength);
             assert_eq!(applied.shadow_softness(), written.shadow_softness);
+            let applied_spot = world.get_component::<SpotLight2D>(entity).unwrap();
+            assert_eq!(applied_spot.intensity(), written_spot.intensity);
+            assert_eq!(applied_spot.inner_angle(), written_spot.inner_angle);
+            assert_eq!(applied_spot.outer_angle(), written_spot.outer_angle);
+            assert!(!applied_spot.casts_shadows());
         });
     })
     .expect("no world is bound");

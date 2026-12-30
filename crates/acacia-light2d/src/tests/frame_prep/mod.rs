@@ -1,4 +1,5 @@
 use super::*;
+use acacia_ecs::Transform2D;
 use acacia_ecs::world::World;
 use glam::{Vec2, Vec3};
 
@@ -71,7 +72,7 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(ambient.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT]);
     assert_eq!(ambient.position_range, [0.0; 4]);
     assert_eq!(ambient.spot_angles, [0.0; 4]);
-    assert_eq!(ambient.shadow_params, [0.0; 4]);
+    assert_eq!(ambient.shadow_cone, [0.0; 4]);
 
     assert_eq!(directional.color_intensity, [1.0, 1.0, 1.0, 2.0]);
     let [x, y, z, kind] = directional.direction_type;
@@ -79,7 +80,7 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(kind, LIGHT_2D_TYPE_DIRECTIONAL);
     assert_eq!(directional.position_range, [0.0; 4]);
     assert_eq!(directional.spot_angles, [0.0; 4]);
-    assert_eq!(directional.shadow_params, [0.0; 4]);
+    assert_eq!(directional.shadow_cone, [0.0; 4]);
 
     assert_eq!(point.color_intensity, [1.0, 1.0, 1.0, 3.0]);
     assert_eq!(point.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
@@ -90,7 +91,7 @@ fn a_white_light_uploads_as_it_is() {
         "point light packs falloff, shadow slot, falloff_bands, and dither"
     );
     assert_eq!(
-        point.shadow_params,
+        point.shadow_cone,
         [0.6, 0.3, 0.0, 0.0],
         "point light packs shadow_strength and shadow_softness"
     );
@@ -103,11 +104,13 @@ fn non_casting_point_light_uploads_disabled_shadow_slot() {
     world.register_component::<AmbientLight>("AmbientLight");
     world.register_component::<DirectionalLight2D>("DirectionalLight2D");
     world.register_component::<PointLight2D>("PointLight2D");
+    world.register_component::<SpotLight2D>("SpotLight2D");
     let entity = world.spawn();
     world.add_component(entity, WorldTransform2D::default());
     world.add_component(entity, PointLight2D::default().with_casts_shadows(false));
     let mut frame = ShadowPreparedFrame::default();
     frame.light_entities.push(entity);
+    frame.light_kinds.push(ShadowLightKind::Point);
     world.insert_resource(frame);
 
     let records = visible_lights(&world, None);
@@ -161,4 +164,50 @@ fn point_light_far_away_fails() {
 fn point_light_just_outside_edge_fails() {
     let vp = make_viewport(-5.0, -5.0, 5.0, 5.0);
     assert!(!point_light_intersects_viewport(6.0, 0.0, 0.5, &vp));
+}
+
+#[test]
+fn spot_light_uploads_aimed_by_world_rotation_ignoring_negative_scale() {
+    let mut world = World::new();
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<AmbientLight>("AmbientLight");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    world.register_component::<SpotLight2D>("SpotLight2D");
+
+    let entity = world.spawn();
+    let parent = acacia_ecs::engine::world_transform_2d(Vec2::new(2.0, -3.0), std::f32::consts::FRAC_PI_2, Vec2::ONE);
+    let child = Transform2D::identity().with_local_scale(Vec2::new(-2.0, -1.0));
+    world.add_component(entity, parent.combined_with_local(&child));
+    world.add_component(
+        entity,
+        SpotLight2D::default()
+            .with_intensity(2.5)
+            .and_then(|l| l.with_radius(8.0))
+            .and_then(|l| l.with_falloff(1.5))
+            .and_then(|l| l.with_outer_angle(0.75))
+            .and_then(|l| l.with_inner_angle(0.25))
+            .map(|l| l.with_falloff_bands(3))
+            .and_then(|l| l.with_dither(0.5))
+            .and_then(|l| l.with_shadow_strength(0.6))
+            .and_then(|l| l.with_shadow_softness(0.3))
+            .unwrap(),
+    );
+    let mut frame = ShadowPreparedFrame::default();
+    frame.light_entities.push(entity);
+    frame.light_kinds.push(ShadowLightKind::Spot);
+    world.insert_resource(frame);
+
+    let records = visible_lights(&world, None);
+    assert_eq!(records.len(), 1, "SpotLight2D must upload into LightBuffer2D");
+    let spot = records[0];
+    assert_eq!(spot.position_range, [2.0, -3.0, 0.0, 8.0]);
+    assert!(
+        Vec2::new(spot.direction_type[0], spot.direction_type[1]).abs_diff_eq(Vec2::Y, 1e-6),
+        "rotated parent + negatively-scaled child must aim along +Y: {:?}",
+        spot.direction_type
+    );
+    assert_eq!(spot.direction_type[3], LIGHT_2D_TYPE_SPOT);
+    assert_eq!(spot.spot_angles, [1.5, 0.0, 3.0, 0.5]);
+    assert_eq!(spot.shadow_cone, [0.6, 0.3, 0.25_f32.cos(), 0.75_f32.cos()]);
 }

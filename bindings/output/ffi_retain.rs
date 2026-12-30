@@ -3757,6 +3757,10 @@ pub fn retain_generated_ffi_exports() {
         fn acacia_spline3d_sample();
         fn acacia_spline3d_split();
         fn acacia_spline3d_validate();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_spot_light2d_get();
+        #[cfg(feature = "acacia-lighting2d")]
+        fn acacia_spot_light2d_set();
         #[cfg(feature = "acacia-rendering3d")]
         fn acacia_spot_light3d_get();
         #[cfg(feature = "acacia-rendering3d")]
@@ -8677,6 +8681,10 @@ pub fn retain_generated_ffi_exports() {
     black_box(acacia_spline3d_sample as *const () as usize);
     black_box(acacia_spline3d_split as *const () as usize);
     black_box(acacia_spline3d_validate as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_spot_light2d_get as *const () as usize);
+    #[cfg(feature = "acacia-lighting2d")]
+    black_box(acacia_spot_light2d_set as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]
     black_box(acacia_spot_light3d_get as *const () as usize);
     #[cfg(feature = "acacia-rendering3d")]

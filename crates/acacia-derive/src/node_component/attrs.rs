@@ -46,6 +46,7 @@ pub struct FieldAttrs {
     pub default: Option<Expr>,
     pub skip: bool,
     pub attributes: Vec<LitStr>,
+    pub tooltip: Option<LitStr>,
     /// The `DescriptorFieldGroup` adapter for a field that occupies several
     /// authored keys. Absent leaves the field on the single key its type's
     /// `DescriptorField` describes.
@@ -131,9 +132,10 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
     let default = options.default.pop().map(|expr| expr.0);
     let skip = !options.skip.is_empty();
     let attributes = options.attribute;
+    let tooltip = options.tooltip.pop();
     let group = options.group.pop().map(|path| path.0);
 
-    if skip && !attributes.is_empty() {
+    if skip && (!attributes.is_empty() || tooltip.is_some()) {
         return Err(syn::Error::new(
             ident.span(),
             "a skipped field is absent from the descriptor, so it cannot carry attributes",
@@ -147,7 +149,7 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
                 "a skipped field is absent from the descriptor, so it has no group to describe it",
             ));
         }
-        if !attributes.is_empty() {
+        if !attributes.is_empty() || tooltip.is_some() {
             return Err(syn::Error::new(
                 ident.span(),
                 "a group describes each of its keys, attributes included, so the field \
@@ -180,6 +182,7 @@ fn parse_field(field: &Field) -> Result<FieldAttrs> {
         default,
         skip,
         attributes,
+        tooltip,
         group,
     })
 }

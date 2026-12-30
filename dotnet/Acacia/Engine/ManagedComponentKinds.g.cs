@@ -87,6 +87,7 @@ internal enum ManagedComponentKind : uint
     SkeletonCollider = 95,
     RagdollMapping2D = 96,
     InstancedMeshRenderer = 97,
+    SpotLight2D = 98,
 }
 
 internal enum NativeComponentCategory : uint
@@ -343,6 +344,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
         RegisterNativeKind<global::Acacia.Engine.Rendering3D.InstancedMeshRenderer>(ManagedComponentKind.InstancedMeshRenderer);
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+        RegisterNativeKind<global::Acacia.Engine.Lighting2D.SpotLight2D>(ManagedComponentKind.SpotLight2D);
 #endif
         RegisterNativeCategory<Component>(NativeComponentCategory.Component);
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING
@@ -613,6 +617,9 @@ internal static partial class ComponentRegistry
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_RENDERING3D
             ManagedComponentKind.InstancedMeshRenderer => new global::Acacia.Engine.Rendering3D.InstancedMeshRenderer(entity),
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+            ManagedComponentKind.SpotLight2D => new global::Acacia.Engine.Lighting2D.SpotLight2D(entity),
 #endif
             _ => null,
         };

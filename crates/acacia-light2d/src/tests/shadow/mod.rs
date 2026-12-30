@@ -58,10 +58,16 @@ fn edge_aabb_test_rejects_far_edge() {
 fn shadow_prepared_frame_slot_lookup() {
     let mut frame = ShadowPreparedFrame::default();
     frame.light_entities.push(Entity::new(5, 1));
+    frame.light_kinds.push(ShadowLightKind::Point);
+    frame.light_entities.push(Entity::new(5, 1));
+    frame.light_kinds.push(ShadowLightKind::Spot);
     frame.light_entities.push(Entity::new(9, 1));
-    assert_eq!(frame.slot_index_for(Entity::new(5, 1)), 0.0);
-    assert_eq!(frame.slot_index_for(Entity::new(9, 1)), 1.0);
-    assert_eq!(frame.slot_index_for(Entity::new(99, 1)), -1.0);
+    frame.light_kinds.push(ShadowLightKind::Point);
+    assert_eq!(frame.slot_index_for(Entity::new(5, 1), ShadowLightKind::Point), 0.0);
+    assert_eq!(frame.slot_index_for(Entity::new(5, 1), ShadowLightKind::Spot), 1.0);
+    assert_eq!(frame.slot_index_for(Entity::new(9, 1), ShadowLightKind::Point), 2.0);
+    assert_eq!(frame.slot_index_for(Entity::new(9, 1), ShadowLightKind::Spot), -1.0);
+    assert_eq!(frame.slot_index_for(Entity::new(99, 1), ShadowLightKind::Point), -1.0);
 }
 
 #[test]
@@ -99,6 +105,7 @@ fn world_with_components() -> World {
     world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.register_component::<ShadowCaster>("ShadowCaster");
     world.register_component::<PointLight2D>("PointLight2D");
+    world.register_component::<SpotLight2D>("SpotLight2D");
     world.insert_resource(ShadowPreparedFrame::default());
     world
 }
@@ -249,9 +256,9 @@ fn prepare_skips_non_casting_lights_and_frees_slots_for_casting_lights() {
         vec![caster_light],
         "non-casting lights must take no shadow slot so later casting lights still get one"
     );
-    assert_eq!(frame.slot_index_for(caster_light), 0.0);
+    assert_eq!(frame.slot_index_for(caster_light, ShadowLightKind::Point), 0.0);
     for non_caster in non_casters {
-        assert_eq!(frame.slot_index_for(non_caster), -1.0);
+        assert_eq!(frame.slot_index_for(non_caster, ShadowLightKind::Point), -1.0);
     }
 }
 
@@ -279,7 +286,7 @@ fn prepare_gives_freed_slot_to_17th_light_when_one_switches_casts_shadows_off() 
         let frame = world.resource::<ShadowPreparedFrame>();
         assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
         assert_eq!(
-            frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP]),
+            frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP], ShadowLightKind::Point),
             -1.0,
             "17th casting light has no slot while first 16 cast"
         );
@@ -293,9 +300,9 @@ fn prepare_gives_freed_slot_to_17th_light_when_one_switches_casts_shadows_off() 
     run_prepare(&mut world);
     let frame = world.resource::<ShadowPreparedFrame>();
     assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
-    assert_eq!(frame.slot_index_for(lights[0]), -1.0);
+    assert_eq!(frame.slot_index_for(lights[0], ShadowLightKind::Point), -1.0);
     assert!(
-        frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP]) >= 0.0,
+        frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP], ShadowLightKind::Point) >= 0.0,
         "switching one light's casts_shadows off must give its slot to the 17th light"
     );
 }
@@ -324,7 +331,7 @@ fn prepare_keeps_shadow_slot_when_shadow_strength_is_zero() {
     run_prepare(&mut world);
     let frame = world.resource::<ShadowPreparedFrame>();
     assert_eq!(
-        frame.slot_index_for(light),
+        frame.slot_index_for(light, ShadowLightKind::Point),
         0.0,
         "shadow_strength=0 must keep its shadow-map slot while casts_shadows is true"
     );
@@ -494,5 +501,98 @@ fn prepare_combines_generated_occluders_with_authored_casters_and_skips_inactive
         world.resource::<ShadowPreparedFrame>().edges.len(),
         4,
         "clearing generated occluders leaves authored ShadowCaster untouched"
+    );
+}
+
+#[test]
+fn prepare_gives_spot_light_a_shadow_slot() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(1.0));
+
+    let spot = world.spawn();
+    world.add_component(spot, WorldTransform2D::identity());
+    world.add_component(spot, SpotLight2D::default().with_radius(10.0).unwrap());
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert_eq!(
+        frame.light_entities,
+        vec![spot],
+        "SpotLight2D must receive a shadow slot"
+    );
+    assert_eq!(frame.light_kinds, vec![ShadowLightKind::Spot]);
+    assert_eq!(frame.slot_index_for(spot, ShadowLightKind::Spot), 0.0);
+    assert_eq!(frame.slot_index_for(spot, ShadowLightKind::Point), -1.0);
+}
+
+#[test]
+fn prepare_assigns_two_slots_to_point_and_spot_on_same_entity() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(1.0));
+
+    let dual = world.spawn();
+    world.add_component(dual, WorldTransform2D::identity());
+    world.add_component(dual, PointLight2D::default().with_radius(10.0).unwrap());
+    world.add_component(dual, SpotLight2D::default().with_radius(12.0).unwrap());
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert_eq!(frame.light_entities, vec![dual, dual]);
+    assert_eq!(frame.light_kinds, vec![ShadowLightKind::Point, ShadowLightKind::Spot]);
+    assert_eq!(frame.slot_index_for(dual, ShadowLightKind::Point), 0.0);
+    assert_eq!(frame.slot_index_for(dual, ShadowLightKind::Spot), 1.0);
+}
+
+#[test]
+fn prepare_shares_16_slots_between_point_and_spot_and_hands_freed_slot_to_17th() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    let mut lights = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP + 1);
+    for i in 0..=SHADOW_LIGHT_SOFT_CAP {
+        let entity = world.spawn();
+        world.add_component(entity, WorldTransform2D::identity());
+        let kind = if i % 2 == 0 {
+            world.add_component(entity, PointLight2D::default().with_radius(100.0).unwrap());
+            ShadowLightKind::Point
+        } else {
+            world.add_component(entity, SpotLight2D::default().with_radius(100.0).unwrap());
+            ShadowLightKind::Spot
+        };
+        lights.push((entity, kind));
+    }
+
+    run_prepare(&mut world);
+    {
+        let frame = world.resource::<ShadowPreparedFrame>();
+        assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
+        assert_eq!(
+            frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP].0, lights[SHADOW_LIGHT_SOFT_CAP].1),
+            -1.0,
+            "17th mixed light has no slot while first 16 hold the shared budget"
+        );
+    }
+
+    world
+        .get_component_mut::<SpotLight2D>(lights[1].0)
+        .unwrap()
+        .set_casts_shadows(false);
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+    assert_eq!(frame.light_entities.len(), SHADOW_LIGHT_SOFT_CAP);
+    assert_eq!(frame.slot_index_for(lights[1].0, ShadowLightKind::Spot), -1.0);
+    assert!(
+        frame.slot_index_for(lights[SHADOW_LIGHT_SOFT_CAP].0, lights[SHADOW_LIGHT_SOFT_CAP].1) >= 0.0,
+        "turning one SpotLight2D off must give its shared slot to the 17th light"
     );
 }

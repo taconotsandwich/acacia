@@ -13,7 +13,7 @@ use acacia_node::node_component::group_key;
 use acacia_node::{DescriptorField, DescriptorFieldGroup, NodeComponentRegistry, NodeError};
 use glam::{Vec2, Vec3};
 
-use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D};
+use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, SpotLight2D};
 
 /// A light colour authors as three scalars suffixed `R`, `G` and `B`, each
 /// defaulting to one. The default is white rather than the channel type's own
@@ -108,6 +108,11 @@ pub fn register_directional_light_2d_descriptor(registry: &mut NodeComponentRegi
 /// Register the node descriptor and codecs for `PointLight2D`.
 pub fn register_point_light_2d_descriptor(registry: &mut NodeComponentRegistry) {
     registry.register_custom(PointLight2D::node_component_registration());
+}
+
+/// Register the node descriptor and codecs for `SpotLight2D`.
+pub fn register_spot_light_2d_descriptor(registry: &mut NodeComponentRegistry) {
+    registry.register_custom(SpotLight2D::node_component_registration());
 }
 
 #[cfg(test)]

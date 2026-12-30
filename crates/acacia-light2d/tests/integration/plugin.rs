@@ -4,7 +4,7 @@ use acacia_app::App;
 use acacia_core::Color;
 use acacia_light2d::{
     AmbientLight, DirectionalLight2D, GpuLight2D, LightActive2D, LightPlugin2D, LightViewport2D, PointLight2D,
-    ShadowCaster,
+    ShadowCaster, SpotLight2D,
 };
 use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::AcaciaRenderer;
@@ -27,6 +27,10 @@ fn light2d_registers_all_components() {
     assert!(
         reg.iter().any(|info| info.name == "PointLight2D"),
         "PointLight2D not in component registry"
+    );
+    assert!(
+        reg.iter().any(|info| info.name == "SpotLight2D"),
+        "SpotLight2D not in component registry"
     );
     assert!(
         reg.iter().any(|info| info.name == "DirectionalLight2D"),
@@ -52,6 +56,10 @@ fn light2d_registers_all_node_descriptors() {
     assert!(
         registry.get_by_name("PointLight2D").is_some(),
         "PointLight2D descriptor missing"
+    );
+    assert!(
+        registry.get_by_name("SpotLight2D").is_some(),
+        "SpotLight2D descriptor missing"
     );
     assert!(
         registry.get_by_name("DirectionalLight2D").is_some(),
@@ -88,6 +96,7 @@ fn light2d_round_trips_components_on_entity() {
     let entity = app.world.spawn();
 
     app.world.add_component(entity, PointLight2D::default());
+    app.world.add_component(entity, SpotLight2D::default());
     app.world.add_component(entity, DirectionalLight2D::default());
     app.world.add_component(entity, AmbientLight::default());
     app.world.add_component(entity, ShadowCaster::default());
@@ -95,6 +104,10 @@ fn light2d_round_trips_components_on_entity() {
     assert_eq!(
         &*app.world.get_component::<PointLight2D>(entity).unwrap(),
         &PointLight2D::default()
+    );
+    assert_eq!(
+        &*app.world.get_component::<SpotLight2D>(entity).unwrap(),
+        &SpotLight2D::default()
     );
     assert_eq!(
         &*app.world.get_component::<DirectionalLight2D>(entity).unwrap(),
@@ -129,6 +142,19 @@ fn light2d_round_trips_non_default_values() {
         .and_then(|light| light.with_shadow_strength(0.5))
         .and_then(|light| light.with_shadow_softness(0.25))
         .unwrap();
+    let spot = SpotLight2D::default()
+        .with_color(Color::new(0.25, 0.75, 1.0, 1.0))
+        .and_then(|light| light.with_intensity(2.5))
+        .and_then(|light| light.with_radius(9.0))
+        .and_then(|light| light.with_falloff(1.5))
+        .and_then(|light| light.with_outer_angle(0.8))
+        .and_then(|light| light.with_inner_angle(0.3))
+        .map(|light| light.with_falloff_bands(3))
+        .and_then(|light| light.with_dither(0.5))
+        .map(|light| light.with_casts_shadows(false))
+        .and_then(|light| light.with_shadow_strength(0.6))
+        .and_then(|light| light.with_shadow_softness(0.4))
+        .unwrap();
     let directional = DirectionalLight2D::default()
         .with_color(Color::new(0.8, 0.8, 1.0, 1.0))
         .and_then(|light| light.with_intensity(0.5))
@@ -143,11 +169,13 @@ fn light2d_round_trips_non_default_values() {
         .unwrap();
 
     app.world.add_component(entity, point.clone());
+    app.world.add_component(entity, spot.clone());
     app.world.add_component(entity, directional.clone());
     app.world.add_component(entity, ambient.clone());
     app.world.add_component(entity, shadow.clone());
 
     assert_eq!(&*app.world.get_component::<PointLight2D>(entity).unwrap(), &point);
+    assert_eq!(&*app.world.get_component::<SpotLight2D>(entity).unwrap(), &spot);
     assert_eq!(
         &*app.world.get_component::<DirectionalLight2D>(entity).unwrap(),
         &directional
@@ -241,10 +269,13 @@ fn gpu_light2d_size_is_80_bytes() {
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.
 #[test]
 fn gpu_light2d_type_constants() {
-    use acacia_light2d::light_buffer::{LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT};
+    use acacia_light2d::light_buffer::{
+        LIGHT_2D_TYPE_AMBIENT, LIGHT_2D_TYPE_DIRECTIONAL, LIGHT_2D_TYPE_POINT, LIGHT_2D_TYPE_SPOT,
+    };
     assert_eq!(LIGHT_2D_TYPE_AMBIENT, 0.0_f32);
     assert_eq!(LIGHT_2D_TYPE_DIRECTIONAL, 1.0_f32);
     assert_eq!(LIGHT_2D_TYPE_POINT, 2.0_f32);
+    assert_eq!(LIGHT_2D_TYPE_SPOT, 3.0_f32);
 }
 
 /// Phase 7 contract: when a live `GpuDevice` exists in the world,

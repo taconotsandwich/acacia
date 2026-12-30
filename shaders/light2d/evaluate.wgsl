@@ -97,7 +97,7 @@ fn evaluate_light_2d(
                                                   1.0));
             let n_dot_l = max(dot(view_normal, light_dir_3d), 0.0);
             lit += surface_color * color * intensity * n_dot_l;
-        } else if light_type == LIGHT_2D_TYPE_POINT {
+        } else if (light_type == LIGHT_2D_TYPE_POINT || light_type == LIGHT_2D_TYPE_SPOT) {
             let light_pos = light.position_range.xy;
             let radius    = light.position_range.w;
             let falloff   = light.spot_angles.x;
@@ -107,34 +107,50 @@ fn evaluate_light_2d(
             let dist = length(to_light_vec);
 
             if (dist < radius) {
-                let shadow_strength = clamp(light.shadow_params.x, 0.0, 1.0);
-                let shadow_softness = clamp(light.shadow_params.y, 0.0, 1.0);
-                var visibility = 1.0;
-                if (slot_idx_f >= 0.0 && shadow_strength > 0.0 && dist > 0.001) {
-                    let raw_visibility = sample_point_shadow_2d(
-                        i32(slot_idx_f),
-                        frag_world - light_pos,
-                        dist,
-                        shadow_softness,
-                    );
-                    visibility = mix(1.0, raw_visibility, shadow_strength);
+                var cone = 1.0;
+                if (light_type == LIGHT_2D_TYPE_SPOT && dist > 1e-5) {
+                    let from_light_dir = (frag_world - light_pos) / dist;
+                    let cos_angle = clamp(dot(from_light_dir, light.direction_type.xy), -1.0, 1.0);
+                    let cos_inner = light.shadow_cone.z;
+                    let cos_outer = light.shadow_cone.w;
+                    if (cos_inner <= cos_outer + 1e-6) {
+                        cone = select(0.0, 1.0, cos_angle >= cos_outer);
+                    } else {
+                        cone = clamp((cos_angle - cos_outer) / (cos_inner - cos_outer), 0.0, 1.0);
+                    }
                 }
 
-                if (visibility > 0.0) {
-                    let t = clamp(1.0 - dist / radius, 0.0, 1.0);
-                    var att = pow(t, max(falloff, 0.0001));  // avoid 0^0 in case of authoring mistake
-                    let bands = light.spot_angles.z;
-                    if (bands >= 1.0) {
-                        let dither = clamp(light.spot_angles.w, 0.0, 1.0);
-                        let offset = select(0.0, dither * bayer4x4_centered(dither_cell), dither > 0.0);
-                        att = clamp(floor(att * bands + 0.5 + offset) / bands, 0.0, 1.0);
+                if (cone > 0.0) {
+                    let shadow_strength = clamp(light.shadow_cone.x, 0.0, 1.0);
+                    let shadow_softness = clamp(light.shadow_cone.y, 0.0, 1.0);
+                    var visibility = 1.0;
+                    if (slot_idx_f >= 0.0 && shadow_strength > 0.0 && dist > 0.001) {
+                        let raw_visibility = sample_point_shadow_2d(
+                            i32(slot_idx_f),
+                            frag_world - light_pos,
+                            dist,
+                            shadow_softness,
+                        );
+                        visibility = mix(1.0, raw_visibility, shadow_strength);
                     }
 
-                    // Lift to 3D with z=1 — same convention as directional lights.
-                    let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
-                    let n_dot_l = max(dot(view_normal, l_dir_3d), 0.0);
+                    if (visibility > 0.0) {
+                        let t = clamp(1.0 - dist / radius, 0.0, 1.0);
+                        // Avoid 0^0 on authoring mistakes; apply cone before band quantization.
+                        var att = pow(t, max(falloff, 0.0001)) * cone;
+                        let bands = light.spot_angles.z;
+                        if (bands >= 1.0) {
+                            let dither = clamp(light.spot_angles.w, 0.0, 1.0);
+                            let offset = select(0.0, dither * bayer4x4_centered(dither_cell), dither > 0.0);
+                            att = clamp(floor(att * bands + 0.5 + offset) / bands, 0.0, 1.0);
+                        }
 
-                    lit += surface_color * color * intensity * att * n_dot_l * visibility;
+                        // Lift to 3D with z=1 — same convention as directional lights.
+                        let l_dir_3d = normalize(vec3<f32>(to_light_vec, 1.0));
+                        let n_dot_l = max(dot(view_normal, l_dir_3d), 0.0);
+
+                        lit += surface_color * color * intensity * att * n_dot_l * visibility;
+                    }
                 }
             }
         }

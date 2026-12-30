@@ -2088,6 +2088,26 @@ internal struct FfiPointLight2D
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
 [StructLayout(LayoutKind.Sequential)]
+internal struct FfiSpotLight2D
+{
+    public float ColorR;
+    public float ColorG;
+    public float ColorB;
+    public float Intensity;
+    public float Radius;
+    public float Falloff;
+    public float InnerAngle;
+    public float OuterAngle;
+    public float Dither;
+    public uint FalloffBands;
+    public float ShadowStrength;
+    public float ShadowSoftness;
+    public byte CastsShadows;
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_LIGHTING2D
+[StructLayout(LayoutKind.Sequential)]
 internal struct FfiDirectionalLight2D
 {
     public float ColorR;

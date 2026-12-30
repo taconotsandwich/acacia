@@ -9,14 +9,14 @@ Package: `acacia-lighting2d`. Zone: runtime.
 ## Responsibilities
 
 - Exports one get and set pair per 2D light, `acacia_point_light2d_*`,
-  `acacia_directional_light2d_*` and `acacia_ambient_light_*`, each with
-  its own record, and `acacia_shadow_caster_get_shape`,
-  `acacia_shadow_caster_set_shape` and `acacia_shadow_caster_clear` for
-  `ShadowCaster` vertices.
+  `acacia_spot_light2d_*`, `acacia_directional_light2d_*` and
+  `acacia_ambient_light_*`, each with its own record, and
+  `acacia_shadow_caster_get_shape`, `acacia_shadow_caster_set_shape` and
+  `acacia_shadow_caster_clear` for `ShadowCaster` vertices.
 - Exports `acacia_light2d_last_error`: the `Light2DError` for which the
   last light set on the thread was refused, or 255.
 - Registers the deferred `Lighting2dCommand` and the component probe for
-  the four components.
+  the five components.
 - Owns the descriptor `api/lighting2d.toml`, from which `acacia-bindgen`
   writes the records, the C header, the managed P/Invokes and structs and
   the retention table.
@@ -34,11 +34,11 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Key types
 
-- `FfiPointLight2D`, `FfiDirectionalLight2D`, `FfiAmbientLight`: one
-  record per light, of sRGB colour, intensity and the light's own
-  fields (including `dither`, `falloff_bands`, `casts_shadows`,
-  `shadow_strength`, and `shadow_softness` on point lights).
-  Generated, as is the managed copy.
+- `FfiPointLight2D`, `FfiSpotLight2D`, `FfiDirectionalLight2D`,
+  `FfiAmbientLight`: one record per light, of sRGB colour, intensity and
+  the light's own fields (including `dither`, `falloff_bands`,
+  `casts_shadows`, `shadow_strength`, `shadow_softness`, and spot
+  `inner_angle`/`outer_angle`). Generated, as is the managed copy.
 - `Lighting2dCommand`: a caster write buffered during a deferred script
   callback.
 

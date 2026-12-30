@@ -114,8 +114,8 @@ public sealed partial class PointLight2D : Component2D
     }
 
     /// <summary>
-    /// Whether this point light casts 2D shadows and takes one of the 16 shadow-map slots.
-    /// Set to <c>false</c> to free the slot for other point lights.
+    /// Whether this point light casts 2D shadows and takes one of the 16 shadow-map slots
+    /// shared by point and spot lights. Set to <c>false</c> to free the slot for other 2D lights.
     /// </summary>
     public bool CastsShadows
     {

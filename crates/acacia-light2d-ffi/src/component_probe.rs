@@ -10,6 +10,7 @@ pub(crate) fn exists(
         38 => component_exists!(38, world, entity, acacia_light2d::DirectionalLight2D),
         39 => component_exists!(39, world, entity, acacia_light2d::AmbientLight),
         40 => component_exists!(40, world, entity, acacia_light2d::ShadowCaster),
+        98 => component_exists!(98, world, entity, acacia_light2d::SpotLight2D),
         _ => None,
     }
 }
