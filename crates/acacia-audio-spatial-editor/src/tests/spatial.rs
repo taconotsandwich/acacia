@@ -121,7 +121,7 @@ fn spatial_tool_declares_handles_and_writes_live_on_changed() {
     use acacia_editor_protocol::viewport::{
         ToolDrawOutput, ToolHandleEvent, ToolHandleKind, ToolHandlePhase, ToolHandleValue, ToolModifiers,
     };
-    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, native::HostRequest};
+    use acacia_editor_rs::{CodeLoadReason, LinkedEditorSession, LinkedEditors, native::HostRequest};
 
     let writes = Rc::new(RefCell::new(Vec::<serde_json::Value>::new()));
     let writes_ref = Rc::clone(&writes);
@@ -168,7 +168,7 @@ fn spatial_tool_declares_handles_and_writes_live_on_changed() {
     let plugins = BTreeSet::from(["acacia_audio_spatial_editor".to_owned()]);
     assert_eq!(
         session
-            .initialize(&plugins, None, &serde_json::Value::Null, host)
+            .initialize(&plugins, None, &serde_json::Value::Null, CodeLoadReason::Initial, host)
             .unwrap(),
         json!([])
     );

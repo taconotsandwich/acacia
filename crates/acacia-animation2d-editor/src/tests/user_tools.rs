@@ -32,7 +32,7 @@ use acacia_editor_host::world_view::extensions::{
 use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
 use acacia_editor_rs::__private::EDITOR_PACKAGE_ASSETS;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, Value, json};
+use acacia_editor_rs::{CodeLoadReason, DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, Value, json};
 use acacia_editor_theme::viewport::ViewportPalette;
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIBindingId, UICommandError, UIDispatchPhase, UIEvent, UIEventId,
@@ -306,6 +306,7 @@ values = [1.0]
                 &BTreeSet::from([PLUGIN.to_owned()]),
                 Some(&project_root),
                 &Value::Null,
+                CodeLoadReason::Initial,
                 host,
             )
             .unwrap();

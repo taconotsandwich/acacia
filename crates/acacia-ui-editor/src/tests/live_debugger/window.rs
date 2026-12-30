@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api::EDITOR_SESSION_PLAY_SESSION;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
+use acacia_editor_rs::{CodeLoadReason, DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, json};
 use acacia_ui_api::{UIBindingId, UICollectionId, UICommandError, UIValue};
 
 use super::UILiveDebuggerWindow;
@@ -67,7 +67,7 @@ fn window_update_paints_bindings_and_collections() {
     let session = LinkedEditorSession::default();
     let plugins = BTreeSet::from(["acacia_ui_editor".to_owned()]);
     let failures = session
-        .initialize(&plugins, None, &serde_json::Value::Null, host)
+        .initialize(&plugins, None, &serde_json::Value::Null, CodeLoadReason::Initial, host)
         .unwrap();
     assert_eq!(failures, json!([]));
 

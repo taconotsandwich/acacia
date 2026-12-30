@@ -4,7 +4,7 @@ use std::rc::Rc;
 
 use acacia_editor_protocol::routes::api;
 use acacia_editor_rs::native::{EditorDomOp, HostRequest, PresentationOperation, PresentationUIEvent};
-use acacia_editor_rs::{DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, Value, json};
+use acacia_editor_rs::{CodeLoadReason, DeclaredEditorWindow, LinkedEditorSession, LinkedEditors, Value, json};
 use acacia_net::inspection::{NetConnectionSnapshot, NetLinkConditionsSnapshot};
 use acacia_ui_api::{
     UIActionModifiers, UIActionPayloadData, UIBindingId, UICollectionFieldId, UICollectionId, UICommandError,
@@ -98,6 +98,7 @@ impl Editor {
                 &BTreeSet::from([crate::PLUGIN_NAME.to_owned()]),
                 None,
                 &Value::Null,
+                CodeLoadReason::Initial,
                 host,
             )
             .unwrap();

@@ -549,7 +549,7 @@ fn what_is_not_a_recording_says_so() {
 #[test]
 fn a_window_that_updates_before_its_canvas_mounts_has_nothing_to_write_and_does_not_fail() {
     use acacia_editor_rs::native::HostRequest;
-    use acacia_editor_rs::{LinkedEditorSession, LinkedEditors, json};
+    use acacia_editor_rs::{CodeLoadReason, LinkedEditorSession, LinkedEditors, json};
     use std::collections::BTreeSet;
 
     let project = tempfile::tempdir().unwrap();
@@ -559,6 +559,7 @@ fn a_window_that_updates_before_its_canvas_mounts_has_nothing_to_write_and_does_
             &BTreeSet::from([env!("CARGO_CRATE_NAME").to_owned()]),
             Some(project.path()),
             &json!(null),
+            CodeLoadReason::Initial,
             Box::new(|request| match request {
                 HostRequest::ClaimToken => Ok(json!(1)),
                 HostRequest::Editor { api, .. } if api == "Acacia.Editor.Session.Application.PlayModeState" => {
