@@ -53,6 +53,9 @@ impl Plugin for WinitPlugin {
         if app.world.get_resource::<WindowAccessibility>().is_none() {
             app.add_resource(WindowAccessibility::default());
         }
+        if app.world.get_resource::<acacia_window::WindowFileDialogs>().is_none() {
+            app.add_resource(acacia_window::WindowFileDialogs::default());
+        }
     }
 }
 

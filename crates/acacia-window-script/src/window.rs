@@ -1,18 +1,19 @@
 use acacia_app::{PresentMode, WindowMode};
-use acacia_core::CursorLockMode;
+use acacia_core::{CursorLockMode, TextureRef};
 use acacia_script_host::ctx::ScriptCtx;
 use acacia_window::engine::{
     CheckedWindowCommand, apply_create_window_queue, apply_create_window_state, apply_window_command_queue,
-    apply_window_command_state, check_create_window, check_window_command, read_dropped_files, read_window_state,
-    window_ids,
+    apply_window_command_state, check_create_window, check_set_window_icon, check_set_window_icon_values,
+    check_window_command, read_dropped_files, read_window_state, window_ids,
 };
 use acacia_window::{
-    Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowId,
+    Monitors, PointerCapabilities, WindowCommand, WindowCommands, WindowDescriptor, WindowError, WindowIcons, WindowId,
     WindowInputFrames, WindowState, WindowTheme, Windows,
 };
 use glam::{IVec2, UVec2, Vec2};
 
 mod clipboard;
+mod file_dialog;
 mod monitor;
 
 /// A window of the game, the twin of C# `Window`.
@@ -337,6 +338,63 @@ impl Window {
     /// such a signal ignores it.
     pub fn request_attention(&self, ctx: &mut ScriptCtx<'_>) -> Result<(), WindowError> {
         self.write(ctx, WindowCommand::RequestAttention { id: self.id })
+    }
+
+    /// Whether the platform is currently holding a keep-screen-awake request
+    /// for this window. Reports what is actually applied, so it stays `false`
+    /// on platforms that do not support keeping the screen awake.
+    pub fn keep_screen_awake(&self, ctx: &ScriptCtx<'_>) -> Option<bool> {
+        self.read(ctx, |state| state.keep_screen_awake)
+    }
+
+    /// Request that the platform keep the screen awake while this window is
+    /// open, or release that request. Never fails because the platform lacks
+    /// support: unsupported platforms log a warning once and leave
+    /// [`Self::keep_screen_awake`] `false`. Released automatically when the
+    /// window closes or the game exits.
+    pub fn set_keep_screen_awake(&self, ctx: &mut ScriptCtx<'_>, keep_awake: bool) -> Result<(), WindowError> {
+        self.write(
+            ctx,
+            WindowCommand::SetKeepScreenAwake {
+                id: self.id,
+                keep_awake,
+            },
+        )
+    }
+
+    /// Set the window's icon from a texture asset or runtime texture. Pass
+    /// [`TextureRef::nil()`] to restore the platform default icon.
+    ///
+    /// The host resolves `icon` into RGBA8 pixels when the next frame starts.
+    /// Render textures hold no CPU pixels and are refused with
+    /// [`WindowError::UnsupportedWindowIcon`]; a game without
+    /// `acacia-rendering` is refused with
+    /// [`WindowError::RenderingUnavailable`].
+    pub fn set_icon(&self, ctx: &mut ScriptCtx<'_>, icon: TextureRef) -> Result<(), WindowError> {
+        check_set_window_icon_values(icon)?;
+        let resolver_installed = ctx
+            .resource::<WindowIcons>()
+            .as_deref()
+            .is_some_and(WindowIcons::has_resolver);
+        let checked = {
+            let windows = ctx
+                .resource::<Windows>()
+                .ok_or(WindowError::MissingResource("Windows"))?;
+            check_set_window_icon(&windows, resolver_installed, self.id, icon)?
+        };
+        if ctx.resource::<WindowCommands>().is_none() {
+            return Err(WindowError::MissingResource("WindowCommands"));
+        }
+        if let Some(mut icons) = ctx.resource_mut::<WindowIcons>() {
+            icons.set_texture(checked.window(), checked.texture());
+        }
+        if checked.is_clear() {
+            let mut commands = ctx
+                .resource_mut::<WindowCommands>()
+                .ok_or(WindowError::MissingResource("WindowCommands"))?;
+            commands.set_icon_for(checked.window(), None);
+        }
+        Ok(())
     }
 
     fn read<T>(&self, ctx: &ScriptCtx<'_>, read: impl FnOnce(&WindowState) -> T) -> Option<T> {

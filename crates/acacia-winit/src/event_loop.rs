@@ -25,6 +25,7 @@ mod open_files;
 mod pointer;
 mod pointer_conventions;
 pub(crate) mod runner;
+mod screen_awake;
 mod surface_work;
 mod system_preferences;
 #[cfg(target_arch = "wasm32")]
@@ -294,6 +295,8 @@ struct AcaciaApp {
     pointer_conventions: pointer_conventions::PointerConventions,
     /// The monitors last reported to the window model.
     monitors: monitors::ListedMonitors,
+    /// Per-window keep-screen-awake requests and the platform wake assertion.
+    screen_awake: screen_awake::ScreenAwakeTracker,
 }
 
 #[cfg(test)]

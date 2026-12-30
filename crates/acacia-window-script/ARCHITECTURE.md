@@ -20,8 +20,11 @@ Package: `acacia-window`. Zone: runtime.
   and `apply_window_command_queue`.
 - `dropped_files` reads the window's `WindowInputFrame` through
   `read_dropped_files`.
-- `read_clipboard_text_async` and `write_clipboard_text_async` begin a
-  clipboard exchange and return the `acacia_core::Task` it ends.
+- `read_clipboard_text_async`, `write_clipboard_text_async`,
+  `open_file_dialog_async` and `save_file_dialog_async` return
+  `acacia_core::Task`s; `keep_screen_awake`/`set_keep_screen_awake` manage
+  per-window wake requests, and `set_icon` stages a `TextureRef` in
+  `WindowIcons` (or clears to default on `TextureRef::nil()`).
 - `Cursor::set_icon` asks for the shape of the main window's pointer:
   of the input system under the `input` feature, of the window without it.
 - Under the `input` feature, `Cursor::set_cursor` writes a custom cursor
@@ -37,6 +40,7 @@ Package: `acacia-window`. Zone: runtime.
 |---|---|
 | `window` | `Window`: lookup, creation, getters and setters |
 | `src/window/clipboard.rs` | `Window`'s clipboard reads and writes |
+| `src/window/file_dialog.rs` | `Window::open_file_dialog_async` and `save_file_dialog_async` |
 | `window::monitor` | `Window::monitor`, `set_monitor`, `video_mode` and `set_video_mode` |
 | `cursor` | `Cursor`: the pointer's shape and (under `input`) custom picture |
 | `src/script.rs` | Explicit opt-in script API re-exports (`Window`, `Cursor`, and under `input` `CursorError`) |
@@ -141,6 +145,6 @@ Package: `acacia-window`. Zone: runtime.
 
 - `script`: `Window`, `Cursor`, and under `input` `CursorError`,
   re-exported by the `window` module of `acacia`.
-- The host exposes the resources the calls name (`Windows`, `WindowState`,
-  `WindowCommands`, `PointerCapabilities`, `Input` and `CursorState`) in
-  `acacia-runtime`'s `build_resource_access_registry`.
+- The host exposes `Windows`, `WindowState`, `WindowCommands`,
+  `WindowFileDialogs`, `WindowIcons`, `PointerCapabilities`, `Input` and
+  `CursorState` in `acacia-runtime`'s `build_resource_access_registry`.

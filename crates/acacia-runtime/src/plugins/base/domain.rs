@@ -40,6 +40,10 @@ pub(super) fn add_domain_plugins(app: &mut App, config: &RuntimeConfig) {
             }
         }
     }
+    #[cfg(all(feature = "acacia-window", feature = "acacia-rendering", not(feature = "server")))]
+    if config.has_package("acacia-window") && config.has_package("acacia-rendering") {
+        crate::window_icon::install_script_window_icon_resolver(app);
+    }
     #[cfg(feature = "acacia-behavior")]
     if config.has_package("acacia-behavior") {
         app.add_plugin(acacia_behavior::BehaviorPlugin);

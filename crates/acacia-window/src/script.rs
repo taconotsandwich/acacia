@@ -1,5 +1,7 @@
 //! Script-facing API re-exports.
 
+pub use crate::FileDialogFilter;
+pub use crate::FileDialogOptions;
 pub use crate::MonitorInfo;
 pub use crate::Monitors;
 pub use crate::MonitorsChangedEvent;

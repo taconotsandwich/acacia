@@ -102,6 +102,7 @@ impl AcaciaApp {
             key_labels: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
+            screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
         }
     }
 
@@ -138,6 +139,7 @@ impl AcaciaApp {
             web_last_frame_start: None,
             pointer_conventions: pointer_conventions::PointerConventions::default(),
             monitors: super::monitors::ListedMonitors::default(),
+            screen_awake: super::screen_awake::ScreenAwakeTracker::default(),
         }
     }
 

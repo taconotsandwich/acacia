@@ -683,6 +683,7 @@ impl ApplicationHandler<AcaciaEvent> for AcaciaApp {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.screen_awake.release_all();
         #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         self.clipboard.take();
         #[cfg(all(target_os = "linux", feature = "wayland"))]

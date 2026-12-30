@@ -10,8 +10,8 @@ use acacia_app::{App, FrameDemand};
 use acacia_ecs::{Phase, Resource, World};
 
 use crate::{
-    NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID, WindowFileDialogId, WindowFileDialogs, WindowId,
-    Windows,
+    NativeWindowHandle, NativeWindowHandles, PRIMARY_WINDOW_ID, WindowFileDialogId, WindowFileDialogMode,
+    WindowFileDialogs, WindowId, Windows,
 };
 
 pub enum FileDialogAction {
@@ -133,46 +133,94 @@ impl Resource for ShownFileDialogs {}
 
 /// Show the platform's file dialog for each one a window asks for in
 /// `WindowFileDialogs`, over the window that asked, and answer it with the
-/// files the user chose.
+/// files the user chose. Idempotent when called more than once on the same app.
 pub fn serve_file_dialogs(app: &mut App) {
     if app.world.get_resource::<WindowFileDialogs>().is_none() {
         app.add_resource(WindowFileDialogs::default());
     }
     app.world.resource_mut::<WindowFileDialogs>().set_native(true);
+    if app.world.get_resource::<ShownFileDialogs>().is_some() {
+        return;
+    }
     app.add_resource(ShownFileDialogs::default());
     app.add_exclusive_system(Phase::LateUpdate, show_file_dialogs);
 }
 
 fn show_file_dialogs(world: &mut World) {
-    for request in world.resource_mut::<WindowFileDialogs>().take_requests() {
-        let mut dialog = rfd::AsyncFileDialog::new();
-        if !request.extensions.is_empty() {
-            dialog = dialog.add_filter("Accepted files", &request.extensions);
+    let closed: Vec<WindowId> = world
+        .get_resource::<Windows>()
+        .map(|windows| {
+            world
+                .resource::<ShownFileDialogs>()
+                .0
+                .iter()
+                .filter(|shown| !windows.contains(shown.window))
+                .map(|shown| shown.window)
+                .collect()
+        })
+        .unwrap_or_default();
+    if !closed.is_empty() {
+        world
+            .resource_mut::<ShownFileDialogs>()
+            .0
+            .retain(|shown| !closed.contains(&shown.window));
+        let mut dialogs = world.resource_mut::<WindowFileDialogs>();
+        for window in closed {
+            dialogs.remove_window(window);
         }
-        let parent = world
-            .get_resource::<NativeWindowHandles>()
-            .and_then(|handles| handles.get(request.window));
-        if let Some(parent) = &parent {
-            dialog = dialog.set_parent(parent.as_ref());
-        }
-        let multiple = request.multiple;
-        let files = PendingNativeDialog {
-            _parent: parent,
-            future: Mutex::new(Box::pin(async move {
-                let chosen = if multiple {
-                    dialog.pick_files().await
-                } else {
-                    dialog.pick_file().await.map(|file| vec![file])
-                };
-                chosen.map(|files| files.iter().map(|file| file.path().to_owned()).collect())
-            })),
-        };
-        world.resource_mut::<ShownFileDialogs>().0.push(ShownFileDialog {
-            window: request.window,
-            id: request.id,
-            files,
-        });
     }
+
+    if world.resource::<WindowFileDialogs>().has_pending_requests() {
+        for request in world.resource_mut::<WindowFileDialogs>().take_requests() {
+            let mut dialog = rfd::AsyncFileDialog::new();
+            if let Some(title) = &request.title {
+                dialog = dialog.set_title(title);
+            }
+            if let Some(directory) = &request.directory {
+                dialog = dialog.set_directory(directory);
+            }
+            if let Some(default_name) = &request.default_name {
+                dialog = dialog.set_file_name(default_name);
+            }
+            for filter in &request.filters {
+                dialog = dialog.add_filter(&filter.name, &filter.extensions);
+            }
+            let parent = world
+                .get_resource::<NativeWindowHandles>()
+                .and_then(|handles| handles.get(request.window));
+            if let Some(parent) = &parent {
+                dialog = dialog.set_parent(parent.as_ref());
+            }
+            let mode = request.mode;
+            let multiple = request.multiple;
+            let files = PendingNativeDialog {
+                _parent: parent,
+                future: Mutex::new(Box::pin(async move {
+                    match mode {
+                        WindowFileDialogMode::Open => {
+                            let chosen = if multiple {
+                                dialog.pick_files().await
+                            } else {
+                                dialog.pick_file().await.map(|file| vec![file])
+                            };
+                            chosen.map(|files| files.iter().map(|file| file.path().to_owned()).collect())
+                        }
+                        WindowFileDialogMode::Save => dialog.save_file().await.map(|file| vec![file.path().to_owned()]),
+                    }
+                })),
+            };
+            world.resource_mut::<ShownFileDialogs>().0.push(ShownFileDialog {
+                window: request.window,
+                id: request.id,
+                files,
+            });
+        }
+    }
+
+    if world.resource::<ShownFileDialogs>().0.is_empty() {
+        return;
+    }
+
     // The dialog wakes the host when the user answers it.
     let demand = world.resource::<FrameDemand>().clone();
     let mut answered = Vec::new();

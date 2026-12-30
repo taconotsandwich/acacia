@@ -346,6 +346,30 @@ impl AcaciaApp {
                     };
                     self.update_window_state(id, |state| state.theme = resolved);
                 }
+                WindowCommand::SetKeepScreenAwake { id, keep_awake } => {
+                    let applied = if self.windows.contains_key(&id) {
+                        self.screen_awake.set(id, keep_awake)
+                    } else {
+                        self.screen_awake.release_window(id);
+                        false
+                    };
+                    self.update_window_state(id, |state| state.keep_screen_awake = applied);
+                }
+                WindowCommand::SetIcon { id, icon } => {
+                    if let Some(window) = self.windows.get(&id) {
+                        match icon {
+                            Some(image) => {
+                                match winit::window::Icon::from_rgba(image.rgba.to_vec(), image.width, image.height) {
+                                    Ok(native_icon) => window.set_window_icon(Some(native_icon)),
+                                    Err(error) => {
+                                        tracing::warn!(window = id.0, %error, "failed to create native window icon");
+                                    }
+                                }
+                            }
+                            None => window.set_window_icon(None),
+                        }
+                    }
+                }
             }
         }
         self.window_command_scratch = drained;

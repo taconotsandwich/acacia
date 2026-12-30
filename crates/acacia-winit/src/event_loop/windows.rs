@@ -309,6 +309,7 @@ impl AcaciaApp {
     }
 
     pub(super) fn remove_native_window(&mut self, id: AcaciaWindowId) {
+        self.screen_awake.release_window(id);
         if let Some(mut handles) = self.app.world.get_resource_mut::<acacia_window::NativeWindowHandles>() {
             handles.remove(id);
         }
@@ -344,6 +345,12 @@ impl AcaciaApp {
         }
         if let Some(mut frames) = self.app.world.get_resource_mut::<WindowInputFrames>() {
             frames.remove(id);
+        }
+        if let Some(mut dialogs) = self.app.world.get_resource_mut::<acacia_window::WindowFileDialogs>() {
+            dialogs.remove_window(id);
+        }
+        if let Some(mut icons) = self.app.world.get_resource_mut::<acacia_window::WindowIcons>() {
+            icons.remove_window(id);
         }
         sync_application_focus(&mut self.app.world);
     }

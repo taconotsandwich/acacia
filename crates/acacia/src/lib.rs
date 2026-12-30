@@ -282,8 +282,8 @@ pub mod window {
     pub use acacia_app::script::{PresentMode, WindowMode};
     pub use acacia_core::script::CursorLockMode;
     pub use acacia_window::script::{
-        CursorIcon, CursorMode, MonitorInfo, Monitors, MonitorsChangedEvent, VideoMode, WindowDescriptor, WindowError,
-        WindowId, WindowTheme,
+        CursorIcon, CursorMode, FileDialogFilter, FileDialogOptions, MonitorInfo, Monitors, MonitorsChangedEvent,
+        VideoMode, WindowDescriptor, WindowError, WindowId, WindowTheme,
     };
     #[cfg(feature = "acacia-input")]
     pub use acacia_window_script::script::CursorError;

@@ -14,6 +14,7 @@ mod commands;
 mod coordinates;
 mod cursor;
 mod file_dialog;
+mod icon;
 mod input;
 mod logical_sizes;
 mod menu;
@@ -30,7 +31,11 @@ mod writes;
 
 #[cfg(feature = "input-injection")]
 pub mod injection;
-#[cfg(feature = "editor-native-dialogs")]
+#[cfg(all(
+    feature = "native-dialogs",
+    not(feature = "server"),
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
 pub mod native_dialogs;
 
 pub use accessibility::{
@@ -48,8 +53,10 @@ pub use cursor::{
     sync_input_cursor_commands, take_input_cursor_appearance_commands, take_input_cursor_request,
 };
 pub use file_dialog::{
-    WindowFileDialogError, WindowFileDialogId, WindowFileDialogRequest, WindowFileDialogResult, WindowFileDialogs,
+    FileDialogFilter, FileDialogOptions, WindowFileDialogError, WindowFileDialogId, WindowFileDialogMode,
+    WindowFileDialogRequest, WindowFileDialogResult, WindowFileDialogs,
 };
+pub use icon::{WindowIconImage, WindowIcons};
 pub use input::{
     PointerButtons, PointerId, PointerKind, WindowButtonTransition, WindowDoubleClickConfig, WindowInputFrame,
     WindowInputFrames, WindowKeyModifiers, WindowKeyPress, WindowKeyTransition, WindowPointer, WindowPointerRay,
@@ -425,6 +432,11 @@ pub struct WindowState {
     /// The window's theme: the one it was given, or under
     /// [`WindowTheme::System`] the one the platform shows, once it says.
     pub theme: WindowTheme,
+    /// Whether the platform is currently holding a keep-screen-awake request
+    /// for this window. Updated by the backend to reflect what is applied, so
+    /// it stays `false` on platforms that do not support keeping the screen
+    /// awake.
+    pub keep_screen_awake: bool,
 }
 
 impl Resource for WindowState {}
@@ -468,6 +480,7 @@ impl Default for WindowState {
             native_touch_osk_active: false,
             safe_area: WindowSafeArea::NONE,
             theme: WindowTheme::System,
+            keep_screen_awake: false,
         }
     }
 }

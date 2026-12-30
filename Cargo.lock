@@ -7509,6 +7509,7 @@ dependencies = [
  "acacia-input-core",
  "acacia-render",
  "acacia-rhi",
+ "acacia-tracing-test-support",
  "acacia-window",
  "accesskit",
  "accesskit_winit",

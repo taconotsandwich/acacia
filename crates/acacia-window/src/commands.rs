@@ -4,8 +4,8 @@ use acacia_ecs::Resource;
 use acacia_input_core::raw::TextInputPurpose;
 
 use crate::{
-    CursorIcon, PRIMARY_WINDOW_ID, VideoMode, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor, WindowId,
-    WindowTheme,
+    CursorIcon, PRIMARY_WINDOW_ID, VideoMode, WindowClipboardRequestId, WindowCursorImage, WindowDescriptor,
+    WindowIconImage, WindowId, WindowTheme,
 };
 
 /// Commands the engine can issue to the window backend.
@@ -138,6 +138,18 @@ pub enum WindowCommand {
         id: WindowId,
         theme: WindowTheme,
     },
+    /// Ask the platform to keep the display awake while this window is open,
+    /// or release that request.
+    SetKeepScreenAwake {
+        id: WindowId,
+        keep_awake: bool,
+    },
+    /// Set the window's icon to RGBA8 pixels, or `None` to restore the
+    /// platform default icon.
+    SetIcon {
+        id: WindowId,
+        icon: Option<WindowIconImage>,
+    },
 }
 
 impl WindowCommand {
@@ -169,7 +181,9 @@ impl WindowCommand {
             | Self::RequestClose { id }
             | Self::RequestAttention { id }
             | Self::Focus { id }
-            | Self::SetTheme { id, .. } => *id,
+            | Self::SetTheme { id, .. }
+            | Self::SetKeepScreenAwake { id, .. }
+            | Self::SetIcon { id, .. } => *id,
         }
     }
 }
@@ -318,5 +332,17 @@ impl WindowCommands {
     /// Bring window `id` forward and give it focus.
     pub fn focus_for(&mut self, id: WindowId) {
         self.queue.push(WindowCommand::Focus { id });
+    }
+
+    /// Ask the platform to keep the display awake while window `id` is open,
+    /// or release that request.
+    pub fn set_keep_screen_awake_for(&mut self, id: WindowId, keep_awake: bool) {
+        self.queue.push(WindowCommand::SetKeepScreenAwake { id, keep_awake });
+    }
+
+    /// Set window `id`'s icon to `icon`, or `None` to restore the platform
+    /// default icon.
+    pub fn set_icon_for(&mut self, id: WindowId, icon: Option<WindowIconImage>) {
+        self.queue.push(WindowCommand::SetIcon { id, icon });
     }
 }

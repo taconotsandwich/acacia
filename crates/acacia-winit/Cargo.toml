@@ -80,10 +80,11 @@ objc2-core-graphics = { version = "=0.3.2", default-features = false, features =
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["NSArray", "NSObject", "NSString", "NSURL"] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
-# The raw density of the monitor a window is on, and the reader's text scale
-# and animation settings.
+# The raw density of the monitor a window is on, the reader's text scale
+# and animation settings, and keep-screen-awake execution state.
 windows-sys = { version = "=0.61.2", features = [
     "Win32_Graphics_Gdi",
+    "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_UI_HiDpi",
     "Win32_UI_WindowsAndMessaging",
@@ -109,6 +110,7 @@ web-sys = { workspace = true, features = [
 
 [dev-dependencies]
 acacia-input-core = { path = "../acacia-input-core", default-features = false, features = ["layout-files"] }
+acacia-tracing-test-support = { path = "../acacia-tracing-test-support" }
 
 [target.'cfg(target_os = "macos")'.dev-dependencies]
 objc2-core-foundation = { version = "=0.3.2", default-features = false, features = ["CFArray", "CFDictionary"] }

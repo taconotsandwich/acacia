@@ -11,7 +11,8 @@ publish = false
 default = []
 server = []
 input-injection = ["dep:acacia-input"]
-editor-native-dialogs = ["dep:rfd"]
+native-dialogs = ["dep:rfd"]
+editor-native-dialogs = ["native-dialogs"]
 
 [dependencies]
 acacia-api-desc = { path = "../acacia-api-desc" }
@@ -26,6 +27,8 @@ acacia-node = { path = "../acacia-node", default-features = false, features = ["
 raw-window-handle.workspace = true
 thiserror.workspace = true
 web-time = "=1.1.0"
+
+[target.'cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))'.dependencies]
 rfd = { version = "=0.17.2", optional = true }
 
 [dev-dependencies]
