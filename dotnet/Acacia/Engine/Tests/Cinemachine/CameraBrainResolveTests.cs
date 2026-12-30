@@ -1,8 +1,10 @@
 using System.Numerics;
+using Acacia.Editor.Testing;
 using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Rendering3D;
+using Acacia.Testing;
 using Xunit;
 
 namespace Acacia.Engine.Tests.Cinemachine;
@@ -12,6 +14,7 @@ namespace Acacia.Engine.Tests.Cinemachine;
 /// without a running App. These cover priority tiebreak determinism, blend
 /// continuity at interruption, and the no-VCams failure mode.
 /// </summary>
+[Collection(ScriptPacketDataPlaneCollection.Name)]
 public class CameraBrainResolveTests
 {
     private static CameraState3D StateAt(Vector3 position) =>
@@ -261,5 +264,81 @@ public class CameraBrainResolveTests
         Assert.Equal(new Entity(2UL), brain.ActiveCamera);
         Assert.True(brain.IsBlending);
         Assert.True(s.Position.X < 100f); // mid-blend, not snapped
+    }
+
+    [Fact]
+    public void ResolveAndWrite_OvershootingEases_SaturateLensWhenWritingNativeCamera3D()
+    {
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "3D camera brain overshoot",
+                "acacia_script_harness_install",
+                "acacia_script_harness_uninstall",
+                "acacia_script_harness_add_component",
+                "acacia_node_create_with_dimension",
+                "acacia_camera3d_get",
+                "acacia_camera3d_set"
+            )
+        )
+            return;
+
+        float minPositive = BitConverter.UInt32BitsToSingle(0x0080_0000u);
+        float maxFov = MathF.BitDecrement(MathF.PI);
+        CameraLens lensA = new(0.15f, 0.1f, 10f, 1f, 0.5f, 0.2f, 5, 0f);
+        CameraLens lensB = new(3.05f, 9.5f, 10f, 70f, 32f, 100f, 7, 45f);
+        Ease[] eases = [Ease.InBack, Ease.OutBack, Ease.InElastic, Ease.OutElastic];
+        const float dt = 1f / 30f;
+
+        foreach (Ease ease in eases)
+        {
+            using var harness = new ScriptHarness();
+
+            Node brainNode = World.CreateNode(NodeDimension.D3);
+            Camera3D camera = harness.AddComponent<Camera3D>(brainNode);
+            CameraBrain3D brain = MakeBrain(1.0f, ease);
+
+            Node vcamANode = World.CreateNode(NodeDimension.D3);
+            var vcamA = DetachedScripts.Create<VirtualCamera3D>(vcamANode.Entity.Bits);
+            vcamA.Transform3D = Transform3D.For(vcamANode.Entity);
+            vcamA.OutputChannel = CameraChannel.Default;
+            vcamA.Priority = 10;
+            vcamA.Dutch = 0f;
+            vcamA.Lens = lensA;
+
+            Node vcamBNode = World.CreateNode(NodeDimension.D3);
+            var vcamB = DetachedScripts.Create<VirtualCamera3D>(vcamBNode.Entity.Bits);
+            vcamB.Transform3D = Transform3D.For(vcamBNode.Entity);
+            vcamB.OutputChannel = CameraChannel.Default;
+            vcamB.Priority = 20;
+            vcamB.Dutch = 15f;
+            vcamB.Lens = lensB;
+
+            CameraCandidate3D candA = new(vcamA.Priority, vcamA.Entity, vcamA.Evaluate());
+            CameraCandidate3D candB = new(vcamB.Priority, vcamB.Entity, vcamB.Evaluate());
+
+            CameraState3D first = brain.Resolve([candA], dt);
+            CameraBrain3D.WriteToCamera(camera.Entity, first);
+            Assert.Equal(lensA, camera.Lens);
+
+            bool hitFovFloor = false;
+            bool hitFovCeiling = false;
+            for (int frame = 0; frame < 35; frame++)
+            {
+                CameraState3D output = brain.Resolve([candA, candB], dt);
+                CameraBrain3D.WriteToCamera(camera.Entity, output);
+                CameraLens live = camera.Lens;
+                live.Validate("live");
+                if (live.FieldOfView == minPositive)
+                    hitFovFloor = true;
+                if (live.FieldOfView == maxFov)
+                    hitFovCeiling = true;
+            }
+
+            if (ease == Ease.InBack || ease == Ease.InElastic)
+                Assert.True(hitFovFloor, $"{ease} should saturate at the lower field-of-view limit");
+            if (ease == Ease.OutBack || ease == Ease.OutElastic)
+                Assert.True(hitFovCeiling, $"{ease} should saturate at the upper field-of-view limit");
+            Assert.Equal(lensB, camera.Lens);
+        }
     }
 }

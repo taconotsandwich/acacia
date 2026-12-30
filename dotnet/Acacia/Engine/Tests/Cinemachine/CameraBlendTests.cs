@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Curves;
 using Acacia.Engine.Rendering3D;
@@ -143,5 +144,69 @@ public class CameraBlendTests
         Assert.False(sm.IsBlending);
         Assert.Equal(1f, sm.Progress);
         Assert.Equal(19f, sm.Output.Position.X, 4); // settled on the latest pose
+    }
+
+    [Fact]
+    public void OvershootingEases_KeepBlendedLensValidAndAllowMidOvershootInterruption()
+    {
+        Ease[] eases =
+        [
+            Ease.InBack,
+            Ease.OutBack,
+            Ease.InOutBack,
+            Ease.InElastic,
+            Ease.OutElastic,
+            Ease.InOutElastic,
+            Ease.Spring,
+            Ease.Back(EaseDirection.Out, 5f),
+            Ease.Back(EaseDirection.InOut, float.MaxValue),
+            Ease.Elastic(EaseDirection.InOut, 2f, 0.3f),
+            Ease.CubicBezier(0.5f, -2f, 0.5f, 3f),
+        ];
+
+        CameraState3D stateA = new()
+        {
+            Position = Vector3.Zero,
+            Rotation = Quaternion.Identity,
+            Dutch = 0f,
+            Lens = new CameraLens(0.15f, 0.1f, 10f, 1f, 0.5f, 0.2f, 5, 0f),
+        };
+        CameraState3D stateB = new()
+        {
+            Position = new Vector3(10f, 5f, -3f),
+            Rotation = Quaternion.CreateFromAxisAngle(Vector3.UnitY, MathF.PI / 2f),
+            Dutch = 25f,
+            Lens = new CameraLens(3.05f, 9f, 10f, 70f, 32f, 100f, 7, 45f),
+        };
+        CameraState3D interruptTarget = At(2f);
+
+        foreach (Ease ease in eases)
+        {
+            foreach ((CameraState3D from, CameraState3D to) in new[] { (stateA, stateB), (stateB, stateA) })
+            {
+                var blend = new CameraBlend3D();
+                blend.Snap(from);
+                blend.SetTarget(to, 1.0f, ease);
+
+                for (int step = 0; step < 64; step++)
+                {
+                    CameraState3D output = blend.Advance(1f / 64f);
+                    CinemachineGuards.RequireCameraState3D(output, nameof(output));
+                }
+
+                Assert.False(blend.IsBlending);
+                Assert.Equal(to.Lens, blend.Output.Lens);
+
+                blend.Snap(from);
+                blend.SetTarget(to, 1.0f, ease);
+                for (int step = 0; step < 16; step++)
+                    CinemachineGuards.RequireCameraState3D(blend.Advance(1f / 64f), "preInterrupt");
+                blend.SetTarget(interruptTarget, 0.5f, ease);
+                for (int step = 0; step < 32; step++)
+                    CinemachineGuards.RequireCameraState3D(blend.Advance(1f / 64f), "postInterrupt");
+                Assert.False(blend.IsBlending);
+                Assert.Equal(interruptTarget.Lens, blend.Output.Lens);
+            }
+        }
     }
 }

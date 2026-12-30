@@ -37,16 +37,17 @@ public struct CameraState3D
         };
 
     /// <summary>
-    /// Interpolates between two camera states. Position uses
-    /// <see cref="Vector3.Lerp(Vector3, Vector3, float)"/>, rotation uses
-    /// <see cref="Quaternion.Slerp(Quaternion, Quaternion, float)"/> to avoid
-    /// gimbal artifacts, and the scalar fields (Dutch and the lens's field of view, clip
-    /// planes, sensor height, aperture, focus distance and blade rotation) are linearly
-    /// interpolated. The lens's blade count is a whole number, so it switches from
-    /// <paramref name="a"/>'s to <paramref name="b"/>'s at <paramref name="t"/> = 0.5.
-    /// At <paramref name="t"/> = 0 the result equals <paramref name="a"/>; at
-    /// <paramref name="t"/> = 1 it equals <paramref name="b"/>. Values outside [0, 1] are
-    /// accepted so easing curves can overshoot.
+    /// Interpolates between two camera states. Position uses linear interpolation,
+    /// rotation uses <see cref="Quaternion.Slerp(Quaternion, Quaternion, float)"/> to
+    /// avoid gimbal artifacts, and the scalar fields (Dutch and the lens's field of
+    /// view, clip planes, sensor height, aperture, focus distance and blade rotation)
+    /// are linearly interpolated. The lens's blade count is a whole number, so it
+    /// switches from <paramref name="a"/>'s to <paramref name="b"/>'s at
+    /// <paramref name="t"/> = 0.5. At <paramref name="t"/> = 0 the result equals
+    /// <paramref name="a"/>; at <paramref name="t"/> = 1 it equals <paramref name="b"/>.
+    /// Values outside [0, 1] are accepted so easing curves can overshoot; finite
+    /// overshoot saturates lens values to their allowed ranges and keeps
+    /// <see cref="CameraLens.FarClip"/> beyond <see cref="CameraLens.NearClip"/>.
     /// </summary>
     public static CameraState3D Lerp(in CameraState3D a, in CameraState3D b, float t)
     {
@@ -56,24 +57,55 @@ public struct CameraState3D
 
         return new CameraState3D
         {
-            Position = Vector3.Lerp(a.Position, b.Position, t),
-            Rotation = Quaternion.Slerp(a.Rotation, b.Rotation, t),
-            Dutch = LerpScalar(a.Dutch, b.Dutch, t),
+            Position = new Vector3(
+                CameraBlendCore.LerpFinite(a.Position.X, b.Position.X, t),
+                CameraBlendCore.LerpFinite(a.Position.Y, b.Position.Y, t),
+                CameraBlendCore.LerpFinite(a.Position.Z, b.Position.Z, t)
+            ),
+            Rotation = LerpRotation(a.Rotation, b.Rotation, t),
+            Dutch = CameraBlendCore.LerpFinite(a.Dutch, b.Dutch, t),
             Lens = LerpLens(a.Lens, b.Lens, t),
         };
     }
 
-    private static CameraLens LerpLens(in CameraLens a, in CameraLens b, float t) =>
-        new(
-            LerpScalar(a.FieldOfView, b.FieldOfView, t),
-            LerpScalar(a.NearClip, b.NearClip, t),
-            LerpScalar(a.FarClip, b.FarClip, t),
-            LerpScalar(a.SensorHeight, b.SensorHeight, t),
-            LerpScalar(a.Aperture, b.Aperture, t),
-            LerpScalar(a.FocusDistance, b.FocusDistance, t),
-            t < 0.5f ? a.BladeCount : b.BladeCount,
-            LerpScalar(a.BladeRotation, b.BladeRotation, t)
-        );
+    private static Quaternion LerpRotation(Quaternion a, Quaternion b, float t)
+    {
+        Quaternion qa = Quaternion.Normalize(a);
+        Quaternion qb = Quaternion.Normalize(b);
+        Quaternion result = Quaternion.Slerp(qa, qb, t);
+        float lengthSquared = result.LengthSquared();
+        if (
+            float.IsFinite(result.X)
+            && float.IsFinite(result.Y)
+            && float.IsFinite(result.Z)
+            && float.IsFinite(result.W)
+            && float.IsFinite(lengthSquared)
+            && lengthSquared > 0f
+        )
+        {
+            return result;
+        }
+        return t < 0.5f ? qa : qb;
+    }
 
-    private static float LerpScalar(float a, float b, float t) => a + (b - a) * t;
+    private static CameraLens LerpLens(in CameraLens a, in CameraLens b, float t)
+    {
+        (float nearClip, float farClip) = CameraBlendCore.LerpClipPlanes(
+            a.NearClip,
+            a.FarClip,
+            b.NearClip,
+            b.FarClip,
+            t
+        );
+        return new CameraLens(
+            CameraBlendCore.LerpPositive(a.FieldOfView, b.FieldOfView, t, CameraBlendCore.MaxFieldOfView),
+            nearClip,
+            farClip,
+            CameraBlendCore.LerpPositive(a.SensorHeight, b.SensorHeight, t),
+            CameraBlendCore.LerpPositive(a.Aperture, b.Aperture, t),
+            CameraBlendCore.LerpPositive(a.FocusDistance, b.FocusDistance, t),
+            t < 0.5f ? a.BladeCount : b.BladeCount,
+            CameraBlendCore.LerpFinite(a.BladeRotation, b.BladeRotation, t)
+        );
+    }
 }

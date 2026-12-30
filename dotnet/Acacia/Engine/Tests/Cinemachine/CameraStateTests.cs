@@ -1,4 +1,5 @@
 using System.Numerics;
+using Acacia.Engine.Cameras;
 using Acacia.Engine.Cameras3D;
 using Acacia.Engine.Rendering3D;
 using Xunit;
@@ -107,6 +108,102 @@ public class CameraStateTests
 
         Assert.True(r.Position.X > b.Position.X);
         Assert.True(r.Lens.FieldOfView > b.Lens.FieldOfView);
+    }
+
+    [Fact]
+    public void Lerp_SaturatesLensOvershootToAllowedRanges()
+    {
+        float minPositive = BitConverter.UInt32BitsToSingle(0x0080_0000u);
+        float maxFov = MathF.BitDecrement(MathF.PI);
+
+        // Field of view, sensor height, aperture, and focus distance under- and overshoot.
+        CameraState3D narrow = SampleA();
+        narrow.Lens = new CameraLens(0.2f, 0.1f, 500f, 1f, 0.5f, 0.2f, 5, 0f);
+        CameraState3D wide = SampleB();
+        wide.Lens = new CameraLens(3.0f, 5f, 1500f, 70f, 32f, 100f, 9, 45f);
+
+        CameraState3D under = CameraState3D.Lerp(narrow, wide, -0.2f);
+        Assert.Equal(minPositive, under.Lens.FieldOfView);
+        Assert.Equal(minPositive, under.Lens.NearClip);
+        Assert.Equal(minPositive, under.Lens.SensorHeight);
+        Assert.Equal(minPositive, under.Lens.Aperture);
+        Assert.Equal(minPositive, under.Lens.FocusDistance);
+        CinemachineGuards.RequireCameraState3D(under, nameof(under));
+
+        CameraState3D over = CameraState3D.Lerp(narrow, wide, 1.2f);
+        Assert.Equal(maxFov, over.Lens.FieldOfView);
+        CinemachineGuards.RequireCameraState3D(over, nameof(over));
+
+        // Constant far plane: near clip overshooting past it clamps below far without moving far.
+        CameraState3D fixedFarA = SampleA();
+        fixedFarA.Lens = CameraLens.Default with { NearClip = 0.1f, FarClip = 10f };
+        CameraState3D fixedFarB = SampleA();
+        fixedFarB.Lens = CameraLens.Default with { NearClip = 9f, FarClip = 10f };
+        CameraState3D fixedFarCross = CameraState3D.Lerp(fixedFarA, fixedFarB, 1.5f);
+        Assert.Equal(10f, fixedFarCross.Lens.FarClip);
+        Assert.Equal(MathF.BitDecrement(10f), fixedFarCross.Lens.NearClip);
+        CinemachineGuards.RequireCameraState3D(fixedFarCross, nameof(fixedFarCross));
+
+        // Constant near plane: far clip overshooting below it clamps above near without moving near.
+        CameraState3D fixedNearA = SampleA();
+        fixedNearA.Lens = CameraLens.Default with { NearClip = 0.5f, FarClip = 100f };
+        CameraState3D fixedNearB = SampleA();
+        fixedNearB.Lens = CameraLens.Default with { NearClip = 0.5f, FarClip = 2f };
+        CameraState3D fixedNearCross = CameraState3D.Lerp(fixedNearA, fixedNearB, 1.5f);
+        Assert.Equal(0.5f, fixedNearCross.Lens.NearClip);
+        Assert.Equal(MathF.BitIncrement(0.5f), fixedNearCross.Lens.FarClip);
+        CinemachineGuards.RequireCameraState3D(fixedNearCross, nameof(fixedNearCross));
+
+        // Converging near/far planes that cross while both remain positive.
+        CameraState3D convA = SampleA();
+        convA.Lens = CameraLens.Default with { NearClip = 1f, FarClip = 10f };
+        CameraState3D convB = SampleA();
+        convB.Lens = CameraLens.Default with { NearClip = 5f, FarClip = 6f };
+        CameraState3D convCross = CameraState3D.Lerp(convA, convB, 1.5f);
+        Assert.Equal(5.5f, convCross.Lens.NearClip);
+        Assert.Equal(MathF.BitIncrement(5.5f), convCross.Lens.FarClip);
+        CinemachineGuards.RequireCameraState3D(convCross, nameof(convCross));
+
+        // Negative overshoot pushing far below near.
+        CameraState3D negA = SampleA();
+        negA.Lens = CameraLens.Default with { NearClip = 1f, FarClip = 2f };
+        CameraState3D negB = SampleA();
+        negB.Lens = CameraLens.Default with { NearClip = 0.1f, FarClip = 100f };
+        CameraState3D negCross = CameraState3D.Lerp(negA, negB, -0.1f);
+        Assert.True(negCross.Lens.FarClip > negCross.Lens.NearClip);
+        CinemachineGuards.RequireCameraState3D(negCross, nameof(negCross));
+
+        // Extreme upper saturation and parallel clip planes at huge finite t.
+        CameraState3D upperB = SampleB();
+        upperB.Lens = new CameraLens(
+            maxFov,
+            1e38f,
+            float.MaxValue,
+            float.MaxValue,
+            float.MaxValue,
+            float.MaxValue,
+            7,
+            float.MaxValue
+        );
+        upperB.Position = new Vector3(float.MaxValue, -float.MaxValue, float.MaxValue);
+        upperB.Dutch = float.MaxValue;
+        CameraState3D upper = CameraState3D.Lerp(narrow, upperB, 5f);
+        Assert.Equal(MathF.BitDecrement(float.MaxValue), upper.Lens.NearClip);
+        Assert.Equal(float.MaxValue, upper.Lens.FarClip);
+        Assert.Equal(float.MaxValue, upper.Lens.SensorHeight);
+        CinemachineGuards.RequireCameraState3D(upper, nameof(upper));
+
+        CameraState3D parA = SampleA();
+        parA.Lens = CameraLens.Default with { NearClip = 1f, FarClip = 2f };
+        CameraState3D parB = SampleA();
+        parB.Lens = CameraLens.Default with { NearClip = 10f, FarClip = 11f };
+        CameraState3D parallel = CameraState3D.Lerp(parA, parB, 1e20f);
+        Assert.True(parallel.Lens.FarClip > parallel.Lens.NearClip);
+        CinemachineGuards.RequireCameraState3D(parallel, nameof(parallel));
+
+        // Identical rotation at huge finite t must not collapse to a zero quaternion.
+        CameraState3D sameRot = CameraState3D.Lerp(parA, parB, 1e8f);
+        CinemachineGuards.RequireCameraState3D(sameRot, nameof(sameRot));
     }
 
     [Fact]
