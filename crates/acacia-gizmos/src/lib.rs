@@ -37,7 +37,8 @@ pub use style::{GizmoCap, GizmoDepthMode, GizmoGroup, GizmoLineJoin, GizmoLineSt
 pub use transform_gizmo::{
     GizmoCameraView, GizmoSnapSpec, TransformGizmoPalette, TransformGizmoPart, TransformGizmoState,
     draw_transform_gizmo_2d, draw_transform_gizmo_3d, gizmo_basis, grazing_fade, hit_test_transform_gizmo,
-    hit_test_transform_gizmo_2d, octant_signs, snap_scalar, wrap_angle_pi,
+    hit_test_transform_gizmo_2d, hit_test_transform_gizmo_2d_with_rect, hit_test_transform_gizmo_with_rect,
+    octant_signs, snap_scalar, wrap_angle_pi,
 };
 
 pub mod script;

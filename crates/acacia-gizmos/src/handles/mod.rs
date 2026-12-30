@@ -1,12 +1,13 @@
 mod drag;
 mod draw;
+mod transform_drag;
 
 use acacia_core::{Aabb3D, Color, GizmoTool, NodePose3D, Rect, TransformSpace};
 use glam::{Quat, Vec2, Vec3};
 
 pub use drag::{
     AxisSliderDrag, Bounds2DDrag, Bounds3DDrag, FreeMove2DDrag, FreeMove3DDrag, Radius2DDrag, Radius3DDrag,
-    RotationDiscDrag, TransformDrag, hit_test_axis_slider, hit_test_bounds_2d, hit_test_bounds_3d, hit_test_button_2d,
+    RotationDiscDrag, hit_test_axis_slider, hit_test_bounds_2d, hit_test_bounds_3d, hit_test_button_2d,
     hit_test_button_3d, hit_test_free_move_2d, hit_test_free_move_3d, hit_test_position, hit_test_radius_2d,
     hit_test_radius_3d, hit_test_rotation, hit_test_rotation_disc, hit_test_scale,
 };
@@ -15,6 +16,7 @@ pub use draw::{
     draw_free_move_3d, draw_position_handle, draw_radius_2d, draw_radius_3d, draw_rotation_disc, draw_rotation_handle,
     draw_scale_handle,
 };
+pub use transform_drag::TransformDrag;
 
 use crate::gizmos2d::Gizmos2D;
 use crate::gizmos3d::Gizmos3D;

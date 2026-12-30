@@ -1,6 +1,6 @@
 use acacia_core::{Entity, NodePose3D};
-use acacia_ecs::{Transform2D, WorldTransform2D, WorldTransform3D};
-use glam::{Quat, Vec2, Vec3};
+use acacia_ecs::{Parent, Transform2D, WorldTransform2D, WorldTransform3D};
+use glam::{EulerRot, Quat, Vec2, Vec3};
 
 use super::ViewportRenderer;
 use super::camera::framed_view_height;
@@ -44,6 +44,67 @@ impl ViewportRenderer {
     pub(super) fn selected_world_pose(&self) -> Option<NodePose3D> {
         let entity = self.selected_entity()?;
         self.world_pose_of(entity)
+    }
+
+    /// World-space pose of the selected node's parent, or identity for a root.
+    pub(super) fn selected_parent_world_pose(&self) -> NodePose3D {
+        let Some(entity) = self.selected_entity() else {
+            return NodePose3D::IDENTITY;
+        };
+        let Some(parent) = self.app.world.get_component::<Parent>(entity).map(|p| p.0) else {
+            return NodePose3D::IDENTITY;
+        };
+        self.world_pose_of(parent).unwrap_or(NodePose3D::IDENTITY)
+    }
+
+    /// World-space `(size, center_offset)` in the selected node's local XY
+    /// frame for [`acacia_core::GizmoTool::Rect`], or `None` when the node has
+    /// no sprite or mesh bounds (triggering the fallback screen-scaled rect).
+    pub(super) fn selected_rect_bounds(&self) -> Option<(Vec2, Vec2)> {
+        let entity = self.selected_entity()?;
+        let pose = self.world_pose_of(entity)?;
+        if self.editor_2d_view_rect().is_some()
+            && let Some(corners) = picking2d::sprite_corners(self, entity)
+        {
+            let origin = pose.position.truncate();
+            let rot = pose.rotation.to_euler(EulerRot::ZYX).0;
+            let (s, c) = rot.sin_cos();
+            let u = Vec2::new(c, s);
+            let v = Vec2::new(-s, c);
+            let mut min_u = f32::INFINITY;
+            let mut max_u = f32::NEG_INFINITY;
+            let mut min_v = f32::INFINITY;
+            let mut max_v = f32::NEG_INFINITY;
+            for corner in corners {
+                let rel = corner - origin;
+                let cu = rel.dot(u);
+                let cv = rel.dot(v);
+                min_u = min_u.min(cu);
+                max_u = max_u.max(cu);
+                min_v = min_v.min(cv);
+                max_v = max_v.max(cv);
+            }
+            let size = Vec2::new(max_u - min_u, max_v - min_v);
+            if size.x.is_finite() && size.y.is_finite() && size.x > 1e-4 && size.y > 1e-4 {
+                return Some((size, Vec2::new((min_u + max_u) * 0.5, (min_v + max_v) * 0.5)));
+            }
+        }
+        if let Some((min, max)) = self
+            .view_3d
+            .as_ref()
+            .and_then(|v| v.mesh_bounds(&self.app.world, entity))
+        {
+            let size = Vec2::new(
+                (max.x - min.x).abs() * pose.scale.x.abs(),
+                (max.y - min.y).abs() * pose.scale.y.abs(),
+            );
+            if size.x.is_finite() && size.y.is_finite() && size.x > 1e-4 && size.y > 1e-4 {
+                let center = Vec2::new((min.x + max.x) * 0.5, (min.y + max.y) * 0.5);
+                let offset = Vec2::new(center.x * pose.scale.x, center.y * pose.scale.y);
+                return Some((size, offset));
+            }
+        }
+        None
     }
 
     pub(super) fn selected_entity(&self) -> Option<Entity> {

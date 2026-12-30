@@ -1,7 +1,7 @@
 use acacia_core::{GizmoTool, NodePose2D, NodePose3D, Rect, TransformSpace};
 use acacia_gizmos::{
-    GizmoAxis, GizmoCameraView, TransformGizmoPart, gizmo_screen_scale, hit_test_transform_gizmo,
-    hit_test_transform_gizmo_2d,
+    GizmoAxis, GizmoCameraView, TransformGizmoPart, gizmo_screen_scale, hit_test_transform_gizmo_2d_with_rect,
+    hit_test_transform_gizmo_with_rect,
 };
 use glam::{Mat4, Vec2, Vec3};
 
@@ -75,24 +75,30 @@ impl GizmoCamera {
     }
 
     /// Hit-test the interactive gizmo handle part under viewport pixel `(x, y)`.
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn hit_test_part(
         &self,
         pose: NodePose3D,
         tool: GizmoTool,
         space: TransformSpace,
+        rect_bounds: Option<(Vec2, Vec2)>,
         view_proj_3d: Option<Mat4>,
         x: f64,
         y: f64,
     ) -> TransformGizmoPart {
         let view = self.to_camera_view(view_proj_3d);
         let cursor = Vec2::new(x as f32, y as f32);
+        let rect_size = rect_bounds.map(|(size, _)| size);
+        let rect_offset = rect_bounds.map_or(Vec2::ZERO, |(_, offset)| offset);
         match *self {
             Self::Flat { .. } => {
                 let rot_2d = pose.rotation.to_euler(glam::EulerRot::ZYX).0;
                 let pose_2d = NodePose2D::new(pose.position.truncate(), rot_2d, pose.scale.truncate());
-                hit_test_transform_gizmo_2d(pose_2d, tool, space, &view, cursor)
+                hit_test_transform_gizmo_2d_with_rect(pose_2d, tool, space, rect_size, rect_offset, &view, cursor)
             }
-            Self::Perspective { .. } => hit_test_transform_gizmo(pose, tool, space, &view, cursor),
+            Self::Perspective { .. } => {
+                hit_test_transform_gizmo_with_rect(pose, tool, space, rect_size, rect_offset, &view, cursor)
+            }
         }
     }
 
@@ -111,9 +117,9 @@ impl GizmoCamera {
 
 pub(super) fn part_to_axis(part: TransformGizmoPart) -> GizmoAxis {
     match part {
-        TransformGizmoPart::AxisX => GizmoAxis::X,
-        TransformGizmoPart::AxisY => GizmoAxis::Y,
-        TransformGizmoPart::AxisZ => GizmoAxis::Z,
+        TransformGizmoPart::AxisX | TransformGizmoPart::RotateX | TransformGizmoPart::ScaleX => GizmoAxis::X,
+        TransformGizmoPart::AxisY | TransformGizmoPart::RotateY | TransformGizmoPart::ScaleY => GizmoAxis::Y,
+        TransformGizmoPart::AxisZ | TransformGizmoPart::RotateZ | TransformGizmoPart::ScaleZ => GizmoAxis::Z,
         _ => GizmoAxis::None,
     }
 }
