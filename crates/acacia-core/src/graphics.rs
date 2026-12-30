@@ -296,17 +296,21 @@ pub enum MaterialPipelineKind {
 pub enum ShadowCastingMode {
     /// Draws in scene passes only and casts no shadows.
     Off = 0,
-    /// Draws in scene passes and casts shadows with front-face culling, so
-    /// back faces write shadow depth. A single-sided surface whose front faces
+    /// Draws in scene passes and casts shadows with front-face culling on
+    /// single-sided materials, so back faces write shadow depth. A
+    /// single-sided surface with a single-sided material whose front faces
     /// the light casts nothing in this mode; use
-    /// [`ShadowCastingMode::TwoSided`] for open or single-sided casters.
+    /// [`ShadowCastingMode::TwoSided`] for open or single-sided casters. A
+    /// double-sided material disables shadow culling and casts from both
+    /// sides, as [`ShadowCastingMode::TwoSided`] does.
     #[default]
     On = 1,
     /// Draws in scene passes and casts shadows with face culling disabled so
     /// both front and back faces write shadow depth. Single-sided geometry
     /// casts shadows regardless of which side faces the light.
     TwoSided = 2,
-    /// Draws in shadow passes only (with front-face culling, matching
+    /// Draws in shadow passes only (with front-face culling on single-sided
+    /// materials and both sides on double-sided materials, matching
     /// [`ShadowCastingMode::On`]) and is omitted from scene passes, culling,
     /// depth, motion vectors, picking, and draw statistics.
     ShadowsOnly = 3,

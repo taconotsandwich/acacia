@@ -7,9 +7,11 @@ public enum ShadowCastingMode : byte
     Off = 0,
 
     /// <summary>
-    /// Draws in scene passes and casts shadows with front-face culling, so back faces write shadow depth.
-    /// A single-sided surface whose front faces the light casts nothing in this mode; use
-    /// <see cref="TwoSided"/> for open or single-sided shadow casters.
+    /// Draws in scene passes and casts shadows with front-face culling on single-sided materials, so
+    /// back faces write shadow depth. A single-sided surface with a single-sided material whose front
+    /// faces the light casts nothing in this mode; use <see cref="TwoSided"/> for open or single-sided
+    /// shadow casters. A double-sided material disables shadow culling and casts from both sides, as
+    /// <see cref="TwoSided"/> does.
     /// </summary>
     On = 1,
 
@@ -20,8 +22,9 @@ public enum ShadowCastingMode : byte
     TwoSided = 2,
 
     /// <summary>
-    /// Draws in shadow passes only (with front-face culling, matching <see cref="On"/>) and is omitted
-    /// from scene passes, culling, depth, motion vectors, picking, and draw statistics.
+    /// Draws in shadow passes only (with front-face culling on single-sided materials and both sides on
+    /// double-sided materials, matching <see cref="On"/>) and is omitted from scene passes, culling,
+    /// depth, motion vectors, picking, and draw statistics.
     /// </summary>
     ShadowsOnly = 3,
 }

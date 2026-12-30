@@ -766,3 +766,156 @@ fn instanced_mesh_runtime_shadow_mode_transitions_update_shadows_in_both_directi
         "instanced Off -> TwoSided must restore shadow: {restored:?} vs {front_two_sided:?}"
     );
 }
+
+#[test]
+fn double_sided_material_casts_from_both_sides_without_self_shadowing_closed_mesh() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let toward_light = Vec3::new(-1.0, 0.0, 1.0).normalize();
+    let front_facing_light = Quat::from_rotation_arc(Vec3::Y, toward_light);
+
+    for extra in [NO_EXTRA, FORWARD] {
+        // 1. A front-facing single-sided plane under ShadowCastingMode::On casts
+        // nothing with a single-sided material, and casts a shadow with a
+        // double-sided material.
+        let (mut app, target, camera, _) = world_space_app(&gpu, 1, white(), extra);
+        face_view(&mut app, camera, 120.0);
+        sun(&mut app);
+        let lit = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+        assert!(lit[1] >= 128, "unoccluded receiver must be lit: {lit:?}");
+
+        let single_mat = MaterialId(AssetId::new());
+        let double_mat = MaterialId(AssetId::new());
+        {
+            let mut store = app.world.resource_mut::<MaterialStore>();
+            store.insert(single_mat, white());
+            store.insert(double_mat, white().with_double_sided(true));
+        }
+        let caster = app.world.spawn();
+        app.world.add_component(
+            caster,
+            acacia_render3d::engine::mesh_filter_from_handle(loaded(plane_mesh())),
+        );
+        app.world.add_component(
+            caster,
+            MeshRenderer::default()
+                .with_material(single_mat)
+                .with_shadow_casting_mode(ShadowCastingMode::On),
+        );
+        app.world.add_component(
+            caster,
+            acacia_ecs::Transform3D::identity()
+                .with_local_position(FACE + Vec3::new(-20.0, 0.0, 20.0))
+                .with_local_rotation(front_facing_light)
+                .with_local_scale(Vec3::splat(16.0))
+                .to_world(),
+        );
+        let single_sided = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+        assert!(
+            near(single_sided, lit, 4),
+            "front-facing plane with single-sided material under On must not shadow: {single_sided:?} vs {lit:?}"
+        );
+
+        app.world
+            .get_component_mut::<MeshRenderer>(caster)
+            .unwrap()
+            .set_material(double_mat);
+        let double_sided = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
+        assert!(
+            lit[1] >= double_sided[1].saturating_add(64),
+            "front-facing plane with double-sided material under On must shadow: {double_sided:?} vs {lit:?}"
+        );
+
+        // 2. A lit closed mesh with a double-sided material under On does not
+        // shadow itself at ShadowConfig::default().
+        for light_kind in [LightKind::Sun, LightKind::Spot, LightKind::Point] {
+            let (mut app, target, camera, _) = world_space_app(&gpu, 1, white().with_double_sided(true), extra);
+            face_view(&mut app, camera, 12.0);
+            let receiver = receiver_entity(&app);
+            let light = app.world.spawn();
+            match light_kind {
+                LightKind::Sun => {
+                    app.world.add_component(
+                        light,
+                        DirectionalLight3D::default()
+                            .with_intensity(2.0)
+                            .unwrap()
+                            .with_casts_shadows(true),
+                    );
+                    app.world.add_component(
+                        light,
+                        acacia_ecs::Transform3D::identity()
+                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                            .to_world(),
+                    );
+                }
+                LightKind::Spot => {
+                    app.world.add_component(
+                        light,
+                        SpotLight3D::default()
+                            .with_intensity(4000.0)
+                            .unwrap()
+                            .with_range(40.0)
+                            .unwrap()
+                            .with_casts_shadows(true),
+                    );
+                    app.world.add_component(
+                        light,
+                        acacia_ecs::Transform3D::identity()
+                            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+                            .with_local_rotation(Quat::from_rotation_y(3.0 * FRAC_PI_4))
+                            .to_world(),
+                    );
+                }
+                LightKind::Point => {
+                    app.world.add_component(
+                        light,
+                        PointLight3D::default()
+                            .with_intensity(4000.0)
+                            .unwrap()
+                            .with_range(40.0)
+                            .unwrap()
+                            .with_casts_shadows(true),
+                    );
+                    app.world.add_component(
+                        light,
+                        acacia_ecs::Transform3D::identity()
+                            .with_local_position(FACE + Vec3::new(-8.0, 0.0, 8.0))
+                            .to_world(),
+                    );
+                }
+            }
+
+            app.world
+                .get_component_mut::<MeshRenderer>(receiver)
+                .unwrap()
+                .set_shadow_casting_mode(ShadowCastingMode::Off);
+            let ref_frame = render(&mut app, &target, &gpu);
+            let ref_center = pixel(&ref_frame, SIZE / 2);
+            assert!(
+                ref_center[1] >= 128,
+                "double-sided closed mesh under {light_kind:?}: reference Off must be lit, got {ref_center:?}"
+            );
+
+            app.world
+                .get_component_mut::<MeshRenderer>(receiver)
+                .unwrap()
+                .set_shadow_casting_mode(ShadowCastingMode::On);
+            let on_frame = render(&mut app, &target, &gpu);
+            for dy in -2i32..=2 {
+                for dx in -2i32..=2 {
+                    let x = (SIZE as i32 / 2 + dx * 4) as u32;
+                    let y = (SIZE as i32 / 2 + dy * 4) as u32;
+                    let expected = rgba_at(&ref_frame, x, y);
+                    let actual = rgba_at(&on_frame, x, y);
+                    assert!(
+                        near(actual, expected, 4),
+                        "double-sided closed mesh under {light_kind:?} self-shadowed at ({x},{y}): \
+                         On={actual:?}, Off={expected:?}"
+                    );
+                }
+            }
+        }
+    }
+}
