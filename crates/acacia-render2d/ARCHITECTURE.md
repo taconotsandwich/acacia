@@ -88,22 +88,23 @@ Package: `acacia-rendering2d`. Zone: runtime.
    or masked draw is visible (detaching interleaved world UI/text so
    depth-stencil states stay compatible); mask `fs_mask` discards below
    `alpha_cutoff` with `IncrementClamp`/`DecrementClamp` ref-counting.
-4. `SpriteAtlasIndex` assigns UUID-ordered atlas indices and
-   `SpriteNormalIndex` assigns dense normal slots (slot 0 = default
-   neutral normal), keeping persistent table slots valid across culls.
-5. Every compute entry point in `sprite_cull.wgsl` binds at most four
-   storage buffers per stage (downlevel hardware limit).
-6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode` overrides;
-   non-bindless views with mixed filters fall back to per-batch samplers.
-7. Polygon `SpriteMesh` flips mirror signed scale and pivot around the
-   entity anchor so silhouette and UVs mirror together with one cached
-   mesh buffer per `AssetId`.
-8. First camera on a target clears all of it; display targets hold
-   encoded colour while `hdr` holds scene-referred light.
+4. `SpriteAtlasIndex` / `SpriteNormalIndex` assign dense UUID-ordered atlas
+   and normal slots (slot 0 = neutral normal). `SpriteInstance::flags_atlas`
+   packs 16-bit atlas index (`8..23`) and 8-bit effective `SortLayer`
+   (`24..31`), written to `@location(1).a` (replace, never blended) while
+   discarding zero-alpha margins; custom sprite shaders mask `@location(1)`
+   with `ColorWrites::empty()`, so their pixels count as layer 0.
+5. `sprite_cull.wgsl` binds at most four storage buffers per stage.
+6. `SpriteGpuTable` tracks per-slot `SpriteFilterMode`; non-bindless mixed
+   filters fall back to per-batch samplers.
+7. Polygon `SpriteMesh` flips mirror signed scale and pivot around the anchor
+   with one cached mesh buffer per `AssetId`.
+8. First camera clears its target; display targets hold encoded colour while
+   `hdr` holds scene-referred light.
 9. Animation overrides sprites via `EffectiveSpriteRegistry`; this crate
    depends on `acacia-light2d`, never the reverse.
-10. Non-default pipelines queue variants via `PipelineBatch` and cache
-    only ready bundles or final failures.
+10. Non-default pipelines queue via `PipelineBatch` and cache ready/failed
+    entries only.
 
 ## Dependencies
 
@@ -126,11 +127,10 @@ Package: `acacia-rendering2d`. Zone: runtime.
 
 ## Testing
 
-- `src/tests/` mirrors modules (`sorting_group`, `sprite_mask`, `sprite_patches`,
-  `polygon_mesh`) and `src/tests/gpu/` (stencil, sorting groups, custom sprite
-  materials, GPU culler, table upload, filters, 9-slice/tiled/polygon, fallback,
-  motion, pixel snap, pipeline cache); `tests/integration/`: `pipeline_registration`,
-  `light2d_mrt` (`lighting-2d`), `shader_parse` (`shader-authoring`).
+- `src/tests/` mirrors modules and `src/tests/gpu/` (stencil, sorting groups,
+  materials, GPU culler, table upload, filters, 9-slice/tiled/polygon,
+  fallback, motion, pixel snap, pipeline cache); `tests/integration/`:
+  `pipeline_registration`, `light2d_mrt` (`lighting-2d`), `shader_parse`.
 - `benches/sprite_prep.rs` (`shader-authoring`, `render2d-sprite-prep`).
 - Steps: `breadth.acacia-render2d`, `breadth.acacia-render2d.lighting`,
   `breadth.acacia-render2d.shader`, `breadth.acacia-render2d.ui-integration`,

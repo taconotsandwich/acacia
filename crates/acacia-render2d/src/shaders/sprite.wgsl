@@ -53,7 +53,7 @@ fn sprite_vertex(in: VertexInput, instance_index: u32) -> VertexOutput {
     out.fill = in.fill;
 #ifdef BINDLESS
     let packed_meta = sorted_meta[instance_index];
-    out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
+    out.atlas_index = (in.flags_atlas >> 8u) & 0xFFFFu;
     out.alpha_straight = (packed_meta >> 16u) & 1u;
     out.filter_linear = (packed_meta >> 17u) & 1u;
 #else

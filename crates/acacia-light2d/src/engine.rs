@@ -5,6 +5,7 @@
 //! builders run the pair, so the C ABI and Rust scripts, which write through
 //! them, refuse the same values.
 
+use acacia_app::SortLayer;
 use acacia_core::Color;
 use glam::{Vec2, Vec3};
 
@@ -52,6 +53,37 @@ fn check_spot_angle(angle: f32) -> Result<f32, Light2DError> {
     } else {
         Err(Light2DError::SpotAngleOutOfRange)
     }
+}
+
+fn normalize_sort_layers(mut layers: Vec<SortLayer>) -> Vec<SortLayer> {
+    layers.sort_unstable_by_key(|layer| layer.index());
+    layers.dedup();
+    layers
+}
+
+/// Pack a list of sort layers into a 256-bit mask (`[0; 8]` for empty).
+pub fn sort_layers_to_bitset(layers: &[SortLayer]) -> [u32; 8] {
+    let mut bits = [0u32; 8];
+    for layer in layers {
+        let index = usize::from(layer.index());
+        bits[index >> 5] |= 1u32 << (index & 31);
+    }
+    bits
+}
+
+/// Unpack a 256-bit mask into sorted ascending [`SortLayer`] values (`[0; 8]`
+/// becomes an empty list).
+pub fn bitset_to_sort_layers(bits: [u32; 8]) -> Vec<SortLayer> {
+    let mut layers = Vec::new();
+    for (word_index, mut word) in bits.into_iter().enumerate() {
+        let base = (word_index as u8) << 5;
+        while word != 0 {
+            let bit = word.trailing_zeros() as u8;
+            layers.push(SortLayer::new(base + bit));
+            word &= word - 1;
+        }
+    }
+    layers
 }
 
 pub fn check_set_point_light_2d_color(_current: &PointLight2D, color: Color) -> Result<Color, Light2DError> {
@@ -130,6 +162,14 @@ pub fn check_set_point_light_2d_shadow_softness(
 
 pub fn apply_set_point_light_2d_shadow_softness(target: &mut PointLight2D, shadow_softness: f32) {
     target.shadow_softness = shadow_softness;
+}
+
+pub fn check_set_point_light_2d_target_sort_layers(_current: &PointLight2D, layers: Vec<SortLayer>) -> Vec<SortLayer> {
+    normalize_sort_layers(layers)
+}
+
+pub fn apply_set_point_light_2d_target_sort_layers(target: &mut PointLight2D, layers: Vec<SortLayer>) {
+    target.target_sort_layers = layers;
 }
 
 pub fn check_set_spot_light_2d_color(_current: &SpotLight2D, color: Color) -> Result<Color, Light2DError> {
@@ -234,6 +274,14 @@ pub fn apply_set_spot_light_2d_shadow_softness(target: &mut SpotLight2D, shadow_
     target.shadow_softness = shadow_softness;
 }
 
+pub fn check_set_spot_light_2d_target_sort_layers(_current: &SpotLight2D, layers: Vec<SortLayer>) -> Vec<SortLayer> {
+    normalize_sort_layers(layers)
+}
+
+pub fn apply_set_spot_light_2d_target_sort_layers(target: &mut SpotLight2D, layers: Vec<SortLayer>) {
+    target.target_sort_layers = layers;
+}
+
 pub fn check_set_directional_light_2d_color(
     _current: &DirectionalLight2D,
     color: Color,
@@ -274,6 +322,17 @@ pub fn apply_set_directional_light_2d_direction(target: &mut DirectionalLight2D,
     target.direction = direction;
 }
 
+pub fn check_set_directional_light_2d_target_sort_layers(
+    _current: &DirectionalLight2D,
+    layers: Vec<SortLayer>,
+) -> Vec<SortLayer> {
+    normalize_sort_layers(layers)
+}
+
+pub fn apply_set_directional_light_2d_target_sort_layers(target: &mut DirectionalLight2D, layers: Vec<SortLayer>) {
+    target.target_sort_layers = layers;
+}
+
 pub fn check_set_ambient_light_color(_current: &AmbientLight, color: Color) -> Result<Color, Light2DError> {
     check_color(color)
 }
@@ -288,6 +347,14 @@ pub fn check_set_ambient_light_intensity(_current: &AmbientLight, intensity: f32
 
 pub fn apply_set_ambient_light_intensity(target: &mut AmbientLight, intensity: f32) {
     target.intensity = intensity;
+}
+
+pub fn check_set_ambient_light_target_sort_layers(_current: &AmbientLight, layers: Vec<SortLayer>) -> Vec<SortLayer> {
+    normalize_sort_layers(layers)
+}
+
+pub fn apply_set_ambient_light_target_sort_layers(target: &mut AmbientLight, layers: Vec<SortLayer>) {
+    target.target_sort_layers = layers;
 }
 
 /// Refuses a shadow caster polygon containing any non-finite point.

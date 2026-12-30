@@ -8,16 +8,18 @@ fn size_and_align_are_pinned() {
 
 #[test]
 fn flags_atlas_round_trip() {
-    let bits = pack_flags_atlas(true, false, 0x123456);
+    let bits = pack_flags_atlas_with_layer(true, false, 0x1234, 42);
     assert!(unpack_flip_x(bits));
     assert!(!unpack_flip_y(bits));
-    assert_eq!(unpack_atlas_index(bits), 0x123456);
+    assert_eq!(unpack_atlas_index(bits), 0x1234);
+    assert_eq!(unpack_sort_layer(bits), 42);
 }
 
 #[test]
-fn flags_atlas_clamps_atlas_index_to_24_bits() {
-    let bits = pack_flags_atlas(false, true, 0xFFFF_FFFF);
-    assert_eq!(unpack_atlas_index(bits), 0x00FF_FFFF);
+fn flags_atlas_clamps_atlas_index_to_16_bits() {
+    let bits = pack_flags_atlas_with_layer(false, true, 0xFFFF_FFFF, 255);
+    assert_eq!(unpack_atlas_index(bits), 0x0000_FFFF);
+    assert_eq!(unpack_sort_layer(bits), 255);
     assert!(unpack_flip_y(bits));
 }
 

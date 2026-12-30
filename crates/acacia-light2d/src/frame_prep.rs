@@ -1,3 +1,4 @@
+use acacia_app::SortLayer;
 use acacia_core::{Color, Entity};
 use acacia_ecs::transform2d::WorldTransform2D;
 use acacia_ecs::{Active, World};
@@ -33,24 +34,30 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
     let mut lights = Vec::with_capacity(MAX_LIGHTS_2D);
     world.query_each::<&AmbientLight, Active, ()>(|light| {
         if lights.len() < MAX_LIGHTS_2D {
+            let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],
                 direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
                 shadow_cone: [0.0; 4],
+                target_layers_lo,
+                target_layers_hi,
             });
         }
     });
     world.query_each::<(&WorldTransform2D, &DirectionalLight2D), Active, ()>(|(_, light)| {
         if lights.len() < MAX_LIGHTS_2D {
             let direction = light.direction.normalize_or_zero();
+            let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
             lights.push(GpuLight2D {
                 position_range: [0.0; 4],
                 direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_DIRECTIONAL],
                 color_intensity: color_intensity(light.color(), light.intensity),
                 spot_angles: [0.0; 4],
                 shadow_cone: [0.0; 4],
+                target_layers_lo,
+                target_layers_hi,
             });
         }
     });
@@ -72,12 +79,15 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
         } else {
             -1.0
         };
+        let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT],
             color_intensity: color_intensity(light.color(), light.intensity),
             spot_angles: [light.falloff, shadow_slot, light.falloff_bands as f32, light.dither],
             shadow_cone: [light.shadow_strength, light.shadow_softness, 0.0, 0.0],
+            target_layers_lo,
+            target_layers_hi,
         });
     });
     world.query_each::<(Entity, &WorldTransform2D, &SpotLight2D), Active, ()>(|(entity, transform, light)| {
@@ -98,6 +108,7 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
         } else {
             -1.0
         };
+        let (target_layers_lo, target_layers_hi) = target_layer_masks(light.target_sort_layers());
         lights.push(GpuLight2D {
             position_range: [position.x, position.y, 0.0, light.radius],
             direction_type: [direction.x, direction.y, 0.0, LIGHT_2D_TYPE_SPOT],
@@ -109,9 +120,24 @@ fn visible_lights(world: &World, viewport: Option<&LightViewport2D>) -> Vec<GpuL
                 light.inner_angle.cos(),
                 light.outer_angle.cos(),
             ],
+            target_layers_lo,
+            target_layers_hi,
         });
     });
     lights
+}
+
+/// Convert a light's target sort layer list into the GPU 256-bit mask.
+/// An empty list lights every sort layer and uploads all bits set.
+fn target_layer_masks(layers: &[SortLayer]) -> ([u32; 4], [u32; 4]) {
+    if layers.is_empty() {
+        return ([u32::MAX; 4], [u32::MAX; 4]);
+    }
+    let bits = crate::engine::sort_layers_to_bitset(layers);
+    (
+        [bits[0], bits[1], bits[2], bits[3]],
+        [bits[4], bits[5], bits[6], bits[7]],
+    )
 }
 
 /// A light's sRGB `color` as the linear light the shaders sum, with its

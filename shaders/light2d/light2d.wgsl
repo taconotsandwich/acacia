@@ -92,9 +92,11 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         return over_background(sprite);
     }
 
-    // sprite_normal is `Rgba16Float`: the sprite shader writes the normalized
-    // view-space normal directly. Re-normalize with a zero-length guard so
-    // passes that leave attachment 1 as (0, 0, 0, 0) fall back to flat (0, 0, 1).
+    // sprite_normal is `Rgba16Float`: `.xyz` holds the normalized view-space
+    // normal (re-normalized with a zero-length guard so passes that leave
+    // attachment 1 as (0, 0, 0, 0) fall back to flat (0, 0, 1)), and `.a`
+    // holds the exact integer SortLayer index (0..=255) read via textureLoad
+    // so adjacent layers never bilinearly interpolate.
     let normal_sample = textureSample(sprite_normal_texture, sprite_color_sampler, in.uv);
     let normal_len_sq = dot(normal_sample.xyz, normal_sample.xyz);
     let view_normal = select(
@@ -102,6 +104,14 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
         normal_sample.xyz * inverseSqrt(max(normal_len_sq, 1e-8)),
         normal_len_sq > 1e-8,
     );
+    let normal_dims = vec2<i32>(textureDimensions(sprite_normal_texture, 0));
+    let normal_coord = clamp(
+        vec2<i32>(floor(in.uv * vec2<f32>(normal_dims))),
+        vec2<i32>(0, 0),
+        max(normal_dims - vec2<i32>(1, 1), vec2<i32>(0, 0)),
+    );
+    let layer_raw = textureLoad(sprite_normal_texture, normal_coord, 0).a;
+    let surface_sort_layer = u32(clamp(round(layer_raw), 0.0, 255.0));
 
     let raw_frag_world = view_2d.cam_uniform.xy + vec2<f32>(
         in.uv.x * 2.0 - 1.0, 1.0 - in.uv.y * 2.0) * view_2d.cam_uniform.zw;
@@ -120,7 +130,7 @@ fn fs_main(in: FullscreenOutput) -> @location(0) vec4<f32> {
     } else {
         dither_cell = vec2<i32>(floor(in.position.xy));
     }
-    let lit = evaluate_light_2d(sprite.rgb, view_normal, frag_world, dither_cell);
+    let lit = evaluate_light_2d(sprite.rgb, view_normal, frag_world, dither_cell, surface_sort_layer);
 
     return over_background(vec4<f32>(lit, sprite.a));
 }

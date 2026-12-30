@@ -22,6 +22,8 @@ field 2 ColorB
   id db4b8b82-ff7e-5196-a3fb-c0811e917b94
 field 3 Intensity
   id 04933212-f87c-547c-be2a-6b010f2df2d8
+field 4 TargetSortLayers
+  id bdc70586-464f-5b99-b14b-25777fcc73e0
 ";
 
 /// The `DescriptorId` and every `FieldId` of `DirectionalLight2D`.
@@ -40,6 +42,8 @@ field 4 DirectionX
   id b08e0096-4108-55a1-842f-9d2f44ca8aff
 field 5 DirectionY
   id dafc7482-e911-5a6c-a0e3-9fa3d4be25eb
+field 6 TargetSortLayers
+  id 55767c91-19e7-52e6-ab27-2d1d957bd4ae
 ";
 
 /// The `DescriptorId` and every `FieldId` of `PointLight2D`.
@@ -68,6 +72,8 @@ field 9 ShadowStrength
   id 79d712b4-1944-5c1c-b995-b2bb9d00f65d
 field 10 ShadowSoftness
   id c32e0091-38e8-5274-a557-6b31ae1893ac
+field 11 TargetSortLayers
+  id 4c3db4c2-3610-5297-9a5f-2001a1fe0c00
 ";
 
 /// The `DescriptorId` and every `FieldId` of `SpotLight2D`.
@@ -100,6 +106,8 @@ field 11 ShadowStrength
   id 86a45b42-44eb-54c4-9cbf-69f1830e301e
 field 12 ShadowSoftness
   id ba79bb02-2f13-50e3-bf1e-e26b96125eec
+field 13 TargetSortLayers
+  id 5b2a9f10-84da-5df9-9ca2-0c2d61c083b9
 ";
 
 /// The authored table a freshly added `AmbientLight` starts from.
@@ -207,6 +215,7 @@ fn ambient_descriptor_round_trips() {
         AmbientLight {
             color: Vec3::new(0.1, 0.2, 0.3),
             intensity: 0.4,
+            target_sort_layers: vec![SortLayer::new(1), SortLayer::new(4)],
         },
     );
 
@@ -220,6 +229,7 @@ fn ambient_descriptor_round_trips() {
     let light = world.get_component::<AmbientLight>(loaded).unwrap();
     assert_eq!(light.color, Vec3::new(0.1, 0.2, 0.3));
     assert_eq!(light.intensity, 0.4);
+    assert_eq!(light.target_sort_layers, vec![SortLayer::new(1), SortLayer::new(4)]);
 }
 
 #[test]
@@ -236,6 +246,7 @@ fn directional_descriptor_round_trips() {
             color: Vec3::new(0.8, 0.9, 1.0),
             intensity: 0.5,
             direction: Vec2::new(1.0, 0.0),
+            target_sort_layers: vec![SortLayer::new(2)],
         },
     );
 
@@ -250,6 +261,7 @@ fn directional_descriptor_round_trips() {
     assert_eq!(light.color, Vec3::new(0.8, 0.9, 1.0));
     assert_eq!(light.intensity, 0.5);
     assert_eq!(light.direction, Vec2::new(1.0, 0.0));
+    assert_eq!(light.target_sort_layers, vec![SortLayer::new(2)]);
 }
 
 #[test]
@@ -272,6 +284,7 @@ fn point_descriptor_round_trips() {
             casts_shadows: false,
             shadow_strength: 0.4,
             shadow_softness: 0.6,
+            target_sort_layers: vec![SortLayer::new(0), SortLayer::new(3), SortLayer::new(255)],
         },
     );
 
@@ -292,6 +305,10 @@ fn point_descriptor_round_trips() {
     assert!(!light.casts_shadows);
     assert_eq!(light.shadow_strength, 0.4);
     assert_eq!(light.shadow_softness, 0.6);
+    assert_eq!(
+        light.target_sort_layers,
+        vec![SortLayer::new(0), SortLayer::new(3), SortLayer::new(255)]
+    );
 }
 
 #[test]
@@ -420,6 +437,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
             casts_shadows: false,
             shadow_strength: 0.4,
             shadow_softness: 0.7,
+            target_sort_layers: vec![SortLayer::new(5), SortLayer::new(9)],
         },
     );
 
@@ -442,6 +460,7 @@ fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
     assert!(!light.casts_shadows);
     assert_eq!(light.shadow_strength, 0.4);
     assert_eq!(light.shadow_softness, 0.7);
+    assert_eq!(light.target_sort_layers, vec![SortLayer::new(5), SortLayer::new(9)]);
 }
 
 #[test]
@@ -459,4 +478,53 @@ fn spot_light_absent_fields_decode_to_defaults() {
         &*world.get_component::<SpotLight2D>(entity).unwrap(),
         &SpotLight2D::default()
     );
+}
+
+#[test]
+fn target_sort_layers_omits_default_key_normalizes_and_rejects_bad_elements() {
+    let mut world = World::new();
+    world.register_component::<PointLight2D>("PointLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_point_light_2d_descriptor(&mut registry);
+    let descriptor = registry.get_by_name("PointLight2D").unwrap();
+
+    let default_entity = world.spawn();
+    world.add_component(default_entity, PointLight2D::default());
+    let serialized = (descriptor.serialize_fn.as_ref().unwrap())(&world, default_entity)
+        .unwrap()
+        .expect("PointLight2D is present");
+    assert!(
+        serialized.as_table().unwrap().get("TargetSortLayers").is_none(),
+        "empty TargetSortLayers must stay absent on save"
+    );
+
+    let mut table = Table::new();
+    table.insert(
+        "TargetSortLayers".into(),
+        Value::Array(vec![Value::Integer(5), Value::Integer(1), Value::Integer(5)]),
+    );
+    let norm_entity = world.spawn();
+    (descriptor.deserialize_fn)(&mut world, norm_entity, &Value::Table(table)).unwrap();
+    assert_eq!(
+        world
+            .get_component::<PointLight2D>(norm_entity)
+            .unwrap()
+            .target_sort_layers(),
+        &[SortLayer::new(1), SortLayer::new(5)]
+    );
+
+    for bad in [
+        Value::Integer(3),
+        Value::Array(vec![Value::Integer(-1)]),
+        Value::Array(vec![Value::Integer(256)]),
+        Value::Array(vec![Value::String("bad".into())]),
+    ] {
+        let mut bad_table = Table::new();
+        bad_table.insert("TargetSortLayers".into(), bad);
+        let bad_entity = world.spawn();
+        assert!(
+            (descriptor.deserialize_fn)(&mut world, bad_entity, &Value::Table(bad_table)).is_err(),
+            "invalid TargetSortLayers must fail deserialization"
+        );
+    }
 }

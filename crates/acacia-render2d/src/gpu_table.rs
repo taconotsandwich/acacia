@@ -28,7 +28,7 @@ use glam::Vec2;
 use crate::atlas_index::SpriteAtlasIndex;
 use crate::effective_sprite::EffectiveSpriteContributor;
 use crate::frame_prep::PreparedAtlas;
-use crate::instance::{pack_flags_atlas, pack_region_uv, quantize_color, quantize_unorm16};
+use crate::instance::{pack_flags_atlas_with_layer, pack_region_uv, quantize_color, quantize_unorm16};
 use crate::render_feature::{compose_affine, effective_pivot, sprite_size_world};
 use crate::renderer::{SpriteFilterMode, SpriteRenderer};
 use crate::sorting_group::{SortingGroupIndex, SortingGroupSnapshotEntry};
@@ -303,7 +303,6 @@ pub(crate) fn build_gpu_sprite_record_grouped(
         renderer.fill.b,
         renderer.fill.a,
     ]));
-    let flags_atlas = pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index);
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
     let (eff_layer, eff_order, eff_translucent, eff_sort_mode, eff_sort_pos, entity_gen, entity_index, in_group) =
         match group {
@@ -328,6 +327,7 @@ pub(crate) fn build_gpu_sprite_record_grouped(
                 false,
             ),
         };
+    let flags_atlas = pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index());
     let mut sort_meta = encode_sort_meta(
         eff_layer,
         eff_order,
@@ -413,7 +413,6 @@ pub(crate) fn build_gpu_sprite_patch_record(
         renderer.fill.b,
         renderer.fill.a,
     ]));
-    let flags_atlas = pack_flags_atlas(renderer.flip_x(), renderer.flip_y(), atlas_index);
     let alpha_straight = atlas.alpha_mode == SpriteAlphaEncoding::Straight;
     let (eff_layer, eff_order, eff_translucent, eff_sort_mode, eff_sort_pos, entity_gen, entity_index, in_group) =
         match group {
@@ -438,6 +437,7 @@ pub(crate) fn build_gpu_sprite_patch_record(
                 false,
             ),
         };
+    let flags_atlas = pack_flags_atlas_with_layer(renderer.flip_x(), renderer.flip_y(), atlas_index, eff_layer.index());
     let mut sort_meta = encode_sort_meta(
         eff_layer,
         eff_order,

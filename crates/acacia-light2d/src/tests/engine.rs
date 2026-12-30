@@ -231,3 +231,63 @@ fn a_shadow_caster_refuses_non_finite_points_and_keeps_its_shape() {
     caster.set_shape(Vec::new()).unwrap();
     assert!(caster.shape().is_empty());
 }
+
+#[test]
+fn target_sort_layers_deduplicates_sorts_and_round_trips_bitset_on_every_light() {
+    let input = vec![
+        SortLayer::new(255),
+        SortLayer::new(3),
+        SortLayer::new(0),
+        SortLayer::new(3),
+        SortLayer::new(128),
+        SortLayer::new(127),
+        SortLayer::new(31),
+        SortLayer::new(32),
+        SortLayer::new(0),
+    ];
+    let expected = vec![
+        SortLayer::new(0),
+        SortLayer::new(3),
+        SortLayer::new(31),
+        SortLayer::new(32),
+        SortLayer::new(127),
+        SortLayer::new(128),
+        SortLayer::new(255),
+    ];
+
+    let mut point = PointLight2D::default();
+    assert!(point.target_sort_layers().is_empty());
+    point.set_target_sort_layers(input.clone());
+    assert_eq!(point.target_sort_layers(), expected.as_slice());
+    assert_eq!(PointLight2D::default().with_target_sort_layers(input.clone()), point);
+
+    let mut spot = SpotLight2D::default();
+    assert!(spot.target_sort_layers().is_empty());
+    spot.set_target_sort_layers(input.clone());
+    assert_eq!(spot.target_sort_layers(), expected.as_slice());
+    assert_eq!(SpotLight2D::default().with_target_sort_layers(input.clone()), spot);
+
+    let mut dir = DirectionalLight2D::default();
+    assert!(dir.target_sort_layers().is_empty());
+    dir.set_target_sort_layers(input.clone());
+    assert_eq!(dir.target_sort_layers(), expected.as_slice());
+    assert_eq!(
+        DirectionalLight2D::default().with_target_sort_layers(input.clone()),
+        dir
+    );
+
+    let mut amb = AmbientLight::default();
+    assert!(amb.target_sort_layers().is_empty());
+    amb.set_target_sort_layers(input.clone());
+    assert_eq!(amb.target_sort_layers(), expected.as_slice());
+    assert_eq!(AmbientLight::default().with_target_sort_layers(input), amb);
+
+    assert_eq!(sort_layers_to_bitset(&[]), [0u32; 8]);
+    assert!(bitset_to_sort_layers([0u32; 8]).is_empty());
+    let bits = sort_layers_to_bitset(&expected);
+    assert_eq!(bitset_to_sort_layers(bits), expected);
+
+    let all: Vec<SortLayer> = (0..=u8::MAX).map(SortLayer::new).collect();
+    assert_eq!(sort_layers_to_bitset(&all), [u32::MAX; 8]);
+    assert_eq!(bitset_to_sort_layers([u32::MAX; 8]), all);
+}

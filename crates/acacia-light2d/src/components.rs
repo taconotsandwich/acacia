@@ -6,6 +6,7 @@
 //! — games that want physically-based units should scale by the camera exposure
 //! in a post-pass.
 
+use acacia_app::SortLayer;
 use acacia_core::Color;
 use acacia_ecs::{Component, Resource};
 use glam::{Vec2, Vec3};
@@ -80,6 +81,13 @@ pub struct PointLight2D {
     #[serde(default)]
     #[node_component(rename = "ShadowSoftness", default = 0.0)]
     pub(crate) shadow_softness: f32,
+    /// Sort layers this light affects. Empty lights every sort layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[node_component(
+        rename = "TargetSortLayers",
+        group = crate::node_descriptors::lights::TargetSortLayersField
+    )]
+    pub(crate) target_sort_layers: Vec<SortLayer>,
 }
 
 impl Default for PointLight2D {
@@ -94,6 +102,7 @@ impl Default for PointLight2D {
             casts_shadows: true,
             shadow_strength: 1.0,
             shadow_softness: 0.0,
+            target_sort_layers: Vec::new(),
         }
     }
 }
@@ -270,6 +279,39 @@ impl PointLight2D {
         self.set_shadow_softness(shadow_softness)?;
         Ok(self)
     }
+
+    /// Sort layers this light affects, stored sorted by ascending index and
+    /// deduplicated. An empty slice lights every sort layer.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn target_sort_layers(&self) -> &[SortLayer] {
+        &self.target_sort_layers
+    }
+
+    /// Restrict this light to the given sort layers (or every layer when
+    /// empty). Layers are stored sorted by ascending index and deduplicated.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn set_target_sort_layers(&mut self, layers: Vec<SortLayer>) {
+        let layers = engine::check_set_point_light_2d_target_sort_layers(self, layers);
+        engine::apply_set_point_light_2d_target_sort_layers(self, layers);
+    }
+
+    /// This light restricted to the given sort layers (or every layer when
+    /// empty).
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    #[must_use]
+    pub fn with_target_sort_layers(mut self, layers: Vec<SortLayer>) -> Self {
+        self.set_target_sort_layers(layers);
+        self
+    }
 }
 
 /// Emits light in a 2D cone from a single point.
@@ -348,6 +390,13 @@ pub struct SpotLight2D {
     #[serde(default)]
     #[node_component(rename = "ShadowSoftness", default = 0.0)]
     pub(crate) shadow_softness: f32,
+    /// Sort layers this light affects. Empty lights every sort layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[node_component(
+        rename = "TargetSortLayers",
+        group = crate::node_descriptors::lights::TargetSortLayersField
+    )]
+    pub(crate) target_sort_layers: Vec<SortLayer>,
 }
 
 impl Default for SpotLight2D {
@@ -364,6 +413,7 @@ impl Default for SpotLight2D {
             casts_shadows: true,
             shadow_strength: 1.0,
             shadow_softness: 0.0,
+            target_sort_layers: Vec::new(),
         }
     }
 }
@@ -585,6 +635,39 @@ impl SpotLight2D {
         self.set_shadow_softness(shadow_softness)?;
         Ok(self)
     }
+
+    /// Sort layers this light affects, stored sorted by ascending index and
+    /// deduplicated. An empty slice lights every sort layer.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn target_sort_layers(&self) -> &[SortLayer] {
+        &self.target_sort_layers
+    }
+
+    /// Restrict this light to the given sort layers (or every layer when
+    /// empty). Layers are stored sorted by ascending index and deduplicated.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn set_target_sort_layers(&mut self, layers: Vec<SortLayer>) {
+        let layers = engine::check_set_spot_light_2d_target_sort_layers(self, layers);
+        engine::apply_set_spot_light_2d_target_sort_layers(self, layers);
+    }
+
+    /// This light restricted to the given sort layers (or every layer when
+    /// empty).
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    #[must_use]
+    pub fn with_target_sort_layers(mut self, layers: Vec<SortLayer>) -> Self {
+        self.set_target_sort_layers(layers);
+        self
+    }
 }
 
 /// Emits light along a fixed direction across the whole scene.
@@ -607,6 +690,13 @@ pub struct DirectionalLight2D {
         group = crate::node_descriptors::lights::LightDirectionKeys
     )]
     pub(crate) direction: Vec2,
+    /// Sort layers this light affects. Empty lights every sort layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[node_component(
+        rename = "TargetSortLayers",
+        group = crate::node_descriptors::lights::TargetSortLayersField
+    )]
+    pub(crate) target_sort_layers: Vec<SortLayer>,
 }
 
 impl Default for DirectionalLight2D {
@@ -615,6 +705,7 @@ impl Default for DirectionalLight2D {
             color: Vec3::ONE,
             intensity: 1.0,
             direction: Vec2::NEG_Y,
+            target_sort_layers: Vec::new(),
         }
     }
 }
@@ -672,6 +763,39 @@ impl DirectionalLight2D {
         self.set_direction(direction)?;
         Ok(self)
     }
+
+    /// Sort layers this light affects, stored sorted by ascending index and
+    /// deduplicated. An empty slice lights every sort layer.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn target_sort_layers(&self) -> &[SortLayer] {
+        &self.target_sort_layers
+    }
+
+    /// Restrict this light to the given sort layers (or every layer when
+    /// empty). Layers are stored sorted by ascending index and deduplicated.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn set_target_sort_layers(&mut self, layers: Vec<SortLayer>) {
+        let layers = engine::check_set_directional_light_2d_target_sort_layers(self, layers);
+        engine::apply_set_directional_light_2d_target_sort_layers(self, layers);
+    }
+
+    /// This light restricted to the given sort layers (or every layer when
+    /// empty).
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    #[must_use]
+    pub fn with_target_sort_layers(mut self, layers: Vec<SortLayer>) -> Self {
+        self.set_target_sort_layers(layers);
+        self
+    }
 }
 
 /// Constant background light that applies uniformly to all lit sprites.
@@ -693,6 +817,13 @@ pub struct AmbientLight {
     pub(crate) color: Vec3,
     #[node_component(rename = "Intensity", default = 1.0)]
     pub(crate) intensity: f32,
+    /// Sort layers this light affects. Empty lights every sort layer.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    #[node_component(
+        rename = "TargetSortLayers",
+        group = crate::node_descriptors::lights::TargetSortLayersField
+    )]
+    pub(crate) target_sort_layers: Vec<SortLayer>,
 }
 
 impl Default for AmbientLight {
@@ -700,6 +831,7 @@ impl Default for AmbientLight {
         Self {
             color: Vec3::ONE,
             intensity: 1.0,
+            target_sort_layers: Vec::new(),
         }
     }
 }
@@ -738,6 +870,39 @@ impl AmbientLight {
     pub fn with_intensity(mut self, intensity: f32) -> Result<Self, Light2DError> {
         self.set_intensity(intensity)?;
         Ok(self)
+    }
+
+    /// Sort layers this light affects, stored sorted by ascending index and
+    /// deduplicated. An empty slice lights every sort layer.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn target_sort_layers(&self) -> &[SortLayer] {
+        &self.target_sort_layers
+    }
+
+    /// Restrict this light to the given sort layers (or every layer when
+    /// empty). Layers are stored sorted by ascending index and deduplicated.
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    pub fn set_target_sort_layers(&mut self, layers: Vec<SortLayer>) {
+        let layers = engine::check_set_ambient_light_target_sort_layers(self, layers);
+        engine::apply_set_ambient_light_target_sort_layers(self, layers);
+    }
+
+    /// This light restricted to the given sort layers (or every layer when
+    /// empty).
+    ///
+    /// Custom sprite shaders only output colour without the lit normal/layer
+    /// attachment, so their pixels count as sort layer 0; a light that targets
+    /// only other layers does not light them.
+    #[must_use]
+    pub fn with_target_sort_layers(mut self, layers: Vec<SortLayer>) -> Self {
+        self.set_target_sort_layers(layers);
+        self
     }
 }
 

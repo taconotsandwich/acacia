@@ -177,6 +177,7 @@ fn sprite_instance_normalizes_an_offset_region_by_each_atlas_dimension() {
         &sprite,
         &atlas,
         0,
+        0,
     );
 
     assert_eq!(instance.region_uv, [8192, 8192, 24576, 24576]);

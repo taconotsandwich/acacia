@@ -9,6 +9,8 @@ struct GpuLight2D {
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
     shadow_cone:     vec4<f32>,
+    target_layers_lo: vec4<u32>,
+    target_layers_hi: vec4<u32>,
 };
 
 struct LightBuffer2D {

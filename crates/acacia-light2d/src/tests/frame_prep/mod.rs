@@ -73,6 +73,8 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(ambient.position_range, [0.0; 4]);
     assert_eq!(ambient.spot_angles, [0.0; 4]);
     assert_eq!(ambient.shadow_cone, [0.0; 4]);
+    assert_eq!(ambient.target_layers_lo, [u32::MAX; 4]);
+    assert_eq!(ambient.target_layers_hi, [u32::MAX; 4]);
 
     assert_eq!(directional.color_intensity, [1.0, 1.0, 1.0, 2.0]);
     let [x, y, z, kind] = directional.direction_type;
@@ -81,6 +83,8 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(directional.position_range, [0.0; 4]);
     assert_eq!(directional.spot_angles, [0.0; 4]);
     assert_eq!(directional.shadow_cone, [0.0; 4]);
+    assert_eq!(directional.target_layers_lo, [u32::MAX; 4]);
+    assert_eq!(directional.target_layers_hi, [u32::MAX; 4]);
 
     assert_eq!(point.color_intensity, [1.0, 1.0, 1.0, 3.0]);
     assert_eq!(point.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
@@ -95,6 +99,8 @@ fn a_white_light_uploads_as_it_is() {
         [0.6, 0.3, 0.0, 0.0],
         "point light packs shadow_strength and shadow_softness"
     );
+    assert_eq!(point.target_layers_lo, [u32::MAX; 4]);
+    assert_eq!(point.target_layers_hi, [u32::MAX; 4]);
 }
 
 #[test]
@@ -210,4 +216,51 @@ fn spot_light_uploads_aimed_by_world_rotation_ignoring_negative_scale() {
     assert_eq!(spot.direction_type[3], LIGHT_2D_TYPE_SPOT);
     assert_eq!(spot.spot_angles, [1.5, 0.0, 3.0, 0.5]);
     assert_eq!(spot.shadow_cone, [0.6, 0.3, 0.25_f32.cos(), 0.75_f32.cos()]);
+    assert_eq!(spot.target_layers_lo, [u32::MAX; 4]);
+    assert_eq!(spot.target_layers_hi, [u32::MAX; 4]);
+}
+
+#[test]
+fn target_sort_layers_upload_exact_256_bit_masks_for_all_light_kinds() {
+    let mut world = World::new();
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<AmbientLight>("AmbientLight");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    world.register_component::<SpotLight2D>("SpotLight2D");
+
+    let e_amb = world.spawn();
+    world.add_component(
+        e_amb,
+        AmbientLight::default().with_target_sort_layers(vec![SortLayer::new(0), SortLayer::new(128)]),
+    );
+    let e_dir = world.spawn();
+    world.add_component(e_dir, WorldTransform2D::default());
+    world.add_component(
+        e_dir,
+        DirectionalLight2D::default().with_target_sort_layers(vec![SortLayer::new(31), SortLayer::new(32)]),
+    );
+    let e_pt = world.spawn();
+    world.add_component(e_pt, WorldTransform2D::default());
+    world.add_component(
+        e_pt,
+        PointLight2D::default().with_target_sort_layers(vec![SortLayer::new(3), SortLayer::new(255)]),
+    );
+    let e_sp = world.spawn();
+    world.add_component(e_sp, WorldTransform2D::default());
+    world.add_component(
+        e_sp,
+        SpotLight2D::default().with_target_sort_layers(vec![SortLayer::new(127), SortLayer::new(200)]),
+    );
+
+    let records = visible_lights(&world, None);
+    assert_eq!(records.len(), 4);
+    assert_eq!(records[0].target_layers_lo, [1, 0, 0, 0]);
+    assert_eq!(records[0].target_layers_hi, [1, 0, 0, 0]);
+    assert_eq!(records[1].target_layers_lo, [1 << 31, 1, 0, 0]);
+    assert_eq!(records[1].target_layers_hi, [0, 0, 0, 0]);
+    assert_eq!(records[2].target_layers_lo, [1 << 3, 0, 0, 0]);
+    assert_eq!(records[2].target_layers_hi, [0, 0, 0, 1 << 31]);
+    assert_eq!(records[3].target_layers_lo, [0, 0, 0, 1 << 31]);
+    assert_eq!(records[3].target_layers_hi, [0, 0, 1 << 8, 0]);
 }

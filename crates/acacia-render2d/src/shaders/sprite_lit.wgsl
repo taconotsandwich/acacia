@@ -36,11 +36,12 @@ struct VertexOutput {
     @location(5) bitangent: vec3<f32>,
     @location(6) fill: vec4<f32>,
     @location(7) world_position: vec2<f32>,
+    @location(8) @interpolate(flat) sort_layer: u32,
 #ifdef BINDLESS
-    @location(8) @interpolate(flat) atlas_index: u32,
-    @location(9) @interpolate(flat) normal_index: u32,
-    @location(10) @interpolate(flat) alpha_straight: u32,
-    @location(11) @interpolate(flat) filter_linear: u32,
+    @location(9) @interpolate(flat) atlas_index: u32,
+    @location(10) @interpolate(flat) normal_index: u32,
+    @location(11) @interpolate(flat) alpha_straight: u32,
+    @location(12) @interpolate(flat) filter_linear: u32,
 #endif
 };
 
@@ -89,9 +90,10 @@ fn vs_main(in: VertexInput, @builtin(instance_index) instance_index: u32) -> Ver
     let bitangent_xy = vec2<f32>(in.affine_row0.y, in.affine_row1.y) * flip_sign_y;
     out.tangent = safe_normalize(vec3<f32>(tangent_xy, 0.0), vec3<f32>(1.0, 0.0, 0.0));
     out.bitangent = safe_normalize(vec3<f32>(bitangent_xy, 0.0), vec3<f32>(0.0, 1.0, 0.0));
+    out.sort_layer = (in.flags_atlas >> 24u) & 0xFFu;
 #ifdef BINDLESS
     let packed_meta = sorted_meta[instance_index];
-    out.atlas_index = (in.flags_atlas >> 8u) & 0x00FFFFFFu;
+    out.atlas_index = (in.flags_atlas >> 8u) & 0xFFFFu;
     out.normal_index = packed_meta & 0xFFFFu;
     out.alpha_straight = (packed_meta >> 16u) & 1u;
     out.filter_linear = (packed_meta >> 17u) & 1u;
@@ -159,14 +161,18 @@ fn fs_main(in: VertexOutput) -> FragmentOutput {
     let rgb = filled;
 #endif
 #endif
+    let out_alpha = sampled.a * tint_linear.a;
 #ifdef FORWARD_LIGHTING
     let dither_cell = vec2<i32>(floor(in.clip_position.xy));
-    let lit = evaluate_light_2d(rgb, view_normal, in.world_position, dither_cell);
-    return vec4<f32>(lit, sampled.a * tint_linear.a);
+    let lit = evaluate_light_2d(rgb, view_normal, in.world_position, dither_cell, in.sort_layer);
+    return vec4<f32>(lit, out_alpha);
 #else
+    if (out_alpha <= 0.0) {
+        discard;
+    }
     var out: FragmentOutput;
-    out.color = vec4<f32>(rgb, sampled.a * tint_linear.a);
-    out.normal = vec4<f32>(view_normal, 1.0);
+    out.color = vec4<f32>(rgb, out_alpha);
+    out.normal = vec4<f32>(view_normal, f32(in.sort_layer));
     return out;
 #endif
 }

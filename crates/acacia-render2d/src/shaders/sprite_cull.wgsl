@@ -183,7 +183,7 @@ fn cs_cull(@builtin(global_invocation_id) gid: vec3<u32>) {
     let layer = rec.sort_meta & 0xFFu;
     let order_biased = (rec.sort_meta >> 8u) & 0xFFFFu;
     let translucent = (rec.sort_meta >> 24u) & 1u;
-    let atlas_index = (rec.flags_atlas >> 8u) & 0x00FFFFFFu;
+    let atlas_index = (rec.flags_atlas >> 8u) & 0xFFFFu;
 
     let w0 = (layer << 24u) | (order_biased << 8u) | (depth_bits >> 24u);
     var w1: u32;

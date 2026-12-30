@@ -15,7 +15,7 @@ use crate::atlas_index::{SpriteAtlasIndex, SpriteNormalIndex};
 use crate::atlas_upload::SpriteAtlasTextures;
 use crate::effective_sprite::resolve_effective_sprite;
 use crate::frame_prep::SpriteNormalMapBindings;
-use crate::instance::pack_flags_atlas;
+use crate::instance::pack_flags_atlas_with_layer;
 use crate::parallax::{ParallaxOffset, ParallaxPhase};
 use crate::polygon_mesh::valid_sprite_mesh;
 use crate::render_feature::{resolve_atlas_asset, resolve_sprite_asset};
@@ -845,7 +845,8 @@ impl SpriteGpuTable {
             let rec = &mut self.records[slot];
             let flip_x = (rec.flags_atlas & 1) != 0;
             let flip_y = (rec.flags_atlas & 2) != 0;
-            let new_flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
+            let sort_layer = (rec.sort_meta & 0xFF) as u8;
+            let new_flags_atlas = pack_flags_atlas_with_layer(flip_x, flip_y, new_idx, sort_layer);
             let ready = entry.texture != GpuTextureId::PLACEHOLDER;
             let alpha_straight = entry.alpha_mode == SpriteAlphaEncoding::Straight;
             let filter_linear = new_effective_filter == FilterMode::Linear;
@@ -889,7 +890,7 @@ impl SpriteGpuTable {
                 rec.atlas_ready = ready;
                 rec.alpha_mode = entry.alpha_mode;
                 rec.effective_filter = resolve_slot_filter_mode(rec.filter_override, entry.filter_mode);
-                rec.instance.flags_atlas = pack_flags_atlas(false, false, new_idx);
+                rec.instance.flags_atlas = pack_flags_atlas_with_layer(false, false, new_idx, rec.sort_layer.index());
                 if became_drawable {
                     rec.previous = rec.instance;
                 }
@@ -911,7 +912,7 @@ impl SpriteGpuTable {
                 rec.effective_filter = resolve_slot_filter_mode(rec.filter_override, entry.filter_mode);
                 let flip_x = (rec.instance.flags_atlas & 1) != 0;
                 let flip_y = (rec.instance.flags_atlas & 2) != 0;
-                rec.instance.flags_atlas = pack_flags_atlas(flip_x, flip_y, new_idx);
+                rec.instance.flags_atlas = pack_flags_atlas_with_layer(flip_x, flip_y, new_idx, rec.sort_layer.index());
             }
         }
 
