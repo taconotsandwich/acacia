@@ -119,10 +119,10 @@ fn declared_tools_follow_builtins_in_order_with_project_icons() {
             .unwrap()
     };
     let rect = |handle| acacia_ui_mount::presentation_element_rect(&app.world, document, handle).unwrap();
-    let scale = rect(document.element_handle(&app.world, "viewport-tool-scale").unwrap());
+    let rect_tool = rect(document.element_handle(&app.world, "viewport-tool-rect").unwrap());
     let early = rect(button("early"));
     let late = rect(button("late"));
-    assert!(scale.x < early.x && early.x < late.x);
+    assert!(rect_tool.x < early.x && early.x < late.x);
     assert_eq!(early.width.get(), 20.0);
     let containers = [button("early"), button("late")];
     drop(store);

@@ -157,17 +157,19 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
         (panel.x, panel.y),
         "no title or toolbar row sits over the view"
     );
-    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 175.0, 24.0]);
+    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 217.0, 24.0]);
     let pill = rect(&app, entity, "viewport-tools");
     for (id, x) in [
         ("viewport-tool-select", 2.0),
         ("viewport-tool-move", 23.0),
         ("viewport-tool-rotate", 44.0),
         ("viewport-tool-scale", 65.0),
-        ("viewport-view-3d", 88.0),
-        ("viewport-view-2d", 109.0),
-        ("viewport-camera-effects", 130.0),
-        ("viewport-frame", 153.0),
+        ("viewport-tool-universal", 86.0),
+        ("viewport-tool-rect", 107.0),
+        ("viewport-view-3d", 130.0),
+        ("viewport-view-2d", 151.0),
+        ("viewport-camera-effects", 172.0),
+        ("viewport-frame", 195.0),
     ] {
         assert_eq!(place(&app, entity, id, pill), [x, 2.0, 20.0, 20.0], "{id}");
     }
@@ -177,6 +179,8 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
         ("viewport-tool-move", "Move tool"),
         ("viewport-tool-rotate", "Rotate tool"),
         ("viewport-tool-scale", "Scale tool"),
+        ("viewport-tool-universal", "Universal tool"),
+        ("viewport-tool-rect", "Rect tool"),
         ("viewport-view-3d", "3D view"),
         ("viewport-view-2d", "2D view"),
         ("viewport-camera-effects", "Follow Game camera effects"),
@@ -184,6 +188,13 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
     ] {
         assert_eq!(hint(&mut app, entity, id).as_deref(), Some(words), "{id}");
     }
+    press(&mut app, entity, "viewport-tool-universal");
+    assert_eq!(state(&app, entity, "viewport-tool-universal"), (true, true, true));
+    assert_eq!(thread.handle().read().snapshot.active_tool.as_str(), "universal");
+    press(&mut app, entity, "viewport-tool-rect");
+    assert_eq!(state(&app, entity, "viewport-tool-rect"), (true, true, true));
+    assert!(!state(&app, entity, "viewport-tool-universal").2);
+    assert_eq!(thread.handle().read().snapshot.active_tool.as_str(), "rect");
     app.shutdown().unwrap();
     thread.stop().unwrap();
 }
@@ -192,9 +203,9 @@ fn world_tools_float_in_a_pill_over_the_world_view() {
 fn a_project_without_rendering_has_no_view_chips() {
     let (_temp, mut app, thread, entity) = project(&[]);
     let view = rect(&app, entity, "world-input");
-    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 110.0, 24.0]);
+    assert_eq!(place(&app, entity, "viewport-tools", view), [8.0, 8.0, 152.0, 24.0]);
     let pill = rect(&app, entity, "viewport-tools");
-    assert_eq!(place(&app, entity, "viewport-frame", pill), [88.0, 2.0, 20.0, 20.0]);
+    assert_eq!(place(&app, entity, "viewport-frame", pill), [130.0, 2.0, 20.0, 20.0]);
     assert!(!state(&app, entity, "viewport-view-3d").0);
     assert!(!state(&app, entity, "viewport-view-2d").0);
     assert_eq!(
