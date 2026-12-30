@@ -451,6 +451,7 @@ pub const DEFAULT_COMPONENT_DESCRIPTOR_KEYS: &[(&str, &str)] = &[
     ("Collider2D", "acacia.physics2d.Collider2D"),
     ("CharacterController2D", "acacia.physics2d.CharacterController2D"),
     ("PointLight2D", "acacia.render2d.PointLight2D"),
+    ("SpotLight2D", "acacia.render2d.SpotLight2D"),
     ("DirectionalLight2D", "acacia.render2d.DirectionalLight2D"),
     ("AmbientLight", "acacia.render2d.AmbientLight"),
     ("ShadowCaster", "acacia.render2d.ShadowCaster"),

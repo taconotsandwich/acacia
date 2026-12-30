@@ -103,6 +103,14 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
                 );
             }
         });
+        let tooltip = field.tooltip.as_ref().map(|tooltip| {
+            quote! {
+                #[cfg(any(feature = "authoring", test))]
+                field.attributes.push(
+                    ::acacia_node::node_component::__derive::desc::FieldAttribute::tooltip(#tooltip),
+                );
+            }
+        });
         quote! {
             {
                 #[allow(unused_mut)]
@@ -112,6 +120,7 @@ fn emit_descriptor(container: &ContainerAttrs, fields: &[FieldAttrs]) -> TokenSt
                     <#ty as ::acacia_node::DescriptorField>::descriptor_field_type(),
                 );
                 #(#attributes)*
+                #tooltip
                 descriptor.fields.push(field);
             }
         }

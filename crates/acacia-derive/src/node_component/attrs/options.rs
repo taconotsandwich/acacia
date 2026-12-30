@@ -39,6 +39,8 @@ pub(super) struct FieldOptions {
     #[darling(multiple)]
     pub attribute: Vec<LitStr>,
     #[darling(multiple)]
+    pub tooltip: Vec<LitStr>,
+    #[darling(multiple)]
     pub group: Vec<Bare<Path>>,
 }
 

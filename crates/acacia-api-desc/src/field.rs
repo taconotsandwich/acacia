@@ -282,6 +282,13 @@ impl FieldAttribute {
             arguments: serde_json::Value::Null,
         }
     }
+
+    pub fn tooltip(text: impl Into<String>) -> Self {
+        Self {
+            name: "Tooltip".into(),
+            arguments: serde_json::json!({ "text": text.into() }),
+        }
+    }
 }
 
 #[cfg(feature = "authoring")]

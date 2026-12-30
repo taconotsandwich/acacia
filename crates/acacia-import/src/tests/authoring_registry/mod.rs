@@ -111,6 +111,8 @@ fn authoring_registry_resolves_authorable_component_names() {
         "VolumetricFog",
         #[cfg(feature = "acacia-lighting2d")]
         "PointLight2D",
+        #[cfg(feature = "acacia-lighting2d")]
+        "SpotLight2D",
         #[cfg(feature = "acacia-particles3d")]
         "CpuParticleSystem3D",
         #[cfg(feature = "acacia-particles3d")]
@@ -223,6 +225,8 @@ fn spot_check_descriptor_attributions() {
     // 2D lights are their own package, not render2d.
     #[cfg(feature = "acacia-lighting2d")]
     assert_eq!(owner_of("PointLight2D"), &["acacia-lighting2d"][..]);
+    #[cfg(feature = "acacia-lighting2d")]
+    assert_eq!(owner_of("SpotLight2D"), &["acacia-lighting2d"][..]);
     #[cfg(feature = "acacia-rendering3d")]
     assert_eq!(owner_of("Camera3D"), &["acacia-rendering3d"][..]);
     // The 3D particle systems are particles3d only.

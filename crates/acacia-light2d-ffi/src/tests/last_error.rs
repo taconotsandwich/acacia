@@ -74,6 +74,14 @@ fn every_error_crosses_as_the_byte_its_generated_twin_has() {
             Light2DError::ShadowSoftnessOutOfRange,
             FfiLight2DError::SHADOW_SOFTNESS_OUT_OF_RANGE,
         ),
+        (
+            Light2DError::SpotAngleOutOfRange,
+            FfiLight2DError::SPOT_ANGLE_OUT_OF_RANGE,
+        ),
+        (
+            Light2DError::InnerAngleExceedsOuter,
+            FfiLight2DError::INNER_ANGLE_EXCEEDS_OUTER,
+        ),
     ] {
         assert_eq!(error as u8, twin.0, "{error:?}");
     }

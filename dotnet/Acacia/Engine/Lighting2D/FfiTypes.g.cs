@@ -16,6 +16,8 @@ public enum Light2DError : byte
     ShapeOutOfRange = 6,
     ShadowStrengthOutOfRange = 7,
     ShadowSoftnessOutOfRange = 8,
+    SpotAngleOutOfRange = 9,
+    InnerAngleExceedsOuter = 10,
 }
 
 #endif

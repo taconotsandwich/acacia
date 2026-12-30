@@ -644,6 +644,17 @@ fn descriptor_accepts_a_named_editor_icon() {
 
 #[test]
 #[cfg(feature = "authoring")]
+fn tooltip_field_attribute_packs_text_argument() {
+    let attribute = FieldAttribute::tooltip("Half-angle in radians.");
+    assert_eq!(attribute.name, "Tooltip");
+    assert_eq!(
+        attribute.arguments,
+        serde_json::json!({ "text": "Half-angle in radians." })
+    );
+}
+
+#[test]
+#[cfg(feature = "authoring")]
 fn narrow_integer_field_types_round_trip_at_schema_zero() {
     let key = DescriptorKey::new("acacia.test.NarrowInts").unwrap();
     let json = serde_json::json!({

@@ -70,6 +70,38 @@ field 10 ShadowSoftness
   id c32e0091-38e8-5274-a557-6b31ae1893ac
 ";
 
+/// The `DescriptorId` and every `FieldId` of `SpotLight2D`.
+const SPOT_DESCRIPTOR_PIN: &str = "\
+key acacia.render2d.SpotLight2D
+id efe20d58-e5fe-5ae6-a58d-91ba18813dcb
+field 0 ColorR
+  id 78906c27-a3e6-576b-ab94-a567960a1eeb
+field 1 ColorG
+  id 5d132ac2-fbed-5858-9e09-f558dcd1c258
+field 2 ColorB
+  id 4bef9bbe-c905-55da-b6bd-fcae5aafd3a4
+field 3 Intensity
+  id e1ed3f61-7bed-5a37-ac58-bcf54e0e5319
+field 4 Radius
+  id 18f9eb7e-80ea-5137-a8da-83bfd4f91277
+field 5 Falloff
+  id 81cce4f4-97e2-5f10-99e4-03e9b5b4449a
+field 6 InnerAngle
+  id 39fc5ccb-dc26-5a96-bb37-16605e529ef1
+field 7 OuterAngle
+  id f0b720fc-a875-532a-8a1e-f552b737ae13
+field 8 FalloffBands
+  id fb788cf9-9e76-536d-85d3-1afdd04172b8
+field 9 Dither
+  id 192a9817-ce2c-5791-88d1-c0f55e440dd6
+field 10 CastsShadows
+  id 7366012f-e656-5e89-b661-1a98374f5101
+field 11 ShadowStrength
+  id 86a45b42-44eb-54c4-9cbf-69f1830e301e
+field 12 ShadowSoftness
+  id ba79bb02-2f13-50e3-bf1e-e26b96125eec
+";
+
 /// The authored table a freshly added `AmbientLight` starts from.
 const AMBIENT_DEFAULT_VALUE_PIN: &str = "\
 table
@@ -127,6 +159,14 @@ fn point_descriptor_ids_are_unchanged() {
     assert_eq!(
         descriptor_id_report(&PointLight2D::component_descriptor()),
         POINT_DESCRIPTOR_PIN
+    );
+}
+
+#[test]
+fn spot_descriptor_ids_are_unchanged() {
+    assert_eq!(
+        descriptor_id_report(&SpotLight2D::component_descriptor()),
+        SPOT_DESCRIPTOR_PIN
     );
 }
 
@@ -336,4 +376,87 @@ fn point_light_rejects_invalid_intensity() {
 
     assert!(result.is_err());
     assert!(world.get_component::<PointLight2D>(entity).is_none());
+}
+
+#[test]
+fn spot_descriptor_round_trips_and_carries_angle_tooltips() {
+    let descriptor = SpotLight2D::component_descriptor();
+    for field_name in ["InnerAngle", "OuterAngle"] {
+        let field = descriptor
+            .fields
+            .iter()
+            .find(|field| field.name == field_name)
+            .unwrap_or_else(|| panic!("SpotLight2D missing {field_name}"));
+        let tooltip = field
+            .attributes
+            .iter()
+            .find(|attr| attr.name == "Tooltip")
+            .and_then(|attr| attr.arguments.get("text"))
+            .and_then(|value| value.as_str())
+            .unwrap_or_else(|| panic!("SpotLight2D.{field_name} must carry a Tooltip attribute"));
+        assert!(
+            tooltip.contains("facing axis") && tooltip.contains("PI/6") && tooltip.contains("60"),
+            "SpotLight2D.{field_name} tooltip must explain half-angle from facing axis and PI/6 = 60 deg: {tooltip}"
+        );
+    }
+
+    let mut world = World::new();
+    world.register_component::<SpotLight2D>("SpotLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_spot_light_2d_descriptor(&mut registry);
+
+    let entity = world.spawn();
+    world.add_component(
+        entity,
+        SpotLight2D {
+            color: Vec3::new(0.25, 0.5, 1.0),
+            intensity: 2.5,
+            radius: 12.0,
+            falloff: 1.5,
+            inner_angle: 0.2,
+            outer_angle: 0.8,
+            falloff_bands: 3,
+            dither: 0.5,
+            casts_shadows: false,
+            shadow_strength: 0.4,
+            shadow_softness: 0.7,
+        },
+    );
+
+    let reg = registry.get_by_name("SpotLight2D").unwrap();
+    let value = (reg.serialize_fn.as_ref().unwrap())(&world, entity)
+        .unwrap()
+        .expect("SpotLight2D is present");
+    let loaded = world.spawn();
+    (reg.deserialize_fn)(&mut world, loaded, &value).unwrap();
+
+    let light = world.get_component::<SpotLight2D>(loaded).unwrap();
+    assert_eq!(light.color, Vec3::new(0.25, 0.5, 1.0));
+    assert_eq!(light.intensity, 2.5);
+    assert_eq!(light.radius, 12.0);
+    assert_eq!(light.falloff, 1.5);
+    assert_eq!(light.inner_angle, 0.2);
+    assert_eq!(light.outer_angle, 0.8);
+    assert_eq!(light.falloff_bands, 3);
+    assert_eq!(light.dither, 0.5);
+    assert!(!light.casts_shadows);
+    assert_eq!(light.shadow_strength, 0.4);
+    assert_eq!(light.shadow_softness, 0.7);
+}
+
+#[test]
+fn spot_light_absent_fields_decode_to_defaults() {
+    let mut world = World::new();
+    world.register_component::<SpotLight2D>("SpotLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_spot_light_2d_descriptor(&mut registry);
+
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name("SpotLight2D").unwrap();
+    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(Table::new())).unwrap();
+
+    assert_eq!(
+        &*world.get_component::<SpotLight2D>(entity).unwrap(),
+        &SpotLight2D::default()
+    );
 }

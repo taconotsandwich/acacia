@@ -1,16 +1,18 @@
 use core::cell::Cell;
 use core::fmt;
 
-use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D};
+use crate::ffi_types::{FfiAmbientLight, FfiDirectionalLight2D, FfiPointLight2D, FfiSpotLight2D};
 use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, In, Out, required};
-use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D};
+use acacia_light2d::{AmbientLight, DirectionalLight2D, Light2DError, PointLight2D, SpotLight2D};
 use acacia_scripting_core::checked_write::{read_component, write_component_with_status};
 use acacia_scripting_core::{FfiEntity, StatusCode, report};
 use glam::Vec2;
 
 const POINT_OVERLAY: &str = "acacia.light2d.point";
 const POINT_MISSING: &str = "entity has no PointLight2D component";
+const SPOT_OVERLAY: &str = "acacia.light2d.spot";
+const SPOT_MISSING: &str = "entity has no SpotLight2D component";
 const DIRECTIONAL_OVERLAY: &str = "acacia.light2d.directional";
 const DIRECTIONAL_MISSING: &str = "entity has no DirectionalLight2D component";
 const AMBIENT_OVERLAY: &str = "acacia.light2d.ambient";
@@ -78,6 +80,44 @@ pub(crate) fn encode_point(light: &PointLight2D) -> FfiPointLight2D {
         intensity: light.intensity(),
         radius: light.radius(),
         falloff: light.falloff(),
+        dither: light.dither(),
+        falloff_bands: light.falloff_bands(),
+        shadow_strength: light.shadow_strength(),
+        shadow_softness: light.shadow_softness(),
+        casts_shadows: u8::from(light.casts_shadows()),
+    }
+}
+
+fn decode_spot(data: &FfiSpotLight2D) -> Result<SpotLight2D, RecordError> {
+    if data.casts_shadows > 1 {
+        return Err(RecordError::Undefined("2D light casts_shadows must be 0 or 1"));
+    }
+    Ok(SpotLight2D::default()
+        .with_color(Color::new(data.color_r, data.color_g, data.color_b, 1.0))?
+        .with_intensity(data.intensity)?
+        .with_radius(data.radius)?
+        .with_falloff(data.falloff)?
+        .with_inner_angle(0.0)?
+        .with_outer_angle(data.outer_angle)?
+        .with_inner_angle(data.inner_angle)?
+        .with_falloff_bands(data.falloff_bands)
+        .with_dither(data.dither)?
+        .with_casts_shadows(data.casts_shadows != 0)
+        .with_shadow_strength(data.shadow_strength)?
+        .with_shadow_softness(data.shadow_softness)?)
+}
+
+pub(crate) fn encode_spot(light: &SpotLight2D) -> FfiSpotLight2D {
+    let color = light.color();
+    FfiSpotLight2D {
+        color_r: color.r,
+        color_g: color.g,
+        color_b: color.b,
+        intensity: light.intensity(),
+        radius: light.radius(),
+        falloff: light.falloff(),
+        inner_angle: light.inner_angle(),
+        outer_angle: light.outer_angle(),
         dither: light.dither(),
         falloff_bands: light.falloff_bands(),
         shadow_strength: light.shadow_strength(),
@@ -200,6 +240,20 @@ pub extern "C" fn acacia_point_light2d_get(entity: FfiEntity, out: Out<'_, FfiPo
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_point_light2d_set(entity: FfiEntity, data: In<'_, FfiPointLight2D>) -> StatusCode {
     acacia_ffi_abi::guard(|| set_light(entity, data, POINT_OVERLAY, POINT_MISSING, decode_point))
+}
+
+/// Read the entity's [`SpotLight2D`] into `out`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_spot_light2d_get(entity: FfiEntity, out: Out<'_, FfiSpotLight2D>) -> StatusCode {
+    acacia_ffi_abi::guard(|| get_light(entity, out, SPOT_OVERLAY, SPOT_MISSING, encode_spot))
+}
+
+/// Replace the entity's [`SpotLight2D`] with `data`.
+#[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
+#[unsafe(no_mangle)]
+pub extern "C" fn acacia_spot_light2d_set(entity: FfiEntity, data: In<'_, FfiSpotLight2D>) -> StatusCode {
+    acacia_ffi_abi::guard(|| set_light(entity, data, SPOT_OVERLAY, SPOT_MISSING, decode_spot))
 }
 
 /// Read the entity's [`DirectionalLight2D`] into `out`.

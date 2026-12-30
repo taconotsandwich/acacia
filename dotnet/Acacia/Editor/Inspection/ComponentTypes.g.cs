@@ -258,6 +258,9 @@ public static class ComponentTypes
     public const string PointLight2DKey = "acacia.render2d.PointLight2D";
     public static ComponentTypeRef PointLight2D => new(PointLight2DKey, "PointLight2D");
 
+    public const string SpotLight2DKey = "acacia.render2d.SpotLight2D";
+    public static ComponentTypeRef SpotLight2D => new(SpotLight2DKey, "SpotLight2D");
+
     public const string DirectionalLight2DKey = "acacia.render2d.DirectionalLight2D";
     public static ComponentTypeRef DirectionalLight2D => new(DirectionalLight2DKey, "DirectionalLight2D");
 

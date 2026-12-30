@@ -8,7 +8,7 @@
 use acacia_core::Color;
 use glam::{Vec2, Vec3};
 
-use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster};
+use crate::components::{AmbientLight, DirectionalLight2D, PointLight2D, ShadowCaster, SpotLight2D};
 use crate::error::Light2DError;
 
 fn check_color(color: Color) -> Result<Color, Light2DError> {
@@ -43,6 +43,14 @@ fn check_unit_interval(value: f32, error: Light2DError) -> Result<f32, Light2DEr
         Ok(value)
     } else {
         Err(error)
+    }
+}
+
+fn check_spot_angle(angle: f32) -> Result<f32, Light2DError> {
+    if (0.0..=std::f32::consts::PI).contains(&angle) {
+        Ok(angle)
+    } else {
+        Err(Light2DError::SpotAngleOutOfRange)
     }
 }
 
@@ -121,6 +129,108 @@ pub fn check_set_point_light_2d_shadow_softness(
 }
 
 pub fn apply_set_point_light_2d_shadow_softness(target: &mut PointLight2D, shadow_softness: f32) {
+    target.shadow_softness = shadow_softness;
+}
+
+pub fn check_set_spot_light_2d_color(_current: &SpotLight2D, color: Color) -> Result<Color, Light2DError> {
+    check_color(color)
+}
+
+pub fn apply_set_spot_light_2d_color(target: &mut SpotLight2D, color: Color) {
+    target.color = Vec3::new(color.r, color.g, color.b);
+}
+
+pub fn check_set_spot_light_2d_intensity(_current: &SpotLight2D, intensity: f32) -> Result<f32, Light2DError> {
+    check_intensity(intensity)
+}
+
+pub fn apply_set_spot_light_2d_intensity(target: &mut SpotLight2D, intensity: f32) {
+    target.intensity = intensity;
+}
+
+pub fn check_set_spot_light_2d_radius(_current: &SpotLight2D, radius: f32) -> Result<f32, Light2DError> {
+    check_positive(radius, Light2DError::RadiusOutOfRange)
+}
+
+pub fn apply_set_spot_light_2d_radius(target: &mut SpotLight2D, radius: f32) {
+    target.radius = radius;
+}
+
+pub fn check_set_spot_light_2d_falloff(_current: &SpotLight2D, falloff: f32) -> Result<f32, Light2DError> {
+    check_positive(falloff, Light2DError::FalloffOutOfRange)
+}
+
+pub fn apply_set_spot_light_2d_falloff(target: &mut SpotLight2D, falloff: f32) {
+    target.falloff = falloff;
+}
+
+pub fn check_set_spot_light_2d_inner_angle(current: &SpotLight2D, inner_angle: f32) -> Result<f32, Light2DError> {
+    let inner_angle = check_spot_angle(inner_angle)?;
+    if inner_angle > current.outer_angle {
+        return Err(Light2DError::InnerAngleExceedsOuter);
+    }
+    Ok(inner_angle)
+}
+
+pub fn apply_set_spot_light_2d_inner_angle(target: &mut SpotLight2D, inner_angle: f32) {
+    target.inner_angle = inner_angle;
+}
+
+pub fn check_set_spot_light_2d_outer_angle(current: &SpotLight2D, outer_angle: f32) -> Result<f32, Light2DError> {
+    let outer_angle = check_spot_angle(outer_angle)?;
+    if current.inner_angle > outer_angle {
+        return Err(Light2DError::InnerAngleExceedsOuter);
+    }
+    Ok(outer_angle)
+}
+
+pub fn apply_set_spot_light_2d_outer_angle(target: &mut SpotLight2D, outer_angle: f32) {
+    target.outer_angle = outer_angle;
+}
+
+pub fn check_set_spot_light_2d_falloff_bands(_current: &SpotLight2D, falloff_bands: u32) -> u32 {
+    falloff_bands
+}
+
+pub fn apply_set_spot_light_2d_falloff_bands(target: &mut SpotLight2D, falloff_bands: u32) {
+    target.falloff_bands = falloff_bands;
+}
+
+pub fn check_set_spot_light_2d_dither(_current: &SpotLight2D, dither: f32) -> Result<f32, Light2DError> {
+    check_unit_interval(dither, Light2DError::DitherOutOfRange)
+}
+
+pub fn apply_set_spot_light_2d_dither(target: &mut SpotLight2D, dither: f32) {
+    target.dither = dither;
+}
+
+pub fn check_set_spot_light_2d_casts_shadows(_current: &SpotLight2D, casts_shadows: bool) -> bool {
+    casts_shadows
+}
+
+pub fn apply_set_spot_light_2d_casts_shadows(target: &mut SpotLight2D, casts_shadows: bool) {
+    target.casts_shadows = casts_shadows;
+}
+
+pub fn check_set_spot_light_2d_shadow_strength(
+    _current: &SpotLight2D,
+    shadow_strength: f32,
+) -> Result<f32, Light2DError> {
+    check_unit_interval(shadow_strength, Light2DError::ShadowStrengthOutOfRange)
+}
+
+pub fn apply_set_spot_light_2d_shadow_strength(target: &mut SpotLight2D, shadow_strength: f32) {
+    target.shadow_strength = shadow_strength;
+}
+
+pub fn check_set_spot_light_2d_shadow_softness(
+    _current: &SpotLight2D,
+    shadow_softness: f32,
+) -> Result<f32, Light2DError> {
+    check_unit_interval(shadow_softness, Light2DError::ShadowSoftnessOutOfRange)
+}
+
+pub fn apply_set_spot_light_2d_shadow_softness(target: &mut SpotLight2D, shadow_softness: f32) {
     target.shadow_softness = shadow_softness;
 }
 

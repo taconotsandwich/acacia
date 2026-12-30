@@ -47,6 +47,7 @@ macro_rules! assert_shared_light_rules {
 #[test]
 fn every_light_refuses_a_bad_color_or_intensity() {
     assert_shared_light_rules!(PointLight2D);
+    assert_shared_light_rules!(SpotLight2D);
     assert_shared_light_rules!(DirectionalLight2D);
     assert_shared_light_rules!(AmbientLight);
 }
@@ -114,6 +115,87 @@ fn a_point_light_validates_shadow_parameters_and_toggles_casts_shadows() {
         .with_casts_shadows(false)
         .with_shadow_strength(0.0)
         .and_then(|light| light.with_shadow_softness(1.0))
+        .unwrap();
+    assert_eq!(built, light);
+}
+
+#[test]
+fn a_spot_light_validates_radius_falloff_angles_dither_and_shadows() {
+    let start = SpotLight2D::default();
+    assert_eq!(
+        (
+            start.radius(),
+            start.falloff(),
+            start.inner_angle(),
+            start.outer_angle(),
+            start.falloff_bands(),
+            start.dither(),
+            start.casts_shadows(),
+            start.shadow_strength(),
+            start.shadow_softness(),
+        ),
+        (5.0, 1.0, 0.3491, std::f32::consts::FRAC_PI_6, 0, 0.0, true, 1.0, 0.0)
+    );
+
+    for bad in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+        refuses(&start, Light2DError::RadiusOutOfRange, |light| light.set_radius(bad));
+        refuses(&start, Light2DError::FalloffOutOfRange, |light| light.set_falloff(bad));
+    }
+    for bad in [
+        -0.01,
+        std::f32::consts::PI + 0.01,
+        f32::NAN,
+        f32::INFINITY,
+        f32::NEG_INFINITY,
+    ] {
+        refuses(&start, Light2DError::SpotAngleOutOfRange, |light| {
+            light.set_inner_angle(bad)
+        });
+        refuses(&start, Light2DError::SpotAngleOutOfRange, |light| {
+            light.set_outer_angle(bad)
+        });
+    }
+    refuses(&start, Light2DError::InnerAngleExceedsOuter, |light| {
+        light.set_inner_angle(start.outer_angle() + 0.01)
+    });
+    refuses(&start, Light2DError::InnerAngleExceedsOuter, |light| {
+        light.set_outer_angle(start.inner_angle() - 0.01)
+    });
+    for bad in [-0.1, 1.1, f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+        refuses(&start, Light2DError::DitherOutOfRange, |light| light.set_dither(bad));
+        refuses(&start, Light2DError::ShadowStrengthOutOfRange, |light| {
+            light.set_shadow_strength(bad)
+        });
+        refuses(&start, Light2DError::ShadowSoftnessOutOfRange, |light| {
+            light.set_shadow_softness(bad)
+        });
+    }
+
+    let mut light = start.clone();
+    light.set_radius(12.0).unwrap();
+    light.set_falloff(2.0).unwrap();
+    light.set_outer_angle(std::f32::consts::PI).unwrap();
+    light.set_inner_angle(std::f32::consts::PI).unwrap();
+    light.set_inner_angle(0.0).unwrap();
+    light.set_outer_angle(0.0).unwrap();
+    light.set_outer_angle(1.0).unwrap();
+    light.set_inner_angle(0.4).unwrap();
+    light.set_falloff_bands(3);
+    light.set_dither(0.5).unwrap();
+    light.set_casts_shadows(false);
+    light.set_shadow_strength(0.25).unwrap();
+    light.set_shadow_softness(0.75).unwrap();
+
+    let built = start
+        .with_radius(12.0)
+        .and_then(|l| l.with_falloff(2.0))
+        .and_then(|l| l.with_outer_angle(1.0))
+        .and_then(|l| l.with_inner_angle(0.4))
+        .map(|l| l.with_falloff_bands(3))
+        .and_then(|l| l.with_dither(0.5))
+        .map(|l| l.with_casts_shadows(false))
+        .and_then(|l| l.with_shadow_strength(0.25))
+        .and_then(|l| l.with_shadow_softness(0.75))
         .unwrap();
     assert_eq!(built, light);
 }

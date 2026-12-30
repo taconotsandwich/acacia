@@ -1482,6 +1482,8 @@ files = [
   "Enablement/DirectionalLight2D.g.cs",
   "Lighting2D/PointLight2D.cs",
   "Enablement/PointLight2D.g.cs",
+  "Lighting2D/SpotLight2D.cs",
+  "Enablement/SpotLight2D.g.cs",
   "Lighting2D/ShadowCaster.cs",
   "Enablement/ShadowCaster.g.cs",
 ]

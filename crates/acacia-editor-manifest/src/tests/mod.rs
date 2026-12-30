@@ -167,6 +167,7 @@ fn builtin_manifest_contains_2d_components() {
         ("CharacterController2D", ComponentCategory::Physics),
         // 2D lighting (rendering).
         ("PointLight2D", ComponentCategory::Rendering),
+        ("SpotLight2D", ComponentCategory::Rendering),
         ("DirectionalLight2D", ComponentCategory::Rendering),
         ("AmbientLight", ComponentCategory::Rendering),
         ("ShadowCaster", ComponentCategory::Rendering),
@@ -182,6 +183,26 @@ fn builtin_manifest_contains_2d_components() {
         assert!(
             descriptor.classification.authoring,
             "2D component `{name}` should be authoring-classified so the Add Component picker offers it"
+        );
+    }
+
+    let spot = component(&manifest, "SpotLight2D");
+    for field_name in ["InnerAngle", "OuterAngle"] {
+        let field = spot
+            .fields
+            .iter()
+            .find(|field| field.name == field_name)
+            .unwrap_or_else(|| panic!("SpotLight2D missing `{field_name}`"));
+        let tooltip = field
+            .attributes
+            .iter()
+            .find(|attr| attr.name == "Tooltip")
+            .and_then(|attr| attr.arguments.get("text"))
+            .and_then(|value| value.as_str())
+            .unwrap_or_else(|| panic!("SpotLight2D.{field_name} missing Tooltip attribute"));
+        assert!(
+            tooltip.contains("facing axis") && tooltip.contains("PI/6") && tooltip.contains("60"),
+            "SpotLight2D.{field_name} tooltip must explain half-angle from facing axis: {tooltip}"
         );
     }
 }

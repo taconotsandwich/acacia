@@ -1,6 +1,6 @@
 # acacia-light2d
 
-Optional 2D lighting: point, directional and ambient lights, polygon
+Optional 2D lighting: point, spot, directional and ambient lights, polygon
 shadow casters, the per-output light upload, the compute pass that builds
 a 1D shadow map per shadowed light, and the fullscreen pass that lights
 the sprites `acacia-render2d` draws.
@@ -9,10 +9,10 @@ Package: `acacia-lighting2d`. Zone: runtime.
 
 ## Responsibilities
 
-- Owns the components `PointLight2D` (radius, falloff, `falloff_bands`,
-  `dither`, `casts_shadows`, `shadow_strength`, `shadow_softness`),
-  `DirectionalLight2D`, `AmbientLight` and `ShadowCaster`, with their
-  node descriptors.
+- Owns `PointLight2D`, `SpotLight2D`, `DirectionalLight2D`, `AmbientLight`
+  and `ShadowCaster` (including `falloff_bands`, `dither`, `casts_shadows`,
+  `shadow_strength`, `shadow_softness`, and spot `inner_angle`/`outer_angle`)
+  with their node descriptors.
 - Owns the resources `LightActive2D`, `LightViewport2D`,
   `GeneratedShadowOccluders2D`, `ShadowPreparedFrame`, `LightBuffer2D` and
   `ShadowMap2D`.

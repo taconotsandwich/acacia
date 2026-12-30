@@ -7,6 +7,7 @@
 //!
 //! Components:
 //! - [`PointLight2D`] — point emitter with radius and falloff.
+//! - [`SpotLight2D`] — cone emitter aimed along local `+X` (`WorldTransform2D::right()`).
 //! - [`DirectionalLight2D`] — infinite parallel light.
 //! - [`AmbientLight`] — constant background light (per-entity component).
 //! - [`ShadowCaster`] — closed polygon occluder in local space.
@@ -32,12 +33,14 @@ pub mod shader_registry;
 pub mod shadow;
 pub mod shadow_pass;
 
-pub use components::{AmbientLight, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster};
+pub use components::{
+    AmbientLight, DirectionalLight2D, LightActive2D, LightViewport2D, PointLight2D, ShadowCaster, SpotLight2D,
+};
 pub use error::Light2DError;
 pub use light_buffer::{GpuLight2D, LightBuffer2D, MAX_LIGHTS_2D};
 pub use node_descriptors::{
     register_ambient_light_descriptor, register_directional_light_2d_descriptor, register_point_light_2d_descriptor,
-    register_shadow_caster_descriptor,
+    register_shadow_caster_descriptor, register_spot_light_2d_descriptor,
 };
 pub use render_feature::AcaciaLightRenderFeature2D;
 pub use shadow::{GeneratedShadowOccluders2D, ShadowPreparedFrame};
@@ -64,6 +67,7 @@ impl Plugin for LightPlugin2D {
     fn build(&self, app: &mut App) {
         // Component registration.
         app.world.register_component::<PointLight2D>("PointLight2D");
+        app.world.register_component::<SpotLight2D>("SpotLight2D");
         app.world.register_component::<DirectionalLight2D>("DirectionalLight2D");
         app.world.register_component::<AmbientLight>("AmbientLight");
         app.world.register_component::<ShadowCaster>("ShadowCaster");
@@ -71,6 +75,7 @@ impl Plugin for LightPlugin2D {
         // Node-file descriptor registration (no-op when NodeComponentRegistry absent).
         if let Some(mut registry) = app.world.get_resource_mut::<NodeComponentRegistry>() {
             register_point_light_2d_descriptor(&mut registry);
+            register_spot_light_2d_descriptor(&mut registry);
             register_directional_light_2d_descriptor(&mut registry);
             register_ambient_light_descriptor(&mut registry);
             register_shadow_caster_descriptor(&mut registry);
