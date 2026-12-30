@@ -4,6 +4,7 @@ use acacia_ecs::Component;
 use glam::{Vec2, Vec3};
 use std::f32::consts::PI;
 
+use crate::components::LightBakeMode;
 use crate::engine;
 use crate::error::Light3DError;
 use crate::shadow::ShadowBias;
@@ -33,6 +34,8 @@ pub struct RectLight {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// How this light participates in lighting bakes and runtime shading.
+    pub(crate) bake_mode: LightBakeMode,
 }
 
 impl RectLight {
@@ -213,6 +216,18 @@ impl RectLight {
         self
     }
 
+    /// How this light participates in lighting bakes and runtime shading.
+    pub fn bake_mode(&self) -> LightBakeMode {
+        self.bake_mode
+    }
+
+    /// This light with the given bake mode.
+    #[must_use]
+    pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
+        self.bake_mode = bake_mode;
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.size.x <= 0.0 || self.size.y <= 0.0 {
@@ -245,6 +260,7 @@ impl Default for RectLight {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
+            bake_mode: LightBakeMode::Mixed,
         }
     }
 }
@@ -269,6 +285,8 @@ pub struct DiscLight {
     pub(crate) shadow_bias: Option<ShadowBias>,
     /// Render layers lit by this light (`RenderLayerMask` bits).
     pub(crate) layer_mask: u32,
+    /// How this light participates in lighting bakes and runtime shading.
+    pub(crate) bake_mode: LightBakeMode,
 }
 
 impl DiscLight {
@@ -448,6 +466,18 @@ impl DiscLight {
         self
     }
 
+    /// How this light participates in lighting bakes and runtime shading.
+    pub fn bake_mode(&self) -> LightBakeMode {
+        self.bake_mode
+    }
+
+    /// This light with the given bake mode.
+    #[must_use]
+    pub fn with_bake_mode(mut self, bake_mode: LightBakeMode) -> Self {
+        self.bake_mode = bake_mode;
+        self
+    }
+
     /// Luminance in nits for a Lambertian emitter.
     pub fn luminance(&self) -> f32 {
         if self.radius <= 0.0 {
@@ -480,6 +510,7 @@ impl Default for DiscLight {
             shadow_resolution: 1024,
             shadow_bias: None,
             layer_mask: u32::MAX,
+            bake_mode: LightBakeMode::Mixed,
         }
     }
 }
