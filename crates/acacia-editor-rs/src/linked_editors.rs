@@ -25,7 +25,7 @@ impl CodeLoadReason {
 
     pub fn from_wire(value: &str) -> Result<Self, String> {
         match value {
-            "initial" | "" => Ok(Self::Initial),
+            "initial" => Ok(Self::Initial),
             "reload" => Ok(Self::Reload),
             other => Err(format!("unknown CodeLoadReason '{other}'")),
         }
@@ -53,7 +53,7 @@ impl CodeUnloadReason {
     pub fn from_wire(value: &str) -> Result<Self, String> {
         match value {
             "reload" => Ok(Self::Reload),
-            "shutdown" | "" => Ok(Self::Shutdown),
+            "shutdown" => Ok(Self::Shutdown),
             other => Err(format!("unknown CodeUnloadReason '{other}'")),
         }
     }

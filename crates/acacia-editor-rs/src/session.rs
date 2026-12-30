@@ -115,6 +115,7 @@ impl EditorPluginSession {
         failures
     }
 
+    /// Runs play-mode hooks that take no argument.
     pub fn run_hooks(&self, kind: &str) -> Vec<String> {
         self.run_hooks_with_arg(kind, "")
     }

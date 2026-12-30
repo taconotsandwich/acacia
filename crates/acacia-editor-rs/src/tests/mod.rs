@@ -78,8 +78,16 @@ fn code_hooks_execute_in_a_context_and_play_hooks_run() {
     let _gate = TEST_GATE.lock().unwrap();
     CALLS.lock().unwrap().clear();
     let session = EditorPluginSession::new(|_, _| Ok("service".into()));
-    assert!(session.run_hooks("codeLoaded").is_empty());
-    assert!(session.run_hooks("codeInitializing").is_empty());
+    assert!(
+        session
+            .run_hooks_with_arg("codeLoaded", CodeLoadReason::Initial.as_str())
+            .is_empty()
+    );
+    assert!(
+        session
+            .run_hooks_with_arg("codeInitializing", CodeLoadReason::Initial.as_str())
+            .is_empty()
+    );
     assert!(session.run_hooks("exitingEditMode").is_empty());
     assert_eq!(
         *CALLS.lock().unwrap(),
@@ -90,12 +98,42 @@ fn code_hooks_execute_in_a_context_and_play_hooks_run() {
 }
 
 #[test]
+fn empty_and_unknown_code_hook_reasons_are_refused() {
+    let _gate = TEST_GATE.lock().unwrap();
+    REASON_CALLS.with(|calls| calls.borrow_mut().clear());
+    assert!(CodeLoadReason::from_wire("").is_err());
+    assert!(CodeLoadReason::from_wire("unknown").is_err());
+    assert!(CodeUnloadReason::from_wire("").is_err());
+    assert!(CodeUnloadReason::from_wire("unknown").is_err());
+
+    let session = EditorPluginSession::new(|_, _| Ok("service".into()));
+    let load_failures = session.run_hooks("codeLoaded");
+    assert!(
+        load_failures
+            .iter()
+            .any(|failure| failure.contains("unknown CodeLoadReason ''")),
+        "{load_failures:?}"
+    );
+    let unload_failures = session.run_hooks("codeUnloading");
+    assert!(
+        unload_failures
+            .iter()
+            .any(|failure| failure.contains("unknown CodeUnloadReason ''")),
+        "{unload_failures:?}"
+    );
+    assert!(
+        REASON_CALLS.with(|calls| calls.borrow().is_empty()),
+        "reason-taking hooks must not run when reason is missing"
+    );
+}
+
+#[test]
 fn a_failing_hook_does_not_suppress_later_hooks() {
     let _gate = TEST_GATE.lock().unwrap();
     CALLS.lock().unwrap().clear();
     FAIL_HOOK.store(true, Ordering::Relaxed);
     let session = EditorPluginSession::new(|_, _| Ok("service".into()));
-    let failures = session.run_hooks("codeLoaded");
+    let failures = session.run_hooks_with_arg("codeLoaded", CodeLoadReason::Initial.as_str());
     FAIL_HOOK.store(false, Ordering::Relaxed);
     assert_eq!(failures.len(), 1);
     assert!(failures[0].contains("expected hook failure"));
@@ -108,13 +146,19 @@ fn events_reach_subscribers_once_and_unloaded_sessions_never_run() {
     let _gate = TEST_GATE.lock().unwrap();
     CALLS.lock().unwrap().clear();
     let old = EditorPluginSession::new(|_, _| Ok("old".into()));
-    assert!(old.run_hooks("codeInitializing").is_empty());
+    assert!(
+        old.run_hooks_with_arg("codeInitializing", CodeLoadReason::Initial.as_str())
+            .is_empty()
+    );
     let selection = serde_json::json!({"kind": "selectionChanged", "previous": [], "current": ["node"]});
     assert_eq!(old.call("event", &selection).unwrap(), serde_json::json!([]));
     old.shutdown();
     assert!(old.call("event", &selection).is_err());
     let new = EditorPluginSession::new(|_, _| Ok("new".into()));
-    assert!(new.run_hooks("codeInitializing").is_empty());
+    assert!(
+        new.run_hooks_with_arg("codeInitializing", CodeLoadReason::Initial.as_str())
+            .is_empty()
+    );
     new.call("event", &selection).unwrap();
     assert_eq!(*CALLS.lock().unwrap(), ["old", "selection", "new", "selection"]);
 }
