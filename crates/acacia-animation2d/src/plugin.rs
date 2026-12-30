@@ -191,7 +191,6 @@ fn install_skeletal_animator(app: &mut App) {
         PREPARE_SKELETON_RENDER_RESOURCES_2D_SET,
         PREPARE_SKELETON_FRAME_2D_SET,
         "PrepareShadow2DFrame",
-        "PrepareLight2DViewport",
         "PrepareZones",
         "PrepareWorldText",
         "UIPaint",

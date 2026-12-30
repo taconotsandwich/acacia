@@ -42,7 +42,7 @@ pub(crate) mod gpu_table;
 #[cfg(feature = "render")]
 pub mod instance;
 #[cfg(feature = "lighting-2d")]
-pub mod light2d_viewport;
+pub(crate) mod light2d_viewport;
 pub mod loader;
 #[cfg(feature = "render")]
 pub mod parallax;

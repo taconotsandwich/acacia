@@ -1,20 +1,28 @@
 use super::*;
 use acacia_ecs::world::World;
 
-fn run_system(world: &mut World) {
-    use acacia_ecs::{IntoSystem, System};
-
-    let mut system = prepare_light_2d_viewport_system.into_system();
-    system.initialize(world);
-    system.run(world);
+fn run_output_prep(world: &mut World) {
+    crate::camera_jobs::prepare_render2d_output(world);
 }
 
 #[test]
 fn no_op_without_light2d_active() {
+    use glam::Vec2;
+
     let mut world = World::new();
+    world.register_component::<Camera2D>("Camera2D");
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
     world.insert_resource(LightViewport2D::default());
-    // No LightActive2D inserted — system must be a silent no-op.
-    run_system(&mut world);
+    world.insert_resource(ScreenSize::new(800, 600));
+    world.insert_resource(PixelsPerUnit(100.0));
+    let entity = world.spawn();
+    world.add_component(entity, Camera2D::default());
+    world.add_component(
+        entity,
+        acacia_ecs::engine::world_transform_2d(Vec2::new(5.0, 5.0), 0.0, Vec2::ONE),
+    );
+    // No LightActive2D inserted — output preparation must leave LightViewport2D untouched.
+    run_output_prep(&mut world);
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     assert_eq!(vp.world_rect, [0.0; 4]);
     assert_eq!(vp.cam_uniform, [0.0; 4]);
@@ -28,7 +36,7 @@ fn no_op_without_camera() {
     world.insert_resource(ScreenSize::new(800, 600));
     world.insert_resource(PixelsPerUnit(100.0));
     // No Camera2D entity spawned.
-    run_system(&mut world);
+    run_output_prep(&mut world);
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     assert_eq!(vp.world_rect, [0.0; 4]);
 }
@@ -56,7 +64,7 @@ fn writes_viewport_for_active_camera() {
         acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world
         .get_resource::<LightViewport2D>()
@@ -94,7 +102,7 @@ fn cam_uniform_matches_cam_position() {
         acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, Vec2::ONE),
     );
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     let [cx, cy, _hw, _hh] = vp.cam_uniform;
@@ -121,7 +129,7 @@ fn lighting_reconstructs_world_positions_over_the_target_or_the_cameras_viewport
     let entity = world.spawn();
     world.add_component(entity, camera);
     world.add_component(entity, acacia_ecs::engine::world_transform_2d(position, 0.0, Vec2::ONE));
-    run_system(&mut world);
+    run_output_prep(&mut world);
     let vp = world.resource::<LightViewport2D>();
     // A pass lights all of the target, or just the camera's viewport.
     let own = acacia_render::engine::viewport_pixel_rect(vp.viewport, 800, 640);
@@ -179,7 +187,7 @@ fn a_camera_with_a_target_texture_lights_the_targets_extent() {
         acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     let [min_x, min_y, max_x, max_y] = vp.world_rect;
@@ -223,7 +231,7 @@ fn follows_the_exclusive_camera() {
     spawn(1, 0.0);
     world.insert_resource(ExclusiveCamera2D(named));
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world.get_resource::<LightViewport2D>().unwrap();
     let [cx, _cy, _hw, _hh] = vp.cam_uniform;
@@ -258,7 +266,7 @@ fn output_preparation_uses_the_camera_being_rendered() {
     };
     let first = spawn(0, -64.0);
     spawn(1, 64.0);
-    run_system(&mut world);
+    run_output_prep(&mut world);
     assert_eq!(world.resource::<LightViewport2D>().cam_uniform[0], 64.0);
     world.insert_resource(acacia_render::CurrentRenderCamera {
         entity: Some(first),
@@ -305,7 +313,7 @@ fn letterboxed_camera_passes_exact_pixel_bounds_without_round_trip_drift() {
         acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, Vec2::ONE),
     );
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world.resource::<LightViewport2D>();
     assert_eq!(
@@ -345,7 +353,7 @@ fn free_camera_uses_normalized_viewport_on_output_larger_than_screen_size() {
         acacia_ecs::engine::world_transform_2d(Vec2::new(10.0, 20.0), 0.0, Vec2::ONE),
     );
 
-    run_system(&mut world);
+    run_output_prep(&mut world);
 
     let vp = world.resource::<LightViewport2D>();
 
@@ -382,7 +390,7 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
         let entity = world.spawn();
         world.add_component(entity, camera);
         world.add_component(entity, acacia_ecs::engine::world_transform_2d(pos, 0.0, Vec2::ONE));
-        run_system(&mut world);
+        run_output_prep(&mut world);
         *world.resource::<LightViewport2D>()
     };
 
@@ -457,4 +465,36 @@ fn pixel_grid_populates_snap_and_dither_steps_by_camera_mode() {
 
     let free_plain = run(Camera2D::default(), Vec2::ZERO, ScreenSize::new(64, 32), 16.0);
     assert_eq!(free_plain.pixel_grid, [0.0, 0.0, 0.0, 1.0 / 16.0]);
+}
+
+#[test]
+fn prerender_leaves_light_viewport_for_output_preparation() {
+    use acacia_app::{App, FrameExecution};
+    use acacia_ecs::Transform2D;
+    use acacia_node::NodePlugin;
+    use glam::Vec2;
+
+    let mut app = App::new();
+    app.add_plugin(NodePlugin);
+    app.add_plugin(crate::SpritePlugin);
+    app.add_plugin(acacia_light2d::LightPlugin2D);
+    app.world.insert_resource(ScreenSize::new(800, 600));
+    app.world.insert_resource(PixelsPerUnit(100.0));
+
+    let cam = app.world.spawn();
+    app.world.add_component(cam, Camera2D::default());
+    app.world
+        .add_component(cam, Transform2D::identity().with_local_position(Vec2::new(12.0, -4.0)));
+    app.world.add_component(cam, WorldTransform2D::default());
+
+    app.run_frame(FrameExecution::UpdateAndRender);
+    // Without a render pipeline driving output preparation, PreRender alone
+    // must not write LightViewport2D; output preparation writes it from the
+    // propagated same-frame WorldTransform2D.
+    assert_eq!(app.world.resource::<LightViewport2D>().cam_uniform, [0.0; 4]);
+
+    run_output_prep(&mut app.world);
+    let vp = app.world.resource::<LightViewport2D>();
+    assert!((vp.cam_uniform[0] - 12.0).abs() < 1e-4, "cam_x={}", vp.cam_uniform[0]);
+    assert!((vp.cam_uniform[1] - -4.0).abs() < 1e-4, "cam_y={}", vp.cam_uniform[1]);
 }
