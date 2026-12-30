@@ -240,7 +240,7 @@ fn write_project(project: &Path, managed: bool) {
             fs::write(project.join("assets/scripts/csharp/Tests").join(name), source).unwrap();
         }
     }
-    let manifest_path = project.join("test-project.acaprj");
+    let manifest_path = acacia_project::manifest::find_project_manifest(project).unwrap();
     let mut manifest = fs::read_to_string(&manifest_path).unwrap();
     manifest.push_str("\n[build.features]\naudio_jack = true\naudio_pipewire = true\naudio_pulseaudio = true\n");
     fs::write(manifest_path, manifest).unwrap();

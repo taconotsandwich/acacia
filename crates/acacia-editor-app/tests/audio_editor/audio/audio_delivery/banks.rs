@@ -29,7 +29,7 @@ fn write_groups(editor: &Documents) {
     let event = asset_id(editor, EVENT_PATH);
     let clip = asset_id(editor, "assets/step.wav");
     let material = asset_id(editor, MATERIAL_PATH);
-    let path = editor.project.path().join("test-project.acaprj");
+    let path = acacia_project::manifest::find_project_manifest(editor.project.path()).unwrap();
     let manifest = std::fs::read_to_string(&path).unwrap();
     std::fs::write(
         path,
