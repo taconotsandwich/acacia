@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 
 use acacia_graph::{
     ConnectionDecision, DescriptorKey, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic, GraphListValue,
-    GraphSchema, GraphTemplate, GraphValue, PropertyChoice, PropertyDescriptor,
+    GraphSchema, GraphTemplate, GraphTypeDescriptor, GraphValue, PropertyChoice, PropertyDescriptor,
 };
 
 use super::schemas::{choice, created_node, kind, port};
@@ -91,7 +91,12 @@ fn schema() -> GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: vec![GraphTypeDescriptor {
+            reference: descriptor(FLOW).unwrap(),
+            display_name: "Flow".to_string(),
+            color: None,
+            variable_type: None,
+        }],
         edges: vec![EdgeKindDescriptor {
             reference: descriptor(TRANSITION).unwrap(),
             display_name: "Transition".to_string(),
@@ -162,7 +167,8 @@ fn created_from(
     let temp = tempfile::tempdir().unwrap();
     let project_dir = temp.path().join("sample-project");
     let (mut session, _) = EditorSession::create_project(&project_dir, None).unwrap();
-    session.graphs_mut().replace_graph_schemas(vec![schema], hooks);
+    let replaced = session.graphs_mut().replace_graph_schemas(vec![schema], hooks);
+    assert!(replaced.is_success(), "{}", replaced.message);
     let created = session.create_and_select_asset(AssetCreation::Template {
         kind: "graph",
         template: TEMPLATE,

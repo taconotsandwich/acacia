@@ -121,6 +121,10 @@ pub(super) struct Plane {
 }
 
 impl Plane {
+    pub fn is_dragging(&self) -> bool {
+        self.drag.is_some()
+    }
+
     pub fn cancel(&mut self) -> bool {
         self.preview = None;
         self.drag.take().is_some()

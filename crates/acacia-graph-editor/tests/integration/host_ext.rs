@@ -634,3 +634,257 @@ fn context_actions_search_entries_node_previews_and_dynamic_live_adapter_routes_
         linked_asset
     );
 }
+
+#[test]
+fn register_graph_schema_provider_refuses_invalid_schema() {
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::new();
+
+    struct InvalidPortTypeProvider;
+    impl GraphSchemaProvider for InvalidPortTypeProvider {
+        fn schema(&self) -> GraphSchema {
+            let mut schema = ext_schema();
+            schema.nodes[0].ports.push(acacia_graph::PortDescriptor {
+                reference: descriptor("test.editor.authored.port.bad").unwrap(),
+                display_name: "Bad".to_string(),
+                direction: acacia_core::PortDirection::Input,
+                data_type: descriptor("test.editor.authored.type.undeclared").unwrap(),
+                capacity: acacia_core::PortCapacity::Single,
+                order: 0,
+                orientation: acacia_graph::PortOrientation::Horizontal,
+                default_value: None,
+                flags: acacia_graph::PortFlags::empty(),
+            });
+            schema
+        }
+    }
+
+    let result = session
+        .graphs_mut()
+        .register_graph_schema_provider(Arc::new(InvalidPortTypeProvider));
+    assert!(
+        !result.is_success(),
+        "register_graph_schema_provider must refuse a schema with an undeclared port type"
+    );
+    assert!(
+        session.graphs().graph_templates().is_empty(),
+        "invalid schema must not be installed"
+    );
+}
+
+#[test]
+fn install_graph_extensions_validates_schemas_and_refuses_domains_without_compiler() {
+    use acacia_editor_host::editor_services::{EditorServiceInputs, EditorServices};
+    use acacia_editor_host::managed_editor::fixture::{build_fixture_assembly, managed_editor_dir};
+    use acacia_editor_host::managed_editor::{
+        CoreClrDeclarationProducer, DeclarationProducer, ExtensionProvider, LoadedEditorDeclarations,
+    };
+
+    let _turn = crate::managed_editor_turn();
+    crate::initialize_editor_registry();
+    let fixture = tempfile::tempdir().unwrap();
+    let source = r#"
+using Acacia.Editor.Graphs;
+using Acacia.Engine;
+
+[GraphSchema("acme.uncompilable")]
+public sealed class UncompilableSchemaProvider : GraphSchemaProvider
+{
+    public override GraphSchema Schema() =>
+        new()
+        {
+            Domain = "acme.uncompilable",
+            Version = 0,
+            Capabilities = GraphCapabilities.Variables,
+            Templates =
+            [
+                new GraphTemplate
+                {
+                    Reference = "acme.uncompilable.template.blank",
+                    DisplayName = "Uncompilable Blank",
+                    Document = new GraphDocument(GraphId.New(), "acme.uncompilable", 0),
+                },
+            ],
+        };
+}
+
+[GraphLiveAdapter("acme.uncompilable")]
+public sealed class UncompilableLiveAdapter : GraphLiveAdapter
+{
+    public override string GraphDomain => "acme.uncompilable";
+    public override string InspectionDomain => "acme.uncompilable.live";
+    public override GraphLiveReading MapSnapshot(GraphLiveContext context, GraphLiveSnapshot snapshot) => new();
+}
+
+[GraphNodePreviewProvider("acme.uncompilable")]
+public sealed class UncompilablePreviewProvider : GraphNodePreviewProvider
+{
+    public override string GraphDomain => "acme.uncompilable";
+    public override GraphNodePreviewAnswer Preview(GraphNodePreviewRequest request) =>
+        new() { Node = request.Node, Payload = new GraphNodePreviewPayload.Pending() };
+}
+
+[GraphSchema("test.editor.authored")]
+public sealed class UndeclaredPortTypeSchemaProvider : GraphSchemaProvider
+{
+    public override GraphSchema Schema() =>
+        new()
+        {
+            Domain = "test.editor.authored",
+            Version = 0,
+            Nodes =
+            [
+                new NodeKindDescriptor
+                {
+                    Reference = "test.editor.authored.node.bad",
+                    Version = 0,
+                    Title = "Bad",
+                    Category = "Test",
+                    Capabilities = NodeCapabilities.Selectable,
+                    Ports =
+                    [
+                        new PortDescriptor
+                        {
+                            Reference = "test.editor.authored.port.in",
+                            DisplayName = "In",
+                            Direction = PortDirection.Input,
+                            DataType = "test.editor.authored.type.missing",
+                            Capacity = PortCapacity.Single,
+                            Order = 0,
+                            Orientation = PortOrientation.Horizontal,
+                        },
+                    ],
+                },
+            ],
+            Templates =
+            [
+                new GraphTemplate
+                {
+                    Reference = "test.editor.authored.template.bad",
+                    DisplayName = "Bad Blank",
+                    Document = new GraphDocument(GraphId.New(), "test.editor.authored", 0),
+                },
+            ],
+        };
+}
+
+[GraphSchema("test.editor.graph")]
+public sealed class ValidCompiledSchemaProvider : GraphSchemaProvider
+{
+    public override GraphSchema Schema() =>
+        new()
+        {
+            Domain = "test.editor.graph",
+            Version = 0,
+            Types = [new GraphTypeDescriptor { Reference = "test.editor.graph.type.float", DisplayName = "Float" }],
+            Edges =
+            [
+                new EdgeKindDescriptor
+                {
+                    Reference = "test.editor.graph.edge.data",
+                    DisplayName = "Data",
+                    PortTypes = ["test.editor.graph.type.float"],
+                },
+            ],
+            Nodes =
+            [
+                new NodeKindDescriptor
+                {
+                    Reference = "test.editor.graph.node.ok",
+                    Version = 0,
+                    Title = "Ok",
+                    Category = "Test",
+                    Capabilities = NodeCapabilities.Selectable,
+                    Ports =
+                    [
+                        new PortDescriptor
+                        {
+                            Reference = "test.editor.graph.port.out",
+                            DisplayName = "Out",
+                            Direction = PortDirection.Output,
+                            DataType = "test.editor.graph.type.float",
+                            Capacity = PortCapacity.Multi,
+                            Order = 0,
+                            Orientation = PortOrientation.Horizontal,
+                        },
+                    ],
+                },
+            ],
+            Templates =
+            [
+                new GraphTemplate
+                {
+                    Reference = "test.editor.graph.template.blank",
+                    DisplayName = "Compiled Blank",
+                    Document = new GraphDocument(GraphId.New(), "test.editor.graph", 0),
+                },
+            ],
+        };
+}
+"#;
+    let assembly = build_fixture_assembly(&managed_editor_dir(), fixture.path(), &[("GraphFixture.cs", source)]);
+    let (_, logs) = acacia_console::LogCollector::channel();
+    let services = std::rc::Rc::new(
+        EditorServices::new(EditorServiceInputs {
+            session: std::rc::Rc::new(std::cell::RefCell::new(EditorSession::new())),
+            managed_editor: Default::default(),
+            dock: acacia_editor::dock::controller::DockState::new(),
+            world_views: None,
+            logs,
+        })
+        .unwrap(),
+    );
+    {
+        let _host = services.extension_scope();
+        let document = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), None, &[], &|_| Ok(()))
+            .unwrap();
+        services
+            .install_extensions(LoadedEditorDeclarations::from_provider(
+                document,
+                ExtensionProvider::CoreClr,
+            ))
+            .unwrap();
+    }
+
+    let session = services.session().borrow();
+    let templates: Vec<String> = session
+        .graphs()
+        .graph_templates()
+        .into_iter()
+        .map(|template| template.key)
+        .collect();
+    assert_eq!(
+        templates,
+        vec!["test.editor.graph.template.blank".to_string()],
+        "only the valid schema with a registered compiler must be installed"
+    );
+    assert!(
+        !session.graphs().has_live_adapter("acme.uncompilable"),
+        "live adapter for uncompilable domain must not be installed"
+    );
+    assert!(
+        !session.graphs().has_node_preview_provider("acme.uncompilable"),
+        "preview provider for uncompilable domain must not be installed"
+    );
+    let console: Vec<String> = session
+        .snapshot()
+        .console_entries
+        .iter()
+        .map(|entry| entry.message.clone())
+        .collect();
+    assert!(
+        console
+            .iter()
+            .any(|msg| msg.contains("acme.uncompilable") && msg.to_ascii_lowercase().contains("compiler")),
+        "expected compiler refusal message for acme.uncompilable in Console: {console:?}"
+    );
+    assert!(
+        console
+            .iter()
+            .any(|msg| msg.contains("test.editor.authored") && msg.contains("test.editor.authored.type.missing")),
+        "expected acacia-graph port type validation failure in Console: {console:?}"
+    );
+    drop(session);
+    services.shutdown_with_host();
+}

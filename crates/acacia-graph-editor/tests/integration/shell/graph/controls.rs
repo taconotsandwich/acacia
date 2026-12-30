@@ -130,7 +130,7 @@ fn graph_ports_show_compatibility_and_expire_rejection_feedback_without_authorin
     run_until_idle(&mut app);
     let frame = thread
         .handle()
-        .graph_frame(None, None, Some(OUTPUT.into()), false)
+        .graph_frame(None, None, Some(OUTPUT.into()), false, false)
         .unwrap();
     assert_eq!(frame.compatible_ports, vec![INPUT.to_owned()]);
     // Opacity paints only the box that carries it, so the dim must land on

@@ -89,3 +89,4 @@ pub use project_service::{
 };
 pub use systems::poll_watcher_system;
 pub use watcher::{AssetWatcher, WatchBatch, watch_notify};
+pub use worker::compiled_graph_domains;

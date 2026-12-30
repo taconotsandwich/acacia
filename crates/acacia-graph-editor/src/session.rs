@@ -42,6 +42,8 @@ const GRAPH_REFRESH_HINTS: &[EditorRefreshHint] = &[
     EditorRefreshHint::History,
 ];
 
+type PanelPreviewStamp = (acacia_core::AssetId, u64, u64);
+
 #[derive(Debug, Default)]
 struct GraphDomain {
     sessions: BTreeMap<GraphSessionId, GraphEditorSession>,
@@ -53,6 +55,8 @@ struct GraphDomain {
     last_live_sessions: BTreeMap<GraphSessionId, acacia_inspection::PlaySessionId>,
     live_adapters: GraphLiveAdapterRegistry,
     previews: GraphNodePreviewRegistry,
+    failed_previews: BTreeMap<(GraphSessionId, NodeId), String>,
+    panel_preview_stamps: BTreeMap<GraphSessionId, PanelPreviewStamp>,
 }
 
 impl GraphDomain {
@@ -100,6 +104,8 @@ impl SessionDomain for GraphDomain {
             graph_templates: graphs.graph_templates(),
             live_inspection_active: session.shown_inspection_session().is_some(),
             live_adapter_available,
+            preview_generation: self.previews.generation(),
+            failed_previews: self.failed_previews.clone(),
         });
     }
 
@@ -112,6 +118,8 @@ impl SessionDomain for GraphDomain {
         self.last_live_sessions.clear();
         self.live_adapters.clear();
         self.previews.clear();
+        self.failed_previews.clear();
+        self.panel_preview_stamps.clear();
         true
     }
 }

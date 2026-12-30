@@ -96,11 +96,7 @@ fn startup_editor_package_manifest_path(executable: &Path) -> Option<PathBuf> {
 
 /// The engine packages a project enables, with the packages they require.
 pub fn enabled_packages_for_project(project_root: &Path) -> Result<Vec<String>, ProjectPackagesError> {
-    let project_manifest =
-        ProjectManifest::load(project_root).map_err(|source| ProjectPackagesError::LoadProjectManifest {
-            path: project_root.to_path_buf(),
-            source: Box::new(source),
-        })?;
+    let project_manifest = load_project_manifest(project_root)?;
     let packages = project_manifest
         .resolve_engine_packages()
         .map_err(|source| ProjectPackagesError::ResolveEnginePackages(Box::new(source)))?;
@@ -120,15 +116,24 @@ pub fn missing_editor_packages_for_project(
     manifest: &EditorPackageBuildManifest,
     project_root: &Path,
 ) -> Result<Vec<String>, ProjectPackagesError> {
-    let project_manifest =
-        ProjectManifest::load(project_root).map_err(|source| ProjectPackagesError::LoadProjectManifest {
-            path: project_root.to_path_buf(),
-            source: Box::new(source),
-        })?;
+    let project_manifest = load_project_manifest(project_root)?;
     let packages = project_manifest
         .resolve_engine_packages()
         .map_err(|source| ProjectPackagesError::ResolveEnginePackages(Box::new(source)))?;
     Ok(manifest.missing_packages(&packages))
+}
+
+fn load_project_manifest(project_root: &Path) -> Result<ProjectManifest, ProjectPackagesError> {
+    let manifest_path = acacia_project::manifest::find_project_manifest(project_root).map_err(|source| {
+        ProjectPackagesError::LoadProjectManifest {
+            path: project_root.to_path_buf(),
+            source: Box::new(source),
+        }
+    })?;
+    ProjectManifest::load_from_path(&manifest_path).map_err(|source| ProjectPackagesError::LoadProjectManifest {
+        path: manifest_path,
+        source: Box::new(source),
+    })
 }
 
 #[cfg(test)]

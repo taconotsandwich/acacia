@@ -30,6 +30,7 @@ pub trait GraphSessionHandle {
         preview: Option<GraphNodePreview>,
         wire_source: Option<String>,
         capture_live: bool,
+        defer_previews: bool,
     ) -> Option<GraphFrame>;
 }
 
@@ -40,8 +41,23 @@ impl GraphSessionHandle for SessionHandle {
         preview: Option<GraphNodePreview>,
         wire_source: Option<String>,
         capture_live: bool,
+        defer_previews: bool,
     ) -> Option<GraphFrame> {
         self.query_services(move |services| {
+            let preview_plan = if !defer_previews && preview.is_none() {
+                services.session().borrow().graphs().plan_panel_node_previews()
+            } else {
+                None
+            };
+            if let Some(plan) = preview_plan {
+                let results = plan.evaluate();
+                let mut session = services.session().borrow_mut();
+                let (_, logged_error, failed_changed) =
+                    session.graphs_mut().record_node_preview_results(&plan, results);
+                if logged_error || failed_changed {
+                    session.publish_snapshot();
+                }
+            }
             let surface = services.domain::<GraphSurfaceState>();
             let mut session = services.session().borrow_mut();
             let previous_pan = session.graphs().graph_snapshot().map(|graph| graph.view.pan);
@@ -73,6 +89,12 @@ impl GraphSessionHandle for SessionHandle {
             } else {
                 None
             };
+            if let Ok(Some(open_panel)) = panel.as_mut()
+                && let Some(session_id) = session.graphs().active_session_id()
+            {
+                let errors = session.graphs().failed_previews_for_session(session_id);
+                open_panel.projection.apply_node_preview_errors(&errors);
+            }
             let compatible_ports = wire_source
                 .as_ref()
                 .and_then(|source| {

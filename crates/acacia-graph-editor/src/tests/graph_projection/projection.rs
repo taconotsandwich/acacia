@@ -181,3 +181,19 @@ fn connected_ports_marked_and_stable() {
     assert_eq!(flags(&first), flags(&second));
     assert_eq!(first.ports, second.ports);
 }
+
+#[test]
+fn apply_node_preview_errors_attaches_and_clears_failed_messages() {
+    let graph = rich_graph();
+    let mut projection = GraphProjector::default().project(&graph, &HashSet::new());
+    let first_id = projection.nodes[0].id;
+
+    let mut errors = BTreeMap::new();
+    errors.insert(first_id, "boom".to_string());
+    projection.apply_node_preview_errors(&errors);
+    assert_eq!(projection.nodes[0].preview_error.as_deref(), Some("boom"));
+    assert_eq!(projection.nodes[1].preview_error, None);
+
+    projection.apply_node_preview_errors(&BTreeMap::new());
+    assert_eq!(projection.nodes[0].preview_error, None);
+}

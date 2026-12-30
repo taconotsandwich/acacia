@@ -91,7 +91,6 @@ internal sealed class ManagedGraphExtensionHost
                     throw new InvalidOperationException($"it describes the domain '{schema.Domain}'");
                 }
 
-                schema.Validate();
                 schemas.Add(GraphJson.SerializeToElement(schema));
             }
             catch (Exception error)
@@ -306,9 +305,27 @@ internal sealed class ManagedGraphExtensionHost
                 $"No graph node preview provider is registered for domain '{domain}'."
             );
         var request = GraphJson.Deserialize<GraphNodePreviewRequest>(arguments.GetProperty("request"));
-        var provider = entry.Create();
-        var answer = provider.Preview(request);
-        return GraphJson.Serialize(answer);
+        try
+        {
+            var provider = entry.Create();
+            var answer = provider.Preview(request)
+                ?? throw new InvalidOperationException("Graph node preview provider returned null.");
+            return GraphJson.Serialize(answer);
+        }
+        catch (Exception error)
+        {
+            var message = string.IsNullOrWhiteSpace(error.Message) ? error.GetType().Name : error.Message;
+            var payload = GraphJson.SerializeToElement<GraphNodePreviewPayload>(
+                new GraphNodePreviewPayload.Failed(message)
+            );
+            return SerializeEnvelopeObject(writer =>
+            {
+                writer.WriteString("node", request.Node.ToString());
+                writer.WritePropertyName("payload");
+                payload.WriteTo(writer);
+                writer.WriteString("detail", error.ToString());
+            });
+        }
     }
 
     private GraphSchemaProvider CreateSchemaProvider(string domain)

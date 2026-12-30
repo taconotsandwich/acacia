@@ -6,6 +6,8 @@ use acacia_graph_editor::routes::api;
 pub(crate) mod ext;
 #[path = "host_live.rs"]
 pub(crate) mod live;
+#[path = "host_preview.rs"]
+pub(crate) mod preview;
 
 #[test]
 fn the_linked_graph_query_agrees_with_session_dispatch_without_a_graph() {

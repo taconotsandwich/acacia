@@ -7,7 +7,9 @@
 pub mod live;
 pub use live::{DynamicGraphLiveAdapter, GRAPH_LIVE_ADAPTERS, GraphLiveAdapter, GraphLiveAdapterRegistry};
 
+#[cfg(feature = "host")]
 pub mod preview;
+#[cfg(feature = "host")]
 pub use preview::GraphNodePreviewRegistry;
 
 #[cfg(feature = "host")]

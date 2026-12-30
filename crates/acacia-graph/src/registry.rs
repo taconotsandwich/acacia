@@ -30,6 +30,17 @@ pub enum GraphRegistryError {
     NodePreview { node_kind: DescriptorKey, message: String },
     #[error("subgraph spec of node kind '{node_kind}' is invalid: {message}")]
     Subgraph { node_kind: DescriptorKey, message: String },
+    #[error("edge kind '{edge_kind}' references undeclared port type '{data_type}'")]
+    EdgePortType {
+        edge_kind: DescriptorKey,
+        data_type: DescriptorKey,
+    },
+    #[error("port '{port}' of node kind '{node_kind}' references undeclared data type '{data_type}'")]
+    NodePortType {
+        node_kind: DescriptorKey,
+        port: DescriptorKey,
+        data_type: DescriptorKey,
+    },
 }
 
 trait RegisteredDescriptor: Clone + PartialEq {

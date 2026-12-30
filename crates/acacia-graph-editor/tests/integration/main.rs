@@ -15,3 +15,11 @@ fn initialize_editor_registry() {
         acacia_editor_ui::register(_registry);
     });
 }
+
+/// Serialize tests in this binary that load the process-global CoreCLR editor
+/// session so parallel test threads do not replace each other's assemblies.
+#[cfg(feature = "host")]
+pub(crate) fn managed_editor_turn() -> std::sync::MutexGuard<'static, ()> {
+    static TURN: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    TURN.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}

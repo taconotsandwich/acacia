@@ -81,6 +81,13 @@ pub trait LiveRouteServices {
     fn with_viewport_world(&self, _visit: &mut dyn FnMut(&acacia_ecs::World)) -> bool {
         false
     }
+    /// Run `action` with a brief mutable borrow of the editor session,
+    /// releasing the borrow before returning so host callbacks can invoke
+    /// editor routes without reentering a held borrow. Returns `false` when no
+    /// session handle is available.
+    fn with_session_mut(&self, _action: &mut dyn FnMut(&mut EditorSession)) -> bool {
+        false
+    }
 }
 
 impl dyn LiveRouteServices + '_ {

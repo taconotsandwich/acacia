@@ -1,10 +1,11 @@
 use acacia_api_desc::{DescriptorError, DescriptorId, DescriptorKey, DescriptorRef};
-use acacia_core::{AssetId, PortDirection};
+use acacia_core::{AssetId, PortCapacity, PortDirection};
 
 use crate::{
-    DynamicPortPolicy, GraphCapabilities, GraphDocument, GraphId, GraphNodePreviewMode, GraphNodePreviewSpec,
-    GraphRegistryError, GraphSchema, GraphSchemaProvider, GraphSubgraphDescriptor, GraphSubgraphPort,
-    GraphSubgraphSpec, GraphValue, NodeCapabilities, NodeKindDescriptor, PropertyDescriptor, descriptor,
+    DynamicPortPolicy, EdgeKindDescriptor, GraphCapabilities, GraphDocument, GraphId, GraphNodePreviewMode,
+    GraphNodePreviewSpec, GraphRegistryError, GraphSchema, GraphSchemaProvider, GraphSubgraphDescriptor,
+    GraphSubgraphPort, GraphSubgraphSpec, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeKindDescriptor,
+    PortDescriptor, PortFlags, PortOrientation, PropertyDescriptor, descriptor,
 };
 
 const DOMAIN: &str = "acacia.test";
@@ -237,5 +238,75 @@ fn schema_provider_default_extension_methods_return_empty_and_unknown_action() {
     assert!(matches!(
         provider.execute_context_action(&graph, "test.action", &target),
         Err(crate::GraphActionError::UnknownAction { ref id }) if id == "test.action"
+    ));
+}
+
+#[test]
+fn validate_rejects_undeclared_port_and_edge_types() {
+    let declared_type = descriptor("acacia.test.type.float").unwrap();
+    let missing_type = descriptor("acacia.test.type.missing").unwrap();
+
+    let mut ok_schema = sample_schema();
+    ok_schema.types.push(GraphTypeDescriptor {
+        reference: declared_type.clone(),
+        display_name: "Float".to_string(),
+        color: None,
+        variable_type: None,
+    });
+    ok_schema.edges.push(EdgeKindDescriptor {
+        reference: descriptor("acacia.test.edge.data").unwrap(),
+        display_name: "Data".to_string(),
+        properties: Vec::new(),
+        port_types: vec![declared_type.clone()],
+    });
+    ok_schema.nodes[0].ports.push(PortDescriptor {
+        reference: descriptor("acacia.test.port.value").unwrap(),
+        display_name: "Value".to_string(),
+        direction: PortDirection::Input,
+        data_type: declared_type.clone(),
+        capacity: PortCapacity::Single,
+        order: 0,
+        orientation: PortOrientation::Horizontal,
+        default_value: None,
+        flags: PortFlags::empty(),
+    });
+    ok_schema.validate().unwrap();
+
+    let mut bad_edge = ok_schema.clone();
+    bad_edge.edges[0].port_types.push(missing_type.clone());
+    assert!(matches!(
+        bad_edge.validate(),
+        Err(GraphRegistryError::EdgePortType { ref edge_kind, ref data_type })
+            if edge_kind.as_str() == "acacia.test.edge.data" && data_type.as_str() == "acacia.test.type.missing"
+    ));
+
+    let mut bad_port = ok_schema.clone();
+    bad_port.nodes[0].ports[0].data_type = missing_type;
+    assert!(matches!(
+        bad_port.validate(),
+        Err(GraphRegistryError::NodePortType { ref node_kind, ref port, ref data_type })
+            if node_kind.as_str() == PREVIEW_NODE
+                && port.as_str() == "acacia.test.port.value"
+                && data_type.as_str() == "acacia.test.type.missing"
+    ));
+
+    let mut bad_port_id = ok_schema.clone();
+    bad_port_id.nodes[0].ports[0].reference = DescriptorRef {
+        key: DescriptorKey::new("acacia.test.port.value").unwrap(),
+        id: DescriptorId::from_uuid(uuid::Uuid::new_v4()),
+    };
+    assert!(matches!(
+        bad_port_id.validate(),
+        Err(GraphRegistryError::Descriptor(DescriptorError::IdMismatch { .. }))
+    ));
+
+    let mut bad_edge_type_id = ok_schema;
+    bad_edge_type_id.edges[0].port_types[0] = DescriptorRef {
+        key: DescriptorKey::new("acacia.test.type.float").unwrap(),
+        id: DescriptorId::from_uuid(uuid::Uuid::new_v4()),
+    };
+    assert!(matches!(
+        bad_edge_type_id.validate(),
+        Err(GraphRegistryError::Descriptor(DescriptorError::IdMismatch { .. }))
     ));
 }

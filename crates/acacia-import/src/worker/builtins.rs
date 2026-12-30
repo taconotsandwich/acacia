@@ -20,6 +20,10 @@ pub(super) fn register_enabled_importers(registry: &mut impl ImporterRegistry, p
     crate::worker::test_importers::register_enabled_importers(registry, &package_enabled);
 }
 
+pub fn compiled_graph_domains(package_enabled: impl Fn(&str) -> bool) -> std::collections::BTreeSet<String> {
+    packages::compiled_graph_domains(package_enabled)
+}
+
 pub(crate) fn worker_request_hooks(initialization: &WorkerInitialization) -> WorkerRequestHooks {
     let mut hooks = WorkerRequestHooks::default();
     packages::register_worker_request_hooks(&mut hooks, |package| {

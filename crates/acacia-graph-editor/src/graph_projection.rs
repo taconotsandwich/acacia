@@ -76,6 +76,7 @@ pub struct GraphNodeProjection {
     pub prop_start: usize,
     pub prop_count: usize,
     pub live: Option<GraphNodeLiveState>,
+    pub preview_error: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -235,6 +236,14 @@ impl GraphProjection {
             wire.live = live.edges.get(&wire.id).cloned();
         }
     }
+
+    /// Overlay inline node-preview failures onto projected nodes without
+    /// modifying document geometry or ids.
+    pub fn apply_node_preview_errors(&mut self, errors: &BTreeMap<NodeId, String>) {
+        for node in &mut self.nodes {
+            node.preview_error = errors.get(&node.id).cloned();
+        }
+    }
 }
 
 /// Projects a Graph, showing the property fields its domain's schema declares
@@ -321,6 +330,7 @@ impl<'a> GraphProjector<'a> {
                 prop_start,
                 prop_count,
                 live: None,
+                preview_error: None,
             });
         }
 

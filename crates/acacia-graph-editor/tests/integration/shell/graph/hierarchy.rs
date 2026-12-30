@@ -10,8 +10,8 @@ use acacia_core::{PortCapacity, PortDirection};
 use acacia_graph::{
     ConnectionDecision, DynamicPortPolicy, EdgeId, EdgeKindDescriptor, GraphCapabilities, GraphDiagnostic,
     GraphDocument, GraphEdge, GraphElementId, GraphEndpoint, GraphId, GraphNode, GraphPort, GraphSchema,
-    GraphSourceDocument, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortDescriptor, PortFlags, PortId,
-    PortOrientation, PropertyDescriptor, descriptor,
+    GraphSourceDocument, GraphTypeDescriptor, GraphValue, NodeCapabilities, NodeId, NodeKindDescriptor, PortDescriptor,
+    PortFlags, PortId, PortOrientation, PropertyDescriptor, descriptor,
 };
 use acacia_graph_editor::session::schemas::GraphConnectionProposal;
 use acacia_graph_editor::session::schemas::{GraphSchemaHookError, GraphSchemaHooks};
@@ -73,7 +73,12 @@ fn schema() -> GraphSchema {
         domain: descriptor(DOMAIN).unwrap(),
         version: 1,
         capabilities: GraphCapabilities::empty(),
-        types: Vec::new(),
+        types: vec![GraphTypeDescriptor {
+            reference: descriptor(FLOW).unwrap(),
+            display_name: "Flow".to_string(),
+            color: None,
+            variable_type: None,
+        }],
         edges: vec![EdgeKindDescriptor {
             reference: descriptor(TRANSITION).unwrap(),
             display_name: "Transition".to_string(),
@@ -198,10 +203,11 @@ fn fixture(hooks: Option<Box<dyn GraphSchemaHooks + Send>>) -> HierarchyFixture 
         .source_bytes()
         .to_vec();
     let (_temp, app, thread, entity, source) = project_fixture_source(&bytes);
-    thread
+    let replaced = thread
         .handle()
         .command(move |session| session.graphs_mut().replace_graph_schemas(vec![schema()], hooks))
         .unwrap();
+    assert!(replaced.is_success(), "{}", replaced.message);
     thread
         .handle()
         .with_services(|services| services.domain::<GraphSurfaceState>().set_snap_enabled(false))

@@ -305,7 +305,7 @@ fn project_reset_clears_sessions_and_dynamic_registries() {
     assert!(opened.is_success());
     assert!(session_id.is_some());
     assert!(session.graphs().has_live_adapter(MULTI_DOMAIN));
-    assert!(session.graphs().node_preview_provider(MULTI_DOMAIN).is_some());
+    assert!(session.graphs().has_node_preview_provider(MULTI_DOMAIN));
 
     let (_next, _) = EditorSession::create_project(&project_b, None).unwrap();
     session.replace_project(&project_b).unwrap();
@@ -313,5 +313,5 @@ fn project_reset_clears_sessions_and_dynamic_registries() {
     assert!(session.graphs().open_sessions().is_empty());
     assert_eq!(session.graphs().active_session_id(), None);
     assert!(!session.graphs().has_live_adapter(MULTI_DOMAIN));
-    assert!(session.graphs().node_preview_provider(MULTI_DOMAIN).is_none());
+    assert!(!session.graphs().has_node_preview_provider(MULTI_DOMAIN));
 }

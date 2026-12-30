@@ -164,6 +164,10 @@ impl GraphCompilerRegistry {
         self.compilers.get(domain)
     }
 
+    pub fn domains(&self) -> std::collections::BTreeSet<DescriptorKey> {
+        self.compilers.keys().cloned().collect()
+    }
+
     pub fn len(&self) -> usize {
         self.compilers.len()
     }

@@ -15,6 +15,7 @@ host = [
     "dep:acacia-api-desc",
     "dep:acacia-asset",
     "dep:acacia-import",
+    "acacia-import/acacia-graph",
     "dep:thiserror",
     "dep:toml",
     "routes",

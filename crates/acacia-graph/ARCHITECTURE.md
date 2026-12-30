@@ -83,7 +83,12 @@ Package: `acacia-graph`. Zone: runtime.
    finite.
 5. A domain adds rules through `GraphSchemaProvider::validate` and
    `connection_policy`; the default policy is `exact_type_connection`.
-6. Registries refuse a second provider or compiler for one domain key.
+   `GraphSchema::validate` enforces descriptor ids, unique keys, valid
+   templates, declared port and edge `port_types` against `types`, and
+   declared node kinds and properties for point surfaces, previews and
+   subgraphs.
+6. Registries refuse a second provider or compiler for one domain key;
+   `GraphCompilerRegistry::domains` lists the registered compiler domains.
 
 ## Dependencies
 

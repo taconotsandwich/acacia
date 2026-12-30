@@ -17,6 +17,7 @@ mod runtime;
 #[cfg(feature = "import-worker-fixtures")]
 pub(crate) mod test_importers;
 
+pub use builtins::compiled_graph_domains;
 pub(crate) use builtins::worker_request_hooks;
 pub(crate) use client::WorkerSupervisor;
 #[cfg(not(feature = "import-worker-fixtures"))]

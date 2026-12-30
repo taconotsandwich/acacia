@@ -440,11 +440,23 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// Install the graph domains the loaded editors declare and the hooks
     /// that run them, replacing what an earlier extension load installed.
     pub fn replace_graph_schemas(&mut self, schemas: Vec<GraphSchema>, hooks: Option<Hooks>) -> EditorCommandResult {
-        self.graph_mut().schemas = GraphSchemas {
+        for schema in &schemas {
+            if let Err(error) = schema.validate() {
+                return EditorCommandResult::failed(
+                    format!("Graph schema '{}' is invalid: {error}", schema.domain.key),
+                    "extensions",
+                    EditorCommandErrorKind::Validation,
+                    Vec::new(),
+                );
+            }
+        }
+        let domain = self.graph_mut();
+        domain.schemas = GraphSchemas {
             schemas: schemas.into_iter().map(Arc::new).collect(),
             hooks,
             providers: BTreeMap::new(),
         };
+        domain.panel_preview_stamps.clear();
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded("Graph schemas refreshed.", "extensions", GRAPH_REFRESH_HINTS.to_vec())
     }
@@ -453,11 +465,23 @@ impl<S: BorrowMut<EditorSession>> GraphSession<S> {
     /// schema or provider for its domain.
     pub fn register_graph_schema_provider(&mut self, provider: Arc<dyn GraphSchemaProvider>) -> EditorCommandResult {
         let schema = provider.schema();
-        let domain = schema.domain.key.clone();
-        let schemas = &mut self.graph_mut().schemas;
-        schemas.schemas.retain(|existing| existing.domain.key != domain);
-        schemas.schemas.push(Arc::new(schema));
-        schemas.providers.insert(domain, provider);
+        if let Err(error) = schema.validate() {
+            return EditorCommandResult::failed(
+                format!("Graph schema '{}' is invalid: {error}", schema.domain.key),
+                "graph",
+                EditorCommandErrorKind::Validation,
+                Vec::new(),
+            );
+        }
+        let domain_key = schema.domain.key.clone();
+        let domain = self.graph_mut();
+        domain
+            .schemas
+            .schemas
+            .retain(|existing| existing.domain.key != domain_key);
+        domain.schemas.schemas.push(Arc::new(schema));
+        domain.schemas.providers.insert(domain_key, provider);
+        domain.panel_preview_stamps.clear();
         self.refresh_graph_diagnostics();
         EditorCommandResult::succeeded(
             "Graph schema provider registered.",

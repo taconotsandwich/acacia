@@ -41,4 +41,9 @@ impl LiveRouteServices for EditorServices {
             })
             .unwrap_or(false)
     }
+
+    fn with_session_mut(&self, action: &mut dyn FnMut(&mut acacia_editor::session::EditorSession)) -> bool {
+        action(&mut self.session.borrow_mut());
+        true
+    }
 }

@@ -1,9 +1,3 @@
-#[cfg(any(
-    feature = "animation2d",
-    feature = "animation3d",
-    feature = "audio",
-    feature = "behavior"
-))]
 use super::*;
 
 #[cfg(feature = "animation2d")]
@@ -85,4 +79,20 @@ fn registers_audio_graph_compiler_only_when_graph_and_audio_are_enabled() {
 
     assert!(with_audio.get(&domain.key).is_some());
     assert!(without_audio.get(&domain.key).is_none());
+}
+
+#[test]
+fn compiled_domains_matches_built_in_graph_compilers() {
+    let all = GraphCompilerPackages {
+        animation2d: true,
+        animation3d: true,
+        audio: true,
+        behavior: true,
+        rendering: true,
+    };
+    assert_eq!(compiled_domains(all), built_in_graph_compilers(all).domains());
+    assert_eq!(
+        compiled_domains(GraphCompilerPackages::default()),
+        built_in_graph_compilers(GraphCompilerPackages::default()).domains()
+    );
 }

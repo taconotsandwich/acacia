@@ -29,10 +29,10 @@ Package: `acacia-graph`. Zone: tooling.
 | `graph_authoring` | `GraphEditorSnapshot`, `GraphSessionSummary`, `GraphContextActionExecution`, `GraphViewState`, `GraphImportState`, `GraphEditOutcome`, palette and template options, `GraphAuthoringError` |
 | `session` | `GraphEditing` and `GraphSession` on `EditorSession`: concurrent `GraphSessionId` sessions, reload, close, `apply_graph_commands`, nodes, edges, regions, lists, references, variables, clipboard, context actions, search entries, node previews, live inspection capture and per-session debug targets; `session::schemas` holds declared domains, hooks and providers |
 | `project` | `open_graph_asset_source`, `create_graph_asset`, `commit_graph_edit_journaled` |
-| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows and `apply_live_state` live overlay attachment |
-| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle`; `GraphPanelSnapshot` |
-| `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) |
-| `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
+| `graph_projection` | `GraphProjector`: nodes, ports, wires, groups, notes, hit rects, `GraphPropertyProjection` rows, `apply_live_state` live overlay attachment, and `apply_node_preview_errors` failed-preview attachment |
+| `graph_surface`, `frame`, `snapshot` | `GraphSurfaceState`, gestures, menus, `GraphPanel` and `GraphProjectionError`; `GraphFrame` through `GraphSessionHandle` (evaluating panel previews outside the session borrow only on initial show, revision change, or provider replacement, deferred while dragging); `GraphPanelSnapshot` |
+| `routes`, `host` | `ROUTES` (`GraphRoute`), in a shader group and a package group; the `acacia-graph` package route handler (`host::encoding` for wire encoding and arg parsing) and live route handler releasing the session borrow across `NodePreviews` provider calls |
+| `extension_hooks` | Installs graph schemas, live adapters, and node preview providers declared by running editor extensions after validating each schema with `acacia-graph`, reporting unreadable project packages once without compiler refusals, and refusing domains without a compiler from `acacia_import::compiled_graph_domains`, with hooks for connections, validation, property choices, subgraphs, context actions, search entries, live snapshot mapping, and inline previews |
 | `inspector_lines` | Shared inspector window helper (`InspectorWindowCore`, `InspectorModel`, `InspectorLine`, `InspectorRouteError`, `InspectorRoutes`) and `editor-assets/inspector.css` |
 | `shell` (private) | `GRAPH_PANEL` in `SHELL_PANELS`, `GRAPH_ASSETS` in `ASSET_CREATE_ITEMS`; `shell::live` drives the toolbar debug-target picker and per-frame live overlay capture |
 
@@ -50,13 +50,19 @@ Package: `acacia-graph`. Zone: tooling.
   `GraphLiveAdapterRegistry`: live runtime overlay and static/dynamic
   adapter resolution.
 - `GraphNodePreviewProvider` and `GraphNodePreviewRegistry`: dynamic inline
-  node preview resolution cleared on project reset.
+  node preview resolution cleared on project reset; `GraphDomain` stores the
+  latest failure text per `(GraphSessionId, NodeId)` so both route and panel
+  evaluations update it, logs full detail once per failure transition to the
+  Console, and renders panel failures directly from that map.
 
 ## Flow
 
 1. On extension load, `install_graph_extensions` reads the graph schemas,
-   live adapters, and node preview providers declared by running extensions
-   and installs them with hooks into `GraphDomain`.
+   live adapters, and node preview providers declared by running extensions,
+   validates every schema with `acacia-graph`, refuses domains without a
+   registered compiler, and installs the accepted entries into `GraphDomain`.
+   `replace_graph_schemas` and `register_graph_schema_provider` also enforce
+   `GraphSchema::validate`.
 2. Opening a graph parses its source into a `GraphSessionId` entry in
    `GraphDomain` and validates it with core rules and domain diagnostics.
 3. A gesture previews locally; on release `apply_graph_commands` runs the

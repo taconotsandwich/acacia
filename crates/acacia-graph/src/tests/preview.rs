@@ -29,6 +29,9 @@ fn preview_request_payload_and_answer_round_trip_json() {
             detail: "3 octaves".to_string(),
         },
         GraphNodePreviewPayload::Unavailable,
+        GraphNodePreviewPayload::Failed {
+            message: "shader compilation failed".to_string(),
+        },
     ];
     for payload in payloads {
         let answer = GraphNodePreviewAnswer { node, payload };
@@ -36,4 +39,14 @@ fn preview_request_payload_and_answer_round_trip_json() {
         let decoded: GraphNodePreviewAnswer = serde_json::from_value(encoded).unwrap();
         assert_eq!(decoded, answer);
     }
+
+    let failed = serde_json::to_value(GraphNodePreviewAnswer {
+        node,
+        payload: GraphNodePreviewPayload::Failed {
+            message: "shader compilation failed".to_string(),
+        },
+    })
+    .unwrap();
+    assert_eq!(failed["payload"]["kind"], "failed");
+    assert_eq!(failed["payload"]["message"], "shader compilation failed");
 }

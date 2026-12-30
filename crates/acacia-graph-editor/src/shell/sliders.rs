@@ -41,6 +41,10 @@ fn slider_element(doc: &Document<'_>, key: &str, id: &str) -> Option<Entity> {
 }
 
 impl Sliders {
+    pub fn is_dragging(&self) -> bool {
+        self.active.as_ref().is_some_and(|active| active.slider.dragging())
+    }
+
     pub fn cancel(&mut self) -> bool {
         self.active.as_mut().is_some_and(|active| {
             active

@@ -1,6 +1,6 @@
 use crate::graph_authoring::{GraphEditorSnapshot, GraphNodeCreateOption, GraphTemplateOption};
 use acacia_editor::state::EditorPanelSnapshot;
-use acacia_graph::GraphSessionId;
+use acacia_graph::{GraphSessionId, NodeId};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -14,6 +14,8 @@ pub struct GraphPanelSnapshot {
     pub graph_templates: Vec<GraphTemplateOption>,
     pub live_inspection_active: bool,
     pub live_adapter_available: bool,
+    pub preview_generation: u64,
+    pub failed_previews: BTreeMap<(GraphSessionId, NodeId), String>,
 }
 pub trait GraphSnapshot {
     fn graph_panel(&self) -> &GraphPanelSnapshot;
