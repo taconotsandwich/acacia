@@ -6,7 +6,7 @@ use acacia_app::settings::SettingsFile;
 use acacia_asset::RuntimeRole;
 use acacia_editor_play::PlayError;
 use acacia_engine_packages::{
-    ResolvedEnginePackages, RoleAssetTypes, engine_package_runs_in_role, engine_packages_for_role,
+    ResolvedEnginePackages, RoleAssetType, RoleAssetTypes, engine_package_runs_in_role, engine_packages_for_role,
     engine_packages_read_settings,
 };
 use acacia_paths::AcaciaPaths;
@@ -133,12 +133,14 @@ pub(super) fn configure_fixed_timestep(app: &mut App, project_root: &Path) -> Re
 }
 
 /// Have every later [`mount_project_imports`] leave out the dependencies that
-/// a build of the project for `role` leaves out of its catalog.
+/// a build of the project for `role` leaves out of its catalog, and answer
+/// direct requests for asset types outside `role` with `NotFound`.
 pub(super) fn drop_role_dependencies(app: &mut App, project_root: &Path, role: RuntimeRole) -> Result<(), PlayError> {
-    let types = RoleAssetTypes::new(&project_packages(project_root)?, role.is_server());
-    app.world
-        .resource_mut::<acacia_loader::AssetServer>()
-        .set_dropped_dependencies(move |asset, dependency| types.drops_dependency(asset, dependency));
+    let types = std::sync::Arc::new(RoleAssetTypes::new(&project_packages(project_root)?, role.is_server()));
+    let mut server = app.world.resource_mut::<acacia_loader::AssetServer>();
+    let dependency_types = std::sync::Arc::clone(&types);
+    server.set_dropped_dependencies(move |asset, dependency| dependency_types.drops_dependency(asset, dependency));
+    server.set_dropped_asset_types(move |type_name| types.classify(type_name) == RoleAssetType::OutsideRole);
     Ok(())
 }
 

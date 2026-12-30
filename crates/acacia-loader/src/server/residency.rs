@@ -243,7 +243,10 @@ impl AssetServer {
     pub fn load_label(&self, label: &str) -> GroupHandle {
         let entries = self.catalogs.resolve_label(label);
         let mut handles: Vec<(AssetId, UntypedHandle)> = Vec::new();
-        for entry in entries {
+        for entry in entries
+            .into_iter()
+            .filter(|entry| !self.drops_asset_type(&entry.type_name))
+        {
             self.append_group_handle_for_entry(entry, &mut handles);
         }
         GroupHandle::new(handles)
@@ -253,7 +256,10 @@ impl AssetServer {
     pub fn load_group(&self, group_id: GroupId) -> GroupHandle {
         let all = self.catalogs.all_entries();
         let mut handles: Vec<(AssetId, UntypedHandle)> = Vec::new();
-        for entry in all.into_iter().filter(|entry| entry.content_group == group_id) {
+        for entry in all
+            .into_iter()
+            .filter(|entry| entry.content_group == group_id && !self.drops_asset_type(&entry.type_name))
+        {
             self.append_group_handle_for_entry(entry, &mut handles);
         }
         GroupHandle::new(handles)
@@ -275,6 +281,7 @@ impl AssetServer {
     pub fn load_by_key_untyped(&self, key: &str) -> Result<UntypedHandle, AssetError> {
         let entry = self
             .resolve_catalog_key(key)
+            .filter(|entry| !self.drops_asset_type(&entry.type_name))
             .ok_or_else(|| AssetError::NotFound(format!("key not found: {key}")))?;
         let id = entry.asset_id;
 
@@ -310,6 +317,7 @@ impl AssetServer {
         let entry = self
             .catalogs
             .resolve_id(id)
+            .filter(|entry| !self.drops_asset_type(&entry.type_name))
             .ok_or_else(|| AssetError::NotFound(format!("asset id not found: {id}")))?;
 
         if let Some(existing) = self.handles.get(&id) {

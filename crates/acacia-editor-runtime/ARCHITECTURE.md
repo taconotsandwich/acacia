@@ -70,9 +70,9 @@ Package: `acacia-editor`. Zone: tooling.
    it requires, so only those the project names are checked; a server host names all it links.
    A server and a client whose `instance.view` is `headless` open no window, graphics device, audio
    output or input device: the window and input crates a server links as libraries register nothing.
-   A server's scripts are in `acacia_paths::editor_server_scripts_native_dir`. A session is served its
-   imports, and each refresh of them, without the dependencies `acacia_engine_packages::RoleAssetTypes`
-   drops for its role in the project's packages, so it waits for the assets a build of the role packs.
+   A server's scripts live in `acacia_paths::editor_server_scripts_native_dir`. A session mounts
+   imports without dependencies `acacia_engine_packages::RoleAssetTypes` drops for its role, and
+   answers direct requests for `OutsideRole` asset types with `NotFound`.
 3. A headless client (`acacia_runtime::player_output`) is the player's `Headless` assembly, with no
    presenter, package start, Game View size or frame. With no presenter linked, Play draws nothing.
 4. Entry keeps a built player's boot order: launch values, authored
