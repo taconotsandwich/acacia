@@ -71,8 +71,9 @@ Package: `acacia-behavior`. Zone: tooling.
 ## Features
 
 - `runtime`: links `acacia-editor-runtime`; the integration test needs it.
-- `graph`: enables `BehaviorGraph` and `BehaviorInspector` (turned on when
-  `acacia-graph` is enabled in `acacia-editor-app`).
+- `graph`: enables `BehaviorGraph` and `BehaviorInspector` and forwards
+  `acacia-graph-editor/behavior` (turned on when `acacia-graph` is enabled
+  in `acacia-editor-app` or `acacia-editor-integration`).
 - `animation2d`, `animation3d`: with `graph`, list the tasks of that
   animation package; the package turns its feature on.
 

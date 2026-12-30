@@ -113,9 +113,9 @@ Package: `acacia-animation3d`. Zone: tooling.
   session commands), `routes`, and the `host` route handler (serving
   `SkeletonBones` without `graph`); turned on by `acacia-editor-app`
   and `acacia-editor-cli`.
-- `graph`: animator and pose previews, IK, pose masks, the graph
-  inspection/preview routes, and the `GraphLiveAdapter` registration in
-  `GRAPH_LIVE_ADAPTERS`, over `acacia-graph-editor` and `graph-authoring`.
+- `graph`: animator and pose previews, IK, pose masks, graph inspection/preview
+  routes, and `GRAPH_LIVE_ADAPTERS`, over `acacia-graph-editor/animation3d`
+  and `graph-authoring`.
 - `animation2d`: the sprite clip preview, 2D skeletal clip dopesheet and
   Play inspection rows (`acacia.animation2d.skeletal`), and the shell's
   Animation panel.

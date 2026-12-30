@@ -23,6 +23,7 @@ graph = [
     "acacia-editor-rs/graph",
     "dep:acacia-graph",
     "dep:acacia-graph-editor",
+    "acacia-graph-editor/behavior",
     "acacia-graph-editor/inspector",
     "dep:acacia-inspection",
     "dep:acacia-paths",

@@ -33,6 +33,7 @@ graph = [
     "acacia-audio-source-graph/graph-authoring",
     "dep:acacia-graph",
     "dep:acacia-graph-editor",
+    "acacia-graph-editor/audio",
     "acacia-audio/graph-authoring",
     "acacia-editor-rs/graph",
 ]

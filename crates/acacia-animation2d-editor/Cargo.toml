@@ -57,6 +57,7 @@ shell = [
 # 2D Animation Graph schema provider and choice lookup for the graph editor.
 graph = [
     "acacia-animation2d/graph-authoring",
+    "acacia-import?/acacia-animation2d",
     "dep:acacia-editor-rs",
     "acacia-editor-rs/graph",
     "dep:acacia-graph",
