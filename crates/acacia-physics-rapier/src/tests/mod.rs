@@ -211,6 +211,92 @@ mod dim2_tests {
             );
         }
     }
+
+    #[test]
+    fn depenetrate_bvh_resolves_shallow_overlap_and_skips_resting_gap_2d() {
+        let mut core = RapierCore::new();
+        let floor = Entity::new(1, 1);
+        let h = core.insert_body(
+            floor,
+            RigidBodyBuilder::fixed().translation(Vector::new(0.0, -1.0)).build(),
+        );
+        core.insert_collider(floor, ColliderBuilder::cuboid(10.0, 1.0).build(), h);
+        core.step_pipeline(Vector::ZERO);
+
+        let shape = SharedShape::capsule_y(0.5, 0.3);
+        let rest_y = 0.8_f32;
+        let skin = 0.02_f32;
+
+        // Resting at skin gap: no push.
+        let gap_push = core.depenetrate_bvh(
+            &shape,
+            &Pose::translation(0.0, rest_y + skin),
+            Vec2::new(0.0, rest_y + skin),
+            skin,
+            QueryFilter::default(),
+        );
+        assert_eq!(gap_push, Vec2::ZERO, "resting at skin gap must not push");
+
+        // Flush touching (zero penetration): no push.
+        let flush_push = core.depenetrate_bvh(
+            &shape,
+            &Pose::translation(0.0, rest_y),
+            Vec2::new(0.0, rest_y),
+            skin,
+            QueryFilter::default(),
+        );
+        assert_eq!(flush_push, Vec2::ZERO, "flush contact must not push");
+
+        // Shallow overlaps (0 < p <= skin_width) push out to the skin gap.
+        for pen in [0.0001_f32, 0.001, 0.01, skin] {
+            let y = rest_y - pen;
+            let push = core.depenetrate_bvh(
+                &shape,
+                &Pose::translation(0.0, y),
+                Vec2::new(0.0, y),
+                skin,
+                QueryFilter::default(),
+            );
+            let expected = pen + skin;
+            assert!(
+                (push.y - expected).abs() < 1e-4 && push.x.abs() < 1e-4,
+                "shallow 2D penetration {pen} expected push (0, {expected}), got {push:?}"
+            );
+        }
+
+        // Rotated pose hitting the contact-manifold fallback transforms the local normal to world space.
+        let horiz_capsule = SharedShape::capsule_x(0.5, 0.3);
+        let rot_pose = pose_from_pos_angle(Vec2::new(0.0, rest_y - 0.001), core::f32::consts::FRAC_PI_2);
+        let rot_push = core.depenetrate_bvh(
+            &horiz_capsule,
+            &rot_pose,
+            Vec2::new(0.0, rest_y - 0.001),
+            skin,
+            QueryFilter::default(),
+        );
+        let expected_rot = 0.001 + skin;
+        assert!(
+            (rot_push.y - expected_rot).abs() < 1e-4 && rot_push.x.abs() < 1e-4,
+            "rotated shallow 2D penetration expected push (0, {expected_rot}), got {rot_push:?}"
+        );
+
+        // Compound shape with a rotated subshape hitting the manifold fallback also transforms subshape normal.
+        let compound = SharedShape::compound(vec![(
+            pose_from_pos_angle(Vec2::ZERO, core::f32::consts::FRAC_PI_2),
+            SharedShape::capsule_x(0.5, 0.3),
+        )]);
+        let compound_push = core.depenetrate_bvh(
+            &compound,
+            &Pose::translation(0.0, rest_y - 0.001),
+            Vec2::new(0.0, rest_y - 0.001),
+            skin,
+            QueryFilter::default(),
+        );
+        assert!(
+            (compound_push.y - expected_rot).abs() < 1e-4 && compound_push.x.abs() < 1e-4,
+            "compound shallow 2D penetration expected push (0, {expected_rot}), got {compound_push:?}"
+        );
+    }
 }
 
 #[cfg(feature = "3d")]
@@ -220,7 +306,7 @@ mod dim3_tests {
     use glam::Vec3;
     use rapier3d::prelude::{ColliderBuilder, FixedJoint, Pose, QueryFilter, RigidBodyBuilder, SharedShape, Vector};
 
-    use crate::dim3::{RapierCore, vec3_from_rapier};
+    use crate::dim3::{RapierCore, isometry_to_rapier, vec3_from_rapier};
 
     #[test]
     fn removing_a_body_lets_its_joint_entities_go_with_its_joints() {
@@ -436,5 +522,79 @@ mod dim3_tests {
         assert_eq!(core.scratch_capacities().1, col_cap);
         assert_eq!(core.scratch_capacities().2, trig_cap);
         assert!(core.scratch_buffers_empty());
+    }
+
+    #[test]
+    fn depenetrate_bvh_resolves_shallow_overlap_and_skips_resting_gap_3d() {
+        let mut core = RapierCore::new();
+        let floor = Entity::new(1, 1);
+        let h = core.insert_body(
+            floor,
+            RigidBodyBuilder::fixed()
+                .translation(Vector::new(0.0, -1.0, 0.0))
+                .build(),
+        );
+        core.insert_collider(floor, ColliderBuilder::cuboid(10.0, 1.0, 10.0).build(), h);
+        core.step_pipeline(Vector::ZERO);
+
+        let shape = SharedShape::capsule_y(0.5, 0.3);
+        let rest_y = 0.8_f32;
+        let skin = 0.02_f32;
+
+        // Resting at skin gap: no push.
+        let gap_push = core.depenetrate_bvh(
+            &shape,
+            &Pose::translation(0.0, rest_y + skin, 0.0),
+            Vec3::new(0.0, rest_y + skin, 0.0),
+            skin,
+            QueryFilter::default(),
+        );
+        assert_eq!(gap_push, Vec3::ZERO, "resting at skin gap must not push");
+
+        // Flush touching (zero penetration): no push.
+        let flush_push = core.depenetrate_bvh(
+            &shape,
+            &Pose::translation(0.0, rest_y, 0.0),
+            Vec3::new(0.0, rest_y, 0.0),
+            skin,
+            QueryFilter::default(),
+        );
+        assert_eq!(flush_push, Vec3::ZERO, "flush contact must not push");
+
+        // Shallow overlaps (0 < p <= skin_width) push out to the skin gap.
+        for pen in [0.0001_f32, 0.001, 0.01, skin] {
+            let y = rest_y - pen;
+            let push = core.depenetrate_bvh(
+                &shape,
+                &Pose::translation(0.0, y, 0.0),
+                Vec3::new(0.0, y, 0.0),
+                skin,
+                QueryFilter::default(),
+            );
+            let expected = pen + skin;
+            assert!(
+                (push.y - expected).abs() < 1e-4 && push.x.abs() < 1e-4 && push.z.abs() < 1e-4,
+                "shallow 3D penetration {pen} expected push (0, {expected}, 0), got {push:?}"
+            );
+        }
+
+        // Rotated pose hitting the contact-manifold fallback transforms the local normal to world space.
+        let horiz_capsule = SharedShape::capsule_x(0.5, 0.3);
+        let rot_pose = isometry_to_rapier(
+            Vec3::new(0.0, rest_y - 0.001, 0.0),
+            glam::Quat::from_rotation_z(core::f32::consts::FRAC_PI_2),
+        );
+        let rot_push = core.depenetrate_bvh(
+            &horiz_capsule,
+            &rot_pose,
+            Vec3::new(0.0, rest_y - 0.001, 0.0),
+            skin,
+            QueryFilter::default(),
+        );
+        let expected_rot = 0.001 + skin;
+        assert!(
+            (rot_push.y - expected_rot).abs() < 1e-4 && rot_push.x.abs() < 1e-4 && rot_push.z.abs() < 1e-4,
+            "rotated shallow 3D penetration expected push (0, {expected_rot}, 0), got {rot_push:?}"
+        );
     }
 }

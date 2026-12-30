@@ -59,12 +59,20 @@ macro_rules! define_rapier_queries_impl {
                 filter: QueryFilter<'_>,
             ) -> $vec_ty {
                 use $rapier::parry::partitioning::BvhNode;
-                use $rapier::parry::query::contact;
+                use $rapier::parry::query::{
+                    ContactManifold, DefaultQueryDispatcher, PersistentQueryDispatcher, contact,
+                };
+
+                // Ignore floating-point noise on flush contacts while resolving
+                // shallow overlaps `0 < p <= skin_width` so subsequent shape casts
+                // do not stall at zero distance.
+                const PENETRATION_EPSILON: f32 = 1.0e-5;
 
                 let pipeline = self.query_pipeline(filter);
                 let shape_aabb = shared.compute_aabb(pose);
                 let origin_rapier = $to_vec(origin);
                 let mut push = <$vec_ty>::ZERO;
+                let mut manifolds: Vec<ContactManifold<(), ()>> = Vec::new();
 
                 let leaves = pipeline
                     .bvh
@@ -81,9 +89,44 @@ macro_rules! define_rapier_queries_impl {
                         continue;
                     };
 
-                    let penetration = -contact.dist;
+                    let mut penetration = -contact.dist;
                     let mut separation = -$from_vec(contact.normal1);
-                    let (dir, push_dist) = if penetration > skin_width {
+                    if penetration <= PENETRATION_EPSILON {
+                        // GJK with `exact_dist = true` can stop on a curved-shape chord
+                        // when a shallow overlap falls within `eps_rel * support_scale`,
+                        // reporting `dist >= 0`. The contact manifold strips border radii
+                        // for capsules and uses exact SAT for cuboids, recovering the true
+                        // depth and normal.
+                        manifolds.clear();
+                        let pos12 = pose.inv_mul(collider.position());
+                        let mut workspace = None;
+                        if DefaultQueryDispatcher
+                            .contact_manifolds(
+                                &pos12,
+                                shared.as_ref(),
+                                collider.shape(),
+                                0.0,
+                                &mut manifolds,
+                                &mut workspace,
+                            )
+                            .is_ok()
+                        {
+                            for manifold in &manifolds {
+                                if let Some(deepest) = manifold.find_deepest_contact() {
+                                    let manifold_pen = -deepest.dist;
+                                    if manifold_pen > penetration {
+                                        let local_n1 = manifold
+                                            .subshape_pos1()
+                                            .map_or(manifold.local_n1, |sub| sub.rotation * manifold.local_n1);
+                                        penetration = manifold_pen;
+                                        separation = -$from_vec(pose.rotation * local_n1);
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    let (dir, push_dist) = if penetration > PENETRATION_EPSILON {
                         (separation.normalize_or_zero(), penetration + skin_width)
                     } else {
                         let projection = collider
@@ -93,8 +136,7 @@ macro_rules! define_rapier_queries_impl {
                             continue;
                         }
                         let to_surface = $from_vec(projection.point) - origin;
-                        separation = to_surface;
-                        let dir = separation.normalize_or_zero();
+                        let dir = to_surface.normalize_or_zero();
                         if dir == <$vec_ty>::ZERO {
                             continue;
                         }
