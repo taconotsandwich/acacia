@@ -25,6 +25,7 @@ mod camera_effects;
 mod decals;
 mod depth_precision;
 mod emissive;
+mod gizmos2d;
 pub(super) mod jitter;
 #[cfg(feature = "acacia-lighting2d")]
 mod lighting;

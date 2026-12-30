@@ -27,6 +27,14 @@ pub(crate) enum GizmoPassKind {
     Overlay,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum ImmediateStreamSlot {
+    DepthVisible,
+    DepthOccluded,
+    Overlay,
+    Overlay2D,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub(crate) struct ImmediatePipelineKey {
     pub color_format: TextureFormat,
@@ -85,6 +93,7 @@ pub struct ImmediateDrawGpu {
     depth_visible: ImmediateStreams,
     depth_occluded: ImmediateStreams,
     overlay: ImmediateStreams,
+    overlay_2d: ImmediateStreams,
 }
 
 impl Resource for ImmediateDrawGpu {}
@@ -152,15 +161,23 @@ impl ImmediateDrawGpu {
                 "acacia.gizmos.overlay.markers",
                 "acacia.gizmos.overlay.triangles",
             ),
+            overlay_2d: ImmediateStreams::new(
+                "acacia.gizmos.overlay_2d.view",
+                "acacia.gizmos.overlay_2d.segments",
+                "acacia.gizmos.overlay_2d.markers",
+                "acacia.gizmos.overlay_2d.triangles",
+            ),
         })
     }
 
     /// Upload and draw SDF lines, markers, and solid triangles in `batch` into `pass`.
-    pub(crate) fn draw(
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn draw(
         &self,
         pass: &mut RenderPass<'_>,
         gpu: &GpuDevice,
         key: ImmediatePipelineKey,
+        stream_slot: ImmediateStreamSlot,
         view_projection: [[f32; 4]; 4],
         viewport_px: [u32; 2],
         batch: &GizmoPrimitiveBatch,
@@ -177,10 +194,11 @@ impl ImmediateDrawGpu {
             return;
         }
 
-        let streams = match key.pass_kind {
-            GizmoPassKind::DepthVisible => &self.depth_visible,
-            GizmoPassKind::DepthOccluded => &self.depth_occluded,
-            GizmoPassKind::Overlay => &self.overlay,
+        let streams = match stream_slot {
+            ImmediateStreamSlot::DepthVisible => &self.depth_visible,
+            ImmediateStreamSlot::DepthOccluded => &self.depth_occluded,
+            ImmediateStreamSlot::Overlay => &self.overlay,
+            ImmediateStreamSlot::Overlay2D => &self.overlay_2d,
         };
         let mut stream = |target: &StreamedBuffer, bytes: &[u8]| {
             target.write(gpu, bytes, |buffer, data| {

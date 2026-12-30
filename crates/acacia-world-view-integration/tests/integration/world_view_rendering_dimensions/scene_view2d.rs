@@ -290,3 +290,92 @@ fn a_2d_view_draws_overlay_gizmos2d_labels_in_direct_and_mixed_projects() {
         "mixed 2D+3D project in 2D view must draw Overlay Gizmos2D label over sprite (got {mixed_yellow} yellow pixels)"
     );
 }
+
+#[test]
+fn a_2d_view_of_a_mixed_project_draws_default_depth_mode_gizmos2d_lines() {
+    crate::initialize_editor_registry();
+    let Some((project, mut renderer, _)) = no_post_scene() else {
+        return;
+    };
+    renderer
+        .app
+        .add_exclusive_system_to_set(acacia_ecs::Phase::PreRender, "Test2DDefaultLine", |world| {
+            let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+            gizmos.line(
+                glam::Vec2::new(0.08, 0.16),
+                glam::Vec2::new(0.24, 0.16),
+                Color::new(1.0, 1.0, 0.0, 1.0),
+            );
+        });
+    renderer.app.schedule.configure_set_order(
+        acacia_ecs::Phase::PreRender,
+        "Test2DDefaultLine",
+        acacia_gizmos::COLLECT_GIZMOS_SET,
+    );
+    let is_yellow = |px: [u8; 4]| px[0] > 200 && px[1] > 200 && px[2] < 60;
+
+    let direct_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let direct_px = scene_pixel(&direct_pixels, 48, 16);
+    assert!(
+        is_yellow(direct_px),
+        "direct 2D-only project must draw default-mode Gizmos2D line at (48, 16), got {direct_px:?}"
+    );
+
+    write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+    acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+    let mixed_pixels = capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld);
+    let mixed_px = scene_pixel(&mixed_pixels, 48, 16);
+    assert!(
+        is_yellow(mixed_px),
+        "mixed 2D+3D project in 2D view must draw default-mode Gizmos2D line at (48, 16), got {mixed_px:?}"
+    );
+}
+
+#[test]
+fn the_3d_view_of_a_mixed_project_draws_no_gizmos2d_shapes() {
+    crate::initialize_editor_registry();
+    let capture_3d = |draw_gizmos2d: bool| -> Option<Vec<u8>> {
+        let (project, mut renderer, _) = no_post_scene()?;
+        write_manifest(project.path(), &["acacia-rendering2d", "acacia-rendering3d"]);
+        acacia_editor_host::viewport_startup::configure_viewport_project_assets(&mut renderer, project.path()).unwrap();
+        renderer.set_view_mode(ViewportViewMode::D3);
+        if draw_gizmos2d {
+            renderer.app.add_exclusive_system_to_set(
+                acacia_ecs::Phase::PreRender,
+                "Test3DViewIgnoresGizmos2D",
+                |world| {
+                    let mut gizmos = world.resource_mut::<acacia_gizmos::Gizmos2D>();
+                    gizmos.marker(
+                        glam::Vec2::ZERO,
+                        24.0,
+                        acacia_gizmos::GizmoMarkerShape::Square,
+                        Color::new(1.0, 1.0, 0.0, 1.0),
+                    );
+                    let mut overlay = gizmos.with_depth_mode(acacia_gizmos::GizmoDepthMode::Overlay);
+                    overlay.marker(
+                        glam::Vec2::ZERO,
+                        24.0,
+                        acacia_gizmos::GizmoMarkerShape::Square,
+                        Color::new(1.0, 1.0, 0.0, 1.0),
+                    );
+                    overlay.label(glam::Vec2::ZERO, "NO", Color::new(1.0, 1.0, 0.0, 1.0), 18.0);
+                },
+            );
+            renderer.app.schedule.configure_set_order(
+                acacia_ecs::Phase::PreRender,
+                "Test3DViewIgnoresGizmos2D",
+                acacia_gizmos::COLLECT_GIZMOS_SET,
+            );
+        }
+        Some(capture_scene(&mut renderer, ViewportSurfaceKind::EditorWorld))
+    };
+
+    let Some(baseline) = capture_3d(false) else {
+        return;
+    };
+    let with_gizmos2d = capture_3d(true).unwrap();
+    assert_eq!(
+        with_gizmos2d, baseline,
+        "the editor 3D view of a mixed project must draw no Gizmos2D shapes or labels"
+    );
+}

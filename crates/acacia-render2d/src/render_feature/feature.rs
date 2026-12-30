@@ -399,6 +399,22 @@ impl AcaciaSpritesFeature {
             writes_output,
         };
         let job = current_camera2d_job(world);
+        if job.is_none()
+            && let Some(Render2DView::Camera2D(camera)) = view
+        {
+            let ppu = world
+                .get_resource::<crate::camera2d::PixelsPerUnit>()
+                .map(|ppu| *ppu)
+                .unwrap_or_default();
+            let capture = crate::camera2d::pixel_perfect::output_is_capture(world);
+            let size = crate::camera2d::camera_2d_target_size(world, &camera.camera);
+            let (view_2d, _) = crate::view_uniform::sprite_view_data_for_output(&camera, &size, &ppu, None, capture);
+            graph.set_layer_2d_view(
+                view_2d.unjittered_view_projection,
+                camera.camera.viewport(),
+                u32::from(camera.camera.culling_mask()),
+            );
+        }
         let LayerClear { fill, clears_output } = self.resolve_layer_clear(graph, &layer_target, job, view);
         let LayerTarget {
             pass_target,
