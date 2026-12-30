@@ -3,7 +3,12 @@ use bytemuck::Zeroable;
 
 #[test]
 fn gpu_light2d_size() {
-    assert_eq!(std::mem::size_of::<GpuLight2D>(), 64);
+    assert_eq!(std::mem::size_of::<GpuLight2D>(), 80);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, position_range), 0);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, direction_type), 16);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, color_intensity), 32);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, spot_angles), 48);
+    assert_eq!(std::mem::offset_of!(GpuLight2D, shadow_params), 64);
 }
 
 #[test]
@@ -18,6 +23,7 @@ fn gpu_light2d_zeroed_is_valid() {
     assert_eq!(light.direction_type, [0.0; 4]);
     assert_eq!(light.color_intensity, [0.0; 4]);
     assert_eq!(light.spot_angles, [0.0; 4]);
+    assert_eq!(light.shadow_params, [0.0; 4]);
 }
 
 #[test]

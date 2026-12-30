@@ -22,6 +22,8 @@ mod lighting;
 pub(super) mod output_stage;
 #[cfg(feature = "acacia-post")]
 mod post_chain;
+#[cfg(feature = "acacia-lighting2d")]
+mod shadows;
 #[cfg(all(feature = "acacia-particles2d", feature = "acacia-particles3d"))]
 mod vfx;
 

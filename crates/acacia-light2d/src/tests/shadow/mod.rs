@@ -210,6 +210,52 @@ fn prepare_caps_at_16_lights() {
 }
 
 #[test]
+fn prepare_skips_non_casting_lights_and_frees_slots_for_casting_lights() {
+    let mut world = world_with_components();
+
+    let occluder = world.spawn();
+    world.add_component(occluder, WorldTransform2D::identity());
+    world.add_component(occluder, caster_square(0.5));
+
+    let mut non_casters = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP);
+    for _ in 0..SHADOW_LIGHT_SOFT_CAP {
+        let light = world.spawn();
+        world.add_component(
+            light,
+            acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+        );
+        world.add_component(
+            light,
+            PointLight2D::default()
+                .with_radius(100.0)
+                .unwrap()
+                .with_casts_shadows(false),
+        );
+        non_casters.push(light);
+    }
+
+    let caster_light = world.spawn();
+    world.add_component(
+        caster_light,
+        acacia_ecs::engine::world_transform_2d(Vec2::ZERO, 0.0, glam::Vec2::ONE),
+    );
+    world.add_component(caster_light, PointLight2D::default().with_radius(100.0).unwrap());
+
+    run_prepare(&mut world);
+    let frame = world.resource::<ShadowPreparedFrame>();
+
+    assert_eq!(
+        frame.light_entities,
+        vec![caster_light],
+        "non-casting lights must take no shadow slot so later casting lights still get one"
+    );
+    assert_eq!(frame.slot_index_for(caster_light), 0.0);
+    for non_caster in non_casters {
+        assert_eq!(frame.slot_index_for(non_caster), -1.0);
+    }
+}
+
+#[test]
 fn prepare_caps_edges_at_max_shadow_edges_2d() {
     // 1024-edge cap divided across many lights: every light's range must
     // stay valid against `prepared.edges.len()`. Construct a scene whose

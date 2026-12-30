@@ -232,10 +232,10 @@ fn light2d_no_panic_without_render_pipeline() {
     // No AcaciaRenderer — should be a silent no-op for render feature registration.
 }
 
-/// `GpuLight2D` must be exactly 64 bytes so the WGSL storage buffer layout matches.
+/// `GpuLight2D` must be exactly 80 bytes so the WGSL storage buffer layout matches.
 #[test]
-fn gpu_light2d_size_is_64_bytes() {
-    assert_eq!(std::mem::size_of::<GpuLight2D>(), 64);
+fn gpu_light2d_size_is_80_bytes() {
+    assert_eq!(std::mem::size_of::<GpuLight2D>(), 80);
 }
 
 /// Verify the light type constants match the values in `shaders/light2d/light2d.wgsl`.

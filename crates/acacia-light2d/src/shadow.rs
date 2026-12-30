@@ -6,11 +6,6 @@
 //! bounding circle and record a `(start, count)` range into a single flat edge
 //! list. The render graph's compute pass walks each light's range to populate
 //! the 1D shadow map.
-//!
-//! **Future work**: `PointLight2D` does not yet expose a `casts_shadows: bool`
-//! field — every point light is treated as a potential caster. When the
-//! component grows that field this system should filter on it before the
-//! `SHADOW_LIGHT_SOFT_CAP` slice.
 
 use acacia_core::Entity;
 use acacia_ecs::system::param::{Query, Res, ResMut};
@@ -291,10 +286,13 @@ pub fn prepare_shadow_frame(
     }
 
     // Step 2: candidate shadow-casting point lights ordered deterministically
-    // by entity index. Treat every point light as a potential caster — the
-    // component has no `casts_shadows` flag yet.
+    // by entity index. Lights with `casts_shadows == false` are skipped before
+    // the soft-cap slice so they never spend a shadow-map slot.
     let mut candidates: Vec<(Entity, Vec2, f32)> = Vec::new();
     for (entity, transform, light) in point_lights.iter() {
+        if !light.casts_shadows {
+            continue;
+        }
         candidates.push((entity, transform.position(), light.radius));
     }
     candidates.sort_by_key(|(e, _, _)| e.index());

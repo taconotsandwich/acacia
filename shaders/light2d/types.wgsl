@@ -7,6 +7,7 @@ struct GpuLight2D {
     direction_type:  vec4<f32>,
     color_intensity: vec4<f32>,
     spot_angles:     vec4<f32>,
+    shadow_params:   vec4<f32>,
 };
 
 struct LightBuffer2D {

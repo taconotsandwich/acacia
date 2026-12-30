@@ -42,6 +42,8 @@ fn records_with_color(color: Color) -> [GpuLight2D; 3] {
             .and_then(|light| light.with_falloff(1.5))
             .map(|light| light.with_falloff_bands(4))
             .and_then(|light| light.with_dither(0.75))
+            .and_then(|light| light.with_shadow_strength(0.6))
+            .and_then(|light| light.with_shadow_softness(0.3))
             .unwrap(),
     );
     visible_lights(&world, None).try_into().expect("one record per light")
@@ -69,6 +71,7 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(ambient.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_AMBIENT]);
     assert_eq!(ambient.position_range, [0.0; 4]);
     assert_eq!(ambient.spot_angles, [0.0; 4]);
+    assert_eq!(ambient.shadow_params, [0.0; 4]);
 
     assert_eq!(directional.color_intensity, [1.0, 1.0, 1.0, 2.0]);
     let [x, y, z, kind] = directional.direction_type;
@@ -76,6 +79,7 @@ fn a_white_light_uploads_as_it_is() {
     assert_eq!(kind, LIGHT_2D_TYPE_DIRECTIONAL);
     assert_eq!(directional.position_range, [0.0; 4]);
     assert_eq!(directional.spot_angles, [0.0; 4]);
+    assert_eq!(directional.shadow_params, [0.0; 4]);
 
     assert_eq!(point.color_intensity, [1.0, 1.0, 1.0, 3.0]);
     assert_eq!(point.direction_type, [0.0, 0.0, 0.0, LIGHT_2D_TYPE_POINT]);
@@ -85,6 +89,30 @@ fn a_white_light_uploads_as_it_is() {
         [1.5, -1.0, 4.0, 0.75],
         "point light packs falloff, shadow slot, falloff_bands, and dither"
     );
+    assert_eq!(
+        point.shadow_params,
+        [0.6, 0.3, 0.0, 0.0],
+        "point light packs shadow_strength and shadow_softness"
+    );
+}
+
+#[test]
+fn non_casting_point_light_uploads_disabled_shadow_slot() {
+    let mut world = World::new();
+    world.register_component::<WorldTransform2D>("WorldTransform2D");
+    world.register_component::<AmbientLight>("AmbientLight");
+    world.register_component::<DirectionalLight2D>("DirectionalLight2D");
+    world.register_component::<PointLight2D>("PointLight2D");
+    let entity = world.spawn();
+    world.add_component(entity, WorldTransform2D::default());
+    world.add_component(entity, PointLight2D::default().with_casts_shadows(false));
+    let mut frame = ShadowPreparedFrame::default();
+    frame.light_entities.push(entity);
+    world.insert_resource(frame);
+
+    let records = visible_lights(&world, None);
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].spot_angles[1], -1.0);
 }
 
 #[test]

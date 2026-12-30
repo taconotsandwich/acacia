@@ -18,9 +18,10 @@
 // linear light, and `TARGET_NEEDS_SRGB_ENCODE` encodes the result for a target
 // whose format does not encode on store.
 //
-// Shadow encoding (Phase 5): `light.spot_angles[1]` carries the shadow-map
-// row index for point lights — `-1.0` if the light is not shadow-casting,
-// otherwise `0.0..15.0`. See `crates/acacia-light2d/src/frame_prep.rs`.
+// Shadow encoding: `light.spot_angles[1]` carries the shadow-map row index
+// for point lights — `-1.0` when not shadow-casting, otherwise `0.0..15.0` —
+// and `light.shadow_params.xy` carries `[shadow_strength, shadow_softness]`.
+// See `crates/acacia-light2d/src/frame_prep.rs`.
 
 // -- 2D light types --------------------------------------------------------
 
