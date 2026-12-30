@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use crate::ScriptReferenceTable;
 
 use super::super::cursor::write_i32;
-use super::super::dynamic_field::aggregate::flatten_aggregate_table;
 use super::super::dynamic_field::scalar::{write_dynamic_ref, write_dynamic_string};
 use super::super::dynamic_field::validation::normalize_collection_payload;
 use super::super::dynamic_field::{dictionary_row_values, is_null_value};
@@ -20,8 +19,8 @@ use super::super::types::{
 };
 use super::{
     LiveAggregateLeafType, LiveFieldFallback, LiveFieldType, LiveRoleType, LiveScriptFieldTypes,
-    dynamic_field_live_type, live_f32, live_f64, live_u64, scalar_tags_compatible, validate_live_reference_rid,
-    value_type_name,
+    dynamic_field_live_type, live_f32, live_f64, live_u64, scalar_tag_name, scalar_tags_compatible,
+    validate_live_reference_rid, value_type_name,
 };
 
 /// Convert one live dynamic field value into its reloaded wire payload, or
@@ -44,13 +43,49 @@ pub fn live_dynamic_value_to_binary(
         reference_table,
     };
     ctx.encode_field(value, field, old_type, &new_type)
-        .ok_or_else(|| LiveFieldFallback {
-            field: field.name.clone(),
-            from_type: old_type
-                .map(LiveFieldType::display_name)
-                .unwrap_or_else(|| value_type_name(value).to_owned()),
-            to_type: new_type.display_name(),
-        })
+}
+
+#[derive(Clone, Copy)]
+enum RolePath {
+    Scalar,
+    Element,
+    DictionaryKey,
+    DictionaryValue,
+}
+
+impl RolePath {
+    fn reference_role(self) -> DynamicReferenceRole {
+        match self {
+            Self::Scalar | Self::DictionaryValue => DynamicReferenceRole::Value,
+            Self::Element | Self::DictionaryKey => DynamicReferenceRole::Element,
+        }
+    }
+
+    fn format_role(self, field_name: &str) -> String {
+        match self {
+            Self::Scalar => field_name.to_owned(),
+            Self::Element => format!("{field_name}[]"),
+            Self::DictionaryKey => format!("{field_name}.Key"),
+            Self::DictionaryValue => format!("{field_name}.Value"),
+        }
+    }
+
+    fn format_leaf(self, field_name: &str, leaf_path: &str) -> String {
+        match self {
+            Self::Scalar => format!("{field_name}.{leaf_path}"),
+            Self::Element => format!("{field_name}[].{leaf_path}"),
+            Self::DictionaryKey => format!("{field_name}.Key.{leaf_path}"),
+            Self::DictionaryValue => format!("{field_name}.Value.{leaf_path}"),
+        }
+    }
+}
+
+struct DynamicRoleSpec<'a> {
+    tag: u8,
+    layout: &'a [AggregateLeaf],
+    old_role: Option<&'a LiveRoleType>,
+    new_role: &'a LiveRoleType,
+    path: RolePath,
 }
 
 struct LiveDynamicContext<'a> {
@@ -67,28 +102,31 @@ impl LiveDynamicContext<'_> {
         field: &DynamicFieldEntry,
         old_type: Option<&LiveFieldType>,
         new_type: &LiveFieldType,
-    ) -> Option<Vec<u8>> {
+    ) -> Result<Vec<u8>, LiveFieldFallback> {
+        let whole_fallback = || LiveFieldFallback {
+            field: field.name.clone(),
+            from_type: old_type
+                .map(LiveFieldType::display_name)
+                .unwrap_or_else(|| value_type_name(value).to_owned()),
+            to_type: new_type.display_name(),
+        };
         let mut bytes = Vec::new();
         match (field.kind, new_type) {
             (DynamicFieldKind::Scalar, LiveFieldType::Scalar(new_role)) => {
                 let old_role = match old_type {
                     Some(LiveFieldType::Scalar(role)) => Some(role),
-                    Some(_) => return None,
+                    Some(_) => return Err(whole_fallback()),
                     None => None,
                 };
-                if let Some(old_role) = old_role
-                    && !live_role_compatible(old_role, new_role, &field.value_layout)
-                {
-                    return None;
-                }
-                self.write_role(
-                    &mut bytes,
-                    field.value_tag,
-                    &field.value_layout,
+                let spec = DynamicRoleSpec {
+                    tag: field.value_tag,
+                    layout: &field.value_layout,
                     old_role,
-                    value,
-                    DynamicReferenceRole::Value,
-                )?;
+                    new_role,
+                    path: RolePath::Scalar,
+                };
+                self.check_role_compatible(&spec, &whole_fallback)?;
+                self.write_role(&mut bytes, &spec, value, &whole_fallback)?;
             }
             (
                 DynamicFieldKind::Array | DynamicFieldKind::List | DynamicFieldKind::Set,
@@ -98,29 +136,25 @@ impl LiveDynamicContext<'_> {
                     Some(LiveFieldType::Array(role) | LiveFieldType::List(role) | LiveFieldType::Set(role)) => {
                         Some(role)
                     }
-                    Some(_) => return None,
+                    Some(_) => return Err(whole_fallback()),
                     None => None,
                 };
-                if let Some(old_role) = old_role
-                    && !live_role_compatible(old_role, new_role, &field.element_layout)
-                {
-                    return None;
-                }
+                let spec = DynamicRoleSpec {
+                    tag: field.element_tag,
+                    layout: &field.element_layout,
+                    old_role,
+                    new_role,
+                    path: RolePath::Element,
+                };
+                self.check_role_compatible(&spec, &whole_fallback)?;
                 if is_null_value(value) {
                     write_i32(&mut bytes, -1);
-                    return Some(bytes);
+                    return Ok(bytes);
                 }
-                let arr = value.as_array()?;
-                write_i32(&mut bytes, i32::try_from(arr.len()).ok()?);
+                let arr = value.as_array().ok_or_else(whole_fallback)?;
+                write_i32(&mut bytes, i32::try_from(arr.len()).map_err(|_| whole_fallback())?);
                 for item in arr {
-                    self.write_role(
-                        &mut bytes,
-                        field.element_tag,
-                        &field.element_layout,
-                        old_role,
-                        item,
-                        DynamicReferenceRole::Element,
-                    )?;
+                    self.write_role(&mut bytes, &spec, item, &whole_fallback)?;
                 }
                 if field.kind == DynamicFieldKind::Set {
                     return normalize_collection_payload(
@@ -128,7 +162,8 @@ impl LiveDynamicContext<'_> {
                         HashCollectionSpec::Set {
                             element_tag: field.element_tag,
                         },
-                    );
+                    )
+                    .ok_or_else(whole_fallback);
                 }
             }
             (
@@ -140,43 +175,35 @@ impl LiveDynamicContext<'_> {
             ) => {
                 let (old_key, old_value) = match old_type {
                     Some(LiveFieldType::Dictionary { key, value }) => (Some(key), Some(value)),
-                    Some(_) => return None,
+                    Some(_) => return Err(whole_fallback()),
                     None => (None, None),
                 };
-                if let Some(old_key) = old_key
-                    && !live_role_compatible(old_key, new_key, &field.key_layout)
-                {
-                    return None;
-                }
-                if let Some(old_value) = old_value
-                    && !live_role_compatible(old_value, new_value, &field.value_layout)
-                {
-                    return None;
-                }
+                let key_spec = DynamicRoleSpec {
+                    tag: field.key_tag,
+                    layout: &field.key_layout,
+                    old_role: old_key,
+                    new_role: new_key,
+                    path: RolePath::DictionaryKey,
+                };
+                let value_spec = DynamicRoleSpec {
+                    tag: field.value_tag,
+                    layout: &field.value_layout,
+                    old_role: old_value,
+                    new_role: new_value,
+                    path: RolePath::DictionaryValue,
+                };
+                self.check_role_compatible(&key_spec, &whole_fallback)?;
+                self.check_role_compatible(&value_spec, &whole_fallback)?;
                 if is_null_value(value) {
                     write_i32(&mut bytes, -1);
-                    return Some(bytes);
+                    return Ok(bytes);
                 }
-                let rows = value.as_array()?;
-                write_i32(&mut bytes, i32::try_from(rows.len()).ok()?);
+                let rows = value.as_array().ok_or_else(whole_fallback)?;
+                write_i32(&mut bytes, i32::try_from(rows.len()).map_err(|_| whole_fallback())?);
                 for row in rows {
-                    let (key, val) = dictionary_row_values(row)?;
-                    self.write_role(
-                        &mut bytes,
-                        field.key_tag,
-                        &field.key_layout,
-                        old_key,
-                        key,
-                        DynamicReferenceRole::Element,
-                    )?;
-                    self.write_role(
-                        &mut bytes,
-                        field.value_tag,
-                        &field.value_layout,
-                        old_value,
-                        val,
-                        DynamicReferenceRole::Value,
-                    )?;
+                    let (key, val) = dictionary_row_values(row).ok_or_else(whole_fallback)?;
+                    self.write_role(&mut bytes, &key_spec, key, &whole_fallback)?;
+                    self.write_role(&mut bytes, &value_spec, val, &whole_fallback)?;
                 }
                 return normalize_collection_payload(
                     bytes,
@@ -184,88 +211,151 @@ impl LiveDynamicContext<'_> {
                         key_tag: field.key_tag,
                         value_tag: field.value_tag,
                     },
-                );
+                )
+                .ok_or_else(whole_fallback);
             }
-            _ => return None,
+            _ => return Err(whole_fallback()),
         }
-        Some(bytes)
+        Ok(bytes)
+    }
+
+    fn check_role_compatible(
+        &self,
+        spec: &DynamicRoleSpec<'_>,
+        whole_fallback: &dyn Fn() -> LiveFieldFallback,
+    ) -> Result<(), LiveFieldFallback> {
+        let Some(old_role) = spec.old_role else {
+            return Ok(());
+        };
+        if spec.new_role.tag == DYNAMIC_TAG_AGGREGATE {
+            if old_role.tag != DYNAMIC_TAG_AGGREGATE || spec.layout.is_empty() {
+                return Err(whole_fallback());
+            }
+            for (leaf, new_leaf_type) in spec.layout.iter().zip(&spec.new_role.aggregate_leaves) {
+                if let Some(old_leaf) = find_old_aggregate_leaf(&old_role.aggregate_leaves, leaf)
+                    && !scalar_tags_compatible(old_leaf.tag, leaf.tag)
+                {
+                    return Err(LiveFieldFallback {
+                        field: spec.path.format_leaf(self.field_name, &leaf.path),
+                        from_type: leaf_type_display_name(old_leaf.tag, old_leaf.reference_contract.as_deref()),
+                        to_type: leaf_type_display_name(new_leaf_type.tag, new_leaf_type.reference_contract.as_deref()),
+                    });
+                }
+            }
+            return Ok(());
+        }
+        if old_role.tag == DYNAMIC_TAG_AGGREGATE || !scalar_tags_compatible(old_role.tag, spec.new_role.tag) {
+            return Err(whole_fallback());
+        }
+        Ok(())
     }
 
     fn write_role(
         &self,
         out: &mut Vec<u8>,
-        tag: u8,
-        layout: &[AggregateLeaf],
-        old_role: Option<&LiveRoleType>,
+        spec: &DynamicRoleSpec<'_>,
         value: &acacia_binary::Value,
-        role: DynamicReferenceRole,
-    ) -> Option<()> {
-        if tag == DYNAMIC_TAG_AGGREGATE {
-            return self.write_aggregate(out, value, layout, old_role, role);
+        whole_fallback: &dyn Fn() -> LiveFieldFallback,
+    ) -> Result<(), LiveFieldFallback> {
+        if spec.tag == DYNAMIC_TAG_AGGREGATE {
+            return self.write_aggregate(out, spec, value);
         }
-        layout.is_empty().then_some(())?;
-        let old_tag = old_role.map(|r| r.tag);
-        if let Some(old_tag) = old_tag
-            && !scalar_tags_compatible(old_tag, tag)
-        {
-            return None;
+        if !spec.layout.is_empty() {
+            return Err(whole_fallback());
         }
+        let old_tag = spec.old_role.map(|r| r.tag);
         self.write_scalar(
             out,
-            tag,
+            spec.tag,
             old_tag,
             value,
             ReferenceFieldRole::Dynamic {
-                role,
+                role: spec.path.reference_role(),
                 aggregate_path: None,
             },
         )
+        .ok_or_else(whole_fallback)
     }
 
     fn write_aggregate(
         &self,
         out: &mut Vec<u8>,
+        spec: &DynamicRoleSpec<'_>,
         value: &acacia_binary::Value,
-        layout: &[AggregateLeaf],
-        old_role: Option<&LiveRoleType>,
-        role: DynamicReferenceRole,
-    ) -> Option<()> {
-        if layout.is_empty() {
-            return None;
+    ) -> Result<(), LiveFieldFallback> {
+        let role_fallback = || LiveFieldFallback {
+            field: spec.path.format_role(self.field_name),
+            from_type: if is_null_value(value) {
+                "null".to_owned()
+            } else {
+                value_type_name(value).to_owned()
+            },
+            to_type: spec.new_role.display_name(),
+        };
+        if spec.layout.is_empty() {
+            return Err(role_fallback());
         }
-        let table = value.as_table()?;
+        let table = value
+            .as_table()
+            .filter(|_| !is_null_value(value))
+            .ok_or_else(role_fallback)?;
         let mut leaves = BTreeMap::new();
-        flatten_aggregate_table(table, "", layout, &mut leaves)?;
-        if leaves.len() != layout.len() {
-            return None;
+        if flatten_live_aggregate_table(table, "", &mut leaves).is_none() {
+            return Err(role_fallback());
         }
 
         let mut body = Vec::new();
-        for leaf in layout {
-            let old_leaf_tag = match old_role {
-                Some(old_role) => {
-                    let old_leaf = find_old_aggregate_leaf(&old_role.aggregate_leaves, leaf)?;
-                    if !scalar_tags_compatible(old_leaf.tag, leaf.tag) {
-                        return None;
-                    }
-                    Some(old_leaf.tag)
-                }
-                None => None,
+        for (leaf, new_leaf_type) in spec.layout.iter().zip(&spec.new_role.aggregate_leaves) {
+            let old_leaf = spec
+                .old_role
+                .and_then(|role| find_old_aggregate_leaf(&role.aggregate_leaves, leaf));
+
+            // A newly added leaf (absent from the previous struct layout when
+            // old metadata is known, or absent from the table) takes C#'s
+            // default(T) wire representation.
+            let live_value = if spec.old_role.is_some() && old_leaf.is_none() {
+                None
+            } else {
+                find_live_leaf_value(&leaves, leaf)
             };
-            self.write_scalar(
-                &mut body,
-                leaf.tag,
-                old_leaf_tag,
-                *leaves.get(leaf.path.as_str())?,
-                ReferenceFieldRole::Dynamic {
-                    role,
-                    aggregate_path: Some(leaf.path.clone()),
-                },
-            )?;
+
+            let ok = match live_value {
+                Some(leaf_value) => self.write_scalar(
+                    &mut body,
+                    leaf.tag,
+                    old_leaf.map(|l| l.tag),
+                    leaf_value,
+                    ReferenceFieldRole::Dynamic {
+                        role: spec.path.reference_role(),
+                        aggregate_path: Some(leaf.path.clone()),
+                    },
+                ),
+                None => write_default_scalar(&mut body, leaf.tag),
+            };
+            if ok.is_none() {
+                let from_type = old_leaf
+                    .map(|l| leaf_type_display_name(l.tag, l.reference_contract.as_deref()))
+                    .or_else(|| {
+                        live_value.map(|v| {
+                            if is_null_value(v) {
+                                "null".to_owned()
+                            } else {
+                                value_type_name(v).to_owned()
+                            }
+                        })
+                    })
+                    .unwrap_or_else(|| "unknown".to_owned());
+                return Err(LiveFieldFallback {
+                    field: spec.path.format_leaf(self.field_name, &leaf.path),
+                    from_type,
+                    to_type: leaf_type_display_name(new_leaf_type.tag, new_leaf_type.reference_contract.as_deref()),
+                });
+            }
         }
-        write_i32(out, i32::try_from(body.len()).ok()?);
+        let body_len = i32::try_from(body.len()).map_err(|_| role_fallback())?;
+        write_i32(out, body_len);
         out.extend_from_slice(&body);
-        Some(())
+        Ok(())
     }
 
     fn write_scalar(
@@ -395,17 +485,62 @@ fn write_live_dynamic_vector(out: &mut Vec<u8>, value: &acacia_binary::Value, co
     Some(())
 }
 
-fn live_role_compatible(old_role: &LiveRoleType, new_role: &LiveRoleType, new_layout: &[AggregateLeaf]) -> bool {
-    if new_role.tag == DYNAMIC_TAG_AGGREGATE {
-        if old_role.tag != DYNAMIC_TAG_AGGREGATE || old_role.aggregate_leaves.len() != new_layout.len() {
-            return false;
+/// Write the canonical C# `default(T)` wire encoding for one aggregate leaf.
+fn write_default_scalar(out: &mut Vec<u8>, tag: u8) -> Option<()> {
+    match tag {
+        DYNAMIC_TAG_BOOL | DYNAMIC_TAG_U8 | DYNAMIC_TAG_I8 => out.push(0),
+        DYNAMIC_TAG_I16 | DYNAMIC_TAG_U16 | DYNAMIC_TAG_CHAR => out.extend_from_slice(&[0u8; 2]),
+        DYNAMIC_TAG_F32 | DYNAMIC_TAG_I32 | DYNAMIC_TAG_U32 => out.extend_from_slice(&[0u8; 4]),
+        DYNAMIC_TAG_F64 | DYNAMIC_TAG_I64 | DYNAMIC_TAG_U64 | DYNAMIC_TAG_VECTOR2 | FIELD_TAG_REFERENCE_RID => {
+            out.extend_from_slice(&[0u8; 8]);
         }
-        return new_layout.iter().all(|leaf| {
-            find_old_aggregate_leaf(&old_role.aggregate_leaves, leaf)
-                .is_some_and(|old_leaf| scalar_tags_compatible(old_leaf.tag, leaf.tag))
-        });
+        DYNAMIC_TAG_VECTOR3 => out.extend_from_slice(&[0u8; 12]),
+        DYNAMIC_TAG_VECTOR4 | DYNAMIC_TAG_QUATERNION | FIELD_TAG_ASSET_REF | FIELD_TAG_NODE_REF => {
+            out.extend_from_slice(&[0u8; 16]);
+        }
+        DYNAMIC_TAG_STRING => write_i32(out, -1),
+        _ => return None,
     }
-    old_role.tag != DYNAMIC_TAG_AGGREGATE && scalar_tags_compatible(old_role.tag, new_role.tag)
+    Some(())
+}
+
+/// Flatten a live aggregate table (literal dotted keys and/or nested tables)
+/// into dotted leaf paths, keeping null-marker tables as leaves and allowing
+/// removed keys that the reloaded layout no longer lists.
+fn flatten_live_aggregate_table<'a>(
+    table: &'a acacia_binary::Table,
+    prefix: &str,
+    leaves: &mut BTreeMap<String, &'a acacia_binary::Value>,
+) -> Option<()> {
+    for (name, value) in table {
+        if name.is_empty() {
+            return None;
+        }
+        let path = if prefix.is_empty() {
+            name.clone()
+        } else {
+            format!("{prefix}.{name}")
+        };
+        if let Some(sub) = value.as_table()
+            && !is_null_value(value)
+        {
+            flatten_live_aggregate_table(sub, &path, leaves)?;
+        } else if leaves.insert(path, value).is_some() {
+            return None;
+        }
+    }
+    Some(())
+}
+
+fn find_live_leaf_value<'a>(
+    leaves: &BTreeMap<String, &'a acacia_binary::Value>,
+    leaf: &AggregateLeaf,
+) -> Option<&'a acacia_binary::Value> {
+    leaves.get(leaf.path.as_str()).copied().or_else(|| {
+        leaf.former_names
+            .iter()
+            .find_map(|former| leaves.get(former.as_str()).copied())
+    })
 }
 
 fn find_old_aggregate_leaf<'a>(
@@ -418,4 +553,14 @@ fn find_old_aggregate_leaf<'a>(
             .iter()
             .find_map(|former| old_leaves.iter().find(|old| old.path == *former))
     })
+}
+
+fn leaf_type_display_name(tag: u8, reference_contract: Option<&str>) -> String {
+    if tag == FIELD_TAG_REFERENCE_RID {
+        return match reference_contract {
+            Some(contract) => format!("[Reference] {contract}"),
+            None => "[Reference]".to_owned(),
+        };
+    }
+    scalar_tag_name(tag).to_owned()
 }

@@ -56,7 +56,7 @@ fn write_dynamic_aggregate(out: &mut Vec<u8>, value: &acacia_binary::Value, layo
     Some(())
 }
 
-pub(in super::super) fn flatten_aggregate_table<'a>(
+fn flatten_aggregate_table<'a>(
     table: &'a acacia_binary::Table,
     prefix: &str,
     layout: &[AggregateLeaf],

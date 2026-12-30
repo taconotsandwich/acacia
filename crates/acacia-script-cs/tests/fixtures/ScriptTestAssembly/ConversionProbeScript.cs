@@ -32,6 +32,30 @@ public sealed class ProbeAdded : IProbeAdded
     public int Stacks;
 }
 
+[Serializable]
+public struct ProbeItem
+{
+    public string Name;
+#if CHANGED_SCRIPT_TYPES
+    public float Count;
+    public float Bonus;
+#else
+    public int Count;
+    public int Obsolete;
+#endif
+}
+
+[Serializable]
+public struct ProbeBadItem
+{
+    public string Name;
+#if CHANGED_SCRIPT_TYPES
+    public string Score;
+#else
+    public int Score;
+#endif
+}
+
 /// <summary>
 /// Exercises every live-reload field conversion and fallback rule when rebuilt with
 /// <c>CHANGED_SCRIPT_TYPES</c>.
@@ -66,6 +90,10 @@ public partial class ConversionProbeScript : AcaciaScript, IAwake
     public IProbeAdded? AddedRef;
     public List<short> FailingList = [5, 6];
     public List<float> ConvertingList = [99f];
+    public List<ProbeItem> EvolvingStructList = [];
+    public Dictionary<string, ProbeItem> EvolvingStructMap = [];
+    public List<ProbeBadItem> FailingStructList =
+        [new ProbeBadItem { Name = "fallback", Score = "zero" }];
 
     public void Awake()
     {
@@ -96,6 +124,9 @@ public partial class ConversionProbeScript : AcaciaScript, IAwake
     public IProbeRemoved? RemovedRef;
     public List<int> FailingList = [1];
     public List<int> ConvertingList = [1];
+    public List<ProbeItem> EvolvingStructList = [];
+    public Dictionary<string, ProbeItem> EvolvingStructMap = [];
+    public List<ProbeBadItem> FailingStructList = [];
 
     public void Awake()
     {
@@ -121,6 +152,12 @@ public partial class ConversionProbeScript : AcaciaScript, IAwake
         RemovedRef = new ProbeRemoved { Rank = 3 };
         FailingList = [1, 100_000];
         ConvertingList = [10, 20];
+        EvolvingStructList = [new ProbeItem { Name = "Sword", Count = 3, Obsolete = 99 }];
+        EvolvingStructMap = new Dictionary<string, ProbeItem>
+        {
+            ["main"] = new ProbeItem { Name = "Shield", Count = 5, Obsolete = 12 },
+        };
+        FailingStructList = [new ProbeBadItem { Name = "Old", Score = 7 }];
     }
 #endif
 }
