@@ -324,3 +324,65 @@ fn terrain_casts_and_preserves_mesh_depth_in_directional_array() {
     casts(&gpu, map);
     retains_mesh(&gpu, map);
 }
+
+#[test]
+fn terrain_shadow_pass_applies_per_light_slope_bias_for_sun_and_spot() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let mut large_slope = acacia_light3d::ShadowBias::default();
+    large_slope.depth = 0.005;
+    large_slope.slope = 1_000_000.0;
+    large_slope.normal = 0.0;
+
+    let atlas_gpu = device_without_multiview();
+    let mut cases: Vec<(&GpuDevice, Map)> = vec![
+        (&gpu, Map::Spot { layered: false }),
+        (&atlas_gpu, Map::Directional { array: false }),
+    ];
+    if gpu.supports_multiview() && gpu.max_multiview_view_count() >= 4 {
+        cases.push((&gpu, Map::Directional { array: true }));
+    }
+
+    for (device, map) in cases {
+        let (mut app, target, light) = scene(device, map, ABOVE);
+        // Hard filtering does not read slope_bias in the receiver shader, so only
+        // the terrain shadow depth pipeline's hardware DepthBiasState observes it.
+        app.world.resource_mut::<acacia_light3d::ShadowConfig>().filter = acacia_light3d::ShadowFilter::Hard;
+
+        terrain_shadows(&mut app, false);
+        let lit = sample(&mut app, &target, device, map, light);
+        assert!(lit[1] >= 128 && lit[3] == 255, "{map:?}: positive receiver {lit:?}");
+
+        terrain_shadows(&mut app, true);
+        let shadowed = sample(&mut app, &target, device, map, light);
+        assert!(
+            lit[1] >= shadowed[1].saturating_add(64),
+            "{map:?}: default terrain bias must shadow receiver: {lit:?} -> {shadowed:?}"
+        );
+
+        match map {
+            Map::Directional { .. } => {
+                app.world
+                    .get_component_mut::<DirectionalLight3D>(light)
+                    .unwrap()
+                    .set_shadow_bias(Some(large_slope))
+                    .unwrap();
+            }
+            Map::Spot { .. } => {
+                app.world
+                    .get_component_mut::<acacia_light3d::SpotLight3D>(light)
+                    .unwrap()
+                    .set_shadow_bias(Some(large_slope))
+                    .unwrap();
+            }
+            Map::Point { .. } => unreachable!(),
+        }
+        let biased = sample(&mut app, &target, device, map, light);
+        assert!(
+            biased[1] >= shadowed[1].saturating_add(64),
+            "{map:?}: per-light slope bias must reach terrain shadow pass and push terrain depth past receiver: \
+             shadowed={shadowed:?}, biased={biased:?}"
+        );
+    }
+}

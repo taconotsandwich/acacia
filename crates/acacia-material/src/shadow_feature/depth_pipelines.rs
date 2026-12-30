@@ -20,17 +20,9 @@ pub(in crate::shadow_feature) fn depth_primitive_state() -> acacia_rhi::Primitiv
     depth_primitive_state_for(acacia_core::ShadowCastingMode::On, false)
 }
 
-pub(in crate::shadow_feature) fn depth_bias_state_for(depth_bias: f32, slope_bias: f32) -> acacia_rhi::DepthBiasState {
-    acacia_rhi::DepthBiasState {
-        constant: (depth_bias * 1000.0).round() as i32,
-        slope_scale: slope_bias,
-        clamp: 0.0,
-    }
-}
-
 #[cfg(test)]
 pub(in crate::shadow_feature) fn depth_bias_state(config: &ShadowConfig) -> acacia_rhi::DepthBiasState {
-    depth_bias_state_for(config.depth_bias, config.slope_bias)
+    acacia_light3d::engine::shadow_depth_bias_state(config.depth_bias, config.slope_bias, None, false)
 }
 
 pub(in crate::shadow_feature) fn effective_depth_bias(
@@ -39,16 +31,7 @@ pub(in crate::shadow_feature) fn effective_depth_bias(
     override_bias: Option<ShadowBias>,
     area: bool,
 ) -> acacia_rhi::DepthBiasState {
-    let (depth, mut slope) = match override_bias {
-        Some(bias) => (bias.depth, bias.slope),
-        None => (default_depth, default_slope),
-    };
-    if area {
-        // Normalize the wide area projection's pixel-depth slope to the
-        // 90-degree local projection, retaining authored bias scale.
-        slope /= acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED.sqrt();
-    }
-    depth_bias_state_for(depth, slope)
+    acacia_light3d::engine::shadow_depth_bias_state(default_depth, default_slope, override_bias, area)
 }
 
 pub(in crate::shadow_feature) fn depth_shader_module(

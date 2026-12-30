@@ -23,7 +23,7 @@ use acacia_ecs::{Phase, Resource};
 use acacia_gpu::api::{BindGroup, BindGroupLayout, Sampler, ShaderModule};
 use acacia_gpu::{GpuDevice, GpuError, StreamedBuffer, StreamedBuffers};
 use acacia_render::target_settings::RenderTargetSettings;
-use acacia_rhi::{BufferUsages, SamplerDescriptor, TextureFormat};
+use acacia_rhi::{BufferUsages, DepthBiasState, SamplerDescriptor, TextureFormat};
 use acacia_shader::{ShaderError, ShaderLibrary, ShaderVariantCache, TargetPipelines};
 use bytemuck::Zeroable;
 
@@ -33,6 +33,8 @@ use crate::pipeline::{
     create_debug_pipeline, create_gbuffer_pipeline, create_shadow_pipeline, frame_ring_bind_group_layout,
     terrain_texture_bind_group_layout, view_bind_group_layout,
 };
+
+const MAX_CUSTOM_SHADOW_BIAS_PIPELINES: usize = 64;
 
 pub(crate) struct TerrainUniformStreams {
     pub(crate) frame: StreamedBuffers,
@@ -63,6 +65,8 @@ pub struct TerrainRenderResources {
     pub texture_bgl: acacia_gpu::api::BindGroupLayout,
     pub gbuffer_pipeline: acacia_gpu::api::RenderPipeline,
     pub shadow_pipeline: acacia_gpu::api::RenderPipeline,
+    default_shadow_bias: DepthBiasState,
+    shadow_pipelines: Mutex<HashMap<(i32, u32), acacia_gpu::api::RenderPipeline>>,
     /// The debug LOD-overlay pipelines, by the format of the output they
     /// draw into.
     debug_pipelines: Mutex<TargetPipelines<TextureFormat, acacia_gpu::api::RenderPipeline>>,
@@ -123,6 +127,13 @@ impl TerrainRenderResources {
             &texture_bgl,
             gbuffer_targets,
         )?;
+        let shadow_defaults = acacia_light3d::ShadowConfig::default();
+        let default_shadow_bias = acacia_light3d::engine::shadow_depth_bias_state(
+            shadow_defaults.depth_bias,
+            shadow_defaults.slope_bias,
+            None,
+            false,
+        );
         let shadow_pipeline = create_shadow_pipeline(
             gpu,
             &shadow_shader,
@@ -130,6 +141,7 @@ impl TerrainRenderResources {
             &frame_ring_bgl,
             &texture_bgl,
             settings.depth_format,
+            default_shadow_bias,
         )?;
         let linear_sampler = gpu.create_sampler(&SamplerDescriptor {
             label: Some("acacia.terrain.linear_sampler".into()),
@@ -150,6 +162,8 @@ impl TerrainRenderResources {
             texture_bgl,
             gbuffer_pipeline,
             shadow_pipeline,
+            default_shadow_bias,
+            shadow_pipelines: Mutex::default(),
             debug_pipelines: Mutex::default(),
             linear_sampler,
             gbuffer_targets,
@@ -176,6 +190,45 @@ impl TerrainRenderResources {
     pub fn matches(&self, settings: &RenderTargetSettings) -> bool {
         self.gbuffer_targets.depth_format == settings.depth_format
             && self.gbuffer_targets.sample_count == settings.sample_count()
+    }
+
+    /// The shadow depth pipeline for `bias`, borrowing the prebuilt default
+    /// pipeline when `bias` matches `ShadowConfig::default()`.
+    pub(crate) fn shadow_pipeline_for(&self, gpu: &GpuDevice, bias: DepthBiasState) -> acacia_gpu::api::RenderPipeline {
+        if bias.constant == self.default_shadow_bias.constant
+            && bias.slope_scale.to_bits() == self.default_shadow_bias.slope_scale.to_bits()
+        {
+            return self.shadow_pipeline.clone();
+        }
+        let key = (bias.constant, bias.slope_scale.to_bits());
+        let mut cache = self
+            .shadow_pipelines
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
+        if let Some(cached) = cache.get(&key) {
+            return cached.clone();
+        }
+        match create_shadow_pipeline(
+            gpu,
+            &self.shadow_shader,
+            &self.view_bgl,
+            &self.frame_ring_bgl,
+            &self.texture_bgl,
+            self.gbuffer_targets.depth_format,
+            bias,
+        ) {
+            Ok(built) => {
+                if cache.len() >= MAX_CUSTOM_SHADOW_BIAS_PIPELINES {
+                    cache.clear();
+                }
+                cache.insert(key, built.clone());
+                built
+            }
+            Err(error) => {
+                tracing::warn!(%error, "failed to create terrain shadow pipeline with custom bias");
+                self.shadow_pipeline.clone()
+            }
+        }
     }
 
     /// The debug LOD-overlay pipeline that draws into an output of
