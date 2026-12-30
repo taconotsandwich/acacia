@@ -14,20 +14,18 @@ const MIN_EXTENT: f32 = 0.01;
 pub struct TransformDrag {
     tool: GizmoTool,
     part: TransformGizmoPart,
-    basis: (Vec3, Vec3, Vec3),
-    rect_basis: (Vec3, Vec3, Vec3),
+    space: TransformSpace,
+    pixel_grid_snap_2d: bool,
+    world_rotation: Quat,
+    parent_rotation: Quat,
+    parent_scale: Vec3,
     rect_half: Vec2,
     rect_offset: Vec2,
-    parent_world: NodePose3D,
     snap: GizmoSnapSpec,
-    pixel_grid_snap_2d: bool,
-    axis_dir: Vec3,
-    plane_normal: Vec3,
     view_forward: Vec3,
     scale_dir: Vec3,
     origin: Vec3,
-    start_axis_point: Vec3,
-    start_plane_point: Option<Vec3>,
+    start_point: Option<Vec3>,
     start_angle: f32,
     start: NodePose3D,
     gizmo_scale: f32,
@@ -99,31 +97,32 @@ impl TransformDrag {
         let view_forward = camera.forward;
         let scale_dir = (camera.right + camera.up).try_normalize().unwrap_or(Vec3::Y);
         let (axis_dir, plane_normal) = drag_axis_and_normal(tool, part, basis, rect_basis, view_forward);
-        let start_axis_point = if axis_dir != Vec3::ZERO {
-            camera.project_onto_axis(cursor_px, origin, axis_dir)
+        let start_point = if uses_axis_projection(tool, part) {
+            Some(camera.project_onto_axis(cursor_px, origin, axis_dir))
         } else {
-            origin
+            camera.project_onto_plane(cursor_px, origin, plane_normal)
         };
-        let start_plane_point = camera.project_onto_plane(cursor_px, origin, plane_normal);
-        let start_angle = start_plane_point.map_or(0.0, |pt| angle_in_plane(pt - origin, plane_normal));
+        let start_angle = if uses_axis_projection(tool, part) {
+            0.0
+        } else {
+            start_point.map_or(0.0, |pt| angle_in_plane(pt - origin, plane_normal))
+        };
         let gizmo_scale = camera.dp_scale_at(origin, 96.0);
         Some(Self {
             tool,
             part,
-            basis,
-            rect_basis,
+            space,
+            pixel_grid_snap_2d,
+            world_rotation: world_rot,
+            parent_rotation: parent_world.rotation.normalize(),
+            parent_scale: parent_world.scale,
             rect_half,
             rect_offset,
-            parent_world,
             snap,
-            pixel_grid_snap_2d,
-            axis_dir,
-            plane_normal,
             view_forward,
             scale_dir,
             origin,
-            start_axis_point,
-            start_plane_point,
+            start_point,
             start_angle,
             start,
             gizmo_scale,
@@ -155,32 +154,37 @@ impl TransformDrag {
     pub fn evaluate(&self, cursor_px: Vec2, camera: &GizmoCameraView) -> Option<(NodePose3D, f32)> {
         let mut result = self.start;
         let mut delta_angle = 0.0;
+        let basis = gizmo_basis(self.world_rotation, self.space);
+        let rect_basis = gizmo_basis(self.world_rotation, TransformSpace::Local);
+        let (axis_dir, plane_normal) = drag_axis_and_normal(self.tool, self.part, basis, rect_basis, self.view_forward);
         match (self.tool, self.part) {
             (
                 GizmoTool::Move | GizmoTool::Universal,
                 TransformGizmoPart::AxisX | TransformGizmoPart::AxisY | TransformGizmoPart::AxisZ,
             ) => {
-                let cur = camera.project_onto_axis(cursor_px, self.origin, self.axis_dir);
-                let mut moved = (cur - self.start_axis_point).dot(self.axis_dir);
+                let start_axis_point = self.start_point.unwrap_or(self.origin);
+                let cur = camera.project_onto_axis(cursor_px, self.origin, axis_dir);
+                let mut moved = (cur - start_axis_point).dot(axis_dir);
                 if self.snap.enabled && !self.pixel_grid_snap_2d {
                     moved = snap_scalar(moved, self.snap.move_step);
                 }
-                let mut world_delta = self.axis_dir * moved;
+                let mut world_delta = axis_dir * moved;
                 if self.pixel_grid_snap_2d && self.snap.enabled {
                     let mut target = self.origin + world_delta;
-                    if self.axis_dir.x.abs() > 1e-6 {
+                    if axis_dir.x.abs() > 1e-6 {
                         target.x = snap_scalar(target.x, self.snap.move_step);
                     }
-                    if self.axis_dir.y.abs() > 1e-6 {
+                    if axis_dir.y.abs() > 1e-6 {
                         target.y = snap_scalar(target.y, self.snap.move_step);
                     }
                     world_delta = target - self.origin;
                 }
-                result.position = self.start.position + parent_inv_vector(self.parent_world, world_delta);
+                result.position =
+                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta);
             }
             (GizmoTool::Scale | GizmoTool::Universal, TransformGizmoPart::Uniform) => {
-                let start_pt = self.start_plane_point?;
-                let cur = camera.project_onto_plane(cursor_px, self.origin, self.plane_normal)?;
+                let start_pt = self.start_point?;
+                let cur = camera.project_onto_plane(cursor_px, self.origin, plane_normal)?;
                 let moved = (cur - start_pt).dot(self.scale_dir);
                 let mut factor = (1.0 + moved / self.gizmo_scale.max(1e-3)).max(MIN_EXTENT);
                 if self.snap.enabled {
@@ -198,8 +202,8 @@ impl TransformDrag {
             )
             | (GizmoTool::Move, TransformGizmoPart::Uniform)
             | (GizmoTool::Rect, TransformGizmoPart::RectCenter | TransformGizmoPart::Uniform) => {
-                let start_pt = self.start_plane_point?;
-                let cur = camera.project_onto_plane(cursor_px, self.origin, self.plane_normal)?;
+                let start_pt = self.start_point?;
+                let cur = camera.project_onto_plane(cursor_px, self.origin, plane_normal)?;
                 let mut world_delta = cur - start_pt;
                 if self.pixel_grid_snap_2d && self.snap.enabled {
                     let mut target = self.origin + world_delta;
@@ -208,22 +212,23 @@ impl TransformDrag {
                     world_delta = target - self.origin;
                 } else if self.snap.enabled {
                     let (u, v) = if self.tool == GizmoTool::Rect {
-                        (self.rect_basis.0, self.rect_basis.1)
+                        (rect_basis.0, rect_basis.1)
                     } else {
-                        plane_tangents(self.part, self.basis, self.view_forward)
+                        plane_tangents(self.part, basis, self.view_forward)
                     };
                     let du = snap_scalar(world_delta.dot(u), self.snap.move_step);
                     let dv = snap_scalar(world_delta.dot(v), self.snap.move_step);
-                    let normal_off = self.plane_normal * world_delta.dot(self.plane_normal);
+                    let normal_off = plane_normal * world_delta.dot(plane_normal);
                     world_delta = u * du + v * dv + normal_off;
                 }
-                result.position = self.start.position + parent_inv_vector(self.parent_world, world_delta);
+                result.position =
+                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_delta);
             }
             (GizmoTool::Rect, TransformGizmoPart::RectCorner(idx) | TransformGizmoPart::RectEdge(idx)) => {
-                let start_pt = self.start_plane_point?;
-                let cur = camera.project_onto_plane(cursor_px, self.origin, self.plane_normal)?;
+                let start_pt = self.start_point?;
+                let cur = camera.project_onto_plane(cursor_px, self.origin, plane_normal)?;
                 let raw_delta = cur - start_pt;
-                let (u, v, _) = self.rect_basis;
+                let (u, v, _) = rect_basis;
                 let (drag_sx, drag_sy) = rect_handle_signs(self.part, idx);
                 let dx = self.snap_rect_axis_delta(raw_delta.dot(u), u, self.rect_offset.x, self.rect_half.x, drag_sx);
                 let dy = self.snap_rect_axis_delta(raw_delta.dot(v), v, self.rect_offset.y, self.rect_half.y, drag_sy);
@@ -234,15 +239,17 @@ impl TransformDrag {
                 result.scale.x = new_sx;
                 result.scale.y = new_sy;
                 let world_shift = u * shift_x + v * shift_y;
-                result.position = self.start.position + parent_inv_vector(self.parent_world, world_shift);
+                result.position =
+                    self.start.position + parent_inv_vector(self.parent_rotation, self.parent_scale, world_shift);
             }
             (GizmoTool::Scale, TransformGizmoPart::AxisX | TransformGizmoPart::AxisY | TransformGizmoPart::AxisZ)
             | (
                 GizmoTool::Universal,
                 TransformGizmoPart::ScaleX | TransformGizmoPart::ScaleY | TransformGizmoPart::ScaleZ,
             ) => {
-                let cur = camera.project_onto_axis(cursor_px, self.origin, self.axis_dir);
-                let moved = (cur - self.start_axis_point).dot(self.axis_dir);
+                let start_axis_point = self.start_point.unwrap_or(self.origin);
+                let cur = camera.project_onto_axis(cursor_px, self.origin, axis_dir);
+                let moved = (cur - start_axis_point).dot(axis_dir);
                 let mut factor = (1.0 + moved / self.gizmo_scale.max(1e-3)).max(MIN_EXTENT);
                 if self.snap.enabled {
                     factor = snap_scalar(factor, self.snap.scale_step).max(MIN_EXTENT);
@@ -274,15 +281,15 @@ impl TransformDrag {
                 | TransformGizmoPart::RotateZ
                 | TransformGizmoPart::ScreenRotate,
             ) => {
-                let point = camera.project_onto_plane(cursor_px, self.origin, self.plane_normal)?;
-                let angle = angle_in_plane(point - self.origin, self.plane_normal);
+                let point = camera.project_onto_plane(cursor_px, self.origin, plane_normal)?;
+                let angle = angle_in_plane(point - self.origin, plane_normal);
                 let mut delta = wrap_angle_pi(angle - self.start_angle);
                 if self.snap.enabled {
                     delta = snap_scalar(delta, self.snap.rotate_rad);
                 }
                 delta_angle = delta;
-                let world_delta_rot = Quat::from_axis_angle(self.plane_normal, delta);
-                result.rotation = apply_world_rotation(self.parent_world, self.start.rotation, world_delta_rot);
+                let world_delta_rot = Quat::from_axis_angle(plane_normal, delta);
+                result.rotation = apply_world_rotation(self.parent_rotation, self.start.rotation, world_delta_rot);
             }
             _ => {}
         }
@@ -357,24 +364,37 @@ fn scale_axis(start: f32, factor: f32) -> f32 {
     sign * (start.abs() * factor).max(MIN_EXTENT)
 }
 
-fn parent_inv_vector(parent: NodePose3D, world_delta: Vec3) -> Vec3 {
-    if parent == NodePose3D::IDENTITY {
-        return world_delta;
-    }
-    let unrotated = parent.rotation.inverse() * world_delta;
-    let divide = |value: f32, divisor: f32| if divisor.abs() < 1e-6 { 0.0 } else { value / divisor };
-    Vec3::new(
-        divide(unrotated.x, parent.scale.x),
-        divide(unrotated.y, parent.scale.y),
-        divide(unrotated.z, parent.scale.z),
+fn uses_axis_projection(tool: GizmoTool, part: TransformGizmoPart) -> bool {
+    matches!(
+        (tool, part),
+        (
+            GizmoTool::Move | GizmoTool::Scale | GizmoTool::Universal,
+            TransformGizmoPart::AxisX | TransformGizmoPart::AxisY | TransformGizmoPart::AxisZ,
+        ) | (
+            GizmoTool::Universal,
+            TransformGizmoPart::ScaleX | TransformGizmoPart::ScaleY | TransformGizmoPart::ScaleZ,
+        )
     )
 }
 
-fn apply_world_rotation(parent: NodePose3D, start_local: Quat, world_delta: Quat) -> Quat {
-    if parent == NodePose3D::IDENTITY {
+fn parent_inv_vector(parent_rotation: Quat, parent_scale: Vec3, world_delta: Vec3) -> Vec3 {
+    if parent_rotation == Quat::IDENTITY && parent_scale == Vec3::ONE {
+        return world_delta;
+    }
+    let unrotated = parent_rotation.inverse() * world_delta;
+    let divide = |value: f32, divisor: f32| if divisor.abs() < 1e-6 { 0.0 } else { value / divisor };
+    Vec3::new(
+        divide(unrotated.x, parent_scale.x),
+        divide(unrotated.y, parent_scale.y),
+        divide(unrotated.z, parent_scale.z),
+    )
+}
+
+fn apply_world_rotation(parent_rotation: Quat, start_local: Quat, world_delta: Quat) -> Quat {
+    if parent_rotation == Quat::IDENTITY {
         return (world_delta * start_local).normalize();
     }
-    (parent.rotation.inverse() * world_delta * parent.rotation * start_local).normalize()
+    (parent_rotation.inverse() * world_delta * parent_rotation * start_local).normalize()
 }
 
 fn drag_axis_and_normal(
