@@ -466,9 +466,10 @@ impl Resource for PhysicsWorld2D {}
 pub struct PhysicsWorlds2D {
     worlds: BTreeMap<WorldId2D, PhysicsWorld2D>,
     cleanup_live_entities: PhysicsLiveEntities,
-    /// Gravity applied to newly-created worlds. Set once at plugin build from
-    /// `PhysicsSettings2D.gravity`. Runtime mutation does NOT retroactively
-    /// affect existing worlds.
+    /// Gravity applied to newly-created worlds. Updated from
+    /// `PhysicsSettings2D.gravity` at plugin build and when `physics2d`
+    /// settings are applied, or when default world gravity is set. Does not
+    /// retroactively affect existing non-default worlds.
     pub default_gravity: Vec2,
     backend_factory: PhysicsBackendFactory2D,
 }

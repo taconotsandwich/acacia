@@ -106,9 +106,9 @@ force routing, step, writeback and publish once at the given dt.
 10. A Rust script's `Rigidbody2D` call writes `PhysicsWorlds2D` or `ForceBuffer2D` through `ScriptCtx` and refuses
     with `RigidbodyError` what the C ABI refuses. `ForceBuffer2D` is its own type because a script names a resource by
     its bare type name, which 3D would share.
-11. A world's gravity is its own once it exists; the default world reads `PhysicsSettings2D::gravity` until then, and
-    setting its gravity also sets the settings' and `default_gravity`. The rule lives in `engine`, which the C ABI and
-    `Physics2D` both call. A `Physics2D` query of a world that does not exist answers no hit, no overlap or `false`.
+11. A world's gravity is its own once it exists; applying `PhysicsSettings2D` updates `default_gravity` and world 0 if
+    present, and setting world 0's gravity writes `PhysicsSettings2D` and `default_gravity` through `engine` (used by
+    the C ABI and `Physics2D`). A `Physics2D` query of a missing world answers no hit, no overlap or `false`.
 12. `Physics2D` and `Rigidbody2D` implement `CallAccess` with what their calls reach, so a declared script names
     them in `call_read` (the calls taking `&ScriptCtx`) or `call_write` (all of them), and the physics resources
     stay out of `script`: a script reaches the worlds only through the calls.
