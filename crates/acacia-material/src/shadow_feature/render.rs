@@ -129,7 +129,6 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                             res.gpu,
                             pipeline::ShadowPipelineVariant::CascadeMultiview,
                             shadow_state.directional_bias,
-                            false,
                         ) else {
                             return;
                         };
@@ -237,7 +236,6 @@ impl AcaciaRenderFeature for AcaciaShadowFeature {
                         res.gpu,
                         pipeline::ShadowPipelineVariant::Single,
                         shadow_state.directional_bias,
-                        false,
                     ) else {
                         return;
                     };

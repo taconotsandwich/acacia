@@ -77,21 +77,11 @@ fn local_project_depth(distance: f32, range: f32) -> f32 {
     return far * (1.0 - near / max(distance, near)) / (far - near);
 }
 
-// Local perspective depth bias for spot and point maps is a distance in metres
-// along the map's forward axis, subtracted before projecting so its world-space
-// size stays constant across distance from the light.
+// Local perspective depth bias for spot, point, and area maps is a distance
+// in metres along the map's forward axis, subtracted before projecting so its
+// world-space size stays constant across distance from the light.
 fn local_project_biased_depth(distance: f32, range: f32, bias: f32) -> f32 {
     return local_project_depth(max(distance - bias, LOCAL_SHADOW_NEAR_PLANE), range);
-}
-
-// Single map-kind decision for local depth bias: spot and point maps subtract
-// `bias` in metres before projection, while area maps subtract it from
-// projected normalized depth.
-fn local_compare_depth(distance: f32, range: f32, bias: f32, area: bool) -> f32 {
-    if area {
-        return local_project_depth(distance, range) - bias;
-    }
-    return local_project_biased_depth(distance, range, bias);
 }
 
 fn cube_axis_distance(dir: vec3<f32>) -> f32 {

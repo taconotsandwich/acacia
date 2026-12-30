@@ -525,9 +525,6 @@ fn shadow_casters_capture_and_pipeline_selection_policies() {
     casters.clear();
     assert!(casters.is_empty());
 
-    assert!(local_passes::uses_area_shadow_pipeline(LocalShadowKind::Area));
-    assert!(!local_passes::uses_area_shadow_pipeline(LocalShadowKind::Spot));
-
     let prim = pipeline::depth_primitive_state();
     assert_eq!(prim.topology, acacia_rhi::PrimitiveTopology::TriangleList);
     assert_eq!(prim.front_face, acacia_core::FrontFace::Ccw);
@@ -691,14 +688,14 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
         ..base
     });
     shadows.push(LocalShadowData {
-        kind: LocalShadowKind::Area,
+        kind: LocalShadowKind::Spot,
         spot_array_index: SPOT_MULTIVIEW_VIEWS,
         ..base
     });
 
     let windows = local_passes::classify_spot_windows(&shadows);
-    assert_eq!(windows[0], Some((LocalShadowKind::Spot, None)));
-    assert_eq!(windows[1], Some((LocalShadowKind::Area, None)));
+    assert_eq!(windows[0], Some(None));
+    assert_eq!(windows[1], Some(None));
 
     // Mixing per-light shadow bias within a spot multiview window disables multiview
     // batching for that window so each spot uses its own DepthBiasState pipeline.
@@ -706,7 +703,7 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
     mixed_bias[7].bias = Some(ShadowBias::default());
     let mixed_windows = local_passes::classify_spot_windows(&mixed_bias);
     assert_eq!(mixed_windows[0], None);
-    assert_eq!(mixed_windows[1], Some((LocalShadowKind::Area, None)));
+    assert_eq!(mixed_windows[1], Some(None));
 
     // Two spots in the same window sharing identical custom depth/slope bias still batch.
     let mut shared_bias = shadows.clone();
@@ -715,34 +712,59 @@ fn shadow_view_classification_and_cascade_helpers_match_layout() {
     custom.slope = 3.0;
     shared_bias[6].bias = Some(custom);
     shared_bias[7].bias = Some(custom);
+    assert_eq!(local_passes::classify_spot_windows(&shared_bias)[0], Some(Some(custom)));
+    assert!(local_passes::uses_multiview_spot_window(true, true));
+    assert!(!local_passes::uses_multiview_spot_window(true, false));
+    assert!(!local_passes::uses_multiview_spot_window(false, true));
+
+    // Packed 4-face diagonal emitter (cube 0) followed by a 6-face point light (cube 1):
+    // cube views and layer targets track point_cube_index * 6 + face_index, never slot / 6.
+    let mut packed_state = ShadowState::default();
+    for face_index in [0_u32, 2, 3, 4] {
+        packed_state.local_shadows.push(LocalShadowData {
+            light_index: 0,
+            kind: LocalShadowKind::PointFace,
+            point_cube_index: 0,
+            face_index,
+            uv_rect: [0.0, 0.0, 0.0, 0.0],
+            ..base
+        });
+    }
+    for face_index in 0..POINT_SHADOW_FACE_COUNT {
+        packed_state.local_shadows.push(LocalShadowData {
+            light_index: 1,
+            kind: LocalShadowKind::PointFace,
+            point_cube_index: 1,
+            face_index,
+            uv_rect: [1.0, 0.0, 0.0, 0.0],
+            ..base
+        });
+    }
+    assert_eq!(local_passes::point_cube_views(&packed_state.local_shadows, 0).len(), 4);
+    assert_eq!(local_passes::point_cube_views(&packed_state.local_shadows, 1).len(), 6);
     assert_eq!(
-        local_passes::classify_spot_windows(&shared_bias)[0],
-        Some((LocalShadowKind::Spot, Some(custom)))
+        local_passes::local_layer_target(packed_state.local_shadows[4]),
+        ("shadow_point_cubes", POINT_CUBE_ARRAY_LAYERS, 6)
     );
-    assert!(local_passes::uses_multiview_spot_window(
-        LocalShadowKind::Spot,
-        Some(LocalShadowKind::Spot),
-        true,
-        false
-    ));
-    assert!(!local_passes::uses_multiview_spot_window(
-        LocalShadowKind::Area,
-        Some(LocalShadowKind::Area),
-        true,
-        false
-    ));
-    assert!(local_passes::uses_multiview_spot_window(
-        LocalShadowKind::Area,
-        Some(LocalShadowKind::Area),
-        true,
-        true
-    ));
-    assert!(!local_passes::uses_multiview_spot_window(
-        LocalShadowKind::Spot,
-        None,
-        true,
-        true
-    ));
+    let mut fallback_world = World::new();
+    fallback_world.insert_resource(packed_state);
+    fallback_world.insert_resource(LocalShadowMaps {
+        points: Some(acacia_gpu::GpuTextureId::PLACEHOLDER),
+        spots: Some(acacia_gpu::GpuTextureId::PLACEHOLDER),
+        ..Default::default()
+    });
+    let mut frame = RhiRenderGraph::frame_scoped(64, 64);
+    acacia_render::engine::run_feature_frame_passes(&AcaciaShadowFeature, &mut frame, &fallback_world);
+    let pass_names: Vec<_> = (0..frame.pass_count())
+        .map(|index| frame.pass(index).unwrap().name().to_string())
+        .collect();
+    // 4 drawn faces + 2 cleared inactive faces on cube 0, plus 6 drawn faces on cube 1.
+    assert_eq!(pass_names.len(), 12, "{pass_names:?}");
+    assert!(pass_names.iter().any(|n| n == "clear_shadow_point_cubes_layer_1"));
+    assert!(pass_names.iter().any(|n| n == "clear_shadow_point_cubes_layer_5"));
+    assert!(pass_names.iter().any(|n| n == "shadow_point_cubes_layer_6"));
+    assert!(pass_names.iter().any(|n| n == "shadow_point_cubes_layer_11"));
+    frame.compile().expect("packed single-layer fallback graph compiles");
 
     assert_eq!(local_passes::point_cube_views(&shadows, 0).len(), 6);
     assert_eq!(local_passes::point_cube_views(&shadows, 1).len(), 0);

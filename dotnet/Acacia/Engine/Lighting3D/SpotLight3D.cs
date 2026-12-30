@@ -137,6 +137,10 @@ public sealed partial class SpotLight3D : Component3D
         }
     }
 
+    /// <summary>
+    /// Whether this spot light casts shadows. Up to 16 spot lights cast shadows
+    /// simultaneously; spot lights past the limit stay lit without a shadow.
+    /// </summary>
     public bool CastsShadows
     {
         get

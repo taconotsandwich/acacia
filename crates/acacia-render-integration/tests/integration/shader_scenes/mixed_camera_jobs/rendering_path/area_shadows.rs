@@ -71,9 +71,8 @@ fn area_pixel(gpu: &GpuDevice, samples: u32, scale: f32, extra: Extra, scene: Sc
         .render_scale = scale;
     let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = scene.filter;
-    config.depth_bias = 0.0001;
     if scene.layered {
-        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
+        app.world.resource_mut::<ShadowDepthPipelineRes>().point_cube_pipeline = None;
     }
     area_light(&mut app, scene);
     if let Some((distance, size)) = scene.blocker {
@@ -278,7 +277,7 @@ fn a_central_one_metre_blocker_survives_the_default_area_projection() {
 }
 
 #[test]
-fn area_receivers_89_degrees_from_the_emitter_normal_keep_unshadowed_radiance() {
+fn area_receivers_at_89_degrees_are_shadowed_across_the_full_hemisphere() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -300,12 +299,10 @@ fn area_receivers_89_degrees_from_the_emitter_normal_keep_unshadowed_radiance() 
                 1.0,
                 extra,
                 Scene {
-                    blocker: Some((4.0, 1.0)),
+                    blocker: Some((4.0, 2.0)),
                     ..scene
                 },
             );
-            // The accepted one-layer policy covers 99% of Lambertian flux.
-            // This receiver is outside map coverage, while LTC emission stays.
             let unshadowed = area_pixel(
                 &gpu,
                 1,
@@ -313,21 +310,25 @@ fn area_receivers_89_degrees_from_the_emitter_normal_keep_unshadowed_radiance() 
                 extra,
                 Scene {
                     casts_shadows: false,
-                    blocker: Some((4.0, 1.0)),
+                    blocker: Some((4.0, 2.0)),
                     ..scene
                 },
             );
             assert!(lit[1] >= 64, "grazing emission must remain visible: {lit:?}");
             assert!(
-                shadow.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
-                "outside shadow coverage {shape:?}: mapped={shadow:?}, unshadowed={unshadowed:?}"
+                lit[1] >= shadow[1].saturating_add(64),
+                "full-hemisphere cube shadows cover 89 deg {shape:?}: lit={lit:?}, shadow={shadow:?}"
+            );
+            assert!(
+                lit.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
+                "disabling shadows restores 89 deg radiance {shape:?}: lit={lit:?}, unshadowed={unshadowed:?}"
             );
         }
     }
 }
 
-// Aim a new coverage fixture at the actual middle pixel's biased shadow
-// lookup, rather than the optical axis between the four central pixels.
+// Aim a fixture so the middle pixel's normal-biased shadow lookup sits at
+// `angle` radians from the area emitter's forward normal.
 fn yaw_for_sample_angle(angle: f32) -> f32 {
     let pixel_offset = 12.0 * (std::f32::consts::PI / 6.0).tan() / SIZE as f32;
     let receiver = Vec3::new(
@@ -341,44 +342,26 @@ fn yaw_for_sample_angle(angle: f32) -> f32 {
 }
 
 #[test]
-fn area_shadow_cone_shadows_inside_and_preserves_outside_emission() {
+fn area_filter_taps_behind_emitter_plane_leave_average_and_weight() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let half_angle = 99.0_f32.sqrt().atan();
+    // 89.5 deg keeps dot(n, light_normal) = 0.0087 > 0 while smaller than the
+    // 256-texel cube PCF radius (4 / 256 = 0.0156), so PCF and PCSS filter taps
+    // cross behind the emitter plane.
+    let grazing_yaw = yaw_for_sample_angle(89.5_f32.to_radians());
     for extra in [FORWARD, NO_EXTRA] {
-        for shape in [Shape::Rect(Vec2::splat(0.2)), Shape::Disc(0.1)] {
-            let scene = Scene {
-                shape,
-                casts_shadows: true,
-                blocker: Some((4.0, 4.0)),
-                filter: ShadowFilter::Hard,
-                layered: true,
-                yaw: yaw_for_sample_angle(half_angle - 0.35_f32.to_radians()),
-                power: 4000.0,
-            };
-            let inside = area_pixel(&gpu, 1, 1.0, extra, scene);
-            let lit = area_pixel(
-                &gpu,
-                1,
-                1.0,
-                extra,
-                Scene {
-                    casts_shadows: false,
-                    ..scene
-                },
-            );
-            assert!(
-                lit[1] >= inside[1].saturating_add(32),
-                "inside coverage {shape:?}: lit={lit:?}, shadow={inside:?}"
-            );
-            for filter in [ShadowFilter::Hard, ShadowFilter::Pcf, ShadowFilter::Pcss] {
-                let outside = Scene {
+        for shape in [Shape::Rect(Vec2::new(0.2, 2.0)), Shape::Disc(0.2)] {
+            for filter in [ShadowFilter::Pcf, ShadowFilter::Pcss] {
+                let base = Scene {
+                    shape,
+                    casts_shadows: true,
+                    blocker: None,
                     filter,
-                    yaw: yaw_for_sample_angle(half_angle + 0.2_f32.to_radians()),
-                    ..scene
+                    layered: false,
+                    yaw: grazing_yaw,
+                    power: 80_000.0,
                 };
-                let mapped = area_pixel(&gpu, 1, 1.0, extra, outside);
                 let unshadowed = area_pixel(
                     &gpu,
                     1,
@@ -386,59 +369,43 @@ fn area_shadow_cone_shadows_inside_and_preserves_outside_emission() {
                     extra,
                     Scene {
                         casts_shadows: false,
-                        ..outside
+                        ..base
                     },
                 );
+                let lit = area_pixel(&gpu, 1, 1.0, extra, base);
                 assert!(
-                    mapped.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
-                    "outside cone {shape:?} {filter:?}: mapped={mapped:?}, unshadowed={unshadowed:?}"
+                    unshadowed[1] >= 48,
+                    "grazing receiver must stay brightly lit {shape:?}: {unshadowed:?}"
                 );
-            }
-        }
-    }
-}
+                assert!(
+                    lit.iter().zip(unshadowed).all(|(a, b)| a.abs_diff(b) <= 4),
+                    "behind-plane taps must not darken an unblocked receiver {shape:?} {filter:?}: \
+                     lit={lit:?}, unshadowed={unshadowed:?}"
+                );
 
-#[test]
-fn area_filter_taps_crossing_coverage_are_lit_instead_of_clamped() {
-    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
-        return;
-    };
-    let half_angle = 99.0_f32.sqrt().atan();
-    for extra in [FORWARD, NO_EXTRA] {
-        for shape in [Shape::Rect(Vec2::splat(0.2)), Shape::Disc(0.1)] {
-            let scene = Scene {
-                shape,
-                casts_shadows: true,
-                blocker: Some((4.0, 4.0)),
-                filter: ShadowFilter::Hard,
-                layered: true,
-                yaw: yaw_for_sample_angle(half_angle - 0.01_f32.to_radians()),
-                power: 4000.0,
-            };
-            let hard = area_pixel(&gpu, 1, 1.0, extra, scene);
-            let lit = area_pixel(
-                &gpu,
-                1,
-                1.0,
-                extra,
-                Scene {
-                    casts_shadows: false,
-                    ..scene
-                },
-            );
-            assert!(
-                lit[1] >= hard[1].saturating_add(32),
-                "known edge receiver must be blocked {shape:?}: lit={lit:?}, hard={hard:?}"
-            );
-            for filter in [ShadowFilter::Pcf, ShadowFilter::Pcss] {
-                let filtered = area_pixel(&gpu, 1, 1.0, extra, Scene { filter, ..scene });
+                let blocked = Scene {
+                    blocker: Some((4.0, 6.0)),
+                    ..base
+                };
+                let hard = area_pixel(
+                    &gpu,
+                    1,
+                    1.0,
+                    extra,
+                    Scene {
+                        filter: ShadowFilter::Hard,
+                        ..blocked
+                    },
+                );
+                let filtered = area_pixel(&gpu, 1, 1.0, extra, blocked);
                 assert!(
-                    filtered[1] >= hard[1].saturating_add(8),
-                    "unmapped taps must add visibility {shape:?} {filter:?}: hard={hard:?}, filtered={filtered:?}"
+                    unshadowed[1] >= hard[1].saturating_add(48),
+                    "blocker must shadow the grazing receiver {shape:?}: unshadowed={unshadowed:?}, hard={hard:?}"
                 );
                 assert!(
-                    filtered[1] <= lit[1].saturating_add(4),
-                    "unmapped taps cannot exceed unshadowed radiance: filtered={filtered:?}, lit={lit:?}"
+                    filtered.iter().zip(hard).all(|(a, b)| a.abs_diff(b) <= 4),
+                    "behind-plane taps must not leak light into a blocked receiver {shape:?} {filter:?}: \
+                     hard={hard:?}, filtered={filtered:?}"
                 );
             }
         }

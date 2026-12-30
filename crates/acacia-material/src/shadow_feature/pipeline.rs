@@ -76,9 +76,7 @@ pub struct ShadowDepthPipelineRes {
     /// into a cascade atlas tile or a single local-shadow array layer.
     pub pipeline: acacia_gpu::api::RenderPipeline,
     pub(super) two_sided_pipeline: acacia_gpu::api::RenderPipeline,
-    pub(super) area_pipeline: acacia_gpu::api::RenderPipeline,
-    pub(super) area_two_sided_pipeline: acacia_gpu::api::RenderPipeline,
-    /// Single-layer depth pipeline for mirrored point-light cube faces (`FrontFace::Cw`).
+    /// Single-layer depth pipeline for mirrored point/area cube faces (`FrontFace::Cw`).
     pub(super) point_face_pipeline: acacia_gpu::api::RenderPipeline,
     pub light_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
     pub model_bg_layout: GpuBindGroupLayoutId,
@@ -123,8 +121,6 @@ pub struct ShadowDepthPipelineRes {
     /// `Texture2dArray`.
     pub spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     pub(super) spot_two_sided_pipeline: Option<acacia_gpu::api::RenderPipeline>,
-    pub(super) area_spot_pipeline: Option<acacia_gpu::api::RenderPipeline>,
-    pub(super) area_spot_two_sided_pipeline: Option<acacia_gpu::api::RenderPipeline>,
     /// Bind group layout for the per-window spot view-projection uniform (group 0
     /// of `spot_pipeline`).
     pub spot_vp_bg_layout: acacia_gpu::api::BindGroupLayout,
@@ -195,10 +191,9 @@ impl ShadowDepthPipelineRes {
         gpu: &GpuDevice,
         variant: ShadowPipelineVariant,
         bias_override: Option<ShadowBias>,
-        area: bool,
     ) -> Option<(ShadowPipelineRef<'_>, ShadowPipelineRef<'_>)> {
-        let culled = self.pipeline_for(gpu, variant, bias_override, area, false)?;
-        let two_sided = self.pipeline_for(gpu, variant, bias_override, area, true)?;
+        let culled = self.pipeline_for(gpu, variant, bias_override, false)?;
+        let two_sided = self.pipeline_for(gpu, variant, bias_override, true)?;
         Some((culled, two_sided))
     }
 
@@ -211,28 +206,23 @@ impl ShadowDepthPipelineRes {
         gpu: &GpuDevice,
         variant: ShadowPipelineVariant,
         bias_override: Option<ShadowBias>,
-        area: bool,
         two_sided: bool,
     ) -> Option<ShadowPipelineRef<'_>> {
-        let default_pipeline = match (variant, area, two_sided) {
-            (ShadowPipelineVariant::Single, false, false) => Some(&self.pipeline),
-            (ShadowPipelineVariant::Single, false, true) => Some(&self.two_sided_pipeline),
-            (ShadowPipelineVariant::Single, true, false) => Some(&self.area_pipeline),
-            (ShadowPipelineVariant::Single, true, true) => Some(&self.area_two_sided_pipeline),
-            (ShadowPipelineVariant::PointFace, _, false) => Some(&self.point_face_pipeline),
-            (ShadowPipelineVariant::PointFace, _, true) => Some(&self.two_sided_pipeline),
-            (ShadowPipelineVariant::CascadeMultiview, _, false) => self.cascade_pipeline.as_ref(),
-            (ShadowPipelineVariant::CascadeMultiview, _, true) => self.cascade_two_sided_pipeline.as_ref(),
-            (ShadowPipelineVariant::PointCubeMultiview, _, false) => self.point_cube_pipeline.as_ref(),
-            (ShadowPipelineVariant::PointCubeMultiview, _, true) => self.point_cube_two_sided_pipeline.as_ref(),
-            (ShadowPipelineVariant::SpotMultiview, false, false) => self.spot_pipeline.as_ref(),
-            (ShadowPipelineVariant::SpotMultiview, false, true) => self.spot_two_sided_pipeline.as_ref(),
-            (ShadowPipelineVariant::SpotMultiview, true, false) => self.area_spot_pipeline.as_ref(),
-            (ShadowPipelineVariant::SpotMultiview, true, true) => self.area_spot_two_sided_pipeline.as_ref(),
+        let default_pipeline = match (variant, two_sided) {
+            (ShadowPipelineVariant::Single, false) => Some(&self.pipeline),
+            (ShadowPipelineVariant::Single, true) => Some(&self.two_sided_pipeline),
+            (ShadowPipelineVariant::PointFace, false) => Some(&self.point_face_pipeline),
+            (ShadowPipelineVariant::PointFace, true) => Some(&self.two_sided_pipeline),
+            (ShadowPipelineVariant::CascadeMultiview, false) => self.cascade_pipeline.as_ref(),
+            (ShadowPipelineVariant::CascadeMultiview, true) => self.cascade_two_sided_pipeline.as_ref(),
+            (ShadowPipelineVariant::PointCubeMultiview, false) => self.point_cube_pipeline.as_ref(),
+            (ShadowPipelineVariant::PointCubeMultiview, true) => self.point_cube_two_sided_pipeline.as_ref(),
+            (ShadowPipelineVariant::SpotMultiview, false) => self.spot_pipeline.as_ref(),
+            (ShadowPipelineVariant::SpotMultiview, true) => self.spot_two_sided_pipeline.as_ref(),
         }?;
 
-        let default_state = effective_depth_bias(self.default_depth_bias, self.default_slope_bias, None, area);
-        let desired_state = effective_depth_bias(self.default_depth_bias, self.default_slope_bias, bias_override, area);
+        let default_state = effective_depth_bias(self.default_depth_bias, self.default_slope_bias, None);
+        let desired_state = effective_depth_bias(self.default_depth_bias, self.default_slope_bias, bias_override);
         if desired_state.constant == default_state.constant
             && desired_state.slope_scale.to_bits() == default_state.slope_scale.to_bits()
         {
@@ -322,8 +312,7 @@ impl ShadowDepthPipelineRes {
         })?;
         use acacia_core::ShadowCastingMode;
         let single_module = depth_shader_module(gpu, shaders, "shadow_depth")?;
-        let default_bias = effective_depth_bias(config.depth_bias, config.slope_bias, None, false);
-        let area_bias = effective_depth_bias(config.depth_bias, config.slope_bias, None, true);
+        let default_bias = effective_depth_bias(config.depth_bias, config.slope_bias, None);
         let pipeline = depth_pipeline_from_module(
             gpu,
             "shadow_depth",
@@ -340,26 +329,6 @@ impl ShadowDepthPipelineRes {
             &single_module,
             &pipeline_layout,
             default_bias,
-            None,
-            ShadowCastingMode::TwoSided,
-            false,
-        )?;
-        let area_pipeline = depth_pipeline_from_module(
-            gpu,
-            "shadow_depth",
-            &single_module,
-            &pipeline_layout,
-            area_bias,
-            None,
-            ShadowCastingMode::On,
-            false,
-        )?;
-        let area_two_sided_pipeline = depth_pipeline_from_module(
-            gpu,
-            "shadow_depth",
-            &single_module,
-            &pipeline_layout,
-            area_bias,
             None,
             ShadowCastingMode::TwoSided,
             false,
@@ -564,7 +533,7 @@ impl ShadowDepthPipelineRes {
         );
         let spot_array_resolution = spot_array_resolution(config);
 
-        let (spot_pipeline, spot_two_sided_pipeline, area_spot_pipeline, area_spot_two_sided_pipeline, spot_variant) =
+        let (spot_pipeline, spot_two_sided_pipeline, spot_variant) =
             if supports_multiview_views(gpu, SPOT_MULTIVIEW_VIEWS) {
                 let layout = gpu.create_pipeline_layout(&acacia_gpu::api::PipelineLayoutDescriptor {
                     label: Some("shadow_depth_spot_multiview_pipeline"),
@@ -593,31 +562,9 @@ impl ShadowDepthPipelineRes {
                     ShadowCastingMode::TwoSided,
                     false,
                 )?;
-                let area = depth_pipeline_from_module(
-                    gpu,
-                    "shadow_depth_spot_multiview",
-                    &module,
-                    &layout,
-                    area_bias,
-                    mask,
-                    ShadowCastingMode::On,
-                    false,
-                )?;
-                let area_two_sided = depth_pipeline_from_module(
-                    gpu,
-                    "shadow_depth_spot_multiview",
-                    &module,
-                    &layout,
-                    area_bias,
-                    mask,
-                    ShadowCastingMode::TwoSided,
-                    false,
-                )?;
                 (
                     Some(normal),
                     Some(normal_two_sided),
-                    Some(area),
-                    Some(area_two_sided),
                     Some(DepthVariantResources {
                         label: "shadow_depth_spot_multiview",
                         module,
@@ -626,15 +573,13 @@ impl ShadowDepthPipelineRes {
                     }),
                 )
             } else {
-                (None, None, None, None, None)
+                (None, None, None)
             };
 
         Ok(Self {
             prepared_frame: None,
             pipeline,
             two_sided_pipeline,
-            area_pipeline,
-            area_two_sided_pipeline,
             point_face_pipeline,
             light_vp_bg_layout,
             model_bg_layout,
@@ -653,8 +598,6 @@ impl ShadowDepthPipelineRes {
             point_cube_resolution,
             spot_pipeline,
             spot_two_sided_pipeline,
-            area_spot_pipeline,
-            area_spot_two_sided_pipeline,
             spot_vp_bg_layout,
             spot_vp_buffer,
             spot_vp_stride,
@@ -769,10 +712,13 @@ impl ShadowDepthPipelineRes {
         }
     }
 
-    /// Upload one point light's six cube-face view-projections into its padded
-    /// sub-range of `point_cube_vp_buffer`. `cube_index` is the light's index in
-    /// `[0, MAX_POINT_SHADOWS)`. Uses the cube-convention face VPs so the stored
-    /// depth aligns with hardware cube sampling in the lit shader.
+    /// Upload one point or area light's six cube-face view-projections into its
+    /// padded sub-range of `point_cube_vp_buffer`. `cube_index` is the light's
+    /// index in `[0, MAX_POINT_SHADOWS)`. Active faces use the cube-convention
+    /// face VPs so stored depth aligns with hardware cube sampling; inactive
+    /// faces of an area light receive `CLIPPED_SHADOW_VIEW_PROJ` so the
+    /// multiview broadcast clips every triangle and leaves their cleared `1.0`
+    /// depth untouched.
     pub fn upload_point_cube_view_projections(
         &mut self,
         uploads: &mut FrameUploadBatch,
@@ -780,13 +726,16 @@ impl ShadowDepthPipelineRes {
         cube_index: u32,
         position: Vec3,
         range: f32,
+        active_faces: [bool; POINT_SHADOW_FACE_COUNT as usize],
     ) {
         if cube_index >= MAX_POINT_SHADOWS {
             return;
         }
-        let mut face_vps = [[[0.0f32; 4]; 4]; POINT_SHADOW_FACE_COUNT as usize];
+        let mut face_vps = [CLIPPED_SHADOW_VIEW_PROJ.to_cols_array_2d(); POINT_SHADOW_FACE_COUNT as usize];
         for (face, slot) in face_vps.iter_mut().enumerate() {
-            *slot = compute_point_cube_face_view_proj(position, face as u32, range).to_cols_array_2d();
+            if active_faces[face] {
+                *slot = compute_point_cube_face_view_proj(position, face as u32, range).to_cols_array_2d();
+            }
         }
         let offset = cube_index as u64 * self.point_cube_vp_stride;
         self.point_cube_vp_snapshots[cube_index as usize]

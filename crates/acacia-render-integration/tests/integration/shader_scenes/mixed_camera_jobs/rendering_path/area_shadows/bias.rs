@@ -57,9 +57,8 @@ fn thin_pixels(
     assert_eq!(receivers, 1);
     let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = filter;
-    config.depth_bias = 0.0001;
     if layered {
-        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
+        app.world.resource_mut::<ShadowDepthPipelineRes>().point_cube_pipeline = None;
     }
     area_light(
         &mut app,
@@ -110,50 +109,55 @@ fn area_bias_keeps_thin_oblique_receivers_lit() {
     }
 }
 
+fn sloped_blocker_pixel(gpu: &GpuDevice, slope_bias: f32) -> [u8; 4] {
+    let extra = Extra {
+        registries: &[],
+        setup: |app| (FORWARD.setup)(app),
+    };
+    let (mut app, target, camera, _) = world_space_app(gpu, 1, white(), extra);
+    authored_slope(&mut app, slope_bias);
+    face_view(&mut app, camera, 12.0);
+    app.world.resource_mut::<ShadowConfig>().filter = ShadowFilter::Pcss;
+    area_light(
+        &mut app,
+        Scene {
+            shape: Shape::Rect(Vec2::new(6.0, 0.2)),
+            casts_shadows: true,
+            blocker: None,
+            filter: ShadowFilter::Pcss,
+            layered: false,
+            yaw: 0.0,
+            power: 4000.0,
+        },
+    );
+    // Rotate the blocker 45 degrees so its faces are oblique to the axis-aligned
+    // cube shadow map faces and carry a nonzero hardware depth slope.
+    let blocker = shadow_occluder(&mut app, FACE + Vec3::new(-1.0, 0.0, 1.0), 1.0);
+    {
+        let mut transform = app.world.get_component_mut::<WorldTransform3D>(blocker).unwrap();
+        *transform = acacia_ecs::engine::world_transform_3d(
+            transform.position(),
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_4),
+            transform.scale(),
+        );
+    }
+    let rgba = pixel(&render(&mut app, &target, gpu), SIZE / 2);
+    assert_eq!(
+        rgba[3], 255,
+        "authored slope {slope_bias} must draw the receiver: {rgba:?}"
+    );
+    rgba
+}
+
 #[test]
 fn area_bias_preserves_authored_slope_control() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
-    let scene = Scene {
-        shape: Shape::Rect(Vec2::new(6.0, 0.2)),
-        casts_shadows: true,
-        blocker: Some((1.0, 1.0)),
-        filter: ShadowFilter::Pcss,
-        layered: false,
-        yaw: 0.0,
-        power: 4000.0,
-    };
-    let mut pixels = Vec::new();
-    for (slope, extra) in [
-        (
-            0.0_f32,
-            Extra {
-                registries: &[],
-                setup: |app| authored_slope(app, 0.0),
-            },
-        ),
-        (
-            1.5_f32,
-            Extra {
-                registries: &[],
-                setup: |app| authored_slope(app, 1.5),
-            },
-        ),
-        (
-            15.0_f32,
-            Extra {
-                registries: &[],
-                setup: |app| authored_slope(app, 15.0),
-            },
-        ),
-    ] {
-        pixels.push((slope, area_pixel(&gpu, 1, 1.0, extra, scene)));
-    }
-    eprintln!("authored area slope controls: {pixels:?}");
-    for (slope, rgba) in &pixels {
-        assert_eq!(rgba[3], 255, "authored slope {slope} must draw the receiver: {rgba:?}");
-    }
+    let pixels = [0.0_f32, 1.5, 40.0]
+        .into_iter()
+        .map(|slope| (slope, sloped_blocker_pixel(&gpu, slope)))
+        .collect::<Vec<_>>();
     let zero = pixels[0].1;
     let default = pixels[1].1;
     let high = pixels[2].1;
@@ -172,9 +176,10 @@ fn mixed_pixel(gpu: &GpuDevice, extra: Extra, layered: bool, spot: bool, area: b
     face_view(&mut app, camera, 12.0);
     let mut config = app.world.resource_mut::<ShadowConfig>();
     config.filter = ShadowFilter::Pcss;
-    config.depth_bias = 0.0001;
     if layered {
-        app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
+        let mut pipeline = app.world.resource_mut::<ShadowDepthPipelineRes>();
+        pipeline.spot_pipeline = None;
+        pipeline.point_cube_pipeline = None;
     }
     if spot {
         let entity = app.world.spawn();

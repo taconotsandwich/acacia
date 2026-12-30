@@ -14,8 +14,8 @@ fn map_handle(app: &App) -> GpuTextureId {
     let mut output = RhiRenderGraph::new(SIZE, SIZE);
     acacia_render::engine::run_feature_passes(&AcaciaShadowFeature, &mut output, &app.world);
     output
-        .imported_texture("shadow_spot_array")
-        .expect("output imports frame-owned map")
+        .imported_texture("shadow_point_cubes")
+        .expect("output imports frame-owned cube map")
 }
 
 fn set_casts(world: &mut World, entity: Entity, shape: Shape, enabled: bool) {
@@ -46,8 +46,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             face_view(&mut app, camera, 12.0);
             let mut config = app.world.resource_mut::<ShadowConfig>();
             config.filter = ShadowFilter::Hard;
-            config.depth_bias = 0.0001;
-            app.world.resource_mut::<ShadowDepthPipelineRes>().spot_pipeline = None;
+            app.world.resource_mut::<ShadowDepthPipelineRes>().point_cube_pipeline = None;
             let light = area_light(
                 &mut app,
                 Scene {
@@ -98,16 +97,27 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             let compiled = frame.compile().expect("frame shadow graph compiles");
             let names = acacia_render::debug::compiled_pass_names(&frame, &compiled);
             assert_eq!(
-                names.iter().filter(|name| name.starts_with("shadow_")).count(),
-                1,
-                "one area map is drawn for the frame's views: {names:?}"
+                names
+                    .iter()
+                    .filter(|name| name.starts_with("shadow_point_cubes_layer_"))
+                    .count(),
+                4,
+                "a 45-degree diagonal area emitter draws four active cube faces: {names:?}"
+            );
+            assert_eq!(
+                names
+                    .iter()
+                    .filter(|name| name.starts_with("clear_shadow_point_cubes_layer_"))
+                    .count(),
+                2,
+                "the two inactive cube faces are cleared on single-layer fallback: {names:?}"
             );
             assert_eq!(
                 names.iter().filter(|name| name.starts_with("cull_shadow_")).count(),
-                1,
-                "one GPU cull feeds that area map: {names:?}"
+                4,
+                "one GPU cull feeds each active face: {names:?}"
             );
-            assert_eq!(frame.imported_texture("shadow_spot_array"), Some(handle));
+            assert_eq!(frame.imported_texture("shadow_point_cubes"), Some(handle));
 
             set_casts(&mut app.world, light, shape, false);
             let disabled = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
@@ -121,7 +131,7 @@ fn area_maps_serve_secondary_outputs_and_clear_reuse_and_resize_between_frames()
             let restored = pixel(&render(&mut app, &target, &gpu), SIZE / 2);
             assert!(near(restored, shadowed));
             let slots = app.world.resource::<ShadowState>().slots_of(light, 0).unwrap();
-            assert_eq!((slots.start, slots.count), (0, 1));
+            assert_eq!((slots.start, slots.count), (0, 4));
             assert_eq!(map_handle(&app), handle);
 
             assert!(app.world.despawn(blocker));
@@ -175,14 +185,14 @@ fn uploaded_lights(app: &App, gpu: &GpuDevice) -> Vec<GpuLight3D> {
 
 /// Check the shadow slots each light's record carries. The red channel of a
 /// light's color marks its record.
-fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)]) {
+fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)], expected_local_slots: usize) {
     let lights = uploaded_lights(app, gpu);
     assert_eq!(lights.len(), entities.len());
     let state = app.world.resource::<ShadowState>();
     assert_eq!(
         state.local_shadows.len(),
-        22,
-        "six point faces and sixteen projected layers"
+        expected_local_slots,
+        "packed local shadow slot count"
     );
     for &(entity, marker) in entities {
         let (index, record) = lights
@@ -200,8 +210,14 @@ fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)]) {
                 .collect();
             assert_eq!(maps.len(), slots.count as usize);
             for map in maps {
-                if map.kind == acacia_light3d::shadow::LocalShadowKind::Spot {
-                    assert!(map.spot_array_index < acacia_light3d::shadow::MAX_SPOT_SHADOWS);
+                match map.kind {
+                    acacia_light3d::shadow::LocalShadowKind::Spot => {
+                        assert!(map.spot_array_index < acacia_light3d::shadow::MAX_SPOT_SHADOWS);
+                    }
+                    acacia_light3d::shadow::LocalShadowKind::PointFace => {
+                        assert!(map.point_cube_index < acacia_light3d::shadow::MAX_POINT_SHADOWS);
+                        assert!(map.face_index < acacia_light3d::shadow::POINT_SHADOW_FACE_COUNT);
+                    }
                 }
             }
         } else {
@@ -215,7 +231,7 @@ fn check_slots(app: &App, gpu: &GpuDevice, entities: &[(Entity, f32)]) {
 }
 
 #[test]
-fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow_and_reuse() {
+fn area_slots_share_the_cube_budget_and_keep_uploaded_light_indices_on_overflow_and_reuse() {
     let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
         return;
     };
@@ -232,7 +248,6 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
             .with_casts_shadows(true),
     );
     entities.push((point, 1.0));
-    let mut spots = Vec::new();
     for index in 0..2 {
         let marker = (2.0 + index as f32) / 32.0;
         let entity = spawn_light(
@@ -243,9 +258,8 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
                 .with_casts_shadows(true),
         );
         entities.push((entity, marker));
-        spots.push(entity);
     }
-    for index in 0..7 {
+    for index in 0..4 {
         let marker = (4.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
@@ -257,8 +271,8 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         entities.push((entity, marker));
     }
     let mut discs = Vec::new();
-    for index in 0..8 {
-        let marker = (11.0 + index as f32) / 32.0;
+    for index in 0..4 {
+        let marker = (8.0 + index as f32) / 32.0;
         let entity = spawn_light(
             &mut app,
             DiscLight::default()
@@ -270,23 +284,25 @@ fn area_slots_share_the_local_budget_and_keep_uploaded_light_indices_on_overflow
         discs.push(entity);
     }
     render(&mut app, &target, &gpu);
-    check_slots(&app, &gpu, &entities);
+    // 1 point (6) + 2 spots (2) + 4 rects (16) + 3 discs (12) = 36 slots; 4th disc overflows the 8 cubes.
+    check_slots(&app, &gpu, &entities, 36);
     let last = *discs.last().unwrap();
     assert!(
-        app.world.resource::<ShadowState>().slots_of(last, 17).is_none(),
-        "projected overflow remains unshadowed"
+        app.world.resource::<ShadowState>().slots_of(last, 10).is_none(),
+        "9th cube-shadow light overflows and remains unshadowed"
     );
     let handle = map_handle(&app);
     app.world
-        .get_component_mut::<SpotLight3D>(spots[0])
+        .get_component_mut::<PointLight3D>(point)
         .unwrap()
         .set_casts_shadows(false);
     render(&mut app, &target, &gpu);
-    check_slots(&app, &gpu, &entities);
+    // 2 spots (2) + 4 rects (16) + 4 discs (16) = 34 slots across 8 area cubes + 2 spots.
+    check_slots(&app, &gpu, &entities, 34);
     assert!(
-        app.world.resource::<ShadowState>().slots_of(last, 17).is_some(),
-        "freed projected layer is reused"
+        app.world.resource::<ShadowState>().slots_of(last, 10).is_some(),
+        "freed cube is reused by the waiting area light"
     );
-    assert!(app.world.resource::<ShadowState>().slots_of(spots[0], 1).is_none());
+    assert!(app.world.resource::<ShadowState>().slots_of(point, 0).is_none());
     assert_eq!(map_handle(&app), handle);
 }

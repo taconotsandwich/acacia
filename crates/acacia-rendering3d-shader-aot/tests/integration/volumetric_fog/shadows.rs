@@ -130,6 +130,7 @@ fn shadowed_fog(
     let projection =
         glam::Mat4::from_cols(Vec4::ZERO, Vec4::ZERO, Vec4::ZERO, Vec4::new(0.0, 0.0, 0.5, 1.0)).to_cols_array_2d();
     uniforms.light_vp = [projection; 4];
+    uniforms.local_uv_rects[6] = [1.0, 0.0, 0.0, 0.0];
     uniforms.local_light_vp[12] = projection;
     uniforms.local_uv_rects[12] = [1.0, 0.0, 0.0, 0.0];
     let buffer = app.world.resource_mut::<BufferStore>().create_init(

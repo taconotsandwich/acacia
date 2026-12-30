@@ -742,17 +742,11 @@ pub fn shadow_depth_bias_state(
     default_depth: f32,
     default_slope: f32,
     override_bias: Option<ShadowBias>,
-    area: bool,
 ) -> acacia_rhi::DepthBiasState {
-    let (depth, mut slope) = match override_bias {
+    let (depth, slope) = match override_bias {
         Some(bias) => (bias.depth, bias.slope),
         None => (default_depth, default_slope),
     };
-    if area {
-        // Normalize the wide area projection's pixel-depth slope to the
-        // 90-degree local projection, retaining authored bias scale.
-        slope /= crate::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED.sqrt();
-    }
     acacia_rhi::DepthBiasState {
         constant: (depth * 1000.0).round() as i32,
         slope_scale: slope,

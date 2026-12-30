@@ -246,10 +246,16 @@ enum ShadowTextureKind {
     Atlas,
     Cascades,
     PointCubes,
+    TwoPointCubes { cube0: f32, cube1: f32 },
     SpotArray,
 }
 
-fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layers: u32, clear_depth: f32) {
+fn clear_depth_layers_with(
+    gpu: &GpuDevice,
+    texture: &acacia_gpu::api::Texture,
+    layers: u32,
+    depth_for: impl Fn(u32) -> f32,
+) {
     let mut encoder = gpu.create_command_encoder(&CommandEncoderDescriptor {
         label: Some("post.gpu_test.clear_shadow_depth"),
     });
@@ -270,7 +276,7 @@ fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layer
             depth_stencil_attachment: Some(RenderPassDepthStencilAttachment {
                 view: &view,
                 depth_ops: Some(AttachmentOps {
-                    load: LoadOp::Clear(clear_depth),
+                    load: LoadOp::Clear(depth_for(layer)),
                     store: StoreOp::Store,
                 }),
                 stencil_ops: None,
@@ -279,6 +285,10 @@ fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layer
         });
     }
     gpu.submit(encoder.finish()).expect("submit shadow depth clear");
+}
+
+fn clear_depth_layers(gpu: &GpuDevice, texture: &acacia_gpu::api::Texture, layers: u32, clear_depth: f32) {
+    clear_depth_layers_with(gpu, texture, layers, |_| clear_depth);
 }
 
 fn scatter_inscatter_r(
@@ -450,6 +460,29 @@ fn scatter_inscatter_r_at(
                 ctx.textures.texture(tex).expect("point cubes texture"),
                 6,
                 clear_depth,
+            );
+            graph.import_texture("shadow_point_cubes", tex);
+        }
+        ShadowTextureKind::TwoPointCubes { cube0, cube1 } => {
+            let tex = ctx.textures.create(
+                gpu,
+                &TextureDescriptor::new(
+                    Extent3d {
+                        width: 4,
+                        height: 4,
+                        depth_or_array_layers: 12,
+                    },
+                    TextureDimension::D2,
+                    TextureFormat::Depth32Float,
+                    TextureUsages::RENDER_ATTACHMENT | TextureUsages::TEXTURE_BINDING,
+                )
+                .with_label("post.gpu_test.shadow_point_cubes"),
+            );
+            clear_depth_layers_with(
+                gpu,
+                ctx.textures.texture(tex).expect("point cubes texture"),
+                12,
+                |layer| if layer < 6 { cube0 } else { cube1 },
             );
             graph.import_texture("shadow_point_cubes", tex);
         }
@@ -881,4 +914,49 @@ fn volumetric_directional_shadow_bias_is_in_metres_across_cascades() {
             );
         }
     }
+}
+
+#[test]
+fn volumetric_point_shadow_uses_packed_cube_index_after_four_face_area_emitter() {
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    // Four-face area emitter occupies slots 0..4 (cube 0); point light follows at slots 4..10 (cube 1).
+    let point = PackedLight {
+        position_range: [0.0, 0.0, 0.0, 50.0],
+        direction_type: [0.0, 0.0, -1.0, 1.0],
+        color_intensity: [1.0, 1.0, 1.0, 500.0],
+        spot_angles: [0.0, 0.0, 4.0, 6.0],
+        shape: [0.0; 4],
+        params: [1, u32::MAX, 0, 0],
+        extra: [u32::MAX, u32::MAX, u32::MAX, 1.0_f32.to_bits()],
+    };
+    let mut shadows = base_shadow_buffer(0, 0.0, 10);
+    for slot in 0..4 {
+        shadows.local_uv_rects[slot] = [0.0, 0.0, 0.0, 0.0];
+    }
+    for slot in 4..10 {
+        shadows.local_uv_rects[slot] = [1.0, 0.0, 0.0, 0.0];
+    }
+    let shadowed = scatter_inscatter_r(
+        &gpu,
+        point,
+        &shadows,
+        ShadowTextureKind::TwoPointCubes { cube0: 1.0, cube1: 0.0 },
+    );
+    assert!(
+        shadowed < 0.01,
+        "point light at packed slot 4 (cube 1) must read cube 1 (depth 0.0), \
+         not slot / 6 (cube 0, depth 1.0); got {shadowed}"
+    );
+    let lit = scatter_inscatter_r(
+        &gpu,
+        point,
+        &shadows,
+        ShadowTextureKind::TwoPointCubes { cube0: 0.0, cube1: 1.0 },
+    );
+    assert!(
+        lit > 0.5,
+        "point light at packed slot 4 (cube 1) must read cube 1 (depth 1.0), not cube 0 (depth 0.0); got {lit}"
+    );
 }

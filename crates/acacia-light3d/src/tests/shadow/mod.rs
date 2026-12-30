@@ -468,3 +468,71 @@ fn point_cube_face_matrices_mirror_while_spot_and_cascade_preserve_winding() {
         );
     }
 }
+
+#[test]
+fn area_light_active_cube_faces_culls_only_wholly_behind_faces() {
+    // Axis-aligned emitters omit only the opposite face (5 active).
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::Z),
+        [true, true, true, true, true, false]
+    );
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::NEG_X),
+        [false, true, true, true, true, true]
+    );
+    // Zero normal falls back to +Z.
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::ZERO),
+        [true, true, true, true, true, false]
+    );
+    // 45-degree two-axis diagonal omits both opposite faces (4 active).
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::new(1.0, 0.0, 1.0)),
+        [true, false, true, true, true, false]
+    );
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::new(1.0, 0.0, -1.0)),
+        [true, false, true, true, false, true]
+    );
+    // Three-axis diagonal intersects all 6 faces.
+    assert_eq!(
+        area_light_active_cube_faces(Vec3::new(1.0, 1.0, 1.0)),
+        [true, true, true, true, true, true]
+    );
+
+    // Every skipped face must contain zero rays in front of the emitter plane.
+    for normal in [
+        Vec3::X,
+        Vec3::NEG_Y,
+        Vec3::Z,
+        Vec3::new(1.0, 0.0, 1.0).normalize(),
+        Vec3::new(-1.0, 1.0, 0.0).normalize(),
+        Vec3::new(0.2, -0.9, 0.4).normalize(),
+        Vec3::new(1.0, 1.0, 1.0).normalize(),
+    ] {
+        let active = area_light_active_cube_faces(normal);
+        for (face, &is_active) in active.iter().enumerate() {
+            if is_active {
+                continue;
+            }
+            let (forward, right, up) = point_cube_face_basis(face as u32);
+            for iu in -8..=8 {
+                for iv in -8..=8 {
+                    let ray = (forward + right * (iu as f32 / 8.0) + up * (iv as f32 / 8.0)).normalize();
+                    assert!(
+                        ray.dot(normal) <= 1e-4,
+                        "inactive face {face} for normal {normal:?} had forward ray {ray:?} (dot={})",
+                        ray.dot(normal)
+                    );
+                }
+            }
+        }
+    }
+
+    // Clipped shadow VP maps arbitrary world points past z/w = 1 so no triangles rasterize.
+    for p in [Vec3::ZERO, Vec3::new(12.0, -4.0, 7.5), Vec3::splat(-100.0)] {
+        let clip = CLIPPED_SHADOW_VIEW_PROJ * p.extend(1.0);
+        assert_eq!(clip, Vec4::new(0.0, 0.0, 2.0, 1.0));
+        assert!(clip.z / clip.w > 1.0);
+    }
+}

@@ -7,9 +7,9 @@ namespace Acacia.Engine.Lighting3D;
 /// renderer's shadow bias settings, including any active camera override.
 /// </summary>
 /// <param name="Depth">
-/// Constant depth bias. For directional cascades (the sun), spot lights, and point lights, a
-/// distance in world metres along the map's forward axis. For area lights, a fraction of the
-/// shadow map's [0, 1] depth range subtracted after projection.
+/// Constant depth bias in world metres along the map's forward axis, subtracted before projection
+/// for local (spot, point, and area) lights or divided by each cascade's depth range for
+/// directional cascades (the sun).
 /// </param>
 /// <param name="Slope">Hardware slope-scaled depth bias multiplier applied in the shadow depth pass.</param>
 /// <param name="Normal">Receiver surface-normal offset in world metres applied when sampling shadows.</param>

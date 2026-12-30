@@ -109,10 +109,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
     count past `max_storage_buffer_binding_size` with a `RenderGraphError::InvalidInstanceCount` warning
     before allocating and reserves the records fallibly; `acacia-render` does not know the record size.
 12. Shadow settings layer renderer < `Shadows` options < camera; a camera overrides per-output settings only.
-    Per-light `ShadowBias` overrides `ShadowBuffer` slots and depth-pass pipelines via `shadow_depth_bias_state`
-    (bounded cache); directional PCF/PCSS applies a texel-scaled normal offset along the geometric normal (vertex
-    normal in forward, depth-reconstructed in deferred). Shadow passes pair front-face-culled (`On`/`ShadowsOnly`,
-    `FrontFace::Cw` on mirrored point-cube faces) and cull-disabled (`TwoSided`/`double_sided`) pipelines;
+    Per-light `ShadowBias` overrides `ShadowBuffer` slots (`cascade_bias`, `local_bias`) and depth-pass pipelines
+    via `shadow_depth_bias_state` (bounded cache); directional PCF/PCSS applies a texel-scaled geometric-normal
+    offset (vertex normal in forward, depth-reconstructed in deferred). Shadow passes pair front-face-culled
+    (`On`/`ShadowsOnly`, `FrontFace::Cw` on mirrored cube faces) and cull-disabled (`TwoSided`/`double_sided`)
+    pipelines; point and area lights share `shadow_point_cubes` (8 cubes; area emitters cull back-hemisphere faces);
     `ShadowsOnly` skips `DrawLists`; `INSTANCE_FLAG_NO_RECEIVE_SHADOWS` suppresses shadow maps and contact shadows.
 
 ## Dependencies

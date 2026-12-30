@@ -88,6 +88,8 @@ pub(crate) fn prepare_shadows(
     }
 
     // Keep slot indices aligned with prepare_lights' directional/point/spot/rect/disc order.
+    // Point, rect, and disc lights share MAX_POINT_SHADOWS (8) cubes in shadow_point_cubes;
+    // spot lights own MAX_SPOT_SHADOWS (16) layers in shadow_spot_array.
     let mut light_count = directional_lights.iter().count().min(MAX_LIGHTS_3D);
     let mut next_slot = 0;
     let mut next_cube = 0;
@@ -97,7 +99,10 @@ pub(crate) fn prepare_shadows(
         }
         let light_index = light_count as u32;
         light_count += 1;
-        if !light.casts_shadows() || next_cube >= MAX_POINT_SHADOWS {
+        if !light.casts_shadows()
+            || next_cube >= MAX_POINT_SHADOWS
+            || next_slot + POINT_SHADOW_FACE_COUNT > MAX_LOCAL_SHADOW_SLOTS as u32
+        {
             continue;
         }
         for face_index in 0..POINT_SHADOW_FACE_COUNT {
@@ -105,7 +110,7 @@ pub(crate) fn prepare_shadows(
                 view_proj: compute_point_cube_face_view_proj(transform.position(), face_index, light.range()),
                 world_position: transform.position(),
                 viewport: [0, 0, point_resolution, point_resolution],
-                uv_rect: [0.0; 4],
+                uv_rect: [next_cube as f32, 0.0, 0.0, 0.0],
                 light_index,
                 face_index,
                 kind: LocalShadowKind::PointFace,
@@ -126,6 +131,7 @@ pub(crate) fn prepare_shadows(
             next_cube,
             transform.position(),
             light.range(),
+            [true; POINT_SHADOW_FACE_COUNT as usize],
         );
         next_slot += POINT_SHADOW_FACE_COUNT;
         next_cube += 1;
@@ -133,56 +139,21 @@ pub(crate) fn prepare_shadows(
 
     let mut next_spot = 0;
     let mut spot_window_vps = vec![Vec::new(); SPOT_MULTIVIEW_WINDOWS as usize];
-    // One projected area map covers the cone containing 99% of a
-    // Lambertian emitter's flux: sin²(half_angle) = 0.99. Emission and
-    // range remain physical; shadow samples outside this cone are unmapped.
-    let area_outer_angle = acacia_light3d::shadow::AREA_SHADOW_TAN_HALF_ANGLE_SQUARED.sqrt().atan();
-    let projected_lights = spot_lights
-        .iter()
-        .map(|(entity, light, transform)| {
-            (
-                entity,
-                transform,
-                light.casts_shadows(),
-                light.range(),
-                light.outer_angle(),
-                LocalShadowKind::Spot,
-                light.shadow_bias(),
-            )
-        })
-        .chain(rect_lights.iter().map(|(entity, light, transform)| {
-            (
-                entity,
-                transform,
-                light.casts_shadows(),
-                light.range(),
-                area_outer_angle,
-                LocalShadowKind::Area,
-                light.shadow_bias(),
-            )
-        }))
-        .chain(disc_lights.iter().map(|(entity, light, transform)| {
-            (
-                entity,
-                transform,
-                light.casts_shadows(),
-                light.range(),
-                area_outer_angle,
-                LocalShadowKind::Area,
-                light.shadow_bias(),
-            )
-        }));
-    for (entity, transform, casts_shadows, range, outer_angle, kind, bias) in projected_lights {
+    for (entity, light, transform) in spot_lights.iter() {
         if light_count >= MAX_LIGHTS_3D {
             break;
         }
         let light_index = light_count as u32;
         light_count += 1;
-        if !casts_shadows || next_spot >= MAX_SPOT_SHADOWS || next_slot >= MAX_LOCAL_SHADOW_SLOTS as u32 {
+        if !light.casts_shadows() || next_spot >= MAX_SPOT_SHADOWS || next_slot >= MAX_LOCAL_SHADOW_SLOTS as u32 {
             continue;
         }
-        let view_proj =
-            compute_spot_light_view_proj(transform.position(), transform.rotation() * Vec3::Z, outer_angle, range);
+        let view_proj = compute_spot_light_view_proj(
+            transform.position(),
+            transform.rotation() * Vec3::Z,
+            light.outer_angle(),
+            light.range(),
+        );
         state.local_shadows.push(LocalShadowData {
             view_proj,
             world_position: transform.position(),
@@ -190,10 +161,10 @@ pub(crate) fn prepare_shadows(
             uv_rect: [next_spot as f32, 0.0, 0.0, 0.0],
             light_index,
             face_index: 0,
-            kind,
+            kind: LocalShadowKind::Spot,
             point_cube_index: 0,
             spot_array_index: next_spot,
-            bias,
+            bias: light.shadow_bias(),
         });
         state.light_slots.push(LightShadowSlots {
             light: entity,
@@ -204,6 +175,76 @@ pub(crate) fn prepare_shadows(
         spot_window_vps[(next_spot / SPOT_MULTIVIEW_VIEWS) as usize].push(view_proj);
         next_slot += 1;
         next_spot += 1;
+    }
+
+    let area_lights = rect_lights
+        .iter()
+        .map(|(entity, light, transform)| {
+            (
+                entity,
+                transform,
+                light.casts_shadows(),
+                light.range(),
+                light.shadow_bias(),
+            )
+        })
+        .chain(disc_lights.iter().map(|(entity, light, transform)| {
+            (
+                entity,
+                transform,
+                light.casts_shadows(),
+                light.range(),
+                light.shadow_bias(),
+            )
+        }));
+    for (entity, transform, casts_shadows, range, bias) in area_lights {
+        if light_count >= MAX_LIGHTS_3D {
+            break;
+        }
+        let light_index = light_count as u32;
+        light_count += 1;
+        if !casts_shadows || next_cube >= MAX_POINT_SHADOWS {
+            continue;
+        }
+        let active_faces = area_light_active_cube_faces(transform.rotation() * Vec3::Z);
+        let active_count = active_faces.iter().filter(|&&active| active).count() as u32;
+        if active_count == 0 || next_slot + active_count > MAX_LOCAL_SHADOW_SLOTS as u32 {
+            continue;
+        }
+        for (face, &is_active) in active_faces.iter().enumerate() {
+            if !is_active {
+                continue;
+            }
+            let face_index = face as u32;
+            state.local_shadows.push(LocalShadowData {
+                view_proj: compute_point_cube_face_view_proj(transform.position(), face_index, range),
+                world_position: transform.position(),
+                viewport: [0, 0, point_resolution, point_resolution],
+                uv_rect: [next_cube as f32, 0.0, 0.0, 0.0],
+                light_index,
+                face_index,
+                kind: LocalShadowKind::PointFace,
+                point_cube_index: next_cube,
+                spot_array_index: 0,
+                bias,
+            });
+        }
+        state.light_slots.push(LightShadowSlots {
+            light: entity,
+            light_index,
+            start: next_slot,
+            count: active_count,
+        });
+        shadow_pipeline.upload_point_cube_view_projections(
+            &mut uploads,
+            &buffers,
+            next_cube,
+            transform.position(),
+            range,
+            active_faces,
+        );
+        next_slot += active_count;
+        next_cube += 1;
     }
     for (window, vps) in spot_window_vps.iter().enumerate() {
         if !vps.is_empty() {

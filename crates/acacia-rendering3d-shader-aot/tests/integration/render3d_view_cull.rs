@@ -880,7 +880,7 @@ fn gpu_shadow_cull_matches_cpu_caster_sets_per_view_and_uses_table_lod() {
     for s in &local_shadows {
         let key = match s.kind {
             LocalShadowKind::PointFace => format!("shadow_point_cubes_layer_{}", s.point_cube_index * 6 + s.face_index),
-            LocalShadowKind::Spot | LocalShadowKind::Area => format!("shadow_spot_array_layer_{}", s.spot_array_index),
+            LocalShadowKind::Spot => format!("shadow_spot_array_layer_{}", s.spot_array_index),
         };
         layer_keys.push((key, vec![s.view_proj]));
     }
