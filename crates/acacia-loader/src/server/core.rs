@@ -66,6 +66,8 @@ impl AssetServer {
             #[cfg(feature = "authoring")]
             dropped_dependencies: None,
             #[cfg(feature = "authoring")]
+            dropped_asset_types: None,
+            #[cfg(feature = "authoring")]
             pending_import_refresh: std::sync::Mutex::new(HashSet::new()),
             #[cfg(feature = "authoring")]
             active_import_loads: Arc::new(std::sync::Mutex::new(HashSet::new())),
@@ -120,7 +122,7 @@ impl AssetServer {
         }
 
         fn start_dep<T: Asset>(server: &AssetServer, id: AssetId) -> Result<(), AssetError> {
-            let handle = server.load::<T>(id);
+            let handle = server.load_inner::<T>(id, false);
             if handle.state() == acacia_core::AssetState::Failed {
                 let error = handle
                     .error()
@@ -134,7 +136,7 @@ impl AssetServer {
 
         #[cfg(feature = "authoring")]
         fn retry_dep<T: Asset>(server: &AssetServer, id: AssetId) {
-            server.retry::<T>(id);
+            server.retry_inner::<T>(id, false);
         }
 
         self.dep_starters.insert(
@@ -168,16 +170,35 @@ impl AssetServer {
         self.providers.push(Arc::new(provider));
     }
 
+    pub(super) fn drops_asset_type(&self, type_name: &str) -> bool {
+        #[cfg(feature = "authoring")]
+        {
+            self.dropped_asset_types.as_ref().is_some_and(|drops| drops(type_name))
+        }
+        #[cfg(not(feature = "authoring"))]
+        {
+            let _ = type_name;
+            false
+        }
+    }
+
     /// Load an asset by its `AssetId`. If catalog/provider are available,
     /// the load uses the internal runtime when `async-loading` is enabled and
     /// runs synchronously otherwise.
     /// Returns an existing handle if this ID is already loading/loaded.
     pub fn load<T: Asset>(&self, id: AssetId) -> Handle<T> {
+        self.load_inner::<T>(id, true)
+    }
+
+    fn load_inner<T: Asset>(&self, id: AssetId, check_dropped: bool) -> Handle<T> {
         let catalog_entry = self.catalogs.resolve_id(id).cloned();
-        if let Some(entry) = catalog_entry.as_ref()
-            && let Err(err) = self.ensure_catalog_type_matches::<T>(entry)
-        {
-            return self.failed_handle::<T>(id, err);
+        if let Some(entry) = catalog_entry.as_ref() {
+            if check_dropped && self.drops_asset_type(&entry.type_name) {
+                return self.failed_handle::<T>(id, AssetError::NotFound(format!("no catalog entry for {id}")));
+            }
+            if let Err(err) = self.ensure_catalog_type_matches::<T>(entry) {
+                return self.failed_handle::<T>(id, err);
+            }
         }
 
         // Claim the id under one lock: `created` is set only on the branch
@@ -219,6 +240,7 @@ impl AssetServer {
     pub fn load_key<T: Asset>(&self, key: &str) -> Result<Handle<T>, AssetError> {
         let entry = self
             .resolve_catalog_key(key)
+            .filter(|entry| !self.drops_asset_type(&entry.type_name))
             .ok_or_else(|| AssetError::NotFound(format!("key not found: {key}")))?;
         self.ensure_catalog_type_matches::<T>(entry)?;
         let id = entry.asset_id;
@@ -228,7 +250,19 @@ impl AssetServer {
     /// Retry a failed or missing catalog asset while preserving its shared
     /// handle identity. Loaded and in-flight handles are returned unchanged.
     pub fn retry<T: Asset>(&self, id: AssetId) -> Handle<T> {
-        let handle = self.load::<T>(id);
+        self.retry_inner::<T>(id, true)
+    }
+
+    fn retry_inner<T: Asset>(&self, id: AssetId, check_dropped: bool) -> Handle<T> {
+        if check_dropped
+            && self
+                .catalogs
+                .resolve_id(id)
+                .is_some_and(|entry| self.drops_asset_type(&entry.type_name))
+        {
+            return self.failed_handle::<T>(id, AssetError::NotFound(format!("no catalog entry for {id}")));
+        }
+        let handle = self.load_inner::<T>(id, check_dropped);
         if handle.prepare_retry() {
             self.reported_failures
                 .lock()
@@ -339,6 +373,7 @@ impl AssetServer {
         let entry = self
             .catalogs
             .resolve_id(id)
+            .filter(|entry| !self.drops_asset_type(&entry.type_name))
             .ok_or_else(|| AssetError::NotFound(format!("asset id not found: {id}")))?;
         let group = self.catalogs.group_descriptor(entry.content_group).ok_or_else(|| {
             AssetError::NotFound(format!(

@@ -11,6 +11,10 @@ use super::{AssetEvent, AssetFrameDemand, AssetServer, PendingCompletion};
 /// asset it depends on.
 pub(super) type DropsDependency = dyn Fn(&str, &str) -> bool + Send + Sync;
 
+/// Whether direct requests for an asset type act as if the asset were not
+/// packed, asked with the asset's catalog type name.
+pub(super) type DropsAssetType = dyn Fn(&str) -> bool + Send + Sync;
+
 pub(super) struct ProjectImportMount {
     store: Arc<acacia_asset::ProjectImportStore>,
     target: acacia_asset::ImportTarget,
@@ -50,6 +54,23 @@ impl AssetServer {
             "project imports are mounted already: call set_dropped_dependencies before the first mount_project_imports"
         );
         self.dropped_dependencies = Some(Box::new(drops));
+    }
+
+    /// Answers direct load requests for matching catalog type names with
+    /// [`crate::AssetError::NotFound`], while keeping the catalog entries for
+    /// dependency diagnostics and inspection. `drops` is asked with an asset's
+    /// catalog type name. Every later mount follows it.
+    ///
+    /// # Panics
+    ///
+    /// Once project imports are mounted: their asset filter is already
+    /// decided.
+    pub fn set_dropped_asset_types(&mut self, drops: impl Fn(&str) -> bool + Send + Sync + 'static) {
+        assert!(
+            self.project_imports.is_none(),
+            "project imports are mounted already: call set_dropped_asset_types before the first mount_project_imports"
+        );
+        self.dropped_asset_types = Some(Box::new(drops));
     }
 
     pub(crate) fn drops_dependency(&self, asset_type: &str, dependency_type: &str) -> bool {

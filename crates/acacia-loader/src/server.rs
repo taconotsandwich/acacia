@@ -23,7 +23,7 @@ use crate::provider::AssetProvider;
 use crate::registry::{AssetMap, QueueReceiver, QueueSender};
 
 #[cfg(feature = "authoring")]
-use self::project_imports::{DropsDependency, ProjectImportMount};
+use self::project_imports::{DropsAssetType, DropsDependency, ProjectImportMount};
 
 // ---------------------------------------------------------------------------
 // Type-erased loader wrapper
@@ -215,6 +215,9 @@ pub struct AssetServer {
     /// The dependencies project imports are mounted without.
     #[cfg(feature = "authoring")]
     dropped_dependencies: Option<Box<DropsDependency>>,
+    /// The asset types direct load requests treat as not found.
+    #[cfg(feature = "authoring")]
+    dropped_asset_types: Option<Box<DropsAssetType>>,
     #[cfg(feature = "authoring")]
     pending_import_refresh: std::sync::Mutex<HashSet<AssetId>>,
     #[cfg(feature = "authoring")]

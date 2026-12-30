@@ -311,6 +311,56 @@ fn dropped_dependencies_do_not_change_once_imports_are_mounted() {
 }
 
 #[test]
+fn direct_requests_for_dropped_asset_types_return_not_found_while_dependencies_keep_no_loader() {
+    let project = tempfile::tempdir().unwrap();
+    let [stone, game] = publish_game_with_material(project.path(), b"first");
+    let mut server = AssetServer::new();
+    server.register_loader(GameLoader);
+    server.set_dropped_asset_types(|type_name| type_name == "Material");
+    mount(&mut server, project.path());
+
+    assert!(server.has_catalog_entry(stone));
+    assert_eq!(server.dependencies_of(game), [stone]);
+    assert!(matches!(server.load_by_id_untyped(stone), Err(AssetError::NotFound(_))));
+    assert!(matches!(
+        server.load_by_key_untyped("project://assets/stone.acaciadata"),
+        Err(AssetError::NotFound(_))
+    ));
+    assert!(matches!(
+        server.load_key::<GameData>("project://assets/stone.acaciadata"),
+        Err(AssetError::NotFound(_))
+    ));
+    assert!(matches!(server.fetch_raw_bytes(stone), Err(AssetError::NotFound(_))));
+    let typed = server.load::<GameData>(stone);
+    assert!(matches!(typed.error().as_deref(), Some(AssetError::NotFound(_))));
+    let retried = server.retry::<GameData>(stone);
+    assert!(matches!(retried.error().as_deref(), Some(AssetError::NotFound(_))));
+
+    let handle = server.load::<GameData>(game);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while handle.state() == AssetState::Loading {
+        assert!(Instant::now() < deadline, "the load did not end");
+        server.process_dependencies();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(
+        matches!(handle.error().as_deref(), Some(AssetError::NoLoader(msg)) if msg.contains("Material")),
+        "{:?}",
+        handle.error()
+    );
+}
+
+#[test]
+#[should_panic(expected = "call set_dropped_asset_types before the first mount_project_imports")]
+fn dropped_asset_types_do_not_change_once_imports_are_mounted() {
+    let project = tempfile::tempdir().unwrap();
+    publish_game_with_material(project.path(), b"first");
+    let mut server = AssetServer::new();
+    mount(&mut server, project.path());
+    server.set_dropped_asset_types(|_| true);
+}
+
+#[test]
 fn import_refreshes_reload_dependencies_before_dependents() {
     for catalog_deps in [true, false] {
         for trial in 0..8 {

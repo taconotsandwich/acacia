@@ -270,3 +270,73 @@ fn a_server_session_fails_the_assets_its_build_would_refuse() {
     }
     server.exit().unwrap();
 }
+
+struct StubTexture;
+impl acacia_core::Resource for StubTexture {}
+impl Asset for StubTexture {
+    const TYPE_NAME: &'static str = TEXTURE;
+}
+
+struct StubTextureLoader;
+impl acacia_loader::AssetLoader for StubTextureLoader {
+    type Asset = StubTexture;
+    fn load(&self, _bytes: &[u8], _ctx: &mut acacia_loader::LoadContext) -> Result<StubTexture, AssetError> {
+        Ok(StubTexture)
+    }
+    fn extensions(&self) -> &[&str] {
+        &["png"]
+    }
+}
+
+/// Direct requests for an asset outside the server role return `NotFound`,
+/// while a packed asset that depends on it through a non-dropped edge still
+/// fails with `NoLoader` naming the missing type, a packed asset whose
+/// dependency edge is dropped still loads, and a client session of the same
+/// project loads both.
+#[test]
+fn a_server_session_returns_not_found_for_direct_outside_role_assets() {
+    let project = project_with(PACKAGES);
+    let prefab = acacia_node::binary::write::write_binary(&node_world_at(1.0)).unwrap();
+    let ids = publish(
+        project.path(),
+        &[
+            unread("assets/stone.png", TEXTURE, &[]),
+            unread("assets/notes.txt", Text::TYPE_NAME, &["assets/stone.png"]),
+            ("assets/post.acacia", NODE, prefab, &["assets/stone.png"]),
+        ],
+    );
+    let [stone, notes, post] = [ids[0], ids[1], ids[2]];
+
+    let mut server = enter(RuntimeRole::Server, project.path());
+    assert!(matches!(
+        assets(&server).load_by_id_untyped(stone),
+        Err(AssetError::NotFound(_))
+    ));
+    assert!(matches!(
+        assets(&server).fetch_raw_bytes(stone),
+        Err(AssetError::NotFound(_))
+    ));
+    let notes_handle = load(&mut server, notes);
+    assert_eq!(notes_handle.state(), AssetState::Failed);
+    let error = notes_handle.error().unwrap();
+    assert!(
+        matches!(&*error, AssetError::NoLoader(message) if message.contains(TEXTURE)),
+        "{error}"
+    );
+    let post_handle = load(&mut server, post);
+    assert_eq!(post_handle.state(), AssetState::Loaded, "{:?}", post_handle.error());
+    server.exit().unwrap();
+
+    let mut client = enter(RuntimeRole::Client, project.path());
+    client
+        .play_session_mut()
+        .unwrap()
+        .world_mut()
+        .resource_mut::<AssetServer>()
+        .register_loader(StubTextureLoader);
+    let stone_handle = load(&mut client, stone);
+    assert_eq!(stone_handle.state(), AssetState::Loaded, "{:?}", stone_handle.error());
+    let client_notes = load(&mut client, notes);
+    assert_eq!(client_notes.state(), AssetState::Loaded, "{:?}", client_notes.error());
+    client.exit().unwrap();
+}
