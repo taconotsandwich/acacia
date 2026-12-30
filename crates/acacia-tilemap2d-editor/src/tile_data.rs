@@ -191,10 +191,13 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
         } => {
             let cell = IVec2::from(cell);
             let value = tile_value(tile, flips, tint)?;
-            if !value.is_empty() {
-                let grown = data.cell_bounds().encapsulate(cell).ok_or_else(bounds_limit_error)?;
-                ensure_bounds_within_limit(grown)?;
-            }
+            let current = data.cell_bounds();
+            let next = if value.is_empty() {
+                current
+            } else {
+                current.encapsulate(cell).ok_or_else(bounds_limit_error)?
+            };
+            ensure_bounds_growth_within_limit(current, next)?;
             data.set_tile(cell, value).map_err(|error| error.to_string())?;
             None
         }
@@ -216,7 +219,7 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
         }
         Operation::Resize { position, size } => {
             let area = rect(position, size)?;
-            ensure_bounds_within_limit(area)?;
+            ensure_bounds_growth_within_limit(data.cell_bounds(), area)?;
             data.resize_bounds(area).map_err(|error| error.to_string())?;
             None
         }
@@ -243,28 +246,31 @@ fn bounds_limit_error() -> String {
     format!("Tile edit bounds exceed the {MAX_EDITOR_TILE_DATA_CELLS}-cell editor limit")
 }
 
-fn ensure_bounds_within_limit(bounds: RectInt) -> Result<(), String> {
+fn bounds_cell_count(bounds: RectInt) -> u64 {
     let size = bounds.size();
-    let cells = u64::try_from(size.x)
-        .ok()
-        .and_then(|width| u64::try_from(size.y).ok().and_then(|height| width.checked_mul(height)));
-    match cells {
-        Some(count) if count <= MAX_EDITOR_TILE_DATA_CELLS => Ok(()),
-        Some(count) => Err(format!(
-            "Tile edit would grow TileData2D to {}x{} ({count} cells), exceeding the \
+    u64::from(u32::try_from(size.x).unwrap_or(0)) * u64::from(u32::try_from(size.y).unwrap_or(0))
+}
+
+fn ensure_bounds_growth_within_limit(current: RectInt, next: RectInt) -> Result<(), String> {
+    let next_cells = bounds_cell_count(next);
+    if next_cells > MAX_EDITOR_TILE_DATA_CELLS && next_cells > bounds_cell_count(current) {
+        let size = next.size();
+        return Err(format!(
+            "Tile edit would grow TileData2D to {}x{} ({next_cells} cells), exceeding the \
              {MAX_EDITOR_TILE_DATA_CELLS}-cell editor limit",
             size.x, size.y
-        )),
-        None => Err(bounds_limit_error()),
+        ));
     }
+    Ok(())
 }
 
 fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), String> {
     if edits.is_empty() {
         return Ok(());
     }
+    let current = data.cell_bounds();
     let mut decoded = Vec::with_capacity(edits.len());
-    let mut grown = data.cell_bounds();
+    let mut grown = current;
     for CellEdit2D(x, y, tile, flips, tint) in edits {
         let cell = IVec2::new(x, y);
         let value = tile_value(tile, flips, tint)?;
@@ -273,10 +279,8 @@ fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), Stri
         }
         decoded.push((cell, value));
     }
-    ensure_bounds_within_limit(grown)?;
-    if grown != data.cell_bounds() {
-        data.resize_bounds(grown).map_err(|error| error.to_string())?;
-    }
+    ensure_bounds_growth_within_limit(current, grown)?;
+    data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for (cell, value) in decoded {
         data.set_tile(cell, value).map_err(|error| error.to_string())?;
     }
@@ -287,20 +291,20 @@ fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<
     if area.is_empty() {
         return Ok(());
     }
+    let current = data.cell_bounds();
     if value.is_empty() {
-        let overlap = data.cell_bounds().intersect(area);
+        let overlap = current.intersect(area);
         for cell in overlap.cells() {
             data.set_tile(cell, value).map_err(|error| error.to_string())?;
         }
         return Ok(());
     }
     let last = area.max() - IVec2::ONE;
-    let grown = data
-        .cell_bounds()
+    let grown = current
         .encapsulate(area.min())
         .and_then(|bounds| bounds.encapsulate(last))
         .ok_or_else(bounds_limit_error)?;
-    ensure_bounds_within_limit(grown)?;
+    ensure_bounds_growth_within_limit(current, grown)?;
     data.resize_bounds(grown).map_err(|error| error.to_string())?;
     for cell in area.cells() {
         data.set_tile(cell, value).map_err(|error| error.to_string())?;

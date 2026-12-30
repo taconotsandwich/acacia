@@ -1,15 +1,18 @@
+use acacia_core::RectInt;
 use acacia_ecs::World;
 use acacia_editor::host::NavBakeRequest;
 use acacia_editor::host::package_routes::{LiveRouteServices, ManagedToolQueryError};
 use acacia_editor::session::EditorJobId;
-use acacia_editor_protocol::{EditorHostRequest, EditorHostValue};
+use acacia_editor_protocol::{EditorHostErrorKind, EditorHostRequest, EditorHostValue};
 use acacia_render2d::PixelsPerUnit;
+use acacia_tilemap::{TileCell2D, TileData2D};
 use acacia_tilemap_core::engine::{GridKind, GridLayout, Stagger};
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
+use base64::{Engine as _, engine::general_purpose::STANDARD as BASE64};
 use glam::{IVec2, Vec2};
 use serde_json::{Value, json};
 
-use super::answer;
+use super::{CellEdit2D, answer, apply_batch, fill_rect};
 
 struct WorldServices {
     world: Option<World>,
@@ -266,6 +269,210 @@ fn huge_fill_and_far_cells_refuse_before_allocating() {
         call(json!({"bytes": erased, "operation": {"kind": "get", "cell": [0, 0]}})),
         json!({"tile": -1, "flips": 0, "tint": 0})
     );
+}
+
+fn oversized_tile_data_2049() -> TileData2D {
+    let mut data = TileData2D::default();
+    let bounds = RectInt::try_new(IVec2::ZERO, IVec2::splat(2049)).unwrap();
+    data.resize_bounds(bounds).unwrap();
+    data.set_tile(IVec2::new(5, 6), TileCell2D::new(2)).unwrap();
+    data
+}
+
+fn encode_tile_data(data: &TileData2D) -> String {
+    BASE64.encode(acacia_tilemap::engine::tilemap2d::tile_data_2d_to_bytes(data).unwrap())
+}
+
+#[test]
+fn oversized_map_allows_in_bounds_set_paint_and_erase() {
+    let bytes = encode_tile_data(&oversized_tile_data_2049());
+    let painted = call(json!({
+        "bytes": bytes,
+        "operation": {"kind": "set", "cell": [10, 20], "tile": 4, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": painted, "operation": {"kind": "get", "cell": [10, 20]}})),
+        json!({"tile": 4, "flips": 0, "tint": 0})
+    );
+    assert_eq!(
+        call(json!({"bytes": painted, "operation": {"kind": "bounds"}})),
+        json!({"position": [0, 0], "size": [2049, 2049]})
+    );
+
+    let erased = call(json!({
+        "bytes": painted,
+        "operation": {"kind": "set", "cell": [5, 6], "tile": -1, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": erased, "operation": {"kind": "get", "cell": [5, 6]}})),
+        json!({"tile": -1, "flips": 0, "tint": 0})
+    );
+
+    let erased_outside = call(json!({
+        "bytes": erased,
+        "operation": {"kind": "set", "cell": [2049, 0], "tile": -1, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": erased_outside, "operation": {"kind": "bounds"}})),
+        json!({"position": [0, 0], "size": [2049, 2049]})
+    );
+}
+
+#[test]
+fn oversized_map_allows_in_bounds_set_batch_paint_and_erase() {
+    let bytes = encode_tile_data(&oversized_tile_data_2049());
+    let batched = call(json!({
+        "bytes": bytes,
+        "operation": {
+            "kind": "setBatch",
+            "edits": [
+                [12, 13, 7, 0, 0],
+                [5, 6, -1, 0, 0],
+                [2049, 5, -1, 0, 0]
+            ]
+        }
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": batched, "operation": {"kind": "get", "cell": [12, 13]}})),
+        json!({"tile": 7, "flips": 0, "tint": 0})
+    );
+    assert_eq!(
+        call(json!({"bytes": batched, "operation": {"kind": "get", "cell": [5, 6]}})),
+        json!({"tile": -1, "flips": 0, "tint": 0})
+    );
+    assert_eq!(
+        call(json!({"bytes": batched, "operation": {"kind": "bounds"}})),
+        json!({"position": [0, 0], "size": [2049, 2049]})
+    );
+}
+
+#[test]
+fn oversized_map_allows_in_bounds_small_box_fill_and_erase() {
+    let bytes = encode_tile_data(&oversized_tile_data_2049());
+    let filled = call(json!({
+        "bytes": bytes,
+        "operation": {"kind": "fill", "position": [30, 40], "size": [2, 2], "tile": 9, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": filled, "operation": {"kind": "get", "cell": [31, 41]}})),
+        json!({"tile": 9, "flips": 0, "tint": 0})
+    );
+    let erased = call(json!({
+        "bytes": filled,
+        "operation": {"kind": "fill", "position": [30, 40], "size": [2, 2], "tile": -1, "flips": 0, "tint": 0}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": erased, "operation": {"kind": "get", "cell": [31, 41]}})),
+        json!({"tile": -1, "flips": 0, "tint": 0})
+    );
+}
+
+#[test]
+fn oversized_map_allows_shrink_resize_still_above_limit() {
+    let bytes = encode_tile_data(&oversized_tile_data_2049());
+    let shrunk = call(json!({
+        "bytes": bytes,
+        "operation": {"kind": "resize", "position": [0, 0], "size": [2049, 2048]}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": shrunk, "operation": {"kind": "bounds"}})),
+        json!({"position": [0, 0], "size": [2049, 2048]})
+    );
+    assert_eq!(
+        call(json!({"bytes": shrunk, "operation": {"kind": "get", "cell": [5, 6]}})),
+        json!({"tile": 2, "flips": 0, "tint": 0})
+    );
+}
+
+#[test]
+fn oversized_map_refuses_growth_outside_bounds_and_leaves_data_unchanged() {
+    let empty = call(json!({"bytes": null, "operation": {"kind": "new"}}))
+        .as_str()
+        .unwrap()
+        .to_string();
+    let at_limit = call(json!({
+        "bytes": empty,
+        "operation": {"kind": "resize", "position": [0, 0], "size": [2048, 2048]}
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": at_limit, "operation": {"kind": "bounds"}})),
+        json!({"position": [0, 0], "size": [2048, 2048]})
+    );
+    let one_over = call_err(json!({
+        "bytes": empty,
+        "operation": {"kind": "resize", "position": [0, 0], "size": [2049, 2048]}
+    }));
+    assert!(one_over.error.unwrap().message.contains("4194304"));
+
+    let mut data = oversized_tile_data_2049();
+    let original_bytes = encode_tile_data(&data);
+
+    for (label, operation) in [
+        (
+            "set outside",
+            json!({"kind": "set", "cell": [2049, 0], "tile": 3, "flips": 0, "tint": 0}),
+        ),
+        (
+            "setBatch outside",
+            json!({"kind": "setBatch", "edits": [[1, 1, 8, 0, 0], [2049, 0, 3, 0, 0]]}),
+        ),
+        (
+            "fill outside",
+            json!({"kind": "fill", "position": [2048, 0], "size": [2, 1], "tile": 3, "flips": 0, "tint": 0}),
+        ),
+        (
+            "resize grow",
+            json!({"kind": "resize", "position": [0, 0], "size": [2050, 2049]}),
+        ),
+    ] {
+        let err = call_err(json!({"bytes": original_bytes, "operation": operation}));
+        assert!(err.value.is_none(), "{label} must return no modified bytes");
+        let error = err.error.unwrap();
+        assert_eq!(error.kind, EditorHostErrorKind::InvalidArguments, "{label}");
+        assert!(error.message.contains("4194304"), "{label}: {}", error.message);
+    }
+
+    let expected_bounds = data.cell_bounds();
+    let batch_err = apply_batch(&mut data, vec![CellEdit2D(1, 1, 8, 0, 0), CellEdit2D(2049, 0, 3, 0, 0)]).unwrap_err();
+    assert!(batch_err.contains("4194304"));
+    assert_eq!(data.cell_bounds(), expected_bounds);
+    assert_eq!(data.get_tile(IVec2::new(1, 1)), TileCell2D::EMPTY);
+    assert_eq!(data.get_tile(IVec2::new(5, 6)), TileCell2D::new(2));
+
+    let fill_err = fill_rect(
+        &mut data,
+        RectInt::try_new(IVec2::new(2048, 0), IVec2::new(2, 1)).unwrap(),
+        TileCell2D::new(3),
+    )
+    .unwrap_err();
+    assert!(fill_err.contains("4194304"));
+    assert_eq!(data.cell_bounds(), expected_bounds);
+    assert_eq!(data.get_tile(IVec2::new(2048, 0)), TileCell2D::EMPTY);
+    assert_eq!(data.get_tile(IVec2::new(5, 6)), TileCell2D::new(2));
 }
 
 #[test]
