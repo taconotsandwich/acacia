@@ -122,6 +122,8 @@ mod shader_validation;
 mod size_report;
 #[path = "build/stale_outputs.rs"]
 mod stale_outputs;
+#[path = "build/terrain_validation.rs"]
+mod terrain_validation;
 #[path = "build/wasm.rs"]
 mod wasm;
 #[path = "build/web_boot.rs"]

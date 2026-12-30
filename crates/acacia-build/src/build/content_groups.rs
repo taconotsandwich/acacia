@@ -11,6 +11,7 @@ use acacia_project::manifest::BuildReleaseSection;
 use super::content_group_assets::{ImportOutputIndex, editor_only_asset_ids, validate_ui_payload};
 use super::content_group_format::{GroupAsset, STORED_GROUP_SUFFIX, StagedGroup, write_staged_group};
 use super::role_nodes::filter_nodes_for_role;
+use super::terrain_validation::{PackedTerrainData, collect_packed_terrain_data, validate_packed_terrain_tiles};
 use super::zone_validation::{
     PackedZoneProfile, build_zone_registry, validate_zone_profile_dependencies, validate_zone_profile_payload,
 };
@@ -117,8 +118,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
     let mut assigned: HashSet<AssetId> = HashSet::new();
     let mut all_entries: Vec<CatalogEntry> = Vec::new();
     let mut all_groups: Vec<GroupDescriptor> = Vec::new();
+    let mut group_names: HashMap<GroupId, String> = HashMap::new();
     let mut packed_asset_types: HashMap<AssetId, String> = HashMap::new();
     let mut packed_zone_profiles: Vec<PackedZoneProfile> = Vec::new();
+    let mut packed_terrains: Vec<PackedTerrainData> = Vec::new();
     let mut next_group_id: u32 = 1;
 
     let mut sorted_group_names: Vec<&String> = content_groups.keys().collect();
@@ -194,6 +197,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
             }
+            if let Some(terrain) = collect_packed_terrain_data(entry.path(), *asset_id, group_name, &type_name, &data)?
+            {
+                packed_terrains.push(terrain);
+            }
             let dependencies = role_dependencies(
                 ctx,
                 &role_types,
@@ -231,6 +238,9 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             &groups_dir,
             label_map,
         )?;
+        for group in &groups {
+            group_names.insert(group.id, (*group_name).clone());
+        }
         all_groups.extend(groups);
         all_entries.extend(entries);
     }
@@ -251,6 +261,10 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             let data = staged_node_data(&components, ctx, entry.path(), &type_name, imported)?;
             if let Some(profile) = validate_zone_profile_payload(&zone_registry, entry.path(), &type_name, &data)? {
                 packed_zone_profiles.push(profile);
+            }
+            if let Some(terrain) = collect_packed_terrain_data(entry.path(), entry.id(), "default", &type_name, &data)?
+            {
+                packed_terrains.push(terrain);
             }
             let dependencies = role_dependencies(
                 ctx,
@@ -286,12 +300,16 @@ pub(super) fn step_pack_content_groups(ctx: &BuildContext) -> Result<(), BuildEr
             &groups_dir,
             label_map,
         )?;
+        for group in &groups {
+            group_names.insert(group.id, "default".to_owned());
+        }
         all_groups.extend(groups);
         all_entries.extend(entries);
     }
 
     ensure_dependencies_are_packed(&all_entries, &import_target.cache_key())?;
     validate_zone_profile_dependencies(ctx, &zone_registry, &packed_zone_profiles, &packed_asset_types)?;
+    validate_packed_terrain_tiles(&packed_terrains, &all_entries, &all_groups, &group_names)?;
 
     let catalog_staging = ctx.paths.data_dir().join(".catalog_staging");
     std::fs::create_dir_all(&catalog_staging)?;

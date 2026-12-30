@@ -1,11 +1,12 @@
 //! Runtime [`AssetLoader`] for baked `acacia.terrain.terraindata` payloads.
 //!
-//! Decodes `AVAL` bytes produced by `TerrainDataImporter`, validates header,
-//! physics, layer and tile invariants, and registers only layer texture asset
-//! ids on [`LoadContext`] so streaming loads tiles on demand rather than up
-//! front.
+//! Decodes `AVAL` bytes produced by `TerrainDataImporter` and validates header,
+//! physics, layer and tile invariants. Layer texture dependencies are carried
+//! in `CatalogEntry::dependencies` (populated by `TerrainDataImporter` and
+//! dropped on dedicated servers via `server_dropped_dependencies`), while
+//! tiles are streamed on demand by `AssetId`.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 
 use acacia_image::Texture;
 use acacia_loader::Handle;
@@ -75,16 +76,9 @@ impl TerrainDataLoader {
 impl AssetLoader for TerrainDataLoader {
     type Asset = TerrainData;
 
-    fn load(&self, bytes: &[u8], ctx: &mut LoadContext) -> Result<TerrainData, AssetError> {
+    fn load(&self, bytes: &[u8], _ctx: &mut LoadContext) -> Result<TerrainData, AssetError> {
         let stored = Self::decode_stored(bytes)?;
-        let data = Self::from_stored(stored)?;
-        let mut seen = HashSet::new();
-        for texture_id in data.layer_texture_ids() {
-            if seen.insert(texture_id) {
-                ctx.add_dependency(texture_id);
-            }
-        }
-        Ok(data)
+        Self::from_stored(stored)
     }
 
     fn extensions(&self) -> &[&str] {

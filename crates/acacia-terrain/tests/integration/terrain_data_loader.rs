@@ -127,11 +127,9 @@ fn terrain_data_loader_round_trips_and_records_only_layer_dependencies() {
     assert_eq!(layers[1].albedo.id(), albedo_rock);
     assert!(layers[1].normal.is_none());
 
-    let deps = &ctx.dependencies;
-    assert_eq!(deps, &[albedo_grass, normal_grass, albedo_rock]);
     assert!(
-        !deps.contains(&tile_00) && !deps.contains(&tile_10),
-        "loading TerrainData must never pull tiles into load dependencies"
+        ctx.dependencies.is_empty(),
+        "TerrainDataLoader must not inject tiles or role-dropped textures into LoadContext::dependencies"
     );
 }
 

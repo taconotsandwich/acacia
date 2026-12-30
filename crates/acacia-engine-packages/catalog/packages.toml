@@ -392,7 +392,7 @@ description = "3D terrain components, terrain data, terrain tile streaming, CPU 
 kind = "optional"
 domain = "feature"
 server_runtime_features = ["internal-server-terrain3d"]
-asset_types = ["acacia.terrain.tiledata"]
+asset_types = ["acacia.terrain.terraindata", "acacia.terrain.tiledata"]
 requires = ["acacia-rendering3d"]
 crates = ["acacia-terrain", "acacia-terrain3d-ffi", "acacia-terrain3d-import", "acacia-terrain3d-shader-aot"]
 runtime_features = ["acacia-terrain3d"]
@@ -404,7 +404,10 @@ import_feature_entries = ["dep:acacia-terrain3d-import", "dep:acacia-terrain", "
 editor_manifest_feature_entries = ["dep:acacia-terrain", "acacia-terrain/authoring", "acacia-terrain/render-3d"]
 facade_features = ["acacia-terrain3d"]
 facade_feature_entries = ["dep:acacia-terrain-runtime", "acacia-terrain-runtime/render-3d"]
-build_feature_entries = ["dep:acacia-terrain"]
+build_feature_entries = ["dep:acacia-terrain", "acacia-terrain/terrain3d"]
+
+[packages.server_dropped_dependencies]
+"acacia.terrain.terraindata" = ["acacia.image.texture"]
 
 [[packages]]
 id = "acacia-tilemap3d"

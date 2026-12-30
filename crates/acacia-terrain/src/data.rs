@@ -74,28 +74,6 @@ impl TerrainData {
         self.tiles.get(&coord.to_array()).copied()
     }
 
-    /// Every non-nil texture [`AssetId`] referenced by `self.layers`, in layer
-    /// order.
-    pub(crate) fn layer_texture_ids(&self) -> Vec<AssetId> {
-        let mut ids = Vec::new();
-        for layer in &self.layers {
-            for id in [
-                Some(layer.albedo.id()),
-                layer.normal.as_ref().map(acacia_loader::Handle::id),
-                layer.roughness_map.as_ref().map(acacia_loader::Handle::id),
-                layer.height_map.as_ref().map(acacia_loader::Handle::id),
-            ]
-            .into_iter()
-            .flatten()
-            {
-                if id != AssetId::NIL {
-                    ids.push(id);
-                }
-            }
-        }
-        ids
-    }
-
     /// Heightmap blob length in bytes for one tile given the current
     /// resolution and format.
     pub(crate) fn heightmap_blob_len(&self) -> usize {
