@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <style>
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  background-color: transparent;
+  color: var(--text);
+}
+.ragdoll-inspector {
+  width: 100%;
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 6px 6px;
+}
+.ragdoll-header {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ragdoll-section-title {
+  font-size: var(--fs-caption);
+  font-weight: 600;
+  color: var(--text-2);
+}
+.ragdoll-select {
+  width: 100%;
+  height: 22px;
+  padding: 2px 18px 0 8px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-raised);
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.ragdoll-select:hover {
+  background-color: var(--bg-raised-hover);
+}
+.ragdoll-select > menu {
+  flex-direction: column;
+  max-height: 240px;
+  overflow-y: auto;
+  padding: 4px;
+  border-width: 0;
+  border-radius: var(--r-md);
+  background-color: var(--bg-overlay);
+  color: var(--text);
+  box-shadow: var(--shadow-3);
+}
+.ragdoll-select > menu:popover-open {
+  display: flex;
+}
+.ragdoll-option {
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0 8px;
+  align-content: center;
+  border-radius: var(--r-sm);
+  font-size: var(--fs-body);
+}
+.ragdoll-input {
+  width: 100%;
+  height: 22px;
+  padding: 2px 6px;
+  border-width: 0;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+  color: var(--text);
+  font-size: var(--fs-body);
+}
+.ragdoll-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ragdoll-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 4px;
+  border-radius: var(--r-sm);
+  background-color: var(--bg-inset);
+}
+.ragdoll-row.is-selected {
+  background-color: var(--bg-selected);
+}
+.ragdoll-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 4px;
+  background-color: transparent;
+  color: var(--text);
+  text-align: left;
+}
+.ragdoll-row-main:hover {
+  background-color: var(--bg-hover);
+}
+.ragdoll-row-bone {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-body);
+  color: var(--text);
+}
+.ragdoll-row-body {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+}
+.ragdoll-row-weight {
+  width: 36px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--fs-caption);
+  color: var(--text-2);
+}
+.ragdoll-icon-btn {
+  padding: 0 5px;
+  min-width: 22px;
+}
+.ragdoll-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px 8px;
+  border-radius: var(--r-md);
+  background-color: var(--bg-subpanel);
+}
+.ragdoll-hint {
+  font-size: var(--fs-caption);
+  color: var(--text-3);
+  white-space: pre-wrap;
+}
+.ragdoll-status {
+  font-size: var(--fs-caption);
+  color: var(--warn);
+  white-space: pre-wrap;
+}
+  </style>
+</head>
+<body>
+  <template name="ragdoll-option">
+    <option class="ragdoll-option" acacia-item-key="$key" acacia-bind-text="$item.label"></option>
+  </template>
+  <template name="ragdoll-row">
+    <div class="ragdoll-row" acacia-item-key="$key" acacia-bind-class="$item.class">
+      <button id="ragdoll-row-select" class="ragdoll-row-main">
+        <label class="ragdoll-row-bone truncate" acacia-bind-text="$item.bone"></label>
+        <label class="ragdoll-row-body truncate" acacia-bind-text="$item.body"></label>
+        <label class="ragdoll-row-weight mono" acacia-bind-text="$item.weight"></label>
+      </button>
+      <button id="ragdoll-row-up" class="btn btn-sm ragdoll-icon-btn">Up</button>
+      <button id="ragdoll-row-down" class="btn btn-sm ragdoll-icon-btn">Dn</button>
+      <button id="ragdoll-row-remove" class="btn btn-sm ragdoll-icon-btn">X</button>
+    </div>
+  </template>
+  <div id="ragdoll-mapping" class="ragdoll-inspector">
+    <div class="prop-row">
+      <label class="prop-label">Recovery Root</label>
+      <div>
+        <select
+          id="ragdoll-recovery-root"
+          class="ragdoll-select"
+          acacia-items="ragdoll-recovery-options"
+          acacia-item-template="ragdoll-option"
+          acacia-bind-selected-index="ragdoll-recovery-index"
+          acacia-bind-hidden="!ragdoll-has-skeleton"
+        ></select>
+        <input
+          id="ragdoll-recovery-root-input"
+          class="ragdoll-input mono"
+          acacia-bind-value="ragdoll-recovery-raw"
+          acacia-bind-hidden="ragdoll-has-skeleton"
+        />
+      </div>
+    </div>
+    <div class="ragdoll-header">
+      <label id="ragdoll-row-count" class="ragdoll-section-title" acacia-bind-text="ragdoll-row-count">Bones (0)</label>
+      <button id="ragdoll-add-row" class="btn btn-sm">Add Row</button>
+    </div>
+    <label id="ragdoll-empty" class="ragdoll-hint" acacia-bind-hidden="ragdoll-has-rows">No bone bindings. Add a row to bind a skeleton bone to a rigid body.</label>
+    <div id="ragdoll-rows" class="ragdoll-rows" acacia-items="ragdoll-rows" acacia-item-template="ragdoll-row"></div>
+    <div id="ragdoll-row-editor" class="ragdoll-editor" acacia-bind-hidden="!ragdoll-has-selection">
+      <label id="ragdoll-row-editor-title" class="ragdoll-section-title" acacia-bind-text="ragdoll-row-editor-title">Row 1</label>
+      <div class="prop-row">
+        <label class="prop-label">Bone</label>
+        <div>
+          <select
+            id="ragdoll-row-bone"
+            class="ragdoll-select"
+            acacia-items="ragdoll-bone-options"
+            acacia-item-template="ragdoll-option"
+            acacia-bind-selected-index="ragdoll-row-bone-index"
+            acacia-bind-hidden="!ragdoll-has-skeleton"
+          ></select>
+          <input
+            id="ragdoll-row-bone-input"
+            class="ragdoll-input mono"
+            acacia-bind-value="ragdoll-row-bone-raw"
+            acacia-bind-hidden="ragdoll-has-skeleton"
+          />
+        </div>
+      </div>
+      <div class="prop-row">
+        <label class="prop-label">Body</label>
+        <select
+          id="ragdoll-row-body"
+          class="ragdoll-select"
+          acacia-items="ragdoll-body-options"
+          acacia-item-template="ragdoll-option"
+          acacia-bind-selected-index="ragdoll-row-body-index"
+        ></select>
+      </div>
+      <div class="prop-row">
+        <label class="prop-label">Physics Weight</label>
+        <input
+          id="ragdoll-row-weight"
+          class="ragdoll-input mono"
+          acacia-bind-value="ragdoll-row-weight-raw"
+        />
+      </div>
+    </div>
+    <label id="ragdoll-status" class="ragdoll-status" acacia-bind-text="ragdoll-status" acacia-bind-hidden="!ragdoll-has-status"></label>
+  </div>
+</body>
+</html>

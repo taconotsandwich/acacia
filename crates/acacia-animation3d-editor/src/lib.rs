@@ -34,6 +34,8 @@ pub mod pose_preview;
 pub mod presentation;
 #[cfg(feature = "host")]
 pub mod project;
+#[cfg(feature = "shell")]
+mod ragdoll_inspector;
 #[cfg(feature = "host")]
 pub mod retarget_authoring;
 #[cfg(feature = "routes")]

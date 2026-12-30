@@ -74,6 +74,16 @@ impl<T: ComponentEditor> InspectorGui<T> {
         self.gui
             .on_action(element, move |value, _, event| handler(value.as_ref(), &gui, event))
     }
+    /// Register `handler` to run whenever a new UI canvas mounts for this
+    /// inspector section (on the first mount, and again after a remount).
+    pub fn on_mounted<F>(&self, handler: F) -> Result<(), EditorGuiError>
+    where
+        F: Fn(&T, &Self, &crate::Document) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
+    {
+        let gui = self.clone();
+        self.gui
+            .on_mounted(move |value, _, document| handler(value.as_ref(), &gui, document))
+    }
 }
 
 pub(super) struct ComponentGui<T: ComponentEditor> {
@@ -85,6 +95,9 @@ impl<T: ComponentEditor> InspectorGuiInstance for ComponentGui<T> {
         self.value
             .create_inspector_gui(&self.gui)
             .map_err(crate::EditorSessionError::Callback)
+    }
+    fn mounted(&mut self) -> Result<(), crate::EditorSessionError> {
+        self.gui.gui.notify_mounted(&mut self.value.clone())
     }
     fn action(&mut self, event: &UIEvent) -> Result<(), crate::EditorSessionError> {
         self.gui.gui.dispatch(&mut self.value.clone(), event)

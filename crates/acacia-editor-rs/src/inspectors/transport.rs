@@ -54,8 +54,27 @@ impl Inspectors {
         if canvas == 0 {
             return vec!["The inspector canvas is not mounted".into()];
         }
-        entry.gui.canvas.set(canvas);
-        crate::gui::take_events(
+        let mounted = entry.gui.canvas.replace(canvas) != canvas;
+        let mut failures = Vec::new();
+        if mounted {
+            let result = (|| {
+                let mut code = entry
+                    .code
+                    .try_borrow_mut()
+                    .map_err(|_| EditorSessionError::CallbackReentered {
+                        kind: "inspector mount",
+                        id: entry.section.id.clone(),
+                    })?;
+                if let Some(code) = code.as_mut() {
+                    catch_panic(|| code.mounted(), EditorSessionError::CallbackPanicked)?;
+                }
+                Ok::<(), EditorSessionError>(())
+            })();
+            if let Err(error) = result {
+                failures.push(error.to_string());
+            }
+        }
+        failures.extend(crate::gui::take_events(
             canvas,
             || {
                 let value = self.context.transport(HostRequest::Presentation {
@@ -80,6 +99,7 @@ impl Inspectors {
                 }
                 Ok(())
             },
-        )
+        ));
+        failures
     }
 }

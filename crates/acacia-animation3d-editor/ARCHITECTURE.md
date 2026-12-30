@@ -32,7 +32,7 @@ Package: `acacia-animation3d`. Zone: tooling.
 | `project` | Clip documents and their keys (3D clips, sprite clips, and with `animation2d` 2D skeletal clip dopesheet lanes and inspector rows), sprite frames, imported clips and editable copies, skeletons, montages, motion databases and retarget maps, read and written through the editor's project API |
 | `presentation` | Panel text: clip preview rows, montage, motion database and retarget captions, skeleton structure, the sprite preview player, viewport markers |
 | `routes`, `host` | `AnimationRoute` (`ROUTES`) and its `PackageRouteHandler` for the `acacia-animation3d` package |
-| `shell` | The asset preview's skeleton panel and, with `animation2d`, the Animation panel |
+| `shell`, `ragdoll_inspector` | The asset preview's skeleton panel, the `acacia.animation.RagdollMapping3D` component inspector (`editor-assets/ragdoll-mapping.html`, choosing bones by name through `Animation.SkeletonBones` and adding rows at weight `1.0`), and with `animation2d` the Animation panel |
 | `animation`, `animation_inspector`, `graph_live` | `AnimationGraph3D` (`graph_schema` provider for `acacia.animation3d`); `AnimationInspector` window and `AnimationInspection` model (`editor-assets/animation-inspector.html`, compiled by `build.rs`); `GraphLiveAdapter` in `GRAPH_LIVE_ADAPTERS` (`graph`) |
 | `world_view`, `imported_assets` | The World View app stage and asset hydration; the imported-asset hydrator for worlds outside the World View |
 
@@ -119,9 +119,11 @@ Package: `acacia-animation3d`. Zone: tooling.
 - `animation2d`: the sprite clip preview, 2D skeletal clip dopesheet and
   Play inspection rows (`acacia.animation2d.skeletal`), and the shell's
   Animation panel.
-- `shell`: the editor shell panels, and with `graph` the `AnimationGraph3D`
-  schema and `AnimationInspector` window (reusing `inspector_lines` from
-  `acacia-graph-editor`); turned on by `acacia-editor-app`.
+- `shell`: the editor shell panels, the `RagdollMapping3D` component
+  inspector (compiled by `build.rs`), and with `graph` the
+  `AnimationGraph3D` schema and `AnimationInspector` window (reusing
+  `inspector_lines` from `acacia-graph-editor`); turned on by
+  `acacia-editor-app`.
 - `world-view`: the World View stage and hydration; `rendering3d` adds
   `AnimationPlugin3D` there instead of `AnimationRuntimePlugin`.
 - `runtime`: the imported-asset hydrator, over `acacia-loader`'s
@@ -130,9 +132,10 @@ Package: `acacia-animation3d`. Zone: tooling.
 ## Testing
 
 - `src/tests/` mirrors `session`, `project`, `presentation`, `animation`,
-  `animation_inspector`, and the authoring documents; `tests/integration/`
-  (needs `runtime`) holds `host`, `shell` and `world_view` suites, and
-  checks that the image links the animator inspection provider.
+  `animation_inspector`, `ragdoll_inspector`, and the authoring documents;
+  `tests/integration/` (needs `runtime`) holds `host`, `shell` and
+  `world_view` suites, and checks that the image links the animator
+  inspection provider.
 - Steps: `breadth.acacia-animation3d-editor` (features `runtime`, `host`,
   `graph`, `animation2d`, `shell`, `world-view`, `rendering3d`; the
   `import-worker-managed-editor` fixture and a .NET toolchain).

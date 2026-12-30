@@ -90,11 +90,15 @@ impl GuiState {
 type ActionHandler<T> =
     Rc<dyn Fn(&mut T, &EditorGui<T>, &UIEvent) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
 type Handlers<T> = Rc<RefCell<Vec<(String, ActionHandler<T>)>>>;
+type MountedHandler<T> =
+    Rc<dyn Fn(&mut T, &EditorGui<T>, &Document) -> Result<(), Box<dyn std::error::Error + Send + Sync>>>;
+type MountedHandlers<T> = Rc<RefCell<Vec<MountedHandler<T>>>>;
 
 pub struct EditorGui<T: 'static> {
     owner: GuiOwner,
     state: Rc<GuiState>,
     handlers: Handlers<T>,
+    mounted: MountedHandlers<T>,
 }
 impl<T: 'static> Clone for EditorGui<T> {
     fn clone(&self) -> Self {
@@ -102,6 +106,7 @@ impl<T: 'static> Clone for EditorGui<T> {
             owner: self.owner.clone(),
             state: self.state.clone(),
             handlers: self.handlers.clone(),
+            mounted: self.mounted.clone(),
         }
     }
 }
@@ -114,21 +119,35 @@ impl<T: 'static> EditorGui<T> {
     }
     pub(crate) fn for_owner(owner: GuiOwner, state: Rc<GuiState>) -> Self {
         let handlers: Handlers<T> = Default::default();
-        let weak = Rc::downgrade(&handlers);
+        let mounted: MountedHandlers<T> = Default::default();
+        let weak_handlers = Rc::downgrade(&handlers);
+        let weak_mounted = Rc::downgrade(&mounted);
         *state.clear.borrow_mut() = Some(Rc::new(move || {
-            let Some(handlers) = weak.upgrade() else {
-                return vec![];
-            };
-            let old = std::mem::take(&mut *handlers.borrow_mut());
-            old.into_iter()
-                .filter_map(|handler| {
+            let mut panics = Vec::new();
+            if let Some(handlers) = weak_handlers.upgrade() {
+                let old = std::mem::take(&mut *handlers.borrow_mut());
+                panics.extend(old.into_iter().filter_map(|handler| {
                     crate::session::catch_callback(|| drop(handler))
                         .err()
                         .map(|panic| panic.0)
-                })
-                .collect()
+                }));
+            }
+            if let Some(mounted) = weak_mounted.upgrade() {
+                let old = std::mem::take(&mut *mounted.borrow_mut());
+                panics.extend(old.into_iter().filter_map(|handler| {
+                    crate::session::catch_callback(|| drop(handler))
+                        .err()
+                        .map(|panic| panic.0)
+                }));
+            }
+            panics
         }));
-        Self { owner, state, handlers }
+        Self {
+            owner,
+            state,
+            handlers,
+            mounted,
+        }
     }
     /// The mounted DOM document for this editor surface, or `None` while no
     /// canvas is mounted: a window updates before its first canvas mounts, and
@@ -168,8 +187,39 @@ impl<T: 'static> EditorGui<T> {
         self.handlers.borrow_mut().push((element.into(), Rc::new(handler)));
         Ok(())
     }
+    /// Register `handler` to run whenever a new UI canvas mounts for this GUI
+    /// (on the first mount, and again after a remount).
+    pub fn on_mounted<F>(&self, handler: F) -> Result<(), EditorGuiError>
+    where
+        F: Fn(&mut T, &EditorGui<T>, &Document) -> Result<(), Box<dyn std::error::Error + Send + Sync>> + 'static,
+    {
+        self.owner.check()?;
+        self.mounted.borrow_mut().push(Rc::new(handler));
+        Ok(())
+    }
     pub fn request_repaint(&self) -> Result<(), EditorGuiError> {
         self.owner.repaint()
+    }
+    pub(crate) fn notify_mounted(&self, window: &mut T) -> Result<(), EditorSessionError> {
+        self.owner.check()?;
+        let handlers: Vec<_> = self.mounted.borrow().iter().cloned().collect();
+        if handlers.is_empty() {
+            return Ok(());
+        }
+        let Some(document) = self.document()? else {
+            return Ok(());
+        };
+        for handler in handlers {
+            self.owner.check()?;
+            let result = crate::session::catch_panic(
+                || handler(window, self, &document).map_err(EditorSessionError::Callback),
+                EditorSessionError::CallbackPanicked,
+            );
+            let dropped = crate::session::catch_callback(|| drop(handler)).map_err(EditorSessionError::from);
+            result?;
+            dropped?;
+        }
+        Ok(())
     }
     pub(crate) fn dispatch(&self, window: &mut T, event: &UIEvent) -> Result<(), EditorSessionError> {
         self.owner.check()?;
