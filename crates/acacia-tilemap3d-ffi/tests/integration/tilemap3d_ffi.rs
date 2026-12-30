@@ -28,10 +28,11 @@ use acacia_tilemap3d::{
 };
 use acacia_tilemap3d_ffi::{
     DOMAIN_FFI_EXPORTS, acacia_tilemap3d_box_fill, acacia_tilemap3d_clear_all_cells, acacia_tilemap3d_compress_bounds,
-    acacia_tilemap3d_get_casts_shadows, acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size,
-    acacia_tilemap3d_get_tile, acacia_tilemap3d_get_used_cell_count, acacia_tilemap3d_get_used_cells,
-    acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds, acacia_tilemap3d_set_casts_shadows,
-    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_tile,
+    acacia_tilemap3d_get_cell_bounds, acacia_tilemap3d_get_cell_size, acacia_tilemap3d_get_receive_shadows,
+    acacia_tilemap3d_get_shadow_casting_mode, acacia_tilemap3d_get_tile, acacia_tilemap3d_get_used_cell_count,
+    acacia_tilemap3d_get_used_cells, acacia_tilemap3d_get_used_cells_by_tile, acacia_tilemap3d_resize_bounds,
+    acacia_tilemap3d_set_cell_size, acacia_tilemap3d_set_receive_shadows, acacia_tilemap3d_set_shadow_casting_mode,
+    acacia_tilemap3d_set_tile,
 };
 use glam::{IVec3, Vec3};
 
@@ -64,7 +65,7 @@ fn tile_def(id: u32, collision: TileCollision3D) -> TileDef3D {
         collision,
         navigation: TileNavigationSource3D::None,
         navigation_area: None,
-        casts_shadows: true,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         properties: Default::default(),
     }
 }
@@ -319,7 +320,11 @@ fn ffi_missing_component_and_dead_entity_report_their_status() {
         );
         assert_eq!(set_tile(bare, IVec3::ZERO, -1, 0), StatusCode::ComponentNotFound);
         assert_eq!(
-            acacia_tilemap3d_set_casts_shadows(bare, 1),
+            acacia_tilemap3d_set_shadow_casting_mode(bare, 1),
+            StatusCode::ComponentNotFound
+        );
+        assert_eq!(
+            acacia_tilemap3d_set_receive_shadows(bare, 1),
             StatusCode::ComponentNotFound
         );
 
@@ -445,13 +450,23 @@ fn ffi_deferred_edits_read_through_then_flush() {
 
         let size = Vec3::splat(2.0);
         assert_eq!(acacia_tilemap3d_set_cell_size(entity, ffi(size)), StatusCode::Ok);
-        assert_eq!(acacia_tilemap3d_set_casts_shadows(entity, 0), StatusCode::Ok);
+        assert_eq!(acacia_tilemap3d_set_shadow_casting_mode(entity, 2), StatusCode::Ok);
+        assert_eq!(acacia_tilemap3d_set_receive_shadows(entity, 0), StatusCode::Ok);
         let mut out = Slot::new(ffi(Vec3::NAN));
         assert_eq!(acacia_tilemap3d_get_cell_size(entity, out.out()), StatusCode::Ok);
         assert_eq!(vec3(out.get()), size);
-        let mut cast = Slot::new(u8::MAX);
-        assert_eq!(acacia_tilemap3d_get_casts_shadows(entity, cast.out()), StatusCode::Ok);
-        assert_eq!(cast.get(), 0);
+        let mut mode = Slot::new(u8::MAX);
+        assert_eq!(
+            acacia_tilemap3d_get_shadow_casting_mode(entity, mode.out()),
+            StatusCode::Ok
+        );
+        assert_eq!(mode.get(), 2);
+        let mut receive = Slot::new(u8::MAX);
+        assert_eq!(
+            acacia_tilemap3d_get_receive_shadows(entity, receive.out()),
+            StatusCode::Ok
+        );
+        assert_eq!(receive.get(), 0);
 
         // Bad writes are still refused at call time.
         assert_eq!(set_tile(entity, next, 9, 0), StatusCode::InvalidArgument);
@@ -463,6 +478,10 @@ fn ffi_deferred_edits_read_through_then_flush() {
             acacia_tilemap3d_set_cell_size(entity, ffi(Vec3::ZERO)),
             StatusCode::InvalidArgument
         );
+        assert_eq!(
+            acacia_tilemap3d_set_shadow_casting_mode(entity, 9),
+            StatusCode::InvalidArgument
+        );
 
         // Bounds and the live component stay committed until the flush.
         assert_eq!(cell_bounds(entity), bounds([0, 0, 0], [1, 1, 1]));
@@ -470,7 +489,8 @@ fn ffi_deferred_edits_read_through_then_flush() {
             live(world, entity, |t| {
                 assert_eq!(t.get_tile(IVec3::ZERO), one);
                 assert_eq!(t.cell_size(), Vec3::ONE);
-                assert!(t.casts_shadows());
+                assert_eq!(t.shadow_casting_mode(), acacia_core::ShadowCastingMode::On);
+                assert!(t.receive_shadows());
             });
         });
 
@@ -486,7 +506,8 @@ fn ffi_deferred_edits_read_through_then_flush() {
                 assert_eq!(t.cell_bounds(), bounds([1, 0, 0], [1, 1, 1]));
                 assert_eq!(t.used_cell_count(), 1);
                 assert_eq!(t.cell_size(), size);
-                assert!(!t.casts_shadows());
+                assert_eq!(t.shadow_casting_mode(), acacia_core::ShadowCastingMode::TwoSided);
+                assert!(!t.receive_shadows());
             });
         });
     })

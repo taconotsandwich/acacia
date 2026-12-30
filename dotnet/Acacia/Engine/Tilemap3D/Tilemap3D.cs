@@ -1,5 +1,6 @@
 using System.Numerics;
 using Acacia.Engine.Mathematics;
+using Acacia.Engine.Rendering3D;
 using Acacia.Engine.Tilemap;
 
 namespace Acacia.Engine.Tilemap3D;
@@ -80,16 +81,38 @@ public sealed partial class Tilemap3D : Component3D
         }
     }
 
-    /// <summary>Whether the tiles cast shadows, combined with each tile's own setting.</summary>
-    public unsafe bool CastsShadows
+    /// <summary>How tiles cast shadows, combined with each tile's own setting:
+    /// if either the map or the tile is <see cref="ShadowCastingMode.Off"/>,
+    /// the tile casts nothing; else the map's mode counts if it is not
+    /// <see cref="ShadowCastingMode.On"/>; else the tile's.</summary>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a defined mode.</exception>
+    public unsafe ShadowCastingMode ShadowCastingMode
     {
         get
         {
-            byte cast;
-            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_casts_shadows(Entity, (IntPtr)(&cast)));
-            return cast != 0;
+            byte mode;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_shadow_casting_mode(Entity, (IntPtr)(&mode)));
+            return (ShadowCastingMode)mode;
         }
-        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_casts_shadows(Entity, value ? (byte)1 : (byte)0));
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_shadow_casting_mode(Entity, (byte)value));
+        }
+    }
+
+    /// <summary>Whether the tilemap receives shadows from shadow maps and
+    /// screen-space contact shadows. Cloud shadows, lightmaps, probes, and
+    /// ambient light are unaffected.</summary>
+    public unsafe bool ReceiveShadows
+    {
+        get
+        {
+            byte receive;
+            ThrowIfFailed(NativeMethods.acacia_tilemap3d_get_receive_shadows(Entity, (IntPtr)(&receive)));
+            return receive != 0;
+        }
+        set => ThrowIfFailed(NativeMethods.acacia_tilemap3d_set_receive_shadows(Entity, value ? (byte)1 : (byte)0));
     }
 
     /// <summary>How the cells sit in the horizontal plane.</summary>

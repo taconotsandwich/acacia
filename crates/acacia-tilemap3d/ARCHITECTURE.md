@@ -48,7 +48,8 @@ under `render-3d`. `PreRender` runs `HYDRATE_TILEMAP3D_SET`, then
 once assets finish loading). `TilemapRenderPlugin3D` (`render-3d`) runs
 `BUILD_TILEMAP3D_BATCHES_SET` after `PropagateTransforms` and before
 `UploadStaticInstances`, emitting one `StaticInstanceBatch` per chunk, tile and
-part.
+part with combined `ShadowCastingMode` (`Off` wins, else non-`On` map mode, else
+tile mode) and `receive_shadows` instance flags.
 
 ## Invariants and decisions
 

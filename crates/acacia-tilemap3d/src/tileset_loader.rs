@@ -137,7 +137,7 @@ fn tile_from_stored(stored: StoredTileDef3D) -> Result<TileDef3D, Tileset3DError
         collision,
         navigation: stored.navigation,
         navigation_area: stored.navigation_area,
-        casts_shadows: stored.casts_shadows,
+        shadow_casting_mode: stored.shadow_casting_mode,
         properties: stored.properties,
     })
 }

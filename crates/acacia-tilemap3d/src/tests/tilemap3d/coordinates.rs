@@ -1,4 +1,4 @@
-use acacia_core::BoundsInt;
+use acacia_core::{BoundsInt, ShadowCastingMode};
 use glam::{IVec3, Quat, Vec3};
 
 use crate::{CellOrientation, TileCell3D, Tilemap3D, Tilemap3DSettingError, TilemapCellLayout};
@@ -9,7 +9,8 @@ fn new_tilemap3d_has_unit_cells_centred_tiles_and_shadows() {
     let tilemap = Tilemap3D::new();
     assert_eq!(tilemap.cell_size(), Vec3::ONE);
     assert_eq!(tilemap.tile_anchor(), Vec3::splat(0.5));
-    assert!(tilemap.casts_shadows());
+    assert_eq!(tilemap.shadow_casting_mode(), ShadowCastingMode::On);
+    assert!(tilemap.receive_shadows());
     assert_eq!(tilemap.cell_layout(), TilemapCellLayout::Square);
     assert_eq!(tilemap.stagger_axis(), TilemapStaggerAxis::Y);
     assert_eq!(tilemap.stagger_index(), TilemapStaggerIndex::Odd);
@@ -114,7 +115,8 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
 
     let revision = tilemap.content_revision();
     tilemap.set_cell_size(Vec3::ONE).unwrap();
-    tilemap.set_casts_shadows(true);
+    tilemap.set_shadow_casting_mode(ShadowCastingMode::On);
+    tilemap.set_receive_shadows(true);
     tilemap.set_cell_layout(TilemapCellLayout::Square);
     tilemap.set_stagger_axis(TilemapStaggerAxis::Y);
     tilemap.set_stagger_index(TilemapStaggerIndex::Odd);
@@ -125,10 +127,11 @@ fn settings_refuse_bad_values_and_restamp_every_chunk() {
         "unchanged settings change nothing"
     );
 
-    let changes: [fn(&mut Tilemap3D); 7] = [
+    let changes: [fn(&mut Tilemap3D); 8] = [
         |t| t.set_cell_size(Vec3::splat(2.0)).unwrap(),
         |t| t.set_tile_anchor(Vec3::ZERO).unwrap(),
-        |t| t.set_casts_shadows(false),
+        |t| t.set_shadow_casting_mode(ShadowCastingMode::TwoSided),
+        |t| t.set_receive_shadows(false),
         |t| t.set_cell_layout(TilemapCellLayout::Hexagonal),
         |t| t.set_stagger_axis(TilemapStaggerAxis::X),
         |t| t.set_stagger_index(TilemapStaggerIndex::Even),

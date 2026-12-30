@@ -6,8 +6,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use std::time::{Duration, Instant};
 
 use acacia_app::App;
-use acacia_core::AssetState;
-use acacia_core::{Asset, AssetId};
+use acacia_core::{Asset, AssetId, AssetState, ShadowCastingMode};
 use acacia_loader::{AssetServer, MemoryProvider, TomlCatalog};
 use acacia_node::NodeComponentRegistry;
 use acacia_tilemap_core::{TilemapStaggerAxis, TilemapStaggerIndex};
@@ -71,7 +70,8 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     let value = component_value(&format!(
         "[node]\nname = \"Level\"\n\n\
          [node.components.Tilemap3D]\n\
-         TileData = \"{data_id}\"\nCellSizeY = 0.5\nCastsShadows = false\n\
+         TileData = \"{data_id}\"\nCellSizeY = 0.5\n\
+         ShadowCastingMode = \"TwoSided\"\nReceiveShadows = false\n\
          CellLayout = \"Hexagonal\"\nStaggerAxis = \"X\"\nHexSideLength = 0.25\n"
     ));
     let entity = app.world.spawn();
@@ -83,7 +83,8 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
         assert_eq!(tilemap.used_cell_count(), 0, "cells arrive with the asset");
         assert_eq!(tilemap.cell_size(), Vec3::new(1.0, 0.5, 1.0));
         assert_eq!(tilemap.tile_anchor(), Tilemap3D::new().tile_anchor());
-        assert!(!tilemap.casts_shadows());
+        assert_eq!(tilemap.shadow_casting_mode(), ShadowCastingMode::TwoSided);
+        assert!(!tilemap.receive_shadows());
         assert_eq!(tilemap.cell_layout(), TilemapCellLayout::Hexagonal);
         assert_eq!(tilemap.stagger_axis(), TilemapStaggerAxis::X);
         assert_eq!(tilemap.stagger_index(), TilemapStaggerIndex::Odd);
@@ -142,13 +143,14 @@ fn node_file_tilemap3d_hydrates_cells_from_its_data_asset() {
     assert_eq!(copy.tile_data().id(), data_id);
     assert_eq!(copy.cell_size(), tilemap.cell_size());
     assert_eq!(copy.tile_anchor(), tilemap.tile_anchor());
-    assert_eq!(copy.casts_shadows(), tilemap.casts_shadows());
+    assert_eq!(copy.shadow_casting_mode(), tilemap.shadow_casting_mode());
+    assert_eq!(copy.receive_shadows(), tilemap.receive_shadows());
     assert_eq!(copy.cell_layout(), tilemap.cell_layout());
     assert_eq!(copy.stagger_axis(), tilemap.stagger_axis());
     assert_eq!(copy.stagger_index(), tilemap.stagger_index());
     assert_eq!(copy.hex_side_length(), tilemap.hex_side_length());
     let default = (descriptor.default_fn.as_ref().unwrap())().unwrap();
-    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 13));
+    assert!(matches!(default, acacia_binary::Value::Table(ref table) if table.len() == 14));
 }
 
 #[test]
@@ -158,6 +160,8 @@ fn node_file_tilemap3d_refuses_unknown_layouts_and_negative_hex_sides() {
     let descriptor = registry.get_by_name("Tilemap3D").unwrap();
     let mut app = App::new();
     for (body, field) in [
+        ("CastsShadows = true\n", "CastsShadows"),
+        ("ShadowCastingMode = \"Invalid\"\n", "ShadowCastingMode"),
         ("CellLayout = \"Triangular\"\n", "CellLayout"),
         ("StaggerAxis = \"Z\"\n", "StaggerAxis"),
         ("StaggerIndex = \"Third\"\n", "StaggerIndex"),

@@ -154,22 +154,40 @@ params = [
 doc = "Set the tile anchor, a finite fraction of a cell. Defers during script dispatch."
 
 [[functions]]
-name = "acacia_tilemap3d_get_casts_shadows"
+name = "acacia_tilemap3d_get_shadow_casting_mode"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "out_casts_shadows", type = "*mut u8" },
+    { name = "out_shadow_casting_mode", type = "*mut u8" },
 ]
-doc = "Read whether the tiles cast shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible."
+doc = "Read the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided, 3 = ShadowsOnly. During deferred dispatch the calling script's pending write is visible."
 
 [[functions]]
-name = "acacia_tilemap3d_set_casts_shadows"
+name = "acacia_tilemap3d_set_shadow_casting_mode"
 returns = "StatusCode"
 params = [
     { name = "entity", type = "Entity" },
-    { name = "casts_shadows", type = "u8" },
+    { name = "shadow_casting_mode", type = "u8" },
 ]
-doc = "Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch."
+doc = "Set the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided, 3 = ShadowsOnly; other values fail with InvalidArgument. Defers during script dispatch."
+
+[[functions]]
+name = "acacia_tilemap3d_get_receive_shadows"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "out_receive_shadows", type = "*mut u8" },
+]
+doc = "Read whether the tilemap receives shadows from shadow maps and contact shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible."
+
+[[functions]]
+name = "acacia_tilemap3d_set_receive_shadows"
+returns = "StatusCode"
+params = [
+    { name = "entity", type = "Entity" },
+    { name = "receive_shadows", type = "u8" },
+]
+doc = "Set whether the tilemap receives shadows from shadow maps and contact shadows; nonzero is true. Defers during script dispatch."
 
 [[functions]]
 name = "acacia_tilemap3d_get_cell_layout"

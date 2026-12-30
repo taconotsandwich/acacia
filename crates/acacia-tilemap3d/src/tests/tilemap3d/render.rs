@@ -3,8 +3,7 @@ use acacia_loader::catalog::TOML_CATALOG_SCHEMA as FIXTURE_CATALOG_SCHEMA;
 use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
-use acacia_core::AssetState;
-use acacia_core::{Asset, AssetId, Entity};
+use acacia_core::{Asset, AssetId, AssetState, Entity, ShadowCastingMode};
 use acacia_ecs::world::World;
 use acacia_loader::{AssetServer, Handle, MemoryProvider, TomlCatalog};
 use acacia_mesh::{Mesh, MeshLoader, cube_mesh, encode_mesh};
@@ -67,7 +66,7 @@ fn tile(id: u32, mesh: AssetId, material: AssetId) -> TileDef3D {
         collision: TileCollision3D::Box(None),
         navigation: TileNavigationSource3D::Collision,
         navigation_area: None,
-        casts_shadows: true,
+        shadow_casting_mode: ShadowCastingMode::On,
         properties: HashMap::new(),
     }
 }
@@ -224,4 +223,106 @@ fn chunk_instances_carry_world_bounds_center_and_radius() {
         "radius={}",
         record.bounds_radius
     );
+    assert_eq!(record.flags, 0);
+}
+
+#[test]
+fn tilemap_and_tile_shadow_casting_mode_combine_and_receive_shadows_sets_instance_flag() {
+    use crate::render::combine_shadow_casting_mode;
+    use ShadowCastingMode::{Off, On, ShadowsOnly, TwoSided};
+
+    let expected = [
+        (Off, Off, Off),
+        (Off, On, Off),
+        (Off, TwoSided, Off),
+        (Off, ShadowsOnly, Off),
+        (On, Off, Off),
+        (On, On, On),
+        (On, TwoSided, TwoSided),
+        (On, ShadowsOnly, ShadowsOnly),
+        (TwoSided, Off, Off),
+        (TwoSided, On, TwoSided),
+        (TwoSided, TwoSided, TwoSided),
+        (TwoSided, ShadowsOnly, TwoSided),
+        (ShadowsOnly, Off, Off),
+        (ShadowsOnly, On, ShadowsOnly),
+        (ShadowsOnly, TwoSided, ShadowsOnly),
+        (ShadowsOnly, ShadowsOnly, ShadowsOnly),
+    ];
+    for (map, tile_mode, combined) in expected {
+        assert_eq!(
+            combine_shadow_casting_mode(map, tile_mode),
+            combined,
+            "map={map:?} tile={tile_mode:?}"
+        );
+    }
+
+    let (mesh_a, mesh_b, material) = (AssetId::new(), AssetId::new(), AssetId::new());
+    let mut world = World::new();
+    world.register_component::<Tilemap3D>("Tilemap3D");
+    world.insert_resource(StaticInstanceBatches::new());
+    world.insert_resource(mesh_server(&[mesh_a, mesh_b]));
+
+    let mut tile_two_sided = tile(0, mesh_a, material);
+    tile_two_sided.shadow_casting_mode = TwoSided;
+    let mut tile_off = tile(1, mesh_b, material);
+    tile_off.shadow_casting_mode = Off;
+
+    let tileset = Handle::new(AssetId::new());
+    acacia_loader::engine::handle_set_loading(&tileset);
+    acacia_loader::engine::handle_set_loaded(&tileset, Tileset3D::new(vec![tile_two_sided, tile_off]).unwrap());
+    let mut tilemap = Tilemap3D::new();
+    tilemap.set_tileset(tileset);
+    tilemap
+        .set_tile(IVec3::ZERO, TileCell3D::new(0, CellOrientation::IDENTITY))
+        .unwrap();
+    tilemap
+        .set_tile(IVec3::X, TileCell3D::new(1, CellOrientation::IDENTITY))
+        .unwrap();
+    let entity = world.spawn();
+    world.add_component(entity, tilemap);
+
+    // Map On + tile TwoSided -> TwoSided; Map On + tile Off -> Off; receive_shadows default true -> flags == 0.
+    build_tilemap_3d_batches_system(&mut world);
+    let mode_for = |world: &World, mesh: AssetId| {
+        world
+            .resource::<StaticInstanceBatches>()
+            .batches()
+            .find(|batch| batch.mesh.id() == mesh)
+            .unwrap()
+            .shadow_casting_mode
+    };
+    assert_eq!(mode_for(&world, mesh_a), TwoSided);
+    assert_eq!(mode_for(&world, mesh_b), Off);
+
+    let mut table = acacia_render3d::InstanceTable::new();
+    world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);
+    assert!(table.records().iter().all(|rec| rec.flags == 0));
+
+    // Map ShadowsOnly + receive_shadows = false rebuilds chunks immediately:
+    // tile TwoSided -> ShadowsOnly, tile Off stays Off, and all instance flags set NO_RECEIVE_SHADOWS.
+    {
+        let mut tm = world.get_component_mut::<Tilemap3D>(entity).unwrap();
+        tm.set_shadow_casting_mode(ShadowsOnly);
+        tm.set_receive_shadows(false);
+    }
+    build_tilemap_3d_batches_system(&mut world);
+    world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);
+    assert_eq!(mode_for(&world, mesh_a), ShadowsOnly);
+    assert_eq!(mode_for(&world, mesh_b), Off);
+    assert!(
+        table
+            .records()
+            .iter()
+            .all(|rec| rec.flags == acacia_render3d::INSTANCE_FLAG_NO_RECEIVE_SHADOWS)
+    );
+
+    // Restoring receive_shadows = true clears the flag on the rebuilt chunk.
+    world
+        .get_component_mut::<Tilemap3D>(entity)
+        .unwrap()
+        .set_receive_shadows(true);
+    build_tilemap_3d_batches_system(&mut world);
+    world.resource_mut::<StaticInstanceBatches>().upload(&mut table, |_| 1);
+    assert!(table.records().iter().all(|rec| rec.flags == 0));
 }

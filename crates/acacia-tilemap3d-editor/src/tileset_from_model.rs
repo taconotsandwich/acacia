@@ -105,7 +105,7 @@ pub(crate) fn from_selected_model(session: &EditorSession, collision: &str) -> R
             collision_mesh: None,
             navigation: TileNavigationSource3D::Collision,
             navigation_area: None,
-            casts_shadows: acacia_core::engine::shadow_casting_mode_casts_shadows(mesh.shadow_casting_mode),
+            shadow_casting_mode: mesh.shadow_casting_mode,
             parts: vec![StoredTilePart3D {
                 mesh: mesh.mesh,
                 material: mesh.material,

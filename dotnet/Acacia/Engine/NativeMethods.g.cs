@@ -51333,49 +51333,97 @@ internal static partial class NativeMethods
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Read whether the tiles cast shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_casts_shadows")]
+    /// <summary>Read the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided, 3 = ShadowsOnly. During deferred dispatch the calling script's pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_shadow_casting_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_get_casts_shadows_native(Entity entity, IntPtr out_casts_shadows);
+    private static partial StatusCode acacia_tilemap3d_get_shadow_casting_mode_native(Entity entity, IntPtr out_shadow_casting_mode);
 
-    internal static StatusCode acacia_tilemap3d_get_casts_shadows(Entity entity, IntPtr out_casts_shadows)
+    internal static StatusCode acacia_tilemap3d_get_shadow_casting_mode(Entity entity, IntPtr out_shadow_casting_mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap3d_get_casts_shadows_native(entity, out_casts_shadows);
+            return acacia_tilemap3d_get_shadow_casting_mode_native(entity, out_shadow_casting_mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap3d_get_casts_shadows_native(entity, out_casts_shadows);
+            return acacia_tilemap3d_get_shadow_casting_mode_native(entity, out_shadow_casting_mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_casts_shadows", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_shadow_casting_mode", __ffiStart);
         }
     }
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
-    /// <summary>Set whether the tiles cast shadows; nonzero is true. Defers during script dispatch.</summary>
-    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_casts_shadows")]
+    /// <summary>Set the tilemap's shadow casting mode: 0 = Off, 1 = On, 2 = TwoSided, 3 = ShadowsOnly; other values fail with InvalidArgument. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_shadow_casting_mode")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
-    private static partial StatusCode acacia_tilemap3d_set_casts_shadows_native(Entity entity, byte casts_shadows);
+    private static partial StatusCode acacia_tilemap3d_set_shadow_casting_mode_native(Entity entity, byte shadow_casting_mode);
 
-    internal static StatusCode acacia_tilemap3d_set_casts_shadows(Entity entity, byte casts_shadows)
+    internal static StatusCode acacia_tilemap3d_set_shadow_casting_mode(Entity entity, byte shadow_casting_mode)
     {
         if (!FfiCallProfiler.Enabled)
         {
-            return acacia_tilemap3d_set_casts_shadows_native(entity, casts_shadows);
+            return acacia_tilemap3d_set_shadow_casting_mode_native(entity, shadow_casting_mode);
         }
         var __ffiStart = FfiCallProfiler.GetTimestamp();
         try
         {
-            return acacia_tilemap3d_set_casts_shadows_native(entity, casts_shadows);
+            return acacia_tilemap3d_set_shadow_casting_mode_native(entity, shadow_casting_mode);
         }
         finally
         {
-            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_casts_shadows", __ffiStart);
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_shadow_casting_mode", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Read whether the tilemap receives shadows from shadow maps and contact shadows: 1 or 0. During deferred dispatch the calling script's pending write is visible.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_get_receive_shadows")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_get_receive_shadows_native(Entity entity, IntPtr out_receive_shadows);
+
+    internal static StatusCode acacia_tilemap3d_get_receive_shadows(Entity entity, IntPtr out_receive_shadows)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_get_receive_shadows_native(entity, out_receive_shadows);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_get_receive_shadows_native(entity, out_receive_shadows);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_get_receive_shadows", __ffiStart);
+        }
+    }
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_TILEMAP3D
+    /// <summary>Set whether the tilemap receives shadows from shadow maps and contact shadows; nonzero is true. Defers during script dispatch.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_tilemap3d_set_receive_shadows")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_tilemap3d_set_receive_shadows_native(Entity entity, byte receive_shadows);
+
+    internal static StatusCode acacia_tilemap3d_set_receive_shadows(Entity entity, byte receive_shadows)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_tilemap3d_set_receive_shadows_native(entity, receive_shadows);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_tilemap3d_set_receive_shadows_native(entity, receive_shadows);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Other", FfiCallMode.Direct, "acacia_tilemap3d_set_receive_shadows", __ffiStart);
         }
     }
 

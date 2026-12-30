@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use acacia_core::{Aabb3D, AssetState, Entity};
+use acacia_core::{Aabb3D, AssetState, Entity, ShadowCastingMode};
 use acacia_ecs::transform3d::WorldTransform3D;
 use acacia_ecs::world::World;
 use acacia_ecs::{Active, Resource, With};
@@ -37,7 +37,8 @@ struct Placement {
     tile_anchor: Vec3,
     /// The hexagons of a hexagonal layout, `None` on the square one.
     hexagons: Option<GridLayout>,
-    casts_shadows: bool,
+    shadow_casting_mode: ShadowCastingMode,
+    receive_shadows: bool,
 }
 
 impl Placement {
@@ -47,7 +48,21 @@ impl Placement {
             && self.cell_size == other.cell_size
             && self.tile_anchor == other.tile_anchor
             && self.hexagons == other.hexagons
-            && self.casts_shadows == other.casts_shadows
+            && self.shadow_casting_mode == other.shadow_casting_mode
+            && self.receive_shadows == other.receive_shadows
+    }
+}
+
+/// Combine a tilemap's shadow casting mode with an individual tile's mode:
+/// if either is `Off`, the tile casts nothing; else the map's mode counts when
+/// it is not `On`; else the tile's mode applies.
+pub(crate) const fn combine_shadow_casting_mode(map: ShadowCastingMode, tile: ShadowCastingMode) -> ShadowCastingMode {
+    if matches!(map, ShadowCastingMode::Off) || matches!(tile, ShadowCastingMode::Off) {
+        ShadowCastingMode::Off
+    } else if !matches!(map, ShadowCastingMode::On) {
+        map
+    } else {
+        tile
     }
 }
 
@@ -163,7 +178,8 @@ fn update_tilemap(world: &World, entity: Entity, state: &mut TilemapBatches, cha
         cell_size: tilemap.cell_size(),
         tile_anchor: tilemap.tile_anchor(),
         hexagons: tilemap.hexagons(),
-        casts_shadows: tilemap.casts_shadows(),
+        shadow_casting_mode: tilemap.shadow_casting_mode(),
+        receive_shadows: tilemap.receive_shadows(),
     };
     let rebuild_all = !state.placement.as_ref().is_some_and(|built| built.same_as(&placement));
 
@@ -263,6 +279,11 @@ fn build_chunk(
         let first = instances.len() as u32;
         let mut bounds: Option<(Vec3, Vec3)> = None;
         let mesh_bounds = mesh.bounds();
+        let flags = if placement.receive_shadows {
+            0
+        } else {
+            acacia_render3d::INSTANCE_FLAG_NO_RECEIVE_SHADOWS
+        };
         for transform in transforms {
             let (min, max) = transformed_box(mesh_bounds.min, mesh_bounds.max, transform);
             bounds = Some(bounds.map_or((min, max), |(lo, hi)| (lo.min(min), hi.max(max))));
@@ -273,6 +294,7 @@ fn build_chunk(
                 bounds_center: center.to_array(),
                 bounds_radius: (max - center).length(),
                 entity_index: entity.index(),
+                flags,
                 ..InstanceData::zeroed()
             });
         }
@@ -286,11 +308,7 @@ fn build_chunk(
                 count: instances.len() as u32 - first,
             },
             bounds: Aabb3D::new(min, max),
-            shadow_casting_mode: if placement.casts_shadows && tile.casts_shadows {
-                acacia_core::ShadowCastingMode::On
-            } else {
-                acacia_core::ShadowCastingMode::Off
-            },
+            shadow_casting_mode: combine_shadow_casting_mode(placement.shadow_casting_mode, tile.shadow_casting_mode),
             sort_layer: Default::default(),
             sort_order: Default::default(),
             moving: false,

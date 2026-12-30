@@ -79,7 +79,7 @@ fn tile(id: u32, collision: TileCollision3D, navigation: TileNavigationSource3D)
         collision,
         navigation,
         navigation_area: None,
-        casts_shadows: true,
+        shadow_casting_mode: acacia_core::ShadowCastingMode::On,
         properties: HashMap::new(),
     }
 }

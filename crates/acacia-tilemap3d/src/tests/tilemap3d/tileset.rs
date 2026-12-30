@@ -50,7 +50,7 @@ fn tileset3d_loads_its_tiles_sorted_with_the_dependencies_of_their_parts() {
         "type = \"{}\"\n\
          [[tiles]]\nid = 7\nname = \"Ramp\"\npreview = \"{PREVIEW}\"\n\
          collision = \"mesh\"\ncollision_mesh = \"{MESH_B}\"\nnavigation = \"mesh\"\n\
-         navigation_area = 3\ncasts_shadows = false\n\
+         navigation_area = 3\nshadow_casting_mode = \"TwoSided\"\n\
          [tiles.properties]\nwalkable = true\ncost = 2\n\
          [[tiles.parts]]\nmesh = \"{MESH}\"\nmaterial = \"{MATERIAL}\"\n\
          translation = [0.0, 0.5, 0.0]\nrotation = [0.0, 0.0, 2.0, 0.0]\nscale = [2.0, 1.0, 1.0]\n\
@@ -76,7 +76,7 @@ fn tileset3d_loads_its_tiles_sorted_with_the_dependencies_of_their_parts() {
         }))
     );
     assert_eq!(floor.navigation, TileNavigationSource3D::Collision);
-    assert!(floor.casts_shadows);
+    assert_eq!(floor.shadow_casting_mode, acacia_core::ShadowCastingMode::On);
     assert_eq!(floor.parts[0].transform, glam::Affine3A::IDENTITY);
 
     let ramp = tileset.tile_by_id(7).unwrap();
@@ -85,7 +85,7 @@ fn tileset3d_loads_its_tiles_sorted_with_the_dependencies_of_their_parts() {
     assert_eq!(ramp.collision, TileCollision3D::Mesh(Some(id(MESH_B))));
     assert_eq!(ramp.navigation, TileNavigationSource3D::Mesh);
     assert_eq!(ramp.navigation_area, Some(3));
-    assert!(!ramp.casts_shadows);
+    assert_eq!(ramp.shadow_casting_mode, acacia_core::ShadowCastingMode::TwoSided);
     assert_eq!(ramp.properties["walkable"], acacia_binary::Value::Boolean(true));
     let (scale, rotation, translation) = ramp.parts[0].transform.to_scale_rotation_translation();
     assert!(scale.abs_diff_eq(Vec3::new(2.0, 1.0, 1.0), 1e-6));
@@ -146,6 +146,7 @@ fn tileset3d_loader_rejects_tiles_it_cannot_draw_or_collide() {
             tile(10, "collision = \"mesh\"", &format!("{}color = 1\n", part(MESH))),
             "color",
         ),
+        (tile(11, "casts_shadows = false", &part(MESH)), "casts_shadows"),
         (
             "type = \"acacia.tilemap.tileset2d\"\n".to_string(),
             "tileset type is 'acacia.tilemap.tileset2d'",
@@ -171,7 +172,7 @@ fn tileset3d_mesh_collision_defaults_to_the_part_meshes() {
 fn tileset3d_source_roundtrips_and_reuses_runtime_validation() {
     use crate::StoredTileset3D;
     let source = format!(
-        "[[tiles]]\nid = 9\nname = \"Arch\"\ncollision = \"mesh\"\ncasts_shadows = false\n[tiles.properties]\ncost = 3\n{}translation = [3.0, -2.0, 1.0]\nrotation = [0.0, 0.0, 0.70710677, 0.70710677]\nscale = [2.0, 3.0, 4.0]\n",
+        "[[tiles]]\nid = 9\nname = \"Arch\"\ncollision = \"mesh\"\nshadow_casting_mode = \"ShadowsOnly\"\n[tiles.properties]\ncost = 3\n{}translation = [3.0, -2.0, 1.0]\nrotation = [0.0, 0.0, 0.70710677, 0.70710677]\nscale = [2.0, 3.0, 4.0]\n",
         part(MESH)
     );
     let mut stored: StoredTileset3D = toml::from_str(&source).unwrap();
