@@ -76,6 +76,12 @@ Package: none. Zone: tooling.
    while author-implemented extension traits and action callbacks return
    `Result<_, Box<dyn std::error::Error + Send + Sync>>` so extensions
    can propagate any error type with `?`.
+7. Strict saved-field restoration (`restore_window`) rolls back fields
+   and reports `WindowStateError::Tree` on schema mismatch; `Windows`
+   records a warning naming the window and failing path and reopens the
+   window with its defaults, while non-recoverable restore errors
+   (`DuplicateId`, construction, rollback or non-tree errors) fail
+   without opening.
 
 ## Dependencies
 

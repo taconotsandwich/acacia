@@ -167,12 +167,18 @@ fn save_then_load_round_trips_the_floating_set() {
 }
 
 #[test]
-fn load_rejects_unknown_floating_panels() {
-    let project = TempProject::new("unknown-floating");
+fn load_rejects_empty_and_disabled_floating_panels() {
+    let project = TempProject::new("invalid-floating");
     let paths = project.paths();
     let tree = registry::default_tree();
-    save(&paths, project.path(), &tree, &["ghost".to_string()]).unwrap();
+    save(&paths, project.path(), &tree, &[String::new()]).unwrap();
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
+
+    let packages = acacia_engine_packages::resolve_engine_packages(["acacia-rendering"]).unwrap();
+    let availability = PanelAvailability::for_packages(&packages);
+    let tree = registry::default_tree_for_availability(&availability);
+    save(&paths, project.path(), &tree, &[panels::TIMELINE.to_string()]).unwrap();
+    assert!(load(&paths, project.path(), &availability, &[]).is_err());
 }
 
 #[test]
@@ -204,4 +210,105 @@ fn load_rejects_missing_floating_field() {
     let path = layout_path(&paths, project.path());
     write_layout(&path, "[root]\nkind = \"leaf\"\ntabs = [\"viewport\"]\nselected = 0\n");
     assert!(load(&paths, project.path(), &all_panels(), &[]).is_err());
+}
+
+#[test]
+fn load_preserves_unloaded_extension_tabs_and_floating_panels() {
+    use crate::dock::controller::DockState;
+    use crate::dock::registry::Region;
+
+    let project = TempProject::new("unloaded-extensions");
+    let paths = project.paths();
+    let descriptors = || {
+        ["fixture.palette", "fixture.extra"]
+            .into_iter()
+            .map(|id| ManagedPanelDescriptor {
+                id: id.into(),
+                title: id.into(),
+                closable: true,
+                role: PanelRole::Tool,
+                default_region: Region::Right,
+                default_floating: false,
+                min_size: None,
+                max_size: None,
+            })
+            .collect::<Vec<_>>()
+    };
+
+    let mut first = DockState::with_paths(paths.clone());
+    first.set_managed_panels(descriptors());
+    first.bind_project(project.path().to_path_buf()).unwrap();
+    first.open_or_select_panel("fixture.palette");
+    first.open_or_select_panel("fixture.extra");
+    assert!(first.float_panel("fixture.extra"));
+    let expected_placement = first.tree().find_panel("fixture.palette").expect("docked palette");
+    first.save().unwrap();
+
+    // Load directly with no managed extensions loaded (simulating extension load failure).
+    let restored = load(&paths, project.path(), &all_panels(), &[])
+        .unwrap()
+        .expect("saved layout with unloaded extensions must load");
+    assert_eq!(
+        restored.tree.find_panel("fixture.palette"),
+        Some(expected_placement.clone())
+    );
+    assert_eq!(restored.floating, vec!["fixture.extra".to_string()]);
+
+    // Bind in DockState with no extensions loaded: dormant tabs stay placed,
+    // no floating OS window is requested for unloaded panels, min-size and
+    // projection stay valid, and dormant tabs remain closable.
+    let mut dormant = DockState::with_paths(paths);
+    dormant.bind_project(project.path().to_path_buf()).unwrap();
+    dormant.set_area(1200.0, 800.0);
+    dormant.resolve();
+    assert_eq!(
+        dormant.tree().find_panel("fixture.palette"),
+        Some(expected_placement.clone())
+    );
+    assert!(dormant.is_floating("fixture.extra"));
+    assert!(
+        dormant.floating_panels().is_empty(),
+        "unloaded floating extension panels must not request OS windows"
+    );
+    assert_eq!(dormant.title_for("fixture.palette"), "fixture.palette");
+    dormant.select_panel("fixture.palette");
+    let leaf = dormant
+        .layout()
+        .leaves
+        .iter()
+        .map(|leaf| dormant.leaf(leaf))
+        .find(|leaf| leaf.selected_panel == "fixture.palette")
+        .expect("dormant tab projects into its leaf");
+    assert!(!leaf.selected_panel_known);
+    // Splitter drag beside a dormant tab uses fallback min-size without panicking.
+    dormant.begin_splitter_drag(0, 300.0);
+    dormant.update_splitter_drag(340.0);
+    assert!(dormant.finish_splitter_drag());
+    // Dropping a compatible built-in panel onto a leaf with a dormant tab still works.
+    let (palette_path, _) = expected_placement;
+    let (palette_leaf, palette_rect) = dormant
+        .layout()
+        .leaves
+        .iter()
+        .enumerate()
+        .find(|(_, leaf)| leaf.path == palette_path)
+        .map(|(index, leaf)| (index, leaf.rect))
+        .unwrap();
+    let cx = palette_rect.x + palette_rect.width / 2.0;
+    let cy = palette_rect.y + palette_rect.height / 2.0;
+    assert!(
+        dormant
+            .hover_zone_for_panel(palette_leaf, panels::LOG, cx, cy)
+            .is_some(),
+        "a dormant unloaded extension tab must not block compatible panel drops onto its leaf"
+    );
+    // Restoring extensions re-enables floating OS windows in place.
+    dormant.set_managed_panels(descriptors());
+    assert_eq!(dormant.floating_panels(), vec!["fixture.extra".to_string()]);
+    // Dormant tabs can also be closed cleanly by the user.
+    dormant.set_managed_panels(Vec::new());
+    dormant.toggle_panel("fixture.palette");
+    assert!(!dormant.is_panel_mounted("fixture.palette"));
+    dormant.toggle_panel("fixture.extra");
+    assert!(!dormant.is_panel_mounted("fixture.extra"));
 }

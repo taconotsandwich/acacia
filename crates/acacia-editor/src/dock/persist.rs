@@ -119,7 +119,9 @@ fn validate_layout_file(
 
     let mut all = docked.clone();
     for panel in &file.floating {
-        if known_role(panel, availability, managed).is_none() || all.iter().any(|seen| seen == panel) {
+        if matches!(classify_panel(panel, availability, managed), PanelKind::Invalid)
+            || all.iter().any(|seen| seen == panel)
+        {
             return None;
         }
         all.push(panel.clone());
@@ -149,14 +151,17 @@ fn collect_docked_panels(
             }
             let mut role = None;
             for tab in tabs {
-                let tab_role = known_role(tab, availability, managed)?;
                 if docked.iter().any(|seen| seen == tab) {
                     return None;
                 }
-                match role {
-                    None => role = Some(tab_role),
-                    Some(existing) if existing == tab_role => {}
-                    Some(_) => return None,
+                match classify_panel(tab, availability, managed) {
+                    PanelKind::Invalid => return None,
+                    PanelKind::Known(tab_role) => match role {
+                        None => role = Some(tab_role),
+                        Some(existing) if existing == tab_role => {}
+                        Some(_) => return None,
+                    },
+                    PanelKind::UnloadedExtension => {}
                 }
                 docked.push(tab.clone());
             }
@@ -186,14 +191,27 @@ fn collect_docked_panels(
     }
 }
 
-fn known_role(id: &str, availability: &PanelAvailability, managed: &[ManagedPanelDescriptor]) -> Option<PanelRole> {
-    if let Some(descriptor) = panels::descriptor(id) {
-        return availability.contains(id).then_some(descriptor.role);
+enum PanelKind {
+    Known(PanelRole),
+    UnloadedExtension,
+    Invalid,
+}
+
+fn classify_panel(id: &str, availability: &PanelAvailability, managed: &[ManagedPanelDescriptor]) -> PanelKind {
+    if id.trim().is_empty() {
+        return PanelKind::Invalid;
     }
-    managed
-        .iter()
-        .find(|descriptor| descriptor.id == id)
-        .map(|descriptor| descriptor.role)
+    if let Some(descriptor) = panels::descriptor(id) {
+        return if availability.contains(id) {
+            PanelKind::Known(descriptor.role)
+        } else {
+            PanelKind::Invalid
+        };
+    }
+    match managed.iter().find(|descriptor| descriptor.id == id) {
+        Some(descriptor) => PanelKind::Known(descriptor.role),
+        None => PanelKind::UnloadedExtension,
+    }
 }
 
 #[cfg(test)]

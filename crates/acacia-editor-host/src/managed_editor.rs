@@ -20,9 +20,9 @@ mod invocations;
 mod snapshots;
 mod window_state;
 pub(crate) use snapshots::{ManagedWindowSnapshot, managed_declarations, window_snapshot};
-pub use window_state::EditorWindowStateLocation;
 pub(crate) use window_state::WindowStateRead;
-pub(crate) use window_state::{read_rust_window_state, write_rust_window_state};
+pub use window_state::{EditorWindowStateLocation, ManagedWindowStateInput};
+pub(crate) use window_state::{read_project_window_state, read_rust_window_state, write_rust_window_state};
 mod tools;
 pub use gizmos::EditorGizmoDrawing;
 pub use snapshots::{
@@ -446,7 +446,9 @@ pub fn shutdown_startup_session() -> Result<(), ManagedEditorInvokeError> {
     // SAFETY: `EditorPluginBootstrap.ShutdownStartupSession` takes no
     // arguments and returns a status code.
     let shutdown: StartupShutdownFn = unsafe { binding.fn_ptr("ShutdownStartupSession") }?;
-    retired(shutdown(), || binding.read_error())
+    let result = retired(shutdown(), || binding.read_error());
+    bootstrap::persist_captured_window_state(binding.host.runtime(), &binding.assembly);
+    result
 }
 
 /// What a `ShutdownStartupSession` status means. A failure carries the

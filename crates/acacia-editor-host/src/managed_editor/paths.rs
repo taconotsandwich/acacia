@@ -14,11 +14,12 @@ pub(super) fn resolve_dotnet_dir() -> Option<PathBuf> {
 /// project's script assembly, whose `ComponentEditor<T>`s win over theirs.
 /// `engine_packages` are the engine packages the open project enables; the
 /// session leaves out the editor surfaces other engine packages own.
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(super) struct EditorPluginPaths {
     pub(super) packages: Vec<String>,
     pub(super) project: Option<String>,
-    pub(super) state: Option<super::EditorWindowStateLocation>,
+    pub(super) project_identity: Option<String>,
+    pub(super) saved_windows: Option<Vec<super::window_state::ManagedWindowState>>,
     pub(super) engine_packages: Vec<String>,
 }
 
@@ -29,7 +30,8 @@ impl EditorPluginPaths {
         serde_json::json!({
             "packages": self.packages,
             "project": self.project,
-            "state": self.state,
+            "projectIdentity": self.project_identity,
+            "savedWindows": self.saved_windows,
             "enginePackages": self.engine_packages,
             "cancelGraceMilliseconds": crate::agentic::jobs::CANCEL_GRACE.as_millis(),
         })
@@ -56,7 +58,8 @@ pub(super) fn editor_plugin_paths(project_assembly: Option<&Path>) -> EditorPlug
     EditorPluginPaths {
         packages,
         project,
-        state: None,
+        project_identity: None,
+        saved_windows: None,
         engine_packages: Vec::new(),
     }
 }

@@ -160,3 +160,92 @@ fn mixed_providers_report_a_bad_shared_state_file_only_once() {
     session.shutdown_with_host();
     assert_eq!(reports.len(), 1, "{reports:?}");
 }
+
+#[test]
+fn corrupt_state_and_managed_entry_warnings_reach_console_without_linked_plugins() {
+    use sha2::{Digest, Sha256};
+
+    let fixture = Fixture::new(&[]);
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let user = tempfile::tempdir().unwrap();
+    let paths = AcaciaPaths::from_root(user.path());
+    let location =
+        crate::managed_editor::EditorWindowStateLocation::for_project(&paths, fixture.project.path()).unwrap();
+    let file = std::path::Path::new(&location.file);
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+
+    // Part A: corrupt envelope in a C#-only project (no linked plugins, no tracing subscriber).
+    std::fs::write(file, b"corrupt-csharp-only").unwrap();
+    let session = services(&fixture, &paths);
+    session
+        .initialize_extensions_with(true, &|_| {}, &|| Ok(Default::default()))
+        .unwrap();
+    let quarantined = std::path::PathBuf::from(format!("{}.corrupt", location.file));
+    assert!(!file.exists(), "corrupt window-state.bin must be quarantined");
+    assert_eq!(std::fs::read(&quarantined).unwrap(), b"corrupt-csharp-only");
+    let snapshot = session.session().borrow().snapshot();
+    let reports: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.message.contains("window state could not be loaded"))
+        .collect();
+    session.shutdown_with_host();
+    assert_eq!(
+        reports.len(),
+        1,
+        "C#-only project must report corrupt window-state.bin once in Console: {reports:?}"
+    );
+
+    // Part B: valid envelope with a bad CoreClr entry payload reaches Console without tracing.
+    let mut body = Vec::new();
+    let push_string = |buf: &mut Vec<u8>, value: &str| {
+        let mut len = value.len();
+        loop {
+            let mut byte = (len & 0x7f) as u8;
+            len >>= 7;
+            if len != 0 {
+                byte |= 0x80;
+            }
+            buf.push(byte);
+            if len == 0 {
+                break;
+            }
+        }
+        buf.extend_from_slice(value.as_bytes());
+    };
+    push_string(&mut body, &location.project_identity);
+    body.extend_from_slice(&1u32.to_le_bytes());
+    push_string(&mut body, "CoreClr");
+    push_string(&mut body, "broken.managed");
+    push_string(&mut body, "broken.managed");
+    push_string(&mut body, "BrokenWindow");
+    body.extend_from_slice(&4u32.to_le_bytes());
+    body.extend_from_slice(b"BAD!");
+    let mut envelope = Vec::new();
+    envelope.extend_from_slice(b"AEWS");
+    envelope.extend_from_slice(&0u16.to_le_bytes());
+    envelope.extend_from_slice(&0u16.to_le_bytes());
+    envelope.extend_from_slice(&(body.len() as u32).to_le_bytes());
+    envelope.extend_from_slice(&body);
+    envelope.extend_from_slice(&Sha256::digest(&body));
+    std::fs::write(file, &envelope).unwrap();
+
+    let session = services(&fixture, &paths);
+    session
+        .initialize_extensions_with(true, &|_| {}, &|| Ok(Default::default()))
+        .unwrap();
+    let snapshot = session.session().borrow().snapshot();
+    let reports: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| {
+            entry.message.contains("window state could not be loaded") && entry.message.contains("broken.managed")
+        })
+        .collect();
+    session.shutdown_with_host();
+    assert_eq!(
+        reports.len(),
+        1,
+        "managed per-entry window state warning must reach session Console: {reports:?}"
+    );
+}

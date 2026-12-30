@@ -48,7 +48,8 @@ public sealed class Window : Package.BaseWindow {
 "#.replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap()));
     dotnet_build(&csproj, project.path(), &[]);
     let paths = EditorPluginPaths {
-        state: None,
+        project_identity: None,
+        saved_windows: None,
         engine_packages: Vec::new(),
         packages: vec![package_dll.to_str().unwrap().to_owned()],
         project: Some(
@@ -62,7 +63,7 @@ public sealed class Window : Package.BaseWindow {
     };
     let services = super::windows::window_services();
     let install = || {
-        let document = coreclr_declarations(&paths, &|_| Ok(()), &|| {}, &|| Ok(Default::default())).unwrap();
+        let document = coreclr_declarations(&paths, None, &|_| Ok(()), &|| {}, &|| Ok(Default::default())).unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
                 document,

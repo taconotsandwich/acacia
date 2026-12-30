@@ -402,11 +402,13 @@ public static class Zeta
     let paths = [FIXTURE_ASSEMBLY, ORDER_LIBRARY].map(|name| output.join(format!("{name}.dll")).display().to_string());
     let document = super::super::bootstrap::coreclr_declarations(
         &super::super::paths::EditorPluginPaths {
-            state: None,
+            project_identity: None,
+            saved_windows: None,
             packages: paths.to_vec(),
             project: None,
             engine_packages: Vec::new(),
         },
+        None,
         &|_| Ok(()),
         &|| {},
         &|| Ok(Default::default()),
@@ -463,7 +465,7 @@ fn candidate_validation_does_not_retire_linked_editors_before_stop() {
         fn reload_declarations(
             &self,
             _: Option<&Path>,
-            _: Option<&EditorWindowStateLocation>,
+            _: Option<&ManagedWindowStateInput>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn(),
@@ -560,7 +562,7 @@ fn post_stop_reload_failure_falls_back_to_builtin_with_error_and_notification() 
         fn reload_declarations(
             &self,
             _: Option<&Path>,
-            _: Option<&EditorWindowStateLocation>,
+            _: Option<&ManagedWindowStateInput>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             before_stop: &dyn Fn(),
@@ -619,7 +621,7 @@ fn before_stop_failure_falls_back_to_builtin_with_error_and_notification() {
         fn reload_declarations(
             &self,
             _: Option<&Path>,
-            _: Option<&EditorWindowStateLocation>,
+            _: Option<&ManagedWindowStateInput>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             before_stop: &dyn Fn(),
@@ -678,7 +680,7 @@ fn validation_failure_keeps_old_declarations_and_linked_editors_without_notifica
         fn reload_declarations(
             &self,
             _: Option<&Path>,
-            _: Option<&EditorWindowStateLocation>,
+            _: Option<&ManagedWindowStateInput>,
             _: &[String],
             validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
             _: &dyn Fn(),
@@ -858,7 +860,7 @@ impl DeclarationProducer for CommitThrowsProducer {
     fn reload_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&EditorWindowStateLocation>,
+        window_state: Option<&ManagedWindowStateInput>,
         engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),
@@ -871,7 +873,10 @@ impl DeclarationProducer for CommitThrowsProducer {
         let runtime_config = super::required_file(dotnet_dir.join("Acacia.Editor.runtimeconfig.json")).unwrap();
         let editor_dll = super::required_file(dotnet_dir.join("Acacia.Editor.dll")).unwrap();
         let mut paths = super::paths::editor_plugin_paths(extra_plugin_assembly);
-        paths.state = window_state.cloned();
+        if let Some(state) = window_state {
+            paths.project_identity = Some(state.location.project_identity.clone());
+            paths.saved_windows = Some(state.saved_windows.clone());
+        }
         paths.engine_packages = engine_packages.to_vec();
         let plugin_paths_json = paths.to_json();
         let host = super::shared_managed_editor_host(&runtime_config).unwrap();
@@ -924,6 +929,7 @@ impl DeclarationProducer for CommitThrowsProducer {
         validate(&candidate).unwrap();
         before_stop();
         assert_eq!(stop(), 0, "{}", super::bootstrap::read_error(runtime, &editor_dll));
+        super::bootstrap::persist_captured_window_state(runtime, &editor_dll);
         let libraries = serde_json::to_vec(&after_stop().unwrap()).unwrap();
         let (code, detail) = std::thread::spawn(move || {
             let mut committed_ptr = std::ptr::null_mut();

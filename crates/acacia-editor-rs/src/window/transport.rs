@@ -280,14 +280,32 @@ impl Windows {
                     Some(entry) => entry,
                     None => self.construct(window.id, &window.declaration_id)?,
                 };
-                self.with_code(&entry, |code| code.restore(&window.fields))?;
-                {
-                    let mut properties = entry.handle.properties_mut()?;
-                    properties.title = window.title;
-                    properties.min_size = window.min_size;
-                    properties.max_size = window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
-                    properties.has_unsaved_changes = window.unsaved;
-                    properties.set_update_interval(window.update_interval)?;
+                match self.with_code(&entry, |code| code.restore(&window.fields)) {
+                    Ok(()) => {
+                        let mut properties = entry.handle.properties_mut()?;
+                        properties.title = window.title;
+                        properties.min_size = window.min_size;
+                        properties.max_size = window.max_size.map(|value| value.unwrap_or(f32::INFINITY));
+                        properties.has_unsaved_changes = window.unsaved;
+                        properties.set_update_interval(window.update_interval)?;
+                    }
+                    Err(error) => {
+                        if let Some(tree) = tree_mismatch(&error) {
+                            let at = if tree.path().is_empty() {
+                                "the root".to_owned()
+                            } else {
+                                format!("'{}'", tree.path())
+                            };
+                            let detail = tree.detail().trim_end_matches('.');
+                            let id = entry.handle.id();
+                            self.failures.borrow_mut().push(format!(
+                                "Rust editor window '{id}' state was dropped at {at} ({detail}); \
+                                 the window opens with its defaults."
+                            ));
+                        } else {
+                            return Err(error.into());
+                        }
+                    }
                 }
                 if !self.current(&entry) {
                     self.pending.borrow_mut().insert(entry.handle.id().into(), entry);
@@ -300,6 +318,16 @@ impl Windows {
                     .push(format!("Rust editor window state could not restore: {error}"));
             }
         }
+    }
+}
+
+fn tree_mismatch(error: &EditorSessionError) -> Option<&acacia_tree::TreeError> {
+    let EditorSessionError::Callback(callback) = error else {
+        return None;
+    };
+    match callback.downcast_ref::<crate::WindowStateError>()? {
+        crate::WindowStateError::Tree(tree) => Some(tree),
+        _ => None,
     }
 }
 

@@ -112,7 +112,7 @@ impl DockState {
         }
         if self
             .descriptor_for(panel)
-            .is_some_and(|descriptor| descriptor.default_floating)
+            .is_none_or(|descriptor| descriptor.default_floating)
         {
             self.toggle_panel(panel);
         } else {
@@ -200,8 +200,7 @@ impl DockState {
             tab == panel
                 || self
                     .descriptor_for(tab)
-                    .map(|descriptor| descriptor.role == panel_role)
-                    .unwrap_or(false)
+                    .is_none_or(|descriptor| descriptor.role == panel_role)
         })
     }
 

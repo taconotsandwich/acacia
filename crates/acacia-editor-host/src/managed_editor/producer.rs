@@ -19,8 +19,9 @@ pub trait DeclarationProducer {
     /// Load (or reload) the startup declarations. `extra_plugin_assembly` is the
     /// open project's compiled script assembly, when it already exists, so a
     /// producer can pick up plugin types the project itself defines.
-    /// `window_state` supplies that project's identity and injected storage;
-    /// `None` keeps metadata-only and fixture sessions off the filesystem.
+    /// `window_state` supplies that project's identity, storage location, and
+    /// already-read managed window states; `None` keeps metadata-only and
+    /// fixture sessions off the filesystem.
     /// `engine_packages` are the open project's enabled engine packages; the
     /// declarations other engine packages own are left out.
     /// A producer that runs code calls `before_stop` after candidate
@@ -31,7 +32,7 @@ pub trait DeclarationProducer {
     fn reload_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&super::EditorWindowStateLocation>,
+        window_state: Option<&super::ManagedWindowStateInput>,
         engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),
@@ -42,7 +43,7 @@ pub trait DeclarationProducer {
     fn startup_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&super::EditorWindowStateLocation>,
+        window_state: Option<&super::ManagedWindowStateInput>,
         engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
@@ -65,7 +66,7 @@ impl DeclarationProducer for CoreClrDeclarationProducer {
     fn reload_declarations(
         &self,
         extra_plugin_assembly: Option<&Path>,
-        window_state: Option<&super::EditorWindowStateLocation>,
+        window_state: Option<&super::ManagedWindowStateInput>,
         engine_packages: &[String],
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
         before_stop: &dyn Fn(),

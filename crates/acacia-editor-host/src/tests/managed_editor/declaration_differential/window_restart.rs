@@ -66,8 +66,9 @@ fn install_persisted(
     storage: &crate::managed_editor::EditorWindowStateLocation,
 ) {
     let _host = services.extension_scope();
+    let state = crate::managed_editor::ManagedWindowStateInput::load(storage.clone());
     let document = CoreClrDeclarationProducer
-        .startup_declarations(Some(assembly), Some(storage), &[], &|_| Ok(()))
+        .startup_declarations(Some(assembly), Some(&state), &[], &|_| Ok(()))
         .unwrap();
     services
         .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -140,8 +141,9 @@ public sealed class PersistentWindow : EditorWindow
     let user_paths = acacia_paths::AcaciaPaths::from_root(fixture.path().join("user"));
     let storage = crate::managed_editor::EditorWindowStateLocation::for_project(&user_paths, fixture.path()).unwrap();
     let install = |services: &std::rc::Rc<crate::editor_services::EditorServices>| {
+        let state = crate::managed_editor::ManagedWindowStateInput::load(storage.clone());
         let document = CoreClrDeclarationProducer
-            .startup_declarations(Some(&assembly), Some(&storage), &[], &|_| Ok(()))
+            .startup_declarations(Some(&assembly), Some(&state), &[], &|_| Ok(()))
             .unwrap();
         services
             .install_extensions(LoadedEditorDeclarations::from_provider(
@@ -232,4 +234,125 @@ public sealed class Window : EditorWindow {
     services.execute_extension_command("menu:Tests/Read").unwrap();
     assert_eq!(std::fs::read_to_string(&marker).unwrap(), "1");
     services.shutdown_with_host();
+}
+
+#[test]
+fn unload_failure_after_capture_still_saves_window_state_on_reload_and_shutdown() {
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    let project = tempfile::tempdir().unwrap();
+    let user = tempfile::tempdir().unwrap();
+    let marker = project.path().join("value.txt");
+    let source = r#"
+using System;
+using System.Runtime.Loader;
+using Acacia.Editor;
+using Acacia.Editor.Windows;
+[EditorWindow("unload.fail")]
+public sealed class UnloadFailWindow : EditorWindow
+{
+    public int Value = 1;
+
+    [MenuItem("Tests/Set First")]
+    public static void SetFirst() => EditorWindows.Open<UnloadFailWindow>().Value = 42;
+
+    [MenuItem("Tests/Set Second")]
+    public static void SetSecond() => EditorWindows.Open<UnloadFailWindow>().Value = 99;
+
+    [MenuItem("Tests/Arm Unload Throw")]
+    public static void ArmUnloadThrow()
+    {
+        AssemblyLoadContext.GetLoadContext(typeof(UnloadFailWindow).Assembly)!.Unloading +=
+            _ => throw new InvalidOperationException("unload boom");
+    }
+
+    [MenuItem("Tests/Read")]
+    public static void Read() =>
+        System.IO.File.WriteAllText(MARKER, EditorWindows.Open<UnloadFailWindow>().Value.ToString());
+}
+"#
+    .replace("MARKER", &serde_json::to_string(marker.to_str().unwrap()).unwrap());
+    let assembly = build_fixture_assembly(&managed_editor_dir(), project.path(), &source);
+    let paths = acacia_paths::AcaciaPaths::from_root(user.path());
+    let storage = crate::managed_editor::EditorWindowStateLocation::for_project(&paths, project.path()).unwrap();
+
+    // Part A: unload fails after capture during reload.
+    let first = window_services();
+    install_persisted(&first, &assembly, &storage);
+    first.execute_extension_command("menu:Tests/Set First").unwrap();
+    first.execute_extension_command("menu:Tests/Arm Unload Throw").unwrap();
+    {
+        let _host = first.extension_scope();
+        let state = crate::managed_editor::ManagedWindowStateInput::load(storage.clone());
+        let err = CoreClrDeclarationProducer
+            .startup_declarations(Some(&assembly), Some(&state), &[], &|_| Ok(()))
+            .unwrap_err();
+        assert!(err.to_string().contains("unload boom"), "{err}");
+    }
+    first.shutdown_with_host();
+    drop(first);
+
+    let after_reload_fail = window_services();
+    install_persisted(&after_reload_fail, &assembly, &storage);
+    after_reload_fail.execute_extension_command("menu:Tests/Read").unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "42",
+        "reload unload failure after capture must still persist captured window state"
+    );
+
+    // Part B: unload fails after capture during shutdown.
+    after_reload_fail
+        .execute_extension_command("menu:Tests/Set Second")
+        .unwrap();
+    after_reload_fail
+        .execute_extension_command("menu:Tests/Arm Unload Throw")
+        .unwrap();
+    after_reload_fail.shutdown_with_host();
+    drop(after_reload_fail);
+
+    let after_shutdown_fail = window_services();
+    install_persisted(&after_shutdown_fail, &assembly, &storage);
+    after_shutdown_fail
+        .execute_extension_command("menu:Tests/Read")
+        .unwrap();
+    assert_eq!(
+        std::fs::read_to_string(&marker).unwrap(),
+        "99",
+        "shutdown unload failure after capture must still persist captured window state"
+    );
+    after_shutdown_fail.shutdown_with_host();
+}
+
+#[test]
+fn first_load_with_no_prior_session_logs_no_window_state_warning() {
+    use tracing_subscriber::layer::SubscriberExt;
+
+    let _lock = MANAGED_TEST_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+    managed_editor_dir();
+    let _ = crate::managed_editor::shutdown_startup_session();
+
+    let (sender, receiver) = acacia_console::LogCollector::channel();
+    let mut logs = crate::logs::LogService::new(receiver);
+    let subscriber = tracing_subscriber::registry().with(acacia_console::ConsoleTracingLayer::new(sender));
+    let _subscriber = acacia_tracing_test_support::set_subscriber(subscriber);
+
+    let services = window_services();
+    {
+        let _host = services.extension_scope();
+        CoreClrDeclarationProducer
+            .startup_declarations(None, None, &[], &|_| Ok(()))
+            .unwrap();
+    }
+    logs.drain_into(&mut services.session().borrow_mut(), 1024);
+    let snapshot = services.session().borrow().snapshot();
+    let warnings: Vec<_> = snapshot
+        .console_entries
+        .iter()
+        .filter(|entry| entry.message.contains("Acacia editor window state could not be read"))
+        .collect();
+    services.shutdown_with_host();
+    assert!(
+        warnings.is_empty(),
+        "first load with no prior session must not log a window state read warning: {warnings:?}"
+    );
 }
