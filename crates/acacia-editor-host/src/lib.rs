@@ -31,6 +31,8 @@ pub mod render_coordinator;
 pub mod route_samples;
 pub mod scene_view_mode;
 pub mod script_build;
+#[cfg(any(test, feature = "benchmarks"))]
+pub mod scripting_bench;
 pub mod session_thread;
 pub mod snapshot_queries;
 pub mod sprite_preview;

@@ -284,6 +284,26 @@ pub(super) const BENCHMARK_EXCLUSIONS: &[ExclusionRow] = &[
         rationale: "acacia-editor-host example `control_shutdown` is excluded from libtest correctness evidence because the benchmark registry owns its editor control shutdown latency measurements; Cargo test does not execute this example main and its measurement output has no qualifying libtest identity ledger.",
     },
     ExclusionRow {
+        package: "acacia-editor-host",
+        target: "editor_scripting_host",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-editor-host benchmark `editor_scripting_host` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
+        package: "acacia-editor-host",
+        target: "editor_scripting_managed",
+        target_kind: "bench",
+        target_class: "benchmark",
+        rationale: concat!(
+            "acacia-editor-host benchmark `editor_scripting_managed` is excluded from correctness ",
+            "evidence because it measures performance without a qualifying correctness oracle.",
+        ),
+    },
+    ExclusionRow {
         package: "acacia-light2d",
         target: "light2d_frame_prep",
         target_kind: "bench",
