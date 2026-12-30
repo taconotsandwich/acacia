@@ -72,11 +72,13 @@ fn assert_matches_plan(app: &mut acacia_app::App, expected: Entity, label: &str)
     assert_eq!(
         last_base_in_plan,
         Some(expected),
-        "{label}: driver plan last window base camera should be {expected:?}, got {last_base_in_plan:?} (plan={planned:?})"
+        "{label}: driver plan last window base camera should be {expected:?}, \
+         got {last_base_in_plan:?} (plan={planned:?})"
     );
     assert_eq!(
         selected, last_base_in_plan,
-        "{label}: window_main_camera {selected:?} must match driver plan last window base camera {last_base_in_plan:?}"
+        "{label}: window_main_camera {selected:?} must match driver plan \
+         last window base camera {last_base_in_plan:?}"
     );
 }
 

@@ -24,6 +24,7 @@ fn page_canvas(document: AssetId) -> UICanvas {
     UICanvas {
         document_id: Handle::new(document),
         mode: RenderMode::ScreenSpaceOverlay,
+        frame_mode: crate::CanvasFrameMode::Window,
         scale_mode: CanvasScaleMode::ConstantPixelSize,
         target_window: PRIMARY_WINDOW_ID,
         sort_layer: SortLayer::new(1),

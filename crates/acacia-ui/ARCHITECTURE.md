@@ -76,8 +76,9 @@ Package: `acacia-ui`. Zone: runtime.
    world without a device still attaches, paints and retires sources.
 6. Scene asset collection is dependency metadata only; loading and
    activation belong to the node barrier.
-7. A `UICanvas` refuses to decode unless its target camera is an
-   enabled camera, its world placement is a 2D or 3D node
+7. A `UICanvas` refuses to decode unless its target camera (required for
+   `ScreenSpaceCamera`, optional for `ScreenSpaceOverlay` in `CameraFrame`)
+   is an enabled camera, its world placement is a 2D or 3D node
    (`acacia_node::node_dimension`) and its target window exists.
 
 ## Dependencies

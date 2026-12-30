@@ -2203,6 +2203,7 @@
     <Compile Include="UI/UIValueKind.cs" />
     <Compile Include="UI/UIWheelDeltaMode.cs" />
     <Compile Include="UI/CascadingStyleSheetsAsset.cs" />
+    <Compile Include="UI/CanvasFrameMode.cs" />
     <Compile Include="UI/CanvasScaleMode.cs" />
     <Compile Include="UI/CanvasScreenMatchMode.cs" />
     <Compile Include="UI/RenderMode.cs" />

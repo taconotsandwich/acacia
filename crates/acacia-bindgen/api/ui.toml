@@ -8,6 +8,15 @@ public = false
 variants = ["ScreenSpaceOverlay", "ScreenSpaceCamera", "WorldSpace"]
 
 [[types]]
+name = "FfiCanvasFrameMode"
+kind = "enum"
+repr = "u8"
+generate_ffi = true
+rust_module = "ui"
+public = false
+variants = ["Window", "CameraFrame"]
+
+[[types]]
 name = "FfiCanvasScaleMode"
 kind = "enum"
 repr = "u8"
@@ -49,6 +58,7 @@ fields = [
     { name = "depth_test", type = "u8" },
     { name = "face_camera", type = "u8" },
     { name = "integer_scale", type = "u8" },
+    { name = "frame_mode", type = "u8" },
 ]
 
 [[types]]

@@ -37,6 +37,7 @@ pub extern "C" fn acacia_ui_canvas_get(entity: FfiEntity, out_data: Out<'_, FfiU
                 depth_test: u8::from(canvas.depth_test()),
                 face_camera: u8::from(canvas.face_camera()),
                 integer_scale: u8::from(canvas.integer_scale()),
+                frame_mode: frame_mode_to_u8(canvas.frame_mode()),
             });
             StatusCode::Ok
         })
@@ -64,6 +65,13 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
                 Some(m) => m,
                 None => {
                     set_last_error("invalid render mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
+            let frame_mode = match u8_to_frame_mode(ffi.frame_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid frame mode");
                     return StatusCode::InvalidArgument;
                 }
             };
@@ -107,6 +115,7 @@ pub extern "C" fn acacia_ui_canvas_set(entity: FfiEntity, data: In<'_, FfiUICanv
                 Some(mut canvas) => {
                     canvas.set_document_id(document);
                     canvas.set_mode(mode);
+                    canvas.set_frame_mode(frame_mode);
                     canvas.set_scale_mode(scale_mode);
                     canvas.set_target_window(target_window);
                     canvas.set_sort_layer(SortLayer::new(ffi.sort_layer));
@@ -165,6 +174,13 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
                     return StatusCode::InvalidArgument;
                 }
             };
+            let frame_mode = match u8_to_frame_mode(ffi.frame_mode) {
+                Some(m) => m,
+                None => {
+                    set_last_error("invalid frame mode");
+                    return StatusCode::InvalidArgument;
+                }
+            };
             let scale_mode = match u8_to_scale_mode(ffi.scale_mode) {
                 Some(m) => m,
                 None => {
@@ -204,6 +220,7 @@ pub extern "C" fn acacia_ui_canvas_add(entity: FfiEntity, data: In<'_, FfiUICanv
             let canvas = acacia_ui_mount::UICanvas::default()
                 .with_document_id(document)
                 .with_mode(mode)
+                .with_frame_mode(frame_mode)
                 .with_scale_mode(scale_mode)
                 .with_target_window(target_window)
                 .with_sort_layer(SortLayer::new(ffi.sort_layer))

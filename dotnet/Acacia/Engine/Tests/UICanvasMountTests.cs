@@ -98,4 +98,58 @@ public class UICanvasMountTests
             Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
         }
     }
+
+    [Fact]
+    public void FrameMode_RejectsDeadEntitiesUndefinedValuesAndRoundTripsThroughNativeCanvas()
+    {
+        var property = typeof(UICanvas).GetProperty(nameof(UICanvas.FrameMode))!;
+        Assert.Equal(typeof(CanvasFrameMode), property.PropertyType);
+        Assert.True(property.CanRead);
+        Assert.True(property.CanWrite);
+
+        var dead = new UICanvas(default);
+        Assert.Throws<InvalidEntityException>(() => dead.FrameMode);
+        Assert.Throws<InvalidEntityException>(() => dead.FrameMode = CanvasFrameMode.CameraFrame);
+        Assert.Throws<ArgumentOutOfRangeException>(() => dead.FrameMode = (CanvasFrameMode)255);
+
+        if (
+            !NativeFfiFixture.IsAvailable(
+                "UI canvas frame mode",
+                "acacia_test_world_install",
+                "acacia_entity_create",
+                "acacia_ui_canvas_add",
+                "acacia_ui_canvas_get",
+                "acacia_ui_canvas_set"
+            )
+        )
+        {
+            return;
+        }
+        ulong world = NativeTestFixtures.acacia_test_world_install();
+        Assert.NotEqual(0ul, world);
+        try
+        {
+            var entity = NativeMethods.acacia_entity_create();
+            var canvas = UICanvas.Add(
+                entity,
+                Guid.NewGuid(),
+                RenderMode.ScreenSpaceOverlay,
+                CanvasScaleMode.ScaleWithScreenSize,
+                new Vector2(320f, 180f),
+                CanvasScreenMatchMode.Expand,
+                0.5f
+            );
+            Assert.Equal(CanvasFrameMode.Window, canvas.FrameMode);
+
+            canvas.FrameMode = CanvasFrameMode.CameraFrame;
+            Assert.Equal(CanvasFrameMode.CameraFrame, canvas.FrameMode);
+
+            canvas.FrameMode = CanvasFrameMode.Window;
+            Assert.Equal(CanvasFrameMode.Window, canvas.FrameMode);
+        }
+        finally
+        {
+            Assert.Equal((byte)1, NativeTestFixtures.acacia_test_world_uninstall(world));
+        }
+    }
 }

@@ -2907,6 +2907,14 @@ internal enum FfiRenderMode : byte
 
 #endif
 #if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
+internal enum FfiCanvasFrameMode : byte
+{
+    Window = 0,
+    CameraFrame = 1,
+}
+
+#endif
+#if !ACACIA_ENGINE_PACKAGE_FILTERED || ACACIA_ENGINE_PACKAGE_ACACIA_UI
 internal enum FfiCanvasScaleMode : byte
 {
     ConstantPixelSize = 0,
@@ -2946,6 +2954,7 @@ internal unsafe struct FfiUICanvas
     public byte DepthTest;
     public byte FaceCamera;
     public byte IntegerScale;
+    public byte FrameMode;
 }
 
 #endif

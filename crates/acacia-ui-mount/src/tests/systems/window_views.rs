@@ -144,6 +144,7 @@ fn retargeting_a_live_canvas_between_windows_updates_scale_layout_and_styles() {
         crate::canvas::UICanvas {
             document_id: handle,
             mode: crate::canvas::RenderMode::ScreenSpaceOverlay,
+            frame_mode: crate::canvas::CanvasFrameMode::Window,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: PRIMARY_WINDOW_ID,
             sort_layer: SortLayer::new(1),

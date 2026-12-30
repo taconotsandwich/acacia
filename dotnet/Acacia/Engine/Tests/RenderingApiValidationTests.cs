@@ -562,6 +562,7 @@ public class RenderingApiValidationTests
         var canvas = new UICanvas(default);
         Assert.Throws<ArgumentException>(() => canvas.DocumentId = Guid.Empty);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.Mode = (RenderMode)255);
+        Assert.Throws<ArgumentOutOfRangeException>(() => canvas.FrameMode = (CanvasFrameMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScaleMode = (CanvasScaleMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ScreenMatchMode = (CanvasScreenMatchMode)255);
         Assert.Throws<ArgumentOutOfRangeException>(() => canvas.ReferenceResolution = Vector2.Zero);

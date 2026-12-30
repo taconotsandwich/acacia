@@ -48,6 +48,7 @@ fn default_ffi_canvas() -> FfiUICanvas {
         depth_test: 1,
         face_camera: 0,
         integer_scale: 0,
+        frame_mode: 0,
     }
 }
 

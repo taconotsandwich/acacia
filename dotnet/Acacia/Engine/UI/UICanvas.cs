@@ -81,6 +81,7 @@ public sealed partial class UICanvas : Component
             data.DepthTest = 1;
             data.FaceCamera = 0;
             data.IntegerScale = 0;
+            data.FrameMode = (byte)CanvasFrameMode.Window;
             ThrowIfFailed(NativeMethods.acacia_ui_canvas_add(entity, (nint)(&data)), "Failed to add UICanvas");
         }
         return new UICanvas(entity);
@@ -131,6 +132,29 @@ public sealed partial class UICanvas : Component
             EnumGuards.ThrowIfUndefined(value, nameof(value));
             var data = ReadData();
             data.RenderMode = (byte)value;
+            WriteData(data);
+        }
+    }
+
+    /// <summary>
+    /// Which rectangle a <see cref="RenderMode.ScreenSpaceOverlay"/> canvas frames itself into
+    /// (<see cref="CanvasFrameMode.Window"/> by default; <see cref="CanvasFrameMode.CameraFrame"/>
+    /// fits inside <see cref="TargetCamera"/> or the window's main camera).
+    /// </summary>
+    public CanvasFrameMode FrameMode
+    {
+        get
+        {
+            var data = ReadData();
+            var mode = (CanvasFrameMode)data.FrameMode;
+            EnumGuards.ThrowIfUndefined(mode, nameof(FrameMode));
+            return mode;
+        }
+        set
+        {
+            EnumGuards.ThrowIfUndefined(value, nameof(value));
+            var data = ReadData();
+            data.FrameMode = (byte)value;
             WriteData(data);
         }
     }
@@ -192,7 +216,9 @@ public sealed partial class UICanvas : Component
     }
 
     /// <summary>
-    /// Camera used by <see cref="RenderMode.ScreenSpaceCamera"/>. Required for camera-space canvases.
+    /// Camera used by <see cref="RenderMode.ScreenSpaceCamera"/> (required), or an optional explicit
+    /// camera for <see cref="RenderMode.ScreenSpaceOverlay"/> canvases using
+    /// <see cref="CanvasFrameMode.CameraFrame"/>.
     /// </summary>
     public CameraRef? TargetCamera
     {
@@ -433,6 +459,8 @@ public sealed partial class UICanvas : Component
     {
         var mode = (RenderMode)data.RenderMode;
         EnumGuards.ThrowIfUndefined(mode, nameof(FfiUICanvas.RenderMode));
+        var frameMode = (CanvasFrameMode)data.FrameMode;
+        EnumGuards.ThrowIfUndefined(frameMode, nameof(FfiUICanvas.FrameMode));
         var scaleMode = (CanvasScaleMode)data.ScaleMode;
         EnumGuards.ThrowIfUndefined(scaleMode, nameof(FfiUICanvas.ScaleMode));
         var screenMatchMode = (CanvasScreenMatchMode)data.ScreenMatchMode;

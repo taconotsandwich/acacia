@@ -210,6 +210,7 @@ pub(super) fn csharp_type_package(ty: &crate::schema::TypeDef) -> Option<&str> {
         "FfiTweenDebugInfo" => Some("acacia-tweening"),
         "FfiTextRenderer" => Some("acacia-rendering"),
         "FfiRenderMode"
+        | "FfiCanvasFrameMode"
         | "FfiCanvasScaleMode"
         | "FfiCanvasScreenMatchMode"
         | "FfiUICanvas"

@@ -24,7 +24,7 @@ pub use acacia_ui_mount::action_events::{
     UIActionSource,
 };
 pub use acacia_ui_mount::canvas::{
-    CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
+    CanvasFrameMode, CanvasScaleMode, CanvasScreenMatchMode, RenderMode, UICanvas, UICanvasMount, UICanvasMountRefusal,
     register_canvas_components, set_canvas_mount,
 };
 pub use acacia_ui_mount::canvas_state::{UIDebugHighlight, UIDocumentAssets};

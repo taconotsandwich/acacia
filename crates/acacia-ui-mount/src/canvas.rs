@@ -61,6 +61,22 @@ ui_enum_field!(
     [ScreenSpaceOverlay, ScreenSpaceCamera, WorldSpace]
 );
 
+/// Which rectangle a [`RenderMode::ScreenSpaceOverlay`] [`UICanvas`] frames
+/// itself into.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+#[repr(u8)]
+pub enum CanvasFrameMode {
+    /// Cover the whole target window, including any letterbox or pillarbox bars.
+    #[default]
+    Window = 0,
+    /// Frame inside the viewport of `target_camera`, or the window's main camera
+    /// when `target_camera` is unset. Uses the full window when no valid window
+    /// camera applies.
+    CameraFrame = 1,
+}
+
+ui_enum_field!(CanvasFrameMode, Self::Window, [Window, CameraFrame]);
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CanvasScaleMode {
     ConstantPixelSize,
@@ -226,6 +242,11 @@ pub struct UICanvas {
     pub(crate) document_id: Handle<NodeAsset>,
     #[node_component(rename = "RenderMode")]
     pub(crate) mode: RenderMode,
+    /// Which rectangle a `ScreenSpaceOverlay` canvas frames itself into
+    /// (`Window` by default; `CameraFrame` fits inside `target_camera` or the
+    /// window's main camera).
+    #[node_component(rename = "FrameMode")]
+    pub(crate) frame_mode: CanvasFrameMode,
     #[node_component(rename = "ScaleMode")]
     pub(crate) scale_mode: CanvasScaleMode,
     #[node_component(rename = "TargetWindow")]
@@ -234,8 +255,8 @@ pub struct UICanvas {
     pub(crate) sort_layer: SortLayer,
     #[node_component(rename = "SortOrder")]
     pub(crate) sort_order: SortOrder,
-    /// Camera entity for `ScreenSpaceCamera` mode. Required for screen-space
-    /// camera canvases; overlay and world-space canvases ignore it.
+    /// Camera entity for `ScreenSpaceCamera` mode, or an optional explicit
+    /// camera for `ScreenSpaceOverlay` canvases with `CanvasFrameMode::CameraFrame`.
     #[node_component(rename = "TargetCamera", group = OptionalEntityRefField)]
     pub(crate) target_camera: Option<Entity>,
     /// Placement entity for `WorldSpace` mode. Required for world-space
@@ -272,6 +293,7 @@ impl Default for UICanvas {
         Self {
             document_id: Handle::new(AssetId::NIL),
             mode: RenderMode::ScreenSpaceOverlay,
+            frame_mode: CanvasFrameMode::Window,
             scale_mode: CanvasScaleMode::ConstantPixelSize,
             target_window: WindowId::PRIMARY,
             sort_layer: SortLayer::new(1),
@@ -317,6 +339,20 @@ impl UICanvas {
     #[must_use]
     pub const fn with_mode(mut self, mode: RenderMode) -> Self {
         self.mode = mode;
+        self
+    }
+
+    pub const fn frame_mode(&self) -> CanvasFrameMode {
+        self.frame_mode
+    }
+
+    pub fn set_frame_mode(&mut self, frame_mode: CanvasFrameMode) {
+        self.frame_mode = frame_mode;
+    }
+
+    #[must_use]
+    pub const fn with_frame_mode(mut self, frame_mode: CanvasFrameMode) -> Self {
+        self.frame_mode = frame_mode;
         self
     }
 

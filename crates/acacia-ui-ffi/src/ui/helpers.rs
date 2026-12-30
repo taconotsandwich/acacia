@@ -9,11 +9,12 @@ use acacia_ui_api::{UICodecError, UICommandError, value_codec::MAX_CODEC_BYTES};
 /// ScreenSpaceCamera, 2 = WorldSpace. `scale_mode` encodes: 0 =
 /// ConstantPixelSize, 1 = ScaleWithScreenSize, 2 = ConstantPhysicalSize.
 /// `screen_match_mode` encodes: 0 = MatchWidthOrHeight, 1 = Expand, 2 =
-/// Shrink. `target_window` is an
-/// acacia window id. `target_camera` is an entity handle for
-/// ScreenSpaceCamera mode and is required when `render_mode` is
-/// ScreenSpaceCamera. `world_placement` is an entity handle for WorldSpace mode
-/// and is required when `render_mode` is WorldSpace.
+/// Shrink. `frame_mode` encodes: 0 = Window, 1 = CameraFrame. `target_window`
+/// is an acacia window id. `target_camera` is an entity handle for
+/// ScreenSpaceCamera mode (required) or ScreenSpaceOverlay with
+/// `frame_mode == CameraFrame` (optional). `world_placement` is an entity
+/// handle for WorldSpace mode and is required when `render_mode` is
+/// WorldSpace.
 #[repr(C)]
 #[derive(Clone, Copy, Debug)]
 pub struct FfiUICanvas {
@@ -35,6 +36,7 @@ pub struct FfiUICanvas {
     pub depth_test: u8,
     pub face_camera: u8,
     pub integer_scale: u8,
+    pub frame_mode: u8,
 }
 
 /// FFI-safe UICanvasMount data: the canvas `host` (an entity handle, 0 for a
@@ -70,6 +72,21 @@ pub(crate) fn u8_to_render_mode(v: u8) -> Option<acacia_ui_mount::RenderMode> {
         0 => Some(acacia_ui_mount::RenderMode::ScreenSpaceOverlay),
         1 => Some(acacia_ui_mount::RenderMode::ScreenSpaceCamera),
         2 => Some(acacia_ui_mount::RenderMode::WorldSpace),
+        _ => None,
+    }
+}
+
+pub(crate) fn frame_mode_to_u8(mode: acacia_ui_mount::CanvasFrameMode) -> u8 {
+    match mode {
+        acacia_ui_mount::CanvasFrameMode::Window => 0,
+        acacia_ui_mount::CanvasFrameMode::CameraFrame => 1,
+    }
+}
+
+pub(crate) fn u8_to_frame_mode(v: u8) -> Option<acacia_ui_mount::CanvasFrameMode> {
+    match v {
+        0 => Some(acacia_ui_mount::CanvasFrameMode::Window),
+        1 => Some(acacia_ui_mount::CanvasFrameMode::CameraFrame),
         _ => None,
     }
 }

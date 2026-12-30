@@ -297,7 +297,11 @@ fn build_ui_overlay_pass(target: &'static str, graph: &mut RhiRenderGraph, world
                     .filter(|plan| plan.parent == UILayerId::ROOT && plan.canvas == canvas),
             );
             let target_id = b.write_color(target, format);
-            b.write_depth(&format!("ui_stencil_{target}"), crate::pipeline::UI_STENCIL_FORMAT);
+            b.write_depth_matching(
+                &format!("ui_stencil_{target}"),
+                crate::pipeline::UI_STENCIL_FORMAT,
+                target,
+            );
             b.set_stencil(acacia_render::pass::StencilPassConfig {
                 load: acacia_rhi::LoadOp::Clear(0),
                 store: acacia_rhi::StoreOp::Discard,

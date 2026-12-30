@@ -110,6 +110,7 @@ impl UICanvasBuildConfig {
 struct CanvasUpdate {
     entity: Entity,
     config: UICanvasBuildConfig,
+    frame_mode: crate::canvas::CanvasFrameMode,
     integer_scale: bool,
     physical_size_scale: f32,
     mount: Option<UICanvasMount>,
@@ -123,6 +124,7 @@ struct CanvasMountPlan {
     ui_document: Arc<UINodeDocument>,
     document_key: Option<String>,
     config: UICanvasBuildConfig,
+    frame_mode: crate::canvas::CanvasFrameMode,
     integer_scale: bool,
     physical_size_scale: f32,
     mount: Option<UICanvasMount>,
@@ -243,6 +245,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                             target_window,
                             ..UICanvasBuildConfig::from_canvas(canvas)
                         },
+                        frame_mode: canvas.frame_mode(),
                         integer_scale: canvas.integer_scale(),
                         physical_size_scale,
                         mount,
@@ -300,6 +303,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
                         target_window,
                         ..UICanvasBuildConfig::from_canvas(canvas)
                     },
+                    frame_mode: canvas.frame_mode(),
                     integer_scale: canvas.integer_scale(),
                     physical_size_scale,
                     mount,
@@ -337,6 +341,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             let old_physical_size_scale = state.physical_size_scale;
             let old_clock = state.clock;
             state.render_mode = update.config.mode;
+            state.frame_mode = update.frame_mode;
             state.scale_mode = update.config.scale_mode;
             state.physical_size_scale = update.physical_size_scale;
             state.target_window = update.config.target_window;
@@ -391,6 +396,7 @@ pub fn ui_canvas_sync_system(world: &mut World) {
             plan.document_key.as_deref(),
             plan.config,
         );
+        state.frame_mode = plan.frame_mode;
         state.integer_scale = plan.integer_scale;
         state.physical_size_scale = plan.physical_size_scale;
         state.mount = plan.mount.map(CanvasMount::new);
@@ -626,6 +632,7 @@ pub(super) fn replace_canvas_state_document_with_key(
     );
     replacement.adopt_identity_of(state);
     replacement.mount = state.mount;
+    replacement.frame_mode = state.frame_mode;
     replacement.integer_scale = state.integer_scale;
     replacement.target_pixel_scale = state.target_pixel_scale;
     replacement.physical_size_scale = state.physical_size_scale;

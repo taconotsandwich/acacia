@@ -15,6 +15,7 @@ use acacia_ui_paint::{
 use super::mixed_camera_jobs::{Pixel, TEAL, TEAL_PIXEL, composed_mixed_app, look_at_z0_from_z111, pixel, render};
 use super::render2d_camera_jobs::output_stage::{DEUTERANOPIA, shown, simulate_deuteranopia};
 
+mod camera_frame;
 mod formats;
 #[cfg(feature = "acacia-particles2d")]
 mod ui_particles;

@@ -7,7 +7,7 @@ use acacia_core::{AssetId, Entity};
 use acacia_loader::{AssetServer, Handle};
 use acacia_node::node_component::expect_table;
 use acacia_node::{NodeAsset, NodeComponent, NodeComponentDescriptor, NodeComponentRegistry, NodeDimension, NodeError};
-use acacia_ui_mount::{RenderMode, UICanvas};
+use acacia_ui_mount::{CanvasFrameMode, RenderMode, UICanvas};
 use acacia_window::WindowId;
 
 fn ui_canvas_deserialize_error(message: impl Into<String>) -> NodeError {
@@ -86,6 +86,11 @@ fn validate_canvas_fields(world: &acacia_ecs::World, canvas: &UICanvas) -> Resul
                 "TargetCamera is required when RenderMode is ScreenSpaceCamera",
             ));
         };
+        validate_target_camera(world, target_camera.entity())?;
+    } else if canvas.mode() == RenderMode::ScreenSpaceOverlay
+        && canvas.frame_mode() == CanvasFrameMode::CameraFrame
+        && let Some(target_camera) = canvas.target_camera()
+    {
         validate_target_camera(world, target_camera.entity())?;
     }
     if canvas.mode() == RenderMode::WorldSpace {

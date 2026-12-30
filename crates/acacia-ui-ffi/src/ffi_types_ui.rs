@@ -12,6 +12,15 @@ impl FfiFfiRenderMode {
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FfiFfiCanvasFrameMode(pub u8);
+
+impl FfiFfiCanvasFrameMode {
+    pub const WINDOW: Self = Self(0);
+    pub const CAMERA_FRAME: Self = Self(1);
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FfiFfiCanvasScaleMode(pub u8);
 
 impl FfiFfiCanvasScaleMode {
@@ -51,6 +60,7 @@ pub struct FfiFfiUICanvas {
     pub depth_test: u8,
     pub face_camera: u8,
     pub integer_scale: u8,
+    pub frame_mode: u8,
 }
 const _: () = {
     assert!(core::mem::size_of::<FfiFfiUICanvas>() == 88);
@@ -72,6 +82,7 @@ const _: () = {
     assert!(core::mem::offset_of!(FfiFfiUICanvas, depth_test) == 84);
     assert!(core::mem::offset_of!(FfiFfiUICanvas, face_camera) == 85);
     assert!(core::mem::offset_of!(FfiFfiUICanvas, integer_scale) == 86);
+    assert!(core::mem::offset_of!(FfiFfiUICanvas, frame_mode) == 87);
 };
 
 #[repr(C)]
