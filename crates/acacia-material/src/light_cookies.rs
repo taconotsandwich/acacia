@@ -278,11 +278,15 @@ fn basis_record(rotation: Quat, row0_w: f32, row1_w: f32, row2_w: f32, uv_rect: 
 pub fn prepare_light_cookies(world: &mut World) {
     let requests = collect_requests(world);
     if requests.is_empty() {
-        if let Some(mut state) = world.get_resource_mut::<LightCookies3D>() {
-            if !state.cookie_slots.is_empty() || !state.ies_slots.is_empty() {
-                state.cookie_slots.clear();
-                state.ies_slots.clear();
-            }
+        let needs_clear = world.get_resource::<LightCookies3D>().is_some_and(|state| {
+            !state.cookie_slots.is_empty()
+                || !state.ies_slots.is_empty()
+                || !state.warned_full_lights.is_empty()
+                || !state.warned_invalid_ies.is_empty()
+        });
+        if needs_clear && let Some(mut state) = world.get_resource_mut::<LightCookies3D>() {
+            state.cookie_slots.clear();
+            state.ies_slots.clear();
             state.warned_full_lights.clear();
             state.warned_invalid_ies.clear();
         }
@@ -295,15 +299,75 @@ pub fn prepare_light_cookies(world: &mut World) {
 
     let mut state = world.remove_resource::<LightCookies3D>().unwrap_or_default();
     state.atlas.begin_frame();
-    state.cookie_slots.clear();
-    state.ies_slots.clear();
 
-    let mut table = LightCookieTable::default();
-    let mut next_slot: usize = 0;
     let mut full_this_frame: HashSet<Entity> = HashSet::new();
     let mut invalid_ies_this_frame: HashSet<Entity> = HashSet::new();
+    let mut repacked_once = false;
 
-    for request in requests {
+    let table = loop {
+        let repacks_before = state.atlas.stats().repack_count;
+        state.cookie_slots.clear();
+        state.ies_slots.clear();
+        let mut table = LightCookieTable::default();
+        full_this_frame.clear();
+        invalid_ies_this_frame.clear();
+
+        assign_light_slots(
+            &mut state,
+            world,
+            &requests,
+            &mut table,
+            &mut full_this_frame,
+            &mut invalid_ies_this_frame,
+        );
+
+        // If a later light triggered an atlas shelf repack mid-pass, re-run
+        // once so earlier active lights re-copy into their moved rects and
+        // receive their updated UV rects on this same frame.
+        if !repacked_once && state.atlas.stats().repack_count != repacks_before {
+            repacked_once = true;
+            continue;
+        }
+        break table;
+    };
+
+    state.warned_full_lights.retain(|e| full_this_frame.contains(e));
+    state.warned_invalid_ies.retain(|e| invalid_ies_this_frame.contains(e));
+    state.upload_table(&gpu, &table);
+    world.insert_resource(state);
+}
+
+fn check_slot_capacity(
+    state: &mut LightCookies3D,
+    entity: Entity,
+    next_slot: usize,
+    full_this_frame: &mut HashSet<Entity>,
+) -> bool {
+    if next_slot < MAX_LIGHT_COOKIE_SLOTS {
+        return true;
+    }
+    full_this_frame.insert(entity);
+    if state.warned_full_lights.insert(entity) {
+        tracing::warn!(
+            ?entity,
+            limit = MAX_LIGHT_COOKIE_SLOTS,
+            "light cookie table is full; drawing light without its cookie or IES profile"
+        );
+    }
+    false
+}
+
+fn assign_light_slots(
+    state: &mut LightCookies3D,
+    world: &mut World,
+    requests: &[LightCookieRequest],
+    table: &mut LightCookieTable,
+    full_this_frame: &mut HashSet<Entity>,
+    invalid_ies_this_frame: &mut HashSet<Entity>,
+) {
+    let mut next_slot: usize = 0;
+
+    for &request in requests {
         match request {
             LightCookieRequest::Directional {
                 entity,
@@ -312,8 +376,8 @@ pub fn prepare_light_cookies(world: &mut World) {
                 cookie,
                 cookie_size,
             } => {
-                if let Some(uv_rect) = resolve_cookie_for_light(&mut state, world, entity, cookie, &mut full_this_frame)
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
+                if check_slot_capacity(state, entity, next_slot, full_this_frame)
+                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
                 {
                     table.slots[next_slot] = planar_cookie_record(origin, rotation, cookie_size, uv_rect);
                     state.cookie_slots.insert(entity, next_slot as u32);
@@ -327,24 +391,23 @@ pub fn prepare_light_cookies(world: &mut World) {
                 ies_profile,
             } => {
                 if !cookie.is_nil()
-                    && let Some(uv_rect) =
-                        resolve_cookie_for_light(&mut state, world, entity, cookie, &mut full_this_frame)
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
+                    && check_slot_capacity(state, entity, next_slot, full_this_frame)
+                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
                 {
                     table.slots[next_slot] = basis_record(rotation, 0.0, 0.0, 0.0, uv_rect);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
                 if !ies_profile.is_nil()
+                    && check_slot_capacity(state, entity, next_slot, full_this_frame)
                     && let Some((uv_rect, range)) = resolve_ies_for_light(
-                        &mut state,
+                        state,
                         world,
                         entity,
                         ies_profile,
-                        &mut full_this_frame,
-                        &mut invalid_ies_this_frame,
+                        full_this_frame,
+                        invalid_ies_this_frame,
                     )
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
                 {
                     table.slots[next_slot] =
                         basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
@@ -361,24 +424,23 @@ pub fn prepare_light_cookies(world: &mut World) {
                 ies_profile,
             } => {
                 if !cookie.is_nil()
-                    && let Some(uv_rect) =
-                        resolve_cookie_for_light(&mut state, world, entity, cookie, &mut full_this_frame)
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
+                    && check_slot_capacity(state, entity, next_slot, full_this_frame)
+                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
                 {
                     table.slots[next_slot] = spot_cookie_record(origin, rotation, outer_angle, uv_rect);
                     state.cookie_slots.insert(entity, next_slot as u32);
                     next_slot += 1;
                 }
                 if !ies_profile.is_nil()
+                    && check_slot_capacity(state, entity, next_slot, full_this_frame)
                     && let Some((uv_rect, range)) = resolve_ies_for_light(
-                        &mut state,
+                        state,
                         world,
                         entity,
                         ies_profile,
-                        &mut full_this_frame,
-                        &mut invalid_ies_this_frame,
+                        full_this_frame,
+                        invalid_ies_this_frame,
                     )
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
                 {
                     table.slots[next_slot] =
                         basis_record(rotation, range.theta_min_rad, range.theta_max_rad, 0.0, uv_rect);
@@ -393,8 +455,8 @@ pub fn prepare_light_cookies(world: &mut World) {
                 size,
                 cookie,
             } => {
-                if let Some(uv_rect) = resolve_cookie_for_light(&mut state, world, entity, cookie, &mut full_this_frame)
-                    && next_slot < MAX_LIGHT_COOKIE_SLOTS
+                if check_slot_capacity(state, entity, next_slot, full_this_frame)
+                    && let Some(uv_rect) = resolve_cookie_for_light(state, world, entity, cookie, full_this_frame)
                 {
                     table.slots[next_slot] = planar_cookie_record(origin, rotation, size, uv_rect);
                     state.cookie_slots.insert(entity, next_slot as u32);
@@ -403,11 +465,6 @@ pub fn prepare_light_cookies(world: &mut World) {
             }
         }
     }
-
-    state.warned_full_lights.retain(|e| full_this_frame.contains(e));
-    state.warned_invalid_ies.retain(|e| invalid_ies_this_frame.contains(e));
-    state.upload_table(&gpu, &table);
-    world.insert_resource(state);
 }
 
 fn resolve_cookie_for_light(

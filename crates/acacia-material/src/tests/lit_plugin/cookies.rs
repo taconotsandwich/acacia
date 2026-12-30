@@ -210,3 +210,62 @@ fn loading_cookie_and_valid_ies_runtime_texture_behave_as_specified() {
     );
     assert!(TextureRef::nil().is_nil());
 }
+
+#[test]
+fn atlas_repack_recopies_earlier_active_lights_in_the_same_frame() {
+    let Some(mut world) = test_world_with_limits(64, 64) else {
+        return;
+    };
+
+    // Frame 1: 4 cookies of 31x31 fill the 64x64 atlas (4 copies).
+    let mut entities = Vec::new();
+    for _ in 0..4 {
+        let handle = world
+            .resource_mut::<RuntimeTextureRegistry>()
+            .create(31, 31, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+            .unwrap();
+        let entity = world.spawn();
+        world.insert(
+            entity,
+            SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(handle.value()))),
+        );
+        world.insert(entity, WorldTransform3D::identity());
+        entities.push(entity);
+    }
+    prepare_light_cookies(&mut world);
+    assert_eq!(world.resource::<LightCookies3D>().atlas_stats().copy_count, 4);
+
+    // Frame 2: despawn the first three lights (leaving the last surviving light
+    // placed earlier in the pass) and add a new 5th cookie that triggers a
+    // shelf repack mid-pass.
+    for &stale in &entities[..3] {
+        world.despawn(stale);
+    }
+    let survivor = entities[3];
+    let newcomer_handle = world
+        .resource_mut::<RuntimeTextureRegistry>()
+        .create(31, 31, TextureFormat::Rgba8UnormSrgb, &GraphicsLimits::default())
+        .unwrap();
+    let newcomer = world.spawn();
+    world.insert(
+        newcomer,
+        SpotLight3D::default().with_cookie(texture_ref_from_parts(TextureRefParts::Runtime(
+            newcomer_handle.value(),
+        ))),
+    );
+    world.insert(newcomer, WorldTransform3D::identity());
+
+    prepare_light_cookies(&mut world);
+    let stats = world.resource::<LightCookies3D>().atlas_stats();
+    assert_eq!(stats.repack_count, 1);
+    assert_eq!(
+        stats.copy_count, 6,
+        "repack must copy both the newcomer and the moved survivor in the same frame"
+    );
+    assert_ne!(world.resource::<LightCookies3D>().cookie_slot(survivor), LIGHT_PARAM_NONE);
+    assert_ne!(world.resource::<LightCookies3D>().cookie_slot(newcomer), LIGHT_PARAM_NONE);
+
+    // Frame 3 (idle): neither light re-copies.
+    prepare_light_cookies(&mut world);
+    assert_eq!(world.resource::<LightCookies3D>().atlas_stats().copy_count, 6);
+}
