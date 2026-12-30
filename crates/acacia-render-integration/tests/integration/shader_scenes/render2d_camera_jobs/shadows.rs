@@ -1,14 +1,15 @@
 //! Per-light 2D shadow controls: `casts_shadows`, `shadow_strength`, and
 //! `shadow_softness` rendered through the 2D shadow and lighting passes.
 
-use acacia_app::{DefaultPlugins, FrameExecution};
-use acacia_core::Rect;
+use acacia_app::{App, DefaultPlugins, FrameExecution};
+use acacia_binary::{Table, Value};
+use acacia_core::{Entity, Rect};
 use acacia_ecs::Transform2D;
 use acacia_ecs::transform2d::WorldTransform2D;
-use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice};
+use acacia_gpu::{BindGroupStore, BufferStore, GpuDevice, GpuTextureId};
 use acacia_light2d::frame_prep::SHADOW_LIGHT_SOFT_CAP;
 use acacia_light2d::{LightPlugin2D, PointLight2D, ShadowCaster};
-use acacia_node::NodePlugin;
+use acacia_node::{NodeComponentRegistry, NodePlugin};
 use acacia_render::{AcaciaRenderer, CameraClearMode};
 use acacia_render2d::{RenderPlugin2D, SpritePlugin, SpriteRenderer};
 use acacia_rhi::TextureFormat;
@@ -22,7 +23,11 @@ use super::{camera, camera_app_from, spawn_camera};
 
 const GREY: u8 = 128;
 
-fn render_shadow_scene(gpu: &GpuDevice, caster_shape: Vec<Vec2>, lights: &[(Vec2, PointLight2D)]) -> Vec<u8> {
+fn build_shadow_scene(
+    gpu: &GpuDevice,
+    caster_shape: Vec<Vec2>,
+    lights: &[(Vec2, PointLight2D)],
+) -> (App, GpuTextureId, Vec<Entity>) {
     let registries: Vec<CrateRegistry> = RENDER2D_REGISTRIES
         .iter()
         .copied()
@@ -70,14 +75,20 @@ fn render_shadow_scene(gpu: &GpuDevice, caster_shape: Vec<Vec2>, lights: &[(Vec2
     app.world
         .add_component(caster, ShadowCaster::default().with_shape(caster_shape).unwrap());
 
+    let mut light_entities = Vec::with_capacity(lights.len());
     for (pos, light) in lights {
         let entity = app.world.spawn();
         let tf = Transform2D::identity().with_local_position(*pos);
         app.world.add_component(entity, tf);
         app.world.add_component(entity, tf.to_world());
         app.world.add_component(entity, light.clone());
+        light_entities.push(entity);
     }
 
+    (app, output, light_entities)
+}
+
+fn step_and_read(app: &mut App, gpu: &GpuDevice, output: GpuTextureId) -> Vec<u8> {
     app.run_frame(FrameExecution::UpdateAndRender);
     app.world
         .resource::<acacia_render::FrameTarget>()
@@ -90,6 +101,11 @@ fn render_shadow_scene(gpu: &GpuDevice, caster_shape: Vec<Vec2>, lights: &[(Vec2
         SIZE,
         SIZE,
     ))
+}
+
+fn render_shadow_scene(gpu: &GpuDevice, caster_shape: Vec<Vec2>, lights: &[(Vec2, PointLight2D)]) -> Vec<u8> {
+    let (mut app, output, _) = build_shadow_scene(gpu, caster_shape, lights);
+    step_and_read(&mut app, gpu, output)
 }
 
 fn pixel(pixels: &[u8], x: u32, y: u32) -> [u8; 4] {
@@ -289,4 +305,128 @@ fn point_light_shadow_softness_feathers_shadow_edge() {
             "soft shadow visibility must decrease monotonically from lit into umbra: {soft_vis:?}"
         );
     }
+}
+
+#[test]
+fn switching_one_of_17_lights_casts_shadows_off_gives_slot_to_17th_on_next_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let pos = Vec2::new(-6.0, 0.0);
+    let filler = PointLight2D::default()
+        .with_radius(64.0)
+        .and_then(|l| l.with_intensity(0.0))
+        .unwrap();
+    let visible = PointLight2D::default()
+        .with_radius(64.0)
+        .and_then(|l| l.with_intensity(20.0))
+        .unwrap();
+
+    let mut lights = Vec::with_capacity(SHADOW_LIGHT_SOFT_CAP + 1);
+    for _ in 0..SHADOW_LIGHT_SOFT_CAP {
+        lights.push((pos, filler.clone()));
+    }
+    lights.push((pos, visible));
+
+    let (mut app, output, entities) = build_shadow_scene(&gpu, vertical_wall(), &lights);
+
+    let frame1 = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&frame1, 44, 32)[0] > 60,
+        "frame 1: 17th light must be unshadowed while the first 16 occupy all shadow slots: right={:?}",
+        pixel(&frame1, 44, 32)
+    );
+
+    app.world
+        .get_component_mut::<PointLight2D>(entities[0])
+        .unwrap()
+        .set_casts_shadows(false);
+
+    let frame2 = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&frame2, 20, 32)[0] > 60 && pixel(&frame2, 44, 32)[0] <= 1,
+        "frame 2: turning one light's casts_shadows off must give the freed slot to the 17th light: \
+         left={:?}, right={:?}",
+        pixel(&frame2, 20, 32),
+        pixel(&frame2, 44, 32)
+    );
+}
+
+#[test]
+fn runtime_and_inspector_shadow_changes_show_on_next_frame() {
+    let Some(gpu) = acacia_gpu::test_helpers::try_init_gpu() else {
+        return;
+    };
+    let pos = Vec2::new(-10.0, 0.0);
+    let half_wall = vec![
+        Vec2::new(-1.0, -20.0),
+        Vec2::new(1.0, -20.0),
+        Vec2::new(1.0, 0.0),
+        Vec2::new(-1.0, 0.0),
+    ];
+    let base = PointLight2D::default()
+        .with_radius(64.0)
+        .and_then(|l| l.with_intensity(25.0))
+        .unwrap();
+
+    let unshadowed = render_shadow_scene(&gpu, Vec::new(), &[(pos, base.clone())]);
+    let (mut app, output, entities) = build_shadow_scene(&gpu, half_wall, &[(pos, base)]);
+    let light = entities[0];
+
+    // Frame 1: default hard full shadow.
+    let frame1 = step_and_read(&mut app, &gpu, output);
+    assert!(pixel(&frame1, 52, 44)[0] <= 1, "frame 1 must be fully shadowed");
+
+    // Frame 2: runtime script setter lowers shadow_strength to 0.5.
+    app.world
+        .get_component_mut::<PointLight2D>(light)
+        .unwrap()
+        .set_shadow_strength(0.5)
+        .unwrap();
+    let frame2 = step_and_read(&mut app, &gpu, output);
+    let ratio2 = srgb_to_linear(pixel(&frame2, 52, 44)[0]) / srgb_to_linear(pixel(&unshadowed, 52, 44)[0]);
+    assert!(
+        (ratio2 - 0.5).abs() < 0.05,
+        "frame 2 runtime shadow_strength=0.5 must show immediately: ratio={ratio2:.4}"
+    );
+
+    // Frame 3: runtime script setter enables shadow_softness = 1.0 at full strength.
+    {
+        let mut comp = app.world.get_component_mut::<PointLight2D>(light).unwrap();
+        comp.set_shadow_strength(1.0).unwrap();
+        comp.set_shadow_softness(1.0).unwrap();
+    }
+    let frame3 = step_and_read(&mut app, &gpu, output);
+    let soft_mid = (16..=48)
+        .map(|y| srgb_to_linear(pixel(&frame3, 52, y)[0]) / srgb_to_linear(pixel(&unshadowed, 52, y)[0]))
+        .filter(|&v| v > 0.1 && v < 0.9)
+        .count();
+    assert!(
+        soft_mid >= 4,
+        "frame 3 runtime shadow_softness=1.0 must feather the edge immediately: soft_mid={soft_mid}"
+    );
+
+    // Frame 4: Inspector edit through NodeComponentRegistry turns CastsShadows off.
+    let deserialize = app
+        .world
+        .resource::<NodeComponentRegistry>()
+        .get_by_name("PointLight2D")
+        .unwrap()
+        .deserialize_fn
+        .clone();
+    let mut table = Table::new();
+    table.insert("Radius".into(), Value::Float(64.0));
+    table.insert("Intensity".into(), Value::Float(25.0));
+    table.insert("CastsShadows".into(), Value::Boolean(false));
+    table.insert("ShadowStrength".into(), Value::Float(1.0));
+    table.insert("ShadowSoftness".into(), Value::Float(0.0));
+    (deserialize)(&mut app.world, light, &Value::Table(table)).unwrap();
+
+    let frame4 = step_and_read(&mut app, &gpu, output);
+    assert!(
+        pixel(&frame4, 52, 44)[0].abs_diff(pixel(&unshadowed, 52, 44)[0]) <= 1,
+        "frame 4 Inspector CastsShadows=false must show on the next frame: got {:?}, want {:?}",
+        pixel(&frame4, 52, 44),
+        pixel(&unshadowed, 52, 44)
+    );
 }

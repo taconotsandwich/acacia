@@ -273,6 +273,35 @@ fn point_light_absent_falloff_bands_dither_and_shadow_fields_decode_to_defaults(
     assert_eq!(light.shadow_softness, 0.0);
 }
 
+#[test]
+fn point_light_legacy_table_without_shadow_keys_decodes_to_shadow_defaults() {
+    let mut world = World::new();
+    world.register_component::<PointLight2D>("PointLight2D");
+    let mut registry = NodeComponentRegistry::new();
+    register_point_light_2d_descriptor(&mut registry);
+
+    let mut table = Table::new();
+    table.insert("ColorR".into(), Value::Float(0.9));
+    table.insert("ColorG".into(), Value::Float(0.8));
+    table.insert("ColorB".into(), Value::Float(0.7));
+    table.insert("Intensity".into(), Value::Float(2.5));
+    table.insert("Radius".into(), Value::Float(12.0));
+    table.insert("Falloff".into(), Value::Float(1.5));
+    table.insert("FalloffBands".into(), Value::Integer(3));
+    table.insert("Dither".into(), Value::Float(0.5));
+
+    let entity = world.spawn();
+    let descriptor = registry.get_by_name("PointLight2D").unwrap();
+    (descriptor.deserialize_fn)(&mut world, entity, &Value::Table(table)).unwrap();
+
+    let light = world.get_component::<PointLight2D>(entity).unwrap();
+    assert_eq!(light.radius, 12.0);
+    assert_eq!(light.falloff_bands, 3);
+    assert!(light.casts_shadows);
+    assert_eq!(light.shadow_strength, 1.0);
+    assert_eq!(light.shadow_softness, 0.0);
+}
+
 /// A table carrying none of the group's keys decodes to white pointing down,
 /// not to the channel type's own zero: an unauthored light still emits.
 #[test]

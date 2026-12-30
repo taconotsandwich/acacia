@@ -44,6 +44,8 @@ public sealed class Light2DExceptionTests
             Intensity = 1f,
             Radius = 1f,
             Falloff = 1f,
+            ShadowStrength = 1f,
+            CastsShadows = 1,
         };
         StatusCode status = NativeMethods.acacia_point_light2d_set(unlit.Entity, (nint)(&valid));
         Assert.Equal(StatusCode.ComponentNotFound, status);
