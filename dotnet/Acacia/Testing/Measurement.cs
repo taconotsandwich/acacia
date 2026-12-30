@@ -1,0 +1,15 @@
+namespace Acacia.Testing;
+
+public sealed record Measurement
+{
+    public string Name { get; init; } = "";
+    public int SampleFrames { get; init; }
+    public double MedianFrameMs { get; init; }
+    public double P95FrameMs { get; init; }
+    public double MinFrameMs { get; init; }
+    public double MaxFrameMs { get; init; }
+    public ulong AllocationsPerFrame { get; init; }
+    public ulong AllocatedBytesPerFrame { get; init; }
+    public ulong PeakRssBytes { get; init; }
+    public ulong? ManagedAllocatedBytesPerFrame { get; init; }
+}
