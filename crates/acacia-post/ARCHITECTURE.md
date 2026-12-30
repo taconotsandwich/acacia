@@ -85,7 +85,10 @@ Package: `acacia-post`. Zone: runtime.
    epoch, so a registration another package commits later never leaves
    the zones unresolved.
 8. Uniform uploads are cleared before encoding, and their Rust structs
-   are checked against the WGSL structs through naga.
+   are checked against the WGSL structs through naga. Volumetric shadows
+   share `cascade_biased_depth` and `local_project_biased_depth` in
+   `shaders/light/shadow_types.wgsl` so directional, spot and point depth
+   biases act in metres.
 9. `shader-authoring` is a tooling feature no game-linked edge turns on
    (`edge-feature-purity`). The crate forbids `unsafe`.
 10. The composite blits `ldr` via `shaders/common/upscale.wgsl` (applying the graph's `OutputUpscale` filter and `source_uv`): `acacia-render`'s output

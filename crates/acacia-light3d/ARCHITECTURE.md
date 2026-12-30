@@ -70,8 +70,11 @@ Package: `acacia-rendering3d`. Zone: runtime.
    arithmetic.
 3. Cascades cover each frustum slice's bounding sphere and snap to whole
    texels (`compute_cascade_view_proj`), so turning or moving the camera
-   neither resizes texels nor makes edges crawl. Point faces follow the
-   WebGPU cube convention so hardware cube sampling reads the face written.
+   neither resizes texels nor makes edges crawl. Directional, spot and point
+   `ShadowBias::depth` values are in metres (`cascade_biased_depth` and
+   `local_project_biased_depth` in `shaders/light/shadow_types.wgsl`); area
+   maps keep a normalized depth fraction. Point faces follow the WebGPU cube
+   convention so hardware cube sampling reads the face written.
 4. Descriptor keys stay `acacia.render3d.*`: they are authored node-file
    data, so the crate a component lives in never renames them.
 5. Baked assets are strict: unknown fields are refused, sizes are checked

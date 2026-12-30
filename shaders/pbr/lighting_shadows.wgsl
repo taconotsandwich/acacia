@@ -79,7 +79,7 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
         return 1.0;
     }
     let uv = projected.uv;
-    let depth = projected.depth - depth_bias;
+    let depth = cascade_biased_depth(projected.depth, vp, depth_bias);
     if shadow_uniforms.filter_mode == 0u || (shadow_uniforms.filter_mode == 2u && angular_radius <= 0.0) {
         return select(0.0, 1.0, depth <= cascade_depth(uv, layer));
     }
@@ -87,30 +87,30 @@ fn sample_shadow(world_pos: vec3<f32>, view_depth: f32, normal: vec3<f32>, angul
     var radius = 2.0 * cascade_texel(layer);
     if shadow_uniforms.filter_mode == 2u {
         // Orthographic VP rows convert normalized depth and UV back to metres.
-        let world_depth = 1.0 / max(length(vec3<f32>(vp[0].z, vp[1].z, vp[2].z)), 0.000001);
+        let world_depth = 1.0 / max(cascade_depth_scale(vp), 0.000001);
         let world_to_uv = 0.5 * vec2<f32>(
             length(vec3<f32>(vp[0].x, vp[1].x, vp[2].x)),
             length(vec3<f32>(vp[0].y, vp[1].y, vp[2].y)));
         let source_slope = tan(clamp(angular_radius, 0.0, 1.55));
         let search = min(vec2<f32>(0.5), max(radius, source_slope * max(depth, 0.0) * world_depth * world_to_uv));
-        var blocker_sum = 0.0;
+        var separation_sum = 0.0;
         var blockers = 0.0;
         let center = cascade_depth(uv, layer);
         if center < depth {
-            blocker_sum = center;
+            separation_sum = depth - center;
             blockers = 1.0;
         }
         for (var i = 0u; i < 16u; i = i + 1u) {
             let blocker = cascade_depth(uv + SHADOW_DISK[i] * search, layer);
             if blocker < depth {
-                blocker_sum = blocker_sum + blocker;
+                separation_sum = separation_sum + (depth - blocker);
                 blockers = blockers + 1.0;
             }
         }
         if blockers == 0.0 {
             return 1.0;
         }
-        let separation = max(depth - blocker_sum / blockers, 0.0) * world_depth;
+        let separation = max(separation_sum / blockers, 0.0) * world_depth;
         radius = min(vec2<f32>(0.5), source_slope * separation * world_to_uv);
     }
     var visibility = 0.0;

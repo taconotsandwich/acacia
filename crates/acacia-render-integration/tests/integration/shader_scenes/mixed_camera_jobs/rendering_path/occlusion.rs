@@ -238,7 +238,6 @@ fn directional_shadow_pixel(
         );
         let mut config = app.world.resource_mut::<acacia_light3d::shadow::ShadowConfig>();
         config.filter = acacia_light3d::shadow::ShadowFilter::Pcss;
-        config.depth_bias = 0.0001;
         if blocker_distance.is_none() {
             config.max_distance = 200.0;
         }
@@ -562,10 +561,10 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
         }
 
         // Per-light zero/small bias must also override a large renderer ShadowConfig bias.
-        let dir_pixel = |light_bias: Option<acacia_light3d::ShadowBias>| {
+        let dir_pixel = |config_depth_bias: f32, light_bias: Option<acacia_light3d::ShadowBias>| {
             super::face_pixel(&gpu, 1, extra, white(), |app| {
                 let mut config = app.world.resource_mut::<acacia_light3d::ShadowConfig>();
-                config.depth_bias = 0.9;
+                config.depth_bias = config_depth_bias;
                 config.slope_bias = 0.0;
                 config.normal_bias = 0.0;
                 config.filter = acacia_light3d::ShadowFilter::Hard;
@@ -588,8 +587,14 @@ fn per_light_shadow_bias_overrides_renderer_bias_per_slot_on_both_paths() {
                 super::shadow_occluder(app, FACE + Vec3::new(-8.0, 0.0, 8.0), 8.0);
             })
         };
-        let leaked = dir_pixel(None);
-        let restored = dir_pixel(Some(make_bias(0.0001, 0.0, 0.0)));
+        let sub_gap = dir_pixel(0.9, None);
+        let leaked = dir_pixel(12.0, None);
+        let restored = dir_pixel(12.0, Some(make_bias(0.005, 0.0, 0.0)));
+        assert!(
+            leaked[1] >= sub_gap[1].saturating_add(64),
+            "0.9 m directional bias must stay shorter than the blocker gap and remain shadowed: \
+             sub_gap={sub_gap:?}, leaked={leaked:?}"
+        );
         assert!(
             leaked[1] >= restored[1].saturating_add(64),
             "per-light small bias must restore shadow over large ShadowConfig: leaked={leaked:?}, restored={restored:?}"
