@@ -11,10 +11,10 @@ public static class AntiAliasing
 {
     /// <summary>
     /// The mode every camera smooths edges with from the next frame drawn, under each camera's own overrides, or
-    /// <c>null</c> for each renderer's mode. It reaches only renderers whose anti-aliasing feature is on: a
-    /// renderer that authors <see cref="AntiAliasingMode.None"/> draws no anti-aliasing pass to switch. The
-    /// pass smooths what the renderer drew before its composite; nothing drawn into the output itself, such as
-    /// the screen overlay UI a renderer without depth draws after the composite, is smoothed.
+    /// <c>null</c> for each renderer's mode. It reaches every renderer whose anti-aliasing feature is enabled,
+    /// including one that authors <see cref="AntiAliasingMode.None"/>. The pass smooths what the renderer drew
+    /// before its composite; nothing drawn into the output itself, such as the screen overlay UI a renderer without
+    /// depth draws after the composite, is smoothed.
     /// </summary>
     public static AntiAliasingMode? Mode
     {

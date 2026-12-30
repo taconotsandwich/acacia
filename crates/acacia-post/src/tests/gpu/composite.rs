@@ -205,3 +205,136 @@ fn composite_upscale_respects_nearest_sharp_bilinear_linear_and_source_uv() {
         "Linear blurs interior pixel [1] below 255, got {linear_2_5x:?}"
     );
 }
+
+struct LdrSourceFeature(acacia_gpu::GpuTextureId);
+
+impl acacia_render::AcaciaRenderFeature for LdrSourceFeature {
+    fn id(&self) -> &'static str {
+        "test::ldr_source"
+    }
+
+    fn event(&self) -> Option<acacia_render::RenderPassEvent> {
+        Some(acacia_render::RenderPassEvent::PostProcessing)
+    }
+
+    fn name(&self) -> &str {
+        "LDR source"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _| {
+            graph.import_texture("ldr", self.0);
+        });
+    }
+}
+
+impl acacia_render::engine::NativeRenderFeature for LdrSourceFeature {
+    fn produces(&self) -> Vec<acacia_render::PipelineSlot> {
+        vec![acacia_render::PipelineSlot::Color("ldr".into())]
+    }
+}
+
+#[test]
+fn anti_aliasing_authored_as_none_smooths_edges_when_enabled_at_runtime() {
+    use crate::anti_aliasing::{AcaciaAntiAliasingFeature, AntiAliasing, AntiAliasingConfig, AntiAliasingMode};
+    use acacia_render::AcaciaRenderer;
+
+    let Some(gpu) = acacia_gpu_test_support::linked_gpu() else {
+        return;
+    };
+    let mut world = World::new();
+    world.insert_resource(gpu.clone());
+    world.insert_resource(ShaderVariantCache::new(post_shader_library()));
+    world.insert_resource(Graphics::default());
+    world.insert_resource(AntiAliasing::default());
+    install_fullscreen_pipelines(&mut world);
+
+    const SIZE: u32 = 8;
+    let mut source = Vec::with_capacity((SIZE * SIZE * 4) as usize);
+    for _y in 0..SIZE {
+        for x in 0..SIZE {
+            let v = if x < SIZE / 2 { 0 } else { 255 };
+            source.extend_from_slice(&[v, v, v, 255]);
+        }
+    }
+
+    let mut ctx = GpuGraphContext::new();
+    let extent = Extent3d {
+        width: SIZE,
+        height: SIZE,
+        depth_or_array_layers: 1,
+    };
+    let ldr = ctx.textures.create(
+        &gpu,
+        &TextureDescriptor::new(
+            extent,
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::TEXTURE_BINDING | TextureUsages::COPY_DST,
+        )
+        .with_label("post.gpu_test.aa_authored_none_ldr"),
+    );
+    let output = ctx.textures.create(
+        &gpu,
+        &TextureDescriptor::new(
+            extent,
+            TextureDimension::D2,
+            TextureFormat::Rgba8UnormSrgb,
+            TextureUsages::RENDER_ATTACHMENT | TextureUsages::COPY_SRC,
+        )
+        .with_label("post.gpu_test.aa_authored_none_output"),
+    );
+    upload_texture_2d(&gpu, ctx.textures.texture(ldr).expect("ldr"), SIZE, SIZE, 4, &source);
+
+    let mut pipeline = AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(LdrSourceFeature(ldr)));
+    pipeline.add_feature(Box::new(AcaciaAntiAliasingFeature::with_config(AntiAliasingConfig {
+        mode: AntiAliasingMode::None,
+        ..Default::default()
+    })));
+    pipeline.add_feature(Box::new(AcaciaCompositeFeature));
+
+    let mut render_with = |mode: Option<AntiAliasingMode>| -> Vec<u8> {
+        let mut options = AntiAliasing::default();
+        options.set_mode(mode);
+        world.insert_resource(options);
+        let mut graph = RhiRenderGraph::new(SIZE, SIZE);
+        graph.import_texture(FRAME_TARGET_GRAPH_OUTPUT, output);
+        graph.set_output(FRAME_TARGET_GRAPH_OUTPUT);
+        pipeline.build_graph(&mut graph, &world);
+        ctx.execute(&gpu, &mut graph, &world);
+        let out_tex = ctx.textures.texture(output).expect("output");
+        block_on(&gpu, acacia_gpu::read_texture_rgba8(&gpu, out_tex, SIZE, SIZE))
+    };
+
+    let at = |pixels: &[u8], x: u32, y: u32| pixels[((y * SIZE + x) * 4) as usize];
+
+    let authored_off = render_with(None);
+    assert_eq!(authored_off, source, "authored None leaves the crisp edge untouched");
+
+    // With quality=2, sharpness=0.2, contrast=1.0 -> blend=0.85:
+    // dark edge: linear 0.205 -> sRGB ~125; bright edge: linear 0.795 -> sRGB ~231.
+    let switched_on = render_with(Some(AntiAliasingMode::Fxaa));
+    let left_edge = at(&switched_on, SIZE / 2 - 1, SIZE / 2);
+    let right_edge = at(&switched_on, SIZE / 2, SIZE / 2);
+    assert!(
+        left_edge.abs_diff(125) <= 2,
+        "runtime Fxaa must smooth the dark side of the edge to ~125 sRGB (got {left_edge})"
+    );
+    assert!(
+        right_edge.abs_diff(231) <= 2,
+        "runtime Fxaa must smooth the bright side of the edge to ~231 sRGB (got {right_edge})"
+    );
+    assert_eq!(at(&switched_on, 0, SIZE / 2), 0, "far dark pixel stays black");
+    assert_eq!(
+        at(&switched_on, SIZE - 1, SIZE / 2),
+        255,
+        "far bright pixel stays white"
+    );
+
+    let switched_back_off = render_with(Some(AntiAliasingMode::None));
+    assert_eq!(
+        switched_back_off, source,
+        "switching runtime mode back to None restores the unsmoothed edge"
+    );
+}

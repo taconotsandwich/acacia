@@ -21,12 +21,13 @@ fn anti_aliasing_id_name_and_config_are_stable() {
 }
 
 #[test]
-fn none_anti_aliasing_is_inactive() {
+fn none_anti_aliasing_stays_active_for_runtime_override_and_skips_output() {
     let feature = AcaciaAntiAliasingFeature::with_config(AntiAliasingConfig {
         mode: AntiAliasingMode::None,
         ..Default::default()
     });
-    assert!(!feature.is_active());
+    assert!(feature.is_active());
+    assert!(!feature.draws_in_output(&World::new()));
 }
 
 #[test]
@@ -94,7 +95,8 @@ fn anti_aliasing_setters_keep_what_its_schema_allows() {
         (feature.mode(), feature.quality(), feature.sharpness()),
         (AntiAliasingMode::None, 4, 0.75)
     );
-    assert!(!feature.is_active());
+    assert!(feature.is_active());
+    assert!(!feature.draws_in_output(&acacia_ecs::World::new()));
 
     let view = feature.view_config(&acacia_ecs::World::new());
     assert_eq!(
@@ -108,6 +110,7 @@ fn anti_aliasing_setters_keep_what_its_schema_allows() {
     assert_eq!(feature.sharpness(), 0.0);
     feature.set_mode(AntiAliasingMode::Fxaa);
     assert!(feature.is_active());
+    assert!(feature.draws_in_output(&acacia_ecs::World::new()));
 }
 
 #[test]
@@ -131,4 +134,122 @@ fn the_worlds_anti_aliasing_mode_replaces_the_renderers_under_the_cameras() {
     let mut options = AntiAliasing::default();
     options.set_mode(None);
     assert_eq!(options, AntiAliasing::default());
+}
+
+struct HdrSourceStub;
+
+impl AcaciaRenderFeature for HdrSourceStub {
+    fn id(&self) -> &'static str {
+        "test::hdr_source"
+    }
+
+    fn event(&self) -> Option<RenderPassEvent> {
+        Some(RenderPassEvent::Opaques)
+    }
+
+    fn name(&self) -> &str {
+        "HDR Source"
+    }
+
+    fn add_passes(&self, graph: &mut acacia_render::RenderGraph, ctx: &acacia_render::RenderGraphContext<'_>) {
+        let _ = acacia_render::engine::with_rhi_and_world(graph, ctx, |graph, _| {
+            graph.add_pass("hdr_source", |b| {
+                b.write_color("hdr", TextureFormat::Rgba16Float);
+            });
+        });
+    }
+}
+
+impl NativeRenderFeature for HdrSourceStub {
+    fn produces(&self) -> Vec<PipelineSlot> {
+        vec![PipelineSlot::Color("hdr".into())]
+    }
+}
+
+#[test]
+fn anti_aliasing_authored_as_none_switches_on_at_runtime() {
+    let mut pipeline = acacia_render::AcaciaRenderer::new();
+    pipeline.add_feature(Box::new(HdrSourceStub));
+    pipeline.add_feature(Box::new(crate::AcaciaTonemapFeature::new()));
+    pipeline.add_feature(Box::new(AcaciaAntiAliasingFeature::with_config(AntiAliasingConfig {
+        mode: AntiAliasingMode::None,
+        ..Default::default()
+    })));
+    pipeline.add_feature(Box::new(crate::AcaciaCompositeFeature));
+    pipeline
+        .validate()
+        .expect("a renderer with tonemap satisfies anti-aliasing's ldr requirement");
+
+    let passes = |pipeline: &acacia_render::AcaciaRenderer, world: &World| {
+        let mut graph = RhiRenderGraph::new(64, 64);
+        graph.import_texture(acacia_render::FRAME_TARGET_GRAPH_OUTPUT, GpuTextureId::PLACEHOLDER);
+        graph.set_output(acacia_render::FRAME_TARGET_GRAPH_OUTPUT);
+        pipeline.build_graph(&mut graph, world);
+        let compiled = graph.compile().expect("graph should compile");
+        compiled_pass_names(&graph, &compiled)
+            .into_iter()
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    };
+
+    let mut world = World::new();
+    world.insert_resource(AntiAliasing::default());
+
+    let default_passes = passes(&pipeline, &world);
+    assert!(
+        !default_passes.iter().any(|name| name == "anti_aliasing"),
+        "authored None stays off when runtime AntiAliasing is unset: {default_passes:?}"
+    );
+    assert!(default_passes.iter().any(|name| name == "composite"));
+
+    let mut options = AntiAliasing::default();
+    options.set_mode(Some(AntiAliasingMode::Fxaa));
+    world.insert_resource(options);
+    let enabled_passes = passes(&pipeline, &world);
+    let aa_pos = enabled_passes
+        .iter()
+        .position(|name| name == "anti_aliasing")
+        .unwrap_or_else(|| panic!("runtime Fxaa must schedule anti_aliasing: {enabled_passes:?}"));
+    let composite_pos = enabled_passes
+        .iter()
+        .position(|name| name == "composite")
+        .expect("composite pass must run");
+    assert!(aa_pos < composite_pos);
+
+    options.set_mode(Some(AntiAliasingMode::None));
+    world.insert_resource(options);
+    let off_passes = passes(&pipeline, &world);
+    assert!(
+        !off_passes.iter().any(|name| name == "anti_aliasing"),
+        "runtime None must turn anti_aliasing back off: {off_passes:?}"
+    );
+
+    world.insert_resource(AntiAliasing::default());
+    let mut overrides = acacia_render::CameraRenderOverrides::default();
+    overrides.set_feature_setting("acacia::anti_aliasing", "mode", SettingValue::Enum(1));
+    world.insert_resource(acacia_render::engine::CurrentCameraRenderOverrides(overrides));
+    let camera_on_passes = passes(&pipeline, &world);
+    assert!(
+        camera_on_passes.iter().any(|name| name == "anti_aliasing"),
+        "camera override mode=Fxaa must schedule anti_aliasing on a renderer authored with None: {camera_on_passes:?}"
+    );
+
+    options.set_mode(Some(AntiAliasingMode::Fxaa));
+    world.insert_resource(options);
+    let mut overrides = acacia_render::CameraRenderOverrides::default();
+    overrides.set_feature_setting("acacia::anti_aliasing", "mode", SettingValue::Enum(0));
+    world.insert_resource(acacia_render::engine::CurrentCameraRenderOverrides(overrides));
+    let camera_off_passes = passes(&pipeline, &world);
+    assert!(
+        !camera_off_passes.iter().any(|name| name == "anti_aliasing"),
+        "camera override mode=None must suppress runtime Fxaa: {camera_off_passes:?}"
+    );
+
+    world.remove_resource::<acacia_render::engine::CurrentCameraRenderOverrides>();
+    assert!(pipeline.set_feature_enabled("acacia::anti_aliasing", false));
+    let disabled_passes = passes(&pipeline, &world);
+    assert!(
+        !disabled_passes.iter().any(|name| name == "anti_aliasing"),
+        "runtime Fxaa must not run when the feature entry itself is disabled: {disabled_passes:?}"
+    );
 }

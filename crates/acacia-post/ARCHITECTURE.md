@@ -90,7 +90,8 @@ Package: `acacia-post`. Zone: runtime.
    (`edge-feature-purity`). The crate forbids `unsafe`.
 10. The composite blits `ldr` via `shaders/common/upscale.wgsl` (applying the graph's `OutputUpscale` filter and `source_uv`): `acacia-render`'s output
     stage shows the finished frame at `Graphics` brightness and through the color vision filter, once. `AntiAliasing`
-    lies between a renderer's mode and a camera's; it switches only an active feature and smooths `ldr` before composite.
+    lies between a renderer's mode and a camera's; it switches any enabled anti-aliasing feature (including one authored
+    with `None`, gated per output via `draws_in_output`) and smooths `ldr` before composite.
 
 ## Dependencies
 
