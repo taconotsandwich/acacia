@@ -552,14 +552,14 @@ fn failed_extension_reload_keeps_extension_tabs_in_dock_layout() {
             validate: &dyn Fn(
                 &crate::managed_editor::ManagedEditorDeclarations,
             ) -> Result<(), crate::managed_editor::ManagedEditorLoadError>,
-            before_stop: &dyn Fn(),
+            before_stop: &dyn Fn() -> Result<(), crate::managed_editor::ManagedEditorLoadError>,
             _: &dyn Fn()
                 -> Result<crate::managed_editor::NativeLibraries, crate::managed_editor::ManagedEditorLoadError>,
         ) -> Result<crate::managed_editor::ManagedEditorDeclarations, crate::managed_editor::ManagedEditorLoadError>
         {
             let candidate = crate::managed_editor::ManagedEditorDeclarations::default();
             validate(&candidate)?;
-            before_stop();
+            before_stop()?;
             Err(crate::managed_editor::ManagedEditorLoadError::BootstrapFailed {
                 code: -2,
                 detail: "simulated compile/reload failure".into(),

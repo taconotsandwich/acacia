@@ -57,6 +57,7 @@ pub use producer::{
     CoreClrDeclarationProducer, DeclarationLoadRequest, DeclarationProducer, NativeLibraries,
     default_declaration_producer,
 };
+pub(crate) use project::load_builtin_editor_declarations_with;
 pub use project::{
     LinkedDeclarations, ReloadHooks, apply_declared_tools, apply_startup_component_editors,
     apply_startup_settings_pages, load_builtin_editor_declarations, load_project_editor_declarations,

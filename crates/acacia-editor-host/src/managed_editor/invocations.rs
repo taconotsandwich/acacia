@@ -15,6 +15,15 @@ pub enum ExtensionProvider {
 }
 
 impl ExtensionProvider {
+    /// The host-defined order in which code-bearing extension providers start,
+    /// receive hooks/events, and are queried.
+    pub(crate) const CODE_START_ORDER: [Self; 2] = [Self::CoreClr, Self::Linked];
+
+    /// The exact reverse of [`Self::CODE_START_ORDER`]: the order in which
+    /// code-bearing extension providers stop during reload, fallback, and
+    /// shutdown.
+    pub(crate) const CODE_STOP_ORDER: [Self; 2] = [Self::Linked, Self::CoreClr];
+
     /// The provider name the window state file records.
     pub(crate) fn state_name(self) -> &'static str {
         match self {

@@ -3,7 +3,7 @@ use acacia_editor_protocol::startup::{StartupEvent, StartupProgress, StartupStep
 use super::*;
 use crate::managed_editor::{
     EditorCodeTick, ExtensionProvider, LoadedEditorDeclarations, ManagedEditorLoadError, apply_declared_tools,
-    apply_startup_component_editors, apply_startup_settings_pages, load_builtin_editor_declarations,
+    apply_startup_component_editors, apply_startup_settings_pages, load_builtin_editor_declarations_with,
     load_project_editor_declarations,
 };
 
@@ -63,12 +63,14 @@ fn layout_step() -> StartupEvent {
 
 impl EditorServices {
     pub(super) fn extension_providers(&self) -> Vec<ExtensionProvider> {
-        let mut providers = Vec::new();
-        if self.extension_invocations.borrow().uses_coreclr() {
-            providers.push(ExtensionProvider::CoreClr);
-        }
-        providers.extend(self.rust_providers());
-        providers
+        ExtensionProvider::CODE_START_ORDER
+            .into_iter()
+            .filter(|provider| match provider {
+                ExtensionProvider::CoreClr => self.extension_invocations.borrow().uses_coreclr(),
+                ExtensionProvider::Linked => self.rust_editor(ExtensionProvider::Linked).is_some(),
+                ExtensionProvider::Native => false,
+            })
+            .collect()
     }
 
     #[cfg(any(test, feature = "test-support"))]
@@ -125,7 +127,17 @@ impl EditorServices {
                     replace_native_plugins: &|| self.replace_native_plugins(),
                 },
             ),
-            None => load_builtin_editor_declarations(&linked),
+            None => load_builtin_editor_declarations_with(
+                &linked,
+                &|| {
+                    self.retire_asset_previews();
+                    self.retire_rust_editor_for_reload()
+                },
+                &|| {
+                    self.stop_native_plugins();
+                    Ok(Default::default())
+                },
+            ),
         });
         let (declarations, preserve_unloaded_tabs) = match loaded {
             Ok(declarations) => (declarations, false),
@@ -135,7 +147,17 @@ impl EditorServices {
                     format!("Project editor extensions are unavailable: {error}. Rebuild the project's scripts or plugins to load its editor extensions."),
                     "scripting",
                 ));
-                match load_builtin_editor_declarations(&Default::default()) {
+                match load_builtin_editor_declarations_with(
+                    &Default::default(),
+                    &|| {
+                        self.retire_asset_previews();
+                        self.retire_rust_editor_for_reload()
+                    },
+                    &|| {
+                        self.stop_native_plugins();
+                        Ok(Default::default())
+                    },
+                ) {
                     Ok(declarations) => (declarations, true),
                     Err(error) => {
                         self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
@@ -242,11 +264,19 @@ impl EditorServices {
         self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
-        self.shutdown_rust_editor_with(acacia_editor_rs::CodeUnloadReason::Reload);
-        self.rust_window_reload.borrow_mut().clear();
-        self.settings_pages.borrow_mut().reset_session();
-        self.session.borrow_mut().replace_custom_operation_commands(None);
-        self.stop_native_plugins();
+        for provider in ExtensionProvider::CODE_STOP_ORDER {
+            match provider {
+                ExtensionProvider::Linked => {
+                    self.shutdown_rust_editor_with(acacia_editor_rs::CodeUnloadReason::Reload);
+                    self.rust_window_reload.borrow_mut().clear();
+                }
+                ExtensionProvider::CoreClr => {
+                    self.settings_pages.borrow_mut().reset_session();
+                    self.session.borrow_mut().replace_custom_operation_commands(None);
+                }
+                ExtensionProvider::Native => {}
+            }
+        }
         let message = format!("Editor extensions fell back to built-in declarations after reload failed: {error}");
         self.session
             .borrow_mut()
@@ -257,9 +287,12 @@ impl EditorServices {
                 kind: crate::notifications::NotificationKind::Error,
                 message,
             });
-        if let Err(fallback_error) = load_builtin_editor_declarations(&Default::default())
-            .map_err(super::ExtensionServiceError::from)
-            .and_then(|declarations| self.install_extensions_inner(declarations, true))
+        if let Err(fallback_error) = load_builtin_editor_declarations_with(&Default::default(), &|| Ok(()), &|| {
+            self.stop_native_plugins();
+            Ok(Default::default())
+        })
+        .map_err(super::ExtensionServiceError::from)
+        .and_then(|declarations| self.install_extensions_inner(declarations, true))
         {
             self.session.borrow_mut().push_console_entry(ConsoleEntry::error(
                 format!("Built-in editor declarations are unavailable: {fallback_error}"),
@@ -275,6 +308,7 @@ impl EditorServices {
             if self.extensions_active.replace(false) {
                 self.shutdown_managed_session();
             }
+            self.stop_native_plugins();
             self.session.borrow_mut().publish_snapshot();
         }
     }
@@ -648,13 +682,22 @@ impl EditorServices {
         self.retire_asset_previews();
         self.render.set_extension_gizmos(None);
         self.editor_events.disconnect();
-        self.shutdown_rust_editor();
-        self.rust_window_reload.borrow_mut().clear();
-        // The managed session deactivates its shown page as it stops.
-        self.settings_pages.borrow_mut().reset_session();
-        self.session.borrow_mut().replace_custom_operation_commands(None);
-        if self.extensions_active.replace(false) && self.extension_invocations.borrow().uses_coreclr() {
-            self.shutdown_managed_session();
+        for provider in ExtensionProvider::CODE_STOP_ORDER {
+            match provider {
+                ExtensionProvider::Linked => {
+                    self.shutdown_rust_editor();
+                    self.rust_window_reload.borrow_mut().clear();
+                }
+                ExtensionProvider::CoreClr => {
+                    // The managed session deactivates its shown page as it stops.
+                    self.settings_pages.borrow_mut().reset_session();
+                    self.session.borrow_mut().replace_custom_operation_commands(None);
+                    if self.extensions_active.replace(false) && self.extension_invocations.borrow().uses_coreclr() {
+                        self.shutdown_managed_session();
+                    }
+                }
+                ExtensionProvider::Native => {}
+            }
         }
         self.stop_native_plugins();
     }

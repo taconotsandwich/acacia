@@ -121,7 +121,7 @@ pub fn load_startup_declarations(
 pub(super) fn coreclr_startup_declarations(
     request: DeclarationLoadRequest<'_>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-    before_stop: &dyn Fn(),
+    before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let mut paths = editor_plugin_paths(request.extra_plugin_assembly);
@@ -143,17 +143,24 @@ pub(super) fn coreclr_startup_declarations(
     )
 }
 
-pub(super) fn coreclr_builtin_declarations() -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
-    coreclr_declarations(&EditorPluginPaths::default(), None, &|_| Ok(()), &|| {}, &|| {
-        Ok(NativeLibraries::new())
-    })
+pub(super) fn coreclr_builtin_declarations_with(
+    before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
+    after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
+) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
+    coreclr_declarations(
+        &EditorPluginPaths::default(),
+        None,
+        &|_| Ok(()),
+        before_stop,
+        after_stop,
+    )
 }
 
 pub(super) fn coreclr_declarations(
     plugin_paths: &EditorPluginPaths,
     window_state: Option<&super::EditorWindowStateLocation>,
     validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-    before_stop: &dyn Fn(),
+    before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
     after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
 ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
     let _load = STARTUP_LOAD_GATE.lock().unwrap_or_else(|error| error.into_inner());
@@ -199,7 +206,7 @@ pub(super) fn coreclr_declarations(
         // commit or free below.
         let candidate = parse_declarations(unsafe { result_json(result_ptr, result_len) }?)?;
         validate(&candidate)?;
-        before_stop();
+        before_stop()?;
         let code = stop();
         persist_captured_window_state(runtime, &editor_dll);
         if code != 0 {

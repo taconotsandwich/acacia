@@ -11,7 +11,7 @@ impl DeclarationProducer for FailAfterStopProducer {
         &self,
         request: DeclarationLoadRequest<'_>,
         validate: &dyn Fn(&ManagedEditorDeclarations) -> Result<(), ManagedEditorLoadError>,
-        before_stop: &dyn Fn(),
+        before_stop: &dyn Fn() -> Result<(), ManagedEditorLoadError>,
         _after_stop: &dyn Fn() -> Result<NativeLibraries, ManagedEditorLoadError>,
     ) -> Result<ManagedEditorDeclarations, ManagedEditorLoadError> {
         CoreClrDeclarationProducer.reload_declarations(request, validate, before_stop, &|| {

@@ -359,15 +359,24 @@ impl ExtensionEditorCode {
         arguments: Value,
         stop_on_failure: bool,
     ) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
+        let mut managed = Some(managed);
         let mut values = Vec::new();
-        if let Some(code) = &self.managed {
-            values.extend(managed(code.as_ref()).unwrap_or_else(|error| vec![error.to_string()]));
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let (Some(code), Some(run)) = (&self.managed, managed.take()) {
+                        values.extend(run(code.as_ref()).unwrap_or_else(|error| vec![error.to_string()]));
+                    }
+                }
+                ExtensionProvider::Linked => {
+                    values.extend(self.rust(operation, &arguments, stop_on_failure));
+                }
+                ExtensionProvider::Native => {}
+            }
+            if stop_on_failure && !values.is_empty() {
+                break;
+            }
         }
-
-        if stop_on_failure && !values.is_empty() {
-            return Ok(values);
-        }
-        values.extend(self.rust(operation, &arguments, stop_on_failure));
         Ok(values)
     }
 }
@@ -395,23 +404,33 @@ impl EditorCode for ExtensionEditorCode {
             self.native.raise(event);
         }
         let mut failures = Vec::new();
-        if let Some(code) = &self.managed
-            && code.has_subscribers(kind)
-            && let Err(error) = code.raise(event)
-        {
-            failures.push(error.to_string());
-        }
-        let subscribed_rust: Vec<_> = self
-            .rust
-            .iter()
-            .filter(|editor| editor.has_event_subscribers(kind))
-            .collect();
-        if !subscribed_rust.is_empty() {
-            let arguments: Value = serde_json::from_str(&event.to_json())?;
-            for editor in subscribed_rust {
-                failures.extend(
-                    strings(editor.call("event", arguments.clone())).unwrap_or_else(|error| vec![error.to_string()]),
-                );
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let Some(code) = &self.managed
+                        && code.has_subscribers(kind)
+                        && let Err(error) = code.raise(event)
+                    {
+                        failures.push(error.to_string());
+                    }
+                }
+                ExtensionProvider::Linked => {
+                    let subscribed_rust: Vec<_> = self
+                        .rust
+                        .iter()
+                        .filter(|editor| editor.has_event_subscribers(kind))
+                        .collect();
+                    if !subscribed_rust.is_empty() {
+                        let arguments: Value = serde_json::from_str(&event.to_json())?;
+                        for editor in subscribed_rust {
+                            failures.extend(
+                                strings(editor.call("event", arguments.clone()))
+                                    .unwrap_or_else(|error| vec![error.to_string()]),
+                            );
+                        }
+                    }
+                }
+                ExtensionProvider::Native => {}
             }
         }
         Ok(acacia_editor_protocol::join_failures(failures)?)
@@ -422,23 +441,32 @@ impl EditorCode for ExtensionEditorCode {
     fn disabled_commands(&self) -> Result<Vec<String>, crate::editor_events::EditorCodeError> {
         let mut disabled = Vec::new();
         let mut failures = Vec::new();
-        if let Some(code) = &self.managed {
-            match code.disabled_commands() {
-                Ok(commands) => disabled.extend(commands),
-                Err(error) => failures.push(self.unreadable(ExtensionProvider::CoreClr, &error, &mut disabled)),
-            }
-        }
-        for editor in &self.rust {
-            match validators(editor) {
-                Ok((commands, validator_failures)) => {
-                    disabled.extend(commands);
-                    failures.extend(
-                        validator_failures.into_iter().map(|failure| {
-                            acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions")
-                        }),
-                    );
+        for provider in ExtensionProvider::CODE_START_ORDER {
+            match provider {
+                ExtensionProvider::CoreClr => {
+                    if let Some(code) = &self.managed {
+                        match code.disabled_commands() {
+                            Ok(commands) => disabled.extend(commands),
+                            Err(error) => {
+                                failures.push(self.unreadable(ExtensionProvider::CoreClr, &error, &mut disabled))
+                            }
+                        }
+                    }
                 }
-                Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
+                ExtensionProvider::Linked => {
+                    for editor in &self.rust {
+                        match validators(editor) {
+                            Ok((commands, validator_failures)) => {
+                                disabled.extend(commands);
+                                failures.extend(validator_failures.into_iter().map(|failure| {
+                                    acacia_editor::state::ConsoleEntry::error(failure, "Rust editor extensions")
+                                }));
+                            }
+                            Err(error) => failures.push(self.unreadable(editor.provider(), &error, &mut disabled)),
+                        }
+                    }
+                }
+                ExtensionProvider::Native => {}
             }
         }
         if let Some(session) = self.session.upgrade()
