@@ -121,7 +121,7 @@ impl Scene {
     }
 
     fn node_position(&self) -> Option<Vec3> {
-        self.renderer.selected_world_position()
+        self.renderer.selected_world_pose().map(|pose| pose.position)
     }
 }
 

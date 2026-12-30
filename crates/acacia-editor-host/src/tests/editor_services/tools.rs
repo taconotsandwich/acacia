@@ -53,6 +53,9 @@ fn universal_and_rect_activate_as_builtin_tools_without_extension_lookup() {
         .filter(|entry| entry.level != acacia_editor::state::ConsoleLevel::Info)
         .map(|entry| entry.message.clone())
         .collect();
-    assert!(errors.is_empty(), "unexpected warning/error console entries: {errors:?}");
+    assert!(
+        errors.is_empty(),
+        "unexpected warning/error console entries: {errors:?}"
+    );
     services.shutdown_with_host();
 }

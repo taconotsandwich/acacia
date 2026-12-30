@@ -76,7 +76,8 @@ idle timeout.
 
 ## Testing
 
-- `src/tests/editor/`: session logs, replay, and
+- `src/tests/editor/`: session logs, replay, `headless_tools` (end-to-end
+  headless Universal and Rect pointer drags on editor state), and
   `route_threading_parity`, which runs a project workflow on the session
   thread and in-thread and compares them.
 - `src/tests/route_registry/`: descriptor, generated `RouteIds.g.cs`

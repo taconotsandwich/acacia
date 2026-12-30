@@ -31,14 +31,6 @@ impl ViewportRenderer {
         self.selection.iter().filter_map(|node| self.entity_of(node))
     }
 
-    /// World-space position the gizmo sits at: the selected node's world
-    /// transform from the preview world, or `None` when nothing resolvable is
-    /// selected — including a general node, which carries no transform of any
-    /// kind, so the gizmo draws nothing and hit-tests/drags no-op.
-    pub(super) fn selected_world_position(&self) -> Option<Vec3> {
-        self.selected_world_pose().map(|pose| pose.position)
-    }
-
     /// World-space pose (position, rotation, scale) of the selected node, or `None`
     /// when nothing resolvable with a transform is selected.
     pub(super) fn selected_world_pose(&self) -> Option<NodePose3D> {

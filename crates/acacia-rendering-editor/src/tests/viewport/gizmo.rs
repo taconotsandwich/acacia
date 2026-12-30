@@ -22,12 +22,15 @@ fn selection_keeps_every_node_and_binds_the_gizmo_to_the_last() {
     assert_eq!(renderer.selection(), selection);
     assert_eq!(renderer.selected_node_id(), Some("b"));
     assert_eq!(renderer.selected_entities().collect::<Vec<_>>(), vec![first, active]);
-    assert_eq!(renderer.selected_world_position(), Some(Vec3::new(3.0, 1.0, 0.0)));
+    assert_eq!(
+        renderer.selected_world_pose().map(|pose| pose.position),
+        Some(Vec3::new(3.0, 1.0, 0.0))
+    );
 
     renderer.set_selection(&[]);
     assert_eq!(renderer.selected_node_id(), None);
     assert_eq!(renderer.selected_entities().count(), 0);
-    assert_eq!(renderer.selected_world_position(), None);
+    assert_eq!(renderer.selected_world_pose().map(|pose| pose.position), None);
 }
 
 #[test]
