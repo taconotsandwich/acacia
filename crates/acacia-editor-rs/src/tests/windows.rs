@@ -381,3 +381,102 @@ fn window_repaint_increments_snapshot_count_and_rejects_retired_handles() {
         .unwrap();
     REPAINT_HANDLE.with(|kept| kept.borrow_mut().take());
 }
+
+#[derive(Default)]
+struct BrokenRestore;
+
+#[editor_window(id = "test.broken_restore")]
+impl EditorWindow for BrokenRestore {
+    fn restore_fields(&mut self, _: &[u8]) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+        Err("non-recoverable restore failure".into())
+    }
+}
+
+#[test]
+fn schema_mismatch_warns_and_reopens_window_with_defaults_while_other_errors_still_fail() {
+    let calls = Calls::default();
+    let fail = Rc::new(Cell::new(false));
+    let old = session(&calls, &fail);
+    old.call("windowOpen", &json!("test.palette")).unwrap();
+    old.call("windowVisibility", &json!(["test.palette"])).unwrap();
+    old.call("windowUpdate", &json!(0)).unwrap();
+    old.call("windowUpdate", &json!(25)).unwrap();
+    let captured = old.call("windowCapture", &Value::Null).unwrap();
+    old.shutdown();
+
+    let encode = |entries: &[(&str, acacia_binary::Value)]| {
+        let table: acacia_binary::Table = entries
+            .iter()
+            .map(|(key, value)| ((*key).to_owned(), value.clone()))
+            .collect();
+        acacia_binary::binary_value::encode_table(&table).unwrap()
+    };
+
+    for (fields, expected_path) in [
+        (
+            encode(&[
+                ("value", acacia_binary::Value::Integer(9)),
+                ("obsolete", acacia_binary::Value::Integer(1)),
+            ]),
+            "obsolete",
+        ),
+        (
+            encode(&[("value", acacia_binary::Value::String("wrong".into()))]),
+            "value",
+        ),
+    ] {
+        names(&calls);
+        let mut bad = captured.clone();
+        bad["windows"][0]["fields"] = json!(fields);
+        bad["windows"][0]["title"] = json!("Stale Custom Title");
+
+        let next = session(&calls, &fail);
+        let restore_warnings = next.call("windowRestore", &bad).unwrap();
+        let warnings = restore_warnings.as_array().unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        let warning = warnings[0].as_str().unwrap();
+        assert!(warning.contains("test.palette"), "{warning}");
+        assert!(warning.contains(expected_path), "{warning}");
+
+        let resume_warnings = next.call("windowResume", &Value::Null).unwrap();
+        assert_eq!(resume_warnings, json!([]));
+        assert_eq!(*calls.borrow(), [("enable".into(), 0), ("gui".into(), 0)]);
+        let snap = snapshot(&next);
+        let open = snap["open"].get("test.palette").expect("window must reopen");
+        assert_eq!(open["title"], "");
+        next.shutdown();
+    }
+
+    let mut non_recoverable = captured.clone();
+    non_recoverable["windows"][0]["id"] = json!("test.broken_restore");
+    non_recoverable["windows"][0]["declarationId"] = json!("test.broken_restore");
+    let next = session(&calls, &fail);
+    let restore_warnings = next.call("windowRestore", &non_recoverable).unwrap();
+    let warnings = restore_warnings.as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0]
+            .as_str()
+            .unwrap()
+            .contains("non-recoverable restore failure"),
+        "{warnings:?}"
+    );
+    next.call("windowResume", &Value::Null).unwrap();
+    assert!(snapshot(&next)["open"].get("test.broken_restore").is_none());
+    next.shutdown();
+
+    let mut duplicate = captured.clone();
+    let first = duplicate["windows"][0].clone();
+    duplicate["windows"].as_array_mut().unwrap().push(first);
+    let next = session(&calls, &fail);
+    let restore_warnings = next.call("windowRestore", &duplicate).unwrap();
+    let warnings = restore_warnings.as_array().unwrap();
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(
+        warnings[0].as_str().unwrap().contains("Duplicate restored window id"),
+        "{warnings:?}"
+    );
+    next.call("windowResume", &Value::Null).unwrap();
+    assert_eq!(snapshot(&next)["open"].as_object().unwrap().len(), 1);
+    next.shutdown();
+}
