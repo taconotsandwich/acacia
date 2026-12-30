@@ -49,6 +49,13 @@ fn expand_inner(attr: TokenStream, item: TokenStream) -> syn::Result<TokenStream
             impl #SCRIPT_API::ProjectSettingsType for #ident {
                 const KEY: &'static str = #key;
             }
+
+            #[#SCRIPT_API::linkme::distributed_slice(
+                #SCRIPT_API::PROJECT_SETTINGS_CLAIMS
+            )]
+            #[linkme(crate = #SCRIPT_API::linkme)]
+            static __ACACIA_PROJECT_SETTINGS_CLAIM: fn() -> #SCRIPT_API::RustProjectSettingsClaim<'static> =
+                #SCRIPT_API::build_project_settings_claim::<#ident>;
         };
     })
 }
@@ -71,6 +78,8 @@ mod tests {
         .unwrap();
         let text = out.to_string();
         assert!(text.contains("ProjectSettingsType"));
+        assert!(text.contains("PROJECT_SETTINGS_CLAIMS"));
+        assert!(text.contains("build_project_settings_claim"));
         assert!(text.contains("\"combat\""));
     }
 

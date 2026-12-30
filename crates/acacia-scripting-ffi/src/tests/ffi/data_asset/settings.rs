@@ -267,3 +267,107 @@ fn pre_cache_project_settings_rejects_ambiguous_managed_only_keys() {
     );
     assert!(LOAD_CALLS.lock().unwrap().is_empty());
 }
+
+#[test]
+fn register_project_settings_enforces_engine_and_duplicate_rules() {
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    let mut world = acacia_ecs::World::new();
+    let mut registry = acacia_app::SettingsRegistry::new();
+    registry.register::<acacia_app::PlayerSettings>();
+    registry.register::<acacia_app::ZoneLayerSettings>();
+    world.insert_resource(registry);
+
+    let register = |key: &str, ty: &str| {
+        // SAFETY: `key` and `ty` are live UTF-8 slices for their exact byte lengths.
+        unsafe {
+            crate::ffi::data_asset::acacia_data_register_project_settings(
+                key.as_ptr(),
+                key.len() as i32,
+                ty.as_ptr(),
+                ty.len() as i32,
+            )
+        }
+    };
+
+    acacia_scripting_core::ffi::world_ptr::enter_world(&mut world, |_| {
+        assert_eq!(register("combat", "CombatSettings"), StatusCode::Ok);
+        // Same class re-registering is idempotent.
+        assert_eq!(register("combat", "CombatSettings"), StatusCode::Ok);
+        // Different C# class on same key is refused naming both.
+        assert_eq!(register("combat", "OtherCombat"), StatusCode::InvalidArgument);
+        let err = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(err.contains("CombatSettings") && err.contains("OtherCombat"), "{err}");
+
+        // Matching engine class succeeds; mismatched engine class fails naming both.
+        assert_eq!(register("player", "PlayerSettingsAsset"), StatusCode::Ok);
+        assert_eq!(register("player", "FakePlayerSettings"), StatusCode::InvalidArgument);
+        let err = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(
+            err.contains("PlayerSettingsAsset") && err.contains("FakePlayerSettings"),
+            "{err}"
+        );
+
+        // Engine provider with no C# class refuses any C# claim naming key and class.
+        assert_eq!(register("zone_layers", "FakeZones"), StatusCode::InvalidArgument);
+        let err = acacia_scripting_core::error_buffer::peek_last_error();
+        assert!(err.contains("zone_layers") && err.contains("FakeZones"), "{err}");
+    })
+    .unwrap();
+}
+
+#[test]
+fn pre_cache_settings_tables_handles_custom_csharp_and_rust_claims_and_strips_order_key() {
+    let _guard = PRE_CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    reset_for_test();
+
+    let mut world = acacia_ecs::World::new();
+    world.insert_resource(acacia_app::SettingsRegistry::new());
+    install_test_data_bridge(&mut world, &["CombatSettings"]);
+    world
+        .resource_mut::<acacia_scripting_core::data_store::DataAssetStore>()
+        .register_project_settings("combat".into(), "CombatSettings".into())
+        .unwrap();
+
+    let mut data = decode_table(&bake("max_combo = 7\n"));
+    data.insert(
+        acacia_app::settings::SETTINGS_TABLE_ORDER_KEY.into(),
+        acacia_binary::Value::Array(Vec::new()),
+    );
+    let rust_only_claim = acacia_app::RustProjectSettingsClaim {
+        key: "rust_only",
+        type_name: "game::RustOnlySettings",
+        header: "RustOnlySettings",
+        validate: |_| Ok(()),
+    };
+    let settings = [
+        acacia_app::settings::SettingsFile {
+            scope: acacia_app::SettingsScope::Project,
+            key: "combat".into(),
+            path: "settings/project/combat.acaciadata".into(),
+            data,
+        },
+        acacia_app::settings::SettingsFile {
+            scope: acacia_app::SettingsScope::Project,
+            key: "rust_only".into(),
+            path: "settings/project/rust_only.acaciadata".into(),
+            data: decode_table(&bake("type = \"RustOnlySettings\"\nvalue = 1\n")),
+        },
+    ];
+
+    let cached =
+        crate::ffi::data_asset::pre_cache_settings_tables_with_native_claims(&mut world, &settings, &[rust_only_claim])
+            .unwrap();
+    assert_eq!(cached, 1);
+    let calls = LOAD_CALLS.lock().unwrap();
+    assert_eq!(calls.len(), 1);
+    assert_eq!(
+        calls[0].0,
+        acacia_core::AssetId::from_stable_name("settings://combat").to_string()
+    );
+    let decoded = decode_table(&calls[0].1);
+    assert_eq!(decoded["type"].as_str(), Some("CombatSettings"));
+    assert_eq!(decoded["max_combo"].as_integer(), Some(7));
+    assert!(!decoded.contains_key(acacia_app::settings::SETTINGS_TABLE_ORDER_KEY));
+}

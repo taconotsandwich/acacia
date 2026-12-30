@@ -51,4 +51,18 @@ fn project_settings_macro_works_in_either_attribute_order_and_reads_staged_value
 
     let loaded_audio = harness.ctx(entity, |ctx| ProjectSettings::get::<AudioBalanceSettings>(ctx).unwrap());
     assert_eq!(loaded_audio, AudioBalanceSettings { gain: 0.75 });
+
+    // Linked claims carry key, canonical type name, and strict validator.
+    let claims = acacia_script_host::collect_linked_project_settings_claims();
+    let combat_claim = claims
+        .iter()
+        .find(|claim| claim.key == "combat")
+        .expect("combat claim must be in PROJECT_SETTINGS_CLAIMS");
+    assert!(combat_claim.type_name.ends_with("::CombatSettings"));
+    assert!((combat_claim.validate)(&combat).is_ok());
+
+    let mut bad_combat = combat;
+    bad_combat.insert("bogus_field".to_string(), Value::Integer(1));
+    let err = (combat_claim.validate)(&bad_combat).expect_err("strict validator rejects unknown field");
+    assert!(err.contains("bogus_field"), "got: {err}");
 }

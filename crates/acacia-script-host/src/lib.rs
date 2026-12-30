@@ -156,6 +156,19 @@ pub fn collect_linked_options_schemas() -> alloc::vec::Vec<ctx::PersistenceTypeS
     schemas
 }
 
+/// Collect every [`acacia_app::RustProjectSettingsClaim`] declared via
+/// `#[project_settings("key")]` in this image.
+#[cfg(feature = "plugin")]
+pub fn collect_linked_project_settings_claims() -> alloc::vec::Vec<acacia_app::RustProjectSettingsClaim<'static>> {
+    let mut claims: alloc::vec::Vec<_> = export::PROJECT_SETTINGS_CLAIMS.iter().map(|build| build()).collect();
+    claims.sort_by(|left, right| {
+        left.key
+            .cmp(right.key)
+            .then_with(|| left.type_name.cmp(right.type_name))
+    });
+    claims
+}
+
 #[cfg(test)]
 #[path = "tests/mod.rs"]
 mod tests;

@@ -20,11 +20,15 @@ pub use files::{SettingsDecodeError, SettingsScope, decode_settings_table};
 pub use files::{SettingsFile, SettingsScanError, scan_settings_dir};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
 pub use files::{is_authoring_only_settings, scan_authored_settings_dir};
+pub use load::{
+    PendingProjectSetting, PendingProjectSettings, ProjectSettingsClaims, RustProjectSettingsClaim, SettingsEntry,
+    SettingsLoadReport, UnownedProjectSettings, finalize_project_settings, load_scoped_settings_entries,
+    load_scoped_settings_tables, load_settings_tables, validate_project_settings_claims,
+};
 #[cfg(feature = "std")]
-pub use load::load_all_settings;
+pub use load::{load_all_settings, load_all_settings_with_policy};
 #[cfg(any(feature = "authoring", all(test, feature = "std")))]
-pub use load::load_authored_runtime_settings;
-pub use load::{SettingsLoadReport, load_scoped_settings_tables, load_settings_tables};
+pub use load::{load_authored_runtime_settings, load_authored_runtime_settings_with_policy};
 
 /// Field type used by the settings UI to select the appropriate widget.
 #[cfg(any(feature = "authoring", test))]
@@ -129,6 +133,41 @@ pub fn take_settings_type(table: &mut Table, type_name: Option<&str>) -> Result<
         Some(expected) => Err(invalid(format!("expected '{expected}', found '{found}'"))),
         None => Err(invalid(format!("no C# class reads these settings, found '{found}'"))),
     }
+}
+
+/// Remove the `type` key a script-owned settings file holds beside its fields.
+/// A file may omit `type`; if present it must be a string naming one of the
+/// registered C# or Rust types in `allowed_types` that claim this key.
+pub fn take_script_settings_type(table: &mut Table, allowed_types: &[&str]) -> Result<(), SettingsError> {
+    let invalid = |message: String| SettingsError::InvalidValue {
+        field: String::from(SETTINGS_TYPE_KEY),
+        message,
+    };
+    let Some(found) = table.remove(SETTINGS_TYPE_KEY) else {
+        return Ok(());
+    };
+    let Value::String(found) = found else {
+        return Err(invalid(String::from("expected a string")));
+    };
+    if allowed_types.iter().any(|allowed| *allowed == found) {
+        return Ok(());
+    }
+    let mut expected = Vec::new();
+    for allowed in allowed_types {
+        if !expected.contains(allowed) {
+            expected.push(*allowed);
+        }
+    }
+    let expected_desc = match expected.as_slice() {
+        [] => String::from("no script type"),
+        [only] => format!("'{only}'"),
+        many => many
+            .iter()
+            .map(|name| format!("'{name}'"))
+            .collect::<Vec<_>>()
+            .join(" or "),
+    };
+    Err(invalid(format!("expected {expected_desc}, found '{found}'")))
 }
 
 /// Trait implemented by subsystem config structs to participate in the unified
@@ -258,6 +297,10 @@ impl ProjectSettingsTables {
 
     pub fn insert_bytes(&mut self, id: AssetId, bytes: Vec<u8>) {
         self.tables.insert(*id.value().as_bytes(), bytes);
+    }
+
+    pub fn remove(&mut self, id: AssetId) -> Option<Vec<u8>> {
+        self.tables.remove(id.value().as_bytes())
     }
 
     pub fn insert_table(&mut self, key: &str, table: &Table) -> Result<(), BinaryError> {

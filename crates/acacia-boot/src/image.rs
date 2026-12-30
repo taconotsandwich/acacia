@@ -1,8 +1,7 @@
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
-use acacia_app::{SettingsScope, decode_settings_table};
-use acacia_binary::Table;
+use acacia_app::{SettingsEntry, SettingsScope, decode_settings_table};
 use acacia_loader::{ContentImage, RuntimeManifest};
 
 use crate::BootError;
@@ -22,7 +21,7 @@ pub enum ScopedSettingPathError {
 #[derive(Debug)]
 pub struct BootContent<'a> {
     pub manifest: RuntimeManifest,
-    pub settings: Vec<(SettingsScope, String, Table)>,
+    pub settings: Vec<SettingsEntry>,
     pub startup_node: Option<(String, &'a [u8])>,
 }
 
@@ -38,7 +37,12 @@ pub fn decode_boot_content(bytes: &[u8]) -> Result<BootContent<'_>, BootError> {
             .ok_or_else(|| BootError::SettingMissing(path.clone()))?;
         let table =
             decode_settings_table(payload).map_err(|error| BootError::Settings(alloc::format!("{path}: {error}")))?;
-        settings.push((scope, key, table));
+        settings.push(SettingsEntry {
+            scope,
+            key,
+            source: path.clone(),
+            table,
+        });
     }
 
     let startup_node = manifest

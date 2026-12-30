@@ -144,13 +144,13 @@ pub(crate) fn boot_project(
         StartupError::record(app, format!("failed to mount runtime asset data: {err}"));
         return;
     }
-    // Apply project settings (e.g. the InputSettings action map) from
-    // `<data_dir>/settings/project/*.acaciadata`. The CLI stages this directory
-    // under `data/` so the actions behind the generated input handles used by
-    // gameplay scripts read the project's authored bindings instead of
-    // defaults. `load_all_settings` scans `<project_path>/settings/project/`,
-    // so the directory that *contains* `settings/project/` is `data_dir`.
-    let settings_report = acacia_app::load_all_settings(&mut app.world, data_dir);
+    // Apply engine settings (e.g. the InputSettings action map) from
+    // `<data_dir>/settings/{player,project}/*.acaciadata`. Project-scope files
+    // whose keys have no engine provider wait in `PendingProjectSettings` until
+    // C# and Rust scripts register their `[ProjectSettings]`/`#[project_settings]`
+    // claims below.
+    let settings_report =
+        acacia_app::load_all_settings_with_policy(&mut app.world, data_dir, acacia_app::UnownedProjectSettings::Defer);
     if !settings_report.is_success() {
         StartupError::record(
             app,
@@ -210,6 +210,16 @@ pub(crate) fn boot_project(
         StartupError::record(app, format!("failed to wire native Rust scripts: {err}"));
         return;
     }
+    // Finalize script-claimed `settings/project/*.acaciadata` files once both
+    // C# and Rust scripts have registered and before any script callback runs.
+    let script_settings_report = crate::finalize_runtime_project_settings(&mut app.world);
+    if !script_settings_report.is_success() {
+        StartupError::record(
+            app,
+            format!("failed to load project settings: {}", script_settings_report.summary()),
+        );
+        return;
+    }
     // Pre-populate DataBridge with every .acaciadata before scripts run so
     // Assets.Load<T : AcaciaData> from inside Update short-circuits at
     // DataBridge.GetCached and avoids the nested-FFI world-borrow path.
@@ -220,13 +230,19 @@ pub(crate) fn boot_project(
         StartupError::record(app, error.to_string());
         return;
     }
-    // Cache C#-consumed project settings into the managed DataBridge under their
-    // `settings://<stem>` stable ids. Native providers were already applied as
-    // resources by `load_all_settings`; this mirror feeds `ProjectSettings.Get<T>()`.
+    // Cache C#-consumed project settings (engine and script-owned) into the
+    // managed DataBridge under their `settings://<stem>` stable ids.
     #[cfg(feature = "scripting")]
-    if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings(&mut app.world, data_dir) {
-        StartupError::record(app, error.to_string());
-        return;
+    {
+        let native_claims = crate::runtime_native_project_settings_claims(&app.world);
+        if let Err(error) = acacia_script_cs::ffi::data_asset::pre_cache_project_settings_with_native_claims(
+            &mut app.world,
+            data_dir,
+            &native_claims,
+        ) {
+            StartupError::record(app, error.to_string());
+            return;
+        }
     }
     // The camera renderers assemble before the startup node and the first
     // frame, from what the plugins registered and the renderers the build

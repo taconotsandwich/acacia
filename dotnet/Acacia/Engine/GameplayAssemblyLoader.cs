@@ -193,6 +193,7 @@ internal static partial class GameplayAssemblyLoader
         BehaviorTaskRegistry.ReleaseGameplayAssembly(context);
 #endif
         DataBridge.ReleaseGameplayAssembly(context);
+        ProjectSettings.ReleaseGameplayAssembly(context);
         ScriptRuntime.ClearManagedScriptFactories();
         ScriptReferenceRuntime.ResetForReload();
         GeneratedReferenceFactoryRegistration.RegisterAll();

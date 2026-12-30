@@ -425,6 +425,30 @@ public sealed partial class ScriptHarnessTests
     }
 
     [Fact]
+    public void InsertResource_LoadsCustomProjectSettings_RejectsUnknownField_AndEvictsOnDispose()
+    {
+        if (!HarnessIsAvailable())
+            return;
+        using (var harness = new ScriptHarness())
+        {
+            ScriptRuntime.RegisterDataType(0x5C21_7A0E_4A11_0042UL, nameof(ScriptHarnessCustomSettings));
+            Assert.Equal(1, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+            harness.InsertResource("harness_custom", new Dictionary<string, object> { ["max_combo"] = 9L });
+            Assert.Equal(9, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+
+            var unknown = Assert.Throws<InvalidOperationException>(() =>
+                harness.InsertResource(
+                    "harness_custom",
+                    new Dictionary<string, object> { ["max_combo"] = 9L, ["bogus_field"] = 3L }
+                )
+            );
+            Assert.Contains("bogus_field", unknown.Message);
+        }
+
+        Assert.Equal(1, ProjectSettings.Get<ScriptHarnessCustomSettings>().MaxCombo);
+    }
+
+    [Fact]
     public void AddComponent_Adds_An_Engine_Component_At_Its_Defaults_As_The_Editor_Does()
     {
         if (!AuthoringIsAvailable())
@@ -476,9 +500,7 @@ public sealed partial class ScriptHarnessTests
 
         System.Numerics.Vector2 worldPt = pt.TransformPoint(new System.Numerics.Vector2(0.5f, -1f));
         Assert.True((worldPt - new System.Numerics.Vector2(3f, 3f)).Length() < 1e-4f);
-        Assert.True(
-            (pt.InverseTransformPoint(worldPt) - new System.Numerics.Vector2(0.5f, -1f)).Length() < 1e-4f
-        );
+        Assert.True((pt.InverseTransformPoint(worldPt) - new System.Numerics.Vector2(0.5f, -1f)).Length() < 1e-4f);
         Assert.True(
             (pt.TransformDirection(System.Numerics.Vector2.UnitX) - System.Numerics.Vector2.UnitY).Length() < 1e-4f
         );
@@ -649,4 +671,10 @@ internal sealed partial class ScriptHarnessTargetedReceiverScript : AcaciaScript
     internal List<int> Received { get; } = new();
 
     public void Handle(TargetedDestroyEvent value) => Received.Add(value.Id);
+}
+
+[ProjectSettings("harness_custom")]
+internal sealed partial class ScriptHarnessCustomSettings : AcaciaDataAsset
+{
+    public int MaxCombo = 1;
 }

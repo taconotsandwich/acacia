@@ -123,7 +123,7 @@ pub fn is_authoring_only_settings(scope: SettingsScope, key: &str) -> bool {
 }
 
 /// A loaded `.acaciadata` file from a project-owned settings scope.
-#[derive(Debug)]
+#[derive(Clone, Debug)]
 #[cfg(feature = "std")]
 pub struct SettingsFile {
     pub scope: SettingsScope,

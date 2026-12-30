@@ -86,17 +86,40 @@ pub(super) fn engine_packages(project_root: &Path, role: RuntimeRole) -> Result<
     ))
 }
 
-/// Load the project's authored settings into the game of `role`, but for the
-/// files whose providers only packages it doesn't run register.
+/// Load the project's authored engine settings into the game of `role`,
+/// deferring project-scope files without an engine provider until scripts
+/// register their claims.
 pub(super) fn load_settings(
     app: &mut App,
     project_root: &Path,
     role: RuntimeRole,
 ) -> Result<Vec<SettingsFile>, PlayError> {
     let running = engine_packages(project_root, role)?;
-    acacia_app::load_authored_runtime_settings(&mut app.world, project_root, |key| {
-        engine_packages_read_settings(&running, key)
-    })
+    acacia_app::load_authored_runtime_settings_with_policy(
+        &mut app.world,
+        project_root,
+        |key| engine_packages_read_settings(&running, key),
+        acacia_app::UnownedProjectSettings::Defer,
+    )
+    .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))
+}
+
+/// Load the project's authored engine settings for a script-less preview
+/// (offscreen render), leaving out project-scope files no engine provider
+/// owns while still refusing unowned player-scope files and malformed engine
+/// settings.
+pub(super) fn load_preview_settings(
+    app: &mut App,
+    project_root: &Path,
+    role: RuntimeRole,
+) -> Result<Vec<SettingsFile>, PlayError> {
+    let running = engine_packages(project_root, role)?;
+    acacia_app::load_authored_runtime_settings_with_policy(
+        &mut app.world,
+        project_root,
+        |key| engine_packages_read_settings(&running, key),
+        acacia_app::UnownedProjectSettings::Skip,
+    )
     .map_err(|report| PlayError::backend(format!("failed to load settings: {}", report.summary())))
 }
 

@@ -32,7 +32,7 @@ Package: `acacia-core`. Zone: runtime.
 | `native_script_claims`, `native_script_methods` | Rust script ids and methods published for the managed side |
 | `managed_script_store`, `script_slot`, `managed_component`, `script_mutation` | Managed script instances per entity, their GC handles and fixed blobs, the mutation journal |
 | `script_teardown`, `script_fatal`, `bootstrap_error`, `play_load_error`, `report_slot` | Despawn teardown and the detach hooks (`register_detach_hook`), run for one attachment of a script of either language by `run_attachment_detach_hooks` and for managed ones by `run_detach_hooks` and `run_entity_detach_hooks`, engine-access fatals, process-wide failure messages |
-| `assets`, `requested_assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world (`store_loader_handle` writes a table handle's loader handle into a caller's typed slot), package-registered asset request ids, data assets, deferred node spawns, `NATIVE_ZONE_SCHEMAS` (`ZoneSchemaError`) |
+| `assets`, `requested_assets`, `data_store`, `data_dispatch`, `spawn`, `zone_schema_records` | Asset operations over an explicit world (`store_loader_handle` writes a table handle's loader handle into a caller's typed slot), package-registered asset request ids, data assets and managed `[ProjectSettings]` claims, deferred node spawns, `NATIVE_ZONE_SCHEMAS` (`ZoneSchemaError`) |
 
 ## Key types
 

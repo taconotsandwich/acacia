@@ -46,6 +46,11 @@ use super::coreclr::{ManagedCoreClrRuntimeResource, coreclr_runtime_config, core
 #[cfg(not(target_arch = "wasm32"))]
 use super::retry::ManagedScriptRetrySnapshot;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) struct SessionSettingsFiles(pub(super) Vec<acacia_app::settings::SettingsFile>);
+#[cfg(not(target_arch = "wasm32"))]
+impl acacia_ecs::Resource for SessionSettingsFiles {}
+
 /// Load the C# scripts built into `scripts_dir` into `app`, for a Play session
 /// a host drives outside the player's own boot, such as the editor's.
 ///
@@ -136,12 +141,24 @@ pub fn load_managed_play(
         app.world.insert_resource(dispatcher);
         app.world.insert_resource(data_dispatcher);
 
+        app.world.insert_resource(SessionSettingsFiles(settings.to_vec()));
+        let settings_report = crate::finalize_runtime_project_settings(&mut app.world);
+        if !settings_report.is_success() {
+            return Err(acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(
+                format!("failed to load settings: {}", settings_report.summary()),
+            ));
+        }
+
         cache_play_data(&mut app.world).map_err(|error| {
             acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
         })?;
-        acacia_script_cs::ffi::data_asset::pre_cache_settings_tables(&mut app.world, settings).map_err(|error| {
-            acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string())
-        })?;
+        let native_claims = crate::runtime_native_project_settings_claims(&app.world);
+        acacia_script_cs::ffi::data_asset::pre_cache_settings_tables_with_native_claims(
+            &mut app.world,
+            settings,
+            &native_claims,
+        )
+        .map_err(|error| acacia_script_cs::hosting::runtime::ScriptingError::ManagedLoadFailed(error.to_string()))?;
         Ok(())
     })?;
     Ok(true)

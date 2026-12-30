@@ -77,7 +77,7 @@ async fn build_web_app(
     config: RuntimeConfig,
     catalog: acacia_loader::BinaryCatalog,
     provider: acacia_loader::PackedMemoryProvider,
-    settings: Vec<(acacia_app::SettingsScope, String, acacia_binary::Table)>,
+    settings: Vec<acacia_app::SettingsEntry>,
     script_metadata: Option<(Vec<u8>, Vec<u8>)>,
     startup_node: Option<(String, Vec<u8>)>,
     canvas: &web_sys::HtmlCanvasElement,
@@ -148,7 +148,11 @@ async fn build_web_app(
         )
         .map_err(|err| RuntimeError::Web(format!("failed to configure persistence: {err}")))?;
         mount_asset_data_web(app, catalog, provider);
-        let settings_report = acacia_app::settings::load_scoped_settings_tables(&mut app.world, settings);
+        let settings_report = acacia_app::settings::load_scoped_settings_entries(
+            &mut app.world,
+            settings.clone(),
+            acacia_app::UnownedProjectSettings::Defer,
+        );
         if !settings_report.is_success() {
             return Err(RuntimeError::Web(format!(
                 "failed to load project settings: {}",
@@ -160,7 +164,7 @@ async fn build_web_app(
         plugins::base::start_audio_output(app, config);
 
         #[cfg(feature = "scripting")]
-        {
+        let managed_scripts = {
             if let Some((field_map, behavior_manifest)) = script_metadata {
                 install_web_script_metadata(app, &field_map, &behavior_manifest)?;
             }
@@ -169,6 +173,19 @@ async fn build_web_app(
                 acacia_script_cs::ffi::data_asset::pre_cache_acaciadata(&mut app.world, None)
                     .map_err(|error| RuntimeError::Web(error.to_string()))?;
             }
+            managed_scripts
+        };
+        let script_settings_report = crate::finalize_runtime_project_settings(&mut app.world);
+        if !script_settings_report.is_success() {
+            return Err(RuntimeError::Web(format!(
+                "failed to load project settings: {}",
+                script_settings_report.summary()
+            )));
+        }
+        #[cfg(feature = "scripting")]
+        if managed_scripts {
+            acacia_script_cs::ffi::data_asset::pre_cache_settings_entries(&mut app.world, &settings, &[])
+                .map_err(|error| RuntimeError::Web(error.to_string()))?;
         }
         // The camera renderers assemble before the startup node, as on the
         // native players.

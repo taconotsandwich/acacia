@@ -20,7 +20,7 @@ Package: `acacia-core`. Zone: runtime.
 |---|---|
 | `parse` (`data_args`, `field_args`, `presentation`) | `#[script]` and `#[data]` arguments, the struct and its `#[field]` markers |
 | `emit` (`fields`, `record`) | The record builder: field deserialization, metadata and defaults; callback probes, access lists, layout claims |
-| `serializable`, `options`, `project_settings`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; `#[project_settings("key")]` `ProjectSettingsType` binding; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
+| `serializable`, `options`, `project_settings`, `script_methods`, `inspector_attribute` | The value-tree codec by the managed generator's rules; `#[options]` schema registration; `#[project_settings("key")]` `ProjectSettingsType` binding and `PROJECT_SETTINGS_CLAIMS` registration; timeline method-call dispatch; the twin of a C# `InspectorAttribute` |
 | `editor`, `editor_types`, `editor_panels`, `editor_windows`, `editor_window_state` | The code and play-mode hooks, `menu_item`, `shortcut`, `draw_gizmo`; `overlay`, `settings_page`, `editor_window` and its window field capture |
 | `editor_inspectors`, `editor_runtime` | `component_editor`, `custom_field_drawer`, `field_drawer`; `editor_tool`, `graph_schema`, `graph_live_adapter`, `graph_node_preview_provider`, `asset_preview_provider`, `build_processor`, `asset_postprocessor` |
 | `route`, `syn_ext` | `route` and the `RouteSchema` derive; shared parsing helpers |

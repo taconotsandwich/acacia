@@ -100,14 +100,7 @@ public class TreeScriptRootTests
         public int TryGetLoadedCalls { get; private set; }
 
         public AssetHandle<T> Load(AssetRef<T> asset) =>
-            new(
-                asset,
-                handle: 0,
-                instance,
-                ownsHandle: false,
-                state: () => AssetState.Loaded,
-                progress: () => 1f
-            );
+            new(asset, handle: 0, instance, ownsHandle: false, state: () => AssetState.Loaded, progress: () => 1f);
 
         public bool TryGetLoaded(AssetRef<T> asset, [NotNullWhen(true)] out AssetHandle<T>? handle)
         {

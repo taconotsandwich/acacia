@@ -7,9 +7,9 @@ namespace Acacia.Engine.CompilerServices;
 [NoRustTwin("Generated or woven code calls this; Rust has no generator or weaver.")]
 public static class DataAssetRegistration
 {
-    /// <summary>Bind a <c>[ProjectSettings]</c> data asset type to its settings key.</summary>
-    public static void RegisterProjectSettings<T>(string name)
-        where T : AcaciaDataAsset, new() => ProjectSettings.RegisterGenerated<T>(name);
+    /// <summary>Bind a <c>[ProjectSettings]</c> data asset type to its settings key and type name.</summary>
+    public static void RegisterProjectSettings<T>(string name, string typeName)
+        where T : AcaciaDataAsset, new() => ProjectSettings.RegisterGenerated<T>(name, typeName);
 
     /// <summary>Register a generated <see cref="AcaciaDataAsset"/> subtype with its catalog type name.</summary>
     public static void RegisterDataAssetType<T>(string catalogTypeName)

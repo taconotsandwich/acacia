@@ -273,7 +273,7 @@ public partial class SourceGeneratorTests
             .SourceText.ToString();
         Assert.Contains(
             "global::Acacia.Engine.CompilerServices.DataAssetRegistration"
-                + ".RegisterProjectSettings<global::Game.ExactData>(\"exact-settings\")",
+                + ".RegisterProjectSettings<global::Game.ExactData>(\"exact-settings\", \"ExactData\")",
             exactRegistration,
             StringComparison.Ordinal
         );

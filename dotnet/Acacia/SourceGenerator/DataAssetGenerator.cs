@@ -347,7 +347,8 @@ namespace Acacia.SourceGenerator
                     sb.AppendLine(
                         "            global::Acacia.Engine.CompilerServices.DataAssetRegistration"
                             + $".RegisterProjectSettings<{d.CodeQualifiedName}>(\""
-                            + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\");"
+                            + $"{GeneratorStrings.LiteralBody(d.ProjectSettingsName)}\", \""
+                            + $"{GeneratorStrings.LiteralBody(d.SimpleName)}\");"
                     );
                 }
             }

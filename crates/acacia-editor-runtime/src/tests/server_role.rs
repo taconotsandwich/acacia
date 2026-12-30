@@ -402,9 +402,12 @@ fn a_session_of_either_role_refuses_settings_nothing_provides() {
         let error = backend
             .enter(PlaySessionStart::new(&node_world_at(1.0), project.path()))
             .expect_err("settings without a provider refuse the start");
-        assert_eq!(
-            error.to_string(),
-            "failed to load settings: Cannot load settings 'unowned': no registered settings provider owns that key"
+        let message = error.to_string();
+        assert!(message.contains("unowned"), "got: {message}");
+        assert!(message.contains("unowned.acaciadata"), "got: {message}");
+        assert!(
+            message.contains("no engine package and no script type reads it"),
+            "got: {message}"
         );
     }
 }

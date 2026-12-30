@@ -1,4 +1,5 @@
 using Acacia.Engine.Audio;
+using Acacia.Engine.CompilerServices;
 using Acacia.Engine.Input;
 using Acacia.Engine.Physics;
 using Acacia.Engine.Physics2D;
@@ -26,6 +27,39 @@ public partial class ProjectSettingsTests
     public void Get_ThrowsForNonSettingsType()
     {
         Assert.Throws<InvalidOperationException>(() => ProjectSettings.Get<TestDataAsset>());
+    }
+
+    [Fact]
+    public void RegisterProjectSettings_RejectsDuplicateDifferentClass_NamingBothTypes()
+    {
+        const string key = "unit_test_dup_key";
+        DataAssetRegistration.RegisterProjectSettings<DuplicateSettingsA>(key, nameof(DuplicateSettingsA));
+        try
+        {
+            // Re-registering the same class for the same key is idempotent.
+            DataAssetRegistration.RegisterProjectSettings<DuplicateSettingsA>(key, nameof(DuplicateSettingsA));
+            var error = Assert.Throws<InvalidOperationException>(() =>
+                DataAssetRegistration.RegisterProjectSettings<DuplicateSettingsB>(key, nameof(DuplicateSettingsB))
+            );
+            Assert.Contains(nameof(DuplicateSettingsA), error.Message);
+            Assert.Contains(nameof(DuplicateSettingsB), error.Message);
+            Assert.Contains(key, error.Message);
+        }
+        finally
+        {
+            ProjectSettings.UnregisterForTests<DuplicateSettingsA>(key, nameof(DuplicateSettingsA));
+        }
+    }
+
+    [Fact]
+    public void RegisterProjectSettings_RejectsAnotherClassClaimingEngineKey_NamingBothTypes()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            DataAssetRegistration.RegisterProjectSettings<RoguePlayerSettings>("player", nameof(RoguePlayerSettings))
+        );
+        Assert.Contains(nameof(PlayerSettingsAsset), error.Message);
+        Assert.Contains(nameof(RoguePlayerSettings), error.Message);
+        Assert.Contains("player", error.Message);
     }
 
     [Fact]
@@ -455,3 +489,9 @@ public partial class ProjectSettingsTests
         Assert.Empty(s.Validate());
     }
 }
+
+internal sealed partial class DuplicateSettingsA : AcaciaDataAsset;
+
+internal sealed partial class DuplicateSettingsB : AcaciaDataAsset;
+
+internal sealed partial class RoguePlayerSettings : AcaciaDataAsset;

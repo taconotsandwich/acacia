@@ -35,9 +35,7 @@ public class Transform2DPoseTests
         Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.TransformPoint), [typeof(Vector2)]));
         Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.InverseTransformPoint), [typeof(Vector2)]));
         Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.TransformDirection), [typeof(Vector2)]));
-        Assert.NotNull(
-            typeof(Transform2D).GetMethod(nameof(Transform2D.InverseTransformDirection), [typeof(Vector2)])
-        );
+        Assert.NotNull(typeof(Transform2D).GetMethod(nameof(Transform2D.InverseTransformDirection), [typeof(Vector2)]));
         Assert.NotNull(
             typeof(Transform2D).GetMethod(
                 nameof(Transform2D.Teleport),

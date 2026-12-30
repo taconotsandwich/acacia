@@ -30,7 +30,7 @@ Package: `acacia-editor`. Zone: tooling.
 | Module | Responsibility |
 |---|---|
 | crate root | `RuntimePlayBackend`, its builders and test accessors |
-| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application (`acacia_app::load_authored_runtime_settings`, which the world of `offscreen_render` loads through too; both leave out the files `acacia_engine_packages::engine_packages_read_settings` says the role's packages do not read, and fail when the others do not load), and staging `[bundle]` plus `[build.native.<id>]` host outputs |
+| `backend`, `enter`, `play_start`, `project_config` | The trait implementation, Play entry, package and settings application (`acacia_app::load_authored_runtime_settings_with_policy`: Play defers unowned project files until C#/Rust script claims finalize via `acacia_runtime::finalize_runtime_project_settings`, `offscreen_render` skips unowned project files while refusing unowned player and malformed engine files), and staging `[bundle]` plus `[build.native.<id>]` host outputs |
 | `host_inspection` | The host's inspection providers and each session's registry |
 | `session`, `live_world`, `world_node`, `node_hierarchy` | `PlaySession`, the running world as the editor reads it, live edits |
 | `app_stack`, `logs`, `script_command`, `script_reload` | Scripting install, console capture, field commands, reloads |

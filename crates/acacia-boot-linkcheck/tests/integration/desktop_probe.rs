@@ -89,6 +89,28 @@ fn desktop_probe_runs_the_behavior_sequence_and_returns_its_exit_code() {
 }
 
 #[test]
+fn desktop_probe_loads_project_settings_from_linked_plugin_library() {
+    let data_dir = tempfile::tempdir().expect("temporary data directory should be created");
+    let image = acacia_boot::test_fixtures::scripted_content_image_with_u32_field_and_setting_i64(
+        SCRIPT_NAME,
+        "limit",
+        1,
+        "settings/project/linkcheck_settings.acaciadata",
+        "exit_code",
+        42,
+    );
+    fs::write(data_dir.path().join("content.image"), image).expect("content image should be written");
+
+    let output = run_probe(data_dir.path());
+    assert_eq!(
+        output.status.code(),
+        Some(42),
+        "desktop probe should read linkcheck_settings from the linked plugin crate:\n{}",
+        format_command_failure("desktop probe", &output)
+    );
+}
+
+#[test]
 fn desktop_probe_reports_missing_image() {
     let data_dir = tempfile::tempdir().expect("temporary data directory should be created");
     let output = run_probe(data_dir.path());

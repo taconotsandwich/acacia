@@ -227,6 +227,12 @@ public static class DataBridge
             ReloadCachedDataAsset(assetId, RequirePayloadSpan(payloadPtr, payloadLen, nameof(payloadPtr)))
         );
 
+    internal static void EvictManaged(AssetId assetId)
+    {
+        Cache.Remove(assetId);
+        Sources.Remove(assetId);
+    }
+
     internal static void ClearCache()
     {
         Cache.Clear();

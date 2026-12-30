@@ -26814,6 +26814,28 @@ internal static partial class NativeMethods
         }
     }
 
+    /// <summary>Claim a project settings key for a managed [ProjectSettings] data asset type.</summary>
+    [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_register_project_settings")]
+    [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]
+    private static partial StatusCode acacia_data_register_project_settings_native(IntPtr key_ptr, int key_len, IntPtr type_name_ptr, int type_name_len);
+
+    internal static StatusCode acacia_data_register_project_settings(IntPtr key_ptr, int key_len, IntPtr type_name_ptr, int type_name_len)
+    {
+        if (!FfiCallProfiler.Enabled)
+        {
+            return acacia_data_register_project_settings_native(key_ptr, key_len, type_name_ptr, type_name_len);
+        }
+        var __ffiStart = FfiCallProfiler.GetTimestamp();
+        try
+        {
+            return acacia_data_register_project_settings_native(key_ptr, key_len, type_name_ptr, type_name_len);
+        }
+        finally
+        {
+            FfiCallProfiler.Record("Asset", FfiCallMode.Direct, "acacia_data_register_project_settings", __ffiStart);
+        }
+    }
+
     /// <summary>Load a baked binary .acaciadata payload into the managed runtime.</summary>
     [LibraryImport(BindgenLibName, EntryPoint = "acacia_data_load")]
     [UnmanagedCallConv(CallConvs = new[] { typeof(CallConvCdecl) })]

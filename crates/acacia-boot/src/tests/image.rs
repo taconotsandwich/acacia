@@ -2,7 +2,7 @@ use alloc::string::ToString;
 use alloc::vec;
 use alloc::vec::Vec;
 
-use acacia_app::SettingsScope;
+use acacia_app::{SettingsEntry, SettingsScope};
 use acacia_binary::{Table, Value};
 
 use crate::{BootError, ScopedSettingPathError, decode_boot_content, scoped_setting_identity};
@@ -24,7 +24,12 @@ fn decode_boot_content_maps_settings_and_startup_node() {
     let content = decode_boot_content(&image).expect("boot content should decode");
     assert_eq!(
         content.settings,
-        vec![(SettingsScope::Project, "render_layers".to_string(), layers)]
+        vec![SettingsEntry {
+            scope: SettingsScope::Project,
+            key: "render_layers".to_string(),
+            source: path.to_string(),
+            table: layers,
+        }]
     );
     assert_eq!(
         content.startup_node,
