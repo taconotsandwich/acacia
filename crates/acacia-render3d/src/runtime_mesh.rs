@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use acacia_core::{Aabb3D, Color, SlotTable};
 use acacia_ecs::Resource;
-use acacia_gpu::DroppedHandles;
+use acacia_gpu::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use acacia_mesh::{Mesh, MeshVertexAttributes, bounds_from_positions, generate_normals, generate_tangents};
 use acacia_rhi::Handle;
 use glam::{Vec2, Vec3, Vec4};
@@ -108,13 +108,15 @@ impl RuntimeMeshEntry {
 /// Generational handle to an entry in [`RuntimeMeshRegistry`].
 pub type RuntimeMeshHandle = Handle<RuntimeMeshEntry>;
 
+static FINALIZERS: FinalizerRouter<RuntimeMeshEntry> = FinalizerRouter::new();
+
 /// ECS resource storing script-created runtime meshes in generational slots.
 ///
 /// Runtime meshes never enter `AssetServer`, carry no `AssetId`, and are never
 /// saved into node files.
 pub struct RuntimeMeshRegistry {
     meshes: SlotTable<RuntimeMeshEntry>,
-    dropped: DroppedHandles<RuntimeMeshEntry>,
+    dropped: RegisteredDroppedHandles<RuntimeMeshEntry>,
     change_revision: u64,
 }
 
@@ -128,9 +130,10 @@ impl Default for RuntimeMeshRegistry {
 
 impl RuntimeMeshRegistry {
     pub fn new() -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            meshes: SlotTable::new(),
-            dropped: DroppedHandles::new(),
+            meshes: SlotTable::with_generation_range(first_gen, last_gen),
+            dropped,
             change_revision: 0,
         }
     }
@@ -138,7 +141,13 @@ impl RuntimeMeshRegistry {
     /// The queue a dropped [`RuntimeMesh`] pushes its handle onto; `RenderPlugin3D`
     /// drains it in `PostRender` and evicts the matching GPU buffers.
     pub fn dropped_handles(&self) -> DroppedHandles<RuntimeMeshEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for destruction on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: RuntimeMeshHandle) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Monotonic counter incremented whenever an existing runtime mesh is

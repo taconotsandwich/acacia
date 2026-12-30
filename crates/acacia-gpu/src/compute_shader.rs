@@ -15,7 +15,7 @@ use crate::api::ShaderArtifactPackage;
 use crate::bind_group_store::BindGroupStore;
 use crate::buffer_store::BufferStore;
 use crate::device::GpuDevice;
-use crate::dropped_handles::DroppedHandles;
+use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use crate::engine::texture_format_supports_storage;
 use crate::error::GpuError;
 use crate::handle::{GpuBindGroupLayoutId, GpuBufferId, GpuComputePipelineId, GpuShaderModuleId, GpuTextureId};
@@ -340,10 +340,12 @@ pub enum ComputeParameterError {
     NonFiniteValue,
 }
 
+static FINALIZERS: FinalizerRouter<ComputeShaderEntry> = FinalizerRouter::new();
+
 /// Registry for compute shaders, backed by a generational slot map.
 pub struct ComputeShaderRegistry {
     shaders: SlotMap<ComputeShaderEntry>,
-    dropped: DroppedHandles<ComputeShaderEntry>,
+    dropped: RegisteredDroppedHandles<ComputeShaderEntry>,
     /// Dead shader handles already logged, bounded to avoid unbounded growth.
     reported_invalid_shaders: HashSet<u64>,
     /// Bound asset or render-asset texture slots waiting for host resolution.
@@ -359,9 +361,10 @@ impl Resource for ComputeShaderRegistry {}
 
 impl ComputeShaderRegistry {
     pub fn new() -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            shaders: SlotMap::new("compute_shader"),
-            dropped: DroppedHandles::new(),
+            shaders: SlotMap::with_generation_range("compute_shader", first_gen, last_gen),
+            dropped,
             reported_invalid_shaders: HashSet::new(),
             pending_asset_queue: Vec::new(),
             retired_textures: Vec::new(),
@@ -435,7 +438,13 @@ impl ComputeShaderRegistry {
     /// handle onto as it drops; `GpuComputePlugin` destroys those shaders
     /// after the frame's dispatches.
     pub fn dropped_handles(&self) -> DroppedHandles<ComputeShaderEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for destruction on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: ComputeShaderHandle) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Find a kernel index by entry point name.

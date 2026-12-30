@@ -478,4 +478,63 @@ fn generate_normals_works_without_world_and_validates_inputs() {
     assert_eq!(status, StatusCode::InvalidArgument);
 }
 
+#[test]
+fn off_thread_runtime_mesh_destroy_routes_to_owning_world_and_survives_world_drop() {
+    crate::register();
+    let mut app_a = acacia_app::App::new();
+    app_a.add_plugin(acacia_render3d::RenderPlugin3D);
+    let mut app_b = acacia_app::App::new();
+    app_b.add_plugin(acacia_render3d::RenderPlugin3D);
+
+    let handle_a = enter_world(&mut app_a.world, |_| {
+        let (status, handle) = create_triangle();
+        assert_eq!(status, StatusCode::Ok);
+        handle
+    })
+    .expect("no world is bound");
+    let handle_b = enter_world(&mut app_b.world, |_| {
+        let (status, handle) = create_triangle();
+        assert_eq!(status, StatusCode::Ok);
+        handle
+    })
+    .expect("no world is bound");
+
+    let (status_a, status_bogus, status_zero) = std::thread::spawn(move || {
+        (
+            acacia_runtime_mesh_destroy(handle_a),
+            acacia_runtime_mesh_destroy(1 << 32),
+            acacia_runtime_mesh_destroy(0),
+        )
+    })
+    .join()
+    .unwrap();
+    assert_eq!(status_a, StatusCode::Ok);
+    assert_eq!(status_bogus, StatusCode::InternalError);
+    assert_eq!(status_zero, StatusCode::InvalidArgument);
+
+    app_b.update();
+    assert!(
+        app_b
+            .world
+            .resource::<RuntimeMeshRegistry>()
+            .get(runtime_mesh_handle_from_bits(handle_b).unwrap())
+            .is_some()
+    );
+
+    app_a.update();
+    assert!(
+        app_a
+            .world
+            .resource::<RuntimeMeshRegistry>()
+            .get(runtime_mesh_handle_from_bits(handle_a).unwrap())
+            .is_none()
+    );
+
+    drop(app_b);
+    let late = std::thread::spawn(move || acacia_runtime_mesh_destroy(handle_b))
+        .join()
+        .unwrap();
+    assert_eq!(late, StatusCode::Ok);
+}
+
 mod channels;

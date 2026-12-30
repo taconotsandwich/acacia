@@ -3,6 +3,8 @@ use super::*;
 use crate::readback::ReadbackRegistry;
 use crate::test_helpers::try_init_gpu;
 
+mod release;
+
 // The plugin opens its own backend instance in the two tests that build it
 // without a device, while the rest of this binary names objects on the shared
 // test device. The first physical device enumeration of a fresh Vulkan instance

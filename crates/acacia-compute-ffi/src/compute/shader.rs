@@ -1,5 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, utf8};
+use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use acacia_gpu::compute_shader::dispatch::{
     ComputeDispatchQueue, ComputeDispatchSize, PendingDispatch, check_indirect_arguments,
@@ -253,7 +254,9 @@ pub extern "C" fn acacia_compute_shader_dispatch_indirect(
     })
 }
 
-/// Destroy a compute shader.
+/// Destroy a compute shader. When called on a thread with no bound world (such
+/// as the CLR finalizer thread), queues the handle on its owning registry's
+/// `DroppedHandles` for destruction on the next `ComputeRelease`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
@@ -266,10 +269,16 @@ pub extern "C" fn acacia_compute_shader_destroy(handle: u64) -> StatusCode {
             }
         }) {
             Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            None => match Handle::from_bits(handle)
+                .map(ComputeShaderRegistry::queue_finalized)
+                .unwrap_or(FinalizeOutcome::Unknown)
+            {
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
+                FinalizeOutcome::Unknown => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            },
         }
     })
 }

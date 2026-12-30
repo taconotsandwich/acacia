@@ -1,5 +1,6 @@
 use acacia_ecs::World;
 use acacia_ffi_abi::{ArgError, Out, copy_truncating, out_slice, slice};
+use acacia_gpu::FinalizeOutcome;
 use acacia_gpu::compute_buffer::{ComputeBufferEntry, ComputeBufferRegistry};
 use acacia_gpu::readback::{ReadbackEntry, ReadbackRegistry};
 use acacia_gpu::render_texture::{RenderTextureEntry, RenderTextureRegistry};
@@ -218,7 +219,9 @@ pub extern "C" fn acacia_compute_buffer_get_stride(handle: u64, out_stride: Out<
     })
 }
 
-/// Destroy a compute buffer.
+/// Destroy a compute buffer. When called on a thread with no bound world (such
+/// as the CLR finalizer thread), queues the handle on its owning registry's
+/// `DroppedHandles` for destruction on the next `ComputeRelease`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
@@ -243,10 +246,16 @@ pub extern "C" fn acacia_compute_buffer_destroy(handle: u64) -> StatusCode {
             }
         }) {
             Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            None => match Handle::from_bits(handle)
+                .map(ComputeBufferRegistry::queue_finalized)
+                .unwrap_or(FinalizeOutcome::Unknown)
+            {
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
+                FinalizeOutcome::Unknown => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            },
         }
     })
 }
@@ -479,7 +488,9 @@ pub unsafe extern "C" fn acacia_readback_get_data(handle: u64, out_ptr: *mut u8,
     })
 }
 
-/// Release a readback request, freeing its data.
+/// Release a readback request, freeing its data. When called on a thread with
+/// no bound world (such as the CLR finalizer thread), queues the handle on its
+/// owning registry's `DroppedHandles`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
@@ -495,10 +506,16 @@ pub extern "C" fn acacia_readback_release(handle: u64) -> StatusCode {
             }
         }) {
             Some(status) => status,
-            None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
-            }
+            None => match Handle::from_bits(handle)
+                .map(ReadbackRegistry::queue_finalized)
+                .unwrap_or(FinalizeOutcome::Unknown)
+            {
+                FinalizeOutcome::Queued | FinalizeOutcome::WorldDropped => StatusCode::Ok,
+                FinalizeOutcome::Unknown => {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
+            },
         }
     })
 }

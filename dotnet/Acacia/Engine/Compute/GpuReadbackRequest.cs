@@ -10,7 +10,7 @@ namespace Acacia.Engine.Compute;
 public sealed class GpuReadbackRequest : IDisposable
 {
     private ulong _handle;
-    private bool _disposed;
+    private int _disposed;
     private readonly bool _ownsHandle;
     private readonly int _byteLength;
 
@@ -34,7 +34,7 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
                 return false;
             return PollStatus() == 1; // ReadbackStatus::Done
         }
@@ -45,7 +45,7 @@ public sealed class GpuReadbackRequest : IDisposable
     {
         get
         {
-            if (_disposed)
+            if (Volatile.Read(ref _disposed) != 0)
                 return false;
             return PollStatus() == 2; // ReadbackStatus::Error
         }
@@ -85,17 +85,22 @@ public sealed class GpuReadbackRequest : IDisposable
 
     ~GpuReadbackRequest()
     {
-        ReleaseHandle();
+        try
+        {
+            ReleaseHandle();
+        }
+        catch { }
     }
 
     private void ReleaseHandle()
     {
-        if (_disposed)
-            return;
-        if (_ownsHandle && _handle != 0)
-            NativeMethods.acacia_readback_release(_handle);
-        _handle = 0;
-        _disposed = true;
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            ulong handle = _handle;
+            _handle = 0;
+            if (_ownsHandle && handle != 0)
+                NativeMethods.acacia_readback_release(handle);
+        }
     }
 
     private unsafe byte PollStatus()
@@ -111,7 +116,7 @@ public sealed class GpuReadbackRequest : IDisposable
     private int RequireDoneElementCount<T>()
         where T : unmanaged
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(GpuReadbackRequest));
         int elementSize = Unsafe.SizeOf<T>();
         if (_byteLength % elementSize != 0)

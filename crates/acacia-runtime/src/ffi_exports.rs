@@ -23,7 +23,10 @@ pub fn retain_managed_pinvoke_exports() {
         retain_ffi_symbol(crate::test_world::acacia_test_world_load_float_curve as *const () as usize);
     }
     #[cfg(all(feature = "test-fixtures", feature = "acacia-rendering"))]
-    retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);
+    {
+        retain_ffi_symbol(crate::test_world::acacia_test_world_assemble_renderers as *const () as usize);
+        retain_ffi_symbol(crate::test_world::acacia_test_world_drain_dropped_handles as *const () as usize);
+    }
     #[cfg(all(feature = "test-fixtures", any(feature = "dimension-2d", feature = "dimension-3d")))]
     retain_ffi_symbol(crate::test_world::acacia_test_world_load_zone_profile as *const () as usize);
 

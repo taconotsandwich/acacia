@@ -47,7 +47,10 @@ Package: `acacia-rendering3d`. Zone: runtime.
 3. Runtime meshes go through `RuntimeMeshRegistry` and `MeshData::generate_normals`
    without touching `AssetServer`: in-range triangles, finite components, and
    each optional channel (normals, UVs, colors, tangents) one value per
-   position or none. `acacia_mesh_filter_set` and
+   position or none. `acacia_runtime_mesh_destroy` destroys immediately when
+   a world is bound and routes off-thread finalizer calls through
+   `queue_finalized_runtime_mesh` onto the owning registry's
+   `DroppedHandles`. `acacia_mesh_filter_set` and
    `acacia_instanced_mesh_renderer_set` decode and validate `FfiMeshRef`
    through `acacia_render3d::engine::mesh_ref_from_wire` before touching the
    overlay or command queue. `acacia_mesh_renderer_set` preserves an existing

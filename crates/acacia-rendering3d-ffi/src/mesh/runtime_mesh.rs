@@ -1,6 +1,6 @@
 use acacia_core::Color;
 use acacia_ffi_abi::{ArgError, Out, out_slice, slice};
-use acacia_render3d::engine::{destroy_runtime_mesh, runtime_mesh_handle_from_bits};
+use acacia_render3d::engine::{destroy_runtime_mesh, queue_finalized_runtime_mesh, runtime_mesh_handle_from_bits};
 use acacia_render3d::{MeshData, RuntimeMeshError, RuntimeMeshRegistry};
 use acacia_scripting_core::error_buffer::set_last_error;
 use acacia_scripting_core::ffi::access::{read_resource_optional, write_world};
@@ -288,6 +288,9 @@ pub extern "C" fn acacia_runtime_mesh_get_info(handle: u64, out_info: Out<'_, Ff
 }
 
 /// Destroy a runtime mesh, freeing its CPU geometry and any cached GPU buffers.
+/// When called on a thread with no bound world (such as the CLR finalizer
+/// thread), queues the handle on its owning registry's `DroppedHandles` for
+/// destruction on the next `RuntimeMeshRelease`.
 #[cfg_attr(all(windows, target_env = "msvc"), acacia_ffi_abi::native_export)]
 #[unsafe(no_mangle)]
 pub extern "C" fn acacia_runtime_mesh_destroy(handle: u64) -> StatusCode {
@@ -310,8 +313,12 @@ pub extern "C" fn acacia_runtime_mesh_destroy(handle: u64) -> StatusCode {
         }) {
             Some(status) => status,
             None => {
-                set_last_error("no world pointer set");
-                StatusCode::InternalError
+                if queue_finalized_runtime_mesh(handle) {
+                    StatusCode::Ok
+                } else {
+                    set_last_error("no world pointer set");
+                    StatusCode::InternalError
+                }
             }
         }
     })

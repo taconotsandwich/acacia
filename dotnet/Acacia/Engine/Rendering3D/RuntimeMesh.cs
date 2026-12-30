@@ -17,7 +17,7 @@ public sealed class RuntimeMesh : IDisposable
 {
     private readonly ulong _handle;
     private readonly bool _ownsHandle;
-    private bool _disposed;
+    private int _disposed;
 
     /// <summary>
     /// Create a runtime mesh from <paramref name="data"/>. The engine derives
@@ -106,12 +106,8 @@ public sealed class RuntimeMesh : IDisposable
     [NoRustTwin("Explicit C# release alongside IDisposable.Dispose; Rust releases on Drop.")]
     public void Destroy()
     {
-        if (!_disposed)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_runtime_mesh_destroy(_handle);
-            _disposed = true;
-        }
+        if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
+            NativeMethods.acacia_runtime_mesh_destroy(_handle);
     }
 
     public void Dispose()
@@ -122,7 +118,11 @@ public sealed class RuntimeMesh : IDisposable
 
     ~RuntimeMesh()
     {
-        Destroy();
+        try
+        {
+            Destroy();
+        }
+        catch { }
     }
 
     private unsafe FfiRuntimeMeshInfo ReadInfo()
@@ -137,7 +137,7 @@ public sealed class RuntimeMesh : IDisposable
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(RuntimeMesh));
     }
 

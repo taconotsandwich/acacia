@@ -9,8 +9,8 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public sealed class RuntimeTexture : IDisposable
 {
-    private ulong _handle;
-    private bool _disposed;
+    private readonly ulong _handle;
+    private int _disposed;
     private readonly bool _ownsHandle;
 
     /// <summary>
@@ -263,12 +263,8 @@ public sealed class RuntimeTexture : IDisposable
     /// <summary>Release CPU buffer and GPU texture.</summary>
     public void Destroy()
     {
-        if (!_disposed)
-        {
-            if (_ownsHandle)
-                NativeMethods.acacia_runtime_texture_destroy(_handle);
-            _disposed = true;
-        }
+        if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
+            NativeMethods.acacia_runtime_texture_destroy(_handle);
     }
 
     public void Dispose()
@@ -279,12 +275,16 @@ public sealed class RuntimeTexture : IDisposable
 
     ~RuntimeTexture()
     {
-        Destroy();
+        try
+        {
+            Destroy();
+        }
+        catch { }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(RuntimeTexture));
     }
 

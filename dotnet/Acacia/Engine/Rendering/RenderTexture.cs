@@ -8,8 +8,8 @@ namespace Acacia.Engine.Rendering;
 /// </summary>
 public sealed class RenderTexture : IDisposable
 {
-    private ulong _handle;
-    private bool _disposed;
+    private readonly ulong _handle;
+    private int _disposed;
     private readonly bool _ownsHandle;
     private readonly TextureFormat? _format;
 
@@ -144,14 +144,8 @@ public sealed class RenderTexture : IDisposable
     /// <summary>Release GPU resources. Can be called explicitly or via Dispose.</summary>
     public void Release()
     {
-        if (!_disposed)
-        {
-            if (_ownsHandle)
-            {
-                NativeMethods.acacia_render_texture_destroy(_handle);
-            }
-            _disposed = true;
-        }
+        if (Interlocked.Exchange(ref _disposed, 1) == 0 && _ownsHandle)
+            NativeMethods.acacia_render_texture_destroy(_handle);
     }
 
     public void Dispose()
@@ -162,12 +156,16 @@ public sealed class RenderTexture : IDisposable
 
     ~RenderTexture()
     {
-        Release();
+        try
+        {
+            Release();
+        }
+        catch { }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(RenderTexture));
     }
 

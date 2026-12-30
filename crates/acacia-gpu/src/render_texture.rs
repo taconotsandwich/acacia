@@ -6,7 +6,7 @@ use acacia_rhi::{
 };
 
 use crate::device::GpuDevice;
-use crate::dropped_handles::DroppedHandles;
+use crate::dropped_handles::{DroppedHandles, FinalizeOutcome, FinalizerRouter, RegisteredDroppedHandles};
 use crate::engine::{RenderTextureState, texture_format_to_rhi};
 use crate::handle::GpuTextureId;
 use crate::slot_map::SlotMap;
@@ -46,10 +46,12 @@ pub enum RenderTextureError {
     InvalidSampleCount { sample_count: u32 },
 }
 
+static FINALIZERS: FinalizerRouter<RenderTextureEntry> = FinalizerRouter::new();
+
 /// Registry for render textures, backed by a generational slot map.
 pub struct RenderTextureRegistry {
     targets: SlotMap<RenderTextureEntry>,
-    dropped: DroppedHandles<RenderTextureEntry>,
+    dropped: RegisteredDroppedHandles<RenderTextureEntry>,
     limits: GraphicsLimits,
 }
 
@@ -62,9 +64,10 @@ impl RenderTextureRegistry {
 
     /// Create a registry whose default creation checks use `limits`.
     pub fn with_limits(limits: GraphicsLimits) -> Self {
+        let (dropped, first_gen, last_gen) = FINALIZERS.register();
         Self {
-            targets: SlotMap::new("render_texture"),
-            dropped: DroppedHandles::new(),
+            targets: SlotMap::with_generation_range("render_texture", first_gen, last_gen),
+            dropped,
             limits,
         }
     }
@@ -77,7 +80,13 @@ impl RenderTextureRegistry {
     /// The list an owner that cannot reach the registry pushes its handle onto
     /// as it drops; `GpuPlugin` destroys those entries in `PostRender`.
     pub fn dropped_handles(&self) -> DroppedHandles<RenderTextureEntry> {
-        self.dropped.clone()
+        self.dropped.handles()
+    }
+
+    /// Queue `handle` for destruction on the registry that created it, safe to
+    /// call from threads with no bound world (such as the CLR finalizer thread).
+    pub fn queue_finalized(handle: Handle<RenderTextureEntry>) -> FinalizeOutcome {
+        FINALIZERS.queue_drop(handle)
     }
 
     /// Create a new render texture. Returns `None` if width or height is zero,

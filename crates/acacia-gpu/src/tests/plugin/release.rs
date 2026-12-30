@@ -1,0 +1,141 @@
+use super::*;
+
+#[test]
+fn headless_texture_release_drains_dropped_textures_and_preserves_idle_change_stamps() {
+    use acacia_ecs::system::IntoSystem;
+    use acacia_ecs::{Resource, System};
+
+    use crate::TextureFormat;
+
+    struct Changed([bool; 2]);
+    impl Resource for Changed {}
+
+    fn check_changed(
+        runtime: Res<'_, RuntimeTextureRegistry>,
+        render: Res<'_, RenderTextureRegistry>,
+        mut out: ResMut<'_, Changed>,
+    ) {
+        out.0 = [runtime.is_changed(), render.is_changed()];
+    }
+
+    let mut app = App::new();
+    app.add_resource(RuntimeTextureRegistry::new());
+    app.add_resource(RenderTextureRegistry::new());
+    app.schedule
+        .add_system_to_set(Phase::PostRender, "TextureRelease", drain_dropped_textures_system);
+    app.world.insert_resource(Changed([false; 2]));
+    let mut reader = check_changed.into_system();
+    reader.initialize(&mut app.world);
+
+    let (rt, target) = {
+        let mut runtime = app.world.resource_mut::<RuntimeTextureRegistry>();
+        let limits = runtime.limits().clone();
+        let rt = runtime.create(4, 4, TextureFormat::Rgba8Unorm, &limits).unwrap();
+        let target = app
+            .world
+            .resource_mut::<RenderTextureRegistry>()
+            .create(4, 4, TextureFormat::Rgba8UnormSrgb)
+            .unwrap();
+        (rt, target)
+    };
+    reader.run(&mut app.world);
+    assert_eq!(app.world.resource::<Changed>().0, [true, true]);
+
+    // Idle frame leaves both registries unchanged.
+    app.update();
+    reader.run(&mut app.world);
+    assert_eq!(app.world.resource::<Changed>().0, [false, false]);
+    assert!(app.world.resource::<RuntimeTextureRegistry>().get(rt).is_some());
+    assert!(app.world.resource::<RenderTextureRegistry>().get(target).is_some());
+
+    // Finalizer-queued handles drain cleanly without a TextureStore.
+    assert_eq!(
+        RuntimeTextureRegistry::queue_finalized(rt),
+        crate::FinalizeOutcome::Queued
+    );
+    assert_eq!(
+        RenderTextureRegistry::queue_finalized(target),
+        crate::FinalizeOutcome::Queued
+    );
+    app.update();
+    assert!(app.world.resource::<RuntimeTextureRegistry>().get(rt).is_none());
+    assert!(app.world.resource::<RenderTextureRegistry>().get(target).is_none());
+}
+
+#[cfg(feature = "compute")]
+#[test]
+fn headless_compute_release_drains_dropped_shaders_buffers_and_readbacks() {
+    use crate::api::{ShaderArtifactPackage, ShaderEntryPoint};
+    use crate::{ComputeBufferType, ComputeKernelDescriptor, ComputeShaderMetadata, ComputeShaderPackage};
+    use acacia_rhi::{ArtifactFormatId, BackendId, ShaderArtifact, ShaderDescriptor, ShaderEntryPointId, ShaderStage};
+
+    let mut app = App::new();
+    app.add_resource(ComputeShaderRegistry::new());
+    app.add_resource(ComputeBufferRegistry::new());
+    app.add_resource(ReadbackRegistry::new());
+    app.schedule
+        .add_system_to_set(Phase::PreRender, "ComputeRelease", drain_dropped_compute_objects_system);
+
+    let shader = ShaderArtifactPackage::new(
+        vec![ShaderDescriptor {
+            label: None,
+            package_digest: [5; 32],
+            artifact_digest: [5; 32],
+            interface_digest: [5; 32],
+            artifact: ShaderArtifact {
+                backend: BackendId::WGPU,
+                format: ArtifactFormatId::new(1).unwrap(),
+                payload: std::sync::Arc::from([]),
+                backend_abi: std::sync::Arc::from([]),
+            },
+        }],
+        vec![ShaderEntryPoint {
+            stage: ShaderStage::Compute,
+            name: "main".to_string(),
+            id: ShaderEntryPointId::new(1, 1).unwrap(),
+        }],
+        Vec::new(),
+    )
+    .unwrap();
+    let metadata = ComputeShaderMetadata::new(
+        vec![ComputeKernelDescriptor {
+            name: "main".to_string(),
+            workgroup_size: [1, 1, 1],
+            bindings: Vec::new(),
+        }],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        0,
+    )
+    .unwrap();
+    let package = ComputeShaderPackage::new(shader, metadata).unwrap();
+    let sh = app
+        .world
+        .resource_mut::<ComputeShaderRegistry>()
+        .register_package(package);
+    let buf = app
+        .world
+        .resource_mut::<ComputeBufferRegistry>()
+        .create(4, 4, ComputeBufferType::Default)
+        .unwrap();
+    let rb = app.world.resource_mut::<ReadbackRegistry>().request_pending();
+
+    assert_eq!(
+        ComputeShaderRegistry::queue_finalized(sh),
+        crate::FinalizeOutcome::Queued
+    );
+    assert_eq!(
+        ComputeBufferRegistry::queue_finalized(buf),
+        crate::FinalizeOutcome::Queued
+    );
+    assert_eq!(ReadbackRegistry::queue_finalized(rb), crate::FinalizeOutcome::Queued);
+
+    app.update();
+
+    assert!(app.world.resource::<ComputeShaderRegistry>().get(sh).is_none());
+    assert!(app.world.resource::<ComputeBufferRegistry>().get(buf).is_none());
+    assert!(app.world.resource::<ReadbackRegistry>().status(rb).is_none());
+}

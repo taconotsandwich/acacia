@@ -31,11 +31,45 @@ pub(crate) fn install_device(
     Ok(())
 }
 
-/// Load shader assets for a player that draws nothing: a script and a world
-/// may name one, and without a device no shader library is needed to run it.
+/// Load shader assets and CPU-side texture/compute registries for a player
+/// that draws nothing: a script and a world may name shaders or create
+/// runtime textures, render textures and compute buffers without a device,
+/// and dropped handles still release on frame ticks.
 #[cfg(not(target_arch = "wasm32"))]
-pub(crate) fn install_without_device(app: &mut App) {
+pub(crate) fn install_without_device(app: &mut App, config: &RuntimeConfig) {
     app.add_plugin(acacia_shader::ShaderPlugin::new(Arc::default()));
+    if app.world.get_resource::<acacia_gpu::RuntimeTextureRegistry>().is_none() {
+        app.add_resource(acacia_gpu::RuntimeTextureRegistry::new());
+    }
+    if app.world.get_resource::<acacia_gpu::RenderTextureRegistry>().is_none() {
+        app.add_resource(acacia_gpu::RenderTextureRegistry::new());
+    }
+    app.schedule.add_system_to_set(
+        acacia_ecs::Phase::PostRender,
+        "TextureRelease",
+        acacia_gpu::plugin::drain_dropped_textures_system,
+    );
+    let _ = config;
+    #[cfg(feature = "acacia-compute")]
+    if config.has_package("acacia-compute") {
+        if app.world.get_resource::<acacia_gpu::ComputeShaderRegistry>().is_none() {
+            app.add_resource(acacia_gpu::ComputeShaderRegistry::new());
+        }
+        if app.world.get_resource::<acacia_gpu::ComputeBufferRegistry>().is_none() {
+            app.add_resource(acacia_gpu::ComputeBufferRegistry::new());
+        }
+        if app.world.get_resource::<acacia_gpu::ComputeDispatchQueue>().is_none() {
+            app.add_resource(acacia_gpu::ComputeDispatchQueue::new());
+        }
+        if app.world.get_resource::<acacia_gpu::ReadbackRegistry>().is_none() {
+            app.add_resource(acacia_gpu::ReadbackRegistry::new());
+        }
+        app.schedule.add_system_to_set(
+            acacia_ecs::Phase::PreRender,
+            "ComputeRelease",
+            acacia_gpu::plugin::drain_dropped_compute_objects_system,
+        );
+    }
 }
 
 /// Logs which backend the opened graphics device runs on, and never the

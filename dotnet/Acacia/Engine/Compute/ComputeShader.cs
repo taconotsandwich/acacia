@@ -13,7 +13,7 @@ public sealed class ComputeShader : IDisposable
     private const int IndirectArgumentsSize = 3 * sizeof(uint);
 
     private ulong _handle;
-    private bool _disposed;
+    private int _disposed;
     private readonly bool _ownsInstance;
 
     /// <summary>Create a compute shader from a loaded baked shader asset.</summary>
@@ -34,15 +34,15 @@ public sealed class ComputeShader : IDisposable
         _ownsInstance = true;
     }
 
-    private ComputeShader(ulong handle)
+    internal ComputeShader(ulong handle, bool ownsInstance = false)
     {
         if (handle == 0)
             throw new ArgumentException("ComputeShader handle must be non-zero.", nameof(handle));
         _handle = handle;
-        _ownsInstance = false;
+        _ownsInstance = ownsInstance;
     }
 
-    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle);
+    internal static ComputeShader WrapBorrowed(ulong handle) => new(handle, ownsInstance: false);
 
     /// <summary>The native handle (for internal use).</summary>
     internal ulong Handle
@@ -304,29 +304,33 @@ public sealed class ComputeShader : IDisposable
     /// <summary>Release the compute shader resources.</summary>
     public void Dispose()
     {
-        if (!_disposed)
-        {
-            if (_ownsInstance && _handle != 0)
-                NativeMethods.acacia_compute_shader_destroy(_handle);
-            _handle = 0;
-            _disposed = true;
-        }
+        ReleaseHandle();
         GC.SuppressFinalize(this);
     }
 
     ~ComputeShader()
     {
-        if (!_disposed)
+        try
         {
-            if (_ownsInstance && _handle != 0)
-                NativeMethods.acacia_compute_shader_destroy(_handle);
-            _disposed = true;
+            ReleaseHandle();
+        }
+        catch { }
+    }
+
+    private void ReleaseHandle()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            ulong handle = _handle;
+            _handle = 0;
+            if (_ownsInstance && handle != 0)
+                NativeMethods.acacia_compute_shader_destroy(handle);
         }
     }
 
     private void ThrowIfDisposed()
     {
-        if (_disposed)
+        if (Volatile.Read(ref _disposed) != 0)
             throw new ObjectDisposedException(nameof(ComputeShader));
     }
 

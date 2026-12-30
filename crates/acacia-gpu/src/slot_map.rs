@@ -23,6 +23,13 @@ impl<T> SlotMap<T> {
         }
     }
 
+    pub fn with_generation_range(kind: &'static str, initial_generation: u32, max_generation: u32) -> Self {
+        Self {
+            slots: SlotTable::with_generation_range(initial_generation, max_generation),
+            kind,
+        }
+    }
+
     pub fn insert(&mut self, value: T) -> Handle<T> {
         let (index, generation) = self.slots.insert(value).expect("slot map capacity exceeds u32::MAX");
         Handle::from_parts(index, generation).expect("slot map handle generation must be non-zero")
