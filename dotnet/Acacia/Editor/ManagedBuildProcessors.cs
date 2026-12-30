@@ -35,7 +35,7 @@ internal sealed class ManagedBuildProcessors
             "preprocess" => Preprocess(PlayerBuildJson.Profile(root.GetProperty("build"))) is { } failure
                 ? new[] { failure }
                 : Array.Empty<string>(),
-            "postprocess" => Postprocess(PlayerBuildJson.Report(root)),
+            "postprocess" => Postprocess(PlayerBuildJson.Report(root.GetProperty("report"))),
             var stage => throw new ArgumentException($"Unknown build processor stage '{stage}'."),
         };
     }

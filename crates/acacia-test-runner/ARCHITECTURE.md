@@ -25,7 +25,7 @@ Package: none. Zone: tooling.
 |---|---|
 | `target`, `request` | `TestTarget`, `ParseTestTargetError`, `TestRuntime`, `ParseTestRuntimeError`, `TestSuite`, `TestBuildRequest`, `TestImage`; `TestRunRequest` and its selection (`matches`) |
 | `nextest` | Exact-version `cargo-nextest` lookup (`tool`, `ACACIA_NEXTEST_PATH`), managed installation on a miss (`install`, version and digests from `.config/nextest.toml` and `.config/dev-tools.toml`), stable `cargo:<manifest>#<binary>#<case>` ids and JSON parsers (`protocol`), and Cargo script test discovery/execution with `--retries 0` and `--no-fail-fast` (`exec`, feature `build`) |
-| `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App`, `ProjectTestImage::Editor` for `Editor`, and the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
+| `build`, `import_worker` | `project_image`: prepares editor imports, runs host `dev` `[build.native.<id>]` steps once per image, builds `ProjectTestImage::App` for discovery/`App` and `ProjectTestImage::Editor` for `Editor` reporting only the stages that run through `acacia_build::build::BuildProgress`, and builds the packaged Player image for `Player`; `import_worker`: installed import worker lookup and `stage_import_worker` |
 | `plan` | The plans a test can name: `check_test` refuses a test that cannot run beside its plan, `ProjectPlans` (`src/plan/project.rs`, feature `build`) runs those of `<name>.acaprj` through `acacia-run` |
 | `runner` | `TestRunner`: discovery, `run` (`src/runner/execution.rs`), one case per worker (`src/runner/case.rs`), the games beside it (`src/runner/games.rs`) and how long it waits for one (`src/runner/phase.rs`), `run_image_case` for prebuilt device images |
 | `worker` | `WorkerClient`: the line channel to one worker and the lease (native process, browser or device) it runs under |
@@ -118,7 +118,7 @@ Package: none. Zone: tooling.
 
 ## Features
 
-- `build`: turns on `acacia-build`, `acacia-import`, `acacia-project` and
+- `build`: enables `acacia-core`, `acacia-build`, `acacia-import`, `acacia-project`,
   `acacia-run`, `project_image`, `TestRunner::new` and `stage_import_worker`.
 - One feature per engine package, generated from
   `crates/acacia-engine-packages/catalog/packages.toml`, each forwarding

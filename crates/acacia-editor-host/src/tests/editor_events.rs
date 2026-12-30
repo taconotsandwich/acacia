@@ -298,10 +298,7 @@ fn build_events_follow_the_observed_changes() {
         heard[5],
         serde_json::json!({
             "kind": "buildFinished",
-            "build": build,
-            "result": "failed",
-            "durationMs": 1500,
-            "errors": ["link failed"],
+            "report": failed_web_build().report,
         })
     );
     assert_eq!(heard[0]["jobs"], 0, "no session borrow is held");

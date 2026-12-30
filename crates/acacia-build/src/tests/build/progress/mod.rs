@@ -6,9 +6,15 @@ fn progress_reports_component_boundaries_and_optional_measurement() {
     let stages = {
         let mut progress = BuildProgress::new(&mut output, PLAYER_BUILD_STAGE_COUNT + 1);
 
-        progress.run(BuildStage::CompileShaders, || Ok(())).unwrap();
-        progress.run(BuildStage::CompileRuntime, || Ok(())).unwrap();
-        progress.run(BuildStage::MeasureBundle, || Ok(())).unwrap();
+        progress
+            .run(BuildStage::CompileShaders, || Ok::<(), BuildError>(()))
+            .unwrap();
+        progress
+            .run(BuildStage::CompileRuntime, || Ok::<(), BuildError>(()))
+            .unwrap();
+        progress
+            .run(BuildStage::MeasureBundle, || Ok::<(), BuildError>(()))
+            .unwrap();
         progress.into_stages()
     };
 
@@ -16,7 +22,7 @@ fn progress_reports_component_boundaries_and_optional_measurement() {
     assert_eq!(stages[0].stage, "compile_shaders");
     assert_eq!(stages[0].component, "rendering");
     assert_eq!(stages[0].action, "compile shader library");
-    assert!(stages[0].duration_ms >= 0.0);
+    assert!(stages[0].duration >= std::time::Duration::ZERO);
     assert_eq!(stages[1].stage, "compile_runtime");
     assert_eq!(stages[2].stage, "measure_bundle");
 
@@ -35,7 +41,7 @@ fn a_canceled_build_starts_no_further_stage() {
     progress.cancellation = Some(Arc::clone(&cancellation));
 
     let imported = progress
-        .run(BuildStage::ImportAssets, || {
+        .run(BuildStage::ImportAssets, || -> Result<_, BuildError> {
             cancellation.store(true, Ordering::Release);
             Ok("import service")
         })
@@ -79,7 +85,9 @@ fn failed_stage_is_named_and_does_not_advance_progress() {
                 Err::<(), _>(BuildError::IO(std::io::Error::other("fixture failure")))
             })
             .unwrap_err();
-        progress.run(BuildStage::ImportAssets, || Ok(())).unwrap();
+        progress
+            .run(BuildStage::ImportAssets, || Ok::<(), BuildError>(()))
+            .unwrap();
         error
     };
     assert_eq!(error.to_string(), "fixture failure");
@@ -88,4 +96,70 @@ fn failed_stage_is_named_and_does_not_advance_progress() {
     let prefix = format!("[build 1/{PLAYER_BUILD_STAGE_COUNT}] assets:");
     assert!(output.contains(&format!("{prefix} failed after")));
     assert_eq!(output.lines().filter(|line| line.starts_with(&prefix)).count(), 4);
+}
+
+#[test]
+fn generic_caller_error_reports_test_image_stages_and_cancellation() {
+    #[derive(Debug, Eq, PartialEq)]
+    enum CallerError {
+        Canceled(String),
+        StageIo(String),
+    }
+
+    impl BuildStageError for CallerError {
+        fn is_canceled(&self) -> bool {
+            matches!(self, Self::Canceled(_))
+        }
+
+        fn from_cancellation(error: acacia_process_supervisor::ProcessRunError) -> Self {
+            Self::Canceled(error.to_string())
+        }
+    }
+
+    let mut output = Vec::new();
+    let stages = {
+        let mut progress = BuildProgress::new(&mut output, 2);
+        progress
+            .run(BuildStage::CompileTestImage, || Ok::<(), CallerError>(()))
+            .unwrap();
+        progress
+            .run(BuildStage::PublishTestImage, || Ok::<(), CallerError>(()))
+            .unwrap();
+        progress.into_stages()
+    };
+    assert_eq!(stages.len(), 2);
+    assert_eq!(stages[0].stage, "compile_test_image");
+    assert_eq!(stages[0].component, "test");
+    assert_eq!(stages[0].action, "compile test image");
+    assert_eq!(stages[1].stage, "publish_test_image");
+    assert_eq!(stages[1].component, "test");
+    assert_eq!(stages[1].action, "publish test image");
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("[build 1/2] test: compile test image"), "{text}");
+    assert!(text.contains("[build 2/2] test: publish test image"), "{text}");
+    assert!(text.contains("[build 2/2] test: completed in "), "{text}");
+
+    let mut canceled_output = Vec::new();
+    let err = BuildProgress::new(&mut canceled_output, 2)
+        .run(BuildStage::CompileTestImage, || {
+            Err::<(), _>(CallerError::Canceled("stopped".into()))
+        })
+        .unwrap_err();
+    assert_eq!(err, CallerError::Canceled("stopped".into()));
+    let canceled_text = String::from_utf8(canceled_output).unwrap();
+    assert!(
+        canceled_text.contains("[build 1/2] test: canceled after"),
+        "{canceled_text}"
+    );
+    assert!(!canceled_text.contains("failed"), "{canceled_text}");
+
+    let mut failed_output = Vec::new();
+    let err = BuildProgress::new(&mut failed_output, 2)
+        .run(BuildStage::PublishTestImage, || {
+            Err::<(), _>(CallerError::StageIo("io".into()))
+        })
+        .unwrap_err();
+    assert_eq!(err, CallerError::StageIo("io".into()));
+    let failed_text = String::from_utf8(failed_output).unwrap();
+    assert!(failed_text.contains("[build 1/2] test: failed after"), "{failed_text}");
 }

@@ -93,6 +93,7 @@ mod profile_options;
 pub use player_testing::{TestPlayerBuild, TestPlayerBuildOptions, build_packaged_project_tests};
 #[path = "build/progress.rs"]
 mod progress;
+pub use progress::{BuildProgress, BuildStage, BuildStageError};
 #[path = "build/project_play.rs"]
 mod project_play;
 mod release_paths;
@@ -156,7 +157,6 @@ use managed::step_compile_csharp;
 use native_build::step_run_native_build_steps;
 use native_plugins::step_build_native_plugins;
 use packages::step_resolve_packages;
-use progress::{BuildProgress, BuildStage};
 use release_profile::validate_release_build_config;
 use runtime::step_compile_runtime;
 #[cfg(test)]
@@ -533,7 +533,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
             let node_capabilities = progress.run(BuildStage::PackNodes, || {
                 let packed = step_pack_nodes(&ctx, &import_service)?;
                 particle_validation::validate_particle_emitters(&shaders.particle_effects, packed.particle_emitters())?;
-                Ok(packed)
+                Ok::<_, BuildError>(packed)
             })?;
             Ok((managed, shaders, node_capabilities))
         })();
@@ -560,7 +560,7 @@ fn build_context_outcome(mut ctx: BuildContext, options: BuildOptions) -> BuildE
         eprintln!("build output: {}", ctx.paths.product_dir().display());
         if let Some(size_options) = options.size_report.as_ref() {
             bundle_size = progress.run(BuildStage::MeasureBundle, || {
-                Ok(step_size_report(&ctx, &bundle_dir, size_options))
+                Ok::<_, BuildError>(step_size_report(&ctx, &bundle_dir, size_options))
             })?;
         }
         progress::check_cancellation("finish build", ctx.process_cancellation.as_ref())?;

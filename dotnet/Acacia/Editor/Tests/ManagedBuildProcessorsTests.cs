@@ -6,10 +6,49 @@ namespace Acacia.Editor.Tests;
 
 public sealed class ManagedBuildProcessorsTests
 {
-    private const string Build =
-        """{"target":"ios-sim","label":"iOS Simulator","profile":"re"""
-        + """lease","role":"server","outputPath":"artifacts/player","startup"""
-        + """NodeAsset":"assets/scenes/start.acacia","aot":true}""";
+    private const string Build = """
+        {
+          "id": "ios-sim-release-server",
+          "name": "iOS Simulator",
+          "target": "IosSimulator",
+          "configuration": "Release",
+          "role": "server",
+          "outputPath": "artifacts/player",
+          "startupNodeAsset": "assets/scenes/start.acacia",
+          "development": false,
+          "aot": true
+        }
+        """;
+
+    private const string DetailedReportJson = """
+        {
+          "profile": "ios-sim-release-server",
+          "result": "Succeeded",
+          "outputPath": "artifacts/player",
+          "executablePath": "artifacts/player/game",
+          "durationMs": 1500.0,
+          "warnings": ["unused shader pass"],
+          "errors": [],
+          "stages": [
+            {
+              "stage": "compile_runtime",
+              "component": "runtime",
+              "action": "compile engine runtime",
+              "durationMs": 950.5
+            }
+          ],
+          "bundleSize": {
+            "root": "artifacts/player",
+            "exeBytes": 4096,
+            "staticLibBytes": 256,
+            "scriptsBytes": 2048,
+            "dataBytes": 1024,
+            "groups": [{ "name": "groups/default.group", "bytes": 512 }],
+            "otherBytes": 128,
+            "totalBytes": 7552
+          }
+        }
+        """;
 
     [Theory]
     [InlineData("false")]
@@ -17,7 +56,7 @@ public sealed class ManagedBuildProcessorsTests
     [InlineData("null")]
     public void Run_PreservesTheAotChoice(string aotJson)
     {
-        var build = Build.Replace("\"aot\":true", $"\"aot\":{aotJson}");
+        var build = Build.Replace("\"aot\": true", $"\"aot\": {aotJson}");
         Assert.Empty(Processors().Run($$"""{"stage":"preprocess","build":{{build}}}"""));
         var profile = Assert.IsType<BuildProfile>(StampProcessor.LastProfile);
         Assert.Equal(aotJson, JsonSerializer.Serialize(profile.Aot));
@@ -60,14 +99,18 @@ public sealed class ManagedBuildProcessorsTests
         Log.Clear();
 
         Assert.Empty(processors.Run($$"""{"stage":"preprocess","build":{{Build}}}"""));
-        Assert.Empty(
-            processors.Run(
-                $$"""{"stage":"postprocess","build":{{Build}},"result":"succeeded","durationMs":1500,"errors":[]}"""
-            )
-        );
-        var failures = processors.Run(
-            $$"""{"stage":"postprocess","build":{{Build}},"result":"failed","durationMs":20,"errors":["link failed"]}"""
-        );
+        Assert.Empty(processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}}}"""));
+        var failedReportJson = """
+            {
+              "profile": "ios-sim-release-server",
+              "result": "Failed",
+              "outputPath": "artifacts/player",
+              "durationMs": 20.0,
+              "warnings": [],
+              "errors": ["link failed"]
+            }
+            """;
+        var failures = processors.Run($$"""{"stage":"postprocess","report":{{failedReportJson}}}""");
 
         Assert.Single(failures);
         Assert.Equal(
@@ -98,15 +141,99 @@ public sealed class ManagedBuildProcessorsTests
         var report = Assert.IsType<BuildReport>(StampProcessor.LastReport);
         Assert.Equal(profile.Id, report.Profile);
         Assert.Equal(profile.OutputPath, report.OutputPath);
+        Assert.Null(report.ExecutablePath);
         Assert.Equal(BuildResultKind.Failed, report.Result);
         Assert.Equal(TimeSpan.FromMilliseconds(20), report.Duration);
+        Assert.Empty(report.Warnings);
         Assert.Equal(new[] { "link failed" }, report.Errors);
+        Assert.Empty(report.Stages);
+        Assert.Null(report.BundleSize);
+    }
+
+    [Fact]
+    public void WireCodec_And_PostprocessBuild_DecodeTheSameReportJsonIdentically()
+    {
+        var processors = Processors();
+        Assert.Empty(processors.Run($$"""{"stage":"postprocess","report":{{DetailedReportJson}}}"""));
+        var processorReport = Assert.IsType<BuildReport>(StampProcessor.LastReport);
+
+        var wireReport = NativeEditorHostWire.BuildReportValue(
+            JsonSerializer.Deserialize<EditorHostWireValue>(DetailedReportJson)!
+        );
+
+        BuildReport? eventReport = null;
+        var events = new ManagedEditorEventHost();
+        events.Subscribe(EditorEventKind.BuildFinished, (Action<BuildReport>)(report => eventReport = report));
+        events.Raise($$"""{"kind":"buildFinished","report":{{DetailedReportJson}}}""");
+
+        foreach (var report in new[] { processorReport, wireReport, Assert.IsType<BuildReport>(eventReport) })
+        {
+            Assert.Equal(new BuildProfileId("ios-sim-release-server"), report.Profile);
+            Assert.Equal(BuildResultKind.Succeeded, report.Result);
+            Assert.Equal("artifacts/player", report.OutputPath);
+            Assert.Equal("artifacts/player/game", report.ExecutablePath);
+            Assert.Equal(TimeSpan.FromMilliseconds(1500), report.Duration);
+            Assert.Equal(new[] { "unused shader pass" }, report.Warnings);
+            Assert.Empty(report.Errors);
+            var stage = Assert.Single(report.Stages);
+            Assert.Equal("compile_runtime", stage.Stage);
+            Assert.Equal("runtime", stage.Component);
+            Assert.Equal("compile engine runtime", stage.Action);
+            Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
+            var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
+            Assert.Equal("artifacts/player", size.Root);
+            Assert.Equal(4096UL, size.ExeBytes);
+            Assert.Equal(256UL, size.StaticLibBytes);
+            Assert.Equal(2048UL, size.ScriptsBytes);
+            Assert.Equal(1024UL, size.DataBytes);
+            var group = Assert.Single(size.Groups);
+            Assert.Equal("groups/default.group", group.Name);
+            Assert.Equal(512UL, group.Bytes);
+            Assert.Equal(128UL, size.OtherBytes);
+            Assert.Equal(7552UL, size.TotalBytes);
+        }
     }
 
     [Fact]
     public void Run_RejectsAnUnknownStage()
     {
         Assert.Throws<ArgumentException>(() => Processors().Run("""{"stage":"package"}"""));
+    }
+
+    [Fact]
+    public void PlayerBuildJson_ReadsHostProfileIdVerbatim_AndRejectsInvalidValues()
+    {
+        using var customId = JsonDocument.Parse(
+            Build.Replace("\"id\": \"ios-sim-release-server\"", "\"id\": \"host-custom-id\"")
+        );
+        Assert.Equal(new BuildProfileId("host-custom-id"), PlayerBuildJson.Profile(customId.RootElement).Id);
+
+        foreach (
+            var badProfile in new[]
+            {
+                Build.Replace("\"target\": \"IosSimulator\"", "\"target\": \"Mars\""),
+                Build.Replace("\"configuration\": \"Release\"", "\"configuration\": \"Shipping\""),
+                Build.Replace("\"role\": \"server\"", "\"role\": \"spectator\""),
+                Build.Replace("\"role\": \"server\"", "\"role\": null"),
+            }
+        )
+        {
+            using var doc = JsonDocument.Parse(badProfile);
+            Assert.ThrowsAny<Exception>(() => PlayerBuildJson.Profile(doc.RootElement));
+        }
+
+        foreach (
+            var badReport in new[]
+            {
+                DetailedReportJson.Replace("\"result\": \"Succeeded\"", "\"result\": \"Pending\""),
+                DetailedReportJson.Replace("\"durationMs\": 1500.0", "\"durationMs\": -1.0"),
+                DetailedReportJson.Replace("\"durationMs\": 950.5", "\"durationMs\": -0.5"),
+            }
+        )
+        {
+            using var doc = JsonDocument.Parse(badReport);
+            Assert.ThrowsAny<Exception>(() => PlayerBuildJson.Report(doc.RootElement));
+        }
     }
 
     // Listed out of order: the order, not the listing, decides.
@@ -141,7 +268,9 @@ public sealed class ManagedBuildProcessorsTests
             ExecutablePath: null,
             TimeSpan.FromSeconds(1),
             Array.Empty<string>(),
-            Array.Empty<string>()
+            Array.Empty<string>(),
+            Array.Empty<BuildStageTiming>(),
+            BundleSize: null
         );
 
     private static readonly List<string> Log = new();

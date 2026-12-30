@@ -1,4 +1,4 @@
-namespace Acacia.Editor.Assets;
+namespace Acacia.Editor;
 
 /// <summary>
 /// The job a route started, as <c>observe</c> and the editor's Tasks panel name

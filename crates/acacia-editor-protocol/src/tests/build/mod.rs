@@ -258,12 +258,12 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
             stage: "compile_runtime".into(),
             component: "runtime".into(),
             action: "compile engine runtime".into(),
-            duration_ms: 950.5,
+            duration: Duration::from_micros(950_500),
         }],
         bundle_size: Some(BundleSizeSummary {
             root: "build/MyGame".into(),
             exe_bytes: 4096,
-            staticlib_bytes: None,
+            static_lib_bytes: Some(256),
             scripts_bytes: 2048,
             data_bytes: 1024,
             groups: vec![BundleSizeGroup {
@@ -271,7 +271,7 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
                 bytes: 512,
             }],
             other_bytes: 128,
-            total_bytes: 7296,
+            total_bytes: 7552,
         }),
     };
     let value = serde_json::to_value(&report).unwrap();
@@ -279,11 +279,17 @@ fn build_report_uses_the_managed_millisecond_wire_contract() {
     assert_eq!(value["result"], "Succeeded");
     assert_eq!(value["durationMs"], 1250.0);
     assert_eq!(value["executablePath"], "build/MyGame/MyGame");
+    assert_eq!(value["stages"][0]["durationMs"], 950.5);
+    assert_eq!(value["bundleSize"]["staticLibBytes"], 256);
+    assert!(value["bundleSize"].get("staticlibBytes").is_none());
     assert_eq!(serde_json::from_value::<BuildReport>(value.clone()).unwrap(), report);
     for bad in [json!(-1), json!("00:00:01")] {
         let mut invalid = value.clone();
-        invalid["durationMs"] = bad;
+        invalid["durationMs"] = bad.clone();
         assert!(serde_json::from_value::<BuildReport>(invalid).is_err());
+        let mut invalid_stage = value.clone();
+        invalid_stage["stages"][0]["durationMs"] = bad;
+        assert!(serde_json::from_value::<BuildReport>(invalid_stage).is_err());
     }
     let legacy = json!({
         "profile": "linux-dev",

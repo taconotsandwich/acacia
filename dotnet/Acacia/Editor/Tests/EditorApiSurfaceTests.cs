@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Reflection;
 using System.Text.Json;
 using Acacia.Editor.Assets;
+using Acacia.Editor.Build;
 using Acacia.Editor.Diagnostics;
 using Acacia.Editor.Packages;
 using Acacia.Editor.Undo;
@@ -293,6 +294,114 @@ public sealed partial class EditorApiSurfaceTests
         var path = Assert.Single(arguments.GetProperty("paths").EnumerateArray());
         Assert.Equal("assets/hero.png", path.GetString());
         Assert.True(arguments.GetProperty("force").GetBoolean());
+    }
+
+    [Fact]
+    public void NativeEditorHost_EditorLightingReturnsEditorJobStart()
+    {
+        Assert.Equal("Acacia.Editor", typeof(EditorJobStart).Namespace);
+
+        var transport = new RecordingTransport();
+        transport.ResponseJson = HostSuccessJobStart("\"session-1:4\"", "Baking reflection probes.");
+
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            Assert.Equal(
+                new EditorJobStart("session-1:4", "Baking reflection probes."),
+                EditorLighting.BakeReflections()
+            );
+
+            transport.ResponseJson = HostSuccessJobStart("null", "Baked scene lighting.");
+            Assert.Equal(new EditorJobStart(null, "Baked scene lighting."), EditorLighting.BakeScene());
+
+            transport.ResponseJson = HostSuccessJobStart("\"session-1:5\"", "Baking scene lighting.");
+            Assert.Equal(
+                new EditorJobStart("session-1:5", "Baking scene lighting."),
+                EditorLighting.BakeScene("assets/lighting/high.acaciadata")
+            );
+        }
+
+        Assert.Equal(3, transport.RequestJsons.Count);
+        using (var reflections = JsonDocument.Parse(transport.RequestJsons[0]))
+        {
+            Assert.Equal(
+                RouteIds.EDITOR_SESSION_LIGHTING_BAKE_REFLECTIONS,
+                reflections.RootElement.GetProperty("api").GetString()
+            );
+            Assert.Empty(reflections.RootElement.GetProperty("arguments").EnumerateObject());
+        }
+        using (var defaultScene = JsonDocument.Parse(transport.RequestJsons[1]))
+        {
+            Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, defaultScene.RootElement.GetProperty("api").GetString());
+            Assert.Empty(defaultScene.RootElement.GetProperty("arguments").EnumerateObject());
+        }
+        using (var profiledScene = JsonDocument.Parse(transport.RequestJsons[2]))
+        {
+            Assert.Equal(RouteIds.PROJECT_LIGHTING_BAKE, profiledScene.RootElement.GetProperty("api").GetString());
+            Assert.Equal(
+                "assets/lighting/high.acaciadata",
+                profiledScene.RootElement.GetProperty("arguments").GetProperty("profile").GetString()
+            );
+        }
+    }
+
+    [Fact]
+    public void NativeEditorHost_BuildPipelineDecodesStagesAndBundleSize()
+    {
+        var transport = new RecordingTransport
+        {
+            ResponseJson = """
+                {
+                  "value": {
+                    "profile": "ios-sim-release-server",
+                    "result": "Succeeded",
+                    "outputPath": "artifacts/player",
+                    "executablePath": "artifacts/player/game",
+                    "durationMs": 1500.0,
+                    "warnings": ["unused shader pass"],
+                    "errors": [],
+                    "stages": [
+                      {
+                        "stage": "compile_runtime",
+                        "component": "runtime",
+                        "action": "compile engine runtime",
+                        "durationMs": 950.5
+                      }
+                    ],
+                    "bundleSize": {
+                      "root": "artifacts/player",
+                      "exeBytes": 4096,
+                      "staticLibBytes": 256,
+                      "scriptsBytes": 2048,
+                      "dataBytes": 1024,
+                      "groups": [{ "name": "groups/default.group", "bytes": 512 }],
+                      "otherBytes": 128,
+                      "totalBytes": 7552
+                    }
+                  },
+                  "error": null,
+                  "message": "",
+                  "refreshHints": []
+                }
+                """,
+        };
+
+        BuildReport report;
+        using (EditorApi.InstallNativeHost(transport))
+        {
+            report = BuildPipeline.Build(new BuildProfileId("ios-sim-release-server"));
+        }
+
+        Assert.Equal(new BuildProfileId("ios-sim-release-server"), report.Profile);
+        Assert.Equal(BuildResultKind.Succeeded, report.Result);
+        Assert.Equal(TimeSpan.FromMilliseconds(1500), report.Duration);
+        var stage = Assert.Single(report.Stages);
+        Assert.Equal("compile_runtime", stage.Stage);
+        Assert.Equal(TimeSpan.FromMilliseconds(950.5), stage.Duration);
+        var size = Assert.IsType<BundleSizeSummary>(report.BundleSize);
+        Assert.Equal(256UL, size.StaticLibBytes);
+        Assert.Equal(7552UL, size.TotalBytes);
+        Assert.Equal("groups/default.group", Assert.Single(size.Groups).Name);
     }
 
     [Fact]

@@ -175,3 +175,363 @@ fn import_failure_maps_cancellation_timeout_and_setup_kinds() {
         assert_eq!(failure.kind, expected, "{kind:?}: {failure}");
     }
 }
+
+struct FakeHostImageStages {
+    log: Vec<String>,
+    cancel_on: Option<(&'static str, FailureKind)>,
+    set_cancel_after: Option<(&'static str, Arc<AtomicBool>)>,
+}
+
+impl FakeHostImageStages {
+    fn new() -> Self {
+        Self {
+            log: Vec::new(),
+            cancel_on: None,
+            set_cancel_after: None,
+        }
+    }
+
+    fn record(&mut self, name: &'static str) -> Result<(), TestFailure> {
+        self.log.push(name.to_owned());
+        if let Some((target, kind)) = self.cancel_on
+            && target == name
+        {
+            return Err(TestFailure::new(kind, format!("synthetic {name} failure")));
+        }
+        if let Some((target, flag)) = &self.set_cancel_after
+            && *target == name
+        {
+            flag.store(true, Ordering::Release);
+        }
+        Ok(())
+    }
+}
+
+impl HostImageStages for FakeHostImageStages {
+    type Built = ProjectTestImage;
+
+    fn import_assets(&mut self) -> Result<(), TestFailure> {
+        self.record("import")
+    }
+
+    fn run_native_build_steps(&mut self) -> Result<(), TestFailure> {
+        self.record("native")
+    }
+
+    fn compile_scripts(&mut self) -> Result<(), TestFailure> {
+        self.record("scripts")
+    }
+
+    fn build_native_plugins(&mut self) -> Result<Vec<ResolvedNativePlugin>, TestFailure> {
+        self.record("plugins")?;
+        Ok(Vec::new())
+    }
+
+    fn compile_test_image(
+        &mut self,
+        tests: ProjectTestImage,
+        _plugins: Vec<ResolvedNativePlugin>,
+    ) -> Result<ProjectTestImage, TestFailure> {
+        self.record("compile")?;
+        Ok(tests)
+    }
+
+    fn publish_test_image(&mut self, built: ProjectTestImage) -> Result<TestImage, TestFailure> {
+        self.record("publish")?;
+        let name = match built {
+            ProjectTestImage::App => "app-test-image",
+            ProjectTestImage::Editor => "editor-test-image",
+            ProjectTestImage::None => "none",
+        };
+        Ok(TestImage::native(std::path::PathBuf::from(name)))
+    }
+}
+
+fn write_plan_fixture(
+    root: &Path,
+    native_step_target: Option<&str>,
+    with_scripts: bool,
+    with_plugin: bool,
+) -> ProjectManifest {
+    let mut manifest = String::from("[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n");
+    if let Some(target) = native_step_target {
+        manifest.push_str(&format!(
+            "[build.native.prep]\nrun = [\"true\"]\ntargets = [\"{target}\"]\n\
+             [build.native.prep.outputs]\n\"{target}\" = [\"out.txt\"]\n"
+        ));
+    }
+    if with_plugin {
+        manifest.push_str("[native_plugins]\nhelper = { path = \"plugins/helper\" }\n");
+    }
+    std::fs::write(root.join("progress-fixture.acaprj"), manifest).unwrap();
+    if with_scripts {
+        let scripts = root.join("assets/scripts/csharp");
+        std::fs::create_dir_all(&scripts).unwrap();
+        std::fs::write(scripts.join("Game.csproj"), "<Project />\n").unwrap();
+    }
+    ProjectManifest::load(root).unwrap()
+}
+
+#[test]
+fn app_and_editor_image_builds_report_only_stages_that_run_up_to_n_of_n() {
+    let host_token = acacia_project::bundle_staging::host_platform_token();
+    let other_target = if host_token == "windows" { "linux" } else { "windows" };
+
+    for tests in [ProjectTestImage::App, ProjectTestImage::Editor] {
+        for has_native in [false, true] {
+            for has_scripts in [false, true] {
+                let dir = tempfile::tempdir().unwrap();
+                let manifest = write_plan_fixture(
+                    dir.path(),
+                    if has_native {
+                        Some(host_token)
+                    } else {
+                        Some(other_target)
+                    },
+                    has_scripts,
+                    false,
+                );
+                let plan = ImageBuildPlan::for_project(dir.path(), &manifest);
+                assert_eq!(plan.run_native_build_steps, has_native);
+                assert_eq!(plan.compile_scripts, has_scripts);
+                assert!(!plan.build_native_plugins);
+                let expected_total = 3 + usize::from(has_native) + usize::from(has_scripts);
+                assert_eq!(plan.total_stages(), expected_total);
+
+                let mut output = Vec::new();
+                let mut progress = BuildProgress::new(&mut output, plan.total_stages());
+                let mut stages = FakeHostImageStages::new();
+                let image = run_host_image_stages(plan, tests, &mut progress, &mut stages).unwrap();
+                let expected_bin = match tests {
+                    ProjectTestImage::App => "app-test-image",
+                    ProjectTestImage::Editor => "editor-test-image",
+                    ProjectTestImage::None => unreachable!(),
+                };
+                assert_eq!(image.artifact, Path::new(expected_bin));
+
+                let text = String::from_utf8(output).unwrap();
+                let lines: Vec<&str> = text.lines().collect();
+                assert_eq!(
+                    lines.len(),
+                    expected_total * 2,
+                    "{tests:?} native={has_native} scripts={has_scripts}: {text}"
+                );
+                assert!(
+                    lines[0].starts_with(&format!("[build 1/{expected_total}] assets: import project assets")),
+                    "{text}"
+                );
+                assert!(
+                    lines.last().unwrap().starts_with(&format!(
+                        "[build {expected_total}/{expected_total}] test: completed in "
+                    )),
+                    "last line must read {expected_total}/{expected_total}: {text}"
+                );
+                assert_eq!(text.contains("native: run native build steps"), has_native, "{text}");
+                assert_eq!(text.contains("scripting: compile C# scripts"), has_scripts, "{text}");
+                assert!(!text.contains("build native plugins"), "{text}");
+                assert!(text.contains("test: compile test image"), "{text}");
+                assert!(text.contains("test: publish test image"), "{text}");
+                assert!(stages.log.contains(&"scripts".to_owned()));
+            }
+        }
+    }
+
+    // A declared crate plugin adds BuildNativePlugins so the total rises to 6/6.
+    let dir = tempfile::tempdir().unwrap();
+    let manifest = write_plan_fixture(dir.path(), Some(host_token), true, true);
+    let plan = ImageBuildPlan::for_project(dir.path(), &manifest);
+    assert_eq!(plan.total_stages(), 6);
+    let mut output = Vec::new();
+    let mut progress = BuildProgress::new(&mut output, plan.total_stages());
+    let mut stages = FakeHostImageStages::new();
+    run_host_image_stages(plan, ProjectTestImage::Editor, &mut progress, &mut stages).unwrap();
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("[build 4/6] scripting: build native plugins"), "{text}");
+    assert!(text.contains("[build 6/6] test: completed in "), "{text}");
+}
+
+#[test]
+fn canceled_test_image_stage_prints_canceled_not_failed_and_stops_subsequent_stages() {
+    let plan = ImageBuildPlan {
+        run_native_build_steps: false,
+        compile_scripts: false,
+        build_native_plugins: false,
+    };
+
+    // Canceled during a stage prints "canceled", never "failed".
+    let mut output = Vec::new();
+    let mut progress = BuildProgress::new(&mut output, plan.total_stages());
+    let mut stages = FakeHostImageStages::new();
+    stages.cancel_on = Some(("compile", FailureKind::Canceled));
+    let failure = run_host_image_stages(plan, ProjectTestImage::App, &mut progress, &mut stages).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Canceled);
+    let text = String::from_utf8(output).unwrap();
+    assert!(text.contains("[build 2/3] test: canceled after"), "{text}");
+    assert!(!text.contains("failed"), "{text}");
+    assert!(!stages.log.contains(&"publish".to_owned()));
+
+    // Canceled between stages stops before the next stage begins.
+    let plan_with_scripts = ImageBuildPlan {
+        run_native_build_steps: false,
+        compile_scripts: true,
+        build_native_plugins: false,
+    };
+    let flag = Arc::new(AtomicBool::new(false));
+    let mut output = Vec::new();
+    let mut progress =
+        BuildProgress::new(&mut output, plan_with_scripts.total_stages()).with_cancellation(Some(Arc::clone(&flag)));
+    let mut stages = FakeHostImageStages::new();
+    stages.set_cancel_after = Some(("import", Arc::clone(&flag)));
+    let failure =
+        run_host_image_stages(plan_with_scripts, ProjectTestImage::Editor, &mut progress, &mut stages).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Canceled);
+    assert_eq!(stages.log, ["import"]);
+    let text = String::from_utf8(output).unwrap();
+    assert!(!text.contains("[build 2/4]"), "{text}");
+
+    // An expired deadline surfaces as Timeout before starting a stage.
+    let mut output = Vec::new();
+    let expired = std::time::Instant::now() - std::time::Duration::from_secs(1);
+    let mut progress = BuildProgress::new(&mut output, plan.total_stages()).with_deadline(Some(expired));
+    let mut stages = FakeHostImageStages::new();
+    let failure = run_host_image_stages(plan, ProjectTestImage::App, &mut progress, &mut stages).unwrap_err();
+    assert_eq!(failure.kind, FailureKind::Timeout);
+    assert!(stages.log.is_empty());
+}
+
+struct RealCompileScriptsHarness<'a> {
+    real: RealHostImageStages<'a>,
+}
+
+impl HostImageStages for RealCompileScriptsHarness<'_> {
+    type Built = ProjectTestImage;
+
+    fn import_assets(&mut self) -> Result<(), TestFailure> {
+        Ok(())
+    }
+
+    fn run_native_build_steps(&mut self) -> Result<(), TestFailure> {
+        Ok(())
+    }
+
+    fn compile_scripts(&mut self) -> Result<(), TestFailure> {
+        self.real.compile_scripts()
+    }
+
+    fn build_native_plugins(&mut self) -> Result<Vec<ResolvedNativePlugin>, TestFailure> {
+        Ok(Vec::new())
+    }
+
+    fn compile_test_image(
+        &mut self,
+        tests: ProjectTestImage,
+        _plugins: Vec<ResolvedNativePlugin>,
+    ) -> Result<ProjectTestImage, TestFailure> {
+        Ok(tests)
+    }
+
+    fn publish_test_image(&mut self, built: ProjectTestImage) -> Result<TestImage, TestFailure> {
+        let name = match built {
+            ProjectTestImage::App => "app-test-image",
+            ProjectTestImage::Editor => "editor-test-image",
+            ProjectTestImage::None => "none",
+        };
+        Ok(TestImage::native(std::path::PathBuf::from(name)))
+    }
+}
+
+#[test]
+fn project_without_entry_csproj_still_refuses_package_script_exports_for_app_and_editor() {
+    let dir = tempfile::tempdir().unwrap();
+    let project = dir.path();
+    std::fs::create_dir_all(project.join("assets")).unwrap();
+    std::fs::write(
+        project.join("pkg-scripts.acaprj"),
+        concat!(
+            "[project]\n",
+            "[engine]\nversion = \"0.1.0\"\n",
+            "[engine.packages]\nenabled = []\n",
+            "[packages]\npixel-fx = { path = \"packages/pixel-fx\" }\n",
+        ),
+    )
+    .unwrap();
+    let package = project.join("packages/pixel-fx");
+    std::fs::create_dir_all(package.join("scripts")).unwrap();
+    std::fs::create_dir_all(package.join("dotnet/PixelFx")).unwrap();
+    std::fs::write(
+        package.join("package.toml"),
+        "[package]\nname = \"pixel-fx\"\nversion = \"0.1.0\"\n[exports]\nscripts = [\"scripts/*.cs\"]\n",
+    )
+    .unwrap();
+    std::fs::write(package.join("scripts/Spin.cs"), "public sealed class Spin {}").unwrap();
+    std::fs::write(package.join("dotnet/PixelFx/PixelFx.csproj"), "<Project />").unwrap();
+
+    let manifest = ProjectManifest::load(project).unwrap();
+    let plan = ImageBuildPlan::for_project(project, &manifest);
+    assert!(!plan.compile_scripts);
+    assert_eq!(plan.total_stages(), 3);
+
+    let expected = acacia_build::error::ManagedBuildError::PackageScriptExportsRequireEntryProject.to_string();
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let canceled = Arc::new(AtomicBool::new(false));
+    for tests in [ProjectTestImage::App, ProjectTestImage::Editor] {
+        let mut output = Vec::new();
+        let mut progress = BuildProgress::new(&mut output, plan.total_stages())
+            .with_cancellation(Some(Arc::clone(&canceled)))
+            .with_deadline(Some(deadline));
+        let mut harness = RealCompileScriptsHarness {
+            real: RealHostImageStages {
+                project,
+                manifest: &manifest,
+                deadline,
+                canceled: &canceled,
+            },
+        };
+        let failure = run_host_image_stages(plan, tests, &mut progress, &mut harness).unwrap_err();
+        assert_eq!(failure.kind, FailureKind::Setup, "{tests:?}: {failure}");
+        assert!(
+            failure.message.contains(&expected),
+            "{tests:?}: expected '{expected}', got: {failure}"
+        );
+        let text = String::from_utf8(output).unwrap();
+        assert!(
+            !text.contains("compile C# scripts"),
+            "no-csproj check must not count as a CompileScripts stage: {text}"
+        );
+    }
+
+    // Without a .csproj or script-exporting packages, the uncounted call clears
+    // stale managed output and finishes at 3/3 without a CompileScripts stage.
+    let plain_dir = tempfile::tempdir().unwrap();
+    let plain = plain_dir.path();
+    std::fs::write(
+        plain.join("plain.acaprj"),
+        "[project]\n[engine]\nversion = \"0.1.0\"\n[engine.packages]\nenabled = []\n",
+    )
+    .unwrap();
+    let stale_dir = acacia_paths::editor_scripts_native_dir(plain);
+    std::fs::create_dir_all(&stale_dir).unwrap();
+    std::fs::write(stale_dir.join("Stale.dll"), "stale").unwrap();
+
+    let plain_manifest = ProjectManifest::load(plain).unwrap();
+    let plain_plan = ImageBuildPlan::for_project(plain, &plain_manifest);
+    assert!(!plain_plan.compile_scripts);
+    assert_eq!(plain_plan.total_stages(), 3);
+    let mut output = Vec::new();
+    let mut progress = BuildProgress::new(&mut output, plain_plan.total_stages())
+        .with_cancellation(Some(Arc::clone(&canceled)))
+        .with_deadline(Some(deadline));
+    let mut harness = RealCompileScriptsHarness {
+        real: RealHostImageStages {
+            project: plain,
+            manifest: &plain_manifest,
+            deadline,
+            canceled: &canceled,
+        },
+    };
+    run_host_image_stages(plain_plan, ProjectTestImage::App, &mut progress, &mut harness).unwrap();
+    assert_eq!(std::fs::read_dir(&stale_dir).unwrap().count(), 0);
+    let text = String::from_utf8(output).unwrap();
+    assert!(!text.contains("compile C# scripts"), "{text}");
+    assert!(text.contains("[build 3/3] test: completed in "), "{text}");
+}

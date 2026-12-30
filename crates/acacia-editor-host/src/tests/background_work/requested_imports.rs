@@ -1,4 +1,4 @@
-use super::build_imports::Fixture;
+use super::build_imports::{Fixture, wait_until};
 use crate::test_support::world_view::TestWorldView;
 use crate::world_view::extensions::WorldViewImportStore;
 use acacia_asset::{FailedLoad, ImportTarget, ProjectImportStore, Sha256Digest};
@@ -11,7 +11,6 @@ use acacia_node::NodeFile;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 impl Fixture {
     fn request_import(&self, source: &str) -> EditorJobId {
@@ -245,16 +244,15 @@ fn an_asset_editing_batch_imports_in_one_background_job_that_is_one_undo_step() 
     };
     let thumbnails = crate::thumbnails::ThumbnailCache::new(|image: image::RgbaImage| image);
     let until = |ready: &dyn Fn() -> bool| {
-        let deadline = Instant::now() + Duration::from_secs(30);
-        while !ready() {
-            assert!(Instant::now() < deadline, "background work did not settle");
-            let mut session = services.session().borrow_mut();
-            services
-                .background()
-                .tick(&mut session, services.render(), &thumbnails, Instant::now());
-            drop(session);
-            std::thread::sleep(Duration::from_millis(2));
-        }
+        wait_until(
+            |now| {
+                let mut session = services.session().borrow_mut();
+                services
+                    .background()
+                    .tick(&mut session, services.render(), &thumbnails, now);
+            },
+            ready,
+        );
     };
     let jobs = || services.session().borrow().jobs();
 

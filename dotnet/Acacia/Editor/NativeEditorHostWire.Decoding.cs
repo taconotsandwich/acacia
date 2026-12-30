@@ -344,20 +344,6 @@ internal static partial class NativeEditorHostWire
         );
     }
 
-    private static BuildReport BuildReportValue(EditorHostWireValue value)
-    {
-        var fields = value.AsObject();
-        return new BuildReport(
-            new BuildProfileId(RequiredString(fields, "profile")),
-            RequiredEnum<BuildResultKind>(fields, "result"),
-            RequiredString(fields, "outputPath"),
-            OptionalString(fields, "executablePath"),
-            TimeSpan.FromMilliseconds(RequiredF64(fields, "durationMs")),
-            RequiredList(fields, "warnings").Select(item => item.AsString()).ToArray(),
-            RequiredList(fields, "errors").Select(item => item.AsString()).ToArray()
-        );
-    }
-
     // The Terrain2D shape outline decoding reads unnamed vector values.
     private static Vector2 Vector2Value(EditorHostWireValue value) => Vector2Value(value, "vector2");
 
@@ -639,19 +625,6 @@ internal static partial class NativeEditorHostWire
         };
     }
 
-    private static string RequiredString(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value)
-            ? value.AsString()
-            : throw new InvalidOperationException($"missing string field '{name}'");
-
-    private static string? OptionalString(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsString() : null;
-
-    private static bool RequiredBool(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value)
-            ? value.AsBool()
-            : throw new InvalidOperationException($"missing bool field '{name}'");
-
     private static IReadOnlyList<string> RequiredStringList(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
         string name
@@ -660,55 +633,10 @@ internal static partial class NativeEditorHostWire
             ? value.AsList().Select(item => item.AsString()).ToArray()
             : throw new InvalidOperationException($"missing string list field '{name}'");
 
-    // Protocol enums follow the authored enum rule: a declared name, its snake_case
-    // form, or a declared integer value.
-    private static T RequiredEnum<T>(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
-        where T : struct, Enum
-    {
-        var value = RequiredValue(fields, name);
-        return (T)
-            DataValueReader.ToEnum(
-                typeof(T),
-                value.Kind switch
-                {
-                    EditorHostWireValueKind.String => value.AsString(),
-                    EditorHostWireValueKind.I64 => value.AsI64(),
-                    _ => value.Kind,
-                },
-                name
-            );
-    }
-
-    private static EditorHostWireValue RequiredValue(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name
-    ) =>
-        fields.TryGetValue(name, out var value)
-            ? value
-            : throw new InvalidOperationException($"missing field '{name}'");
-
     private static long RequiredI64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value)
             ? value.AsI64()
             : throw new InvalidOperationException($"missing integer field '{name}'");
-
-    private static ulong RequiredU64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value)
-            ? value.AsU64()
-            : throw new InvalidOperationException($"missing unsigned integer field '{name}'");
-
-    private static double RequiredF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value)
-            ? value.AsF64()
-            : throw new InvalidOperationException($"missing number field '{name}'");
-
-    private static double RequiredFiniteF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name)
-    {
-        double number = RequiredF64(fields, name);
-        return double.IsFinite(number)
-            ? number
-            : throw new InvalidOperationException($"field '{name}' must be a finite number");
-    }
 
     private static Entity RequiredEntity(
         IReadOnlyDictionary<string, EditorHostWireValue> fields,
@@ -751,17 +679,6 @@ internal static partial class NativeEditorHostWire
 
     private static Entity EntityValue(EditorHostWireValue value, NativeEditorHostEntityMap? entities) =>
         entities?.ReferenceForHostId(value.AsString()) ?? default;
-
-    private static IReadOnlyList<EditorHostWireValue> RequiredList(
-        IReadOnlyDictionary<string, EditorHostWireValue> fields,
-        string name
-    ) =>
-        fields.TryGetValue(name, out var value)
-            ? value.AsList()
-            : throw new InvalidOperationException($"missing list field '{name}'");
-
-    private static ulong? OptionalU64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
-        fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsU64() : null;
 
     private static double? OptionalF64(IReadOnlyDictionary<string, EditorHostWireValue> fields, string name) =>
         fields.TryGetValue(name, out var value) && value.Kind != EditorHostWireValueKind.Null ? value.AsF64() : null;

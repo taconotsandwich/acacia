@@ -181,6 +181,78 @@ fn profile_payload_preserves_the_fields_of_build_profile() {
     }
 }
 
+#[test]
+fn player_build_and_report_payloads_emit_canonical_protocol_json() {
+    use acacia_editor_protocol::build::{
+        BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildStageTiming, BuildTarget,
+        BundleSizeGroup, BundleSizeSummary,
+    };
+    let mut build = PlayerBuild::new(
+        acacia_engine_packages::platform_build_target("ios-sim").unwrap(),
+        "release",
+    );
+    build.role = RuntimeRole::Server;
+    build.output_path = Some("artifacts/player".into());
+    build.startup_node_asset = Some("assets/scenes/start.acacia".into());
+    build.aot = Some(true);
+
+    let decoded_profile: BuildProfile = serde_json::from_value(build.to_json()).expect("canonical BuildProfile JSON");
+    assert_eq!(
+        decoded_profile,
+        BuildProfile {
+            id: BuildProfileId("ios-sim-release-server".into()),
+            name: "iOS Simulator".into(),
+            target: BuildTarget::IosSimulator,
+            configuration: BuildConfiguration::Release,
+            role: RuntimeRole::Server,
+            output_path: "artifacts/player".into(),
+            startup_node_asset: "assets/scenes/start.acacia".into(),
+            development: false,
+            aot: Some(true),
+        }
+    );
+
+    let expected_report = BuildReport {
+        profile: decoded_profile.id.clone(),
+        result: BuildResultKind::Succeeded,
+        output_path: "artifacts/player".into(),
+        executable_path: Some("artifacts/player/game".into()),
+        duration: Duration::from_millis(1250),
+        warnings: vec!["unused shader pass".into()],
+        errors: Vec::new(),
+        stages: vec![BuildStageTiming {
+            stage: "compile_runtime".into(),
+            component: "runtime".into(),
+            action: "compile engine runtime".into(),
+            duration: Duration::from_millis(950),
+        }],
+        bundle_size: Some(BundleSizeSummary {
+            root: "artifacts/player".into(),
+            exe_bytes: 4096,
+            static_lib_bytes: Some(256),
+            scripts_bytes: 2048,
+            data_bytes: 1024,
+            groups: vec![BundleSizeGroup {
+                name: "groups/default.group".into(),
+                bytes: 512,
+            }],
+            other_bytes: 128,
+            total_bytes: 7552,
+        }),
+    };
+    let payload = PlayerBuildReport {
+        build,
+        report: expected_report.clone(),
+    }
+    .to_json("stage", "postprocess");
+    assert_eq!(payload["stage"], "postprocess");
+    assert_eq!(payload["report"]["bundleSize"]["staticLibBytes"], 256);
+    assert_eq!(payload["report"]["stages"][0]["durationMs"], 950.0);
+    let decoded_report: BuildReport =
+        serde_json::from_value(payload["report"].clone()).expect("canonical BuildReport JSON");
+    assert_eq!(decoded_report, expected_report);
+}
+
 /// A player build of the web target whose worker is running.
 fn running_player_build(session: &mut EditorSession, work: &mut BuildService) -> EditorJobId {
     let job_id = session.enqueue_job(EditorJobKind::Custom("PlatformBuild".into()), "Build Web (dev)");

@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use acacia_asset::RuntimeRole;
 use acacia_editor_protocol::build::{
-    BuildConfiguration, BuildProfileId, BuildReport, BuildResultKind, BuildTarget, DirectBuildRequest,
+    BuildConfiguration, BuildProfile, BuildProfileId, BuildReport, BuildResultKind, BuildTarget, DirectBuildRequest,
 };
 use acacia_engine_packages::PlatformBuildTargetSpec;
 use serde_json::{Value, json};
@@ -106,26 +106,28 @@ impl PlayerBuild {
         })
     }
 
-    /// The id of the build profile this build is of.
-    pub(crate) fn profile_id(&self) -> BuildProfileId {
+    /// The canonical protocol [`BuildProfile`] for this build.
+    pub(crate) fn profile(&self) -> BuildProfile {
         let target = BuildTarget::from_token(self.target.token).expect("every platform target is a build target");
         let configuration = [BuildConfiguration::Debug, BuildConfiguration::Release]
             .into_iter()
             .find(|configuration| configuration.profile() == self.profile)
             .expect("a player build is dev or release");
-        BuildProfileId::new(target, configuration, self.role)
+        BuildProfile {
+            output_path: self.output_path.clone().unwrap_or_default(),
+            startup_node_asset: self.startup_node_asset.clone().unwrap_or_default(),
+            aot: self.aot,
+            ..BuildProfile::platform(target, configuration, self.role, self.target.label.to_owned())
+        }
+    }
+
+    /// The id of the build profile this build is of.
+    pub(crate) fn profile_id(&self) -> BuildProfileId {
+        self.profile().id
     }
 
     pub(crate) fn to_json(&self) -> Value {
-        json!({
-            "target": self.target.token,
-            "label": self.target.label,
-            "profile": self.profile,
-            "role": self.role.as_str(),
-            "outputPath": self.output_path.as_deref().unwrap_or_default(),
-            "startupNodeAsset": self.startup_node_asset.as_deref().unwrap_or_default(),
-            "aot": self.aot,
-        })
+        serde_json::to_value(self.profile()).expect("BuildProfile serializes to JSON")
     }
 }
 
@@ -159,15 +161,14 @@ impl PlayerBuildReport {
         Self { build, report }
     }
 
-    /// The report's fields, tagged with `key: value`.
+    /// The canonical protocol [`BuildReport`], tagged with `key: value`.
     pub(crate) fn to_json(&self, key: &str, value: &str) -> Value {
-        let duration_ms = u64::try_from(self.report.duration.as_millis()).unwrap_or(u64::MAX);
         let mut json = serde_json::Map::new();
         json.insert(key.into(), value.into());
-        json.insert("build".into(), self.build.to_json());
-        json.insert("result".into(), self.report.result.as_str().into());
-        json.insert("durationMs".into(), duration_ms.into());
-        json.insert("errors".into(), self.report.errors.clone().into());
+        json.insert(
+            "report".into(),
+            serde_json::to_value(&self.report).expect("BuildReport serializes to JSON"),
+        );
         json.into()
     }
 }

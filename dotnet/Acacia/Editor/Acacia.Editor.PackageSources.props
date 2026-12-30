@@ -21,6 +21,9 @@
     <Compile Include="Build/BuildResultKind.cs" />
     <Compile Include="Build/BuildProfile.cs" />
     <Compile Include="Build/BuildOptions.cs" />
+    <Compile Include="Build/BuildStageTiming.cs" />
+    <Compile Include="Build/BundleSizeGroup.cs" />
+    <Compile Include="Build/BundleSizeSummary.cs" />
     <Compile Include="Build/BuildReport.cs" />
     <Compile Include="Build/BuildProcessor.cs" />
     <Compile Include="Build/BuildPipeline.cs" />
@@ -72,6 +75,7 @@
     <Compile Include="EditorHostResponse.cs" />
     <Compile Include="IEditorHost.cs" />
     <Compile Include="EditorHostBridge.cs" />
+    <Compile Include="EditorJobStart.cs" />
     <Compile Include="EditorLighting.cs" />
     <Compile Include="LightingBakeProfileAsset.cs" />
     <Compile Include="EditorReports.cs" />
@@ -98,6 +102,7 @@
     <Compile Include="Inspection/InspectorValues.cs" />
     <Compile Include="EditorBuildProcessorEntry.cs" />
     <Compile Include="ManagedBuildProcessors.cs" />
+    <Compile Include="NativeEditorHostWire.Build.cs" />
     <Compile Include="PlayerBuildJson.cs" />
     <Compile Include="ManagedEditorEventHost.cs" />
     <Compile Include="Packages/EnginePackageInfo.cs" />
@@ -194,7 +199,6 @@
     <Compile Include="Assets/AssetImporterDescriptor.cs" />
     <Compile Include="Assets/AssetImporterRegistry.cs" />
     <Compile Include="Assets/EditorAssets.cs" />
-    <Compile Include="Assets/EditorJobStart.cs" />
     <Compile Include="EditorCodeUnloadWatch.cs" />
     <Compile Include="OnCodeDeinitializingAttribute.cs" />
     <Compile Include="OnCodeUnloadingAttribute.cs" />

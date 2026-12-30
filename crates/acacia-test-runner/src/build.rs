@@ -1,4 +1,5 @@
 use std::{
+    io::Write,
     path::Path,
     sync::{
         Arc,
@@ -8,15 +9,225 @@ use std::{
 
 use crate::{TestBuildRequest, TestImage, TestRuntime, TestTarget};
 use acacia_asset::RuntimeRole;
+use acacia_build::build::{BuildProgress, BuildStage, BuildStageError};
 use acacia_project::{
     manifest::ProjectManifest,
     native_plugins::{
-        build_plugin_library,
+        ResolvedNativePlugin, build_plugin_library,
         play_image::{ProjectImageBuild, ProjectImageBuildOptions, ProjectTestImage, ScriptImageMode},
         resolve_native_plugins,
     },
 };
 use acacia_test::{FailureKind, TestFailure, TestHost};
+
+#[derive(Debug)]
+struct TestStageFailure(TestFailure);
+
+impl From<TestFailure> for TestStageFailure {
+    fn from(failure: TestFailure) -> Self {
+        Self(failure)
+    }
+}
+
+impl BuildStageError for TestStageFailure {
+    fn is_canceled(&self) -> bool {
+        self.0.kind == FailureKind::Canceled
+    }
+
+    fn from_cancellation(error: acacia_process_supervisor::ProcessRunError) -> Self {
+        Self(process_failure(error))
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+struct ImageBuildPlan {
+    run_native_build_steps: bool,
+    compile_scripts: bool,
+    build_native_plugins: bool,
+}
+
+impl ImageBuildPlan {
+    fn for_project(project: &Path, manifest: &ProjectManifest) -> Self {
+        let run_native_build_steps = acacia_project::native_build::has_applicable_native_steps(
+            &manifest.build.native,
+            acacia_project::bundle_staging::host_platform_token(),
+        );
+        let compile_scripts = !matches!(
+            acacia_project::scaffold::resolve_entry_csproj(
+                &project.join("assets/scripts/csharp"),
+                manifest.scripting.entry_assembly.as_deref(),
+            ),
+            Err(acacia_project::scaffold::EntryProjectError::NoCsproj(_))
+        );
+        let build_native_plugins = manifest
+            .native_plugins
+            .values()
+            .any(|plugin| plugin.crate_path().is_some());
+        Self {
+            run_native_build_steps,
+            compile_scripts,
+            build_native_plugins,
+        }
+    }
+
+    const fn total_stages(self) -> usize {
+        3 + self.run_native_build_steps as usize + self.compile_scripts as usize + self.build_native_plugins as usize
+    }
+}
+
+trait HostImageStages {
+    type Built;
+
+    fn import_assets(&mut self) -> Result<(), TestFailure>;
+    fn run_native_build_steps(&mut self) -> Result<(), TestFailure>;
+    fn compile_scripts(&mut self) -> Result<(), TestFailure>;
+    fn build_native_plugins(&mut self) -> Result<Vec<ResolvedNativePlugin>, TestFailure>;
+    fn compile_test_image(
+        &mut self,
+        tests: ProjectTestImage,
+        plugins: Vec<ResolvedNativePlugin>,
+    ) -> Result<Self::Built, TestFailure>;
+    fn publish_test_image(&mut self, built: Self::Built) -> Result<TestImage, TestFailure>;
+}
+
+fn run_host_image_stages<W: Write, S: HostImageStages>(
+    plan: ImageBuildPlan,
+    tests: ProjectTestImage,
+    progress: &mut BuildProgress<W>,
+    stages: &mut S,
+) -> Result<TestImage, TestFailure> {
+    let outcome: Result<TestImage, TestStageFailure> = (|| {
+        // Prepare the editor import target before compiling or publishing the
+        // native discovery image so discovery and App sessions mount current
+        // editor outputs (and never fail on an absent target manifest).
+        progress.run(BuildStage::ImportAssets, || {
+            stages.import_assets().map_err(TestStageFailure)
+        })?;
+        if plan.run_native_build_steps {
+            // Run declared native build steps once per test image before C# test compilation.
+            progress.run(BuildStage::RunNativeBuildSteps, || {
+                stages.run_native_build_steps().map_err(TestStageFailure)
+            })?;
+        }
+        if plan.compile_scripts {
+            progress.run(BuildStage::CompileScripts, || {
+                stages.compile_scripts().map_err(TestStageFailure)
+            })?;
+        } else {
+            stages.compile_scripts().map_err(TestStageFailure)?;
+        }
+        let plugins = if plan.build_native_plugins {
+            progress.run(BuildStage::BuildNativePlugins, || {
+                stages.build_native_plugins().map_err(TestStageFailure)
+            })?
+        } else {
+            Vec::new()
+        };
+        let built = progress.run(BuildStage::CompileTestImage, || {
+            stages.compile_test_image(tests, plugins).map_err(TestStageFailure)
+        })?;
+        progress.run(BuildStage::PublishTestImage, || {
+            stages.publish_test_image(built).map_err(TestStageFailure)
+        })
+    })();
+    outcome.map_err(|failure| failure.0)
+}
+
+struct RealHostImageStages<'a> {
+    project: &'a Path,
+    manifest: &'a ProjectManifest,
+    deadline: std::time::Instant,
+    canceled: &'a Arc<AtomicBool>,
+}
+
+impl HostImageStages for RealHostImageStages<'_> {
+    type Built = ProjectImageBuild;
+
+    fn import_assets(&mut self) -> Result<(), TestFailure> {
+        prepare_editor_imports(self.project, self.deadline, self.canceled)
+    }
+
+    fn run_native_build_steps(&mut self) -> Result<(), TestFailure> {
+        let should_cancel = || self.canceled.load(Ordering::Acquire);
+        acacia_project::native_build::run_host_dev_native_build_steps(
+            self.project,
+            &self.manifest.build.native,
+            Some(self.deadline),
+            &should_cancel,
+        )
+        .map(|_| ())
+        .map_err(native_build_failure)
+    }
+
+    fn compile_scripts(&mut self) -> Result<(), TestFailure> {
+        acacia_build::build::compile_managed_project_tests(self.project, self.canceled, self.deadline)
+            .map(|_| ())
+            .map_err(build_failure)
+    }
+
+    fn build_native_plugins(&mut self) -> Result<Vec<ResolvedNativePlugin>, TestFailure> {
+        let should_cancel = || self.canceled.load(Ordering::Acquire);
+        let plugins = resolve_native_plugins(self.project, self.manifest, Some(self.deadline), &should_cancel)
+            .map_err(|error| build_failure(error.into()))?;
+        // The image loads these when it starts, as Play does.
+        for plugin in plugins.iter().filter(|plugin| !plugin.links_script_api) {
+            build_plugin_library(self.project, plugin, Some(self.deadline), &should_cancel)
+                .map_err(|error| build_failure(error.into()))?;
+        }
+        Ok(plugins
+            .into_iter()
+            .filter(|plugin| plugin.needs_script_host(true))
+            .collect())
+    }
+
+    fn compile_test_image(
+        &mut self,
+        tests: ProjectTestImage,
+        plugins: Vec<ResolvedNativePlugin>,
+    ) -> Result<ProjectImageBuild, TestFailure> {
+        let should_cancel = || self.canceled.load(Ordering::Acquire);
+        let build = ProjectImageBuild::generate(
+            self.project,
+            &plugins,
+            ProjectImageBuildOptions {
+                target: None,
+                release: false,
+                role: RuntimeRole::Client,
+                mode: ScriptImageMode::Play,
+                tests,
+            },
+            Some(self.deadline),
+            &should_cancel,
+        )
+        .map_err(play_image_failure)?;
+        let output = acacia_process_supervisor::run_captured(
+            &mut build.command().map_err(play_image_failure)?,
+            "project test build",
+            Some(self.deadline),
+            &should_cancel,
+        )
+        .map_err(process_failure)?;
+        if !output.status.success() {
+            return Err(TestFailure::new(
+                FailureKind::Setup,
+                format!(
+                    "project test build failed ({}):\n{}",
+                    output.status,
+                    String::from_utf8_lossy(&output.stderr)
+                ),
+            ));
+        }
+        Ok(build)
+    }
+
+    fn publish_test_image(&mut self, built: ProjectImageBuild) -> Result<TestImage, TestFailure> {
+        let should_cancel = || self.canceled.load(Ordering::Acquire);
+        built
+            .publish(Some(self.deadline), &should_cancel)
+            .map(|image| TestImage::native(image.executable))
+            .map_err(play_image_failure)
+    }
+}
 
 pub fn project_image(
     project: &Path,
@@ -75,36 +286,6 @@ pub fn project_image(
             bundle_id: build.bundle_id,
         });
     }
-    let manifest = ProjectManifest::load(project).map_err(setup)?;
-    // Prepare the editor import target before compiling or publishing the
-    // native discovery image so discovery and App sessions mount current
-    // editor outputs (and never fail on an absent target manifest).
-    prepare_editor_imports(project, deadline, canceled)?;
-    // Run declared native build steps once per test image before C# test compilation.
-    acacia_project::native_build::run_host_dev_native_build_steps(
-        project,
-        &manifest.build.native,
-        Some(deadline),
-        &should_cancel,
-    )
-    .map_err(native_build_failure)?;
-    // The managed helper selects only the project's managed packages and is a
-    // no-op for a project with no managed entry assembly.
-    acacia_build::build::compile_managed_project_tests(project, canceled, deadline).map_err(build_failure)?;
-    if canceled.load(Ordering::Acquire) {
-        return Err(TestFailure::new(FailureKind::Canceled, "test build canceled"));
-    }
-    let plugins = resolve_native_plugins(project, &manifest, Some(deadline), &should_cancel)
-        .map_err(|error| build_failure(error.into()))?;
-    // The image loads these when it starts, as Play does.
-    for plugin in plugins.iter().filter(|plugin| !plugin.links_script_api) {
-        build_plugin_library(project, plugin, Some(deadline), &should_cancel)
-            .map_err(|error| build_failure(error.into()))?;
-    }
-    let plugins = plugins
-        .into_iter()
-        .filter(|plugin| plugin.needs_script_host(true))
-        .collect::<Vec<_>>();
     let tests = match request.host {
         TestHost::App => ProjectTestImage::App,
         TestHost::Editor => ProjectTestImage::Editor,
@@ -116,41 +297,18 @@ pub fn project_image(
             ));
         }
     };
-    let build = ProjectImageBuild::generate(
+    let manifest = ProjectManifest::load(project).map_err(setup)?;
+    let plan = ImageBuildPlan::for_project(project, &manifest);
+    let mut progress = BuildProgress::new(std::io::stderr(), plan.total_stages())
+        .with_cancellation(Some(Arc::clone(canceled)))
+        .with_deadline(Some(deadline));
+    let mut stages = RealHostImageStages {
         project,
-        &plugins,
-        ProjectImageBuildOptions {
-            target: None,
-            release: false,
-            role: RuntimeRole::Client,
-            mode: ScriptImageMode::Play,
-            tests,
-        },
-        Some(deadline),
-        &should_cancel,
-    )
-    .map_err(play_image_failure)?;
-    let output = acacia_process_supervisor::run_captured(
-        &mut build.command().map_err(play_image_failure)?,
-        "project test build",
-        Some(deadline),
-        &should_cancel,
-    )
-    .map_err(process_failure)?;
-    if !output.status.success() {
-        return Err(TestFailure::new(
-            FailureKind::Setup,
-            format!(
-                "project test build failed ({}):\n{}",
-                output.status,
-                String::from_utf8_lossy(&output.stderr)
-            ),
-        ));
-    }
-    build
-        .publish(Some(deadline), &should_cancel)
-        .map(|image| TestImage::native(image.executable))
-        .map_err(play_image_failure)
+        manifest: &manifest,
+        deadline,
+        canceled,
+    };
+    run_host_image_stages(plan, tests, &mut progress, &mut stages)
 }
 
 fn player_runtime(
