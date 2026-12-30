@@ -14,6 +14,9 @@ struct Request {
 }
 
 #[derive(Deserialize)]
+struct CellEdit3D(i32, i32, i32, i32, u8);
+
+#[derive(Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -36,6 +39,9 @@ enum Operation {
         cell: [i32; 3],
         tile: i32,
         orientation: u8,
+    },
+    SetBatch {
+        edits: Vec<CellEdit3D>,
     },
     Fill {
         position: [i32; 3],
@@ -96,6 +102,16 @@ fn execute(text: &str) -> Result<Value, String> {
         } => {
             data.set_tile(cell.into(), tile_value(tile, orientation)?)
                 .map_err(|error| error.to_string())?;
+            None
+        }
+        Operation::SetBatch { edits } => {
+            let mut decoded = Vec::with_capacity(edits.len());
+            for CellEdit3D(x, y, z, tile, orientation) in edits {
+                decoded.push(([x, y, z], tile_value(tile, orientation)?));
+            }
+            for (cell, value) in decoded {
+                data.set_tile(cell.into(), value).map_err(|error| error.to_string())?;
+            }
             None
         }
         Operation::Fill {

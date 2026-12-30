@@ -19,6 +19,28 @@ namespace Acacia.Editor.Tests;
 public sealed class Tilemap3DToolTests
 {
     [Fact]
+    public void SetTileGrid256x256BatchesIntoOneHostQueryAndRoundTrips()
+    {
+        using var fixture = new Fixture();
+        fixture.TileDataQueries = 0;
+        using var grid = new TileData3D();
+        for (int z = 0; z < 256; z++)
+        for (int x = 0; x < 256; x++)
+            grid.SetTile(new(x, 0, z), (x + z) & 3, CellOrientation.Identity);
+        Assert.Equal(1, fixture.TileDataQueries);
+        byte[] gridBytes = grid.ToBytes();
+        Assert.Equal(2, fixture.TileDataQueries);
+        Assert.Equal(new BoundsInt(Vector3Int.Zero, new(256, 1, 256)), grid.CellBounds);
+        Assert.Equal(65536, grid.UsedCellCount);
+        Assert.Equal(new TileCell3D(2, CellOrientation.Identity), grid.GetTile(new(255, 0, 255)));
+        using var decoded = TileData3D.FromBytes(gridBytes);
+        Assert.Equal(new BoundsInt(Vector3Int.Zero, new(256, 1, 256)), decoded.CellBounds);
+        Assert.Equal(65536, decoded.UsedCellCount);
+        Assert.Equal(new TileCell3D(0, CellOrientation.Identity), decoded.GetTile(Vector3Int.Zero));
+        Assert.Equal(new TileCell3D(2, CellOrientation.Identity), decoded.GetTile(new(255, 0, 255)));
+    }
+
+    [Fact]
     public void EditorCodecUsesRustCellsBoundsOrientationsAndRaycast()
     {
         using var fixture = new Fixture();
@@ -164,6 +186,7 @@ public sealed class Tilemap3DToolTests
         internal readonly Tilemap3DPaintTool Tool = new();
         internal NodePose3D Transform = NodePose3D.Identity;
         internal int Activations;
+        internal int TileDataQueries;
 
         internal Fixture()
         {
@@ -237,6 +260,9 @@ public sealed class Tilemap3DToolTests
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
+                case RouteIds.EDITOR_SESSION_TILE_DATA_QUERY:
+                    TileDataQueries++;
+                    return _native.Dispatch(requestJson);
                 default:
                     return _native.Dispatch(requestJson);
             }

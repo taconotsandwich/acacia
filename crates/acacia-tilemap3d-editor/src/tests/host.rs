@@ -80,3 +80,63 @@ fn a_tile_data_path_needs_a_saved_world_and_a_stem() {
     );
     assert_eq!(missing.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
 }
+
+#[test]
+fn set_batch_3d_applies_edits_in_order_and_rejects_invalid_orientation() {
+    crate::initialize_editor_registry();
+    let mut session = EditorSession::new();
+    let created = EditorHost::new().dispatch(&mut session, new_tile_data());
+    assert!(created.is_success(), "{created:?}");
+    let bytes: String = serde_json::from_str(created.value.unwrap().as_str().unwrap()).unwrap();
+
+    let batch = EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+        .with_argument("dimension", "3d".into())
+        .with_argument(
+            "request",
+            serde_json::json!({
+                "bytes": bytes,
+                "operation": {
+                    "kind": "setBatch",
+                    "edits": [
+                        [0, 0, 0, 3, 5],
+                        [2, 1, -1, 7, 12],
+                        [0, 0, 0, -1, 0]
+                    ]
+                }
+            })
+            .to_string()
+            .into(),
+        );
+    let updated = EditorHost::new().dispatch(&mut session, batch);
+    assert!(updated.is_success(), "{updated:?}");
+    let updated_bytes: String = serde_json::from_str(updated.value.unwrap().as_str().unwrap()).unwrap();
+
+    let count = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+            .with_argument("dimension", "3d".into())
+            .with_argument(
+                "request",
+                serde_json::json!({"bytes": updated_bytes, "operation": {"kind": "count"}})
+                    .to_string()
+                    .into(),
+            ),
+    );
+    assert_eq!(count.value.unwrap().as_str().unwrap(), "1");
+
+    let invalid = EditorHost::new().dispatch(
+        &mut session,
+        EditorHostRequest::new(shared_api::EDITOR_SESSION_TILE_DATA_QUERY)
+            .with_argument("dimension", "3d".into())
+            .with_argument(
+                "request",
+                serde_json::json!({
+                    "bytes": updated_bytes,
+                    "operation": {"kind": "setBatch", "edits": [[0, 0, 0, 1, 24]]}
+                })
+                .to_string()
+                .into(),
+            ),
+    );
+    assert_eq!(invalid.error.unwrap().kind, EditorHostErrorKind::InvalidArguments);
+}

@@ -19,6 +19,26 @@ namespace Acacia.Editor.Tests;
 public sealed class Tilemap2DToolTests
 {
     [Fact]
+    public void SetTileGrid256x256BatchesIntoOneHostQueryAndRoundTrips()
+    {
+        using var fixture = new Fixture();
+        fixture.TileDataQueries = 0;
+        using var grid = new TileData2D();
+        for (int y = 0; y < 256; y++)
+        for (int x = 0; x < 256; x++)
+            grid.SetTile(new(x, y), new TileCell2D((x + y) & 3));
+        Assert.Equal(1, fixture.TileDataQueries);
+        byte[] gridBytes = grid.ToBytes();
+        Assert.Equal(2, fixture.TileDataQueries);
+        Assert.Equal(new RectInt(Vector2Int.Zero, new(256, 256)), grid.CellBounds);
+        Assert.Equal(new TileCell2D(2), grid.GetTile(new(255, 255)));
+        using var decoded = TileData2D.FromBytes(gridBytes);
+        Assert.Equal(new RectInt(Vector2Int.Zero, new(256, 256)), decoded.CellBounds);
+        Assert.Equal(new TileCell2D(0), decoded.GetTile(Vector2Int.Zero));
+        Assert.Equal(new TileCell2D(2), decoded.GetTile(new(255, 255)));
+    }
+
+    [Fact]
     public void EditorCodecUsesRustCellsBoundsFlipsTintAndDecode()
     {
         using var fixture = new Fixture();
@@ -165,6 +185,7 @@ public sealed class Tilemap2DToolTests
         internal string StaggerIndex = "Odd";
         internal uint HexSideLength;
         internal int Activations;
+        internal int TileDataQueries;
 
         internal Fixture()
         {
@@ -262,6 +283,9 @@ public sealed class Tilemap2DToolTests
                 case RouteIds.EDITOR_WINDOW_TOOLS_SET_ACTIVE:
                     Activations++;
                     return Success(null);
+                case RouteIds.EDITOR_SESSION_TILE_DATA_QUERY:
+                    TileDataQueries++;
+                    return _native.Dispatch(requestJson);
                 default:
                     return _native.Dispatch(requestJson);
             }

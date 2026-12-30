@@ -140,6 +140,51 @@ fn tile_data_2d_codec_sets_fills_resizes_and_compresses_cells_with_flips_and_tin
 }
 
 #[test]
+fn set_batch_2d_grows_bounds_once_applies_edits_in_order_and_rejects_invalid_batches() {
+    let bytes = call(json!({"bytes": null, "operation": {"kind": "new"}}))
+        .as_str()
+        .unwrap()
+        .to_string();
+    let bytes = call(json!({
+        "bytes": bytes,
+        "operation": {
+            "kind": "setBatch",
+            "edits": [
+                [100, 100, -1, 0, 0],
+                [-1, 2, 4, 3, 9],
+                [3, 0, 7, 0, 0],
+                [-1, 2, -1, 0, 0]
+            ]
+        }
+    }))
+    .as_str()
+    .unwrap()
+    .to_string();
+    assert_eq!(
+        call(json!({"bytes": bytes, "operation": {"kind": "bounds"}})),
+        json!({"position": [-1, 0], "size": [5, 3]})
+    );
+    assert_eq!(
+        call(json!({"bytes": bytes, "operation": {"kind": "get", "cell": [-1, 2]}})),
+        json!({"tile": -1, "flips": 0, "tint": 0})
+    );
+    assert_eq!(
+        call(json!({"bytes": bytes, "operation": {"kind": "get", "cell": [3, 0]}})),
+        json!({"tile": 7, "flips": 0, "tint": 0})
+    );
+    call_err(json!({
+        "bytes": bytes,
+        "operation": {
+            "kind": "setBatch",
+            "edits": [
+                [0, 0, 1, 0, 0],
+                [1, 0, -1, 1, 0]
+            ]
+        }
+    }));
+}
+
+#[test]
 fn grid_queries_match_engine_grid_layout_for_all_four_projections_and_bound_large_box_previews() {
     let cases = [
         ("Orthogonal", "Y", "Odd", 0_u32, GridKind::Square, 4_usize),

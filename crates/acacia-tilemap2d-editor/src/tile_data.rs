@@ -34,6 +34,9 @@ struct GridParams {
 }
 
 #[derive(Deserialize)]
+struct CellEdit2D(i32, i32, i32, u8, u8);
+
+#[derive(Deserialize)]
 #[serde(
     tag = "kind",
     rename_all = "camelCase",
@@ -52,6 +55,9 @@ enum Operation {
         tile: i32,
         flips: u8,
         tint: u8,
+    },
+    SetBatch {
+        edits: Vec<CellEdit2D>,
     },
     Fill {
         position: [i32; 2],
@@ -184,6 +190,10 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
                 .map_err(|error| error.to_string())?;
             None
         }
+        Operation::SetBatch { edits } => {
+            apply_batch(&mut data, edits)?;
+            None
+        }
         Operation::Fill {
             position,
             size,
@@ -218,6 +228,31 @@ fn execute_tile_data(bytes: Option<String>, operation: Operation) -> Result<Valu
             Ok(json!(BASE64.encode(encoded)))
         }
     }
+}
+
+fn apply_batch(data: &mut TileData2D, edits: Vec<CellEdit2D>) -> Result<(), String> {
+    if edits.is_empty() {
+        return Ok(());
+    }
+    let mut decoded = Vec::with_capacity(edits.len());
+    let mut grown = data.cell_bounds();
+    for CellEdit2D(x, y, tile, flips, tint) in edits {
+        let cell = IVec2::new(x, y);
+        let value = tile_value(tile, flips, tint)?;
+        if !value.is_empty() {
+            grown = grown
+                .encapsulate(cell)
+                .ok_or_else(|| "Cell bounds are not representable".to_owned())?;
+        }
+        decoded.push((cell, value));
+    }
+    if grown != data.cell_bounds() {
+        data.resize_bounds(grown).map_err(|error| error.to_string())?;
+    }
+    for (cell, value) in decoded {
+        data.set_tile(cell, value).map_err(|error| error.to_string())?;
+    }
+    Ok(())
 }
 
 fn fill_rect(data: &mut TileData2D, area: RectInt, value: TileCell2D) -> Result<(), String> {

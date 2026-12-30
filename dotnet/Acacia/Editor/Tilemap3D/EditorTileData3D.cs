@@ -1,4 +1,6 @@
+using System.Buffers;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Acacia.Engine.Mathematics;
 using Acacia.Engine.Tilemap3D;
@@ -12,6 +14,7 @@ internal sealed class EditorTileData3D : ITileData3D
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         PropertyNameCaseInsensitive = true,
     };
+    private readonly List<PendingEdit> _pending = [];
     private string? _bytes;
 
     internal EditorTileData3D(byte[]? source)
@@ -27,40 +30,69 @@ internal sealed class EditorTileData3D : ITileData3D
         }
     }
 
-    public byte[] ToBytes() => Convert.FromBase64String(_bytes!);
+    public byte[] ToBytes()
+    {
+        Flush();
+        return Convert.FromBase64String(_bytes!);
+    }
 
     public BoundsInt CellBounds
     {
         get
         {
+            Flush();
             var bounds = Query<CodecBounds>(new KindOperation("bounds"));
             return new(Vector(bounds.Position), Vector(bounds.Size));
         }
     }
-    public int UsedCellCount => Query<int>(new KindOperation("count"));
 
-    public TileCell3D GetTile(Vector3Int cell) => Query<CodecCell>(new CellOperation("get", Array(cell))).Value;
+    public int UsedCellCount
+    {
+        get
+        {
+            Flush();
+            return Query<int>(new KindOperation("count"));
+        }
+    }
+
+    public TileCell3D GetTile(Vector3Int cell)
+    {
+        Flush();
+        return Query<CodecCell>(new CellOperation("get", Array(cell))).Value;
+    }
 
     public void SetTile(Vector3Int cell, int tileId, CellOrientation orientation) =>
-        Mutate(new SetOperation("set", Array(cell), tileId, orientation.Index));
+        _pending.Add(new(cell.X, cell.Y, cell.Z, tileId, orientation.Index));
 
-    public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation) =>
+    public void BoxFill(BoundsInt area, int tileId, CellOrientation orientation)
+    {
+        Flush();
         Mutate(new FillOperation("fill", Array(area.Position), Array(area.Size), tileId, orientation.Index));
+    }
 
     public void GetUsedCells(List<Vector3Int> results)
     {
+        Flush();
         var cells = Query<int[][]>(new KindOperation("cells"));
         results.Clear();
         results.AddRange(cells.Select(Vector));
     }
 
-    public void ResizeBounds(BoundsInt bounds) =>
+    public void ResizeBounds(BoundsInt bounds)
+    {
+        Flush();
         Mutate(new ResizeOperation("resize", Array(bounds.Position), Array(bounds.Size)));
+    }
 
-    public void CompressBounds() => Mutate(new KindOperation("compress"));
+    public void CompressBounds()
+    {
+        Flush();
+        Mutate(new KindOperation("compress"));
+    }
 
     public bool Raycast(Vector3 origin, Vector3 direction, Vector3 cellSize, float distance, out CellHit hit)
     {
+        Flush();
         var result = Query<CodecHit?>(
             new RaycastOperation(
                 "raycast",
@@ -76,14 +108,55 @@ internal sealed class EditorTileData3D : ITileData3D
         return result is not null;
     }
 
+    private void Flush()
+    {
+        if (_pending.Count == 0)
+            return;
+        try
+        {
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer))
+            {
+                writer.WriteStartObject();
+                writer.WriteString("bytes", _bytes);
+                writer.WritePropertyName("operation");
+                writer.WriteStartObject();
+                writer.WriteString("kind", "setBatch");
+                writer.WritePropertyName("edits");
+                writer.WriteStartArray();
+                foreach (var edit in _pending)
+                {
+                    writer.WriteStartArray();
+                    writer.WriteNumberValue(edit.X);
+                    writer.WriteNumberValue(edit.Y);
+                    writer.WriteNumberValue(edit.Z);
+                    writer.WriteNumberValue(edit.Tile);
+                    writer.WriteNumberValue(edit.Orientation);
+                    writer.WriteEndArray();
+                }
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+                writer.WriteEndObject();
+            }
+            _bytes = InvokeRaw<string>(Encoding.UTF8.GetString(buffer.WrittenSpan));
+        }
+        finally
+        {
+            _pending.Clear();
+        }
+    }
+
     private void Mutate(object operation) => _bytes = Query<string>(operation);
 
     private T Query<T>(object operation) =>
+        InvokeRaw<T>(JsonSerializer.Serialize(new TileData3DRequest(_bytes, operation), Json));
+
+    private static T InvokeRaw<T>(string requestJson) =>
         JsonSerializer.Deserialize<T>(
             EditorApi.InvokeRuntimeAdapter<string>(
                 RouteIds.EDITOR_SESSION_TILE_DATA_QUERY,
                 EditorApi.Arg("dimension", "3d"),
-                EditorApi.Arg("request", JsonSerializer.Serialize(new TileData3DRequest(_bytes, operation), Json))
+                EditorApi.Arg("request", requestJson)
             ),
             Json
         )!;
@@ -94,13 +167,13 @@ internal sealed class EditorTileData3D : ITileData3D
 
     private static Vector3Int Vector(int[] values) => new(values[0], values[1], values[2]);
 
+    private readonly record struct PendingEdit(int X, int Y, int Z, int Tile, int Orientation);
+
     private sealed record TileData3DRequest(string? Bytes, object Operation);
 
     private sealed record KindOperation(string Kind);
 
     private sealed record CellOperation(string Kind, int[] Cell);
-
-    private sealed record SetOperation(string Kind, int[] Cell, int Tile, int Orientation);
 
     private sealed record FillOperation(string Kind, int[] Position, int[] Size, int Tile, int Orientation);
 

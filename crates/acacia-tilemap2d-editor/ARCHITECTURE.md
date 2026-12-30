@@ -50,7 +50,9 @@ Package: `acacia-tilemap`. Zone: tooling.
    cells and switch to a single O(1) bounding polygon past 64 cells without
    enumerating cells.
 3. Box erase intersects with existing `TileData2D` bounds before clearing
-   cells; box fill grows bounds once before writing.
+   cells; box fill and `setBatch` grow bounds once before writing. The
+   managed `EditorTileData2D` adapter buffers `SetTile` edits and flushes
+   them in one `setBatch` query before any read, mutation or `ToBytes`.
 4. `tileset_tiles` resolves each tile's palette thumbnail and name from the
    imported `StoredTextureAtlas`'s matching `StoredAtlasEntry` sprite id,
    falling back to `Tile {id}` and `AssetId::NIL` when absent. Undecodable
